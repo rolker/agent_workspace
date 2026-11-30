@@ -2326,3 +2326,28 @@ Rounds 1 to 3 of this part's pre-push reviews closed all their findings (fixes r
 **Decision**: address
 
 The Integrated Review at `1468767e` for pull request 614: CI all-pass on `6d91f981` (both workflow runs; the Lint job's script-suites hook passed, which includes `test_review_viewer.sh`, the suite that failed in the host's local pass for want of a display), no must-fix, no false positives, one open suggestion: when the first `session_distro` call fails and the second prints nothing on stderr, the note in `worktree_enter.sh` ends with "The adapter said:" and an empty line; print a fallback such as "(no message on a second run)" (`.agent/scripts/worktree_enter.sh:325`). The fix is a few lines and the workspace's quality standard says not to defer a fix that small, so the host answers `address`; the merge question goes to the owner after the fix's re-review and the one outside read of the final diff (run-issue step 9a).
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 11:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #614 at `3aa8315c`
+**Addressed**: Integrated Review at `6d91f981` (2026-11-30 11:06 -05:00)
+**Commits**: 3aa8315c
+
+### Actions
+- [x] When the first `adapter session_distro` call fails and the second run prints nothing on stderr, the note now ends with "(no message on a second run)" instead of an empty line; the enter/refuse decision still rests on the first run alone. New test in test_ros2_colcon.sh swaps in a silently failing adapter stub and checks the note's last line — `.agent/scripts/worktree_enter.sh:325`
+
+### Checks
+Suites run, each on its own (full pre-commit pass left to the host):
+- test_ros2_colcon.sh: `=== Results: 1327 passed, 0 failed, 0 skipped ===`
+- test_worktree_enter_stderr.sh: `=== Results: 35 passed, 0 failed ===`
+- test_review_code_convergence.sh: `54 passed, 0 failed`
+- test_precommit_hook_path.sh: `19 passed, 0 failed`
+- test_plan_correlation.sh: `18 passed, 0 failed`
+- test_triage_reviews_integration.sh: `70 passed, 0 failed`
+- test_skill_paths.sh: `261 passed, 0 failed`
+- test_user_tier_guard.sh: `64 passed, 0 failed`
+- test_project_registry.sh: `=== Results: 423 passed, 0 failed ===`
+- test_worktree_create.sh: `FAIL: 0` (exit 0)
