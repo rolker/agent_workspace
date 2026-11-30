@@ -361,3 +361,23 @@ Second fix pass, Part 1 scope only, changes kept to the findings. The script's f
 Consequence: `.agent/knowledge/script_reference.md`'s row gains `--all`, the safe printing and the 60-second limit.
 
 Suites run, each on its own from the worktree, on the committed state: `bash .agent/scripts/tests/test_sitrep_ci_main.sh` → "Results: 109 passed, 0 failed"; `bash .agent/scripts/tests/test_sitrep_checks.sh` → "test_sitrep_checks: 304 passed, 0 failed"; `bash .agent/scripts/tests/test_skill_paths.sh` → "test_skill_paths: 266 passed, 0 failed"; `bash .agent/scripts/tests/test_script_tests_hook_scope.sh` (names `test_sitrep_checks.sh`, changed here) → "test_script_tests_hook_scope: 375 passed, 0 failed". Commit hooks other than `validate-script-tests` ran and passed, shellcheck included. The full pre-commit pass and every suite are left to the host. Not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aeed8707021b73b3c, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `8f7748c4`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: round 2's ten findings and the fix diff since it (d55af3e7, 0f39aa83). Cross-model: skipped (round-3 convergence check, per handoff). Each of the ten is fixed as the Implementation entry says. Checked by hand with a stub gh: a workflow name carrying `\r`, `\n`, `ci_main=green (forged)` and a U+2028, an event and a run link carrying `\r\n ci_main=` text, all stay inside their one line (one `ci_main=` line, red); with a 3-second limit and five slow run lists the red workflow already read is printed and the five unread ones are each a `ci_main_unknown=` line, done in 3 s; a red found before the limit keeps its line when the head lookup runs out (it reads "cannot tell"). Every printed line passes through `done()`/`safe()`; the top-level fallback prints only an exception's type name. Step 6's fallback `ci_main=unknown (the check did not run)` and step 8's "could not be read (<why>). (only when unknown names no workflow, the check did not run, or the state is one step 6 does not name)" agree with the Main's CI rule. Suites: test_sitrep_ci_main.sh 109 passed, test_sitrep_checks.sh 304 passed, test_skill_paths.sh 266 passed.
+
+Ruling asked by the host: the `docs/design.md` change-log row for #550 ("so a red main shows once a merge no longer waits for CI") need not be reworded. It is a dated record of why the change was made, and the reason is true as written: it is conditional and names the owner's decision of 2026-11-30. Round 2's finding was against the skill rule, which hosts read as current behaviour on every root; a change-log row is not read that way.
+
+### Findings
+- [ ] No issues found. LGTM.
