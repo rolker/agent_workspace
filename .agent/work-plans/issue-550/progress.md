@@ -87,3 +87,11 @@ Comment posted: https://github.com/rolker/agent_workspace/issues/550#issuecommen
 **Decision**: proceed
 
 Host answer under /orchestrator's checkpoint table. Read: the Issue Review entry at 798419cd. Its actions are carried as follows. The wait policy (G1: a merge never waits on CI, waits only when the change can affect what CI checks, or waits as today) and G2 are asked of the owner on their own; his 2026-11-24 lean is not a decision. The plan is written in two parts: part 1 the workflow-only changes and the red-main line, which hold whichever way G1 goes; part 2 the merge-wait default, left open until his answer and then revised. Ask-First approval for CI configuration is asked at the plan checkpoint. The catch-rate measurement and the consequence updates (design rows, merge_pr.sh header and tests, agent texts) go into the plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 11:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `81cf8db1`
+
+Written for the owner's 2026-11-30 decision ("Let's go with A."): a merge never waits on CI. Three pull requests in order: (1) a sit-rep line for a red main (new script, tests), (2) `merge_pr.sh` stops waiting on CI, the review check-run hold kept, `--no-wait` refuses, and the texts that state the rule reworded for his veto, (3) `validate.yml` triggers (Ask First: push to main, daily schedule, manual dispatch; pull-request and branch triggers removed; concurrency group added). Open: an ADR-0005/ADR-0004 amendment is his decision (Q-ADR); whether the nine failed runs in the last 100 were catches the local pass missed is read at implementation.
