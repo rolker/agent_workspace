@@ -129,7 +129,9 @@
 # A new root from a manifest (issue 503 part 2): `setup --manifest <file>
 # --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]`
 # runs the tool's init --distro-dirs --yes in a root that is not set up
-# yet, making the root when missing (_rc_setup_from_manifest);
+# yet, making the root when missing (_rc_setup_from_manifest); with
+# --manifest-path <file> [--manifest-ref <ref>] (issue 615), --manifest is
+# the git repo that holds the manifest file;
 # registration with --manifest calls it. Nothing about the manifest is
 # kept outside the tool's .repos-manifest/.
 #
@@ -1357,7 +1359,12 @@ adapter_env() {
 # [--fetch-from <prefix>]` (issue 503 part 2): a new root set up from a
 # manifest file by the manifest tool's init, run in the root as
 # `<tool> init <file> --distro-dirs --distro <d> [--role <r>] [--with
-# <group>]... [--fetch-from <prefix>] --yes` (--yes: the question before
+# <group>]... [--fetch-from <prefix>] --yes`. With `--manifest-path <file>
+# [--manifest-ref <ref>]` (issue 615), --manifest is the git repo holding
+# the manifest file, and both go to init straight after it (the tool's git
+# form); they are refused without --manifest. A value that starts with '-'
+# is refused for all three, but for a --manifest that is an existing file
+# (--yes: the question before
 # fetching is the session's, asked with the tool's show first), its output
 # and exit status passed through. Registration with --manifest calls it
 # for a missing or empty root, after its own checks (a URL or git location
@@ -1373,17 +1380,26 @@ adapter_env() {
 # has no signal trap: a signal ends it before that removal, and
 # registration's rollback removes the empty directories then.
 _rc_setup_from_manifest() {
-    local manifest="" distro="" role="" fetch="" root bin d rc=0 rec="" second=""
+    local manifest="" mpath="" mref="" distro="" role="" fetch="" root bin d rc=0 rec="" second=""
     local -a with=() args=() made=() shown=()
     while [ $# -gt 0 ]; do
         case "$1" in
-            --manifest|--distro|--role|--with|--fetch-from)
+            --manifest|--manifest-path|--manifest-ref|--distro|--role|--with|--fetch-from)
                 if [ $# -lt 2 ] || [ -z "$2" ]; then
                     echo "ERROR: setup: $1 needs a value" >&2
                     return 2
                 fi
                 case "$1" in
+                    --manifest-path|--manifest-ref)
+                        if [[ "$2" == -* ]]; then
+                            echo "ERROR: setup: $1 needs a value that does not start with '-'; got '$2'" >&2
+                            return 2
+                        fi ;;
+                esac
+                case "$1" in
                     --manifest) [ -z "$manifest" ] || { echo "ERROR: setup: --manifest given twice" >&2; return 2; }; manifest="$2" ;;
+                    --manifest-path) [ -z "$mpath" ] || { echo "ERROR: setup: --manifest-path given twice" >&2; return 2; }; mpath="$2" ;;
+                    --manifest-ref) [ -z "$mref" ] || { echo "ERROR: setup: --manifest-ref given twice" >&2; return 2; }; mref="$2" ;;
                     --distro) [ -z "$distro" ] || { echo "ERROR: setup: one --distro only (a second distro is the tool's add-distro)" >&2; return 2; }; distro="$2" ;;
                     --role) [ -z "$role" ] || { echo "ERROR: setup: --role given twice" >&2; return 2; }; role="$2" ;;
                     --with) with+=(--with "$2") ;;
@@ -1391,12 +1407,27 @@ _rc_setup_from_manifest() {
                 esac
                 shift 2 ;;
             *)
-                echo "ERROR: setup takes no arguments, or --manifest <file> --distro <distro> [--role <role>] [--with <group>]... [--fetch-from <prefix>]; got '$1'" >&2
+                echo "ERROR: setup takes no arguments, or --manifest <file> --distro <distro> [--role <role>] [--with <group>]... [--fetch-from <prefix>], or --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] with the same; got '$1'" >&2
                 return 2 ;;
         esac
     done
     if [ -z "$manifest" ] || [ -z "$distro" ]; then
         echo "ERROR: setup from a manifest needs --manifest <file> and --distro <distro>" >&2
+        return 2
+    fi
+    if [ -n "$mref" ] && [ -z "$mpath" ]; then
+        echo "ERROR: setup: --manifest-ref needs --manifest-path (the manifest file in the repo)" >&2
+        return 2
+    fi
+    # A file's name is passed made absolute (below); anything else that
+    # starts with '-' would reach init as an option. With --manifest-path
+    # the value is a repo location, never a file here, so no exemption.
+    if [[ "$manifest" == -* ]] && { [ -n "$mpath" ] || [ ! -f "$manifest" ]; }; then
+        if [ -n "$mpath" ]; then
+            echo "ERROR: setup: --manifest needs a repo location that does not start with '-' (with --manifest-path it is given to init as it is); got '$(mask_url_userinfo "$manifest")'" >&2
+        else
+            echo "ERROR: setup: --manifest needs a value that does not start with '-' (or an existing file); got '$(mask_url_userinfo "$manifest")'" >&2
+        fi
         return 2
     fi
     root="$(_rc_root)" || return 1
@@ -1424,8 +1455,10 @@ _rc_setup_from_manifest() {
     # The tool records the location as given and reads a relative one from
     # where it runs (the root), so an existing file is passed absolute.
     # Anchored first, and -- before each path, so a name that starts with
-    # '-' is not read as an option; no CDPATH for this cd.
-    if [ -f "$manifest" ] && [[ "$manifest" != /* ]]; then
+    # '-' is not read as an option; no CDPATH for this cd. With
+    # --manifest-path it is a repo location, given as it is even when a
+    # file here has that name.
+    if [ -z "$mpath" ] && [ -f "$manifest" ] && [[ "$manifest" != /* ]]; then
         manifest="$PWD/$manifest"
         manifest="$(CDPATH='' cd -- "$(dirname -- "$manifest")" && pwd -P)/$(basename -- "$manifest")"
     fi
@@ -1438,7 +1471,10 @@ _rc_setup_from_manifest() {
     if [ "${#made[@]}" -gt 0 ]; then
         mkdir -p "$root" || return 1
     fi
-    args=(init "$manifest" --distro-dirs --distro "$distro")
+    args=(init "$manifest")
+    [ -n "$mpath" ] && args+=(--manifest-path "$mpath")
+    [ -n "$mref" ] && args+=(--manifest-ref "$mref")
+    args+=(--distro-dirs --distro "$distro")
     [ -n "$role" ] && args+=(--role "$role")
     args+=(${with[@]+"${with[@]}"})
     [ -n "$fetch" ] && args+=(--fetch-from "$fetch")

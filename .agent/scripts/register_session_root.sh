@@ -14,12 +14,17 @@
 #   register_session_root.sh [--dry-run] --manifest <file> --distro <d>
 #                            [--role <r>] [--with <group>]...
 #                            [--fetch-from <prefix>]
+#   register_session_root.sh [--dry-run] --manifest <repo url>
+#                            --manifest-path <file> [--manifest-ref <ref>]
+#                            --distro <d> [the rest as above]
 #
 #   The folder is the current directory (its pwd -P form): there is no
-#   path argument, and no other option. --manifest, --distro, --role,
-#   --with and --fetch-from are passed to register_project.sh as given
-#   (issue 503 part 2): the folder, empty or holding only .claude/, is set
-#   up from the manifest file by the manifest tool's init and registered
+#   path argument, and no other option. --manifest, --manifest-path,
+#   --manifest-ref, --distro, --role, --with and --fetch-from are passed
+#   to register_project.sh as given (issue 503 part 2; --manifest-path and
+#   --manifest-ref, a manifest file in a git repo, issue 615): the folder,
+#   empty or holding only .claude/, is set
+#   up from the manifest by the manifest tool's init and registered
 #   in one call; register_project.sh checks them and refuses what it
 #   refuses. --set takes only build= and test=,
 #   each at most once; register_project.sh validates the values. A key
@@ -92,6 +97,7 @@ source "$SCRIPT_DIR/_project_registry.sh"
 usage() {
     echo "usage: register_session_root.sh [--dry-run] [--set build=<command>] [--set test=<command>]" >&2
     echo "       register_session_root.sh [--dry-run] --manifest <file> --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
+    echo "       register_session_root.sh [--dry-run] --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
     exit 2
 }
 
@@ -102,7 +108,7 @@ MANIFEST_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run) DRY_RUN=1; shift ;;
-        --manifest|--distro|--role|--with|--fetch-from)
+        --manifest|--manifest-path|--manifest-ref|--distro|--role|--with|--fetch-from)
             [[ $# -ge 2 && -n "$2" ]] || usage
             MANIFEST_ARGS+=("$1" "$2")
             shift 2 ;;
@@ -126,7 +132,7 @@ done
 # The manifest options go with --manifest only (a --distro or --role alone
 # would write the registry line's fields, which this script never did).
 if [[ ${#MANIFEST_ARGS[@]} -gt 0 && " ${MANIFEST_ARGS[*]} " != *" --manifest "* ]]; then
-    echo "register_session_root: --distro, --role, --with and --fetch-from go with --manifest" >&2
+    echo "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest" >&2
     exit 2
 fi
 

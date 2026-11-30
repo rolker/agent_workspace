@@ -504,7 +504,7 @@ Status: `decided`
   every type implements every verb, in pre-commit and in CI. Beside the contract, each type has a
   `registration.conf` (#332): the commands a project of the type must have of its own, whether
   registration runs `setup` for a missing hosting directory, the verbs it runs, and whether the type
-  is set up from a manifest file (`manifest=local-file` or `none`, issue 503 part 2), so
+  is set up from a manifest (`manifest=` lists `local-file` and `git-repo`, or says `none`; issues 503, 615), so
   `register_project.sh` names no type; `validate_adapter.sh` checks it too.
 - Workflow scripts call adapter verbs and do not branch on the project type: a grep of `.agent/scripts/`
   for the two type names finds only help text and docstrings, and the dispatcher's one named type,
@@ -538,10 +538,11 @@ Status: `decided`
   keys for a `ros2_colcon` project before it writes anything (the type's `registration_refused` list). A
   manifest in the new format is registered in one step, `register_project.sh <dir> --manifest <file>
   --distro <d>`, whose `setup` runs the tool's `init` in the new or empty directory. `--manifest` takes
-  a file on the local disk: a URL or git location is refused before anything is written, and the
-  refusal names the way for a manifest in a git repo, the tool's `init` in its git form run in the
-  directory, then registering it without `--manifest`; the skill's part of onboarding an empty
-  session folder from a manifest is #473's.
+  a file on the local disk, or, with `--manifest-path <file> [--manifest-ref <ref>]`, the git repo that
+  holds the file, handed to `init` in its git form (issue 615); a URL or git location without
+  `--manifest-path` is refused before anything is written. `onboard-project` offers the git form in an
+  empty session folder: it asks for the repo, the file, a ref, the distro and the role, shows the dry
+  run and asks one yes before anything is fetched.
   Manifest support is a part with its own design (ADR-0022, the rule for parts):
   the routes as built and the design they are moving to (the adapter calling the manifest tool's
   own commands, with a project instance as one of the tool's system directories) are in
@@ -1269,7 +1270,9 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Sessions and roots, Decision register | Review findings on issue 503 part 3: `session_root.sh` checks every directory between the root and the session's for a `.claude` or `.mcp.json` too (ADR-0023, as a consequence of the owner's condition), refuses a dot-directory of the root, and checks the worktrees directory first so its reason is the one given; `subdir=` is said to name a directory, never a distro (only `session_distro` names one, ADR-0024); register row 0023 says so. Sessions and roots grows by 2 lines; the rules stay in the script's header and the ADR | #503 | 1321 |
 | 2026-11-30 | Worktrees | `worktree_enter.sh` compares a package worktree's recorded `distro=` with the distro the calling directory chooses and refuses another, naming both (a review finding on issue 503 part 3; ADR-0024); the base bullet says so. Worktrees grows by 1 line | #503 | 1323 |
 | 2026-11-30 | Sessions and roots | A session says its distro (a review finding on issue 503 part 3): `/start-task` and `run-issue` ask the adapter's `session_distro` once from the session's directory and report the distro it names, or its refusal; the root-rule bullet says so. Sessions and roots grows by 1 line | #503 | 1325 |
-| 2026-11-30 | Documentation layers | The Direction row: the sit-rep's problems include a failing CI run on the default branch, read from GitHub per workflow by `sitrep_ci_main.sh` (issue 550 part 1), so a red main shows once a merge no longer waits for CI; read only, no gate and no notice | #550 | 1326 |
+| 2026-11-30 | Registry and adapters | Registration takes a manifest kept as a file in a git repo (issue 615): `--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]` is handed to `init` in its git form, `registration.conf`'s `manifest=` becomes a word list (`local-file git-repo`), and `onboard-project` offers the git form in an empty session folder. The section grows by 1 line | #615 | 1300 |
+| 2026-11-30 | Change log | Main merged into issue 615's branch after #503 part 3 landed (pull request 614): the rows of both sides are kept, #503's (already on main) before #615's, and their line counts are each side's own file at the time; this row's count is the merged file's | #615 | 1328 |
+| 2026-11-30 | Documentation layers | The Direction row: the sit-rep's problems include a failing CI run on the default branch, read from GitHub per workflow by `sitrep_ci_main.sh` (issue 550 part 1), so a red main shows once a merge no longer waits for CI; read only, no gate and no notice | #550 | 1329 |
 
 ## Glossary
 
