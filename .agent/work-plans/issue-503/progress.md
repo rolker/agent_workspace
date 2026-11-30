@@ -1900,3 +1900,17 @@ Under the manifest-work rule the fix pass after the cold read (merge of origin/m
 Asked at the findings checkpoint for pull request 610 (part 2: registration from a manifest; it also closes issue 599), together with the merge question as the manifest-work rule says, after the Integrated Review at 354c895b with twelve open suggestions and no must-fix. The dialog gave: what the part does; one plan review with ten directions applied; the one code review round's two must-fix findings and the cold read's one, all fixed with tests; that the last fix pass (the merge of main after pull request 611 landed, and the rewording of the refusal message and documents that merge had made false) was read by the agent's own tests and CI only, not by a reviewer; examples of the twelve suggestions; all 10 CI checks passing on head 1c175e65, mergeable and level with main; the outside reviewers (Codex on the one round and as the cold read; Gemini skipped, failed earlier today; Copilot skipped, failed earlier today for lack of quota); and that issue 503 stays open for a later part. The other choices offered were a cold read of the last edits first, hold, and stop.
 
 The follow-up issue for this pull request's deferred suggestions is #613 (one issue, its body naming pull request 610), opened on this answer under the standing authorization of the manifest-work rule.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 09:08 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan names part 3 but does not plan it in detail, so proceed is not open)
+**After**: plan
+**Decision**: revise
+
+The plan checkpoint after a merge. Pull requests 513 and 514 (part 1), 562 (part 4: validate, build and test call the tool) and 610 (part 2: registration from a manifest) are merged; the issue is still open because part 3 remains. `plan.md` is unchanged since its last Plan Review (`f484a921`), but its "Later parts" section says of part 3 "named, not planned in detail", so there is no reviewed plan to implement.
+
+What the revision has to plan, from the plan's own outline: sessions started in `<root>/<distro>/` (superseding ADR-0020's refusal of a subdirectory of a root in no git repository); the session's distro carried into worktrees (the `.worktree-repos` header and `session_root.sh`'s output); `worktree_create.sh`'s three adapter calls agreeing on one distro (Plan Review finding 6); registering a root with several distros; and `setup` for a distro not set up yet through the tool's `add-distro`.
+
+Read at this checkpoint: the tool has no `add-distro` command on main (`tools/repos-manifest/src/repos_manifest/cli.py` does not name it; issue 509, the tool's add-distro, is open). The issue's "Depends on" says that where the adapter needs something the tool does not give yet, the plan says so and stops short of rebuilding it in the adapter. The change to ADR-0020 is a design change and goes to the owner alone at the plan checkpoint.
