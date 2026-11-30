@@ -4148,6 +4148,27 @@ test_setup_from_manifest() {
     assert_eq "git form without --manifest-ref: init given the path only" \
         "TOOL_RAN_IN:$root ARGS:init gh:org/sys.git --manifest-path m.yaml --distro-dirs --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
     rm -rf "$root"; rm -f "$sb/tool.log"
+    # With --manifest-path, a repo location that is also a file's name in
+    # the calling directory is a repo location: given to init as it was,
+    # never made absolute.
+    local loc
+    mkdir -p "$sb/gh:org"
+    : > "$sb/host:sys.git"; : > "$sb/gh:org/sys.git"
+    for loc in host:sys.git gh:org/sys.git; do
+        rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$loc" --manifest-path m.yaml --distro fakefox 2>&1)" || rc=$?
+        assert_contains "git form, '$loc' also a file here: the Running: line shows it as given" \
+            "init $loc --manifest-path m.yaml --distro-dirs" "$out"
+        assert_eq "git form, '$loc' also a file here: init given it as given" \
+            "TOOL_RAN_IN:$root ARGS:init $loc --manifest-path m.yaml --distro-dirs --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+        rm -rf "$root"; rm -f "$sb/tool.log"
+    done
+    # A repo location that starts with '-' is refused with --manifest-path
+    # even when a file of that name exists (it would reach init as an option).
+    : > "$sb/-oX:r.git"
+    rc=0; out="$(run_fresh setup --manifest -oX:r.git --manifest-path m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "git form, a '-' location that is also a file here: a usage error, exit 2, init not run" "2 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rm -rf "$sb/gh:org" "$sb/host:sys.git" "$sb/-oX:r.git"
     # Usage: a value missing, a repeat, a value that starts with '-', the
     # ref without the path, and either without --manifest.
     local a
