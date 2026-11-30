@@ -129,8 +129,7 @@ checkout's entry are left. `--uninstall` removes both scopes' entries.
 checkout's git repository and `agent-workspace:` anywhere else; it reads no
 registry and refuses nothing. `session_root.sh` keeps refusing a package
 repository nested in a root and a subdirectory of a root in no git
-repository, for reasons that are about the root, not the plugin. (The
-second refusal is superseded by ADR-0023.)
+repository, for reasons that are about the root, not the plugin.
 
 ## Consequences
 
@@ -166,6 +165,9 @@ second refusal is superseded by ADR-0023.)
   exception withdrawn; the user tier gains the plugin's `~/.claude` entries
 - [ADR-0017](0017-design-document-is-the-current-picture.md) — why this is
   a new ADR and not an edit of ADR-0018
+- [ADR-0023](0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md)
+  — supersedes decision 6's refusal of a subdirectory of a root in no git
+  repository
 - Issue #446 (this change), #394 (hook entries recognised by path, which
   the CLI's rewrite of `~/.claude/settings.json` needed first), #332
   (registration)
