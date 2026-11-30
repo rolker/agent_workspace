@@ -482,3 +482,21 @@ Run this round: shellcheck --severity=warning on the five changed scripts and th
 ### Findings
 - [x] (must-fix) Enter's distro comparison calls the copy's own adapter; as a linked worktree's copy it reads the worktree's empty registry, prints a misleading "could not be read" note and never refuses a distro mismatch (exit 3). Use `$ROOT_DIR/.agent/scripts/adapter` on both lines, add a case entering a `distro=` package worktree with a conflicting distro through a linked worktree's copy (expects exit 3), and name the main checkout's adapter in the enter row of `script_reference.md:20` — `.agent/scripts/worktree_enter.sh:327`
 - [x] (suggestion) Guard the empty case before resolving: `main="$(cd "$main" ...)"` turns an empty `main` into the cwd (bash `cd ""` succeeds), so the `[ -z "$main" ]` refusal below can never fire; `[ -n "$main" ] &&` before the `cd` keeps the fail-closed intent — `.agent/scripts/_worktree_helpers.sh:98`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2ce32be228241fca, resume 1 of 3)
+
+**PR**: #609 at `e7255952`
+**Addressed**: Local Review at `d9c0d5c` (2026-11-30 12:59 -05:00)
+**Commits**: 7e5ba6f1, e7255952
+
+### Actions
+- [x] (must-fix) Enter's distro comparison called the copy's own adapter: both calls now use `$ROOT_DIR/.agent/scripts/adapter`, as create does. New case in `test_ros2_colcon.sh` ("worktree_enter.sh as a linked worktree's copy refuses another distro (exit 3) and enters from the recorded one, through the main checkout's adapter", in `test_tool_worktree_create_records_distro`): through a linked worktree's copy, entering the `distro=fakefox2` worktree from `<root>/fakefox` is refused with exit 3 and no "could not be read" note, and from `<root>/fakefox2` it is entered with nothing on stderr. Before the fix it failed, 4 checks (exit 0 and the note). The enter row of `script_reference.md` now names the main checkout's adapter for `session_distro` — `.agent/scripts/worktree_enter.sh:330` — `7e5ba6f1`
+- [x] (suggestion) `wt_main_root` now runs `cd` only on a non-empty `registry_main_checkout` answer, so the "(unknown) holds no _worktree_helpers.sh" refusal can fire. New case in `test_worktree_main_root.sh`, "main checkout answered empty": `registry_main_checkout` is stubbed to print nothing and the run starts from another workspace's main checkout; it is refused with exit 1 and nothing on stdout. Before the guard it printed the other workspace (4 failed). The same `cd "$x"` shape at line 88 (`top`, from a `rev-parse --show-toplevel` that succeeded) is left alone, since git prints a path there — `.agent/scripts/_worktree_helpers.sh:98` — `e7255952`
+- [x] (owner-deferred, earlier review) End-to-end test of the four scripts refusing from a workspace worktree outside the main checkout's worktrees folder: still deferred, not done here
+
+### Tests
+Each run on its own, on `e7255952`: test_worktree_main_root: 250 passed, 0 failed; test_ros2_colcon: 1338 passed, 0 failed, 0 skipped; test_worktree_enter_stderr: 35 passed, 0 failed; test_worktree_create: PASS 113, FAIL 0; test_worktree_remove: 138 passed, 0 failed; test_skill_paths: 261 passed, 0 failed; test_dispatch_phase: 244 passed, 0 failed; test_issue_review_entry: 6 passed, 0 failed; test_merge_pr: 187 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_plan_correlation: 18 passed, 0 failed; test_precommit_hook_path: 19 passed, 0 failed; test_project_registry: 423 passed, 0 failed; test_review_code_convergence: 54 passed, 0 failed; test_sitrep_checks: 301 passed, 0 failed; test_triage_reviews_integration: 70 passed, 0 failed; test_user_tier_guard: 64 passed, 0 failed. Commits made with SKIP=validate-script-tests; the full pre-commit pass is left to the host. Not pushed.
