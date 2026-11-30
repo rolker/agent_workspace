@@ -584,3 +584,24 @@ So: the finding for this fix pass is that pull request 609 conflicts with main (
 
 ### Tests
 Each run on its own, on `a001d481`: test_worktree_main_root: 250 passed, 0 failed; test_ros2_colcon: 1360 passed, 0 failed, 0 skipped; test_worktree_create: PASS 113, FAIL 0; test_worktree_remove: 138 passed, 0 failed; test_worktree_enter_stderr: 35 passed, 0 failed; test_skill_paths: 263 passed, 0 failed; test_project_registry: 423 passed, 0 failed; test_user_tier_guard: 64 passed, 0 failed; plus the suites naming `design.md`: test_design_anchors: 82 passed, 0 failed; test_discover_governance: 32 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_real_case_path: 10 passed, 0 failed; test_sitrep_checks: 301 passed, 0 failed; test_sitrep_root: 82 passed, 0 failed; test_update_roadmap: 16 passed, 0 failed. Commit made with SKIP=validate-script-tests; the full pre-commit pass is left to the host. Not pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #609 at `2a2f2e20` (code head: merge `a001d481`)
+**Depth**: Deep (reason: round 4 convergence check per handoff; scope: the merge of origin/main `f1d007d4` into the branch, since round 3 approved `7435374f`)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (round-4 convergence check, per handoff).
+
+Checked:
+- Conflict in `docs/design.md` change log: main's two #615 rows are kept verbatim, followed by the branch's three #585 rows; main's other `docs/design.md` edits (registration.conf `manifest=` word list, `--manifest-path` bullet) are untouched by the merge (`git diff f1d007d4 a001d481 -- docs/design.md` shows only the branch's own hunks). Merged file is 1333 lines, matching the updated merge row. `check_design_anchors.sh` exits 0.
+- Branch diff against its base before and after the merge (`76f1411a..7435374f` vs `f1d007d4..a001d481`, work-plans excluded): identical except the merge row's count 1330 -> 1333.
+- `git diff 7435374f a001d481` over `worktree_create.sh`, `worktree_enter.sh`, `worktree_list.sh`, `worktree_remove.sh`, `_worktree_helpers.sh`: empty. Main's added lines in `.agent/scripts`, `.agent/project_types` and `.claude/skills` name none of the worktree scripts, `_worktree_helpers.sh`, `wt_*` helpers or `SCRIPT_DIR`. Main's `_project_registry.sh` change is the `registration.conf` `manifest=` grammar, read only through `registration_conf_path "$root" ...`; no worktree script or helper reads `registration.conf`. Main's `ros2_colcon/adapter.sh` changes are in `adapter_env`/`_rc_setup_from_manifest` (setup from a manifest), not the worktree verbs; `worktree_create.sh` still calls the adapter through `$ROOT_DIR` (the main checkout).
+- Pushed head `2a2f2e20` differs from `a001d481` only in this progress file.
+
+### Findings
+- [ ] No issues found. LGTM.
