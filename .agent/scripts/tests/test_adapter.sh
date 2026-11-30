@@ -337,7 +337,7 @@ test_validator_passes_complete_adapters() {
     sb="$(make_sandbox)"
     out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
-    assert_contains "reports single_project complete" "single_project: all 13 verbs implemented" "$out"
+    assert_contains "reports single_project complete" "single_project: all 14 verbs implemented" "$out"
 }
 
 test_validator_flags_missing_verbs() {
@@ -351,7 +351,7 @@ test_validator_flags_missing_verbs() {
     assert_eq "exit 1" "1" "$rc"
     assert_contains "flags partial_type" "partial_type: missing verbs" "$out"
     assert_contains "lists a missing verb" "adapter_scope_for_pr" "$out"
-    assert_contains "complete type still passes" "single_project: all 13 verbs implemented" "$out"
+    assert_contains "complete type still passes" "single_project: all 14 verbs implemented" "$out"
 }
 
 test_validator_flags_missing_adapter_file() {
@@ -441,12 +441,12 @@ test_validator_checks_registration_conf() {
     local sb out rc conf
     sb="$(make_sandbox)"
     conf="$sb/.agent/project_types/single_project/registration.conf"
-    printf '# comment\r\n\r\nrequired_commands=build test\r\nsetup=never\r\nrun=none\r\n' > "$conf"
+    printf '# comment\r\n\r\nrequired_commands=build test\r\nsetup=never\r\nrun=none\r\nmanifest=none\r\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "a valid file (CRLF, comments, blanks, run=none): exit 0" "0" "$rc"
     assert_not_contains "a valid file: no complaint" "registration.conf is missing or invalid" "$out"
 
-    printf 'required_commands=build bootstrap\nsetup=sometimes\nsetup=never\nrun=\nextra=1\n' > "$conf"
+    printf 'required_commands=build bootstrap\nsetup=sometimes\nsetup=never\nrun=\nextra=1\nmanifest=url\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "a bad file: exit 1" "1" "$rc"
     assert_contains "a bad file: flagged" "single_project: registration.conf is missing or invalid" "$out"
@@ -455,19 +455,21 @@ test_validator_checks_registration_conf() {
     assert_contains "duplicate key named" "line 3: 'setup' is set twice" "$out"
     assert_contains "empty value named" "line 4: empty value for 'run'" "$out"
     assert_contains "unknown key named" "line 5: unknown key 'extra'" "$out"
+    assert_contains "bad manifest value named" "line 6: manifest must be 'none' or 'local-file', got 'url'" "$out"
 
     printf 'required_commands=build\nsetup=never\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "a missing key: exit 1" "1" "$rc"
     assert_contains "a missing key named" "'run' is not set" "$out"
+    assert_contains "a missing manifest key named" "'manifest' is not set" "$out"
 
-    printf 'required_commands=none\nsetup=never\nrun=install\n' > "$conf"
+    printf 'required_commands=none\nsetup=never\nrun=install\nmanifest=none\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "run=install (registration never runs install): exit 1" "1" "$rc"
     assert_contains "run=install named" "run: 'install' is not one of: build test" "$out"
 
     printf 'test the type never reads it\n' > "$sb/.agent/project_types/single_project/unused_settings"
-    printf 'required_commands=build test\nsetup=never\nrun=build\n' > "$conf"
+    printf 'required_commands=build test\nsetup=never\nrun=build\nmanifest=none\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "a required command the type never reads: exit 1" "1" "$rc"
     assert_contains "the contradiction named" "'test' is required, but the type's unused_settings says it never reads it" "$out"
@@ -1016,6 +1018,15 @@ test_validator_flags_missing_repo_pin() {
     assert_not_contains "no other verb missing" "adapter_worktree_env" "$out"
 }
 
+test_session_distro_emits_nothing() {
+    echo "TEST: single_project session_distro prints nothing and exits 0 (issue 503 part 3)"
+    local sb out rc=0
+    sb="$(make_sandbox)"
+    out="$(run_in_ws "$sb" "$sb/.agent/scripts/adapter" session_distro)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "no output" "" "$out"
+}
+
 test_worktree_env_emits_nothing() {
     echo "TEST: single_project worktree_env emits nothing and exits 0"
     local sb out rc=0
@@ -1267,6 +1278,7 @@ test_worktree_repos_accepts_qualified_issue
 test_worktree_repos_rejects_layer_flags
 test_worktree_repos_requires_issue
 test_worktree_env_emits_nothing
+test_session_distro_emits_nothing
 test_repo_pin_from_origin_head
 test_repo_pin_asks_origin_without_origin_head
 test_repo_pin_undetermined_fails

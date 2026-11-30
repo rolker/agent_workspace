@@ -97,14 +97,10 @@ root "a registered root inside the workspace tree is its own root" "$WSC/project
 root "a registered git root" "$R/gitroot" "$R/gitroot" project gitroot
 check "a package repo nested in a root is refused, naming the hosting dir to start at and the design rule" "$R/gitroot/src/pkg" refuse \
     "lies under the root $R/gitroot, but it is a git repository of its own ($R/gitroot/src/pkg), and a multi-repo project's root is its registered hosting directory, never a package repository nested in it -- start the session at $R/gitroot or a worktree of it" --
-check "a subdirectory of a root in no git repository is refused, saying the root's settings never reach it" "$R/other/sub" refuse \
-    "a session started outside git reads the settings of its own directory, so the root's .claude/settings.json and .claude/settings.local.json (its hooks and permission rules) never reach a session in a subdirectory of the root -- start the session at $R/other" --
-for d in "$R/gitroot/src/pkg" "$R/other/sub"; do
-    err="$(bash "$SR" --dir "$d" 2>&1 >/dev/null)"
-    [[ -n "$err" && "$err" != *plugin* && "$err" != *"local settings"* ]] \
-        && pass "the refusal for ${d#"$R"/} names no plugin and no 'local settings' reason" \
-        || fail "the refusal for ${d#"$R"/} still blames the plugin or local settings: $err"
-done
+err="$(bash "$SR" --dir "$R/gitroot/src/pkg" 2>&1 >/dev/null)"
+[[ -n "$err" && "$err" != *plugin* && "$err" != *"local settings"* ]] \
+    && pass "the refusal for gitroot/src/pkg names no plugin and no 'local settings' reason" \
+    || fail "the refusal for gitroot/src/pkg still blames the plugin or local settings: $err"
 
 root "a root in no git repository, at the root itself" "$R/other" "$R/other" project other
 root "a worktree under a root's own worktrees/" "$R/gitroot/worktrees/issue-gitroot-1" "$R/gitroot" project gitroot
@@ -113,6 +109,95 @@ root "a worktree in a root's worktrees= directory inside the workspace tree: tha
 root "an instance inside its parent: the instance" "$R/par/inst1/sub" "$R/par/inst1" project inst1
 root "a parent root itself" "$R/par" "$R/par" project par
 root "a symlinked path resolves to the physical root" "$(ln -s "$R/gitroot" "$SANDBOX/gr-link" && echo "$SANDBOX/gr-link/src")" "$R/gitroot" project gitroot
+echo "== a subdirectory of a root in no git repository (ADR-0023) =="
+# rootsub <label> <dir> <root> <project> <subdir>: four lines, subdir= last.
+rootsub() {
+    local label="$1" dir="$2" want out rc
+    want="$(printf 'root=%s\ntype=project\nproject=%s\nsubdir=%s' "$3" "$4" "$5")"
+    out="$(bash "$SR" --dir "$dir" 2>"$SANDBOX/err")"; rc=$?
+    [[ "$rc" -eq 0 && "$out" == "$want" ]] && pass "$label" \
+        || fail "$label (rc=$rc out='$out' err='$(cat "$SANDBOX/err")')"
+}
+# nogit: a root in no git repository with neither .claude nor .mcp.json,
+# a plain distro-like directory, a package repo under it, its default
+# worktrees directory holding a package worktree (a plain directory with
+# a repo worktree in src/); nogitwt: the same with a worktrees= override
+# under the root.
+mkdir -p "$R/nogit/d1/deep" "$R/nogit/d2/src" "$R/nogit/worktrees/issue-nogit-x-y-1/src" \
+    "$R/nogitwt/d1" "$R/nogitwt/wt/issue-1" "$R/claude1/x" "$R/mcp1/x" "$R/mcplink/x" \
+    "$R/nogit/.repos-manifest/resolved" "$R/nogit/.notes" "$R/mid/x/sub/deeper" "$R/mid/y/sub/deeper2" \
+    "$R/nogitws" "$WSC/wt2/issue-1"
+mkdir -p "$R/mid/x/.claude"                         # a .claude between the root and the session
+: > "$R/mid/y/sub/.mcp.json"                        # ...and a .mcp.json two levels down
+mkdir -p "$R/nogit/d2/src/pkg" && g -C "$R/nogit/d2/src/pkg" init -q
+g -C "$R/nogit/d2/src/pkg" commit -q --allow-empty -m init
+g -C "$R/nogit/d2/src/pkg" worktree add -q "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" 2>/dev/null
+mkdir -p "$R/claude1/.claude"                       # an empty .claude directory
+: > "$R/mcp1/.mcp.json"                             # only a .mcp.json
+ln -s "$SANDBOX/no-such-mcp" "$R/mcplink/.mcp.json" # a .mcp.json link (dangling)
+cp "$REGFILE" "$SANDBOX/reg.before-nogit"
+cat >> "$REGFILE" <<REG
+nogit    single_project  $R/nogit
+nogitwt  single_project  $R/nogitwt  worktrees=$R/nogitwt/wt
+claude1  single_project  $R/claude1
+mcp1     single_project  $R/mcp1
+mcplink  single_project  $R/mcplink
+mid      single_project  $R/mid
+nogitws  single_project  $R/nogitws  worktrees=$WSC/wt2
+REG
+root "at the root of a root in no git repository: no subdir= line" "$R/nogit" "$R/nogit" project nogit
+rootsub "a plain subdirectory of such a root is accepted, with subdir=" "$R/nogit/d1" "$R/nogit" nogit d1
+rootsub "...and below it, subdir= is the first component" "$R/nogit/d1/deep" "$R/nogit" nogit d1
+rootsub "the other root's former refusal: a subdirectory of a root holding neither file" "$R/other/sub" "$R/other" other sub
+check "a git repository nested under a subdirectory of such a root is refused with the nested-repo message" "$R/nogit/d2/src/pkg" refuse \
+    "lies under the root $R/nogit, but it is a git repository of its own ($R/nogit/d2/src/pkg), and a multi-repo project's root is its registered hosting directory, never a package repository nested in it -- start the session at $R/nogit" --
+check "the root's worktrees directory is refused" "$R/nogit/worktrees" refuse \
+    "is in the worktrees directory ($R/nogit/worktrees) of the root $R/nogit" --
+check "a package worktree (a plain directory) in it is refused, never subdir=worktrees" "$R/nogit/worktrees/issue-nogit-x-y-1" refuse \
+    "is in the worktrees directory ($R/nogit/worktrees)" --
+check "a repository of a package worktree is refused for the worktrees directory, not as a nested repo" "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" refuse \
+    "is in the worktrees directory ($R/nogit/worktrees) of the root $R/nogit" --
+err="$(bash "$SR" --dir "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" 2>&1 >/dev/null)"
+[[ "$err" != *"git repository of its own"* ]] && pass "...and not with the nested-repo reason" \
+    || fail "a package worktree's repository refused as a nested repo: $err"
+check "a worktrees= directory inside the workspace repository: refused for the worktrees directory" "$WSC/wt2/issue-1" refuse \
+    "is in the worktrees directory ($WSC/wt2) of the root $R/nogitws" --
+check "a dot-directory of the root is refused (the manifest tool's records)" "$R/nogit/.repos-manifest" refuse \
+    "is in $R/nogit/.repos-manifest, a dot-directory of the root $R/nogit" --
+check "...and below it" "$R/nogit/.repos-manifest/resolved" refuse "a dot-directory of the root $R/nogit" --
+check "...whatever its name" "$R/nogit/.notes" refuse "is in $R/nogit/.notes, a dot-directory" --
+check "a .claude between the root and the session: refused, naming it" "$R/mid/x/sub" refuse \
+    "and from the root down to it there is $R/mid/x/.claude/: a session started outside git reads the settings of its own directory only" --
+check "...also from further below" "$R/mid/x/sub/deeper" refuse "there is $R/mid/x/.claude/:" --
+rootsub "a .claude in the session's own directory is its own: accepted" "$R/mid/x" "$R/mid" mid x
+check "a .mcp.json two levels between: refused, naming it" "$R/mid/y/sub/deeper2" refuse "there is $R/mid/y/sub/.mcp.json:" --
+rootsub "...while the directory holding it is accepted" "$R/mid/y/sub" "$R/mid" mid y
+check "a worktrees= override under the root is refused too" "$R/nogitwt/wt/issue-1" refuse \
+    "is in the worktrees directory ($R/nogitwt/wt) of the root $R/nogitwt" --
+rootsub "...while a plain subdirectory beside it is accepted" "$R/nogitwt/d1" "$R/nogitwt" nogitwt d1
+check "a root holding an empty .claude directory: refused, naming it and what to do" "$R/claude1/x" refuse \
+    "which is in no git repository, and from the root down to it there is $R/claude1/.claude/: a session started outside git reads the settings of its own directory only, so what a directory above it holds (hooks, permission rules, MCP servers) would never reach a session started in $R/claude1/x -- move or remove $R/claude1/.claude/, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $R/claude1" --
+check "a root holding only .mcp.json: refused, naming it" "$R/mcp1/x" refuse "there is $R/mcp1/.mcp.json:" --
+check "a root holding a .mcp.json link (dangling): refused, naming it" "$R/mcplink/x" refuse "there is $R/mcplink/.mcp.json:" --
+mkdir -p "$R/mcp1/.claude"
+check "a root holding both: refused, naming both" "$R/mcp1/x" refuse "there is $R/mcp1/.claude/ and $R/mcp1/.mcp.json:" --
+mkdir -p "$R/mid/y/.claude"; : > "$R/mid/.mcp.json"
+check "three found, root down: listed with commas and a final and" "$R/mid/y/sub/deeper2" refuse \
+    "there is $R/mid/.mcp.json, $R/mid/y/.claude/ and $R/mid/y/sub/.mcp.json:" --
+rm -rf "$R/mid/y/.claude" "$R/mid/.mcp.json"
+root "the root itself is accepted whatever it holds" "$R/claude1" "$R/claude1" project claude1
+for d in "$R/gitroot/worktrees/issue-gitroot-1" "$WSC/wt/wtroot/issue-wtroot-1" "$R/gitroot/src/deeper" "$WSC/docs"; do
+    out="$(bash "$SR" --dir "$d" 2>/dev/null)"
+    [[ -n "$out" && "$out" != *subdir=* ]] && pass "no subdir= line for ${d#"$SANDBOX"/}" \
+        || fail "subdir= printed (or refused) for ${d#"$SANDBOX"/}: $out"
+done
+out="$(bash "$SR" --dir "$R/nogit/d1" --type project --project nogit 2>&1)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"subdir=d1" ]] && pass "its own issue passes from <root>/d1, with subdir=" \
+    || fail "own issue from <root>/d1 (rc=$rc out=$out)"
+check "an issue of another root is still refused from <root>/d1" "$R/nogit/d1" refuse \
+    "start a session in $R/gitroot for this issue" -- --type project --project gitroot
+cp "$SANDBOX/reg.before-nogit" "$REGFILE"
+
 echo "== path edge cases =="
 check "a registered root's name is no prefix match: /r/foobar is not under /r/foo" "$R/foobar" refuse \
     "is neither in the workspace checkout ($WSC) nor under a registered project root" --

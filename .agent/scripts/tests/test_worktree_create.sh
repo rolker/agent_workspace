@@ -747,6 +747,37 @@ else
     fail "manifest header: ${OUT:0:900}"
 fi
 echo
+echo "=== The manifest header: distro= is written, read, kept by wt_set_manifest_base (issue 503 part 3) ==="
+MD="$SANDBOX/manifest-distro-wt"
+mkdir -p "$MD"
+OUT="$(bash -c '
+    set -euo pipefail
+    source "$1/.agent/scripts/_worktree_helpers.sh"
+    printf "o\tl1_ws/src/a\tfeature/issue-1\n" | wt_write_manifest "$2" demo "owner/a#1" l1 pinned rolling
+    wt_read_manifest "$2" >/dev/null
+    echo "both header=[$(head -n1 "$2/.worktree-repos")] base=[$WT_MANIFEST_BASE] distro=[$WT_MANIFEST_DISTRO] layer=[$WT_MANIFEST_LAYER]"
+    printf "o\tl1_ws/src/a\tfeature/issue-1\n" | wt_write_manifest "$2" demo "owner/a#1" l1 "" rolling
+    wt_read_manifest "$2" >/dev/null
+    echo "noBase header=[$(head -n1 "$2/.worktree-repos")] base=[$WT_MANIFEST_BASE] distro=[$WT_MANIFEST_DISTRO]"
+    wt_set_manifest_base "$2" pinned
+    wt_read_manifest "$2" >/dev/null
+    echo "setBase header=[$(head -n1 "$2/.worktree-repos")] base=[$WT_MANIFEST_BASE] distro=[$WT_MANIFEST_DISTRO] layer=[$WT_MANIFEST_LAYER]"
+    printf "o\tl1_ws/src/a\tfeature/issue-1\n" | wt_write_manifest "$2" demo "owner/a#1" l1 pinned
+    wt_read_manifest "$2" >/dev/null
+    echo "old header=[$(head -n1 "$2/.worktree-repos")] distro=[$WT_MANIFEST_DISTRO]"
+    rm -f "$2/.worktree-repos"
+    WT_MANIFEST_DISTRO=stale; wt_read_manifest "$2" >/dev/null || true
+    echo "none distro=[$WT_MANIFEST_DISTRO]"' _ "$SB" "$MD" 2>&1)"
+if [[ "$OUT" == *"both header=[# project=demo issue=owner/a#1 layer=l1 base=pinned distro=rolling] base=[pinned] distro=[rolling] layer=[l1]"* \
+      && "$OUT" == *"noBase header=[# project=demo issue=owner/a#1 layer=l1 distro=rolling] base=[] distro=[rolling]"* \
+      && "$OUT" == *"setBase header=[# project=demo issue=owner/a#1 layer=l1 distro=rolling base=pinned] base=[pinned] distro=[rolling] layer=[l1]"* \
+      && "$OUT" == *"old header=[# project=demo issue=owner/a#1 layer=l1 base=pinned] distro=[]"* \
+      && "$OUT" == *"none distro=[]"* ]]; then
+    pass "manifest header: distro= written after base=, read in either order, kept when base= is set later; an old header and no manifest read an empty distro"
+else
+    fail "manifest header distro=: ${OUT:0:900}"
+fi
+echo
 echo "=== A named base for an existing branch: wt_check_named_base, every input (issue 429) ==="
 # NB's origin: main = M0 M1; rel = M0 R1. NB is a clone with branches:
 # fromrel (rel plus its own commit), frommain (main plus its own), and an

@@ -43,10 +43,31 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 ```
 
 Pass `--type` only when the user gave it. The script prints `root=`,
-`type=` and `project=` for this session's root. If it exits non-zero,
+`type=` and `project=` for this session's root, and `subdir=<x>` when the
+session was started in `<root>/<x>/` of a root in no git repository
+(ADR-0023): then say the session runs from `<root>/<x>/` when reporting the
+root. `subdir=` names a directory, not a distro, and nothing else reads it. If it exits non-zero,
 **stop and report its message**: it names the directory to start a session
 in for this issue, or says why this directory is no session's root. Do not
 work around it with `cd`.
+
+When it passes and printed a non-empty `project=<name>`, ask the project's
+adapter, once and from this session's directory, which distro the session
+works on (ADR-0024), and report it with the root:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <name> session_distro
+```
+
+When it prints a name `<d>`, say
+"distro `<d>`: the distro this session is working on" (at the top of a
+root with one distro, that one). When it
+prints nothing (a project type or route without a distro), say nothing
+about a distro. When it exits non-zero (for example, a root with several
+distros and this directory in none of them), show its message as it is
+and go on: it does not stop the run; a phase that needs a distro refuses
+on its own.
 
 For the rest of the run, `<type>` below is the user's `--type`, or the
 printed `type=` when none was given. When `<type>` is `project` and the
@@ -196,6 +217,8 @@ recorded as a durable `## Checkpoint` entry on `progress.md` **before** the
 next `dispatch_phase.sh next` call — the timeline alone is the state
 machine, so `/run-issue <N>` on a half-done issue resumes from the newest
 entry with no state anywhere else.
+
+For the manifest work, a dated lighter review level (one code review round, suggestions deferred to one follow-up issue) is in force until the Rolling test of issue 436 passes; it is in `host_standing_rules.md` and this overview describes the loop without it. Under it the host appends a `publish` or `plan` checkpoint that `next` did not raise, in the cases that file names, instead of dispatching a second review round.
 
 **One dispatch path.** Every phase — dispatched or inline — is handed off
 the same way: `dispatch_phase.sh --issue <ref> --skill <phase> [--pr <M>]
@@ -1113,6 +1136,8 @@ merge, by either of the two ways to one:
   re-fetch on the merge answer and before `merge_pr.sh`, which a
   `findings` checkpoint would otherwise reach with no request and no
   cold read.
+
+For the manifest work, the standing rules file (`## Manifest work: the lighter review level`) says when the Copilot request is not made and what the cold read is; read it before this step.
 
 The re-fetch comes first because a review it finds unread goes to
 `triage-reviews`, and its findings to a fix round, before the one request

@@ -42,11 +42,19 @@ This section describes the code as it is. It was checked against
   before anything is fetched; the message names `repos-manifest init` in the root and the
   `project_setting.sh unset` of the three keys (the detail is under "A root that sets
   `source`", below). On the tool route `validate` names them as a
-  second record. `register_project.sh` refuses a `--set` of any of them for a `ros2_colcon`
-  project before it writes anything, through the type's `registration_refused` list, since
-  such a registration could never pass. Their removal is a line of [roadmap.md](roadmap.md).
-- `register_project.sh` writes both. A root set up from a manifest in the new format is made
-  with `repos-manifest init` in that directory first, then registered.
+  second record. `register_project.sh` refuses any of them for a `ros2_colcon` project
+  before it writes anything, through the type's `registration_refused` list, whether given
+  with `--set` or set by a settings file kept from an earlier registration (`--remove
+  --keep-settings`), since such a registration could never pass. Their removal is a line of
+  [roadmap.md](roadmap.md).
+- `register_project.sh` writes both. A root in the new format is set up and registered in one
+  step, from a manifest file on the local disk: `register_project.sh <dir> --manifest <file>
+  --distro <distro> [--role <role>] [--with <group>]... [--fetch-from <prefix>]` writes the
+  registry line (name, type and path only) and runs the adapter's `setup` with those options,
+  which runs `repos-manifest init <file> --distro-dirs ... --yes` in the directory (under "The
+  tool route"). Nothing about the manifest is written to the registry or the settings file.
+  A root set up with `init` by hand is registered with `register_project.sh <dir>`; so is one
+  whose manifest is a file in a git repo, which `--manifest` does not take yet.
 
 ### Two routes
 
@@ -81,26 +89,40 @@ manifest tool, in its own directory:
    and `role=` and `distro=` from the registry line, which the tool route refuses as a second
    record.
 
-`init` reads a manifest from a file on the local disk only. For a URL `source`, the repo is
-cloned by hand at `source_ref`, and `init` is given the file at `source_path` in the clone
-(`manifest.yaml` when it is unset). The tool records that file's path and reads the file
-again on every `sync`, but it never fetches the clone. The clone is kept, since `sync` fails
-without it, and it is kept at `source_ref` by hand before each `sync` (a `git pull` for a
-branch).
-Until the tool reads a manifest from a git repo itself (see "What the tool has to give"),
-such a root can go on using an old manifest without a word, which the removed route, by
-fetching the manifest afresh on every `setup` and `sync`, did not allow.
+Or the instance is set up in a new, empty directory, which the refusal names too, and the
+old root is then removed from the registry with `register_project.sh --remove <name>`. For a
+`source` that is a path, the new directory is set up and registered in one step,
+`register_project.sh <dir> --manifest <file> --distro <distro> [--role <role>]`. For a URL
+`source`, the `init` command below is run in the new directory, which is then registered with
+`register_project.sh <dir>`, since `--manifest` takes a file on the local disk only.
+
+For a URL `source`, `init` is given the manifest as a file in a git repo: the URL,
+`--manifest-ref <source_ref>` and `--manifest-path <source_path>` (`manifest.yaml` when it
+is unset), which the refusal prints in its `init` command. The tool records them and reads the
+file from the repo afresh at every `sync`, `status` and `show`, so no clone is kept by hand and
+the root cannot go on using an old manifest without a word, as the removed route could not.
+A `source_ref` that is a commit is not read yet (see "What the tool has to give"); the refusal
+says so, and a branch or tag that holds it is given instead.
 
 A root the removed route set up holds its checkouts under `layers/main/<layer>_ws/src`, which
 may hold local work, and its generated directories `configs/manifest-resolved*`. `init` in
 that root reads neither: it clones every repo again under `<root>/<distro>/`. Work in the old
-checkouts is pushed first, and they are removed by hand once the new ones are in use. Setting
-the instance up in a new, empty directory instead keeps the two apart, as "A project instance
-is a system directory" describes.
+checkouts is pushed first, and they are removed by hand once the new ones are in use. Package
+worktrees made on the old layout keep the environment script written when they were made,
+with the old `layers/main/<layer>_ws` paths, each behind a guard that passes over a missing
+file without a word: once the old checkouts are removed, a build in such a worktree no longer
+finds the packages of the layers below. The work in those worktrees is saved (committed and
+pushed), and they are made again on the tool's layout before the old checkouts are removed.
+Setting the instance up in a new, empty directory instead keeps the two apart, as "A project
+instance is a system directory" describes.
 
-A new root is never registered with `source`: `register_project.sh` refuses a `--set` of
-`source`, `source_ref` or `source_path` for a `ros2_colcon` project before it writes
-anything. The directory is made, `init` is run in it, and it is registered without them.
+A new root is never registered with `source`: `register_project.sh` refuses `source`,
+`source_ref` or `source_path` for a `ros2_colcon` project before it writes anything, given
+with `--set` or set by a settings file kept from an earlier registration; for a kept file the
+refusal names it and the lines to remove. The new root is registered from the manifest file
+with `--manifest`, or set up with `init` first and registered without it, as above. A
+manifest given to `--manifest` as a URL or a git location is refused before anything is
+written: registration takes a file on the local disk (under "The tool route").
 
 ### The tool route
 
@@ -109,6 +131,31 @@ The first cut of the design below (issue 503 part 1): a directory set up by hand
 as one `ros2_colcon` project, from the workspace (`register_project.sh <root>`, the type
 detected from `.repos-manifest/`) or from a session at the root (`register_session_root.sh`).
 The root need not be a git repository. The registry line holds its name, type and path only.
+
+Registration also sets such a root up itself (issue 503 part 2): `register_project.sh <dir>
+--manifest <file> --distro <distro> [--role <role>] [--with <group>]... [--fetch-from
+<prefix>]`, or `register_session_root.sh` with the same options from a session in the folder.
+The directory is new, or empty but for a `.claude/` a session may have written there; one that
+holds anything else, or is set up already, is refused. The type is the one whose
+`registration.conf` says `manifest=local-file`. The adapter's `setup` with those options runs
+`cd <dir> && repos-manifest init <file> --distro-dirs --distro <distro> [--role <role>]
+[--with <group>]... [--fetch-from <prefix>] --yes`: `--yes` because the question before
+fetching is the session's, asked with `repos-manifest show` first. Then the usual gate runs
+the adapter's `validate`. When `init` makes nothing, the directories made for it are removed;
+when it made the system and a clone or a later check failed, nothing in the directory is
+removed and the next step named is the tool's `sync`, then registering the directory without `--manifest`.
+
+Registration takes the manifest as a file on the local disk only. A manifest given to
+`--manifest` as a URL or a git location (`scheme://...`, `user@host:path`) that is not an
+existing file is refused before anything is written, a dry run too, with its user name and
+password masked. The tool reads a manifest kept as a file in a git repo, so the refusal names
+the way for it: make the directory and in it run `repos-manifest init <repo url>
+--manifest-path <file> [--manifest-ref <branch or tag>] --distro-dirs --distro <distro>
+[--role <role>]`, with the `--with` and `--fetch-from` given, then register the directory
+with the same command without `--manifest`, `--distro`, `--role`, `--with` and
+`--fetch-from`. A manifest at an `http` or `https` URL that is not a git repo is not read by
+the tool, and the refusal says to save it to the local disk and give that file. Handing the
+git form through to `init` from registration is a later change.
 
 - **What it reads.** Only the tool's resolved files for one distro,
   `.repos-manifest/resolved/<distro>/`: `layers.txt` (the layers in order, the unnamed layer
@@ -143,9 +190,22 @@ The root need not be a git repository. The registry line holds its name, type an
   (every adapter call it makes comes from that directory, so all read that distro), and
   from the root it is refused before anything is made; any other verb is run from inside
   `<root>/<distro>/` (a call to the adapter itself may give its own `--from <root>/<distro>`
-  instead). A session is still started at the
-  root; a session started inside a distro's directory is a later part (ADR-0020 refuses a
-  subdirectory of a root in no git repository).
+  instead). A package worktree carries its distro: `worktree_create.sh` asks the adapter's
+  `session_distro` first, from the directory it is called from, and records the answer in the
+  worktree's `.worktree-repos` header as `distro=`; a call from inside the worktree (wherever the
+  registered worktrees directory is) then chooses that distro, after the distro-directory rule
+  and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
+  for it, never replaced by another; a worktree made before the field has none and is refused
+  on a root with several distros, as before. A call from inside the registered worktrees
+  directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
+  `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
+  `subdir=` with the directory's name, never read as a distro), and its calls then come from
+  that distro's directory, so the adapter's `session_distro` names that distro; such a session has
+  its own memory, history and approvals, apart from a session at the root. A session says
+  which distro it is working on through the adapter: `/start-task` and `/run-issue` ask
+  `session_distro` once, from the session's directory, and report the name it prints (at the
+  top of a root with one distro, that one), or its refusal as it is (several distros and the
+  session in none of them); they say nothing about a distro when it prints nothing.
 - **`setup` and `sync`** run `repos-manifest sync --distro <distro>` in the root: `--distro
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
   no `--distro` only from outside every distro's directory when nothing is resolved yet. They
@@ -255,7 +315,9 @@ environment script for it. The script sources the ROS distro, then each lower la
 main checkout, then the main checkout's copy of the same layer, then the worktree's own
 build. `layers/main` holds the default checkouts on the bootstrap route, and
 `<root>/<distro>/<layer>` on the tool route; no issue work is done there. A lower layer with no
-`install/local_setup.bash` when the worktree is made is named in a note on its creation.
+`install/local_setup.bash` when the worktree is made is named in a note on its creation. On the
+tool route the worktree's `.worktree-repos` header records the distro its creation chose
+(`distro=`), and the adapter reads it from inside the worktree (under "The tool route").
 
 ### Installing the resolver
 
@@ -339,7 +401,7 @@ instance's directory, for one distro.
 `setup`, `sync`, `build`, `test` and `validate` each act on one distro of the instance: for
 the adapter's commands, the one the directory the call comes from chooses, except that
 `validate` from outside every distro's directory checks each distro in turn (under "The tool
-route"). A session started inside a distro's directory is a later part.
+route"). A session may be started inside a distro's directory (ADR-0023).
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:
 
@@ -368,8 +430,9 @@ result as an agent going through the adapter.
 ### What the tool has to give
 
 What the adapter needs from the tool is asked of the tool, not rebuilt in the adapter. The
-status it reads is given now. The rest is what the removed manifest route gave and the tool's
-design does not give yet, so a root on the tool route goes without it until the tool does:
+status it reads and a manifest read from a git repo are given now. The rest is what the removed
+manifest route gave and the tool's design does not give yet, so a root on the tool route goes
+without it until the tool does:
 
 - **A status a script can read.** The tool gives it now: `repos-manifest status --json`
   prints one document a script can read, which also gives the role and the distros the system
@@ -378,8 +441,18 @@ design does not give yet, so a root on the tool route goes without it until the 
   part 4, under "The tool route").
 - **Protection against two runs at once.** The adapter's manifest route, removed in issue
   569, locked its fetch and resolve. The tool's design has no lock.
+- **A manifest read from a git repo.** The tool gives it now: a manifest given to `init` as a
+  file in a git repo is read from the repo afresh at every `sync`, `status` and `show`, with
+  `git` as it is set up on the machine, so a root never goes on using an old manifest without
+  a word, as on the removed manifest route, which fetched a URL `source` afresh on every
+  `setup` and `sync`. Until the tool's `local_manifest` is built, a manifest edited in the
+  clone of its repo is not read. Registration with `--manifest` does not hand the git form to
+  `init` yet: such a root is set up with `init` and registered without `--manifest` (under
+  "The tool route").
 - **Time limits on fetches.** The removed manifest route bounded its fetches, and the
-  resolver bounded its clones of parent manifests. The tool's design sets no limit on `sync`.
+  resolver bounded its clones of parent manifests. The tool bounds its read of a manifest
+  from a git repo when there is no terminal, at 60 seconds, and at 1 MiB for the file; its
+  design sets no limit on `sync`'s fetches of the repos.
 - **A failed resolve changes nothing.** The removed manifest route kept the previous
   generated directory when a fetch or a resolve failed, and swapped the new one in whole.
   The tool's `resolve` replaces its output whole or not at all, which also keeps a reader
@@ -388,20 +461,13 @@ design does not give yet, so a root on the tool route goes without it until the 
   before it resolves, so a manifest that does not resolve can leave that clone moved
   forward; the resolved output and every other repo have to stay as they were, and `sync`
   has to say that the manifest is what failed.
-- **A manifest read from a git repo.** The removed manifest route fetched a URL `source`
-  afresh on every `setup` and `sync`, so a root could not go on using an old manifest
-  without a word. `init` reads a manifest from a file on the local disk only, so such a root
-  is set up from a clone made by hand that the tool never fetches, and that clone is
-  updated by hand (under "A root that sets `source`"). The tool's design gives the manifest
-  as a file in a git repo, whose clone `sync` updates before it resolves; until the tool
-  does, that clone is the person's to keep up to date.
 - **A manifest named by a commit.** `source_ref` could name a commit on the removed manifest
   route. The tool's git form takes a branch or a tag, so a manifest pinned to a commit is set
   up with a branch or tag until the tool takes a commit.
 
 Three of the removed manifest route's guarantees are covered by the tool's design as it is:
-it reads the manifest file again on every `sync` (for a manifest on the local disk; a URL
-`source` is the case above, read again from a clone nothing fetches), its `sync` deletes nothing and leaves local work alone, and an
+it reads the manifest file again on every `sync` (from the local disk, or from its git repo
+for a URL `source`), its `sync` deletes nothing and leaves local work alone, and an
 interrupted `init` leaves either nothing, in which case registration is run again, or a
 system whose first sync `sync` finishes.
 
@@ -431,16 +497,19 @@ remotes. After that the tool's record in `.repos-manifest/` is the one record. T
 asks the tool for the role and the distros when it needs them, through `status`, and keeps no
 second copy that could disagree. The one thing it reads from `.repos-manifest/` directly is
 the resolved `.repos` files and layer order, which are the tool's stated output. On the tool
-route none of the five records below is read, and `validate` refuses each one it finds. Until
-every instance is on the tool, the bootstrap route still reads `distro=` from the registry
-line. `source`, `source_ref` and `source_path` are read by no route (the manifest route that
+route none of the five records below is read, and `validate` refuses each one it finds.
+Registration with `--manifest` (under "The tool route") does this today for a manifest file on
+the local disk: the role, the distro, the groups and the fetch prefix go to `init` and nowhere
+else. A manifest in a git repo is given to `init` in its git form by hand, and the root is
+then registered without `--manifest`, which records nothing about it either. Until every instance is on the tool, the bootstrap route still reads `distro=` from the
+registry line. `source`, `source_ref` and `source_path` are read by no route (the manifest route that
 read them is removed); they stay accepted in the settings file until all five go together.
 
 The settings keys map onto the manifest's location in its git form, as given to `init`:
 
 | Settings key | Target, as given to `init` |
 |---|---|
-| `source` (a URL) with `source_ref` and `source_path` | The target: the manifest as a file in a git repo, its URL, `--manifest-ref` (a branch or a tag; see "What the tool has to give" for a commit) and `--manifest-path`. The path is always passed, `manifest.yaml` when none was given, because the tool takes a URL with no path as the file itself. `init` takes neither option today: the repo is cloned by hand at `source_ref` and `init` is given the file at `source_path` in the clone, which is then updated by hand (under "A root that sets `source`") |
+| `source` (a URL) with `source_ref` and `source_path` | The target: the manifest as a file in a git repo, its URL, `--manifest-ref` (a branch or a tag; see "What the tool has to give" for a commit) and `--manifest-path`. The path is always passed, `manifest.yaml` when none was given, because the tool takes a URL with no path as the file itself. The tool reads the file from the repo afresh at every `sync` (under "A root that sets `source`") |
 | `source` (a path) | The manifest as a path on the local disk |
 | `role=` and `distro=` on the registry line | `--role` and `--distro` |
 | nothing | `--with`, `--fetch-from`, `--remote` |
@@ -488,13 +557,11 @@ no user and is removed, with `bootstrap_url` and `configs/manifest`.
 
 ## Not decided
 
-- How a session started inside a distro's directory is accepted (ADR-0020 refuses a
-  subdirectory of a root in no git repository today), how the distro a worktree is for is
-  carried into it, and how a session gives the version of the manifest for a distro it adds
-  whose manifest is on a branch of its own (`add-distro --manifest-ref`). Which distro the
-  adapter's commands act on is decided: the directory the call comes from (under "The tool
-  route"). A worktree's environment script is written for one distro, the one its creation
-  chose.
+- How a session gives the version of the manifest for a distro it adds whose manifest is on
+  a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is issue 509). Which
+  distro the adapter's commands act on is decided: the directory the call comes from (under
+  "The tool route"), and a session may start inside a distro's directory (ADR-0023). A
+  worktree's environment script is written for one distro, the one its creation chose.
 - Which distro runs on the host and which in a container. That is a fact about a machine. It
   would be recorded with the instance, and the adapter would use it to decide where `build`
   runs.

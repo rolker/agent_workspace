@@ -953,8 +953,8 @@ test_validator_accepts_ros2_colcon() {
     sb="$(make_sandbox)"
     out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
-    assert_contains "ros2_colcon complete" "ros2_colcon: all 13 verbs implemented" "$out"
-    assert_contains "single_project still complete" "single_project: all 13 verbs implemented" "$out"
+    assert_contains "ros2_colcon complete" "ros2_colcon: all 14 verbs implemented" "$out"
+    assert_contains "single_project still complete" "single_project: all 14 verbs implemented" "$out"
 }
 
 # ---- Distro resolution ----
@@ -2828,7 +2828,7 @@ test_source_without_tool_root_refused() {
         assert_contains "$label: names the unset" "project_setting.sh unset tiered source source_ref source_path" "$out"
         assert_contains "$label: says the manifest must list distros" "from a manifest that lists its distros (the adapter refuses a root set up without --distro-dirs)" "$out"
         assert_contains "$label: points at the design's section" "More in docs/manifest/design.md, under \"A root that sets source\"" "$out"
-        assert_not_contains "$label: a path source gets no clone step" "init reads a local file only" "$out"
+        assert_not_contains "$label: a path source gets no git-form line" "init reads the manifest from its repo" "$out"
     done
     assert_eq "nothing imported: vcs not run" "" "$(cat "$sb/vcs.log" 2>/dev/null)"
     assert_eq "nothing built or tested: colcon not run" "false" "$([ -e "$sb/colcon.log" ] && echo true || echo false)"
@@ -2856,18 +2856,29 @@ test_source_without_tool_root_refused() {
     out="$(run_adapter "$sb" setup 2>&1)" || true
     assert_contains "a dangling manifest-resolved link alone: named too" "init does not read the old checkouts" "$out"
     rm -rf "$fresh/configs"
-    # A URL source: init reads a local file only, so the message names the
-    # clone at source_ref and the file at source_path inside it, and says
-    # the clone is kept and updated by hand (the tool never fetches it).
+    # A URL source: the tool reads the manifest from its repo, so the
+    # message gives init the git form: the url, --manifest-ref when
+    # source_ref is set, and --manifest-path (manifest.yaml by default).
     printf 'source=https://example.invalid/m.git\nsource_ref=v1\nsource_path=sys/m.yaml\n' > "$sb/.agent/projects.d/tiered"
     rc=0; out="$(run_adapter "$sb" setup 2>&1)" || rc=$?
     assert_eq "URL source, setup: exit 1" "1" "$rc"
-    assert_contains "URL source: names the clone and the file" \
-        "init reads a local file only: clone https://example.invalid/m.git at v1 and give init sys/m.yaml in the clone; the clone is kept and never fetched by the tool, so keep it at source_ref by hand before each sync (a git pull for a branch)" "$out"
+    assert_contains "URL source: init in the git form" \
+        "For this URL source, init reads the manifest from its repo, afresh at every sync, so no clone is kept by hand: in $fresh, run " "$out"
+    assert_contains "URL source: the url, the ref and the path" \
+        "init https://example.invalid/m.git --manifest-ref v1 --manifest-path sys/m.yaml --distro-dirs --distro <distro> [--role <role>]" "$out"
+    assert_not_contains "URL source: no clone kept by hand" "init reads a local file only" "$out"
+    assert_not_contains "a tag: no commit sentence" "source_ref is a commit" "$out"
+    assert_contains "URL source: a new directory is set up with that init and registered without --manifest" \
+        "Or set the instance up in a new, empty directory: run the init above for this URL source there, then register <dir> without --manifest (registration with --manifest takes a file on the local disk)" "$out"
+    assert_not_contains "URL source: no one-step --manifest registration offered" "registering <dir> with --manifest <file>" "$out"
     printf 'source=https://example.invalid/m.git\nsource_ref=v1\n' > "$sb/.agent/projects.d/tiered"
     out="$(run_adapter "$sb" setup 2>&1)" || true
     assert_contains "URL source without source_path: the file is manifest.yaml" \
-        "give init manifest.yaml in the clone;" "$out"
+        "init https://example.invalid/m.git --manifest-ref v1 --manifest-path manifest.yaml --distro-dirs" "$out"
+    printf 'source=https://example.invalid/m.git\nsource_ref=0123456789abcdef0123456789abcdef01234567\n' > "$sb/.agent/projects.d/tiered"
+    out="$(run_adapter "$sb" setup 2>&1)" || true
+    assert_contains "a commit as source_ref: said the tool takes a branch or tag" \
+        "source_ref is a commit, and the tool reads a manifest at a branch or a tag only, not yet at a commit: give --manifest-ref a branch or tag that holds it" "$out"
     printf 'source=%s\n' "$sb/m.yaml" > "$sb/.agent/projects.d/tiered"
     # The registry line's distro and role go into the init command, and
     # the unset names them as fields to remove; without them, placeholders
@@ -2877,6 +2888,8 @@ test_source_without_tool_root_refused() {
     rc=0; out="$(run_adapter "$sb" setup 2>&1)" || rc=$?
     assert_eq "distro and role on the line, setup: exit 1" "1" "$rc"
     assert_contains "the line's distro and role in the init command" "init <manifest> --distro-dirs --distro fakefox --role sim" "$out"
+    assert_contains "a path source: the one-step registration with --manifest, with the line's distro and role" \
+        "Or set the instance up in a new, empty directory and register it in one step, registering <dir> with --manifest <file> --distro fakefox --role sim" "$out"
     assert_contains "the line's fields named to remove" "unset tiered source source_ref source_path, and role= and distro= from its line in .agent/projects.local" "$out"
     sed -i 's|^tiered ros2_colcon projects/tiered distro=fakefox role=sim$|tiered ros2_colcon projects/tiered distro=fakefox|' "$sb/.agent/projects.local"
     out="$(run_adapter "$sb" setup 2>&1)" || true
@@ -3645,7 +3658,7 @@ test_tool_package_worktree() {
     assert_contains "creation names the unnamed layer, not built yet" \
         "NOTE: layer _unnamed is not built ($root/fakefox/install/local_setup.bash missing)" "$out"
     assert_eq "the header records the resolved pin as base=" \
-        "# project=toolsys issue=owner/pkg_a#503 layer=core base=fakefox" "$(head -n1 "$wt/.worktree-repos" 2>/dev/null)"
+        "# project=toolsys issue=owner/pkg_a#503 layer=core base=fakefox distro=fakefox" "$(head -n1 "$wt/.worktree-repos" 2>/dev/null)"
     assert_eq "on feature/issue-503" "feature/issue-503" "$(git -C "$wt/core_ws/src/pkg_a" branch --show-current 2>/dev/null)"
     assert_eq "the branch starts at origin's fakefox" \
         "$(git -C "$root/fakefox/core/src/pkg_a" rev-parse refs/remotes/origin/fakefox)" \
@@ -4033,7 +4046,7 @@ test_tool_package_worktree_two_distros() {
         --layer core --package-repos pkg_a 2>&1)" || rc=$?
     assert_eq "from inside <root>/fakefox: exit 0" "0" "$rc"
     assert_eq "base= is fakefox's pin" \
-        "# project=toolsys issue=owner/pkg_a#504 layer=core base=fakefox" "$(head -n1 "$wt/.worktree-repos" 2>/dev/null)"
+        "# project=toolsys issue=owner/pkg_a#504 layer=core base=fakefox distro=fakefox" "$(head -n1 "$wt/.worktree-repos" 2>/dev/null)"
     assert_eq "the branch starts at origin's fakefox" \
         "$(git -C "$root/fakefox/core/src/pkg_a" rev-parse refs/remotes/origin/fakefox)" \
         "$(git -C "$wt/core_ws/src/pkg_a" rev-parse HEAD 2>/dev/null)"
@@ -4045,6 +4058,401 @@ if [ -f $root/fakefox/core/install/local_setup.bash ]; then source $root/fakefox
 if [ -f $wt/core_ws/install/local_setup.bash ]; then source $wt/core_ws/install/local_setup.bash; fi" \
         "$(cat "$wt/env.sh" 2>/dev/null)"
     assert_not_contains "env.sh names nothing of fakefox2" "fakefox2" "$(cat "$wt/env.sh" 2>/dev/null)"
+}
+
+# Issue 503 part 3: session_distro, the distro= header field, and rule 1a
+# (the adapter reads it from inside a package worktree); rule 1 skips the
+# registered worktrees directory whatever its name.
+test_tool_session_distro() {
+    echo "TEST: tool route: session_distro prints the distro the calling directory chooses, or refuses as every verb does (issue 503 part 3)"
+    local sb root out rc=0
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    out="$(run_tool "$sb" "$root/fakefox2" session_distro 2>&1)" || rc=$?
+    assert_eq "from <root>/fakefox2: fakefox2, exit 0" "0 fakefox2" "$rc $out"
+    rc=0; out="$(run_tool "$sb" "$root/fakefox/core/src/pkg_a" session_distro 2>&1)" || rc=$?
+    assert_eq "from below <root>/fakefox: fakefox" "0 fakefox" "$rc $out"
+    rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
+    assert_eq "from the root, two distros: exit 1" "1" "$rc"
+    assert_contains "from the root: the distros listed" "several distros (fakefox, fakefox2)" "$out"
+    mkdir -p "$root/notyet"
+    rc=0; out="$(run_tool "$sb" "$root/notyet" session_distro 2>&1)" || rc=$?
+    assert_eq "from <root>/notyet, nothing resolved for it: exit 1" "1" "$rc"
+    assert_contains "from <root>/notyet: names the tool's sync for it" "sync --distro notyet" "$out"
+    rmdir "$root/notyet"
+    rm -rf "$root/.repos-manifest/resolved/fakefox2"
+    rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
+    assert_eq "from the root, one distro: that one" "0 fakefox" "$rc $out"
+    # The bootstrap route: the registry or bootstrap.yaml sets the distro,
+    # not the session: nothing printed.
+    local sb2
+    sb2="$(make_sandbox)"
+    make_toolchain_stubs "$sb2"
+    make_fresh_project "$sb2" >/dev/null
+    rc=0; out="$(run_adapter "$sb2" session_distro 2>&1)" || rc=$?
+    assert_eq "bootstrap route: nothing printed, exit 0" "0 " "$rc $out"
+}
+
+test_tool_worktree_header_distro() {
+    echo "TEST: tool route: a package worktree records distro=, and calls from inside it choose that distro (issue 503 part 3)"
+    local sb root out rc=0 wt hdr
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    wt="$root/worktrees/issue-toolsys-owner-pkg_a-7"
+    mkdir -p "$wt/core_ws/src"
+    hdr="# project=toolsys issue=owner/pkg_a#7 layer=core base=main"
+    printf '%s distro=fakefox2\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "inside a worktree recording distro=fakefox2: fakefox2" "0 fakefox2" "$rc $out"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src" env 2>&1)" || rc=$?
+    assert_eq "from a subdirectory of it: env exit 0" "0" "$rc"
+    assert_contains "from a subdirectory of it: fakefox2's underlay" "rosroot/fakefox2/setup.bash" "$out"
+    rc=0; out="$(run_tool "$sb" "$wt" validate 2>&1)" || rc=$?
+    assert_contains "validate from it covers fakefox2" "for distro fakefox2 (" "$out"
+    assert_not_contains "validate from it: fakefox not checked" "for distro fakefox (" "$out"
+    rc=0; out="$(run_tool "$sb" "$wt" repo_pin pkg_a 2>/dev/null)" || rc=$?
+    assert_eq "repo_pin from it reads fakefox2's pin" "main" "${out%%$'\t'*}"
+    # base= written after distro= (wt_set_manifest_base appends) is read the same.
+    printf '# project=toolsys issue=owner/pkg_a#7 layer=core distro=fakefox base=main\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "distro= before base=: read the same" "0 fakefox" "$rc $out"
+    # A header with no distro= (made before the field) falls through: refused with two distros, saying why.
+    printf '%s\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
+    assert_eq "no distro= in the header, two distros: refused" "1" "$rc"
+    assert_contains "no distro=: the distros listed" "several distros (fakefox, fakefox2)" "$out"
+    assert_contains "no distro=: the worktree named as made before the field" "The package worktree $wt records no distro=" "$out"
+    # Another project's header: not read, falls through.
+    printf '# project=other issue=owner/pkg_a#7 layer=core distro=fakefox2\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
+    assert_eq "a header of another project: not read, refused with two distros" "1" "$rc"
+    assert_not_contains "a header of another project: not named" "records no distro=" "$out"
+    # A bad name: refused, never passed over.
+    printf '%s distro=Bad-Name\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
+    assert_eq "distro= not a distro name: refused" "1" "$rc"
+    assert_contains "distro= not a distro name: named" "invalid ROS distro name 'Bad-Name' (the distro= field of $wt/.worktree-repos)" "$out"
+    # An unresolved recorded distro: refused, naming the tool's sync for it, never another distro.
+    printf '%s distro=gone\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
+    assert_eq "distro= not resolved: refused" "1" "$rc"
+    assert_contains "distro= not resolved: names the tool's sync for it" "sync --distro gone" "$out"
+    assert_not_contains "distro= not resolved: no other distro's underlay" "setup.bash" "$out"
+    # A .worktree-repos inside a checked-out package never shadows the worktree's own header.
+    printf '%s distro=fakefox2\n' "$hdr" > "$wt/.worktree-repos"
+    mkdir -p "$wt/core_ws/src/pkg_x"
+    printf '%s distro=fakefox\n' "$hdr" > "$wt/core_ws/src/pkg_x/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_x" session_distro 2>&1)" || rc=$?
+    assert_eq "a shadowing .worktree-repos in a package: the worktree's own header (fakefox2)" "0 fakefox2" "$rc $out"
+    # A shadowing file alone (the worktree's top has none) chooses nothing: refused with two distros.
+    rm -f "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_x" session_distro 2>&1)" || rc=$?
+    assert_eq "only a package's .worktree-repos: not read, refused with two distros" "1" "$rc"
+    # Outside the registered worktrees directory, a .worktree-repos is never read.
+    mkdir -p "$sb/elsewhere"
+    printf '%s distro=fakefox2\n' "$hdr" > "$sb/elsewhere/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$sb/elsewhere" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos outside the worktrees directory: not read, refused" "1" "$rc"
+    rm -rf "$sb/elsewhere" "$wt/core_ws/src/pkg_x"
+    # One distro: a header without distro= still takes the one (rule 2), as before.
+    rm -rf "$root/.repos-manifest/resolved/fakefox2"
+    printf '%s\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "one distro, no distro= in the header: the one" "0 fakefox" "$rc $out"
+}
+
+test_tool_rule1_skips_registered_worktrees_dir() {
+    echo "TEST: tool route: rule 1 never takes the registered worktrees directory (a worktrees= override under the root) for a distro (issue 503 part 3)"
+    local sb root out rc=0 wt
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    sed -i "s|^toolsys ros2_colcon $root\$|toolsys ros2_colcon $root worktrees=$root/wt|" "$sb/.agent/projects.local"
+    wt="$root/wt/issue-toolsys-owner-pkg_a-8"
+    mkdir -p "$wt/core_ws/src"
+    printf '# project=toolsys issue=owner/pkg_a#8 layer=core base=main distro=fakefox2\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws" session_distro 2>&1)" || rc=$?
+    assert_eq "inside a worktree in <root>/wt recording fakefox2: fakefox2, not wt" "0 fakefox2" "$rc $out"
+    rc=0; out="$(run_tool "$sb" "$root/wt" session_distro 2>&1)" || rc=$?
+    assert_eq "from <root>/wt itself: refused, in none of the distros" "1" "$rc"
+    assert_contains "from <root>/wt itself: the distros listed" "several distros (fakefox, fakefox2)" "$out"
+    assert_not_contains "from <root>/wt itself: wt never taken as a distro" "'wt'" "$out"
+    rc=0; out="$(run_tool "$sb" "$root/fakefox" session_distro 2>&1)" || rc=$?
+    assert_eq "a distro's directory still chooses it" "0 fakefox" "$rc $out"
+}
+
+# worktree_create.sh asks session_distro first, from the directory it is
+# called from, and records the answer; dispatch_phase.sh base, before any
+# worktree exists, reads the same directory (its adapter calls take the cwd).
+test_tool_worktree_create_records_distro() {
+    echo "TEST: tool route: worktree_create.sh records the calling directory's distro, and from inside the worktree every call reads it; dispatch_phase.sh base from the root and from <root>/<d> (issue 503 part 3)"
+    local sb root out rc=0 wt
+    sb="$(make_worktree_sandbox)"
+    make_toolchain_stubs "$sb"
+    cp "$REAL_ROOT/.agent/scripts/dispatch_phase.sh" "$REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/.agent/scripts/"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    # dispatch_phase.sh base, no worktree yet: from the root, refused; from <root>/fakefox2, fakefox2's pin.
+    rc=0; out="$(cd "$root" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys \
+        --layer core --package-repos pkg_a 2>&1)" || rc=$?
+    assert_eq "base from the root, two distros: exit 2" "2" "$rc"
+    assert_contains "base from the root: the adapter's refusal shown" "several distros (fakefox, fakefox2)" "$out"
+    rc=0; out="$(cd "$root/fakefox2" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys \
+        --layer core --package-repos pkg_a 2>&1)" || rc=$?
+    assert_eq "base from <root>/fakefox2: fakefox2's pin of pkg_a" "0 base=main" "$rc $out"
+    rc=0; out="$(cd "$root/fakefox" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys \
+        --layer core --package-repos pkg_a 2>&1)" || rc=$?
+    assert_eq "base from <root>/fakefox: fakefox's pin of pkg_a" "0 base=fakefox" "$rc $out"
+    # The worktree, made from <root>/fakefox2: every adapter call of it read fakefox2.
+    wt="$root/worktrees/issue-toolsys-owner-pkg_a-505"
+    rc=0; out="$(cd "$root/fakefox2" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/worktree_create.sh" --issue owner/pkg_a#505 --type project --project toolsys \
+        --layer core --package-repos pkg_a 2>&1)" || rc=$?
+    assert_eq "from <root>/fakefox2: exit 0" "0" "$rc"
+    assert_eq "the header: fakefox2's pin as base=, distro=fakefox2" \
+        "# project=toolsys issue=owner/pkg_a#505 layer=core base=main distro=fakefox2" "$(head -n1 "$wt/.worktree-repos" 2>/dev/null)"
+    assert_eq "worktree_repos read fakefox2: the entry's origin is fakefox2's clone" \
+        "$root/fakefox2/core/src/pkg_a" "$(sed -n '2p' "$wt/.worktree-repos" | cut -f1)"
+    assert_contains "worktree_env read fakefox2" "source $sb/rosroot/fakefox2/setup.bash" "$(cat "$wt/env.sh" 2>/dev/null)"
+    assert_not_contains "env.sh names nothing of fakefox's directory" "$root/fakefox/" "$(cat "$wt/env.sh" 2>/dev/null)"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_a" session_distro 2>&1)" || rc=$?
+    assert_eq "from inside the new worktree: fakefox2" "0 fakefox2" "$rc $out"
+    # worktree_enter.sh compares the recorded distro with the session's (ADR-0024).
+    enter_from() {  # <dir>
+        (cd "$1" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+            "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --print-path)
+    }
+    local errout
+    rc=0; out="$(enter_from "$root/fakefox2" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "enter from <root>/fakefox2 (the recorded distro): the path" "0 $wt" "$rc $out"
+    assert_eq "...with nothing on stderr" "" "$(cat "$sb/enter.err")"
+    rc=0; out="$(enter_from "$root/fakefox2/core" 2>/dev/null)" || rc=$?
+    assert_eq "enter from below <root>/fakefox2: the path" "0 $wt" "$rc $out"
+    rc=0; out="$(enter_from "$wt/core_ws" 2>/dev/null)" || rc=$?
+    assert_eq "enter from inside the worktree: the path" "0 $wt" "$rc $out"
+    # The root chooses no distro (several): entered, but stderr says the distro was not compared, with the adapter's words.
+    rc=0; out="$(enter_from "$root" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from the root (in no distro): the path" "0 $wt" "$rc $out"
+    assert_contains "from the root: says the session's distro could not be read" "this session's distro could not be read from $root (adapter session_distro exited 1)" "$errout"
+    assert_contains "from the root: says the recorded distro was not compared" "the worktree's recorded distro 'fakefox2' was not compared" "$errout"
+    assert_contains "from the root: the adapter's message shown" "several distros (fakefox, fakefox2)" "$errout"
+    # A distro directory whose distro is not resolved: the adapter refuses there; entered with the same note.
+    mkdir -p "$root/fakefox3"
+    rc=0; out="$(enter_from "$root/fakefox3" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from an unresolved distro's directory: the path" "0 $wt" "$rc $out"
+    assert_contains "unresolved distro: the note" "could not be read from $root/fakefox3" "$errout"
+    assert_contains "unresolved distro: the adapter's message names it" "fakefox3" "$(sed -n '2,$p' "$sb/enter.err")"
+    rmdir "$root/fakefox3"
+    # The adapter fails with nothing on stderr: the note says no message came, never an empty line.
+    mv "$sb/.agent/scripts/adapter" "$sb/.agent/scripts/adapter.real"
+    printf '#!/bin/sh\nexit 1\n' > "$sb/.agent/scripts/adapter"
+    chmod +x "$sb/.agent/scripts/adapter"
+    rc=0; out="$(enter_from "$root/fakefox2" 2>"$sb/enter.err")" || rc=$?
+    mv "$sb/.agent/scripts/adapter.real" "$sb/.agent/scripts/adapter"
+    assert_eq "silent adapter failure: entered" "0 $wt" "$rc $out"
+    assert_contains "silent adapter failure: the note" "could not be read from $root/fakefox2 (adapter session_distro exited 1)" "$(cat "$sb/enter.err")"
+    assert_eq "silent adapter failure: the fallback line ends the note" "  (no message on a second run)" "$(tail -n1 "$sb/enter.err")"
+    # Another distro: refused, exit 3, in each form.
+    rc=0; out="$(enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from <root>/fakefox (another distro): refused, exit 3, nothing on stdout" "3 " "$rc $out"
+    assert_contains "the refusal names the recorded distro and the worktree" "the worktree $wt was made for distro 'fakefox2'" "$errout"
+    assert_contains "the refusal names the session's distro and directory" "this session's directory ($root/fakefox) chooses distro 'fakefox'" "$errout"
+    assert_contains "the refusal points at the recorded distro's directory" "Enter it from a session in the 'fakefox2' distro's directory, or remove it" "$errout"
+    assert_not_contains "the refusal never advises the root" "at the root" "$errout"
+    # An unusable TMPDIR changes nothing: the mismatch is still refused with exit 3.
+    rc=0; out="$(export TMPDIR="$sb/no-such-tmpdir"; enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "TMPDIR unusable, another distro: still refused, exit 3" "3 " "$rc $out"
+    assert_contains "TMPDIR unusable: the refusal, not the could-not-be-read note" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
+    assert_not_contains "TMPDIR unusable: no could-not-be-read note" "could not be read" "$(cat "$sb/enter.err")"
+    rc=0; out="$(cd "$root/fakefox" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --shell-snippet 2>"$sb/enter.err")" || rc=$?
+    assert_eq "--shell-snippet from another distro: exit 3, no snippet" "3 " "$rc $out"
+    assert_contains "--shell-snippet: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
+    source_enter() {  # <dir>: source worktree_enter.sh there (run in a $(...) subshell)
+        local src_rc=0
+        cd "$1" || return 9
+        unset WORKTREE_ROOT
+        export ROS_ROOT_DIR="$sb/rosroot" PATH="$sb/stubbin:$PATH"
+        # shellcheck source=/dev/null
+        source "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys || src_rc=$?
+        echo "rc=$src_rc pwd=$(pwd -P) wt_root=${WORKTREE_ROOT:-}"
+    }
+    rc=0; out="$(source_enter "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "sourced from another distro: return 3, the shell stays where it was, nothing exported" \
+        "0 rc=3 pwd=$root/fakefox wt_root=" "$rc $out"
+    assert_contains "sourced: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
+    # dispatch_phase.sh base on the existing worktree takes the recorded base and calls no adapter, from anywhere.
+    rc=0; out="$(cd "$root" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys 2>&1)" || rc=$?
+    assert_eq "base, the worktree exists, from the root: the recorded base" "0 base=main" "$rc $out"
+}
+
+# `setup --manifest ...` (issue 503 part 2): a root that is not set up yet,
+# registered as "fresh", and a stub tool at <sb>/.venv/bin/repos-manifest
+# that records where it ran and its arguments, then by STUB_INIT refuses
+# with nothing made (early), makes .repos-manifest/ and fails (made-fail),
+# or makes .repos-manifest/ and exits 0 (the default).
+make_manifest_stub() {  # <sb>
+    local sb="$1"
+    mkdir -p "$sb/.venv/bin"
+    cat > "$sb/.venv/bin/repos-manifest" <<EOF
+#!/usr/bin/env bash
+echo "TOOL_RAN_IN:\$(pwd -P) ARGS:\$*" >> "$sb/tool.log"
+case "\${STUB_INIT:-made}" in
+    early) exit 1 ;;
+    made-fail) mkdir .repos-manifest; exit 1 ;;
+    *) mkdir .repos-manifest; exit 0 ;;
+esac
+EOF
+    chmod +x "$sb/.venv/bin/repos-manifest"
+}
+
+test_setup_from_manifest() {
+    echo "TEST: setup --manifest runs the manifest tool's init in the root, made when missing, and removes what it made when init makes nothing (issue 503 part 2)"
+    local sb out rc root
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    make_manifest_stub "$sb"
+    printf '#!/usr/bin/env bash\necho "CURL_RAN:$*" >> "%s"\nexit 1\n' "$sb/curl.log" > "$sb/bin/curl"; chmod +x "$sb/bin/curl"
+    mkdir -p "$sb/m"
+    printf 'format: 1\n' > "$sb/m/m.yaml"
+    mkdir -p "$sb/roots"
+    root="$sb/roots/deep/fresh"
+    echo "fresh ros2_colcon $root" >> "$sb/.agent/projects.local"
+    run_fresh() { (cd "$sb" && PATH="$sb/bin:$PATH" "$sb/.agent/scripts/adapter" --project fresh "$@"); }
+    # init refuses: the root and the directory above it, both made here, are removed.
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest m/m.yaml --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ 2>&1)" || rc=$?
+    assert_eq "init refused: exit 1, passed through" "1" "$rc"
+    assert_eq "init ran in the root, the manifest made absolute, --distro-dirs, each option, --yes" \
+        "TOOL_RAN_IN:$root ARGS:init $sb/m/m.yaml --distro-dirs --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --yes" \
+        "$(cat "$sb/tool.log" 2>/dev/null)"
+    assert_eq "the root and the directory made above it are removed; the one that was there stays" \
+        "gone gone kept" "$([ -e "$root" ] && echo kept || echo gone) $([ -e "$sb/roots/deep" ] && echo kept || echo gone) $([ -d "$sb/roots" ] && echo kept || echo gone)"
+    rm -f "$sb/tool.log"
+    # A root that existed, empty: init refusing leaves it.
+    mkdir -p "$root"
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+    assert_eq "an existing empty root, init refused: exit 1" "1" "$rc"
+    assert_eq "an existing root is never removed" "true" "$([ -d "$root" ] && echo true || echo false)"
+    rm -f "$sb/tool.log"
+    rmdir "$root"
+    # init made the system, then failed: nothing removed.
+    rc=0; out="$(STUB_INIT=made-fail run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+    assert_eq "init made the system and failed: exit 1" "1" "$rc"
+    assert_eq "the root it made the system in is kept" "true" "$([ -d "$root/.repos-manifest" ] && echo true || echo false)"
+    rm -f "$sb/tool.log"
+    # The root set up already: refused, naming the tool's sync, init not run.
+    rc=0; out="$(run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+    assert_eq "a root set up already: exit 1" "1" "$rc"
+    assert_contains "a root set up already: says so, naming the tool's sync" \
+        "is set up already (it holds .repos-manifest/)" "$out"
+    assert_contains "a root set up already: the sync step" "cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox" "$out"
+    assert_eq "a root set up already: init not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rm -rf "$root"
+    # A second record beside the tool's: refused before anything is made.
+    for rec in "bootstrap_url=file:///nonexistent/b.yaml" "source=$sb/m/m.yaml"; do
+        printf '%s\n' "$rec" > "$sb/.agent/projects.d/fresh"
+        rc=0; out="$(BOOTSTRAP_URL=file:///nonexistent/b.yaml run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+        assert_eq "${rec%%=*} in the settings file: exit 1" "1" "$rc"
+        assert_contains "${rec%%=*} in the settings file: named as a second record" "sets ${rec%%=*}; on a root the manifest tool sets up" "$out"
+        assert_eq "${rec%%=*} in the settings file: nothing made, init and curl not run" "false false false" \
+            "$([ -e "$root" ] && echo true || echo false) $([ -e "$sb/tool.log" ] && echo true || echo false) $([ -e "$sb/curl.log" ] && echo true || echo false)"
+    done
+    rm -f "$sb/.agent/projects.d/fresh"
+    sed -i "s|^fresh ros2_colcon $root\$|fresh ros2_colcon $root distro=fakefox|" "$sb/.agent/projects.local"
+    rc=0; out="$(run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+    assert_eq "distro= on the registry line: exit 1" "1" "$rc"
+    assert_contains "distro= on the registry line: named as a second record" "its line in .agent/projects.local carries distro=fakefox" "$out"
+    sed -i "s|^fresh ros2_colcon $root distro=fakefox\$|fresh ros2_colcon $root|" "$sb/.agent/projects.local"
+    # Usage.
+    for args in "--manifest $sb/m/m.yaml" "--distro fakefox" "--manifest" "extra" "--manifest $sb/m/m.yaml --distro a --distro b"; do
+        rc=0
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(run_fresh setup $args 2>&1)" || rc=$?
+        assert_eq "setup $args: a usage error, exit 2" "2" "$rc"
+    done
+    assert_eq "usage errors: nothing made, init not run" "false false" \
+        "$([ -e "$root" ] && echo true || echo false) $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # The default: init makes the system, exit 0.
+    rc=0; out="$(run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
+    assert_eq "init succeeds: exit 0, the root set up" "0 true" "$rc $([ -d "$root/.repos-manifest" ] && echo true || echo false)"
+    assert_eq "nothing fetched by the adapter: curl not run" "false" "$([ -e "$sb/curl.log" ] && echo true || echo false)"
+    rm -rf "$root"; rm -f "$sb/tool.log"
+    # A relative manifest whose name starts with '-', and one read with
+    # CDPATH exported: passed by the file's own absolute path.
+    cp "$sb/m/m.yaml" "$sb/m/-m.yaml"
+    mkdir -p "$sb/m/sub" "$sb/cdpath/sub"
+    cp "$sb/m/m.yaml" "$sb/m/sub/m.yaml"
+    local c rel cdp
+    for c in "./-m.yaml|" "-m.yaml|" "sub/m.yaml|$sb/cdpath"; do
+        rel="${c%%|*}"; cdp="${c#*|}"
+        rc=0; out="$(cd "$sb/m" && CDPATH="$cdp" STUB_INIT=early PATH="$sb/bin:$PATH" "$sb/.agent/scripts/adapter" --from "$sb" --project fresh setup --manifest "$rel" --distro fakefox 2>&1)" || rc=$?
+        assert_eq "'$rel'${cdp:+ with CDPATH exported}: init given the manifest by its own absolute path" \
+            "TOOL_RAN_IN:$root ARGS:init $sb/m/${rel#./} --distro-dirs --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+        rm -rf "$root"; rm -f "$sb/tool.log"
+    done
+    # A --fetch-from prefix with a user name and password: masked in the
+    # Running: line, given to the tool as it was.
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox --fetch-from https://user:secret@example.invalid/field/ 2>&1)" || rc=$?
+    assert_contains "--fetch-from with a password: the Running: line shows it masked" \
+        "--fetch-from https://***@example.invalid/field/ --yes (in $root)" "$out"
+    assert_eq "--fetch-from with a password: the password is nowhere in the output" "false" "$([[ "$out" == *secret* ]] && echo true || echo false)"
+    assert_contains "--fetch-from with a password: the tool is given it unmasked" \
+        "--fetch-from https://user:secret@example.invalid/field/ --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -f "$sb/tool.log"
+    # A manifest URL with a user name and password: masked in the Running:
+    # line, given to the tool as it was.
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest https://user:secret@example.invalid/field/m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_contains "--manifest URL with a password: the Running: line shows it masked" \
+        "init https://***@example.invalid/field/m.yaml --distro-dirs" "$out"
+    assert_eq "--manifest URL with a password: the password is nowhere in the output" "false" "$([[ "$out" == *secret* ]] && echo true || echo false)"
+    assert_contains "--manifest URL with a password: the tool is given it unmasked" \
+        "ARGS:init https://user:secret@example.invalid/field/m.yaml --distro-dirs" "$(cat "$sb/tool.log" 2>/dev/null)"
+}
+
+# Issue 599, finding 1: setup and sync decide the route once. _rc_route is
+# replaced (in the sandbox's copy of the adapter) by one that answers
+# ROUTE_FIRST on its first call and bootstrap on every later one, counting
+# its calls in a file. Before the fix, setup and sync read it twice: the
+# refusal of a root that sets source saw "tool" and passed, and the branch
+# then saw "bootstrap" and fetched with curl.
+test_route_read_once_in_setup_and_sync() {
+    echo "TEST: setup and sync read the route once: the refusal of source and the branch they take agree (issue 599)"
+    local sb root out rc verb
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    printf 'source=%s\n' "$root/m.yaml" > "$sb/.agent/projects.d/toolsys"
+    cat >> "$sb/.agent/project_types/ros2_colcon/adapter.sh" <<'EOF'
+_rc_route() {
+    local n
+    n="$(cat "$ROUTE_COUNT" 2>/dev/null || echo 0)"
+    n=$((n + 1))
+    echo "$n" > "$ROUTE_COUNT"
+    if [ "$n" -eq 1 ]; then echo "${ROUTE_FIRST:-tool}"; else echo bootstrap; fi
+}
+EOF
+    for verb in setup sync; do
+        rm -f "$sb/tool.log" "$sb/curl.log" "$sb/route.count"
+        rc=0; out="$(ROUTE_COUNT="$sb/route.count" ROUTE_FIRST=tool BOOTSTRAP_URL=file:///nonexistent/b.yaml run_tool "$sb" "$sb" "$verb" 2>&1)" || rc=$?
+        assert_eq "$verb, the route first read as tool: the tool's sync ran" \
+            "TOOL_RAN_IN:$root ARGS:sync --distro fakefox EXIT:0" "$(cat "$sb/tool.log" 2>/dev/null)"
+        assert_eq "$verb, the route first read as tool: exit 0, nothing fetched (curl not run)" \
+            "0 false" "$rc $([ -e "$sb/curl.log" ] && echo true || echo false)"
+        rm -f "$sb/tool.log" "$sb/curl.log" "$sb/route.count"
+        rc=0; out="$(ROUTE_COUNT="$sb/route.count" ROUTE_FIRST=bootstrap BOOTSTRAP_URL=file:///nonexistent/b.yaml run_tool "$sb" "$sb" "$verb" 2>&1)" || rc=$?
+        assert_eq "$verb, the route first read as bootstrap: refused, exit 1" "1" "$rc"
+        assert_contains "$verb, the route first read as bootstrap: the source refusal" "source no longer selects a route" "$out"
+        assert_eq "$verb, the route first read as bootstrap: nothing fetched, the tool not run" "false false" \
+            "$([ -e "$sb/curl.log" ] && echo true || echo false) $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
 }
 
 test_bootstrap_no_url_names_the_tool() {
@@ -4361,7 +4769,13 @@ mr_test test_tool_links_are_not_candidates
 mr_test test_tool_sync_steps_run_literally
 mr_test test_tool_quoted_keys_from_the_tool
 mr_test test_tool_package_worktree_two_distros
+mr_test test_tool_session_distro
+mr_test test_tool_worktree_header_distro
+mr_test test_tool_rule1_skips_registered_worktrees_dir
+mr_test test_tool_worktree_create_records_distro
 test_bootstrap_no_url_names_the_tool
+test_setup_from_manifest
+mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
 mr_test test_tool_real_status_and_build
 if [ "$TOOL_SKIPPED" -gt 0 ]; then
