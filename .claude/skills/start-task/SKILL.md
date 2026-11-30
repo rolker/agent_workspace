@@ -136,8 +136,27 @@ its single-registered fallback.
 If it printed a `subdir=<x>` line (a session started in `<root>/<x>/` of a
 root in no git repository, ADR-0023), say the session runs from
 `<root>/<x>/` in the report. `subdir=` names a directory, not a distro;
-nothing else reads it. Only the adapter's `session_distro` names a distro,
-and the scripts ask it themselves from the directory they run in.
+nothing else reads it.
+
+Then, when it printed a non-empty `project=<name>`, ask the project's
+adapter which distro this session works on, from this session's directory
+(before step 4's `cd`; ADR-0024):
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <name> session_distro
+```
+
+Remember the answer for step 5, and say it there once:
+
+- It prints a name `<d>`: report
+  "distro `<d>`: the distro this session is working on". At the top of a
+  root with one distro, this names that one.
+- It prints nothing (a project type or route without a distro): say
+  nothing about a distro.
+- It exits non-zero (for example, a root with several distros and this
+  directory in none of them): show its message as it is. This does not
+  stop the task; a step that needs a distro refuses on its own.
 
 ### 3. Resolve the worktree path (existing → create-new fallback)
 
@@ -211,6 +230,7 @@ After `cd` returns successfully, briefly tell the user:
 - Which worktree they're now in (issue/skill, branch)
 - Whether it was newly created or pre-existing (you know from step 3 — the `if` branch hit means existing, `elif` means new)
 - Any setup messages the underlying scripts printed (e.g., "Branch is up to date with origin")
+- The distro this session is working on, as step 2a's `adapter session_distro` answered (a name, or its refusal message as it is; nothing when it printed nothing)
 
 ## Manual verification
 

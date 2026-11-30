@@ -259,7 +259,8 @@ no git repository that holds no `.claude` and no `.mcp.json`.
   given) and a dot-directory of the root such as `.repos-manifest/` (ADR-0023, owner 2026-11-30). Such a
   session has its own memory, history and approvals, which Claude Code keys by the start directory.
   `subdir=` names a directory, never a distro: `session_root.sh` names no project type, and only the
-  adapter's `session_distro` names a distro (ADR-0024). None of this is about the
+  adapter's `session_distro` names a distro (ADR-0024); `/start-task` and `run-issue` ask it once from the
+  session's directory and report the distro it names, or its refusal, as the session's. None of this is about the
   plugin, which reaches every directory (ADR-0018 decision 6, ADR-0020).
 - Two exceptions to working only under the root, both per-machine, gitignored workspace configuration
   the project's onboarding owns, not tracked changes to the workspace. A project session writes its own
@@ -1267,6 +1268,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Registry and adapters, Decision register | The 14th verb, `session_distro`, gets its own ADR, ADR-0024 (a review finding on issue 503 part 3: a verb-count change needs a new ADR per ADR-0008, as ADR-0019 did for `repo_pin`): the contract bullet cites ADR-0024 for 14, register row 0011 says its Status notes 14 verbs, and row 0024 is added (24 rows). No section grows | #503 | 1318 |
 | 2026-11-30 | Sessions and roots, Decision register | Review findings on issue 503 part 3: `session_root.sh` checks every directory between the root and the session's for a `.claude` or `.mcp.json` too (ADR-0023, as a consequence of the owner's condition), refuses a dot-directory of the root, and checks the worktrees directory first so its reason is the one given; `subdir=` is said to name a directory, never a distro (only `session_distro` names one, ADR-0024); register row 0023 says so. Sessions and roots grows by 2 lines; the rules stay in the script's header and the ADR | #503 | 1321 |
 | 2026-11-30 | Worktrees | `worktree_enter.sh` compares a package worktree's recorded `distro=` with the distro the calling directory chooses and refuses another, naming both (a review finding on issue 503 part 3; ADR-0024); the base bullet says so. Worktrees grows by 1 line | #503 | 1323 |
+| 2026-11-30 | Sessions and roots | A session says its distro (a review finding on issue 503 part 3): `/start-task` and `run-issue` ask the adapter's `session_distro` once from the session's directory and report the distro it names, or its refusal; the root-rule bullet says so. Sessions and roots grows by 1 line | #503 | 1325 |
 
 ## Glossary
 

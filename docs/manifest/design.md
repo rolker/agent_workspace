@@ -201,7 +201,11 @@ git form through to `init` from registration is a later change.
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=` with the directory's name, never read as a distro), and its calls then come from
   that distro's directory, so the adapter's `session_distro` names that distro; such a session has
-  its own memory, history and approvals, apart from a session at the root.
+  its own memory, history and approvals, apart from a session at the root. A session says
+  which distro it is working on through the adapter: `/start-task` and `/run-issue` ask
+  `session_distro` once, from the session's directory, and report the name it prints (at the
+  top of a root with one distro, that one), or its refusal as it is (several distros and the
+  session in none of them); they say nothing about a distro when it prints nothing.
 - **`setup` and `sync`** run `repos-manifest sync --distro <distro>` in the root: `--distro
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
   no `--distro` only from outside every distro's directory when nothing is resolved yet. They
