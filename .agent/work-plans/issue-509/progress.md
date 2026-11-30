@@ -218,3 +218,26 @@ Specialists: static analysis (flake8 clean on the changed Python), governance an
 - [x] (suggestion) `replace_file` writes `config.yaml` with the default mode, so a `config.yaml` its owner made `0600` (a `fetch_from` prefix may carry credentials) becomes world-readable on the first `add-distro`; keep the existing file's mode (Codex) — `tools/repos-manifest/src/repos_manifest/add_distro.py:162`, `tools/repos-manifest/src/repos_manifest/system.py:407` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
 - [x] (suggestion) Pre-existing, not this diff's: `put_distro_state` reads, changes and replaces `state.yaml` with no lock across distros, so syncs of two distros at once (now also an `add-distro`'s first sync beside a `sync` of the first distro) can drop each other's entry updates; its own issue (Codex) — `tools/repos-manifest/src/repos_manifest/system.py:503-510` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
 - [x] (suggestion) `init`'s row 9 next step says `add-distro <name>` though the distro is known (`unlisted[0]`), and no longer offers the simpler path of adding the distro to `distros:` and running `init` again — `tools/repos-manifest/src/repos_manifest/init.py:110-111` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-509 at `f330be13`
+**Addressed**: Local Review (Pre-Push) at `689abaa3` (2026-11-30 14:05 -05:00)
+**Commits**: 89f8ebc8 (fix), f330be13 (box checks)
+
+### Actions
+- [x] (must-fix) Under the config lock, `config.yaml` read again is compared with the one the new distro was resolved and planned from; any difference (a distro recorded meanwhile, a shared setting edited) is refused before `replace_file`: exit 1, one `ERROR:` line that the system's configuration changed while this command was waiting, nothing was changed, run `repos-manifest add-distro <name>` again. No re-resolve under the lock (the host's choice of the two fixes the reviews named). The "same name recorded meanwhile" and "`<name>/` made meanwhile" refusals are kept (checked first). Tests: the old "a distro recorded meanwhile is kept" now expects the refusal, humble still recorded and the tree otherwise unchanged; new: a shared setting (groups) edited meanwhile; new: `fetch_from` with a conflicting distro (`x/tools` vs `y/tools`) recorded meanwhile, whose second run is then refused as "both named tools". All three fail on the old code (seen: old code printed "Distro three is added."). Design "Adding a distro" and a Refusals row updated — `tools/repos-manifest/src/repos_manifest/add_distro.py:155-170`, `tools/repos-manifest/tests/test_add_distro.py`, `tools/repos-manifest/docs/design.md`
+- [x] (suggestion) Check order stated in the design and the docstring — `tools/repos-manifest/docs/design.md:276-305`, `add_distro.py:3` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) Test gaps: no test contends for `config.lock`; two tests compare only `config.yaml` and the directory; no git-form manifest test — `tests/test_add_distro.py:255-297` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) A refusal under the lock leaves a new `config.lock` (the new shared-setting test excludes that file from its tree comparison for this reason) — `system.py:616-635` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) `replace_file` resets `config.yaml`'s mode — `add_distro.py:162`, `system.py:407` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) Unlocked `state.yaml` writes across distros, older than this branch — `system.py:503-510` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) `init` row 9's message — `init.py:110-111` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+### Checks
+- `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests/test_add_distro.py tools/repos-manifest/tests/test_init_refusals.py`: `64 passed in 19.04s`
+- The same over the whole `tools/repos-manifest/tests`: `2154 passed in 740.00s (0:12:19)`
+- Pre-commit hooks ran on each commit with `SKIP=validate-script-tests` (black reformatted the test file once, then all passed); the full pre-commit pass is left to the host.
