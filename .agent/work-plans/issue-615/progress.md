@@ -171,3 +171,51 @@ The plan is the right size and its claims about the existing code hold, except t
 **Decision**: proceed
 
 The Plan Review at `c2f4405b` found the plan ready, with findings 1 to 3 required and 4 to 9 minor; all nine go into the implement handoff as directions. Host's choices where a finding leaves one: finding 5 (a URL carrying a password is stored as given by the tool in `.repos-manifest/config.yaml`): not refused; the dry run and the skill say that the tool's file keeps the URL as given, since a private server may need one. Finding 2: pull request 614 (issue 503 part 3) is not merged, so the skill's `.claude/` paragraph is worded against `session_root.sh` as it is on main and does not cite ADR-0023; it is revisited if 614 merges first. Finding 8: the dated Status-line note on ADR-0021 is kept, with no References line.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 11:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-615 at `c2ca772a`
+
+- `b0923512` ros2_colcon `setup`: `--manifest-path <file> [--manifest-ref <ref>]` go to `init` straight after the repo (git form); ref needs path; a path or ref value starting with '-' is refused, and so is a `--manifest` that starts with '-' and is no existing file; repo masked in `Running:`. Tests in `test_ros2_colcon.sh` (the plan named `test_adapter.sh`; the source keeps the adapter's setup tests in `test_ros2_colcon.sh`, so they went there).
+- `f5614ca2` `register_project.sh` and `register_session_root.sh` take `--manifest-path`/`--manifest-ref` (finding 1: small local edits, asserts found by text). With `--manifest-path`, `--manifest` is accepted by the tool's rule, a ':' before the first '/' (finding 3; `host:path`, `gh:` alias and `file://` tested). Refused before anything is written, dry run too: either option without `--manifest`, ref without path, a path or ref value starting with '-' and a '-' `--manifest` with them (finding 4), a local file or no location with `--manifest-path`, the tool not installed. A URL with a password is not refused (finding 5, host's choice): masked wherever registration prints it, and the dry run says the tool keeps it as given in `.repos-manifest/config.yaml`; the tests assert the password never appears and no registry or settings write. A location without `--manifest-path` stays refused, naming `--manifest-path`. `registration.conf` is `manifest=local-file git-repo`; `_registration_value_error` reuses the word-list loop; `CONF_MANIFEST` is split into words; `manifest_type` picks the type by form (finding 6). `script_reference.md` rows updated.
+- `8506f628` onboard-project step 1: the git-form route for an empty folder (or one holding only `.claude/`). Its questions name no project type, and nothing is read or fetched before the one yes in text. The skill says the tool keeps the URL as given, and that a new session starts at the root (the folder that was set up). The `.claude/` paragraph is worded against main's `session_root.sh` with no ADR-0023 citation, says "don't ask again" writes `<root>/.claude/settings.local.json`, and removes nothing (finding 2). `test_skill_paths.sh` checks added.
+- `c2ca772a` `docs/design.md` (Registry and adapters, plus a change-log row), `docs/manifest/design.md` (the tool route and the "local file only" sentences), and the roadmap line, whose check is now `manifest=local-file git-repo` (finding 6). ADR-0021 gets one dated Status-line note quoting the owner's words, with no References line (finding 8). The plan's Serves line now names "Easy to use" (finding 7).
+- Tests (finding 9): one real-tool git-form run from a local repo (`file://`), with the manifest only on the non-default branch `field` (`--manifest-ref field`): registered in one call, then removed and registered again without the options; without the ref, the tool refuses and nothing is left. Also covered: the git-form dry run asserts the stub tool's log is empty; `register_session_root.sh` passes both options through and refuses them without `--manifest`; a partial first sync keeps the root and names the tool's `sync`.
+
+Departure from finding 4: `--manifest` itself is refused for a leading '-' only with `--manifest-path`, or in the adapter when it is no existing file. A local file named `-m.yaml` is passed made absolute, and the existing suites assert that it works.
+
+Suites run, each on its own, on the committed tree. The pre-commit stash during commits overlapped an earlier run, so every suite was run again after the last commit:
+- test_register_project: 361 passed, 0 failed
+- test_register_session_root: 95 passed, 0 failed
+- test_adapter: 265 passed, 0 failed
+- test_ros2_colcon: 1273 passed, 0 failed, 0 skipped
+- test_skill_paths: 263 passed, 0 failed
+- test_project_registry: 423 passed, 0 failed
+- test_project_integration_audit: 286 passed, 0 failed
+- test_script_tests_hook_scope: 374 passed, 0 failed
+- test_validate_workspace_stale: 126 passed, 0 failed
+- test_fresh_clone_no_project: 26 passed, 0 failed
+- test_project_file: 701 passed, 0 failed
+- test_worktree_create: exit 0 (prints no totals line)
+- test_capture: 41 passed, 0 failed
+- test_discover_governance: 32 passed, 0 failed
+- test_gh_create_pr: exit 0 (prints no totals line)
+- test_dispatch_phase: 244 passed, 0 failed
+- test_project_documents: 204 passed, 0 failed
+- test_precommit_hook_path: 19 passed, 0 failed
+- test_merge_pr: 175 passed, 0 failed
+- test_merge_pr_skill: 132 passed, 0 failed
+- test_sitrep_root: 82 passed, 0 failed
+- test_pr_status: 3 passed, 0 failed
+- test_design_anchors: 82 passed, 0 failed
+- test_session_start_layer: 52 passed, 0 failed
+- test_merge_pr_gate: 213 passed, 0 failed
+- test_gh_create_issue: exit 0 (prints no totals line)
+- test_sitrep_checks: 301 passed, 0 failed
+- test_worktree_remove: 136 passed, 0 failed
+- test_worktree_enter_stderr: 35 passed, 0 failed
+- test_user_tier_guard: 64 passed, 0 failed
+
+shellcheck `--severity=warning` is clean on the changed scripts. The full pre-commit pass is left to the host.
