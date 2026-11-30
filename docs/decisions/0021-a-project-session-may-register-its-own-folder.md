@@ -7,6 +7,8 @@
 workspace script"); the rest of ADR-0016 stands, decision 6 (the user-tier
 rule) included.
 
+Note (2026-11-30): the session script takes `--manifest <file>` with `--distro`, `--role`, `--with` and `--fetch-from` (issue #503 part 2), and `--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]` for a manifest kept in a git repo (issue #615): an empty folder is set up from the manifest and registered in one call, after the same dry run, yes in text and permission prompt. The owner's rules on issue #473: "The user names a source (a URL, or a repository found with `gh` and confirmed), not a type"; "The source is confirmed before anything is fetched". On 2026-11-30 he said: "yes, open the issue for step 3 and run it".
+
 ## Context
 
 ADR-0016 decision 5 made registration "a workspace operation, not something

@@ -22,6 +22,9 @@
 #   register_project.sh <path> [<type>] --manifest <file> --distro D
 #                       [--role R] [--with <group>]...
 #                       [--fetch-from <prefix>] [other options as above]
+#   register_project.sh <path> [<type>] --manifest <repo url>
+#                       --manifest-path <file> [--manifest-ref <ref>]
+#                       --distro D [the rest as above]
 #   register_project.sh --remove <name> [--keep-settings] [--dry-run]
 #   register_project.sh --detect <path>
 #
@@ -36,8 +39,10 @@
 #                  when <path>/configs/manifest or <path>/.repos-manifest
 #                  (a root the manifest tool set up; issue 503) exists or
 #                  --set bootstrap_url=... is given, else single_project.
-#                  With --manifest: the type whose registration.conf says
-#                  manifest=local-file (one such type, else give it).
+#                  With --manifest: the type whose registration.conf's
+#                  manifest= lists the form asked for, local-file, or
+#                  git-repo with --manifest-path (one such type, else
+#                  give it).
 #   --name N       the project's name (default: the directory's name)
 #   --manifest F   set a new root up from the manifest file F on the local
 #                  disk, then register it (issue 503 part 2): the
@@ -57,19 +62,33 @@
 #                  that exists and holds anything but .claude, a manifest
 #                  that is not a regular file, a URL or a git location
 #                  (scheme://..., user@host:path) that is not an existing
-#                  file (registration takes a local file only; the
-#                  refusal names the tool's init in the git form for a
-#                  file in a git repo, then registering without
-#                  --manifest), and bootstrap_url given or in a kept
+#                  file and has no --manifest-path (the refusal names
+#                  --manifest-path), bootstrap_url given or in a kept
 #                  settings file (the bootstrap route's setting, a second
-#                  record on the tool's route)
+#                  record on the tool's route), a --manifest-path or
+#                  --manifest-ref value that starts with '-' (and such a
+#                  --manifest with them; a local file is passed made
+#                  absolute), and the manifest tool not installed
+#                  (.venv/bin/repos-manifest in this checkout; make
+#                  install-repos-manifest)
+#   --manifest-path F, --manifest-ref R
+#                  (issue 615) a manifest kept as file F in the git repo
+#                  --manifest names, at branch or tag R (default: the
+#                  repo's default branch): --manifest is then the repo's
+#                  location, which by the tool's rule has a ':' before its
+#                  first '/' (scheme://..., [user@]host:path), and both go
+#                  to init straight after it (init <repo> --manifest-path F
+#                  [--manifest-ref R] ...). They need --manifest;
+#                  --manifest-ref needs --manifest-path. The location is
+#                  printed with its user name and password masked; the
+#                  tool keeps it as given in .repos-manifest/config.yaml
 #   --parent, --distro, --role, --worktrees, --default-instance
 #                  the registry's trailing fields (_project_registry.sh
 #                  header); --worktrees is written as an absolute path.
 #                  --distro and --role without --manifest on a root that
 #                  holds .repos-manifest/ are refused before anything is
 #                  written, for a type that reads the tool's record
-#                  (manifest=local-file): validate refuses them there as a
+#                  (manifest= not none): validate refuses them there as a
 #                  second record
 #   --set key=value  a settings-file key (project_setting.sh's keys), e.g.
 #                  --set build=./scripts/build.sh --set test=none; a key
@@ -214,8 +233,11 @@ SKIP_RUN=0
 INSTALL_UT=0
 DRY_RUN=0
 KEEP_SETTINGS=0
-# --manifest and the options only init takes (issue 503 part 2).
+# --manifest and the options only init takes (issue 503 part 2);
+# --manifest-path and --manifest-ref for a file in a git repo (issue 615).
 MANIFEST=""
+M_PATH=""
+M_REF=""
 M_WITH=()
 M_FETCH=""
 # Trailing registry fields given on the command line, in this order; each
@@ -225,6 +247,14 @@ FIELD_KEYS="parent distro role worktrees default_instance"
 F_parent="" F_distro="" F_role="" F_worktrees="" F_default_instance=""
 
 need_value() { [ $# -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value"; }
+# A --manifest-path or --manifest-ref value that starts with '-' would
+# reach the tool's init as an option; refused here, before anything is
+# written (so is such a --manifest with --manifest-path, below; a local
+# file's name is passed made absolute).
+need_plain_value() {
+    need_value "$@"
+    [[ "$2" != -* ]] || die_usage "$1 needs a value that does not start with '-'; got '$(mask_url_userinfo "$2")'"
+}
 set_mode() {
     [ "$MODE" = "register" ] || [ "$MODE" = "$1" ] || die_usage "--$1 and --$MODE cannot be combined"
     MODE="$1"
@@ -237,6 +267,12 @@ while [ $# -gt 0 ]; do
         --manifest)
             need_value "$@"; [ -z "$MANIFEST" ] || die_usage "--manifest given twice"
             MANIFEST="$2"; shift 2 ;;
+        --manifest-path)
+            need_plain_value "$@"; [ -z "$M_PATH" ] || die_usage "--manifest-path given twice"
+            M_PATH="$2"; shift 2 ;;
+        --manifest-ref)
+            need_plain_value "$@"; [ -z "$M_REF" ] || die_usage "--manifest-ref given twice"
+            M_REF="$2"; shift 2 ;;
         --with) need_value "$@"; M_WITH+=("$2"); shift 2 ;;
         --fetch-from)
             need_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
@@ -268,7 +304,7 @@ for _f in $FIELD_KEYS; do
 done
 if [ -n "$NAME_ARG" ] || [ "${#SETS[@]}" -gt 0 ] || [ "$NO_SETUP" -eq 1 ] || [ "$SKIP_RUN" -eq 1 ] \
    || [ "$INSTALL_UT" -eq 1 ] || [ -n "$TYPE_ARG" ] || [ -n "$MANIFEST" ] || [ "${#M_WITH[@]}" -gt 0 ] \
-   || [ -n "$M_FETCH" ]; then
+   || [ -n "$M_FETCH" ] || [ -n "$M_PATH" ] || [ -n "$M_REF" ]; then
     REGISTER_ONLY_GIVEN=1
 fi
 case "$MODE" in
@@ -284,7 +320,13 @@ case "$MODE" in
         if [ -z "$MANIFEST" ]; then
             { [ "${#M_WITH[@]}" -eq 0 ] && [ -z "$M_FETCH" ]; } \
                 || die_usage "--with and --fetch-from go to the manifest tool's init, with --manifest"
+            { [ -z "$M_PATH" ] && [ -z "$M_REF" ]; } \
+                || die_usage "--manifest-path and --manifest-ref go with --manifest <repo url>: the manifest file in that git repo, and a branch or tag"
         else
+            [ -z "$M_REF" ] || [ -n "$M_PATH" ] \
+                || die_usage "--manifest-ref needs --manifest-path (the manifest file in the repo)"
+            [ -z "$M_PATH" ] || [[ "$MANIFEST" != -* ]] \
+                || die_usage "--manifest needs a value that does not start with '-'; got '$(mask_url_userinfo "$MANIFEST")'"
             [ -n "$F_distro" ] || die_usage "--manifest needs --distro: the manifest tool's init --distro-dirs sets the root up for one distro"
             [ "$NO_SETUP" -eq 0 ] || die_usage "--manifest sets the root up, so it cannot go with --no-setup"
         fi
@@ -294,13 +336,29 @@ esac
 # line (the tool's record is the one record).
 M_DISTRO=""
 M_ROLE=""
+# The form of manifest asked for, a word of registration.conf's manifest=:
+# a file in a git repo with --manifest-path, else a file on the local disk.
+M_FORM=""
 if [ -n "$MANIFEST" ]; then
     M_DISTRO="$F_distro"; M_ROLE="$F_role"
     F_distro=""; F_role=""
+    M_FORM=local-file
+    [ -n "$M_PATH" ] && M_FORM=git-repo
 fi
+# True when registration.conf's manifest value <value> lists the form
+# <form>; the value is split into words, as its check reads it.
+conf_lists_form() {
+    local w
+    local -a ws=()
+    read -r -a ws <<< "$1"
+    for w in ${ws[@]+"${ws[@]}"}; do
+        [ "$w" = "$2" ] && return 0
+    done
+    return 1
+}
 # The next step that registers a root the manifest tool has set up: the
 # command as given, keeping its other options (--name, --set and the rest).
-M_OPTS="--manifest, --distro, --role, --with and --fetch-from"
+M_OPTS="--manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from"
 M_RERUN="re-run the same register_project.sh command without $M_OPTS"
 
 # ------------------------------------------------------------ detection ---
@@ -693,8 +751,9 @@ set_value() { # <key> → the --set value, or return 1
     return 1
 }
 
-# The type that sets a root up from a manifest file: the one whose
-# registration.conf says manifest=local-file. Prints it; returns 1 with
+# The type that sets a root up from the form of manifest asked for
+# ($M_FORM): the one whose registration.conf's manifest= lists it. Prints
+# it; returns 1 with
 # the reason on stderr when there is not exactly one, or when a type's
 # registration.conf cannot be read (so a type is never chosen by a list
 # that skipped one).
@@ -705,14 +764,14 @@ manifest_type() {
         [ -f "$d/adapter.sh" ] || continue
         rc=0; v="$(registration_conf_get "$ROOT" "$t" manifest 2>/dev/null)" || rc=$?
         if [ "$rc" -ne 0 ]; then bad="${bad:+$bad }$t"; continue; fi
-        [ "$v" = local-file ] && found="${found:+$found }$t"
+        conf_lists_form "$v" "$M_FORM" && found="${found:+$found }$t"
     done
     if [ -n "$bad" ]; then
         echo "ERROR: cannot tell which project type sets a root up from a manifest: the registration.conf of $bad is missing or invalid (.agent/scripts/validate_adapter.sh names the problem)" >&2
         return 1
     fi
     case "$found" in
-        "") echo "ERROR: no project type sets a root up from a manifest (none has manifest=local-file in its registration.conf)" >&2; return 1 ;;
+        "") echo "ERROR: no project type sets a root up from a manifest of the form $M_FORM (none lists $M_FORM in manifest= in its registration.conf)" >&2; return 1 ;;
         *" "*) echo "ERROR: more than one project type sets a root up from a manifest ($found); give the type after the path" >&2; return 1 ;;
     esac
     echo "$found"
@@ -813,20 +872,27 @@ root_is_empty() {
     done
     return 0
 }
-# A location registration does not take: a URL or a git location
-# (scheme://..., user@host:path). Checked only for an argument that is not
-# an existing regular file. The one place this script knows it. The tool
-# reads a manifest kept as a file in a git repo (init's git form), and the
-# refusal names that way; handing the git form through to init here, with
-# registration.conf then saying which locations a type takes, is a later
-# change.
+# Without --manifest-path, a location that is not a local file but looks
+# like a URL or a git location (scheme://..., user@host:path): refused,
+# naming --manifest-path. Checked only for an argument that is not an
+# existing regular file.
 manifest_is_remote() {
     [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]]
 }
+# With --manifest-path (issue 615), the repo's location by the manifest
+# tool's own rule (_colon_before_slash in its manifest.py): a ':' before
+# the first '/' is a URL, so [user@]host:path and an ssh alias count.
+manifest_is_url() {
+    [[ "$1" == *:* && "${1%%:*}" != */* ]]
+}
 if [ -n "$MANIFEST" ]; then
-    if [ "$CONF_MANIFEST" != local-file ]; then
+    if [ -z "$CONF_MANIFEST" ] || [ "$CONF_MANIFEST" = none ]; then
         echo "ERROR: a project of type $TYPE is not set up from a manifest (its registration.conf says manifest=${CONF_MANIFEST:-none})" >&2
         final refused "drop --manifest, or give a type that is set up from a manifest" 1
+    fi
+    if ! conf_lists_form "$CONF_MANIFEST" "$M_FORM"; then
+        echo "ERROR: a project of type $TYPE is not set up from a manifest of the form $M_FORM (its registration.conf says manifest=$CONF_MANIFEST)" >&2
+        final refused "give the manifest in a form the type lists, or a type that lists $M_FORM" 1
     fi
     if [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; then
         echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO" >&2
@@ -843,23 +909,25 @@ if [ -n "$MANIFEST" ]; then
     # The argument as printed: a URL's user name and password masked
     # (mask_url_userinfo); the checks below read it as given.
     _m_shown="$(mask_url_userinfo "$MANIFEST")"
-    if [ -f "$MANIFEST" ]; then
+    if [ -n "$M_PATH" ]; then
+        # A file in a git repo: the repo's location is handed to init as
+        # given; init reads the file from the repo, and refuses what is
+        # not a git repo (the registry line is rolled back then).
+        if manifest_is_url "$MANIFEST"; then
+            M_ABS="$MANIFEST"
+        else
+            echo "ERROR: --manifest $_m_shown with --manifest-path: --manifest is then the git repo that holds the manifest file, as a URL or git location (scheme://..., [user@]host:path); a manifest file on the local disk is given to --manifest without --manifest-path" >&2
+            final refused "give --manifest the repo's URL, or drop --manifest-path (and --manifest-ref) for a file on the local disk" 1
+        fi
+    elif [ -f "$MANIFEST" ]; then
         # Anchored first, and -- before each path, so a name that starts
         # with '-' is not read as an option; no CDPATH for this cd.
         case "$MANIFEST" in /*) _m="$MANIFEST" ;; *) _m="$PWD/$MANIFEST" ;; esac
         M_ABS="$(CDPATH='' cd -- "$(dirname -- "$_m")" && pwd -P)/$(basename -- "$_m")"
     elif manifest_is_remote "$MANIFEST"; then
-        # The tool's init with the options given here, for a manifest
-        # kept as a file in a git repo (the git form, which goes with
-        # --distro-dirs); a --fetch-from value is shown masked too.
-        _m_init="$TOOL_BIN init <repo url> --manifest-path <file in the repo> [--manifest-ref <branch or tag>] --distro-dirs --distro $M_DISTRO"
-        if [ -n "$M_ROLE" ]; then _m_init="$_m_init --role $M_ROLE"; else _m_init="$_m_init [--role <role>]"; fi
-        for _g in ${M_WITH[@]+"${M_WITH[@]}"}; do _m_init="$_m_init --with $_g"; done
-        [ -n "$M_FETCH" ] && _m_init="$_m_init --fetch-from $(mask_url_userinfo "$M_FETCH")"
-        echo "ERROR: --manifest $_m_shown: registration with --manifest takes a manifest file on the local disk" >&2
-        echo "For a manifest kept as a file in a git repo, set the root up with the manifest tool, which reads the file from the repo afresh at every sync: make the directory $PROJECT_ROOT and in it run $_m_init; then $M_RERUN" >&2
+        echo "ERROR: --manifest $_m_shown: a URL or git location is read as a git repo, and the manifest file in it is named with --manifest-path <file in the repo> [--manifest-ref <branch or tag>]" >&2
         echo "A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file (docs/manifest/design.md, \"The tool route\")" >&2
-        final refused "give --manifest a file on the local disk, or set the root up with the manifest tool's init and register it without --manifest" 1
+        final refused "add --manifest-path <file in the repo> for a manifest kept in a git repo, or give --manifest a file on the local disk" 1
     elif [ -e "$MANIFEST" ]; then
         echo "ERROR: --manifest $_m_shown is not a regular file" >&2
         final refused "give --manifest a manifest file" 1
@@ -875,6 +943,11 @@ if [ -n "$MANIFEST" ]; then
     elif [ "$ADOPT" -eq 0 ] && [ -f "$_kept" ] && grep -qE '^[[:space:]]*bootstrap_url[[:space:]]*=' "$_kept" 2>/dev/null; then
         _bu="the settings file $_kept, kept from an earlier registration,"
     fi
+    # The manifest tool runs in setup; without it nothing can be set up.
+    if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
+        echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
+        final refused "install the manifest tool, then re-run" 1
+    fi
     if [ -n "$_bu" ]; then
         echo "ERROR: $_bu sets bootstrap_url, the bootstrap route's setting; a root set up from a manifest is on the manifest tool's route, where validate refuses it as a second record beside the tool's" >&2
         if [ "${_bu#--set}" != "$_bu" ]; then
@@ -886,7 +959,7 @@ fi
 # --distro or --role without --manifest on a root the manifest tool set up,
 # for a type that reads the tool's record: validate refuses them there as
 # a second record, so the registration could never pass.
-if [ -z "$MANIFEST" ] && [ "$CONF_MANIFEST" = local-file ] && { [ -n "$F_distro" ] || [ -n "$F_role" ]; } \
+if [ -z "$MANIFEST" ] && [ -n "$CONF_MANIFEST" ] && [ "$CONF_MANIFEST" != none ] && { [ -n "$F_distro" ] || [ -n "$F_role" ]; } \
    && { [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; }; then
     echo "ERROR: $PROJECT_ROOT holds .repos-manifest/: the manifest tool records its distros and role there, and a distro= or role= on the registry line is a second record that validate refuses" >&2
     final refused "drop --distro and --role" 1
@@ -1029,21 +1102,32 @@ if [ "$CONF_SETUP" = "when-missing" ] && [ ! -e "$PROJECT_ROOT" ] && [ "$NO_SETU
     RUN_SETUP=1
 fi
 SETUP_ARGS=()
-# SETUP_ARGS as printed: a --fetch-from prefix with its user name and
-# password masked (mask_url_userinfo); SETUP_ARGS passes it as given.
+# SETUP_ARGS as printed: the manifest's location and a --fetch-from prefix
+# with their user name and password masked (mask_url_userinfo); SETUP_ARGS
+# passes them as given.
 SETUP_SHOWN=()
 SETUP_WHY="$PROJECT_ROOT does not exist"
 if [ -n "$MANIFEST" ]; then
     RUN_SETUP=1
-    SETUP_ARGS=(--manifest "$M_ABS" --distro "$M_DISTRO")
+    SETUP_ARGS=(--manifest "$M_ABS")
+    [ -n "$M_PATH" ] && SETUP_ARGS+=(--manifest-path "$M_PATH")
+    [ -n "$M_REF" ] && SETUP_ARGS+=(--manifest-ref "$M_REF")
+    SETUP_ARGS+=(--distro "$M_DISTRO")
     [ -n "$M_ROLE" ] && SETUP_ARGS+=(--role "$M_ROLE")
     for _g in ${M_WITH[@]+"${M_WITH[@]}"}; do SETUP_ARGS+=(--with "$_g"); done
     SETUP_SHOWN=("${SETUP_ARGS[@]}")
+    SETUP_SHOWN[1]="$(mask_url_userinfo "$M_ABS")"
     [ -n "$M_FETCH" ] && SETUP_ARGS+=(--fetch-from "$M_FETCH") \
         && SETUP_SHOWN+=(--fetch-from "$(mask_url_userinfo "$M_FETCH")")
     SETUP_WHY="from the manifest; $PROJECT_ROOT $([ "$ROOT_EXISTED" -eq 1 ] && echo "is empty" || echo "does not exist")"
     # What the adapter's setup runs in the root, for the dry run.
-    INIT_LINE="cd $(printf '%q' "$PROJECT_ROOT") && $(printf '%q' "$TOOL_BIN") init $(printf '%q' "$M_ABS") --distro-dirs --distro $(printf '%q' "$M_DISTRO")"
+    # A masked location is shown, not quoted: it is not run as printed.
+    _ml="$(mask_url_userinfo "$M_ABS")"
+    [ "$_ml" = "$M_ABS" ] && _ml="$(printf '%q' "$M_ABS")"
+    INIT_LINE="cd $(printf '%q' "$PROJECT_ROOT") && $(printf '%q' "$TOOL_BIN") init $_ml"
+    [ -n "$M_PATH" ] && INIT_LINE="$INIT_LINE --manifest-path $(printf '%q' "$M_PATH")"
+    [ -n "$M_REF" ] && INIT_LINE="$INIT_LINE --manifest-ref $(printf '%q' "$M_REF")"
+    INIT_LINE="$INIT_LINE --distro-dirs --distro $(printf '%q' "$M_DISTRO")"
     [ -n "$M_ROLE" ] && INIT_LINE="$INIT_LINE --role $(printf '%q' "$M_ROLE")"
     for _g in ${M_WITH[@]+"${M_WITH[@]}"}; do INIT_LINE="$INIT_LINE --with $(printf '%q' "$_g")"; done
     if [ -n "$M_FETCH" ]; then
@@ -1119,6 +1203,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
     if [ "$RUN_SETUP" -eq 1 ]; then
         echo "would run: adapter --project $NAME setup${SETUP_SHOWN[*]:+ ${SETUP_SHOWN[*]}} ($SETUP_WHY)"
         [ -n "$MANIFEST" ] && echo "    which runs: $INIT_LINE"
+        [ -n "$M_PATH" ] && echo "    the manifest tool keeps the repo's location as given (user name and password too, when it has them) in $PROJECT_ROOT/.repos-manifest/config.yaml; nothing about the manifest goes to the registry line or the settings file"
     fi
     echo "would run: registration_verify.sh $NAME"
     for _v in $RUN_VERBS; do echo "would run: adapter --project $NAME $_v"; done

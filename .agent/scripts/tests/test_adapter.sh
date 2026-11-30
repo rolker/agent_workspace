@@ -455,7 +455,20 @@ test_validator_checks_registration_conf() {
     assert_contains "duplicate key named" "line 3: 'setup' is set twice" "$out"
     assert_contains "empty value named" "line 4: empty value for 'run'" "$out"
     assert_contains "unknown key named" "line 5: unknown key 'extra'" "$out"
-    assert_contains "bad manifest value named" "line 6: manifest must be 'none' or 'local-file', got 'url'" "$out"
+    assert_contains "bad manifest value named" "line 6: manifest: 'url' is not one of: local-file git-repo (or 'none')" "$out"
+
+    # manifest= is a word list (issue 615): both forms, each once, or none alone.
+    printf 'required_commands=none\nsetup=never\nrun=none\nmanifest=local-file git-repo\n' > "$conf"
+    rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
+    assert_eq "manifest=local-file git-repo: exit 0" "0" "$rc"
+    printf 'required_commands=none\nsetup=never\nrun=none\nmanifest=git-repo git-repo\n' > "$conf"
+    rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
+    assert_eq "a manifest form listed twice: exit 1" "1" "$rc"
+    assert_contains "the repeat named" "manifest: 'git-repo' is listed twice" "$out"
+    printf 'required_commands=none\nsetup=never\nrun=none\nmanifest=none git-repo\n' > "$conf"
+    rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
+    assert_eq "none with a form: exit 1" "1" "$rc"
+    assert_contains "none not alone named" "manifest: 'none' stands alone" "$out"
 
     printf 'required_commands=build\nsetup=never\n' > "$conf"
     rc=0; out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
