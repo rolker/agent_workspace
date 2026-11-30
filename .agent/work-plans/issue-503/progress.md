@@ -2152,3 +2152,37 @@ Cross-model findings dropped:
 - [x] (suggestion) ADR-0023 decision 4 still gives "one of a package worktree's repositories" the nested-repository message, while the code and tests give the worktrees-directory message; drop that clause (gemini) — `docs/decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md:66`
 - [x] (suggestion) start-task's check 5 still says set +f is restored in "each of the three branches"; step 3 now has four (gemini) — `.claude/skills/start-task/SKILL.md:227`
 - [x] (suggestion) The exit-3 refusal is tested only through --print-path. The sourced `return 3`, --shell-snippet and start-task's exit-3 branch have no test (adversarial) — `.agent/scripts/worktree_enter.sh:321`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 10:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1843a5d9dd3b60eb, resume 2 of 3)
+
+**Branch**: feature/issue-503 at `a1e01476`
+**Addressed**: Local Review (Pre-Push) at `c6e297c2` (2026-11-30 10:20 -05:00)
+**Commits**: 9a9a0df3, 469622c2, 18a4a90a, af8f0909, a1e01476
+
+### Actions
+- [x] (must-fix) A session says its distro: `/start-task` (asked in step 2a from the session's directory, said once in step 5) and `/run-issue` (its root check) run `adapter --from "$PWD" --project <name> session_distro` and report "distro `<d>`: the distro this session is working on", show a refusal as it is, and say nothing when it prints nothing; `docs/manifest/design.md` and `docs/design.md` (Sessions and roots, change-log row) say so; the roadmap line, the owner's words unchanged, gets `file-contains` checks on both skills' report text (sitrep_checks: true) — `.claude/skills/start-task/SKILL.md:142`, `.claude/skills/run-issue/SKILL.md:54` (a1e01476)
+- [x] The refusal no longer advises "(or at the root)"; it names the recorded distro's directory — `.agent/scripts/worktree_enter.sh` (9a9a0df3)
+- [x] When `session_distro` refuses in the calling directory, the worktree is entered with a stderr note: the session's distro could not be read, the adapter's message, and the recorded distro was not compared; tests from the root and from an unresolved distro's directory — `.agent/scripts/worktree_enter.sh` (9a9a0df3)
+- [x] ADR-0023 decision 4 matches the code: a package worktree's repositories are no longer listed under the nested-repository message — `docs/decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md:66` (18a4a90a)
+- [x] start-task check 5 says "each of the four branches" — `.claude/skills/start-task/SKILL.md` (af8f0909)
+- [x] Exit-3 refusal tested through the sourced form (return 3, the shell stays put, nothing exported) and `--shell-snippet` (exit 3, no snippet) — `.agent/scripts/tests/test_ros2_colcon.sh` (469622c2). start-task's exit-3 branch is skill text with no harness (manual checks only, issue #188).
+
+### Suites run (each on its own, from the worktree)
+- test_ros2_colcon.sh: 1321 passed, 0 failed, 0 skipped
+- test_worktree_enter_stderr.sh: 35 passed, 0 failed
+- test_worktree_create.sh: PASS: 113, FAIL: 0
+- test_project_registry.sh: 423 passed, 0 failed
+- test_user_tier_guard.sh: 64 passed, 0 failed
+- test_skill_paths.sh: 261 passed, 0 failed
+- test_project_integration_audit.sh: 286 passed, 0 failed
+- test_sitrep_checks.sh: 301 passed, 0 failed
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_plan_correlation.sh: 18 passed, 0 failed
+- `check_design_anchors.sh`: exit 0
+The full pre-commit pass was left to the host.
