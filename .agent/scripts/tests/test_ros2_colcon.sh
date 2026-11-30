@@ -4365,6 +4365,66 @@ test_setup_from_manifest() {
     assert_eq "--manifest URL with a password: the password is nowhere in the output" "false" "$([[ "$out" == *secret* ]] && echo true || echo false)"
     assert_contains "--manifest URL with a password: the tool is given it unmasked" \
         "ARGS:init https://user:secret@example.invalid/field/m.yaml --distro-dirs" "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -rf "$root"; rm -f "$sb/tool.log"
+    # A manifest file in a git repo (issue 615): --manifest-path and
+    # --manifest-ref go to init straight after the repo, the repo masked in
+    # the Running: line and given to the tool as it was.
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest https://user:secret@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox --role dev 2>&1)" || rc=$?
+    assert_eq "git form: init's exit passed through" "1" "$rc"
+    assert_contains "git form: the Running: line shows the repo masked, then the path and the ref" \
+        "init https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --role dev --yes (in $root)" "$out"
+    assert_eq "git form: the password is nowhere in the output" "false" "$([[ "$out" == *secret* ]] && echo true || echo false)"
+    assert_eq "git form: init ran in the root with the repo as given" \
+        "TOOL_RAN_IN:$root ARGS:init https://user:secret@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --role dev --yes" \
+        "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -rf "$root"; rm -f "$sb/tool.log"
+    rc=0; out="$(STUB_INIT=early run_fresh setup --manifest gh:org/sys.git --manifest-path m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "git form without --manifest-ref: init given the path only" \
+        "TOOL_RAN_IN:$root ARGS:init gh:org/sys.git --manifest-path m.yaml --distro-dirs --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -rf "$root"; rm -f "$sb/tool.log"
+    # With --manifest-path, a repo location that is also a file's name in
+    # the calling directory is a repo location: given to init as it was,
+    # never made absolute.
+    local loc
+    mkdir -p "$sb/gh:org"
+    : > "$sb/host:sys.git"; : > "$sb/gh:org/sys.git"
+    for loc in host:sys.git gh:org/sys.git; do
+        rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$loc" --manifest-path m.yaml --distro fakefox 2>&1)" || rc=$?
+        assert_contains "git form, '$loc' also a file here: the Running: line shows it as given" \
+            "init $loc --manifest-path m.yaml --distro-dirs" "$out"
+        assert_eq "git form, '$loc' also a file here: init given it as given" \
+            "TOOL_RAN_IN:$root ARGS:init $loc --manifest-path m.yaml --distro-dirs --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+        rm -rf "$root"; rm -f "$sb/tool.log"
+    done
+    # A repo location that starts with '-' is refused with --manifest-path
+    # even when a file of that name exists (it would reach init as an option).
+    : > "$sb/-oX:r.git"
+    rc=0; out="$(run_fresh setup --manifest -oX:r.git --manifest-path m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "git form, a '-' location that is also a file here: a usage error, exit 2, init not run" "2 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rm -rf "$sb/gh:org" "$sb/host:sys.git" "$sb/-oX:r.git"
+    # Usage: a value missing, a repeat, a value that starts with '-', the
+    # ref without the path, and either without --manifest.
+    local a
+    for a in "--manifest r:s.git --manifest-path --distro fakefox" \
+             "--manifest r:s.git --manifest-path a --manifest-path b --distro fakefox" \
+             "--manifest r:s.git --manifest-path m.yaml --manifest-ref a --manifest-ref b --distro fakefox" \
+             "--manifest r:s.git --manifest-path -x --distro fakefox" \
+             "--manifest r:s.git --manifest-path m.yaml --manifest-ref --yes --distro fakefox" \
+             "--manifest r:s.git --manifest-ref main --distro fakefox" \
+             "--manifest -oX:r.git --manifest-path m.yaml --distro fakefox" \
+             "--manifest-path m.yaml --distro fakefox" "--manifest-ref main --distro fakefox"; do
+        rc=0
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(run_fresh setup $a 2>&1)" || rc=$?
+        assert_eq "setup $a: a usage error, exit 2" "2" "$rc"
+    done
+    assert_eq "git form usage errors: nothing made, init not run" "false false" \
+        "$([ -e "$root" ] && echo true || echo false) $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rc=0; out="$(run_fresh setup --manifest r:s.git --manifest-ref main --distro fakefox 2>&1)" || rc=$?
+    assert_contains "the ref without the path: named" "--manifest-ref needs --manifest-path" "$out"
+    rc=0; out="$(run_fresh setup --manifest r:s.git --manifest-path m.yaml --manifest-ref --yes --distro fakefox 2>&1)" || rc=$?
+    assert_contains "a ref that starts with '-': named" "--manifest-ref needs a value that does not start with '-'" "$out"
 }
 
 # Issue 599, finding 1: setup and sync decide the route once. _rc_route is

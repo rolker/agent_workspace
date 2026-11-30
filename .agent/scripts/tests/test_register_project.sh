@@ -755,7 +755,7 @@ mreg() { : > "$MLOG"; reg "$WSM" "$@"; }
 # The next step that registers a root the tool has set up: the command as
 # given, with the manifest's options dropped (not a bare path, which would
 # drop --name, --set and the rest).
-MRERUN="re-run the same register_project.sh command without --manifest, --distro, --role, --with and --fetch-from"
+MRERUN="re-run the same register_project.sh command without --manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from"
 
 echo "TEST: --manifest: usage errors write nothing"
 MR1="$SANDBOX/mroots/one"
@@ -814,7 +814,7 @@ for dry in "" --dry-run; do
     for loc in "https://user:secret@example.invalid" "https://user:secret@example.invalid/field/m.yaml"; do
         out="$(mreg "$SANDBOX/mroots/url" --manifest "$loc" --distro fakefox $dry)"; rc=$?
         check "$loc ${dry:-(real run)}: refused with the URL masked, the password nowhere in the output, no tool run" \
-            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest https://***@example.invalid"*": registration with --manifest takes a manifest file on the local disk"* && "$2" != *secret* ]] && [ ! -s "$3" ] && [ ! -e "$4" ]' \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest https://***@example.invalid"*": a URL or git location is read as a git repo"* && "$2" != *secret* ]] && [ ! -s "$3" ] && [ ! -e "$4" ]' \
             _ "$rc" "$out" "$MLOG" "$SANDBOX/mroots/url"
     done
 done
@@ -835,14 +835,10 @@ for dry in "" --dry-run; do
     check "a root that is a file ${dry:-(real run)}: refused" bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is there and is not a directory"* ]]' _ "$rc" "$out"
     for loc in https://example.invalid/m.yaml git@example.invalid:owner/m.git; do
         out="$(mreg "$SANDBOX/mroots/url" --manifest "$loc" --distro fakefox $dry)"; rc=$?
-        check "$loc ${dry:-(real run)}: refused naming init in the git form and registering without --manifest, nothing written" \
-            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $6: registration with --manifest takes a manifest file on the local disk"* && "$2" == *"For a manifest kept as a file in a git repo, set the root up with the manifest tool, which reads the file from the repo afresh at every sync: make the directory $3 and in it run "*"/repos-manifest init <repo url> --manifest-path <file in the repo> [--manifest-ref <branch or tag>] --distro-dirs --distro fakefox [--role <role>]; then $7"* && "$2" == *"A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file"* && "$2" == *"NEXT=give --manifest a file on the local disk, or set the root up with the manifest tool'"'"'s init and register it without --manifest"* && "$2" != *"issue 498"* && "$2" != *"by hand"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^url " "$5" 2>/dev/null' \
-            _ "$rc" "$out" "$SANDBOX/mroots/url" "$MLOG" "$WSM/.agent/projects.local" "$loc" "$MRERUN"
+        check "$loc without --manifest-path ${dry:-(real run)}: refused naming --manifest-path, an http(s) file that is not a git repo kept refused, nothing written" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $6: a URL or git location is read as a git repo, and the manifest file in it is named with --manifest-path <file in the repo> [--manifest-ref <branch or tag>]"* && "$2" == *"A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file"* && "$2" == *"NEXT=add --manifest-path <file in the repo> for a manifest kept in a git repo, or give --manifest a file on the local disk"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^url " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$SANDBOX/mroots/url" "$MLOG" "$WSM/.agent/projects.local" "$loc"
     done
-    out="$(mreg "$SANDBOX/mroots/url" --manifest git@example.invalid:owner/m.git --distro fakefox --role sim --with extra --fetch-from "https://user:secret@example.invalid/field/" $dry)"; rc=$?
-    check "a git location with --role, --with and --fetch-from ${dry:-(real run)}: the init named carries them, the prefix masked, nothing written" \
-        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--distro-dirs --distro fakefox --role sim --with extra --fetch-from https://***@example.invalid/field/; then "* && "$2" != *secret* ]] && [ ! -e "$3" ] && [ ! -s "$4" ]' \
-        _ "$rc" "$out" "$SANDBOX/mroots/url" "$MLOG"
     out="$(mreg "$SANDBOX/mroots/url" --manifest "$MD" --distro fakefox $dry)"; rc=$?
     check "a directory as the manifest ${dry:-(real run)}: refused, not a regular file" \
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is not a regular file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$SANDBOX/mroots/url"
@@ -864,6 +860,108 @@ check "an existing file named like user@host:path is taken as the file" \
     bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init $3 --distro-dirs"* ]]' _ "$rc" "$out" "$(printf '%q' "$SANDBOX/u@h:m.yaml")"
 rm -f "$SANDBOX/u@h:m.yaml"
 
+# ------------------------------- a manifest file in a git repo (issue 615) ---
+echo "TEST: --manifest-path, --manifest-ref: usage errors write nothing and run no tool"
+MG="$SANDBOX/mroots/gitform"
+MGURL="https://user:secret@example.invalid/sys.git"
+for args in "--manifest-path m.yaml --distro fakefox" "--manifest-ref main --distro fakefox" \
+            "--manifest $MGURL --manifest-ref main --distro fakefox" \
+            "--manifest $MGURL --manifest-path m.yaml --manifest-path n.yaml --distro fakefox" \
+            "--manifest $MGURL --manifest-path m.yaml --manifest-ref a --manifest-ref b --distro fakefox" \
+            "--manifest $MGURL --manifest-path -x --distro fakefox" \
+            "--manifest $MGURL --manifest-path m.yaml --manifest-ref --yes --distro fakefox" \
+            "--manifest -oProxyCommand=x:r.git --manifest-path m.yaml --distro fakefox"; do
+    for dry in "" --dry-run; do
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(mreg "$MG" $args $dry)"; rc=$?
+        check "'${args//$MGURL/<url>}' ${dry:-(real run)}: exit 2, nothing written, no tool run, no password shown" \
+            bash -c '[ "$1" -eq 2 ] && [ ! -s "$2" ] && [ ! -e "$3" ] && ! grep -q "^gitform " "$4" 2>/dev/null && [[ "$5" != *secret* ]]' _ "$rc" "$MLOG" "$MG" "$WSM/.agent/projects.local" "$out"
+    done
+done
+out="$(mreg "$MG" --manifest-path m.yaml --distro fakefox)"
+check "--manifest-path without --manifest names the pairing" has "$out" "--manifest-path and --manifest-ref go with --manifest <repo url>"
+out="$(mreg "$MG" --manifest "$MGURL" --manifest-ref main --distro fakefox)"
+check "--manifest-ref without --manifest-path names it" has "$out" "--manifest-ref needs --manifest-path"
+out="$(mreg "$MG" --manifest "$MGURL" --manifest-path m.yaml --manifest-ref --yes --distro fakefox)"
+check "a --manifest-ref value that starts with '-' is named" has "$out" "--manifest-ref needs a value that does not start with '-'; got '--yes'"
+
+echo "TEST: --manifest <repo url> --manifest-path --manifest-ref --dry-run: the init command in the git form, the URL masked, the tool's record named, nothing written, no tool run"
+out="$(mreg "$MG" --manifest "$MGURL" --manifest-path sys/m.yaml --manifest-ref field --distro fakefox --role dev --dry-run)"; rc=$?
+check "exit 0, STATUS=dry-run" [ "$rc" -eq 0 -a "$(status_of "$out")" = dry-run ]
+check "the adapter's setup with the URL masked, the path and the ref" \
+    has "$out" "would run: adapter --project gitform setup --manifest https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox --role dev (from the manifest; $MG does not exist)"
+check "the init it runs: the repo, then the path and the ref, then --distro-dirs" \
+    has "$out" "    which runs: cd $MG && $WSM/.venv/bin/repos-manifest init https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --role dev --yes"
+check "it says the tool keeps the location as given in its config.yaml, and nothing goes to the registry or settings" \
+    has "$out" "the manifest tool keeps the repo's location as given (user name and password too, when it has them) in $MG/.repos-manifest/config.yaml; nothing about the manifest goes to the registry line or the settings file"
+check "the password is nowhere in the output" bash -c '[[ "$1" != *secret* ]]' _ "$out"
+check "nothing written, no directory, the stub tool not called" \
+    bash -c '! grep -q "^gitform " "$1" 2>/dev/null && [ ! -e "$2" ] && [ ! -e "$3" ] && [ ! -s "$4" ]' _ "$WSM/.agent/projects.local" "$(pfile "$WSM" gitform)" "$MG" "$MLOG"
+
+echo "TEST: --manifest-path: the repo's location by the tool's rule (a ':' before the first '/'): host:path and an ssh alias are handed to init"
+for loc in example.invalid:org/sys.git gh:org/sys.git git@example.invalid:org/sys.git file:///srv/sys.git; do
+    out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+    check "$loc: dry run exit 0, init given it as written" \
+        bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"repos-manifest init $3 --manifest-path m.yaml --distro-dirs --distro fakefox --yes"* ]] && [ ! -s "$4" ]' _ "$rc" "$out" "$(printf '%q' "$loc")" "$MLOG"
+done
+out="$(export STUB_INIT=early; mreg "$MG" --manifest gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref v2 --distro fakefox)"; rc=$?
+check "real run, init refusing: init ran once in the root with the location, the path and the ref as given" \
+    [ "$(cat "$MLOG")" = "INIT_IN:$MG ARGS:init gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref v2 --distro-dirs --distro fakefox --yes" ]
+check "refused and rolled back: no line, no settings file, no root, no KEPT=" \
+    bash -c '[ "$1" -eq 1 ] && ! grep -q "^gitform " "$2" && [ ! -e "$3" ] && [ ! -e "$4" ] && [[ "$5" != *KEPT=* ]]' _ "$rc" "$WSM/.agent/projects.local" "$(pfile "$WSM" gitform)" "$MG" "$out"
+
+echo "TEST: --manifest-path with a --manifest that is a local file or no location is refused before anything is written"
+for dry in "" --dry-run; do
+    for loc in "$MD/m.yaml" "$MD/none.git" org/sys.git; do
+        out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+        check "$loc ${dry:-(real run)}: refused naming the pairing, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"with --manifest-path: --manifest is then the git repo that holds the manifest file"* && "$2" == *"NEXT=give --manifest the repo'"'"'s URL, or drop --manifest-path (and --manifest-ref) for a file on the local disk"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^gitform " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$MG" "$MLOG" "$WSM/.agent/projects.local"
+    done
+    out="$(mreg "$SANDBOX/mroots/full" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "a folder that is not empty ${dry:-(real run)}: refused, left as it was" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"holds files already"* ]] && [ "$(ls -A "$3")" = README ] && [ ! -s "$4" ]' _ "$rc" "$out" "$SANDBOX/mroots/full" "$MLOG"
+    out="$(mreg "$MG" single_project --manifest "$MGURL" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "a type whose registration.conf says manifest=none ${dry:-(real run)}: refused" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"a project of type single_project is not set up from a manifest (its registration.conf says manifest=none)"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
+done
+
+echo "TEST: --manifest-path: a type that lists local-file only is refused for the git form, and no type is chosen for it"
+cp "$WSM/.agent/project_types/ros2_colcon/registration.conf" "$SANDBOX/rc.conf.orig"
+sed -i 's/^manifest=.*/manifest=local-file/' "$WSM/.agent/project_types/ros2_colcon/registration.conf"
+out="$(mreg "$MG" ros2_colcon --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+check "the type given: refused naming the form" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"a project of type ros2_colcon is not set up from a manifest of the form git-repo (its registration.conf says manifest=local-file)"* ]]' _ "$rc" "$out"
+out="$(mreg "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+check "no type given: no type lists git-repo" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"no project type sets a root up from a manifest of the form git-repo"* ]]' _ "$rc" "$out"
+out="$(mreg "$MG" --manifest "$MD/m.yaml" --distro fakefox --dry-run)"; rc=$?
+check "the local-file form still chooses the type" [ "$rc" -eq 0 ]
+cp "$SANDBOX/rc.conf.orig" "$WSM/.agent/project_types/ros2_colcon/registration.conf"
+
+echo "TEST: --manifest-path: init makes the system and fails (a first sync cut short): the root kept, the next step the tool's sync, then the command without the manifest's options"
+MGK="$SANDBOX/mroots/gitkept"
+out="$(export STUB_INIT=made-fail; mreg "$MGK" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox)"; rc=$?
+check "exit 1, KEPT= the root, which holds the system" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *$'"'"'\nKEPT='"'"'"$3"$'"'"'\n'"'"'* ]] && [ -d "$3/.repos-manifest" ]' _ "$rc" "$out" "$MGK"
+check "NEXT= the tool's sync, then registering without the manifest's options" \
+    has "$out" "NEXT=fix what the manifest tool reports; then cd $MGK && $WSM/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then $MRERUN"
+check "the tool was handed the URL unmasked; the output never shows the password" \
+    bash -c '[[ "$(cat "$1")" == *"init $2 --manifest-path m.yaml --distro-dirs"* && "$3" != *secret* ]]' _ "$MLOG" "$MGURL" "$out"
+out="$(mreg "$MGK" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox)"; rc=$?
+check "the same call again is refused (set up already), naming the tool's sync" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"* && "$2" == *"sync --distro fakefox"* ]] && [ ! -s "$3" ]' _ "$rc" "$out" "$MLOG"
+rm -rf "$MGK"
+
+echo "TEST: --manifest: the manifest tool not installed is refused before anything is written, a dry run too"
+WSN="$(make_ws)"
+for dry in "" --dry-run; do
+    out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "${dry:-(real run)}: refused naming make install-repos-manifest, no line, no root" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"the manifest tool is not installed at $3"* && "$2" == *"make install-repos-manifest"* && "$2" != *"added the registry line"* ]] && ! grep -q "^gitform " "$4" 2>/dev/null && [ ! -e "$5" ]' \
+        _ "$rc" "$out" "$WSN/.venv/bin/repos-manifest" "$WSN/.agent/projects.local" "$MG"
+done
+
 echo "TEST: --manifest on a registered name or path is refused (adoption keeps the line)"
 mkdir -p "$SANDBOX/mroots/known"
 echo "known  ros2_colcon  $SANDBOX/mroots/known" >> "$WSM/.agent/projects.local"
@@ -871,7 +969,7 @@ cp "$WSM/.agent/projects.local" "$SANDBOX/mreg.before"
 for target in known "$SANDBOX/mroots/known"; do
     out="$(mreg "$target" --manifest "$MD/m.yaml" --distro fakefox)"; rc=$?
     check "'$target': refused, the line kept, no tool run" \
-        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is registered already"* && "$2" == *"NEXT=drop --manifest, --distro, --role, --with and --fetch-from, or give a new directory"* && "$2" == *"is registered by the same register_project.sh command without --manifest, --distro, --role, --with and --fetch-from)"* ]] && cmp -s "$3" "$4" && [ ! -s "$5" ]' \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is registered already"* && "$2" == *"NEXT=drop --manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from, or give a new directory"* && "$2" == *"is registered by the same register_project.sh command without --manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from)"* ]] && cmp -s "$3" "$4" && [ ! -s "$5" ]' \
         _ "$rc" "$out" "$WSM/.agent/projects.local" "$SANDBOX/mreg.before" "$MLOG"
 done
 reg "$WSM" --remove known >/dev/null
@@ -1445,6 +1543,39 @@ if [ -n "$MR_PY" ]; then
             bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [[ "$3" == *"otherfox"* && "$3" == *"adapter setup failed"* ]]' _ "$rc" "$(status_of "$out")" "$out"
         check "nothing left: no line, no settings file, no root, no KEPT=" \
             bash -c '! grep -q "^mfxi " "$1" && [ ! -e "$2" ] && [ ! -e "$3" ] && [[ "$4" != *KEPT=* ]]' _ "$WS/.agent/projects.local" "$(pfile "$WS" mfxi)" "$TM2" "$out"
+        echo "TEST: registration from a manifest file in a git repo with the real tool (issue 615): init reads it at the ref given, the root is set up and registered in one call"
+        # A local git repo holds the manifest on a branch that is not its
+        # default: its default branch has none, so only the ref passed
+        # reaches the file.
+        MREPO="$TS/sysrepo"
+        mkdir -p "$MREPO"
+        gitq -C "$MREPO" init --quiet -b main
+        echo "no manifest here" > "$MREPO/README"
+        gitq -C "$MREPO" add README
+        gitq -C "$MREPO" commit --quiet -m first
+        gitq -C "$MREPO" checkout --quiet -b field
+        mkdir -p "$MREPO/sys"
+        cp "$TS/mreal.manifest.yaml" "$MREPO/sys/m.yaml"
+        gitq -C "$MREPO" add sys/m.yaml
+        gitq -C "$MREPO" commit --quiet -m manifest
+        gitq -C "$MREPO" checkout --quiet main
+        TMG="$TS/tman/mfgit"
+        out="$(STUB_BIN="$SANDBOX/bin-novcs"; reg "$WS" "$TMG" --manifest "file://$MREPO" --manifest-path sys/m.yaml --manifest-ref field --distro fakefox)"; rc=$?
+        check "exit 0, STATUS=registered, the gate's validate passed" \
+            bash -c '[ "$1" -eq 0 ] && [ "$2" = registered ] && [[ "$3" == *"OK: adapter validate passed"* ]]' _ "$rc" "$(status_of "$out")" "$out"
+        check "the line holds the name, the type and the path only; no settings file" \
+            bash -c '[ "$1" = "mfgit  ros2_colcon  $2" ] && [ ! -e "$3" ]' _ "$(line_of "$WS" mfgit)" "$TMG" "$(pfile "$WS" mfgit)"
+        check "the tool set the root up from the file at the ref given, its repos cloned" \
+            [ -f "$TMG/.repos-manifest/resolved/fakefox/layers.txt" -a -d "$TMG/fakefox/core/src/pkg_a/.git" -a -d "$TMG/fakefox/src/pkg_u/.git" ]
+        out="$(reg "$WS" --remove mfgit)"
+        out="$(reg "$WS" "$TMG")"; rc=$?
+        check "removed, then registered again without the manifest's options: the root the tool set up passes" \
+            [ "$rc" -eq 0 -a "$(status_of "$out")" = registered ]
+        out="$(reg "$WS" --remove mfgit)"
+        TMG2="$TS/tman/mfgit2"
+        out="$(STUB_BIN="$SANDBOX/bin-novcs"; reg "$WS" "$TMG2" --manifest "file://$MREPO" --manifest-path sys/m.yaml --distro fakefox)"; rc=$?
+        check "without --manifest-ref (the default branch has no such file): refused by the tool, nothing left" \
+            bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [[ "$3" == *"adapter setup failed"* ]] && ! grep -q "^mfgit2 " "$4" && [ ! -e "$5" ]' _ "$rc" "$(status_of "$out")" "$out" "$WS/.agent/projects.local" "$TMG2"
     else
         echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
     fi

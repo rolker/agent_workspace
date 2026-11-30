@@ -2339,11 +2339,13 @@ registry_stale_report() {
 #   run                'none', or the verbs (build test) register_project.sh
 #                      runs after the static gate
 #   manifest           'none' (register_project.sh --manifest refuses the
-#                      type), or 'local-file' (the type's `adapter setup
-#                      --manifest <file> --distro <d> ...` sets a new root
-#                      up from a manifest file on the local disk; with
-#                      --manifest and no type given, register_project.sh
-#                      chooses the one type that says so)
+#                      type), or the forms of manifest the type's `adapter
+#                      setup --manifest ... --distro <d> ...` sets a new
+#                      root up from: 'local-file' (a file on the local
+#                      disk) and 'git-repo' (a file in a git repo, with
+#                      --manifest-path, issue 615); with --manifest and no
+#                      type given, register_project.sh chooses the one
+#                      type that lists the form asked for
 _REGISTRATION_KEYS=" required_commands setup run manifest "
 
 # Usage: f=$(registration_conf_path "$root" "$type")
@@ -2361,11 +2363,7 @@ _registration_value_error() {
             echo "setup must be 'never' or 'when-missing', got '$value'"
             return 1
             ;;
-        manifest)
-            case "$value" in none|local-file) return 0 ;; esac
-            echo "manifest must be 'none' or 'local-file', got '$value'"
-            return 1
-            ;;
+        manifest) allowed=" local-file git-repo " ;;
         required_commands) allowed=" build test install " ;;
         run) allowed=" build test " ;;
     esac
