@@ -567,6 +567,24 @@ if [ "$WORKTREE_TYPE" == "project" ]; then
     fi
 fi
 
+# A package worktree's distro (issue 503 part 3): the adapter's
+# session_distro, asked first and from CALLER_DIR (with --from, like
+# worktree_env), so a refusal (several distros and the call in none of
+# them) comes before anything is made. Its answer goes into the header as
+# distro=; a type with no distro prints nothing and none is written.
+SESSION_DISTRO=""
+resolve_session_distro() {
+    local -a sd_args=(--from "$CALLER_DIR")
+    [ -n "$PROJECT_NAME" ] && sd_args+=(--project "$PROJECT_NAME")
+    if ! SESSION_DISTRO="$("$SCRIPT_DIR/adapter" "${sd_args[@]}" session_distro)"; then
+        exit 1
+    fi
+    if [ -n "$SESSION_DISTRO" ] && ! [[ "$SESSION_DISTRO" =~ ^[a-z0-9_]+$ ]]; then
+        echo "Error: adapter session_distro printed '$SESSION_DISTRO', which is not a distro name a manifest header can hold"
+        exit 1
+    fi
+}
+
 # The repositories a project worktree is made of (the adapter's
 # worktree_repos, ADR-0012), into REPO_LINES, each checked to be the top of
 # its own git repository before any directory, branch or worktree is made,
@@ -574,6 +592,7 @@ fi
 # itself; a plain directory inside an enclosing repository is refused, not
 # taken for that enclosing repository (as the skill branch below checks).
 resolve_worktree_repos() {
+    [ -n "$LAYER" ] && resolve_session_distro
     WR_ADAPTER_ARGS=()
     [ -n "$PROJECT_NAME" ] && WR_ADAPTER_ARGS+=(--project "$PROJECT_NAME")
     WR_VERB_ARGS=(--issue "$ISSUE_REF")
@@ -1063,7 +1082,7 @@ if [ "$WORKTREE_TYPE" == "project" ]; then
         fi
     fi
     if [ "$_WRITE_MANIFEST" = true ]; then
-        printf '%s\n' "$REPO_LINES" | wt_write_manifest "$WORKTREE_DIR" "${PROJECT_NAME:-project}" "$ISSUE_REF" "$LAYER" "$MANIFEST_BASE"
+        printf '%s\n' "$REPO_LINES" | wt_write_manifest "$WORKTREE_DIR" "${PROJECT_NAME:-project}" "$ISSUE_REF" "$LAYER" "$MANIFEST_BASE" "$SESSION_DISTRO"
     fi
 
     # Generate env.sh/build.sh/test.sh for a package worktree when

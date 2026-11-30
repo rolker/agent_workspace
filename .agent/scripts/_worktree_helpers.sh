@@ -353,7 +353,7 @@ find_worktree_by_issue() {
 #
 # A package worktree (multiple git worktrees composed under one aggregate
 # directory) records a manifest at <worktree_dir>/.worktree-repos:
-#   # project=<name> issue=<owner/repo#N|N> layer=<l>[ base=<branch>]
+#   # project=<name> issue=<owner/repo#N|N> layer=<l>[ base=<branch>][ distro=<d>]
 #   <origin_repo_abs_path>\t<rel_path_in_worktree>\t<branch>
 #   ...
 # Every worktree script reads this file (never the adapter, never the
@@ -365,17 +365,23 @@ find_worktree_by_issue() {
 # adapter repo_pin, or worktree_create.sh --base). It describes the owning
 # entry only; a header without it is a worktree made before the field
 # existed (dispatch_phase.sh base writes it on resume, wt_set_manifest_base).
-# Header fields are read unanchored, so a reader ignores fields it does not
-# know.
+# distro= (issue 503 part 3) is the distro the directory worktree_create.sh
+# was called from chose (`adapter session_distro`); a type with no distro
+# prints nothing and the header has no distro=. ros2_colcon's tool route
+# reads it from inside the worktree (its adapter header, rule 1a).
+# Header fields are read unanchored and in any order after layer= (a base=
+# recorded later by wt_set_manifest_base goes after distro=), so a reader
+# ignores fields it does not know.
 
 # Write the manifest. Entry lines (worktree_repos output) are read from
-# stdin. <base> is optional; without it the header has no base= field.
+# stdin. <base> and <distro> are optional; without one the header has no
+# base= or distro= field (pass "" for <base> to give a distro alone).
 # Usage:
-#   printf '%s\n' "$repo_lines" | wt_write_manifest "$dir" "$project" "$issue" "$layer" ["$base"]
+#   printf '%s\n' "$repo_lines" | wt_write_manifest "$dir" "$project" "$issue" "$layer" ["$base"] ["$distro"]
 wt_write_manifest() {
-    local worktree_dir="$1" project="$2" issue="$3" layer="$4" base="${5:-}"
+    local worktree_dir="$1" project="$2" issue="$3" layer="$4" base="${5:-}" distro="${6:-}"
     {
-        printf '# project=%s issue=%s layer=%s%s\n' "$project" "$issue" "$layer" "${base:+ base=$base}"
+        printf '# project=%s issue=%s layer=%s%s%s\n' "$project" "$issue" "$layer" "${base:+ base=$base}" "${distro:+ distro=$distro}"
         cat
     } > "$worktree_dir/.worktree-repos"
 }
@@ -475,9 +481,9 @@ wt_check_named_base() {
 
 # Read the manifest for a worktree dir. Prints entry lines (without the
 # header) to stdout, and sets WT_MANIFEST_PROJECT / WT_MANIFEST_ISSUE /
-# WT_MANIFEST_LAYER / WT_MANIFEST_BASE from the header. Legacy fallback (no
-# manifest file): one entry — the worktree root itself, "." , current
-# branch — and all four header variables empty. Every field is read
+# WT_MANIFEST_LAYER / WT_MANIFEST_BASE / WT_MANIFEST_DISTRO from the header.
+# Legacy fallback (no manifest file): one entry — the worktree root itself,
+# "." , current branch — and all five header variables empty. Every field is read
 # unanchored, so a field added after it (base=, after layer=) leaves the
 # others readable.
 # Usage: entries=$(wt_read_manifest "$worktree_dir")
@@ -488,6 +494,7 @@ wt_read_manifest() {
     WT_MANIFEST_ISSUE=""
     WT_MANIFEST_LAYER=""
     WT_MANIFEST_BASE=""
+    WT_MANIFEST_DISTRO=""
     if [ -f "$manifest" ]; then
         header="$(head -n1 "$manifest")"
         # Read by callers (worktree_list.sh, dashboard.sh, etc.), not this file.
@@ -499,6 +506,8 @@ wt_read_manifest() {
         WT_MANIFEST_LAYER="$(sed -n 's/.* layer=\([^ ]*\).*/\1/p' <<< "$header")"
         # shellcheck disable=SC2034
         WT_MANIFEST_BASE="$(sed -n 's/.* base=\([^ ]*\).*/\1/p' <<< "$header")"
+        # shellcheck disable=SC2034
+        WT_MANIFEST_DISTRO="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
         tail -n +2 "$manifest"
     else
         local branch
