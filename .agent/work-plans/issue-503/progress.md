@@ -2484,3 +2484,11 @@ The plan checkpoint after a merge. Pull request 614 (part 3: a session inside a 
 What the revision has to plan: on a root the tool set up with a directory per distro, the adapter's `setup --distro <x>` for a distro not yet there runs `repos-manifest add-distro <x> --yes` (today it refuses a second distro and names `add-distro`); what registration does with a second distro; the roadmap line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance". The plan's older sentence that 3b passes `--manifest-ref` and the vcs arguments to `add-distro` no longer holds: pull request 623 built the core only, and `add-distro` takes a name and `--yes`. This is the last part: its pull request says "Closes #503" if the issue's acceptance list is then met, and the plan walks that list.
 
 This part changes only the adapter's use of the tool and registration from a manifest: manifest work, lighter review level.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `24b579c1`
+
+Part 3b planned in full as the last pull request; part 3 marked delivered (614); earlier parts untouched. `setup --distro <x>` alone, on the tool route: a distro with `resolved/<x>/` or a `<root>/<x>` directory gets `sync --distro <x>` (as today for a set-up distro, and the re-run after a failed first sync); otherwise `add-distro <x> --yes`, output and exit status passed through. Registration is not widened; its refusal names the command. Worktree/session side confirmed from source, pinned by a two-distro end-to-end test with the stub tool. Roadmap Jazzy line untouched; one new Direction line for 3b. About 300 lines. Acceptance walked; "Part of #503" because the owner's by-hand run stays open. No owner question.
