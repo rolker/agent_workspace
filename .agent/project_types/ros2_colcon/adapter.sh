@@ -1496,9 +1496,11 @@ adapter_env() {
 
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
-# _rc_setup_from_manifest's two checks; $1 is the --distro given.
+# _rc_setup_from_manifest's two checks. Setup with no arguments syncs the
+# distro the calling directory chooses (_rc_tool_sync with no argument),
+# not the --distro given, so no sync command for that distro is printed.
 _rc_setup_already_refusal() {
-    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there: $(_rc_tool_sync_step "$1"); to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
+    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project $(_rc_name) setup; to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
 }
 
 # `setup --manifest <file> --distro <d> [--role <r>] [--with <group>]...
@@ -1563,7 +1565,7 @@ _rc_setup_from_manifest() {
         # --distro with other arguments but no --manifest, on a root that
         # is set up: the set-up refusal, which names setup --distro alone.
         if [ -n "$distro" ] && [ "$(_rc_route)" = tool ]; then
-            _rc_setup_already_refusal "$distro"
+            _rc_setup_already_refusal
             return 1
         fi
         echo "ERROR: setup from a manifest needs --manifest <file> and --distro <distro>" >&2
@@ -1590,7 +1592,7 @@ _rc_setup_from_manifest() {
     fi
     root="$(_rc_root)" || return 1
     if [ "$(_rc_route)" = tool ]; then
-        _rc_setup_already_refusal "$distro"
+        _rc_setup_already_refusal
         return 1
     fi
     [ -n "${ACTIVE_PROJECT_SOURCE:-}" ] && second="${second:+$second, }source"

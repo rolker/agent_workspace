@@ -3330,6 +3330,9 @@ test_tool_setup_distro_adds_a_distro() {
         assert_eq "setup --distro fakefox2 $extra on a set-up root: exit 1" "1" "$rc"
         assert_contains "setup --distro fakefox2 $extra: set up already" "is set up already (it holds .repos-manifest/)" "$out"
         assert_contains "setup --distro fakefox2 $extra: names setup --distro alone" "run setup with --distro <distro> alone" "$out"
+        assert_not_contains "setup --distro fakefox2 $extra: no sync command for fakefox2" "sync --distro fakefox2" "$out"
+        assert_contains "setup --distro fakefox2 $extra: setup with no arguments, for the calling directory's distro" \
+            "Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project toolsys setup;" "$out"
         assert_not_contains "setup --distro fakefox2 $extra: not 'needs --manifest'" "needs --manifest" "$out"
         assert_eq "setup --distro fakefox2 $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     done
@@ -4745,7 +4748,9 @@ test_setup_from_manifest() {
     assert_eq "a root set up already: exit 1" "1" "$rc"
     assert_contains "a root set up already: says so, naming the tool's sync" \
         "is set up already (it holds .repos-manifest/)" "$out"
-    assert_contains "a root set up already: the sync step" "cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox" "$out"
+    assert_contains "a root set up already: setup with no arguments, for the calling directory's distro" \
+        "Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project fresh setup;" "$out"
+    assert_not_contains "a root set up already: no sync command for the --distro given" "sync --distro fakefox" "$out"
     assert_eq "a root set up already: init not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     rm -rf "$root"
     # A second record beside the tool's: refused before anything is made.
