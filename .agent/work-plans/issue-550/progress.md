@@ -457,3 +457,22 @@ Cold read: Codex alone was given the title, URL and diff (`cross_model_review.sh
 - `test_sitrep_ci_main.sh`: Results: 114 passed, 0 failed
 - `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
 - `test_skill_paths.sh` (names the script): test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `f34eafab`
+**Depth**: Deep (reason: fix-round re-review classified on the whole diff, +2490 lines; cross-model dispatched)
+**Must-fix**: 1 | **Suggestions**: 2
+
+Scope: the fix d5f0f5be (empty workflow list reads none), then the whole pull request through the cross-model reviewers. The fix itself has no finding: `nothing=[]` only on the workflow list (line 424); run lists and attempt lookups still read an empty answer as not parsing; the check is exact (`out == ""`, so a lone newline or whitespace stays unknown). Real gh 2.104.0: octocat/linguist gives 0 bytes, exit 0, and `gh api .../actions/workflows` says total_count 0; a missing repository exits 1 (HTTP 404). gh exits non-zero on API, auth, rate-limit and paging errors, and prints empty with exit 0 only from its no-results path after a successful zero-workflow answer, so a truncated or rate-limited reply cannot read as none, and with zero workflows nothing can be red. GH_FORCE_TTY colours the JSON, which then does not parse: unknown, the safe side. The stub prints nothing for an empty workflow list (as gh) and `[]` for an empty run list (as gh, per the Implementation entry's real check). The new no-workflows case fails on 87260f76's script (113 passed, 1 failed) and passes now; the two other new cases guard the strict side and pass on both. `test_sitrep_ci_main.sh`: Results: 114 passed, 0 failed. shellcheck (workspace venv) clean on both files. The must-fix below is not from this fix: it has been in the script since round 1 and no earlier review read it.
+
+Reviewers: Claude adversarial (fresh sub-agent, the fix diff): no finding. Gemini (EXIT=0): 7 suggestions, 1 kept after filter, 1 merged, 1 false positive (`extract_gh_slug` already applies the slug pattern and rejects . and ..), the rest below threshold or the plan's recorded divergence. Codex (EXIT=0): 1 must-fix, reproduced with the test stub.
+
+### Findings
+- [ ] (must-fix) A re-run that fails after its first attempt passed backdates the failure: run created Nov 20, attempt 1 passed, attempt 2 failed Nov 30 prints "failing since 2026-11-20 (the first failed run after the last passing one); latest failed run 2026-11-20" (reproduced). Dates are `createdAt` and earlier attempts are never read once the current one has a result; breaks the sit-rep rule "never a start date the runs do not show". Fix direction open (read attempt history, or "since at least" when attempt > 1); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:400-409,474`
+- [ ] (suggestion) Runs of events that execute on the default branch without being about it (`issues`, `issue_comment`, and similar) count toward the verdict, so a failed comment-bot run shows main red until its next run. — `.agent/scripts/sitrep_ci_main.sh:177`
+- [ ] (suggestion) SKILL.md says "failing in every run read" where the script says "every finished run read"; the step 8 template has no slot for a result other than `failure` that step 6 says to name in words. — `.claude/skills/sitrep/SKILL.md:1040,1197`
