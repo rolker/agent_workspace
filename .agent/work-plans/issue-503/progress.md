@@ -2635,3 +2635,34 @@ Cold read of the final diff (title, URL and diff only; no earlier review entries
 - [ ] (suggestion) Step 1 counts any real top-level directory of the root as a distro, so `setup --distro <x>` from e.g. `<root>/docs` is refused naming `docs` a distro; a refusal only, nothing runs (main's rule, newly visible here) — `.agent/project_types/ros2_colcon/adapter.sh:872`
 - [ ] (suggestion) A distro named `worktrees` (the name step 1 skips) is passed to add-distro without a check; refuse the reserved name first — `.agent/project_types/ros2_colcon/adapter.sh:1041`
 - [ ] (suggestion) "from outside the root" in the docs and the refusal message: the dispatcher's guard (`registry_require_root`, `.agent/scripts/adapter:179`) refuses a caller outside the workspace and every registered root; name the places that work — `docs/manifest/design.md:216`, `.agent/project_types/ros2_colcon/adapter.sh:1054`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 15:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #627 at `6f2da2c`
+**Sources**: 3 (Local Review (Pre-Push) @ `b7ef523` (covers `6f2da2c` via bookkeeping), Local Review @ `6f2da2c` (Codex cold read), CI rollup); Copilot not requested (owner, 2026-11-30)
+**Cross-source confirmations**: 2
+**CI**: all-pass
+
+Both runs of every check passed at `6f2da2c`: Lint (pre-commit), Validate Adapter Contract, Validate Documentation, repos-manifest tests (Python 3.10 and 3.14). No pull-request reviews or conversation comments.
+
+Downgrade check (cold read, `adapter.sh:821`): it holds. `_rc_tool_worktree_distro` is byte-identical to origin/main; the pull request only adds the `--dir` early return to `_rc_tool_distro_select`. With an unreadable `.worktree-repos` the header is empty, so no distro is recorded, and `setup --distro <x>` runs exactly what it runs from the root: `cd <root> && repos-manifest add-distro <x> --yes` (or `sync --distro <x>` when `resolved/<x>/` is there), for distro `<x>`, the one the caller named. Nothing of the worktree's own distro is touched; only the refusal is missed, in a state that needs the worktree's own file made unreadable. Suggestion.
+
+"Outside the root" check: the claim is right. `registry_require_root` (`.agent/scripts/_project_registry.sh:727`, called at `.agent/scripts/adapter:180` on `--from` or `$PWD`) accepts only a directory inside the workspace checkout or under a registered project root (`registry_resolve_from_dir`, longest prefix); anywhere else is refused with exit 1 before the adapter is sourced. So outside `<root>` only the workspace and another registered root work. `docs/manifest/design.md:216`, the refusal's hint at `adapter.sh:1054` and the pull request description ("from the root, the workspace or outside the root it is accepted") are inaccurate; the code's safety is unaffected.
+
+### Findings
+- [ ] (cross-confirmed) Step 1 of the distro rule takes any real top-level directory of the root as a distro, so with `--dir` a call from e.g. `<root>/docs` is refused as "distro docs's" (a refusal only; main's rule, newly visible). Keep a step-1 match only when `_rc_tool_distros` lists it; add a test — Local Review (Pre-Push) @ `b7ef523` (covers via bookkeeping) + Local Review @ `6f2da2c` — `.agent/project_types/ros2_colcon/adapter.sh:872`
+- [ ] (cross-confirmed) The name rule accepts `worktrees`, the name step 1 always skips; refuse the reserved name in `_rc_tool_setup_distro` before add-distro — Local Review (Pre-Push) @ `b7ef523` (covers via bookkeeping) + Local Review @ `6f2da2c` — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- [ ] (suggestion, Local Review @ `6f2da2c`) "From outside the root" is wrong: the dispatcher's guard accepts only the workspace and registered roots. Name the places that work in the design, the refusal's hint and the pull request description — `docs/manifest/design.md:216`, `.agent/project_types/ros2_colcon/adapter.sh:1054`
+- [ ] (suggestion, Local Review @ `6f2da2c`, downgraded from Codex must-fix; downgrade confirmed) An unreadable `.worktree-repos` in a worktree recorded for another distro reads as no distro, so `setup --distro <x>` from there is not refused; it then runs add-distro/sync for `<x>` in the root, as from the root. Pre-existing helper, unchanged from main — `.agent/project_types/ros2_colcon/adapter.sh:821`
+- [ ] (suggestion, Local Review (Pre-Push) @ `b7ef523`) A distro recorded with nothing resolved: add-distro refuses with "run `repos-manifest sync --distro <x>`", a bare command that fails outside the root. On a non-zero add-distro, print the adapter's own step (`_rc_tool_sync_step "$x"`); note it in the design; add a stub test — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228`
+- [ ] (suggestion, Local Review (Pre-Push) @ `b7ef523`) `_rc_tool_distros | grep -qxF "$x"` under pipefail: use `grep -xF "$x" >/dev/null` so the list is read in full — `.agent/project_types/ros2_colcon/adapter.sh:1058`
+- [ ] (suggestion, Local Review (Pre-Push) @ `b7ef523`) `setup --distro <x> --role <r>` without `--manifest` on a set-up root gets "needs --manifest" before the "use setup --distro alone" refusal; check the tool route first — `.agent/project_types/ros2_colcon/adapter.sh:1489`
+- [ ] (suggestion, Local Review (Pre-Push) @ `b7ef523`) Test gaps: the adapter's name-rule message for `-x`; a worktree with no `distro=` accepted; a worktree recorded for `<x>` accepted; the tool not installed — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
+- [ ] (suggestion, Local Review (Pre-Push) @ `b7ef523`) Doc wording: line 424 "from outside every distro's directory" leaves out `<x>`'s own directory and worktree; line 225 "with `resolved/<x>/` there" leaves out a copy the tool set aside — `docs/manifest/design.md:424`, `docs/manifest/design.md:225`
+
+### False positives
+- None.
