@@ -237,10 +237,10 @@ lacks is the check.
   its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's, and
   not `worktrees`: `<root>/worktrees` is the default worktrees directory, the one used when
   the registry line has no `worktrees=`, and the distro-directory rule never takes a
-  directory of that name for a distro; `setup --manifest ... --distro` and the bootstrap
-  route's distro check refuse the name too, while the rules after the distro-directory rule
-  still take a recorded `distro=worktrees` or a `resolved/worktrees/`; exit 2 before
-  anything runs), then, with
+  directory of that name for a distro; `setup --distro` refuses the name with exit 2 before
+  anything runs, `setup --manifest ... --distro` refuses it the same way, and the bootstrap
+  route's distro check refuses it with exit 1, while the rules after the distro-directory
+  rule still take a recorded `distro=worktrees` or a `resolved/worktrees/`), then, with
   `resolved/<x>/` there (a copy the tool set aside while replacing it, `.<x>.old-*` or
   `.<x>.new-*`, counts as there, as in the adapter's header), runs `repos-manifest sync
   --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
