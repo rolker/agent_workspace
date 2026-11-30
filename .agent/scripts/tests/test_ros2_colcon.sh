@@ -4207,6 +4207,16 @@ test_tool_worktree_create_records_distro() {
     assert_contains "the refusal names the session's distro and directory" "this session's directory ($root/fakefox) chooses distro 'fakefox'" "$errout"
     assert_contains "the refusal points at the recorded distro's directory" "Enter it from a session in the 'fakefox2' distro's directory, or remove it" "$errout"
     assert_not_contains "the refusal never advises the root" "at the root" "$errout"
+    rc=0; out="$(cd "$root/fakefox" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+        "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --shell-snippet 2>"$sb/enter.err")" || rc=$?
+    assert_eq "--shell-snippet from another distro: exit 3, no snippet" "3 " "$rc $out"
+    assert_contains "--shell-snippet: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
+    rc=0; out="$(cd "$root/fakefox" && unset WORKTREE_ROOT && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" && \
+        { source "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys; \
+          echo "rc=$? pwd=$(pwd -P) wt_root=${WORKTREE_ROOT:-}"; } 2>"$sb/enter.err")" || rc=$?
+    assert_eq "sourced from another distro: return 3, the shell stays where it was, nothing exported" \
+        "0 rc=3 pwd=$root/fakefox wt_root=" "$rc $out"
+    assert_contains "sourced: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
     # dispatch_phase.sh base on the existing worktree takes the recorded base and calls no adapter, from anywhere.
     rc=0; out="$(cd "$root" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys 2>&1)" || rc=$?
