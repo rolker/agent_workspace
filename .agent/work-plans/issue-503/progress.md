@@ -2351,3 +2351,21 @@ Suites run, each on its own (full pre-commit pass left to the host):
 - test_user_tier_guard.sh: `64 passed, 0 failed`
 - test_project_registry.sh: `=== Results: 423 passed, 0 failed ===`
 - test_worktree_create.sh: `FAIL: 0` (exit 0)
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #614 at `b7c023ef`
+**Depth**: Deep (reason: fix-round re-review; whole-PR diff of 25 files, +1773 -109, touches ADRs 0011/0023/0024 and the adapter contract across scripts and project types)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Scope: the fix diff 6d91f981..b7c023ef (worktree_enter.sh, test_ros2_colcon.sh, progress.md); nothing else changed. The enter/refuse decision still rests on the first `adapter session_distro` run alone: `_SD_RC` and `_SESSION_DISTRO` come only from it, the second run sets only `_SD_MSG`, the new line only replaces an empty `_SD_MSG`, and `_SESSION_DISTRO` is still cleared on failure. The new test fails on the old code: I ran test_ros2_colcon.sh in a scratch worktree at b7c023ef with worktree_enter.sh checked out from 6d91f981, 1326 passed, 1 failed ("silent adapter failure: the fallback line ends the note"); at b7c023ef, 1327 passed, 0 failed. shellcheck --severity=warning (pre-commit's v0.9.0.6) clean on worktree_enter.sh and on the new test lines. A fresh Claude adversarial pass found no must-fix; the stub swap stays in the per-test sandbox. Governance: no doc names the note's wording (grep), so no consequence update is owed.
+
+Cross-model (gemini, codex) ran on the whole PR diff per the fix-round rule, both EXIT=0. Judged: gemini's two must-fix are false positives (session_root.sh has `set -uo pipefail`, no `-e`, so the hoisted NESTED_WHY assignment cannot abort; `_rc_route` always returns 0, adapter.sh:629-636). Gemini's worktree_create.sh:583 stdout `Error:` matches every other `Error:` in that file (stdout by convention, quieted under --print-path-only). Codex's worktree_enter.sh:324 point (a session_distro failure lets entry go ahead) is the behaviour the comment at worktree_enter.sh:303-315 documents, with the note on stderr. Gemini's run-issue resume, wt_set_manifest_base and session_root refusal-wording points are verification asks on code reviewed in the four pre-push rounds, with nothing concrete shown; not carried. Codex's adapter.sh:805 point is carried as a suggestion below.
+
+### Findings
+- [ ] (suggestion) The comment rewrap left one line at about 140 characters where the block wraps near 72; rewrap it — `.agent/scripts/worktree_enter.sh:315`
+- [ ] (suggestion, codex, outside the fix diff) An unreadable `.worktree-repos` (head fails, header empty) or a hand-written empty `distro=` is read as "no distro recorded" without a message; consider reporting a read error or empty value rather than falling back — `.agent/project_types/ros2_colcon/adapter.sh:805`
