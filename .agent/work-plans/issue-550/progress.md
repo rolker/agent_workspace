@@ -643,3 +643,24 @@ Text against code: the script header (the `<since>` reasons and the "Failing sin
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #619 at `ffde6613`
+**Sources**: 2 (Local Review round 4 @ `ffde6613`, approved, nothing open; CI rollup). No pull-request review and no conversation comment: none was requested (owner, 2026-11-30: the loop's one Copilot request is dropped), which is not a gap. `review_progress.sh sources` at `ffde6613`: no open local finding, no dropped entry, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Since the first Integrated Review (at `87260f76`): the Codex cold read (1 must-fix: an empty workflow list read as "did not parse"), round 2 with Gemini and Codex (1 must-fix: a re-run backdated the failure's date; 2 suggestions: count only push, schedule and workflow_dispatch runs, skill wording), round 3 (2 must-fix: a re-run in the middle of a streak still backdated the since-date, and the stale script reference row; 1 suggestion: an "at least" date after the latest failure). Every one is ticked and closed by the Implementation entries after it (d5f0f5be; 8b5c2364, 4f637bb9, 236b3811, c84c0bbb on the host's direction; 8062a09c, e1443caf). Round 4 read that fix diff and found nothing. The host's merge of main (eeddaddb) sits before round 3 and round 4, both of which read it; the local commit after `ffde6613` (9d2c17a9) adds only the round 4 record.
+
+### Findings
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### Pull request text (for the host; not a code finding)
+The body was written at `87260f76` and is stale in four places: the approach list (pull-request runs only, no per-event lists, no since rule, no attempt dating, no not-a-check rule), the test count (109; the last suite run recorded is 131), the Review section (stops at round 3 and the first triage; main merged three times, now four; the "approval before the last merge" line no longer applies, round 4 approved after it) and the pre-commit line (names `ca8205ff`; the host's pass on the current head is running). Replacement text is in the hand-back.
+
+### False positives
