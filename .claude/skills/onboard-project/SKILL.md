@@ -310,15 +310,21 @@ the rest of the run.
       Say that the folder was set up from the manifest and registered,
       that the repos were fetched, and that this session started before
       the folder was registered, so it lacks the workspace layer: start a
-      new session in the folder that was set up (the root, not a
-      directory in it: a session in a subdirectory of a root in no git
-      repository is refused by `session_root.sh`, since the root's
-      `.claude/` settings do not reach it). Then list the folder's
-      `.claude/` (`ls -A <root>/.claude`): when it is there, say that it
-      holds Claude Code's settings for sessions at the root (answering
-      "don't ask again" on the registration's permission prompt writes
-      `<root>/.claude/settings.local.json`), that it is not part of the
-      project, and that it stays; the skill removes nothing in it.
+      new session in the folder that was set up, the root. Then list the
+      root's `.claude/` and `.mcp.json` (`ls -A <root>/.claude
+      <root>/.mcp.json`). A session started at the root always works.
+      One started inside a distro's directory (`<root>/<distro>/`) works
+      only while the root holds no `.claude` and no `.mcp.json`
+      (ADR-0023): `session_root.sh` refuses it otherwise, since a session
+      started outside git reads the settings of its own directory only.
+      When the root holds `.claude/`, say so: this session's start, or
+      answering "don't ask again" on the registration's permission prompt
+      (which writes `<root>/.claude/settings.local.json`), can leave it
+      there; it holds Claude Code's settings for sessions at the root, it
+      is not part of the project, and while it is there a session inside
+      a distro's directory is refused. The skill removes nothing in it
+      without a yes. When the root holds neither, add that a session
+      started in a distro's directory works too.
     - **`STATUS=refused` or `STATUS=NOT READY`**: show it as printed and
       stop. A refusal by `init` (a distro or role the manifest does not
       have, a repo that cannot be reached, a file not in the repo at that

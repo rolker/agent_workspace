@@ -491,16 +491,20 @@ if [[ -f "$ONB" ]]; then
     # #615: an empty folder is set up from a manifest kept in a git repo:
     # the questions, nothing read or fetched before the yes, the dry run
     # with the git form, one yes in text, the tool's record of the URL
-    # named, the new session at the root, and .claude/ left alone.
+    # named, the new session at the root (or a distro's directory when the
+    # root holds no .claude and no .mcp.json, ADR-0023), and .claude/ left
+    # alone without a yes.
     has "$ONB" "onboard-project: an empty folder is set up from a manifest in a git repo" \
         'Setting an empty folder up from a manifest' \
         '"$WS_ROOT/.agent/scripts/register_session_root.sh" --dry-run --manifest '"'"'<repo url>'"'"' --manifest-path '"'"'<file>'"'"' --manifest-ref '"'"'<branch or tag>'"'"' --distro '"'"'<distro>'"'"' --role '"'"'<role>'"'"' 2>&1' \
         'Do not read the manifest or fetch anything before the yes below' \
         'keeps the location as given in `<folder>/.repos-manifest/config.yaml`' \
         'Ask one yes in text, for this alone' \
-        'start a new session in the folder that was set up (the root' \
+        'start a new session in the folder that was set up, the root' \
+        'A session started at the root always works' \
+        'works only while the root holds no `.claude` and no `.mcp.json` (ADR-0023)' \
         'writes `<root>/.claude/settings.local.json`' \
-        'the skill removes nothing in it'
+        'The skill removes nothing in it without a yes'
     if grep -qF 'This skill does not offer it yet' "$ONB"; then
         fail "onboard-project still says it does not offer the manifest route"
     else
