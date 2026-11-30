@@ -79,3 +79,68 @@ Manifest work, lighter review level.
 **Plan**: `.agent/work-plans/issue-618/plan.md` at `ac5574f6`
 
 Thirteen small items in one pull request, each with its test: the eight suggestions of #618 plus #613 items 1, 7, 3, 8, 2, 10 and 11 (613-6 confirmed already resolved in `manifest_next`; 613-4, 5, 9, 12 left out; password URL stays warn-only). Items 2 and 7 of #618 are coverage only (they pass before); the choices left open are listed in the plan under "Decisions made (owner may veto)"; no owner question.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 13:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #618 — Registration from a manifest in a git repo: suggestions deferred from pull request #617
+**Plan**: `.agent/work-plans/issue-618/plan.md` at `ac5574f6`
+**Branch**: `feature/issue-618`
+
+Ready on the condition that the implement phase follows findings 1-6 below as directions. None of them changes the plan's scope; each corrects a test or a mechanism detail that, as written, would fail, pass vacuously or change a correct call's output. Every code claim and line number of items 1-13 was checked against this branch (`register_project.sh`, `register_session_root.sh`, the tool's `location.py`/`manifest.py`/`init.py`/`cli.py`, `adapter.sh`). Test anchors have drifted slightly: the loop "at :922" is at `test_register_project.sh:915`, "940-955" is 942-954, "957-967" is 956-963.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | 13 small items, 2 scripts, 2 test files, 2 docs; one PR |
+| Issue alignment | Good | All eight #618 items and #613-1, 2, 3, 7, 8, 10, 11 covered; 613-6 confirmed resolved (`manifest_next` :1360-1364, `M_RERUN` :362). Serves: "The registration goal under 'A safeguard has to earn its cost': docs/design.md#registry-and-adapters" — anchor exists (`docs/design.md:424`), but the goal is a bullet under README "### Quality of the work", so cite that section (finding 9) |
+| File targeting | Good | Right files; no other caller parses the refusal lines (grep of `.claude/skills`, `.agent/scripts`) |
+| Consequences | Needs work | Item 4's claim that existing assertions omit the value is wrong (finding 1) |
+| Principle alignment | Needs work | "Test what breaks": the tests of items 5, 7 and 10 do not test what they claim (findings 3, 4, 5) |
+| ADR compliance | Good | ADR-0008 forms: see finding 8; ADR-0013/0017 fine |
+| ROS conventions | N/A | Workspace plan |
+
+### Regression check per changed rule (inputs that work today)
+
+- Item 2, `manifest_is_url` → `^[^/:]+:.`: `file:///path`, `ssh://user@host/repo.git`, `git@host:org/repo.git`, `host:repo.git`, `example.invalid:org/sys.git`, `gh:org/sys.git` (the four at test :902) all still match. `C:\x` still matches (the tool also reads it as scp `host:path`, so unchanged and consistent). An existing local file whose name has a colon: with `--manifest-path` it was and stays a URL (the tool reads it so too); without `--manifest-path` the `-f` branch (:922) still comes first (test :848-851 stays green). Newly refused: `:`, `:x`, `gh:`, which the tool's scp branch refuses (`sep <= 0 or sep == len(url) - 1`, `manifest.py`). Matches the tool exactly for these forms.
+- Item 1: only reached for an argument that is not a regular file, so every working call is unchanged; an existing directory named `a:b` now gets the URL guidance instead of "is not a regular file" (both refusals).
+- Item 3(a): the tool's `_check_path` (`location.py:87-101`) refuses exactly a leading `/` and a `..` component (plus `-` and empty, already refused at parse). `a/..b/m.yaml`, `./m.yaml`, `sys/m.yaml` pass both. Matches.
+- Item 3(b): the tool refuses every `://` URL that does not start with `https://`, `http://`, `ssh://` or `file://` (`url_path`: not those, `"://"` in it so not scp, not a leading `/` → refused). So `git://`, `git+ssh://`, `ssh+git://` and `ftp://` are all refused by `init` today; refusing them in the dry run is correct, not narrower. But see finding 2 on case.
+- Item 6: with no `bootstrap_url` the order of checks is unchanged; with one, both orders refuse.
+- Item 8: `--with`, `--distro`, `--role` values are the tool's names (`_NAME = [A-Za-z][A-Za-z0-9_-]*`, starts with a letter); a `--fetch-from` prefix starting with `-` is refused by the tool's `not_an_option`. No legitimate value starts with `-`.
+- Item 9: `init` takes several `--distro` (`cli.py:279-281`, "more than one with --distro-dirs"), but `register_project.sh` passes exactly one (`M_DISTRO`, :343, :1130) and says so (:330, "sets the root up for one distro"); onboard-project passes one (`SKILL.md:292`). A repeat today silently keeps the last; the refusal breaks no working call. Not an owner question.
+- Item 7: `%q` is the identity for the paths and distros the tests use; it changes the printed step only for a root holding a shell-special character, where today's line would not run.
+
+### Findings
+
+1. **[Consequences] medium — `.agent/scripts/register_project.sh` item 4, `.agent/scripts/tests/test_register_project.sh`**: the plan says no existing assertion includes the value; three do: `:817` (`*"--manifest https://***@example.invalid"*": a URL..."`), `:839` (`"--manifest $6: a URL..."`) and `:847` (`"$3: no such file"`). `${_m_shown@Q}` breaks all three and adds quotes to every refusal of an ordinary value (the owner's route today). It is also bash-4.4-only in a script that sources `_project_registry.sh`, whose `mask_url_userinfo` (:2972) deliberately avoids bash-4 syntax for macOS bash 3.2. Direction: quote only a value holding a control character, `[[ "$_m_shown" == *[[:cntrl:]]* ]] && _m_shown="$(printf '%q' "$_m_shown")"`, once after :911 (and for the new item-3 lines). Ordinary values then print exactly as today, `:817/:839/:847` stay green, and the new test asserts the `$'bad\nname'` form and no raw newline inside the ERROR line.
+2. **[Approach] low — `register_project.sh` item 3(b)**: the plan makes the scheme test case-insensitive; the tool's is case-sensitive (`url.startswith(s)` over `_URL_SCHEMES`), so `HTTPS://h/x` passes a case-insensitive dry run and `init` refuses it — the bug item 3 exists to remove. Direction: `case "$MANIFEST" in https://*|http://*|ssh://*|file://*) ;; *://*) refuse ;; esac`, case-sensitive, and add `HTTPS://example.invalid/sys.git` to the refused list in the test.
+3. **[Test what breaks] medium — `.agent/scripts/tests/test_register_session_root.sh` item 5**: `rsr --distro --manifest fakefox` is a usage error today and after the fix (`fakefox` is a stray argument, `*) usage` at the parse loop, before the presence check), and it prints the usage text, not the "go with --manifest" message, so the planned message check would fail after the fix. Use `--distro --manifest` (no trailing word). `--fetch-from "x --manifest y"` must be its own quoted call, not an entry of the word-split loop at :342 (split, it becomes a real `--manifest y`). Before the fix both cases also end in exit 2 (register_project.sh's own usage error), so assert the exact message "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest" for both: that is the assertion that fails before.
+4. **[Test what breaks] medium — `test_register_project.sh` item 7**: a root at `$SANDBOX/mroots/sp ace` is refused at `register_project.sh:720` (a root path with blanks, `=` or `#`) and its basename is no valid project name (:711), so the test never reaches the sync step. Use a parent directory with a character `%q` escapes that the root check allows, e.g. `$SANDBOX/mroots/a&b/mk` (or `o'k`), assert NEXT contains `cd $(printf %q "$root") && ...`, extract the step from the output (as :1505 does) and run it with `bash -c`: it fails before (unquoted `&`) and exits 0 after.
+5. **[Test what breaks] medium — `test_register_project.sh` item 10**: as written the step is hand-typed (`bash -c "cd $MGK && ... sync --distro fakefox"`), so it cannot catch the NEXT text drifting, the regression it is meant to catch; and the stub already exits 0 for any subcommand under the default `STUB_INIT=made`. Direction: extract the step from `$out` with the `grep -oE 'cd [^ ]+ && [^ ]+ sync( --distro [a-z0-9_]+)?'` of :1505, run it literally, and assert `MLOG` reads `INIT_IN:$MGK ARGS:sync --distro fakefox`. Passing the gate with a stub would need `layers.txt`, a repos file per layer and the tool's `status` output (`adapter.sh` `_rc_tool_validate` :1236, `_rc_tool_status` :1102); take the plan's fallback (no stub registration) and point the comment at the real-tool test at :1485-1523, which already runs the printed step and registers.
+6. **[Test what breaks] low — `test_register_project.sh` items 10 and 11**: to show they are not vacuous, break the script once each (item 10: change the `manifest_next` text at :1363, e.g. drop `--distro`; item 11: make the rollback remove an existing root, or drop the `.claude/` exception in `root_is_empty`), confirm the new test fails, revert, and say so in the progress entry. For item 11 assert `init` ran (MLOG non-empty), `.claude/` and a file inside it are unchanged, nothing else is in the folder after `early`, and for `made-fail` the "existed before; it holds what init left" line and no `KEPT=` (condition at :1395).
+7. **[Approach] low — `register_project.sh` item 9**: the arm at :280 also covers `--parent`, `--worktrees`, `--default-instance`; set `DUP_FIELD` only in the split `--distro|--role` arm (item 8's split), so the refusal is exactly what #613-10 asks. The message should say why: "--distro given twice: registration sets the root up for one distro".
+8. **[ADR compliance] low — `docs/decisions/0021-...md` item 12**: ADR-0008 literally lists a Status note pointing to a related ADR, References "listing related ADRs" and link/typo fixes; a Status note pointing to issues and docs, and owner quotations in References, follow the precedent of ADR-0002/-0011/-0018 (one-line notes about retirements) rather than ADR-0008's text. The edit still reduces what the Status holds, so it is the right direction; the plan's ADR table should say "the Status-note form of ADR-0002/-0011/-0018 and a References entry", not "only in the forms ADR-0008 lists". Word the References bullet like the existing "Issue #466 (this change)" bullet ("Issue #473, the owner's rules on the source: \"...\"; \"...\""), keep the 2026-11-30 quotation attributed to the issue it was said on, and run the byte-for-byte check of the three quoted strings before and after.
+9. **[Issue alignment] low — `.agent/work-plans/issue-618/plan.md`**: the Context says "Items 2 and 7 add coverage only" and the Principles table "for 2, 7, 12, 13"; in the plan's own numbering those are items 10 and 11 (618-2 and 618-7); items 2 and 7 change code. The Serves line names a goal bullet; the goal section is README "Quality of the work" (`README.md:33`, bullet at :37). The principle is "Test what breaks", not "Test with the fix". Correct the wording in the PR description; no plan re-commit needed.
+
+No finding is an owner question. The password-URL warn-only decision is not reopened.
+
+### Summary
+
+The plan is sound and each change refuses only inputs the tool itself refuses (checked against `location.py`, `manifest.py`, `init.py`, `cli.py`); no working call is refused. Two mechanism choices need correcting before code (finding 1: quote only control-character values, not `@Q`, since `@Q` changes every refusal and breaks three existing tests; finding 2: case-sensitive schemes). Three tests as written would fail or pass vacuously (findings 3-5).
+
+### Recommended Actions
+
+- [ ] Item 4: quote `_m_shown` with `printf '%q'` only when it holds a control character; keep :817, :839, :847 unchanged and green (finding 1)
+- [ ] Item 3(b): case-sensitive prefix test on the four schemes; add `HTTPS://...` to the refused cases (finding 2)
+- [ ] Item 5: test `--distro --manifest` and a quoted `--fetch-from "x --manifest y"` call, each asserting the register_session_root message (finding 3)
+- [ ] Item 7: test root under a parent with `&` (or `'`), step extracted from the output and run (finding 4)
+- [ ] Item 10: extract the step from the output, assert MLOG's sync line, fallback without stub registration, comment naming :1485-1523 (finding 5)
+- [ ] Items 10, 11: break the script once each, record that the test fails, revert (finding 6)
+- [ ] Item 9: `DUP_FIELD` only in the `--distro|--role` arm, message saying one distro (finding 7)
+- [ ] Item 12: ADR table wording and References bullet form; quote check before and after (finding 8)
+- [ ] PR description: plan's item-number slips, Serves section, principle name (finding 9)
