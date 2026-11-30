@@ -232,6 +232,9 @@ supersedes ADR-0018 decisions 3 and 4: the plugin is enabled once, at user scope
 [Open questions](#open-questions) OQ-2 records where that run was tracked and who ran it.
 [ADR-0021](decisions/0021-a-project-session-may-register-its-own-folder.md) (2026-11-13, #466)
 supersedes ADR-0016 decision 5: a session may register the folder it was started in.
+[ADR-0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) (2026-11-30,
+#503) supersedes ADR-0020 decision 6's second refusal: a session may start in a subdirectory of a root in
+no git repository that holds no `.claude` and no `.mcp.json`.
 
 - The workspace and each project are separate session roots. A session is in exactly one, found from
   its cwd by the longest-prefix match against the registry; registered project roots are checked before
@@ -246,12 +249,19 @@ supersedes ADR-0016 decision 5: a session may register the folder it was started
   `/start-task` run it before anything is created. Worktrees live under their root (a root's
   `worktrees=` directory counts as its own, for the `SessionStart` hook too), so the directory a run
   starts from names its root, and nothing records where a session started. `session_root.sh` refuses
-  two directories under a root, each for its own reason: a package repository nested in it (a
-  multi-repo project's root is its registered hosting directory, above), and a subdirectory of a root
-  in no git repository (a session started outside git reads the settings of its own directory, so the
-  root's `.claude/settings.json` and `.claude/settings.local.json`, its hooks and permission rules,
-  never reach a session in a subdirectory of the root). Neither refusal is about the plugin, which
-  reaches both (ADR-0018 decision 6, ADR-0020).
+  a package repository nested in a root (a multi-repo project's root is its registered hosting
+  directory, above). Under a root in no git repository it accepts a plain subdirectory `<root>/<x>/`
+  (and below) only when neither the root nor a directory between it and the session's holds a `.claude`
+  or a `.mcp.json`, since a session started outside git reads the settings of its own directory only and
+  would miss them; it then prints one more line, `subdir=<x>`, which `/start-task` and `run-issue` show.
+  When one holds either, the session is refused, the message naming each path found and what to do; so
+  are the root's registered worktrees directory and everything in it (checked first, so that is the reason
+  given) and a dot-directory of the root such as `.repos-manifest/` (ADR-0023, owner 2026-11-30). Such a
+  session has its own memory, history and approvals, which Claude Code keys by the start directory.
+  `subdir=` names a directory, never a distro: `session_root.sh` names no project type, and only the
+  adapter's `session_distro` names a distro (ADR-0024); `/start-task` and `run-issue` ask it once from the
+  session's directory and report the distro it names, or its refusal, as the session's. None of this is about the
+  plugin, which reaches every directory (ADR-0018 decision 6, ADR-0020).
 - Two exceptions to working only under the root, both per-machine, gitignored workspace configuration
   the project's onboarding owns, not tracked changes to the workspace. A project session writes its own
   project's settings file `.agent/projects.d/<name>` in the workspace checkout, through
@@ -480,12 +490,16 @@ Status: `decided`
   read by no adapter. A `ros2_colcon` project's distro comes from `distro=` on its registry line or
   its manifest (on the tool route below, from the directory the call comes from), and `ROS_ROOT_DIR` (the underlay root, default `/opt/ros`) from the process
   environment, the one value an adapter reads there.
-- Behaviour that differs per project shape sits behind a 13-verb adapter contract, one `adapter.sh` per
-  type in `.agent/project_types/<type>/` (ADR-0011, extended by ADR-0012 from 10 verbs to 12 and by
-  ADR-0019 to 13). The 13th, `repo_pin <repo> [--layer <l>]`, prints the ref the project pins a
+- Behaviour that differs per project shape sits behind a 14-verb adapter contract, one `adapter.sh` per
+  type in `.agent/project_types/<type>/` (ADR-0011, extended by ADR-0012 from 10 verbs to 12, by
+  ADR-0019 to 13 and by ADR-0024 to 14). The 13th, `repo_pin <repo> [--layer <l>]`, prints the ref the project pins a
   repository at and its kind (`branch`, `tag`, `commit` or `unknown`, judged by origin, from local refs
   and marked unverified when origin cannot be asked): `ros2_colcon` reads the `.repos` files, and
-  `single_project` answers its default branch from `origin/HEAD` (#429).
+  `single_project` answers its default branch from `origin/HEAD` (#429). The 14th, `session_distro`,
+  prints the distro the calling directory chooses: `ros2_colcon` on the tool route answers by its
+  distro rule (or refuses, as its other verbs do), and prints nothing on the bootstrap route;
+  `single_project` prints nothing. `worktree_create.sh` records the answer in a package worktree's
+  header (Worktrees).
   `REQUIRED_VERBS` in `.agent/scripts/adapter` is the one list, and `validate_adapter.sh` checks that
   every type implements every verb, in pre-commit and in CI. Beside the contract, each type has a
   `registration.conf` (#332): the commands a project of the type must have of its own, whether
@@ -570,7 +584,7 @@ the cwd's git top level, through the records gate, lines 138-140 and 340-350), `
 93-94 and 107-108),
 `_resolve_work_plans_dir.sh` and `_bookkeeping.sh`.
 
-*Table 2: the 13 adapter verbs, if the workspace were a registered project.* "Real" means the workspace
+*Table 2: the 14 adapter verbs, if the workspace were a registered project.* "Real" means the workspace
 needs logic of its own; "thin wrapper" means a script or target that already exists does the work;
 "no-op" means the `adapter` header allows doing nothing.
 
@@ -589,8 +603,9 @@ needs logic of its own; "thin wrapper" means a script or target that already exi
 | `worktree_repos` | real, trivial | One line `<root>`, `.`, `feature/issue-<N>`; `worktree_create.sh` does not call it for the workspace today |
 | `worktree_env` | no-op | No per-worktree environment |
 | `repo_pin` | real, small | Its default branch; `single_project`'s verb already reads it from `origin/HEAD` generically (#429, 2026-11-12) |
+| `session_distro` | no-op | The workspace has no distro; `single_project`'s verb prints nothing (issue 503 part 3, 2026-11-30) |
 
-Tally: 3 no-op, 5 thin wrapper, 5 real. No conclusion is drawn from it here; that is the #295 decision.
+Tally: 4 no-op, 5 thin wrapper, 5 real. No conclusion is drawn from it here; that is the #295 decision.
 
 **Target**
 
@@ -701,7 +716,11 @@ Status: `decided`
   with no upstream (the strict start path in `_wt_add_repo`): origin lacking it or not answering stops
   creation, also with `--allow-unverified-branch`, and the local copy is never used; sibling
   repositories start from their default branch as before. The `.worktree-repos` header records it as
-  `base=` (every header field is read unanchored, so a reader skips the fields it does not know). For a
+  `base=` (every header field is read unanchored, so a reader skips the fields it does not know), and
+  the distro the calling directory chose as `distro=` (the adapter's `session_distro`, asked first so
+  a refusal comes before anything is made; nothing for a type without one; ADR-0024), which
+  `worktree_enter.sh` compares with the calling directory's (another distro is refused, exit 3) and
+  `ros2_colcon` reads from inside the worktree (`docs/manifest/design.md`, "The tool route"). For a
   branch this workspace did not start (an owning branch that already existed at creation, or a worktree
   made before the field, on resume) where it started cannot be known, so the pin is never recorded for
   it: the owner names the base with `--base`, and it is recorded after two checks
@@ -1052,7 +1071,7 @@ no budget of their own.
 Status: `decided`
 
 Purpose: tell a reader which ADR still governs, so nobody follows a superseded or drifted one. One row
-per ADR in `docs/decisions/` (22), in order. The ADRs are history and none is edited here (owner
+per ADR in `docs/decisions/` (24), in order. The ADRs are history and none is edited here (owner
 decision 2026-10-09, C1-c); this table is the only place the standing below is recorded.
 
 Standing takes one of four values. `in force`: the ADR's Status line says Accepted and nothing found
@@ -1077,7 +1096,7 @@ no section of this file carries that ADR.
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-10-27 |
 | [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0010](decisions/0010-git-bug-is-optional.md) | git-bug is installed by default and `skip-git-bug` opts out; scripts work without it | in force | [Decision register](#decision-register) | yes 2026-10-27 |
-| [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher resolves `--project`, then the cwd inside a registered directory, and nothing else (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone; the verb count is not drift, its Status already says 13 (ADR-0019) | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
+| [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher resolves `--project`, then the cwd inside a registered directory, and nothing else (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone; its Status notes 14 verbs (ADR-0012, ADR-0019 and ADR-0024) | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
 | [0012](decisions/0012-worktree-composition-is-an-adapter-concern.md) | Worktree composition is an adapter concern: the `worktree_repos` and `worktree_env` verbs | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
 | [0013](decisions/0013-progress-md-entry-type-vocabulary.md) | `progress.md` has a fixed entry vocabulary and header, with a correlation key per entry type | superseded in practice: its writer table says `address-findings` and "any future implement skill" write `## Implementation`; there is no implement skill, and the dispatched implement pass writes it | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-10-09 |
 | [0014](decisions/0014-in-process-phase-handoff.md) | Each phase runs in a fresh in-process sub-agent through `dispatch_phase.sh`, and the host checks the exit instead of trusting the sub-agent | superseded in practice: its Decision calls `implement` the inline pass; since #314 `implement` is dispatched like every other phase and only a `takeover` answer runs a phase inline | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-10-09 |
@@ -1086,9 +1105,11 @@ no section of this file carries that ADR.
 | [0017](decisions/0017-design-document-is-the-current-picture.md) | This file is the current picture and the authority; an ADR is written only when two parts could otherwise choose incompatibly | in force | [The design](#the-design) | yes 2026-10-09 |
 | [0018](decisions/0018-plugin-based-skill-delivery.md) | Workspace skills reach project sessions through the `agent-workspace` Claude Code plugin, not `~/.claude/skills/` symlinks. Decisions 3 and 4 (enabled at local scope per registered root; the exception to ADR-0016 decision 2) and decision 6's paragraph on how `run-issue` decides the prefix (`skill_prefix.sh` refusing and `run-issue` stopping) are superseded by ADR-0020 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
 | [0019](decisions/0019-repo-pin-verb.md) | The `repo_pin` adapter verb: the ref a repository is pinned at and whether it is a branch, tag, commit or unknown, so a base never comes from the forge's default branch | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-11-12 |
-| [0020](decisions/0020-plugin-enabled-once-at-user-scope.md) | The plugin is enabled once, at user scope; nothing is written into a project checkout; the workspace checkout's tracked settings set it to false, and a session in a subdirectory of the checkout lists each shipped skill under both names (accepted, 2026-11-12) | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
+| [0020](decisions/0020-plugin-enabled-once-at-user-scope.md) | The plugin is enabled once, at user scope; nothing is written into a project checkout; the workspace checkout's tracked settings set it to false, and a session in a subdirectory of the checkout lists each shipped skill under both names (accepted, 2026-11-12). Decision 6's refusal of a subdirectory of a root in no git repository is superseded by ADR-0023 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
 | [0021](decisions/0021-a-project-session-may-register-its-own-folder.md) | A session started in a folder that is not registered may write that folder's own registry line and settings file through one guarded script, `register_session_root.sh`, and nothing else in the workspace; the script is not promoted, so each call asks for permission; registration from the workspace keeps working | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-13 |
 | [0022](decisions/0022-a-part-owns-its-inside.md) | A part of a root may carry its own goals, design and roadmap; the root's design describes it only by what crosses its boundary and points at the part's design, the one current picture of that part; no limit on levels in the rule, one followed by the sit-rep's checker; scopes ADR-0017 | in force | [Documentation layers](#documentation-layers) | yes 2026-11-18 |
+| [0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) | A session may start in `<root>/<x>/` of a root in no git repository when neither the root nor a directory between it and the session's has a `.claude` or a `.mcp.json`, and not in a dot-directory of the root; `session_root.sh` then prints `subdir=<x>`, a directory, not a distro; memory, history and approvals are per start directory; supersedes ADR-0020 decision 6's second refusal only | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-30 |
+| [0024](decisions/0024-session-distro-verb.md) | The `session_distro` adapter verb: the distro the calling directory chooses, asked by `worktree_create.sh` before it makes a package worktree and recorded as `distro=` in its header, which `ros2_colcon` reads from inside the worktree | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-11-30 |
 
 Plan-level decisions that never got an ADR: none are listed. The plan for this rewrite names none that
 is not already stated in a section above with its issue.
@@ -1243,7 +1264,14 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-24 | Registry and adapters | Registration from a manifest (issue 503 part 2): `register_project.sh` and `register_session_root.sh` take `--manifest <file> --distro <d>` and `init`'s options, and the type's `adapter setup` runs the tool's `init` in a new or empty root; nothing about the manifest is recorded in the workspace. `registration.conf` gains a required `manifest` key (`local-file` or `none`). A settings file kept from an earlier registration that sets a key of `registration_refused` is refused too (issue 599). The section grows by 7 lines | #503 | 1293 |
 | 2026-11-24 | Change log | Main merged into issue 503's branch after #498 part 2b-1 landed (pull request 611): the rows of both sides are kept, #498's (already on main) before #503's, and their line counts are each side's own file at the time; this row's count is the merged file's | #503 | 1295 |
 | 2026-11-24 | Registry and adapters | Registration's refusal of a manifest given to `--manifest` as a URL or git location is made true after #498 part 2b-1 (issue 503 part 2): the tool reads a manifest from a git repo, so the refusal no longer waits on issue 498; `--manifest` still takes a file on the local disk, and the refusal names the tool's `init` in its git form, then registering without `--manifest`. The section grows by 2 lines | #503 | 1298 |
+| 2026-11-30 | Sessions and roots, Decision register | A session may start in a subdirectory of a root in no git repository (issue 503 part 3, ADR-0023, owner 2026-11-30, superseding ADR-0020 decision 6's second refusal): the Now block names ADR-0023; the root-rule bullet says `session_root.sh` accepts `<root>/<x>/` when the root holds no `.claude` and no `.mcp.json`, prints `subdir=<x>` then, refuses a root that holds either (naming what was found) and the root's registered worktrees directory, that such a session has its own memory, history and approvals, and that what `<x>` means is the adapter's; register row 0023 is added (23 rows) and row 0020 notes the supersession. Sessions and roots grows by 7 lines, past the 60-line prompt: the bullet names the script and the ADR that hold the rule, so no detail moves | #503 | 1307 |
+| 2026-11-30 | Registry and adapters, Worktrees, Decision register | The distro is carried into a package worktree (issue 503 part 3): the contract gains a 14th verb, `session_distro` (what it prints for each type and route), Table 2 its row (tally 4 no-op), register row 0011 its count; the Worktrees base bullet says the `.worktree-repos` header records `distro=` from that verb, asked first, and that `ros2_colcon` reads it from inside the worktree, with the mechanics in `docs/manifest/design.md`. Registry and adapters grows by 4 lines and Worktrees by 3, both past the 60-line prompt: the rule lives in the `ros2_colcon/adapter.sh` header and the manifest design, so no detail moves | #503 | 1316 |
+| 2026-11-30 | Registry and adapters, Decision register | The 14th verb, `session_distro`, gets its own ADR, ADR-0024 (a review finding on issue 503 part 3: a verb-count change needs a new ADR per ADR-0008, as ADR-0019 did for `repo_pin`): the contract bullet cites ADR-0024 for 14, register row 0011 says its Status notes 14 verbs, and row 0024 is added (24 rows). No section grows | #503 | 1318 |
+| 2026-11-30 | Sessions and roots, Decision register | Review findings on issue 503 part 3: `session_root.sh` checks every directory between the root and the session's for a `.claude` or `.mcp.json` too (ADR-0023, as a consequence of the owner's condition), refuses a dot-directory of the root, and checks the worktrees directory first so its reason is the one given; `subdir=` is said to name a directory, never a distro (only `session_distro` names one, ADR-0024); register row 0023 says so. Sessions and roots grows by 2 lines; the rules stay in the script's header and the ADR | #503 | 1321 |
+| 2026-11-30 | Worktrees | `worktree_enter.sh` compares a package worktree's recorded `distro=` with the distro the calling directory chooses and refuses another, naming both (a review finding on issue 503 part 3; ADR-0024); the base bullet says so. Worktrees grows by 1 line | #503 | 1323 |
+| 2026-11-30 | Sessions and roots | A session says its distro (a review finding on issue 503 part 3): `/start-task` and `run-issue` ask the adapter's `session_distro` once from the session's directory and report the distro it names, or its refusal; the root-rule bullet says so. Sessions and roots grows by 1 line | #503 | 1325 |
 | 2026-11-30 | Registry and adapters | Registration takes a manifest kept as a file in a git repo (issue 615): `--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]` is handed to `init` in its git form, `registration.conf`'s `manifest=` becomes a word list (`local-file git-repo`), and `onboard-project` offers the git form in an empty session folder. The section grows by 1 line | #615 | 1300 |
+| 2026-11-30 | Change log | Main merged into issue 615's branch after #503 part 3 landed (pull request 614): the rows of both sides are kept, #503's (already on main) before #615's, and their line counts are each side's own file at the time; this row's count is the merged file's | #615 | 1328 |
 
 ## Glossary
 

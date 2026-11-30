@@ -65,11 +65,27 @@
 #      the cwd, taken as a physical path) is <root>/<x> or below it, where
 #      <x> is a real directory (not a link) directly under the physical
 #      root, other than
-#      worktrees and names starting with a dot: x, and only x. The adapter
-#      does not read the tool's settings, so a directory there that is not
-#      a distro is taken as one and refused below: a wrong distro chosen
-#      silently is worse than a refusal (one with nothing under resolved/
-#      is refused as not a distro the tool resolved).
+#      worktrees and names starting with a dot: x, and only x. A call from
+#      inside the project's registered worktrees directory (worktrees=,
+#      wherever it is, or <root>/worktrees) never matches here, so a
+#      worktree is never taken for a distro whatever the override. The
+#      adapter does not read the tool's settings, so a directory there
+#      that is not a distro is taken as one and refused below: a wrong
+#      distro chosen silently is worse than a refusal (one with nothing
+#      under resolved/ is refused as not a distro the tool resolved).
+#   1a. otherwise, inside a package worktree (issue 503 part 3): when the
+#      calling directory is <wt>/<w> or below it, <wt> the project's
+#      registered worktrees directory (physical), the .worktree-repos
+#      manifest at <wt>/<w> itself (never one found walking up, so a file
+#      of that name inside a checked-out package cannot stand in for it),
+#      when its header says project=<this project> and distro=<d>: d, and
+#      only d (an unresolved d is refused,
+#      naming the tool's sync for d, as rule 1; a distro= that is not a
+#      distro name is refused). worktree_create.sh writes distro= from
+#      `adapter session_distro`. A header for another project, or with no
+#      distro= (a worktree made before the field existed), falls through:
+#      such a worktree on a root with several distros is refused, as
+#      before.
 #   2. otherwise (the root itself, <root>/worktrees/..., outside the root):
 #      the one distro under resolved/ (a directory resolved/<d>/, or one
 #      the tool set aside while replacing it, .<d>.new-* or .<d>.old-*,
@@ -84,8 +100,10 @@
 # tool's sync for d, never answered from another distro. `setup` and
 # `sync` choose by the same steps without reading it (they make it).
 # Which distros a call covers is decided there too (its --every).
-# Every verb follows it; nothing in the registry or the settings file holds
-# the distro, and validate refuses a role=, distro=, source, source_ref,
+# `session_distro` prints the distro these steps choose (nothing on the
+# bootstrap route, whose distro the registry line or bootstrap.yaml sets,
+# not the session). Every verb follows it; nothing in the registry or the
+# settings file holds the distro, and validate refuses a role=, distro=, source, source_ref,
 # source_path or bootstrap_url there (a second record beside the tool's).
 # The distro's name is the ROS distribution's (/opt/ros/<distro>).
 #
@@ -766,21 +784,57 @@ _rc_tool_read_layers() {
     return 1
 }
 
-# The distro rule (the header's three steps), in one place: sets
+# Rule 1a of the header: the distro a package worktree records.
+# <dir> (physical) inside <wtdir> (the registered worktrees directory,
+# physical) names the worktree <wtdir>/<w>, its first component below
+# <wtdir>; the .worktree-repos at that worktree's top is read, and no
+# other (a file of that name deeper, in a checked-out package, is not
+# looked at). Its header's project= and distro= fields are read the way
+# wt_read_manifest reads them (unanchored, one word each). Sets
+# _RC_WT_DISTRO to d when the header says project=<this project> and
+# distro=<d>; leaves it empty when there is no manifest, it is another
+# project's, or it records no distro= (then _RC_WT_NODISTRO is that
+# worktree's directory, for the refusal's message). A distro= that is not
+# a distro name is refused (returns 1), never passed over.
+_rc_tool_worktree_distro() {
+    local from="$1" wtdir="$2" dir rel header proj d
+    _RC_WT_DISTRO=""
+    _RC_WT_NODISTRO=""
+    [ -n "$wtdir" ] && [[ "$from" == "$wtdir"/* ]] || return 0
+    rel="${from#"$wtdir"/}"
+    dir="$wtdir/${rel%%/*}"
+    [ -f "$dir/.worktree-repos" ] || return 0
+    header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)" || header=""
+    proj="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$header")"
+    [ -n "$proj" ] && [ "$proj" = "${ACTIVE_PROJECT_NAME:-}" ] || return 0
+    d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
+    if [ -z "$d" ]; then
+        _RC_WT_NODISTRO="$dir"
+        return 0
+    fi
+    if ! [[ "$d" =~ ^[a-z0-9_]+$ ]]; then
+        echo "ERROR: invalid ROS distro name '$d' (the distro= field of $dir/.worktree-repos); recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        return 1
+    fi
+    _RC_WT_DISTRO="$d"
+}
+
+# The distro rule (the header's steps 1, 1a, 2 and 3), in one place: sets
 # _RC_TOOL_DISTRO, or refuses, naming the next step. Run outside a
 # subshell so the choice holds for the rest of the run. Which distros a
-# call covers is decided here too: with --every (validate), when steps 1
-# and 2 choose none, _RC_TOOL_DISTROS is every distro under resolved/ and
+# call covers is decided here too: with --every (validate), when steps 1,
+# 1a and 2 choose none, _RC_TOOL_DISTROS is every distro under resolved/ and
 # _RC_TOOL_DISTRO is left empty for the caller to set to each in turn;
 # with --sync (setup and sync), nothing under resolved/ chooses none (the
 # tool's sync then syncs every distro it recorded); otherwise
 # _RC_TOOL_DISTROS is the one chosen. Nothing here reads a layers.txt
 # (_rc_check_manifest does, through _rc_tool_read_layers).
 _rc_tool_distro_select() {
-    local root resolved d x real from list mode="${1:-}"
+    local root resolved d x real from list wtdir mode="${1:-}"
     local -a distros=()
     _RC_TOOL_DISTRO=""
     _RC_TOOL_DISTROS=()
+    _RC_WT_NODISTRO=""
     root="$(_rc_root)" || return 1
     resolved="$root/.repos-manifest/resolved"
     if [ -L "$root/.repos-manifest" ] && [ ! -e "$root/.repos-manifest" ]; then
@@ -804,7 +858,16 @@ _rc_tool_distro_select() {
     # directory <root>/<x>/ (not a link): x and only x.
     from="${ACTIVE_PROJECT_FROM:-}"
     real="$(cd "$root" 2>/dev/null && pwd -P)" || real=""
-    if [ -n "$from" ] && [ -n "$real" ]; then
+    # A call from inside the registered worktrees directory is in no
+    # distro's directory (rule 1 is not applied), whatever its name.
+    wtdir=""
+    if [ -n "${ACTIVE_PROJECT_NAME:-}" ]; then
+        wtdir="$(registry_worktree_dir "$WORKSPACE_ROOT" "$ACTIVE_PROJECT_NAME" 2>/dev/null)" || wtdir=""
+        [ -n "$wtdir" ] && { wtdir="$(cd "$wtdir" 2>/dev/null && pwd -P)" || wtdir=""; }
+    fi
+    if [ -n "$from" ] && [ -n "$wtdir" ] && { [ "$from" = "$wtdir" ] || [[ "$from" == "$wtdir"/* ]]; }; then
+        :
+    elif [ -n "$from" ] && [ -n "$real" ]; then
         for x in "$real"/*/; do
             x="${x%/}"
             [ "${x##*/}" = worktrees ] || [ -L "$x" ] && continue
@@ -813,6 +876,11 @@ _rc_tool_distro_select() {
                 break
             fi
         done
+    fi
+    # 1a. Inside a package worktree whose header records distro=.
+    if [ -z "$_RC_TOOL_DISTRO" ] && [ -n "$from" ]; then
+        _rc_tool_worktree_distro "$from" "$wtdir" || return 1
+        _RC_TOOL_DISTRO="$_RC_WT_DISTRO"
     fi
     if [ -z "$_RC_TOOL_DISTRO" ]; then
         while IFS= read -r d; do
@@ -844,6 +912,9 @@ _rc_tool_distro_select() {
         list="$(printf '%s, ' "${distros[@]}")"
         echo "ERROR: $root holds several distros (${list%, }), and the call comes from ${from:-an unknown directory}, which is in none of them; the directory a call comes from chooses the distro" >&2
         echo "Run the command from inside $root/<distro>/ (a call to .agent/scripts/adapter itself may instead give its own --from $root/<distro> before the verb)" >&2
+        if [ -n "$_RC_WT_NODISTRO" ]; then
+            echo "The package worktree $_RC_WT_NODISTRO records no distro= in its .worktree-repos header (it was made before the field existed): recreate it from inside $root/<distro>/, or give --from $root/<distro>" >&2
+        fi
         return 1
     fi
     if ! [[ "$_RC_TOOL_DISTRO" =~ ^[a-z0-9_]+$ ]]; then
@@ -1925,6 +1996,23 @@ adapter_worktree_repos() {
         fi
         printf '%s\t%s_ws/src/%s\t%s\n' "$pkg_dir" "$layer" "$pkg" "$branch"
     done
+}
+
+adapter_session_distro() {
+    # The distro the calling directory chooses (issue 503 part 3): on the
+    # tool route, _rc_tool_distro_select's choice (rules 1, 1a and 2), or
+    # its refusal (several distros and the call in none, nothing resolved,
+    # the chosen distro not resolved, a root the adapter cannot use),
+    # exit 1. On the bootstrap route the
+    # registry line or bootstrap.yaml sets the distro, not the session:
+    # nothing is printed, exit 0. worktree_create.sh records the answer in
+    # a package worktree's header (distro=), which rule 1a reads.
+    [ "$(_rc_route)" = tool ] || return 0
+    _rc_tool_distro_select || return 1
+    # A distro chosen is one the tool resolved, or the call is refused
+    # naming its sync (as every verb that reads the resolve refuses it).
+    _rc_tool_read_layers || return 1
+    echo "$_RC_TOOL_DISTRO"
 }
 
 adapter_worktree_env() {

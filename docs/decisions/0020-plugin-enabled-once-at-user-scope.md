@@ -10,6 +10,10 @@ at user scope"; the rest of ADR-0018 stands.
 Withdraws the scoped exception to
 [ADR-0016](0016-session-roots-and-the-user-tier.md) decision 2 that
 ADR-0018 decision 4 recorded.
+Decision 6's refusal of a subdirectory of a root in no git repository is
+superseded by [ADR-0023](0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md)
+(2026-11-30): such a session is accepted when the root has no `.claude`
+and no `.mcp.json`.
 
 ## Context
 
@@ -161,6 +165,9 @@ repository, for reasons that are about the root, not the plugin.
   exception withdrawn; the user tier gains the plugin's `~/.claude` entries
 - [ADR-0017](0017-design-document-is-the-current-picture.md) — why this is
   a new ADR and not an edit of ADR-0018
+- [ADR-0023](0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md)
+  — supersedes decision 6's refusal of a subdirectory of a root in no git
+  repository
 - Issue #446 (this change), #394 (hook entries recognised by path, which
   the CLI's rewrite of `~/.claude/settings.json` needed first), #332
   (registration)
