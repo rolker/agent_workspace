@@ -314,3 +314,19 @@ The cold read's three downgrades, checked against the source:
 
 ### False positives
 - None. Codex's three must-fix claims are kept as suggestions (above), not dismissed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:41 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 623, together with the merge question as the manifest-work rule says, after the Integrated Review at `186aea4c` (CI all-pass on `316327b`, no must-fix, eight suggestions from the pre-push review, the Codex cold read and the host's publish checkpoint, four of them found by both reviews). The dialog listed all eight with their `file:line`, the three Codex must-fix ratings that two reviewers downgraded (the long-name case with what triage's test showed), what the pull request does, and the three things left out on purpose (`--manifest-ref` on `add-distro` with a per-distro manifest version, the vcs-arguments pass-through, the manifest's local copy). The option he chose read: "I open one follow-up issue holding F1 to F8, tick them as deferred, and merge through the merge script. Issue 509 closes. The three items left out on purpose stay unbuilt and listed in the design."
+
+The follow-up issue for this pull request's deferred suggestions is #624 (one issue, its body naming pull request 623), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round, with substance; the cold read's agent was Codex, with substance; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
