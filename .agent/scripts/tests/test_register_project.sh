@@ -769,6 +769,17 @@ done
 out="$(mreg "$MR1" --manifest "$MD/m.yaml")"
 check "--manifest without --distro names the reason" has "$out" "--manifest needs --distro"
 
+echo "TEST: --with, --fetch-from, --distro and --role values that start with '-' are usage errors, nothing written, no tool run"
+MR8="$SANDBOX/mroots/dash"
+for _case in "with|--distro fakefox --with -x" "fetch-from|--distro fakefox --fetch-from -x" "distro|--distro -x" "role|--distro fakefox --role -x"; do
+    _opt="${_case%%|*}"; args="${_case#*|}"
+    # shellcheck disable=SC2086  # each case is a word list
+    out="$(mreg "$MR8" --manifest "$MD/m.yaml" $args)"; rc=$?
+    check "'$args': exit 2, names the value that starts with '-', nothing written, no tool run" \
+        bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"--$6 needs a value that does not start with '"'"'-'"'"'; got '"'"'-x'"'"'"* ]] && [ ! -s "$3" ] && [ ! -e "$4" ] && ! grep -q "^dash " "$5" 2>/dev/null' \
+        _ "$rc" "$out" "$MLOG" "$MR8" "$WSM/.agent/projects.local" "$_opt"
+done
+
 echo "TEST: --manifest --dry-run prints the init command line and writes nothing"
 out="$(cd "$MD" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MR1" --manifest m.yaml \
     --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --dry-run 2>&1)"; rc=$?

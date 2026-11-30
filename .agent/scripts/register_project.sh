@@ -247,10 +247,11 @@ FIELD_KEYS="parent distro role worktrees default_instance"
 F_parent="" F_distro="" F_role="" F_worktrees="" F_default_instance=""
 
 need_value() { [ $# -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value"; }
-# A --manifest-path or --manifest-ref value that starts with '-' would
-# reach the tool's init as an option; refused here, before anything is
-# written (so is such a --manifest with --manifest-path, below; a local
-# file's name is passed made absolute).
+# A --manifest-path, --manifest-ref, --with, --fetch-from, --distro or
+# --role value that starts with '-' would reach the tool's init as an
+# option (and is no valid group, prefix, distro or role either way);
+# refused here, before anything is written (so is such a --manifest with
+# --manifest-path, below; a local file's name is passed made absolute).
 need_plain_value() {
     need_value "$@"
     [[ "$2" != -* ]] || die_usage "$1 needs a value that does not start with '-'; got '$(mask_url_userinfo "$2")'"
@@ -273,12 +274,14 @@ while [ $# -gt 0 ]; do
         --manifest-ref)
             need_plain_value "$@"; [ -z "$M_REF" ] || die_usage "--manifest-ref given twice"
             M_REF="$2"; shift 2 ;;
-        --with) need_value "$@"; M_WITH+=("$2"); shift 2 ;;
+        --with) need_plain_value "$@"; M_WITH+=("$2"); shift 2 ;;
         --fetch-from)
-            need_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
+            need_plain_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
             M_FETCH="$2"; shift 2 ;;
-        --parent|--distro|--role|--worktrees|--default-instance)
+        --parent|--worktrees|--default-instance)
             need_value "$@"; _k="${1#--}"; printf -v "F_${_k//-/_}" '%s' "$2"; shift 2 ;;
+        --distro|--role)
+            need_plain_value "$@"; _k="${1#--}"; printf -v "F_$_k" '%s' "$2"; shift 2 ;;
         --set) need_value "$@"; SETS+=("$2"); shift 2 ;;
         --no-setup) NO_SETUP=1; shift ;;
         --skip-run) SKIP_RUN=1; shift ;;
