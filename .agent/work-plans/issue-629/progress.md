@@ -430,3 +430,15 @@ This is the third statement in this pull request found to claim more than is tru
 - `bash .agent/scripts/tests/test_register_project.sh`: test_register_project: 419 passed, 0 failed
 - `.agent/scripts/check_design_anchors.sh`: exit 0
 - shellcheck ran through the commit hook (passed); full pre-commit pass left to the host. Not pushed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 17:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass, no PR-mode re-review)
+**After**: publish
+**Decision**: publish
+
+Written by the host where `next` would start a PR-mode re-review after the fix pass's `## Implementation` at `90b9b68c`, under the manifest-work rule; triage follows and reads the fix. The fix (commit `89dfef67`) follows the host's direction of the previous checkpoint: the set-up refusal makes fewer claims. It now reads: "ERROR: <root> is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: cd <root> && <workspace>/.agent/scripts/adapter --project <name> setup --distro <distro>". The sentence about `setup` with no arguments is removed. The command comes from one helper shared with the hint of `_rc_tool_setup_distro`, whose printed text is unchanged. New tests take the command from the refusal's output and run it: on a two-distro root it exits 0 through the stub tool's `sync --distro`, on a one-distro root through `add-distro <x> --yes`; with the earlier code the new tests failed (18 failures). `test_ros2_colcon.sh`: 1538 passed, 0 failed, 0 skipped.
+
+The ten suggestion boxes of the Integrated Review at `93d9f14c` stay open for the findings question and the one follow-up issue.
