@@ -262,3 +262,33 @@ Downgraded: codex #2 (must-fix to suggestion) needs a foreign entry at `.<name>.
 ### Findings
 - [ ] (suggestion) The derived `.new-` name is not reserved as the mkdtemp one was: a planted entry there makes the discard fail (warning, `.old-` left for the sweep), and an empty directory there is replaced by the rename; fall back to a fresh mkdtemp name when the rename fails — `tools/repos-manifest/src/repos_manifest/output.py:205`
 - [ ] (suggestion) A stop landing after `kept, old = old, None` and before the warning is printed makes the second pass skip the warning that names where the previous output is kept; clear `old` after the print — `tools/repos-manifest/src/repos_manifest/output.py:370`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 15:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #626 at `442a1462`
+**Sources**: 4 (Local Review (Pre-Push) @ `9403670f` (its two deferred suggestions, via the host's `## Checkpoint`), Local Review @ `66f7b38f` (covers `442a1462` via bookkeeping; Codex cold read), CI rollup @ `66f7b38f`, PR reviews and comments: none; Copilot not requested (owner, 2026-11-30))
+**Cross-source confirmations**: 0 (the warning-order suggestion is raised by both local reviews, but the pre-push one predates the fix commit `a107dadf`, so it does not cover this head; merged into one box below)
+**CI**: all-pass
+
+Checked against the code at this head and main's (`git show origin/main:.../output.py`).
+
+Codex #1, dismissed by the cold read (`output.py:212`, a directory swapped in at the `moved` name between the two passes is removed): the dismissal holds. Main's `_discard_previous_output` renames `old` onto a mkdtemp name and then calls `_remove_ours(doomed)`, which makes the tree writable and removes everything at that path with no ownership check, so main has the same rename-then-remove window. The branch adds a second such window only when a stop lands inside the cleanup, and it lasts as long as the `Stopped` exception takes to reach `except Stopped: cleanup()` in the same thread. To be hit, something must remove this run's own marked directory at `.<name>.new-<this pid>-<random>` and put a different directory at that exact name in that gap; no ordinary accident (a user's command, another `resolve` run, whose names carry its own pid) does that. The second pass also re-checks `is_symlink()` before removing, which main never did.
+
+Codex #2, downgraded to a suggestion (`output.py:205`): the downgrade holds. Probed `os.rename(directory, X)` on Linux for each kind of X: a symbolic link gives "Not a directory" and its target is untouched, a file gives "Not a directory", a non-empty directory gives "Directory not empty", and only an empty directory is replaced. So a file, a link or a non-empty directory there is never removed; the discard fails with the existing warning and the marked `.old-` directory is swept by a later run once this pid has ended (`--out` exists, so it is not put back). An empty directory there is replaced: nothing is lost but an empty directory's own mode, owner and times, at a name that only this tool makes (`.<name>.new-<pid>-<8 random chars>`, with this run's pid); a same-pid leftover of an earlier run is empty-or-marked and is removed by `_sweep_leftovers` at this run's start anyway. It cannot matter to a user in practice; the mkdtemp fallback stays a suggestion.
+
+### Findings
+- [ ] (suggestion, Local Review @ `66f7b38f` (Codex, downgraded)) The derived `.new-` name is not reserved as main's mkdtemp one was: a foreign entry there makes the discard fail with a warning (the `.old-` directory left for the sweep), and an empty directory there is replaced by the rename; fall back to a fresh mkdtemp name when the rename fails — `tools/repos-manifest/src/repos_manifest/output.py:205`
+- [ ] (suggestion, Local Review (Pre-Push) @ `9403670f` + Local Review @ `66f7b38f`) `kept, old = old, None` runs before the warning naming where the previous output is kept; a stop between the two makes the second pass print nothing, so the run says "nothing was written" while `--out` is missing; print first, then clear `old` (at worst the warning repeats). Reverses the Plan Review's finding 6 — `tools/repos-manifest/src/repos_manifest/output.py:370`
+- [ ] (suggestion, Local Review (Pre-Push) @ `9403670f`) The second-stop test does not assert that the patched discard ran twice, so it would pass without the rerun; add a call-count assertion — `tools/repos-manifest/tests/test_output.py:903`
+- [ ] (suggestion, Checkpoint (plan and implement passes)) The same late-stop shape in `sync.py` `_remove_temporary` and `init.py` `rmtree(aside)`, where at most an empty temporary directory is left; for the one follow-up issue, not this pull request — `tools/repos-manifest/src/repos_manifest/sync.py:260`, `tools/repos-manifest/src/repos_manifest/init.py:275`
+
+All four suggestions go to the one follow-up issue under the manifest-work rule (`.agent/knowledge/host_standing_rules.md`).
+
+### False positives
+- (Codex via Local Review @ `66f7b38f`, must-fix) A directory swapped in at the `moved` name between the two cleanup passes is removed — main's single pass has the same rename-then-`_remove_ours` window with no ownership check; the added window exists only after a stop inside the cleanup, lasts one exception unwind in the same thread, and is reached only by something deleting this run's own marked directory and creating another at its pid-and-random name, which no other run or ordinary user command does.
+
+CI @ `66f7b38f`, both workflow runs (46502522648, 46502535544): Lint (pre-commit) pass, pass; Validate Adapter Contract pass, pass; Validate Documentation pass, pass; repos-manifest tests (Python 3.10) pass, pass; repos-manifest tests (Python 3.14) pass, pass. No test in `test_output.py` failed in any of the four tool jobs, `test_ctrl_c_during_the_swap_leaves_the_new_output_and_says_so` included.
