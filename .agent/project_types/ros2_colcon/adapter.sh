@@ -73,10 +73,13 @@
 #      that is not a distro is taken as one and refused below: a wrong
 #      distro chosen silently is worse than a refusal (one with nothing
 #      under resolved/ is refused as not a distro the tool resolved).
-#   1a. otherwise, inside a package worktree (issue 503 part 3): the
-#      nearest directory at or above the calling directory that holds a
-#      .worktree-repos manifest, when its header says project=<this
-#      project> and distro=<d>: d, and only d (an unresolved d is refused,
+#   1a. otherwise, inside a package worktree (issue 503 part 3): when the
+#      calling directory is <wt>/<w> or below it, <wt> the project's
+#      registered worktrees directory (physical), the .worktree-repos
+#      manifest at <wt>/<w> itself (never one found walking up, so a file
+#      of that name inside a checked-out package cannot stand in for it),
+#      when its header says project=<this project> and distro=<d>: d, and
+#      only d (an unresolved d is refused,
 #      naming the tool's sync for d, as rule 1; a distro= that is not a
 #      distro name is refused). worktree_create.sh writes distro= from
 #      `adapter session_distro`. A header for another project, or with no
@@ -779,24 +782,26 @@ _rc_tool_read_layers() {
     return 1
 }
 
-# Rule 1a of the header: the distro a package worktree records. Walks up
-# from <dir> (physical) to the nearest directory holding .worktree-repos
-# (stopping at /) and reads its header's project= and distro= fields, the
-# way wt_read_manifest reads them (unanchored, one word each). Sets
+# Rule 1a of the header: the distro a package worktree records.
+# <dir> (physical) inside <wtdir> (the registered worktrees directory,
+# physical) names the worktree <wtdir>/<w>, its first component below
+# <wtdir>; the .worktree-repos at that worktree's top is read, and no
+# other (a file of that name deeper, in a checked-out package, is not
+# looked at). Its header's project= and distro= fields are read the way
+# wt_read_manifest reads them (unanchored, one word each). Sets
 # _RC_WT_DISTRO to d when the header says project=<this project> and
 # distro=<d>; leaves it empty when there is no manifest, it is another
 # project's, or it records no distro= (then _RC_WT_NODISTRO is that
 # worktree's directory, for the refusal's message). A distro= that is not
 # a distro name is refused (returns 1), never passed over.
 _rc_tool_worktree_distro() {
-    local dir="$1" header proj d
+    local from="$1" wtdir="$2" dir rel header proj d
     _RC_WT_DISTRO=""
     _RC_WT_NODISTRO=""
-    while :; do
-        [ -f "$dir/.worktree-repos" ] && break
-        [ "$dir" = / ] || [ -z "$dir" ] && return 0
-        dir="$(dirname "$dir")"
-    done
+    [ -n "$wtdir" ] && [[ "$from" == "$wtdir"/* ]] || return 0
+    rel="${from#"$wtdir"/}"
+    dir="$wtdir/${rel%%/*}"
+    [ -f "$dir/.worktree-repos" ] || return 0
     header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)" || header=""
     proj="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$header")"
     [ -n "$proj" ] && [ "$proj" = "${ACTIVE_PROJECT_NAME:-}" ] || return 0
@@ -872,7 +877,7 @@ _rc_tool_distro_select() {
     fi
     # 1a. Inside a package worktree whose header records distro=.
     if [ -z "$_RC_TOOL_DISTRO" ] && [ -n "$from" ]; then
-        _rc_tool_worktree_distro "$from" || return 1
+        _rc_tool_worktree_distro "$from" "$wtdir" || return 1
         _RC_TOOL_DISTRO="$_RC_WT_DISTRO"
     fi
     if [ -z "$_RC_TOOL_DISTRO" ]; then

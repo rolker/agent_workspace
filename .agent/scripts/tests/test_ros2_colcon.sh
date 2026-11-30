@@ -4090,6 +4090,22 @@ test_tool_worktree_header_distro() {
     assert_eq "distro= not resolved: refused" "1" "$rc"
     assert_contains "distro= not resolved: names the tool's sync for it" "sync --distro gone" "$out"
     assert_not_contains "distro= not resolved: no other distro's underlay" "setup.bash" "$out"
+    # A .worktree-repos inside a checked-out package never shadows the worktree's own header.
+    printf '%s distro=fakefox2\n' "$hdr" > "$wt/.worktree-repos"
+    mkdir -p "$wt/core_ws/src/pkg_x"
+    printf '%s distro=fakefox\n' "$hdr" > "$wt/core_ws/src/pkg_x/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_x" session_distro 2>&1)" || rc=$?
+    assert_eq "a shadowing .worktree-repos in a package: the worktree's own header (fakefox2)" "0 fakefox2" "$rc $out"
+    # A shadowing file alone (the worktree's top has none) chooses nothing: refused with two distros.
+    rm -f "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_x" session_distro 2>&1)" || rc=$?
+    assert_eq "only a package's .worktree-repos: not read, refused with two distros" "1" "$rc"
+    # Outside the registered worktrees directory, a .worktree-repos is never read.
+    mkdir -p "$sb/elsewhere"
+    printf '%s distro=fakefox2\n' "$hdr" > "$sb/elsewhere/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$sb/elsewhere" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos outside the worktrees directory: not read, refused" "1" "$rc"
+    rm -rf "$sb/elsewhere" "$wt/core_ws/src/pkg_x"
     # One distro: a header without distro= still takes the one (rule 2), as before.
     rm -rf "$root/.repos-manifest/resolved/fakefox2"
     printf '%s\n' "$hdr" > "$wt/.worktree-repos"
