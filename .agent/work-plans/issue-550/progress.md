@@ -167,3 +167,11 @@ The owner's answers, 2026-11-30. Asked five questions with recommendations, he a
 - Q2, asked beside them: "Drop the one Copilot review request the loop makes before each merge, going straight to the cross-model read." Yes. Behind it, his words the same day: "can you make sure the part about not waiting for copilot gets done? I thought it had a while ago, but it keeps on being reported as not done."
 
 Host decisions, listed to him for veto: the removed --no-wait flag refuses with a message; no "main is red" line inside merge_pr.sh; a merge onto a red main is not held; the wait is measured separately for docs-only and code pull requests; Q2's change to run-issue step 9a is folded into this issue's part 2, which rewrites steps 9 to 11 anyway, with no separate issue.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 12:19 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `4f0dd8de`
+
+Revision after the plan review (F1 to F8) and the owner's 2026-11-30 answers (O1 to O4, Q2). Three pull requests kept. Part 1: sit-rep red-main line (per-workflow verdict, running-over-red, conclusion mapping, all-cancelled and no-hosting cases). Part 2: `merge_pr.sh` drops the CI verdict for workspace pull requests only (project and package keep the wait and `--no-wait`; `--no-wait` refuses on workspace), the review check-run hold is kept and proved by workspace twins of the hold cases with the CI text dropped, the host re-runs the full pass before the merge question when `_bookkeeping.sh --review` says more than records changed since the recorded pass, the loop's Copilot request and its waits are removed from run-issue 9/9a/11, triage-reviews gains `**CI**: none`, standing rules and design reworded, ADR-0005 and ADR-0004 amended with dated notes. Part 3: the workflow triggers exactly as approved, plus the text true only after it, with "pull main on every machine first". The plan states what still reaches main (cross-Python-version, main moved but not merged in, indirectly reached suites) and that no local hook runs the repos-manifest pytest. Open: whether that pytest can run locally (colcon) and its time; the manifest-rule no-code cold-read clause and the other mechanism choices are listed for his veto.
