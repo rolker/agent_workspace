@@ -2008,3 +2008,13 @@ Second revision of part 3 (the other parts untouched). The owner's answer of 202
 Review findings: 1 callers corrected (`dispatch_phase.sh` calls at lines 881 and 898 run before any worktree exists, from the session's directory; no `--from` added; `/run-issue` step 1 behaviour from the root and from `<root>/<d>/` stated); 2 owner's widened condition; 3 refusal message names what was found and what to do, one root checked; 4 `.agent/WORKTREE_GUIDE.md` added; 5 `subdir=` printed only when non-empty, worktree case tested; 6 test list corrected (helpers are in `test_worktree_create.sh`); 7 rule 1 skips the registered worktrees directory, with a test; 8 Serves and Design Picture lines for part 3.
 
 One addition of my own, listed for veto in the plan: a package repo or package worktree under a no-git root stays refused (nested-repo message). Size: about 780 lines, one pull request, with the 3a / 3b' split named. No second plan review follows.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 09:19 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: one plan review)
+**After**: plan
+**Decision**: proceed
+
+Written by the host after the revised plan's `## Plan Authored` at `1da061bf` (plan at `43e89c61`), in place of a second `review-plan`, under the manifest-work rule in `.agent/knowledge/host_standing_rules.md`. The revision applies the owner's answer of the previous checkpoint ("Yes, widened (Recommended)") and the eight findings of the Plan Review at `1aa2751b`, as its entry lists one by one. The revised plan was not reviewed; the implement handoff tells the implementer to check the plan's claims against the source and to follow the source where they differ.
