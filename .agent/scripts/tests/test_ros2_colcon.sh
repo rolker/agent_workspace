@@ -3179,6 +3179,8 @@ test_tool_setup_distro_adds_a_distro() {
         assert_eq "bad '$bad': exit 2" "2" "$rc"
         assert_eq "bad '$bad': the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     done
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro -x 2>&1)" || rc=$?
+    assert_contains "a name starting with '-': refused as a name, never an option" "'-x' is not a distro name the adapter reads" "$out"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro A 2>&1)" || rc=$?
     assert_contains "a bad name: said to be the adapter's rule" "is not a distro name the adapter reads (the adapter's rule: lowercase letters, digits and '_')" "$out"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro "" 2>&1)" || rc=$?
@@ -3253,6 +3255,22 @@ test_tool_setup_distro_adds_a_distro() {
     assert_eq "from a worktree recorded for fakefox: exit 2" "2" "$rc"
     assert_contains "from a worktree recorded for fakefox: names fakefox" "which is distro fakefox's" "$out"
     assert_eq "from a worktree: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # From a worktree that records no distro= (made before the field): no
+    # distro chosen, so the distro named is added (the tool's refusal kept
+    # here so nothing is made).
+    printf '# project=toolsys issue=owner/pkg_a#9 layer=core base=main\n' > "$wt/.worktree-repos"
+    rc=0; out="$(TOOL_ADD_REFUSE=1 run_tool "$sb" "$wt" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from a worktree with no distro=: accepted, add-distro run" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log" 2>/dev/null)"
+    assert_not_contains "from a worktree with no distro=: not refused as another distro's" "which is distro" "$out"
+    rm -f "$sb/tool.log"
+    # The tool not installed: refused, naming its install, nothing run.
+    mv "$sb/.venv/bin/repos-manifest" "$sb/repos-manifest.aside"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    mv "$sb/repos-manifest.aside" "$sb/.venv/bin/repos-manifest"
+    assert_eq "the tool not installed: exit 1" "1" "$rc"
+    assert_contains "the tool not installed: names its install" "the manifest tool is not installed at $sb/.venv/bin/repos-manifest; run: make install-repos-manifest" "$out"
+    assert_eq "the tool not installed: nothing run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     # A first sync that did not finish: exit 1 passed through; the same
     # command again runs the tool's sync (resolved/fakefox2/ is there).
     rc=0; out="$(TOOL_ADD_FAIL=1 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
@@ -3267,6 +3285,12 @@ test_tool_setup_distro_adds_a_distro() {
     assert_eq "re-run: exit 0" "0" "$rc"
     assert_eq "re-run: the tool's sync --distro fakefox2, not add-distro" \
         "TOOL_RAN_IN:$root ARGS:sync --distro fakefox2 EXIT:0" "$(cat "$sb/tool.log")"
+    rm -f "$sb/tool.log"
+    # From a worktree recorded for fakefox2 itself: the same distro, accepted: its sync.
+    printf '# project=toolsys issue=owner/pkg_a#9 layer=core base=main distro=fakefox2\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from a worktree recorded for fakefox2, --distro fakefox2: accepted, its sync" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox2 EXIT:0" "$rc $(cat "$sb/tool.log")"
     # A one-distro root, from the root: exactly add-distro, nothing else.
     sb="$(make_sandbox)"
     make_toolchain_stubs "$sb"
