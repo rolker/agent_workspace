@@ -2219,3 +2219,13 @@ The three open points the host asked me to judge:
 - [ ] (must-fix) When mktemp fails (an unusable TMPDIR), `2>""` fails as a redirection, so the adapter never runs. The note then wrongly says the adapter refused, and the distro-mismatch refusal is skipped, so a worktree of another distro is entered. This regression comes from the fix (confirmed by the adversarial reviewer with TMPDIR=/nonexistent). Capture stderr without a temp file, or refuse when mktemp fails — `.agent/scripts/worktree_enter.sh:319`
 - [ ] (suggestion) start-task runs worktree_enter.sh with `2>/dev/null`, so the new "recorded distro was not compared" note never shows. Step 2a's refusal is still shown; step 5 could add that the worktree's distro was not compared when 2a refused — `.claude/skills/start-task/SKILL.md:174`
 - [ ] (suggestion) The note says "adapter session_distro refused" even when the adapter failed for another reason (a malformed registry or settings file). The adapter's own message follows it, so this is wording only — `.agent/scripts/worktree_enter.sh:322`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 10:31 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left one must-fix open; a must-fix is fixed before the push)
+**After**: rounds
+**Decision**: address
+
+Round 3 (the convergence check at `5b996680`) reached the round limit with one must-fix and two suggestions; its Ship line is "recommended" once the must-fix is fixed. The must-fix, introduced by the round-2 fix: when `mktemp` fails in `worktree_enter.sh` (an unusable `TMPDIR`), the adapter never runs, the note wrongly says it refused, and the distro-mismatch refusal is skipped, so a worktree of another distro is entered (`.agent/scripts/worktree_enter.sh:319`). The two suggestions (`/start-task` discards the enter script's stderr, so the "not compared" note does not show, `.claude/skills/start-task/SKILL.md:174`; the note says "refused" for any adapter failure, `.agent/scripts/worktree_enter.sh:322`) go to the same fix pass. This is the host's first `address` answer at `rounds` for this pull request. This pull request is reviewed unrelaxed (it changes `session_root.sh` and adds ADRs, outside the manifest parts the lighter level covers), so the fix is re-read before the push.
