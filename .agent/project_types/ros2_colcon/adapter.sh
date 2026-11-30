@@ -135,7 +135,11 @@
 # distro, makes <root>/<x>/ and syncs it. Either's output and exit status
 # are passed through, and the tool's own refusals (a distro the manifest
 # does not list, one recorded but never synced, a <root>/<x> that is in
-# the way) reach the user as the tool words them.
+# the way) reach the user as the tool words them. After a failed
+# add-distro the adapter adds one line: if the output names `repos-manifest
+# sync --distro <x>` (a distro recorded already, a first sync that did not
+# finish, a stop after recording), that step as it works from any
+# directory, `cd <root> && <tool> sync --distro <x>`.
 # `build` runs the tool's build (<tool> build --distro <d> -- <the
 # adapter's colcon flags> <the caller's arguments>) in the root, with the
 # distro's environment sourced first (_rc_tool_build); the tool builds the
@@ -1042,7 +1046,9 @@ _rc_tool_sync() {
 # distro <y>'s directory or worktree, exit 2). Then the tool's sync
 # --distro <x> when resolved/<x>/ is there (the tool writes it before any
 # clone, so a first sync cut short re-runs as a sync), else its
-# add-distro <x> --yes in the root. Output and exit status passed through.
+# add-distro <x> --yes in the root. Output and exit status passed through;
+# after a failed add-distro, one line more: the tool's sync step for <x>
+# in the form that works from any directory, for when its output names it.
 _rc_tool_setup_distro() {
     local x="$1" root bin rc=0
     if ! [[ "$x" =~ ^[a-z0-9_]+$ ]]; then
@@ -1068,6 +1074,13 @@ _rc_tool_setup_distro() {
     fi
     echo "Running: $bin add-distro $x --yes (in $root)"
     (cd "$root" && _rc_nofd "$bin" add-distro "$x" --yes) || rc=$?
+    # The tool's next step after a stop with the distro recorded names a
+    # bare sync, which works only in the root; the adapter does not read
+    # the tool's output or settings to tell its refusals apart, so after
+    # any failure it gives the same step in the form that works anywhere.
+    if [ "$rc" -ne 0 ]; then
+        echo "If the output above names \`repos-manifest sync --distro $x\`, that step works from any directory as: $(_rc_tool_sync_step "$x")" >&2
+    fi
     return "$rc"
 }
 

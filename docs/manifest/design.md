@@ -236,7 +236,12 @@ lacks is the check.
   records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
   before any clone, so the same command after a first sync that did not finish runs `sync`;
   the tool's own refusals (a distro the manifest does not list, one recorded with no
-  resolved files, a `<root>/<x>` already there) are passed through as it words them. They
+  resolved files, a `<root>/<x>` already there) are passed through as it words them. After a
+  failed `add-distro` the adapter adds one line: if the tool's output names `repos-manifest
+  sync --distro <x>` (a distro recorded already, a first sync that did not finish, a stop
+  after recording), that step works from any directory as `cd <root> && repos-manifest sync
+  --distro <x>` (the adapter reads neither the tool's output nor its settings to tell the
+  cases apart, so the line is worded for the case, not claimed). They
   pass its output and exit status through
   (0; 1 when a repo that is not optional failed, a distro was reported, or on a refusal; 128+n
   on a signal). The adapter pulls, fetches and moves no clone on this route. The tool's `sync`

@@ -2664,18 +2664,25 @@ case "\${1:-}" in
         ;;
     add-distro)
         # add-distro <name> --yes: TOOL_ADD_REFUSE=1 refuses with one
-        # ERROR: line, nothing made; otherwise <root>/<name> and its resolve
-        # and clones are made (distro_body.sh), and TOOL_ADD_FAIL=1 then
-        # exits 1, as a first sync that did not finish.
+        # ERROR: line, nothing made; TOOL_ADD_RECORDED=1 refuses as the tool
+        # does for a distro recorded already (nothing made here: recorded by
+        # an earlier run that stopped before resolving); otherwise
+        # <root>/<name> and its resolve and clones are made (distro_body.sh),
+        # and TOOL_ADD_FAIL=1 then exits 1, as a first sync that did not
+        # finish, with the tool's line naming its sync.
         rc=0
         if [ -n "\${TOOL_ADD_REFUSE:-}" ]; then
             echo "ERROR: add-distro stub: refused" >&2
+            rc=1
+        elif [ -n "\${TOOL_ADD_RECORDED:-}" ]; then
+            echo "ERROR: distro \$2 is already recorded in this system" >&2
+            echo 'Run \`repos-manifest sync --distro '"\$2"'\` to bring it in line with its manifest' >&2
             rc=1
         else
             mkdir "\$PWD/\$2"
             bash "$sb/distro_body.sh" "\$2"
             if [ -n "\${TOOL_ADD_FAIL:-}" ]; then
-                echo "Distro \$2 is recorded, and its first sync did not finish" >&2
+                echo 'Distro '"\$2"' is recorded, and its first sync did not finish; once the ERROR lines above are dealt with, run \`repos-manifest sync --distro '"\$2"'\` to finish.'
                 rc=1
             else
                 echo "Distro \$2 is added."
@@ -3179,11 +3186,27 @@ test_tool_setup_distro_adds_a_distro() {
     rc=0; out="$(TOOL_ADD_REFUSE=1 run_tool "$sb" "$sb" setup --distro fakefox2 2>&1)" || rc=$?
     assert_eq "a stray <root>/fakefox2: the tool's exit 1 passed through" "1" "$rc"
     assert_contains "a stray <root>/fakefox2: the tool's refusal shown" "ERROR: add-distro stub: refused" "$out"
+    assert_contains "a stray <root>/fakefox2: the sync step that works anywhere, worded for the case" \
+        "If the output above names \`repos-manifest sync --distro fakefox2\`, that step works from any directory as: cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox2" "$out"
     assert_eq "a stray <root>/fakefox2: add-distro run, no sync" \
         "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log")"
     assert_eq "a stray <root>/fakefox2: nothing resolved for it" "false" \
         "$([ -e "$root/.repos-manifest/resolved/fakefox2" ] && echo true || echo false)"
     rmdir "$root/fakefox2"
+    rm -f "$sb/tool.log"
+    # A distro recorded already but not resolved (an earlier add-distro
+    # stopped between recording and resolving): the tool's refusal names a
+    # bare sync, which works only in the root; the adapter adds the step
+    # that works from anywhere.
+    rc=0; out="$(TOOL_ADD_RECORDED=1 run_tool "$sb" "$sb" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "recorded, not resolved: the tool's exit 1 passed through" "1" "$rc"
+    assert_contains "recorded, not resolved: the tool's refusal shown" "ERROR: distro fakefox2 is already recorded in this system" "$out"
+    assert_contains "recorded, not resolved: the sync step that works anywhere" \
+        "that step works from any directory as: cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox2" "$out"
+    assert_eq "recorded, not resolved: add-distro only, no sync run" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log")"
+    assert_eq "recorded, not resolved: nothing resolved for it" "false" \
+        "$([ -e "$root/.repos-manifest/resolved/fakefox2" ] && echo true || echo false)"
     rm -f "$sb/tool.log"
     # From inside the first distro's directory: refused, the calling
     # directory chooses the distro; the tool not run.
@@ -3223,6 +3246,8 @@ test_tool_setup_distro_adds_a_distro() {
     rc=0; out="$(TOOL_ADD_FAIL=1 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
     assert_eq "failed first sync: exit 1 passed through" "1" "$rc"
     assert_contains "failed first sync: the tool's line shown" "Distro fakefox2 is recorded, and its first sync did not finish" "$out"
+    assert_contains "failed first sync: the sync step that works anywhere" \
+        "that step works from any directory as: cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox2" "$out"
     assert_eq "failed first sync: add-distro in the root" \
         "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log")"
     rm -f "$sb/tool.log"
@@ -3240,6 +3265,7 @@ test_tool_setup_distro_adds_a_distro() {
         "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:0" "$(cat "$sb/tool.log")"
     assert_contains "add: the tool's output passed through" "Distro fakefox2 is added." "$out"
     assert_contains "add: the command printed" "Running: $sb/.venv/bin/repos-manifest add-distro fakefox2 --yes (in $root)" "$out"
+    assert_not_contains "add: no line added after a success" "If the output above names" "$out"
     # Two distros now: validate from the root covers both, and a session in
     # the second distro's directory answers it.
     rc=0; out="$(run_tool "$sb" "$root" validate 2>&1)" || rc=$?
