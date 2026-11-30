@@ -223,3 +223,17 @@ The revision resolves all eight first-review findings and carries the owner's de
 - [ ] Part 2: if split, loop text first, script second (finding 4); test classification and fallback directions (findings 5, 6).
 
 For the owner (goal-level, not decided here): **(a)** O1 does not cover main moving without being merged in; accept that, or add a trial merge before the pre-merge pass? **(b)** The manifest `pytest` adds 10+ minutes to a manifest pull request's pre-merge pass; run it locally, or leave it to CI after the merge (Python 3.10 already is)? **(c)** Does the manifest rule's "no cold read for a pull request that changes no code" now hold every day (recommended), or go?
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review's verdict is ready for Part 1, with no finding against Part 1; its Part 2 findings wait for the plan checkpoint raised after Part 1 merges)
+**After**: plan
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review entry at 4e86d057, reviewing the plan at 4f0dd8de.
+
+Scope of this proceed: Part 1 only (a red main shows in the sit-rep). Its direction from the review, finding 7, goes into the implement handoff: "red since" must not claim when the red began; a workflow deleted or disabled after a red run; every gh call names -R.
+
+Part 2 is not implemented on this answer. Before it: findings 1 and 2 (must-fix) are fixed in the plan, finding 3 and the review's owner questions (a) a trial merge before the pre-merge pass, (b) the manifest pytest in the local pass or left to CI after the merge, (c) keeping "no cold read for a pull request that changes no code", are put to the owner, and findings 4 to 6 go in as directions. The plan checkpoint raised after Part 1's merge is answered revise for that.
