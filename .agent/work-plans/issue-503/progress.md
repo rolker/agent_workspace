@@ -2617,3 +2617,21 @@ The review's seven suggestions, for the findings question and the one follow-up 
 - Design wording: line 424 should also allow `<x>`'s own directory and worktree; line 225 should say a copy the tool set aside counts as resolved — `docs/manifest/design.md:424`, `:225`
 
 Outside reviewers: Gemini ran (one must-fix rating, the pipe check, downgraded: the list fits one pipe write and the same pattern is at `adapter.sh:786`; two of its findings dropped). Codex ran (one must-fix rating, the `worktrees` name, downgraded: it needs a manifest listing a distro of that name, and `init` had the same collision before this part). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 15:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #627 at `6f2da2cb`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Cold read of the final diff (title, URL and diff only; no earlier review entries or findings read or passed). Codex ran alone (`cross_model_review.sh --pr 627 --agents codex --issue 503`, EXIT=0, 42 s); 5a-5d skipped per the cold-read rule. Copilot: not requested (owner, 2026-11-30). Codex marked finding 1 must-fix; the lead downgraded it to a suggestion: `_rc_tool_worktree_distro` treating an unreadable `.worktree-repos` as no header is main's helper, unchanged here, and even then `setup --distro <x>` runs the tool's own add-distro or sync for the distro the user named, in the root, with the exit status passed through, so no item of the must-fix bar is met.
+
+### Findings
+- [ ] (suggestion) An unreadable `.worktree-repos` in a worktree recorded for another distro reads as no distro, so `setup --distro <x>` from there is not refused (Codex said must-fix; downgraded, pre-existing helper behavior, unusual state) — `.agent/project_types/ros2_colcon/adapter.sh:818`
+- [ ] (suggestion) Step 1 counts any real top-level directory of the root as a distro, so `setup --distro <x>` from e.g. `<root>/docs` is refused naming `docs` a distro; a refusal only, nothing runs (main's rule, newly visible here) — `.agent/project_types/ros2_colcon/adapter.sh:874`
+- [ ] (suggestion) A distro named `worktrees` (the name step 1 skips) is passed to add-distro without a check; refuse the reserved name first — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- [ ] (suggestion) "from outside the root" in the docs and the refusal message: the dispatcher's guard (`registry_require_root`, `.agent/scripts/adapter:179`) refuses a caller outside the workspace and every registered root; name the places that work — `docs/manifest/design.md:216`, `.agent/project_types/ros2_colcon/adapter.sh:1054`
