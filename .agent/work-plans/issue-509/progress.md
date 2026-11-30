@@ -195,3 +195,26 @@ The Plan Review at `fcdcfeab` found the plan ready, with one major finding and n
 - `ec82c098` Tool `docs/design.md` ("Adding a distro", Refusals rows and notes, "Which manifest a distro reads" not-built note, sync edge case, "What is built", "Not built yet", Open questions), `README.md` paragraph, `file-exists` checks on the two roadmap lines (both evaluate true), `docs/manifest/design.md` lines 339 and 564.
 - All ten plan-review findings applied. Departures from the plan: the config lock is blocking with no "held config lock" refusal or test (finding 1); the held-distro-lock test expects exit 1 with the distro recorded (finding 5); `init` row 9 drops the git-form distinction, since `add-distro` has no `--manifest-ref`; added tests for a distro recorded, and a `<name>/` made, while the question waits (findings 1, 2).
 - Tests: `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests`: "2152 passed in 724.08s" (the venv's editable install points at the main checkout, so PYTHONPATH was needed to test this branch's source; REPOS_MANIFEST_REQUIRE_COLCON not set). `bash .agent/scripts/tests/test_sitrep_checks.sh`: "301 passed, 0 failed". The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 14:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-509 at `689abaa3`
+**Base**: origin/main
+**Depth**: Standard (reason: 15 files, +1095 -50, new command with a lock on config.yaml)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix (the script's rule); under the host's lighter review level the fix pass is not re-reviewed, and the must-fix is mechanical
+
+Specialists: static analysis (flake8 clean on the changed Python), governance and plan drift (by the lead; the plan's order and the two Checkpoints' scope are followed), Claude adversarial (fresh subagent), Gemini and Codex (both completed). Tests run: `test_add_distro.py` and `test_init_refusals.py`, 62 passed. Nothing in the workspace parses the changed `init` messages (grep of `.agent/`); the adapter's only mention is a comment line.
+
+### Findings
+- [ ] (must-fix) The new distro is resolved and planned against the config read before the lock (`wanted`), and only `check_system` is repeated under it. With `fetch_from`, `resolve_for` refuses two repos of one name with different urls across every recorded distro (`fetch_from._one_repo_per_name`); a distro recorded by another `add-distro` while this one waited is never checked against the new one, so both get recorded and every later `sync` refuses both. Under the lock, when the config read differs from the one read before it (its distros, or a shared setting edited meanwhile), resolve and plan again from the config read under the lock; a failure is the same "nothing was changed" error, before `replace_file`. Add a test with `fetch_from` and a conflicting repo recorded meanwhile (Claude adversarial, Codex, Gemini) — `tools/repos-manifest/src/repos_manifest/add_distro.py:135-160`
+- [ ] (suggestion) The Refusals table and its prose say each command checks the rows in the order listed, and `add_distro.py`'s docstring says it follows that order, but `add-distro` checks its own rows first, the tools row after the manifest read (path form) and the terminal row last, after a git fetch; `init` does the same. Say so in the design, or move the shared rows (Gemini) — `tools/repos-manifest/docs/design.md:276-305`, `tools/repos-manifest/src/repos_manifest/add_distro.py:3`
+- [ ] (suggestion) Tests: nothing makes two runs contend for `config.lock` itself (the `_Meanwhile` tests would pass with `hold_config_lock` a no-op); the two "refused meanwhile" tests compare `config.yaml` and the directory, not the whole tree; no test uses a manifest in the git form (Claude adversarial, Gemini, Codex) — `tools/repos-manifest/tests/test_add_distro.py:255-297`
+- [ ] (suggestion) A refusal raised under the lock (same distro or `<name>/` made meanwhile) leaves a new `.repos-manifest/config.lock` behind, so "a refusal changes nothing" is not literal; say so, or accept it as the build locks are (Claude adversarial) — `tools/repos-manifest/src/repos_manifest/system.py:616-635`
+- [ ] (suggestion) `replace_file` writes `config.yaml` with the default mode, so a `config.yaml` its owner made `0600` (a `fetch_from` prefix may carry credentials) becomes world-readable on the first `add-distro`; keep the existing file's mode (Codex) — `tools/repos-manifest/src/repos_manifest/add_distro.py:162`, `tools/repos-manifest/src/repos_manifest/system.py:407`
+- [ ] (suggestion) Pre-existing, not this diff's: `put_distro_state` reads, changes and replaces `state.yaml` with no lock across distros, so syncs of two distros at once (now also an `add-distro`'s first sync beside a `sync` of the first distro) can drop each other's entry updates; its own issue (Codex) — `tools/repos-manifest/src/repos_manifest/system.py:503-510`
+- [ ] (suggestion) `init`'s row 9 next step says `add-distro <name>` though the distro is known (`unlisted[0]`), and no longer offers the simpler path of adding the distro to `distros:` and running `init` again — `tools/repos-manifest/src/repos_manifest/init.py:110-111`
