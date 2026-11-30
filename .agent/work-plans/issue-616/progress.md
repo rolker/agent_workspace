@@ -138,3 +138,13 @@ The catch-and-rerun approach is the right one, and better than holding. The plan
 - [ ] Set `old = None` before the rename-back warning; note that a warning can repeat (finding 6).
 - [ ] Define `cleanup()` before the outer `try` (finding 7).
 - [ ] Write the design sentence after the code, covering the second-stop case (finding 8).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: one plan review; its findings are concrete directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `30a2c76f` says needs-work, with eight findings that each give the change to make. The host answers `proceed` rather than `revise`: the approach stands (catch `Stopped`, finish the cleanup, raise it again; the review confirms that holding the signals through the cleanup is neither simpler nor more certain), every finding is a direction the implementer can follow as written, and a revised plan would not be reviewed again under the manifest-work rule. Where the plan and a finding differ, the finding wins; the implement handoff quotes all eight. Host's choice in finding 1: the fixed-name form (the previous output is renamed to a fixed hidden sibling carrying the same pid and random part, so a second pass finds it), which leaves nothing at any cut point. The plan's Context paragraph on where `Stopped` lands is superseded by finding 2 (it is raised when the mask is restored, inside the `try` body, in a single-threaded process; the window is a signal taken by another thread, or one arriving during the cleanup).
