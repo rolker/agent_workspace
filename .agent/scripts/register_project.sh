@@ -882,9 +882,11 @@ manifest_is_remote() {
 }
 # With --manifest-path (issue 615), the repo's location by the manifest
 # tool's own rule (_colon_before_slash in its manifest.py): a ':' before
-# the first '/' is a URL, so [user@]host:path and an ssh alias count.
+# the first '/' is a URL, so [user@]host:path and an ssh alias count;
+# a host before that ':' and something after it, as the tool requires
+# (it refuses ':', ':x' and 'gh:').
 manifest_is_url() {
-    [[ "$1" == *:* && "${1%%:*}" != */* ]]
+    [[ "$1" =~ ^[^/:]+:. ]]
 }
 if [ -n "$MANIFEST" ]; then
     if [ -z "$CONF_MANIFEST" ] || [ "$CONF_MANIFEST" = none ]; then

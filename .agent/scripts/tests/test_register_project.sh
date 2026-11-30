@@ -910,9 +910,9 @@ check "real run, init refusing: init ran once in the root with the location, the
 check "refused and rolled back: no line, no settings file, no root, no KEPT=" \
     bash -c '[ "$1" -eq 1 ] && ! grep -q "^gitform " "$2" && [ ! -e "$3" ] && [ ! -e "$4" ] && [[ "$5" != *KEPT=* ]]' _ "$rc" "$WSM/.agent/projects.local" "$(pfile "$WSM" gitform)" "$MG" "$out"
 
-echo "TEST: --manifest-path with a --manifest that is a local file or no location is refused before anything is written"
+echo "TEST: --manifest-path with a --manifest that is a local file or no location (no host before the ':', or nothing after it) is refused before anything is written"
 for dry in "" --dry-run; do
-    for loc in "$MD/m.yaml" "$MD/none.git" org/sys.git; do
+    for loc in "$MD/m.yaml" "$MD/none.git" org/sys.git : :x gh:; do
         out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
         check "$loc ${dry:-(real run)}: refused naming the pairing, nothing written, no tool run" \
             bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"with --manifest-path: --manifest is then the git repo that holds the manifest file"* && "$2" == *"NEXT=give --manifest the repo'"'"'s URL, or drop --manifest-path (and --manifest-ref) for a file on the local disk"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^gitform " "$5" 2>/dev/null' \
