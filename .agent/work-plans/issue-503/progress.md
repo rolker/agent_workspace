@@ -2258,3 +2258,29 @@ Round 3 (the convergence check at `5b996680`) reached the round limit with one m
 - test_precommit_hook_path.sh: 19 passed, 0 failed
 - test_plan_correlation.sh: 18 passed, 0 failed
 The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 10:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a681fcd5309f5a245, resume 3 of 3)
+
+**Branch**: feature/issue-503 at `d4fba227`
+**Base**: origin/main
+**Depth**: Deep (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 4 | **Ship**: recommended — no must-fix findings; only one cosmetic suggestion remains
+
+Scope: the three round-3 findings and the fix diff 5b996680..d4fba227 only. Cross-model reviewers: skipped (round-4 convergence check, per handoff). A fresh Claude adversarial pass ran on this diff and found no must-fix. Suites I re-ran: test_ros2_colcon 1324/0/0 and test_worktree_enter_stderr 35/0.
+
+All three round-3 findings are fixed:
+- worktree_enter.sh uses no temp file. The decision rests only on the first adapter run, its stdout and exit status. The second run happens only after a failure, is guarded by `|| true`, captures stderr alone, and `_SESSION_DISTRO` is cleared either way, so it cannot change which worktree is entered or the exit status. session_distro only reads, so running it twice has no side effects.
+- The new unusable-TMPDIR test would have failed on the old code, which exited 0 instead of 3.
+- The note now says "exited N" rather than "refused".
+- start-task step 5 says when the recorded distro was not compared.
+
+The helper-wrapped sourced-form test still tests `return 3`. It runs in a `$(...)` subshell, so an `exit 3` would end the subshell before the echo and give "3 " instead of "0 rc=3 ...". Nothing else in the diff changes behaviour, and the variables are unset on both paths.
+
+### Findings
+- [ ] (suggestion) If the first adapter call fails and the second gives no stderr (a transient failure), the note ends "The adapter said:" followed by an empty line. Print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
