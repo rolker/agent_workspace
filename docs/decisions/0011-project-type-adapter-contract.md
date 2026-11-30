@@ -7,7 +7,9 @@ Accepted. Supersedes
 Amended by [ADR-0012](0012-worktree-composition-is-an-adapter-concern.md):
 +2 verbs (`worktree_repos`, `worktree_env`) — the contract below is now 12
 verbs, not 10. Amended by [ADR-0019](0019-repo-pin-verb.md): +1 verb
-(`repo_pin`) — now 13.
+(`repo_pin`) — now 13. Amended by
+[ADR-0024](0024-session-distro-verb.md): +1 verb (`session_distro`) —
+now 14.
 
 Note (2026-11-17): the `project/` location and `.agent/project_config.sh` named below are retired; the type and commands come from the registry and the project's settings file (issue #265 part 4).
 
@@ -102,6 +104,8 @@ steps add `multi_repo` and `ros2_colcon` types.
   this ADR (+2 verbs, worktree composition)
 - [ADR-0019](0019-repo-pin-verb.md) — amends this ADR (+1 verb, the
   ref a repository is pinned at)
+- [ADR-0024](0024-session-distro-verb.md) — amends this ADR (+1 verb, the
+  distro the calling directory chooses)
 - [ADR-0003](0003-workspace-infrastructure-is-project-agnostic.md) —
   superseded by this ADR
 - [ADR-0004](0004-enforcement-hierarchy-for-agent-compliance.md),
