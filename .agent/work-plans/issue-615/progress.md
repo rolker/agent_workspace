@@ -340,3 +340,21 @@ Every check passed on `cbd5e682`, in both workflow runs (46475282967, 4647530058
 
 ### False positives
 - None. Codex's two must-fix ratings are kept as findings at suggestion severity, not dismissed (reasons on each).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:03 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 617, together with the merge question as the manifest-work rule says, after the Integrated Review at `8a2dd0de` (CI all-pass on `cbd5e682`, no must-fix, nine suggestions: seven from the pre-push review, four from the Codex cold read, two of them shared). The dialog listed all nine with their `file:line`, the two Codex must-fix ratings that two reviewers downgraded, and what the pull request does. The option he chose read: "I open one follow-up issue holding F1 to F9, tick them as deferred, and merge through the merge script. Issue 615 closes; your Jazzy test on the 24.04 machine can start."
+
+In the same dialog, asked "Should onboarding refuse a repo URL that carries a password?", he answered "Keep warn-only (Recommended)": the URL is accepted as built, masked in registration's output, with the skill's and the dry run's warning.
+
+The follow-up issue for this pull request's deferred suggestions is #618 (one issue, its body naming pull request 617), opened on this answer under the standing authorization of the manifest-work rule; the warn-only decision is recorded in it as decided, not as work.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round, with substance; the cold read's agent was Codex, with substance; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot"). The cold read ran straight after the push, before triage, so the merge question was asked once.
