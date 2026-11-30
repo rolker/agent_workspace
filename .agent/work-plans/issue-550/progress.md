@@ -333,3 +333,31 @@ Round 1's fixes hold: M1 (a queued, running or cancelled re-run takes its earlie
 - [x] (suggestion) A completed (cancelled) re-run whose earlier attempt cannot be read is reported "is being re-run"; say so only when the run's status is not completed, as line 306 does — `.agent/scripts/sitrep_ci_main.sh:293-299`
 - [x] (suggestion) `SITREP_CI_GH_TIMEOUT` is not validated: a non-integer gives a traceback on stderr (fails safe to unknown), 0 or negative times out every call; accept positive integers only — `.agent/scripts/sitrep_ci_main.sh:153,447`
 - [x] (suggestion) The Main's CI rule says "a merge no longer waits for it": untrue until Part 2 lands, and for project roots (the skill is `session_scope: both`) it stays untrue; say a merge may not wait for it — `.claude/skills/sitrep/SKILL.md:1031`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4b845cd73ad9d75f, resume 2 of 3)
+
+**Branch**: feature/issue-550 at `0f39aa83`
+**Addressed**: Local Review (Pre-Push) at `acbd81a9` (2026-11-30 13:27 -05:00)
+**Commits**: d55af3e7, 0f39aa83
+
+Second fix pass, Part 1 scope only, changes kept to the findings. The script's fixes share one file and interleave, so they are one commit (d55af3e7); the skill's two are the other (0f39aa83). Every new case below was run against the script before this pass and fails there.
+
+### Actions
+- [x] Must-fix, values from GitHub printed raw: every printed line goes through one function, `safe()` in `done()`, which replaces newlines, control characters (C0, DEL, C1) and the Unicode line and paragraph separators with a space. Tests: a workflow name ending in a newline stays on its line (three lines, `ci_main_red=Validate : failure; ...`); a name carrying `\nci_main=green (...)` and ` ci_main=none (...)` leaves exactly one `ci_main=` line, red, with the text inside the red line — `.agent/scripts/sitrep_ci_main.sh`, `.agent/scripts/tests/test_sitrep_ci_main.sh`
+- [x] S1 `--all`: the workflow list is read with `--all`, so the 500 cap counts disabled ones; the stub mirrors gh (cut to the limit, then without `--all` only active ones). Test: 499 active and 1 disabled is unknown — same files
+- [x] S2 overall limit: the whole check is bounded at 60 seconds (`SITREP_CI_DEADLINE`); each gh call gets the smaller of its 30 seconds and what is left; a workflow not read by then is `ci_main_unknown=<w>: gh could not list its runs: the check's limit of <n> seconds ran out`. Test: six workflows, slow run lists, a 2-second limit: all six named, done within 5 seconds — same files
+- [x] S3 no `ci_main=` line: step 6's block prints `ci_main=unknown (the check did not run)` when the script gives no `ci_main=` line (missing, or a usage refusal); step 6's rule and step 8's template make that, and a state step 6 does not name, the one "could not be read" line. Test: `test_sitrep_checks.sh` runs step 6 with the script removed: the line is there, the other facts kept, exit 0 — `.claude/skills/sitrep/SKILL.md`, `.agent/scripts/tests/test_sitrep_checks.sh`, pins in `test_skill_paths.sh`
+- [x] S4 one workflow's exception: `Workflow.judge` wraps `evaluate`; an unexpected exception makes that workflow `its runs could not be judged (<exception>)` and keeps the others' lines and the branch line; the verdict's date is computed inside it, so the red and green lines use strings only. Test: a run dated year 1 under a western time zone (OverflowError) beside another red workflow — script, test
+- [x] S5 the "failing since" walk: a run not finished stops the walk with "at least (the run before it has not finished)"; "no passing run among the <n> run(s) of it read" counts the runs not left out; an empty result reads "finished with no result named", both in the walk and as the verdict (not told). Four tests — script, test
+- [x] S6 head words: the head is read from `repos/<repo>/branches/<branch>` (`.commit.sha`); a different head reads "<branch>'s head is now another commit", a failed lookup "cannot tell whether <branch>'s head has moved"; the skill's rule and template follow — script, skill, tests and pins
+- [x] S7 re-run wording: "is being re-run" only for a run not finished; a finished one whose earlier result cannot be read is "was re-run with no result". Test — script, test
+- [x] S8 timing knobs: `SITREP_CI_GH_TIMEOUT` and `SITREP_CI_DEADLINE` take whole seconds above 0 (1 to 9999), else a usage error. Tests: 0, -1, abc, 1.5, and a 0 limit exit 2 — script, test
+- [x] S9 the rule's opening: "A run on the default branch can fail after its merge, and no merge waits for that run, so this is where such a failure shows", which holds for every root today; the script header says the same — skill, script
+
+Consequence: `.agent/knowledge/script_reference.md`'s row gains `--all`, the safe printing and the 60-second limit.
+
+Suites run, each on its own from the worktree, on the committed state: `bash .agent/scripts/tests/test_sitrep_ci_main.sh` → "Results: 109 passed, 0 failed"; `bash .agent/scripts/tests/test_sitrep_checks.sh` → "test_sitrep_checks: 304 passed, 0 failed"; `bash .agent/scripts/tests/test_skill_paths.sh` → "test_skill_paths: 266 passed, 0 failed"; `bash .agent/scripts/tests/test_script_tests_hook_scope.sh` (names `test_sitrep_checks.sh`, changed here) → "test_script_tests_hook_scope: 375 passed, 0 failed". Commit hooks other than `validate-script-tests` ran and passed, shellcheck included. The full pre-commit pass and every suite are left to the host. Not pushed.
