@@ -154,3 +154,33 @@ The plan is sound and each change refuses only inputs the tool itself refuses (c
 **Decision**: proceed
 
 The Plan Review at `f8d00675` found the plan ready provided the implementer follows findings 1 to 6; all nine go into the implement handoff as directions. It checked each changed check against inputs that work today and found none newly refused except what the manifest tool itself refuses. Finding 1 changes the plan's item 4: a refused value is quoted with `printf '%q'` only when it holds a control character, not with `${var@Q}` (which would change every refusal line on the route the owner is testing, break three existing tests and need bash 4.4).
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-618 at `6f3f58bc`
+
+Thirteen commits, one per plan item, each with its test (items 12 and 13 are doc-only), following the Plan Review's nine findings at `f8d00675` where they differ from the plan.
+
+- `34cae808` item 1 (618-1, 613-7): `manifest_is_remote` also accepts `manifest_is_url`, so `host:path` and an ssh alias without `--manifest-path` get the `--manifest-path` guidance, not "no such file"; `org/sys.git` still "no such file".
+- `881bb64d` item 2 (618-4): `manifest_is_url` is `^[^/:]+:.`; `:`, `:x`, `gh:` with `--manifest-path` get the pairing refusal (added to the existing loop).
+- `219f1cab` item 3 (618-3, 613-7 tail): with `--manifest-path`, a path starting with `/` or holding a `..` part, and a `://` URL whose scheme is not `https://`, `http://`, `ssh://`, `file://` as written (case-sensitive, finding 2; `HTTPS://`, `git://`, `ftp://` tested), are refused before anything is written, dry run too. `sys/m.yaml`, `a/..b/m.yaml`, `./m.yaml` still pass.
+- `0fae5328` item 4 (618-3): per finding 1, no `${var@Q}`: the shown `--manifest` and `--manifest-path` values go through `printf '%q'` only when they hold a control character; ordinary values print exactly as before (the existing value assertions, now near `test_register_project.sh:817`, `:839`, `:847`, pass unchanged).
+- `4f54538c` item 5 (618-5, 613-1): `register_session_root.sh` sets `HAVE_MANIFEST` in the parser. Tests per finding 3: `--distro --manifest` with nothing after it, and `--fetch-from "x --manifest y"` as its own quoted call, each asserting the register_session_root message.
+- `41c87caf` item 6 (618-6, 613-3): the tool-installed check moved after the bootstrap_url refusal.
+- `734f2c8e` item 7 (613-8): helper `manifest_sync_cmd` (`cd %q && %q sync --distro %q`) at the "set up already" line and in `manifest_next`. Test per finding 4: root `$SANDBOX/mroots/a&b/mk`, the step taken from the output and run (stub's sync log checked).
+- `a8a8d6f3` item 8 (613-2): `--with`, `--fetch-from`, `--distro`, `--role` use `need_plain_value`; `--distro|--role` get their own parser arm.
+- `b66c9074` item 9 (613-10): per finding 7, `DUP_FIELD` only for `--distro`/`--role`; with `--manifest` the refusal is "--distro given twice: registration sets the root up for one distro, with one role"; without `--manifest` last-wins (tested).
+- `680be0d3` item 10 (618-2, coverage): the step is taken from the made-fail output, run, and the stub's log checked for `sync --distro fakefox`; no stub registration; a comment names the real-tool test that runs the printed step and registers. Broken once: `manifest_next` changed to drop `--distro` (and the quoting); the new check and the NEXT check failed (3 passed, 2 failed); reverted.
+- `8965e561` item 11 (618-7, coverage): `--manifest gh:org/sys.git --manifest-path m.yaml` into a folder holding only `.claude/` (with a file in it): `early`: init ran once there, no line, no settings file, no `KEPT=`, the folder holds only `.claude/` with its content unchanged; `made-fail`: what the code prints today is "<root> existed before; it holds what init left" and no `KEPT=`, `.claude/` unchanged beside `.repos-manifest/`. Broken once: the `.claude` exception in `root_is_empty` removed; 4 of the 6 checks failed (init never ran); reverted.
+- `c75782b2` item 12 (618-8): ADR-0021's Status note is now a one-line dated pointer (the form of ADR-0002, -0011, -0018); the three quotations moved word for word into two References bullets (issue #473; issue #615, the owner on 2026-11-30). Each quotation was compared with `grep -F` before and after: once in the file each time.
+- `6f3f58bc` item 13 (613-11): `docs/manifest/design.md`'s settings table now says `init` refuses a URL given without `--manifest-path`.
+
+Failing before the fix, each run against the unfixed script: items 1 (4 of 6 checks failed), 2 (6 of 6), 3 (all 20), 4 (6 of 8), 5 (2 of 2, in the full session-root suite), 6 (2 of 2), 7 (3 of 3), 8 (4 of 4), 9 (4 of 5; the last-wins check passes before by design).
+
+Where the plan and the source or review differ: the plan's item 4 (`${var@Q}`), item 3(b)'s case-insensitive scheme, and the tests of items 5, 7 and 10 follow findings 1-5 instead. The plan's wording slips (finding 9): its "Items 2 and 7 add coverage only" and "for 2, 7, 12, 13" mean items 10 and 11 (618-2 and 618-7); the Serves line is README "Quality of the work" (the bullet "A safeguard has to earn its cost"); the principle is "Test what breaks". Not re-committed in the plan.
+
+613 item 6 is already resolved, confirmed in source: `manifest_next` (`register_project.sh:1399`) ends "then $M_RERUN", and `M_RERUN` (`:371`) is "re-run the same register_project.sh command without --manifest, ...". Nothing written on issue 613. A repo URL with a password stays warn-only (not touched).
+
+Suites run, each on its own: `test_register_project.sh` "test_register_project: 419 passed, 0 failed"; `test_register_session_root.sh` "test_register_session_root: 97 passed, 0 failed"; `test_adapter.sh` "Results: 267 passed, 0 failed"; `test_fresh_clone_no_project.sh` "Results: 26 passed, 0 failed"; `test_project_file.sh` "Results: 701 passed, 0 failed"; `test_project_integration_audit.sh` "286 passed, 0 failed"; `test_project_registry.sh` "Results: 423 passed, 0 failed"; `test_script_tests_hook_scope.sh` "374 passed, 0 failed"; `test_skill_paths.sh` "263 passed, 0 failed"; `test_validate_workspace_stale.sh` "126 passed, 0 failed"; `test_worktree_create.sh` "PASS: 113, FAIL: 0". Commits made with `SKIP=validate-script-tests`; every other hook ran. The full pre-commit pass was left to the host.
