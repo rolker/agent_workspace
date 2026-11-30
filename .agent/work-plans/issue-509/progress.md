@@ -264,3 +264,22 @@ The review's six suggestions, deferred by the fix pass, for the findings questio
 Also for that issue, from the implement pass: the workspace venv's editable install of the tool points at the main checkout, so a plain `pytest` run from a worktree tests main's source; a branch's tests need `PYTHONPATH=tools/repos-manifest/src`.
 
 Outside reviewers: Gemini and Codex both ran in the one review round, with substance (the must-fix). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #623 at `316327b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 5
+
+Cold read of the final diff by Codex alone (about 47 s, EXIT=0), given the title, URL and diff only; Copilot not requested (owner, 2026-11-30). Lead check of the config-lock comparison: `now != config` compares the parsed `Config` dataclasses (GitLocation and FetchFrom are frozen dataclasses, so field equality), and `read_config` accepts only keys `Config` holds (distro settings must be empty), so a reformatted but equal file is accepted, any recorded change is refused, and what is written (`config` plus the name) equals the re-read file plus the name. Codex's three must-fix claims are downgraded: the state.yaml race is in the unchanged `put_distro_state` (two syncs of different distros race on main too); the mode reset gives config.yaml the mode init gives it, nothing is lost; record-before-mkdir fails only in a sub-millisecond race with a user's own sync, or for a distro name past NAME_MAX, and both say to run sync. `pytest tools/repos-manifest/tests/test_add_distro.py`: 32 passed.
+
+### Findings
+- [ ] (suggestion) The `state.yaml` read-modify-replace in `put_distro_state` is not serialized across distros, so two overlapping syncs of different distros (an add-distro's first sync among them) can drop one's update; existing on main, worth its own issue — `tools/repos-manifest/src/repos_manifest/system.py:505`
+- [ ] (suggestion) Replacing `config.yaml` resets its mode to the umask default, undoing a user's `chmod 600` on a file that can hold a credential-bearing manifest url; keep the existing file's mode — `tools/repos-manifest/src/repos_manifest/add_distro.py:170`
+- [ ] (suggestion) The distro is recorded before its directory is made, so an `mkdir` failure that sync cannot fix (a name past NAME_MAX) leaves a recorded distro needing a hand edit; consider making the directory first under the lock and removing it if the replace fails — `tools/repos-manifest/src/repos_manifest/add_distro.py:173`
+- [ ] (suggestion) The design says a file that "differs in any way" is refused and that the lock is held "only for the read and the rename"; the code compares parsed values (comments or formatting edited meanwhile are accepted and then dropped by the rewrite) and also holds the lock for the `mkdir`; align the wording with the code — `tools/repos-manifest/docs/design.md:247`
+- [ ] (suggestion) No test holds the config lock while add-distro waits on it (the "meanwhile" tests finish the other run before the lock is taken), and none shows an equal but reformatted config accepted — `tools/repos-manifest/tests/test_add_distro.py:287`
