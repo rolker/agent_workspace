@@ -2570,3 +2570,28 @@ Part 3b, following the plan with the seven Plan Review findings as directions (t
 Departures: none from the findings. From the plan: the plan's `<root>/<x>`-exists branch, "argument wins", roadmap line and worktree half of the two-distro test are dropped per findings 1, 2, 4 and 5. `.agent/knowledge/script_reference.md` needed no change (no row lists `setup` usage). The new refusal message names its run-from command with the workspace's absolute adapter path.
 
 Suites run, each on its own: `test_ros2_colcon.sh` "=== Results: 1421 passed, 0 failed, 0 skipped ==="; `test_adapter.sh` "=== Results: 267 passed, 0 failed ==="; `test_register_project.sh` "test_register_project: 419 passed, 0 failed"; `test_worktree_create.sh` "PASS: 113"; `test_project_registry.sh` "423 passed, 0 failed"; `test_project_file.sh` "701 passed, 0 failed"; `test_register_session_root.sh` "97 passed, 0 failed"; `test_project_integration_audit.sh` "286 passed, 0 failed"; `test_script_tests_hook_scope.sh` "382 passed, 0 failed"; `test_validate_workspace_stale.sh` "126 passed, 0 failed"; `test_fresh_clone_no_project.sh` "26 passed, 0 failed"; `test_skill_paths.sh` "263 passed, 0 failed"; `check_design_anchors.sh` exit 0; `validate_adapter.sh` "all 14 verbs implemented" for both types. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-503 at `b7ef523b`
+**Base**: origin/main
+**Depth**: Standard (reason: adapter enforcement code, about 290 code lines in 6 files; the one code review of part 3b under the manifest-work level)
+**Must-fix**: 0 | **Suggestions**: 7
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: part 3b only (code commits 9b96a45c, fae134f0; merge b7ef523b). Checked: `setup --distro <x>` is taken only as exactly two arguments on the tool route. All other argument shapes and every other verb run as on main: `setup` with no arguments, `setup --manifest`, `sync`, `validate`, `session_distro`, `build`, the bootstrap route and `single_project`. The `_rc_tool_usable` move is identical code, and the resets stay at the top of `_rc_tool_distro_select`. `--dir` returns before steps 2 and 3. `_rc_tool_sync <x>` sets `_RC_TOOL_DISTRO` before `_rc_manifest_dir`. The tool runs in the root under `_rc_nofd`, and its output and exit status are passed through. The name rule runs before anything else. The fixture's `distro_body.sh` equals the old loop plus `make_underlay`. The new tests fail without the new code (two-argument `setup --distro` used to exit 2 with "needs --manifest"). `docs/manifest/roadmap.md` is unchanged. The merge keeps main's #550 row, then #503's, and the count of 1336 matches `wc -l`. shellcheck --severity=warning is clean on the four changed scripts. `test_ros2_colcon.sh`: 1421 passed, 0 failed, 0 skipped.
+
+Cross-model: Gemini completed. Its must-fix, a SIGPIPE from `grep -q` under pipefail, was downgraded to a suggestion: the distro list is a few lines written by `sort` in one write, smaller than a pipe buffer, and the same pattern is already at adapter.sh:786. Gemini's unchecked `_rc_route` and locale `[a-z]` findings were dropped: `_rc_route` always prints and cannot fail, and the regex is used the same way across the adapter. Codex completed. Its must-fix, a distro named `worktrees`, was downgraded to a suggestion: it needs a manifest that lists a distro of that name, and `init --distro worktrees` already had the same collision before this part.
+
+### Findings
+- [ ] (suggestion) A distro recorded but with nothing resolved: `setup --distro <x>` re-runs add-distro, which refuses ("already recorded; run `repos-manifest sync --distro <x>`"), and that bare command fails outside the root. When add-distro exits non-zero, print the adapter's own step, `_rc_tool_sync_step "$x"`, worded for the "already recorded" case (reading config.yaml would break ADR-0022). Note the case in the design. Add a stub test that records without resolving. — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228`
+- [ ] (suggestion) With `--dir`, step 1 takes any real subdirectory of the root (for example `<root>/docs`) as a distro, so the refusal says "which is distro docs's". Keep a step-1 match only when `_rc_tool_distros` lists it. Add a test. — `.agent/project_types/ros2_colcon/adapter.sh:888`
+- [ ] (suggestion) `_rc_tool_distros | grep -qxF "$x"` under the dispatcher's pipefail: use `grep -xF "$x" >/dev/null` so the list is always read in full. — `.agent/project_types/ros2_colcon/adapter.sh:1058`
+- [ ] (suggestion) `setup --distro <x> --role <r>` (no `--manifest`) on a set-up root gets "needs --manifest" before the "set up already, use setup --distro alone" refusal. Check the tool route before the missing-`--manifest` check. — `.agent/project_types/ros2_colcon/adapter.sh:1489`
+- [ ] (suggestion) The name rule accepts `worktrees`, the name step 1 always skips. Refuse it in `_rc_tool_setup_distro`'s check. — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- [ ] (suggestion) Test gaps: assert the adapter's name-rule message for `-x` too; a worktree with no `distro=` is accepted; a worktree recorded for `<x>` itself is accepted; the tool is not installed. — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
+- [ ] (suggestion) Doc wording. Line 424 says "from outside every distro's directory"; `<x>`'s own directory and worktree are accepted too. Line 225 says "with `resolved/<x>/` there"; a copy the tool set aside counts as well (the adapter header already says so). — `docs/manifest/design.md:424`, `docs/manifest/design.md:225`
