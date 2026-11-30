@@ -476,3 +476,42 @@ Reviewers: Claude adversarial (fresh sub-agent, the fix diff): no finding. Gemin
 - [x] (must-fix) A re-run that fails after its first attempt passed backdates the failure: run created Nov 20, attempt 1 passed, attempt 2 failed Nov 30 prints "failing since 2026-11-20 (the first failed run after the last passing one); latest failed run 2026-11-20" (reproduced). Dates are `createdAt` and earlier attempts are never read once the current one has a result; breaks the sit-rep rule "never a start date the runs do not show". Fix direction open (read attempt history, or "since at least" when attempt > 1); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:400-409,474`
 - [x] (suggestion) Runs of events that execute on the default branch without being about it (`issues`, `issue_comment`, and similar) count toward the verdict, so a failed comment-bot run shows main red until its next run. — `.agent/scripts/sitrep_ci_main.sh:177`
 - [x] (suggestion) SKILL.md says "failing in every run read" where the script says "every finished run read"; the step 8 template has no slot for a result other than `failure` that step 6 says to name in words. — `.claude/skills/sitrep/SKILL.md:1040,1197`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 1 of 3)
+
+**PR**: #619 at `236b3811`
+**Addressed**: Local Review at `f34eafab` (2026-11-30 14:12 -05:00)
+**Commits**: 8b5c2364, 4f637bb9, 236b3811
+
+### Actions
+- [x] (must-fix) A re-run's failure was dated by the run's `createdAt`. Each verdict is now dated by the start of the attempt that gave it: the run list's `startedAt` (the current attempt) or the attempts endpoint's `run_started_at` (an earlier attempt). When the first red result in a streak comes from an attempt above 1, the line reads "failing since at least <date> (an earlier attempt of its run was not read)". Green's "latest finished run" uses the same date. — `.agent/scripts/sitrep_ci_main.sh` (`stamp`, `parse_run`, `Workflow.result`, the since walk) (8b5c2364)
+- [x] (suggestion) Only `push`, `schedule` and `workflow_dispatch` runs count: they run the pushed commit, or the branch's latest one, as a check of it. Everything else is left out: pull requests, issues and comments, `workflow_run`, `repository_dispatch` and `dynamic`. The rule is named in the header. — `.agent/scripts/sitrep_ci_main.sh:177` (4f637bb9)
+- [x] (suggestion) Step 6 and step 8 now say "failing in every finished run read". Step 6 names the new "at least" case and says dates are the failing attempt's. Step 8 has a slot for a result other than `failure`, and its "from" list names only the three counted events. — `.claude/skills/sitrep/SKILL.md` (236b3811)
+
+### What the real gh returned (gh 2.104.0, read-only, public repositories)
+- `gh run list --json attempt,createdAt,startedAt,updatedAt,...` on a run with attempt 2: `createdAt` is the first attempt's creation (17:00:46Z) and `startedAt` is attempt 2's start (18:27:37Z).
+- `gh api .../actions/runs/<id>/attempts/<n>`: each attempt has its own `run_started_at` and `created_at` (attempt 1: 17:00:46Z; attempt 2: 18:27:37Z / 18:27:40Z), plus `updated_at`.
+- The stubs now mirror this. The run list returns only the `--json` fields asked for and carries `startedAt`. Attempt files carry `created_at` and `run_started_at`. The run-list stub in `test_sitrep_checks.sh` (project step 6) gained `startedAt`.
+
+### Tests
+- New in `test_sitrep_ci_main.sh`. These failed before the fix (6 FAIL, 115 passed) and pass after:
+  - "a re-run that failed after its first attempt passed is dated by the failing attempt, 'at least'" and "and never by the run's creation".
+  - "a verdict from an earlier attempt above 1 is dated by that attempt".
+  - "a re-run that passed is dated by its attempt".
+  - "failed runs of issue_comment, workflow_run and repository_dispatch do not make the branch red".
+  - "a workflow whose only runs are left-out events is named, never counted green".
+- "a manual run (workflow_dispatch) counts" passed before and after; it guards the new list.
+- The judging-break case's planted year-1 date now covers both stamps (`sed .../g`), because dates come from `startedAt` now.
+- `test_skill_paths.sh` has three new pins. All three are absent from the previous SKILL.md text.
+
+### Seen on a real repository, not changed
+`sitrep_ci_main.sh --repo cli/cli` now prints `ci_main_unknown=Issue Triaging: no finished result among its last 50 runs on trunk`. That workflow runs only on `issues` events, now left out, so its 50-run window fills with runs that do not count. This is the round-1 guarantee as written ("could not tell", never green), but such a repository now gets a Problems line. Left for the host to weigh.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 121 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
