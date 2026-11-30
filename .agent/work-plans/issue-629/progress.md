@@ -392,3 +392,15 @@ Noted, not this pull request (from the first publish Checkpoint): the dispatcher
 
 ### False positives
 - None this round. (Resolved, not carried: pre-push suggestion 2, the `sync --distro <x>` step, by `75430168`; pre-push suggestion 4, the exit-status wording, by `65ae664b`.)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 17:08 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (a must-fix is open; a must-fix is fixed before the merge question)
+**After**: findings
+**Decision**: address
+
+The Integrated Review at `93d9f14c` (CI pending when written: three checks passed, the two tool-test jobs still running) has one open must-fix, from triage's own read of the unreviewed fix `75430168`: the reworded set-up refusal prints `.agent/scripts/adapter --project <name> setup` as what to run, and that command fails as printed on a root with several distros (from the workspace checkout the adapter refuses, the call being in none of the distros; from the root the relative path does not exist). Triage reproduced it on a two-distro root. The sentence "for the distro the directory it is run from chooses" also leaves out the case where nothing is resolved.
+
+This is the third statement in this pull request found to claim more than is true, each in text written to correct the one before. The host's direction for the fix, to end that: the refusal makes fewer claims. It keeps the fact (the root is set up already; the tool's `init` is for a directory that is not set up yet) and gives one way forward that the code already prints correctly elsewhere: how to add a distro, in the same form as the hint of `_rc_tool_setup_distro` (run from the root, with the workspace's adapter by its absolute path and `--project`). The sentence about what `setup` with no arguments does, and its command, are removed, not reworded. A test runs the printed command on a two-distro root.
