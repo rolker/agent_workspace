@@ -1,0 +1,680 @@
+---
+issue: 550
+---
+
+# Issue #550 — Revisit CI so it keeps catching defects without stalling merges
+
+## Issue Review
+**Status**: complete
+**When**: 2026-11-30 10:55 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #550
+
+Comment posted: https://github.com/rolker/agent_workspace/issues/550#issuecomment-7283697570
+
+### Scope Assessment
+
+**Well-scoped?** Not yet as one pull request — the issue lists six options and says nothing is decided. It splits cleanly: (A) config-only, no change to what is checked: cancel superseded runs, stop the duplicate push-plus-pull-request runs, path filters; (B) a surfacing step for a red `main`; (C) the merge-wait policy, which is the owner's call (below). The owner's 2026-11-24 lean (CI on a schedule or after merge) moves the center of the issue from options 1-2 to options 4-5 and widens option 4 from "low-risk changes" to "every change"; the issue text has not caught up.
+**Right repo?** Yes — `.github/workflows/validate.yml` and `.agent/scripts/merge_pr.sh` are workspace files.
+**Serves**: Light touch / Easy to use and "A safeguard has to earn its cost" (README goals) — `docs/design.md#rules` (the CI row of the enforcement table)
+**Design picture?** Changes `docs/design.md#rules` if the merge no longer waits on CI: rows that say a hook is backed by `CI` ("Hooks are not skipped", "Design anchors resolve", "`AGENTS.md` stays at most 200 lines", each "`make lint` and CI run it again") would then describe a check that runs after the merge, not before it. The `merge_pr.sh` CI-target paragraph (design, around "waits for CI on the reviewed head") changes too. Goal-level question, below.
+**Dependencies**: #428 (CI wait with no CI, same wait), #539 (adapter test case CI skips). Both touch what the jobs check; settle which lands first so the measurements are not redone.
+
+**Facts checked against the files as they are on 2026-11-30** (the issue's numbers are 10 days old):
+- `validate.yml` is unchanged in shape: no `concurrency` block, no `paths` filter, triggers are `push` on `main`, `feature/**`, `fix/**` **and** `pull_request` to `main`. A feature-branch push with an open pull request therefore starts two runs of the whole workflow. The issue does not mention this; it is a free win (drop `feature/**` and `fix/**` from `push`, or keep them and drop the pull-request trigger) that changes what is checked on no commit that has a pull request.
+- The `main` ruleset is still only `require_pr`; no required status check. So "merges stop waiting on CI" is a change to `merge_pr.sh` alone, not to branch protection.
+- Recent `main` push runs (2026-11-24) took 14 to 27 minutes, all green. The issue's "12-15 minutes" is, if anything, low.
+- The local full pre-commit pass per pull request now exists (owner rule 2026-11-13) and script suites run in parallel locally, so the Lint job duplicates the host's pass on the same commit; the cases CI still adds are the other-Python-version catch (the issue's `feature/issue-498` failure, Python 3.10) and a clean environment.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Ask about what matters, and show how much | Action needed | The wait policy is goal-level and the owner's: whether a merge ever waits on CI. His 2026-11-24 lean (CI on a schedule or after a merge) is not a decision. Ask it on its own, with what it changes (merge time, what a break on `main` costs) and how hard it is to undo (easy: one default in `merge_pr.sh`), and keep the mechanism choices out of that question. |
+| Name the rule before bending it | Action needed | Changing CI configuration is on the AGENTS.md Ask First list. The plan checkpoint asks for it by name; the owner's lean is not that approval. |
+| Know whether it works | Action needed | The issue's "Done when" asks for median wait before and after. Add the other half: the catch rate. Count real defects CI found that the local pass did not (so far one in 200 runs, the Python 3.10 failure), before and after, and look again after a few weeks. Without it a cheaper CI cannot be told from a blind one. |
+| A change includes its consequences | Action needed | If the merge stops waiting, the enforcement table rows that name `CI` as the backstop, and the `merge_pr.sh` header and `test_merge_pr*.sh`, need updating in the same change; so does anything telling an agent "CI green" before asking to merge (run-issue and triage-reviews read CI status). |
+| Enforce what matters, as simply as possible | Watch | A red-`main` signal (option 5) is the simplest check that makes "CI after merge" safe. A sit-rep Problems line reads `gh run list --branch main`; prefer that over a new notifier. Keep it a read, not a new gate. |
+| Test what breaks | Watch | A path filter that skips a job the change did affect is a silent failure. The filter for the adapter job must include everything `test_adapter.sh`, `test_project_registry.sh` and `test_ros2_colcon.sh` read, and each filter needs a test or a recorded argument for its list. |
+| Only what's needed | Watch | Option 3 (lint changed files only) saves little once the host runs the full pass locally and Lint is skipped or scheduled; decide it after options 1, 2 and the policy question, not before. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0004 / ADR-0005 (enforcement hierarchy, layers) | Yes | CI is the third layer; moving it after the merge changes what a layer guarantees. State it in the design row. |
+| ADR-0011 (adapter contract) | Watch | The adapter job is the contract's CI backstop; a path filter must keep it running when adapters or the scripts they call change. |
+| ADR-0017 (design is the current picture) | Yes | `docs/design.md` rows naming CI change in the same pull request. |
+| ADR-0013 | Yes | This entry; the work plan and later entries go on the same timeline. |
+| Others | No | |
+
+### Consequences
+
+- `docs/design.md#rules` rows that cite CI, and the `merge_pr.sh` section of the design (the CI target on the reviewed head).
+- `merge_pr.sh` header and `.agent/scripts/tests/test_merge_pr*.sh` for any default change; the AGENTS.md / run-issue text that says the merge waits on CI.
+- Sit-rep Problems line (`sitrep_checks.sh` and its test) if a red `main` is surfaced there.
+- Roadmap Path 3 line "A merge does not wait on CI that the change cannot affect (#550)" is narrower than the owner's lean; its wording and check should follow his decision.
+- Adding a scheduled trigger to `validate.yml` is a CI change (Ask First); also decide who sees a scheduled failure (GitHub emails the committer of the last change to the workflow, not the owner, by default).
+
+### Recommendations
+
+- Goal-level, the owner's, ask on its own: **G1** Does a merge ever wait on CI? Options: (a) never, CI runs after the merge and on a schedule, and a red `main` is made visible; (b) only when the change can affect what CI checks (the issue's options 2+4, and the roadmap line as written); (c) as today. The Python 3.10 catch is the case to weigh: under (a) it arrives after the merge.
+- Goal-level, the owner's, only if G1 is (a) or (b): **G2** How much risk on `main` he accepts between a merge and CI's report, and who is told when `main` is red (the sit-rep line only, or also a notification).
+- Mechanism, decided from the principles and listed for veto: add `concurrency` with cancel-in-progress (option 1); remove the duplicate push-plus-pull-request runs; add path filters with tested lists (option 2); add the red-`main` Problems line (option 5) whichever way G1 goes, since it is cheap and also covers today's `--no-wait` merges; add `--no-wait` default only after G1. Option 3 and option 6 wait for G1 and the measurements.
+- Split the work into two pull requests: workflow-only changes that do not alter what is checked (concurrency, duplicate trigger, path filters, the red-`main` line), then the merge-wait default change per G1, so the first can go in without waiting for the owner's policy answer. Note both need Ask First approval for the CI file.
+- Measure first, from `gh run list`: the median wait for a docs-only and a code pull request today (the host's local pass and parallel suites have changed it), and the number of defects CI caught that local did not over a longer window than 200 runs, to give G1 real numbers. Record them on the issue.
+- Add to the issue body's "Done when" the design and test updates listed under Consequences (the issue only lists the sit-rep surfacing).
+
+### Actions
+- [ ] The wait policy is goal-level and the owner's: whether a merge ever waits on CI. His 2026-11-24 lean (CI on a schedule or after a merge) is not a decision. Ask it on its own, with what it changes (merge time, what a break on `main` costs) and how hard it is to undo (easy: one default in `merge_pr.sh`), and keep the mechanism choices out of that question.
+- [ ] Changing CI configuration is on the AGENTS.md Ask First list. The plan checkpoint asks for it by name; the owner's lean is not that approval.
+- [ ] The issue's "Done when" asks for median wait before and after. Add the other half: the catch rate. Count real defects CI found that the local pass did not (so far one in 200 runs, the Python 3.10 failure), before and after, and look again after a few weeks. Without it a cheaper CI cannot be told from a blind one.
+- [ ] If the merge stops waiting, the enforcement table rows that name `CI` as the backstop, and the `merge_pr.sh` header and `test_merge_pr*.sh`, need updating in the same change; so does anything telling an agent "CI green" before asking to merge (run-issue and triage-reviews read CI status).
+- [ ] Goal-level, the owner's, ask on its own: **G1** Does a merge ever wait on CI? Options: (a) never, CI runs after the merge and on a schedule, and a red `main` is made visible; (b) only when the change can affect what CI checks (the issue's options 2+4, and the roadmap line as written); (c) as today. The Python 3.10 catch is the case to weigh: under (a) it arrives after the merge.
+- [ ] Goal-level, the owner's, only if G1 is (a) or (b): **G2** How much risk on `main` he accepts between a merge and CI's report, and who is told when `main` is red (the sit-rep line only, or also a notification).
+- [ ] Mechanism, decided from the principles and listed for veto: add `concurrency` with cancel-in-progress (option 1); remove the duplicate push-plus-pull-request runs; add path filters with tested lists (option 2); add the red-`main` Problems line (option 5) whichever way G1 goes, since it is cheap and also covers today's `--no-wait` merges; add `--no-wait` default only after G1. Option 3 and option 6 wait for G1 and the measurements.
+- [ ] Split the work into two pull requests: workflow-only changes that do not alter what is checked (concurrency, duplicate trigger, path filters, the red-`main` line), then the merge-wait default change per G1, so the first can go in without waiting for the owner's policy answer. Note both need Ask First approval for the CI file.
+- [ ] Measure first, from `gh run list`: the median wait for a docs-only and a code pull request today (the host's local pass and parallel suites have changed it), and the number of defects CI caught that local did not over a longer window than 200 runs, to give G1 real numbers. Record them on the issue.
+- [ ] Add to the issue body's "Done when" the design and test updates listed under Consequences (the issue only lists the sit-rep surfacing).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 10:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions change no scope: they go into the plan, and its goal-level question G1 goes to the owner on its own)
+**After**: issue-actions
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Issue Review entry at 798419cd. Its actions are carried as follows. The wait policy (G1: a merge never waits on CI, waits only when the change can affect what CI checks, or waits as today) and G2 are asked of the owner on their own; his 2026-11-24 lean is not a decision. The plan is written in two parts: part 1 the workflow-only changes and the red-main line, which hold whichever way G1 goes; part 2 the merge-wait default, left open until his answer and then revised. Ask-First approval for CI configuration is asked at the plan checkpoint. The catch-rate measurement and the consequence updates (design rows, merge_pr.sh header and tests, agent texts) go into the plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 11:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `81cf8db1`
+
+Written for the owner's 2026-11-30 decision ("Let's go with A."): a merge never waits on CI. Three pull requests in order: (1) a sit-rep line for a red main (new script, tests), (2) `merge_pr.sh` stops waiting on CI, the review check-run hold kept, `--no-wait` refuses, and the texts that state the rule reworded for his veto, (3) `validate.yml` triggers (Ask First: push to main, daily schedule, manual dispatch; pull-request and branch triggers removed; concurrency group added). Open: an ADR-0005/ADR-0004 amendment is his decision (Q-ADR); whether the nine failed runs in the last 100 were catches the local pass missed is read at implementation.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 11:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #550 — Revisit CI so it keeps catching defects without stalling merges
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `81cf8db1`
+**Branch**: `feature/issue-550`
+
+Reviewed against the owner's settled decision (2026-11-30, "Let's go with A.": a merge never waits on CI); the decision is not reopened here. Checked against `merge_pr.sh` (lines 1676-2206), `test_merge_pr_gate.sh`, `validate.yml`, `host_standing_rules.md`, `run-issue/SKILL.md`, `triage-reviews/SKILL.md`, `fetch_pr_reviews.sh`, `sitrep/SKILL.md` step 6, `docs/design.md`, and `gh` (issue 436 open, issue 428 closed, main's recent runs).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Three pull requests in a sound order: the red-main read (PR 1) before the wait goes (PR 2), the triggers (PR 3) only after nothing waits on a pull-request run. PR 2 is large but its texts must move with the code. One item left to implementation (finding 8). |
+| Issue alignment | Needs work | Delivers A, but the cost it states (the Python 3.10 kind only) is narrower than what A plus PR 3 actually lets through (finding 2). Done-when's split median not planned (finding 7). Serves line as written: "Light touch / Easy to use and \"A safeguard has to earn its cost\" (README goals); `docs/design.md#rules` and `docs/design.md#merge-gate`." Both anchors resolve; "Light touch" is the goal "Light touch on projects", which a workspace CI change does not serve; the safeguard bullet sits under "Quality of the work". |
+| File targeting | Needs work | Missing: `fetch_pr_reviews.sh` and the triage `**CI**` values (finding 4); standing-rules row "Manifest work only" (finding 2); `sitrep_checks.sh` if the new read is gated like the other Problems checks (finding 3). |
+| Consequences | Needs work | The review-hold proof does not hold as written (finding 1); the sit-rep line has silent-wrong cases (finding 3); project merges are changed without saying so (finding 5). |
+| Principle alignment | Needs work | "Test what breaks": the hold's existing tests assert CI text, so "unchanged expectations" cannot be the proof (finding 1). "Ask about what matters, and show how much": the cost shown to the owner is incomplete (finding 2). "Keep one current design": section and changelog named; PR 2 would state a schedule that only PR 3 creates (finding 6). Prior art stated. |
+| ADR compliance | Good | ADR-0004/0005 conflict named and put to the owner (Q-ADR). Note for Q-ADR: under option (c) the design's ADR index row for 0005 ("CI is the enforcement layer ... new rules go CI-first", `in force`, `docs/design.md` line 1073) also goes false. ADR-0011: no path filter, adapter job still runs in full. ADR-0017: design edits in the same pull requests. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences] must-fix** — The review-check-run hold is not shown to survive. The plan's proof is that the hold cases in `test_merge_pr_gate.sh` "keep passing without edits to their expectations", but they assert CI text or rest on code PR 2 deletes: ci-24 and ci-26 require "CI checks passed", ci-37 requires "CI target: reviewed head", ci-33 and ci-34 are built on the bookkeeping walk-back (ci-34 pins the #300 round-5 carry-over bug), ci-41/42 rely on a green CI target. The plan also does not say (a) what the review SHA falls back to when there is no local worktree (package PRs) or `HEAD_NOW` cannot be read — today it is `CI_TARGET_SHA`, which PR 2 removes; (b) that the `HEAD_NOW` fetch inside the Step 2 CI-target block stays, since the hold's walk starts from it; (c) which limits bound the hold (today `MERGE_PR_CI_TIMEOUT_SECONDS` 1800 s for a running review, `MERGE_PR_CI_GRACE_SECONDS` 120 s for unreadable, the latter also used by the mergeability settle) and whether those env names stay. Resolution: list each hold case with the assertion that is hold behaviour (kept verbatim) and the CI text that is dropped; port or retire ci-33/34 with a reason; state the fallback SHA, the kept fetch, and the limits.
+2. **[Issue alignment] must-fix** — The cost the owner accepted was stated as "a defect only CI can see (the Python 3.10 kind) lands on main first". With pull-request CI gone, three more kinds reach main unchecked, and the plan does not say so: (a) fix commits pushed after publish — `host_standing_rules.md` row "Dispatched implement and fix passes ..." says "After publish, CI on each push is the check"; fix passes run only touched suites and the host runs no second full pass, so a fix that breaks an untouched suite is caught by nothing before the merge, on any Python; (b) the branch combined with a main that moved after the local pass — `run-issue/SKILL.md` near line 792 says this is "left to CI's run on the branch combined with main" (the pull-request run tests the merge ref); (c) the row "Manifest work only, from 2026-11-24 ..." (live: issue 436 is open) relies on "CI read the fix" for the one must-fix fix pass that gets no second review round, and manifest work (`tools/repos-manifest`) is where the Python 3.10 failure was. The plan edits (a)'s sentence and lists line 792 for re-reading, but not row (c), and states none of the three as cost. Resolution: name all three at the plan checkpoint and add row (c) to the standing-rules edits; whether to accept them or add a local check that does not wait on CI is the owner's (below).
+3. **[Consequences] should-fix** — The red-main line can be silently wrong as specified: (a) it takes the newest run across all workflows, so a newer green run of another workflow (a project's Pages build, an `event: dynamic` run, a second workflow file) hides a red validation run — the verdict should be per workflow, red if any workflow's latest completed run is red, `dynamic` runs left out; (b) `running` prints nothing even when the latest completed run is red — a docs merge onto a red main would hide the red for the length of a run; (c) conclusions other than success, failure, cancelled and skipped (`timed_out`, `startup_failure`, `action_required`, `neutral`, `stale`) are not mapped; (d) `none` covers both "no workflow or no runs" and "20 runs, all cancelled or skipped", which should be `unknown`; (e) a root with no GitHub repository (`issue_repo.sh` exit 4, an ordinary case since hosting is optional) should be skipped quietly, in the sit-rep's `skipped (...)` vocabulary, not print an `unknown` line every sit-rep; exit 5 or `gh` failing stays `unknown`. Resolution: specify these and add stubbed cases for each; consider gating it as a `check_*` in `sitrep_checks.sh` like the other Problems checks.
+4. **[File targeting] should-fix** — After PR 3, `fetch_pr_reviews.sh` returns `ci_checks: []` for every workspace pull request, and the triage `**CI**` field's values (`all-pass | failures-noted | pending`) have none for "no checks ran", so a triage will record `all-pass` with nothing behind it, or `pending` that nothing clears. The plan keeps the values. Resolution: add a value such as `none` (or say the field is omitted when no checks exist), update `triage-reviews/SKILL.md`, `fetch_pr_reviews.sh`'s description, `run-issue` lines 1035-1038 and `test_triage_reviews_integration.sh`; put it in the pull request that removes the trigger (PR 3) or in PR 2 if worded for both states.
+5. **[Scope] should-fix** — `merge_pr.sh` merges project and package pull requests too. PR 2 removes the CI wait for all of them, while PR 3 changes only the workspace's workflow: projects keep pull-request CI that nothing waits on any more, and a project whose branch protection requires a status check now gets a raw `gh pr merge` refusal instead of a wait. The plan does not mention projects. Resolution: state the scope; if projects are included, handle a required check with a clear refusal and a test. Whether the decision covers project merges is the owner's (below).
+6. **[Principle alignment] suggestion** — PR 2's Rules-row text "CI runs after a merge, on a schedule" is false until PR 3 lands, and stays false if the owner declines the schedule in Q-WORKFLOW. Put the when-it-runs sentence in PR 3 only; PR 2 says only that the merge does not wait. Also: on a second machine the user tier runs `merge_pr.sh` from that machine's main checkout, which keeps the waiting script until pulled; after PR 3 it refuses with "no checks registered" and a `--no-wait` hint. That is loud, not silent, but PR 3's hand-off should say to pull main on every machine first.
+7. **[Issue alignment] suggestion** — The issue's Done-when asks the median wait for a docs-only and for a code pull request, before and after; the plan gives one median of run durations. The issue review's action to add the design and test updates to the issue body's Done-when is not carried. Issue 428 is already closed, so the Consequences row "Note on the issue at PR 2" is stale. Serves names "Light touch" (the goal is "Light touch on projects", not served here); "Quality of the work" holds the safeguard bullet.
+8. **[Scope] suggestion** — PR 2 item 4 (an informational line in `merge_pr.sh` when main is red) is left to implementation. Decide it now as a mechanism choice for veto: it adds a `gh` call to every merge and makes `merge_pr.sh` depend on a sit-rep script; if kept, it needs its own test case.
+
+### Summary
+
+The plan delivers A in a safe order and covers most of the texts that state the CI wait, but its proof that the review hold is unchanged rests on tests that assert the CI wait being removed, and the cost it puts to the owner leaves out three kinds of defect that pull-request CI catches today (fix pushes after publish, main moving after the local pass, and the manifest-work rule's "CI read the fix"). Fix findings 1 and 2 in the plan, and specify the sit-rep line's edge cases, before implementation.
+
+### Recommended Actions
+
+- [ ] Map each review-hold test case to the assertion kept and the CI text dropped; state the review SHA's fallback, the kept `HEAD_NOW` fetch, and the hold's time limits (finding 1).
+- [ ] State at the checkpoint the three added kinds of unchecked defect and add the "Manifest work only" row to the standing-rules edits (finding 2).
+- [ ] Specify the red-main line's per-workflow verdict, running-over-red, conclusion mapping, all-filtered and no-hosting cases, with a test for each (finding 3).
+- [ ] Give the triage `**CI**` field a value for "no checks ran" and list `fetch_pr_reviews.sh` and its consumers (finding 4).
+- [ ] State whether the change covers project and package merges, and how a required status check is handled (finding 5).
+- [ ] Move the when-CI-runs sentence to PR 3; note "pull main on every machine" in PR 3's hand-off (finding 6).
+- [ ] Split the before/after median by docs-only and code pull requests; drop the stale issue 428 row; correct the Serves goal names (finding 7).
+- [ ] Decide PR 2 item 4 now (finding 8).
+
+For the owner (goal-level, not decided here): whether the three added kinds of unchecked defect in finding 2 are accepted as part of A, or a local check that does not wait on CI covers them (for example the host's full pass run again when code changed after publish, or a local Python 3.10 run for manifest work); and whether "a merge never waits on CI" covers project merges (finding 5). Unchanged and still his: Q-WORKFLOW (Ask First) and Q-ADR.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:12 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is needs-work with two must-fix findings; the owner's answers below go into the one revision)
+**After**: plan
+**Decision**: revise
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review entry at 3ca37759 (F1 to F8, O1, O2).
+
+The owner's answers, 2026-11-30. Asked five questions with recommendations, he answered "yes"; asked what the yes covered, he chose "All five as recommended":
+
+- O1, the wider cost of no pull-request CI (fix commits after publish, main moving after the local pass, the manifest work's lighter level relying on CI): the option "Add one local check (recommended): the host re-runs the full local pass before the merge question whenever code changed, or main was merged in, since the last pass. About 4 minutes, on this machine, no GitHub wait. It covers the first two kinds and most of the third. Cross-Python-version failures still land on main first."
+- O2, project merges: "Recommended: no, workspace only. A project keeps its own CI and may require a check before merging; the workspace should not decide that for it."
+- O3, the CI workflow change (Ask First), yes to exactly: "CI runs on a push to main, daily on a schedule, and when started by hand. The pull-request trigger and the feature-branch and fix-branch push triggers are removed. A newer run on the same branch cancels the older one. Python 3.10 and 3.14 both stay. No path filters."
+- O4, ADR-0005 and the row of ADR-0004's table: "Recommended: amend both in Part 2, with a dated note of your decision."
+- Q2, asked beside them: "Drop the one Copilot review request the loop makes before each merge, going straight to the cross-model read." Yes. Behind it, his words the same day: "can you make sure the part about not waiting for copilot gets done? I thought it had a while ago, but it keeps on being reported as not done."
+
+Host decisions, listed to him for veto: the removed --no-wait flag refuses with a message; no "main is red" line inside merge_pr.sh; a merge onto a red main is not held; the wait is measured separately for docs-only and code pull requests; Q2's change to run-issue step 9a is folded into this issue's part 2, which rewrites steps 9 to 11 anyway, with no separate issue.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 12:19 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `4f0dd8de`
+
+Revision after the plan review (F1 to F8) and the owner's 2026-11-30 answers (O1 to O4, Q2). Three pull requests kept. Part 1: sit-rep red-main line (per-workflow verdict, running-over-red, conclusion mapping, all-cancelled and no-hosting cases). Part 2: `merge_pr.sh` drops the CI verdict for workspace pull requests only (project and package keep the wait and `--no-wait`; `--no-wait` refuses on workspace), the review check-run hold is kept and proved by workspace twins of the hold cases with the CI text dropped, the host re-runs the full pass before the merge question when `_bookkeeping.sh --review` says more than records changed since the recorded pass, the loop's Copilot request and its waits are removed from run-issue 9/9a/11, triage-reviews gains `**CI**: none`, standing rules and design reworded, ADR-0005 and ADR-0004 amended with dated notes. Part 3: the workflow triggers exactly as approved, plus the text true only after it, with "pull main on every machine first". The plan states what still reaches main (cross-Python-version, main moved but not merged in, indirectly reached suites) and that no local hook runs the repos-manifest pytest. Open: whether that pytest can run locally (colcon) and its time; the manifest-rule no-code cold-read clause and the other mechanism choices are listed for his veto.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 12:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #550 — Revisit CI so it keeps catching defects without stalling merges
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `4f0dd8de`
+**Branch**: `feature/issue-550`
+
+Second review, of the revision after the checkpoint at 2c606685. The owner's decisions there (A, O1 to O4, Q2) are taken as settled. Verdict scope: **ready for Part 1** (nothing below blocks it). Part 2 is not ready: findings 1 and 2 must be fixed in the plan, and finding 3 answered by the owner, before Part 2's implementation starts. Checked against `merge_pr.sh` (lines 451-549, 1676-2206), `test_merge_pr_gate.sh` (helpers, case list, project sandbox), `run-issue/SKILL.md` steps 7-9, `host_standing_rules.md` (Manifest work row and section), the Makefile's resolver install, the main checkout's `.venv`, `validate.yml`, the jobs of a green main run (2026-11-24), and issue 436 (open). One local measurement was run (finding 2).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Three parts in a safe order. Part 2 has grown (Q2, O1, ADRs, ~45 test cases moved); its split fallback runs in the unsafe order (finding 4). |
+| Issue alignment | Good | First review's findings resolved: F1 (hold twins, fallback SHA, kept `HEAD_NOW` fetch and limits all match the code), F2 (cost table, manifest row edited), F3 (all five edge cases specified, each with a test), F4 (`**CI**: none`), F5 (O2, workspace only, project and package untouched), F6 (when-CI-runs text moved to Part 3), F7 (split median; issue 428 row; Serves fixed), F8 (decided). Serves as checked: README goal "Quality of the work" ("A safeguard has to earn its cost", README line 37), roadmap Path 3, `docs/design.md#rules` and `docs/design.md#merge-gate`; both anchors resolve. |
+| File targeting | Good | Complete for the three parts. Test-case classification has gaps, a direction (finding 5). |
+| Consequences | Needs work | Part 2: the O1 coverage told to the owner is wider than the plan delivers (finding 1); the manifest `pytest` line would test the main checkout's code (finding 2). |
+| Principle alignment | Needs work | "Ask about what matters, and show how much": O1 was accepted at "about 4 minutes" and "covers the first two kinds"; neither holds as planned for every pull request (findings 1, 2). "Name the rule before bending it": the manifest rule's no-code clause is dropped without his question (finding 3). "Verify before claiming": the reason given against a trial merge is the reverse of the code (finding 1). |
+| ADR compliance | Good | ADR-0005/0004 amended in place on his O4, the ADR-0008/0013 override named in the note; ADR-0011 unchanged (no path filter); ADR-0017 design edits in Parts 2 and 3. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences] must-fix, Part 2 (plan text, then the owner)** — O1 was put to the owner as covering "the first two kinds", the second being "main moving after the local pass". The plan covers it only when main was merged into the branch; the cost table's row "main moved on after the last pass and was not merged in" is left uncovered, which is the ordinary case (step 8 merges the base only before the pre-push review, and merging it later makes the review stale, run-issue line 915). The plan's reason for not planning a trial merge, "it changes what is tested without being what merges", is the reverse of the code: `merge_pr.sh` line 2253 merges with `gh pr merge --merge`, so the tree that lands on main is the branch merged with main, which a trial merge (not pushed, head unchanged, review not stale) reproduces and the branch head alone does not. Resolution: correct the reason in Open Questions, and put to the owner at the next checkpoint, as its own yes/no, that O1 as planned does not cover the second kind unless main is merged in, with the option of a trial merge of the head with current `origin/main` before the pre-merge pass when main has moved (cost: the same pass, run whenever main moved since the last one). A race between the pass and the merge remains either way and should be stated.
+2. **[Consequences] must-fix, Part 2 (2.5)** — The manifest `pytest` line as written would not test the branch. The resolver is installed editable from the main checkout (`Makefile` line 207, `-e $(WS_ROOT)/tools/repos-manifest`), so `<main checkout>/.venv/bin/pytest tools/repos-manifest/tests` run in a worktree imports the main checkout's `repos_manifest` (tests import it, `helpers.py` line 16): a silent pass on main's code. On this machine today the venv cannot import `repos_manifest` at all (only a stale `ros_manifest` `.pth`) and has no `vcs2l` (the `vcs` fixture fails, not skips, without a `vcs`; this machine has `/usr/bin/vcs` and `colcon`; tests marked `colcon` skip where colcon is missing). Measured here with `PYTHONPATH=<worktree>/tools/repos-manifest/src`: the suite did not finish in 580 s (cut off); CI's job takes about 12-13 minutes including setup. So a manifest pull request's pre-merge pass is not "about 4 minutes" but 15 or more, past the Bash tool's 600000 ms limit unless run in the background. Resolution: put the worktree's source first on the import path (or say how else the branch's code is imported), state the tool requirements (`vcs`, colcon) and that skips are reported as skipped, run it in the background, and put the measured cost to the owner (finding below, "for the owner").
+3. **[Principle alignment] should-fix, Part 2 (owner's answer needed)** — The planner drops the manifest rule's clause "That day, a pull request that changes no code gets no cold read". Its condition was a day Copilot was skipped; once the loop never requests Copilot, that condition is true every day, so the reading closer to his own example ("one Codex cold read on pull requests that change code") is that the no-code exemption now applies every day, the opposite of the plan's. The row is his and Q2 asked only about the Copilot request. Resolution: keep the clause, with "That day" and the Copilot condition cut as the smallest edit, unless he says otherwise; ask it as its own one-line yes/no at the next checkpoint.
+4. **[Scope] suggestion, Part 2** — If Part 2 is split, the plan's fallback order (script first, sentences the same day) is the unsafe one: the script alone leaves workspace merges with neither the CI wait nor the O1 re-run. The safe order is the loop text first (O1 re-run in step 9, Q2's removal of the Copilot request, triage `none`, standing rules, which are all true while CI still waits), then `merge_pr.sh` and its tests. That order also lands Q2, which he asked to see done, sooner.
+5. **[File targeting] direction for the implementer, Part 2 (2.2)** — The case lists leave out ci-2b, ci-7, ci-8, ci-9, ci-13 and nw-1. ci-7, ci-8, ci-13 are mergeability-settle cases (a third class: they stay on workspace, the settle is unchanged); ci-9 (zero workflows) is a verdict case; nw-1 asserts "CI wait skipped (--no-wait)" on a workspace pull request and moves to project kind. Moving about 35 verdict cases to a project pull request means parametrising `ci_wt` (the workspace worktree) and `checkruns_path` (built for an empty slug; the project sandbox's origin under `fake_remotes/github.com/owner/proj.git` may resolve to a real one); check this before trusting the "about 150 test lines" estimate.
+6. **[Consequences] direction for the implementer, Part 2 (2.1, 2.3)** — When the walk back from `HEAD_NOW` fails part way (a parent that cannot be read), today the review SHA stays the CI target, which can be `HEAD_REVIEWED`; the plan's fallback `HEAD_NOW` can then be this run's own record commit. Prefer `HEAD_REVIEWED` there. And say explicitly that the pre-merge re-run's passing head is written into the `merge` or `findings` checkpoint body ("Full pass: passed on `<sha>`"), so a resumed loop does not re-run it.
+7. **[Consequences] direction for the implementer, Part 1** — "CI on main is red since <date>" gives the latest red run's date, not when the red began: word it as that run's date, or find the streak's first red run. A workflow deleted or disabled after a red run stays red until it ages out of the 50 runs; leave out workflows that are no longer active or say so in the bullet. Every `gh` call names `-R github.com/<slug>`.
+
+### Summary
+
+The revision resolves all eight first-review findings and carries the owner's decisions faithfully; Part 1 is ready to implement as planned. Part 2 is not: the local check sold to the owner as O1 covers less (main moving without a merge) and costs more for manifest work (15+ minutes, and as written it would test the main checkout's code) than he was told. Those two go back into the plan and to him before Part 2 starts, with the manifest no-code clause as a third yes/no.
+
+### Recommended Actions
+
+- [ ] Part 1: implement as planned, with finding 7's directions.
+- [ ] Before Part 2: correct the trial-merge reason and put the uncovered "main moved, not merged in" case to the owner as its own yes/no (finding 1).
+- [ ] Before Part 2: fix 2.5 so the worktree's code is tested, state tool needs and skips, and put the measured cost to the owner (finding 2).
+- [ ] Before Part 2: ask the owner whether the manifest no-code clause stays (finding 3); keep it until he answers.
+- [ ] Part 2: if split, loop text first, script second (finding 4); test classification and fallback directions (findings 5, 6).
+
+For the owner (goal-level, not decided here): **(a)** O1 does not cover main moving without being merged in; accept that, or add a trial merge before the pre-merge pass? **(b)** The manifest `pytest` adds 10+ minutes to a manifest pull request's pre-merge pass; run it locally, or leave it to CI after the merge (Python 3.10 already is)? **(c)** Does the manifest rule's "no cold read for a pull request that changes no code" now hold every day (recommended), or go?
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review's verdict is ready for Part 1, with no finding against Part 1; its Part 2 findings wait for the plan checkpoint raised after Part 1 merges)
+**After**: plan
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review entry at 4e86d057, reviewing the plan at 4f0dd8de.
+
+Scope of this proceed: Part 1 only (a red main shows in the sit-rep). Its direction from the review, finding 7, goes into the implement handoff: "red since" must not claim when the red began; a workflow deleted or disabled after a red run; every gh call names -R.
+
+Part 2 is not implemented on this answer. Before it: findings 1 and 2 (must-fix) are fixed in the plan, finding 3 and the review's owner questions (a) a trial merge before the pre-merge pass, (b) the manifest pytest in the local pass or left to CI after the merge, (c) keeping "no cold read for a pull request that changes no code", are put to the owner, and findings 4 to 6 go in as directions. The plan checkpoint raised after Part 1's merge is answered revise for that.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 12:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-550 at `0b274bd4`
+
+Part 1 only (a red main shows in the sit-rep), as the checkpoint at 25f97f4d scoped it. Parts 2 and 3 untouched: no change to `merge_pr.sh`, run-issue, triage-reviews, the standing rules, the ADRs, the roadmap or `.github/workflows`. The pull request says `Part of #550`.
+
+- New code: `.agent/scripts/sitrep_ci_main.sh`, read-only. `--repo <owner/repo|none>` (the sit-rep passes `pr_source`) or `[--dir <d>]` (a github.com origin of a root that is its own repository, through `extract_gh_slug`). Prints `ci_main=green|red|running|none|unknown|skipped (<detail>)`, then one `ci_main_red=` line per failing workflow and one `ci_main_unknown=` line per unmapped one beside red. Verdict per workflow, conclusion mapping, running-over-red note, "no runs" versus "all cancelled or skipped", skipped for no GitHub repository, unknown for gh missing or failing (gh's first error line kept) and for an answer that does not parse, all as the plan's 1.
+- Review finding 7: "failing since <date>" walks the workflow's finished runs back to the first failed run after the last passing one; with no passing run in the 50 read it says "failing in every finished run read, back to <date>", and a streak stopped by an unmapped result says "failing since at least <date>". Workflows not `active` in `gh workflow list --all` (disabled, or deleted and gone from the list) are left out, so they cannot stay red until they age out; a `none` line counts what was left out. `gh workflow list` and `gh run list` take `-R <repo>`; `gh repo view <repo>` and `gh api repos/<repo>/commits/<branch>` have no `-R` and name the repository as their argument; the test asserts every call names it and is a read.
+- Beyond the plan, for the planner's veto: `pull_request` and `pull_request_target` runs are left out too (a pull request whose head branch is named like the default branch, e.g. from a fork, would otherwise count as main's verdict); the branch is the default branch GitHub names (`gh repo view`), not the local one; the head is looked up (one `gh api` GET) only for a red verdict; each gh call is bounded at 30 seconds by `timeout`.
+- `.claude/skills/sitrep/SKILL.md`: step 6 calls the script and gains a "Main's CI" rule bullet (the Problems line's words; green, running, none and skipped print nothing; the skipped difference stated; no gate, no notice); step 8's Problems template gets the two lines' format and the "Problems in words" rule points at step 6. The skill's structure and the plan agree on where the line goes; the plan's sample wording "CI on main is red since <date>" was replaced by "CI on <branch>: <workflow> failing since <date>, the first failed run after the last passing one" per finding 7. The description and "What it is" source list name the CI fact (a consequence of the new source).
+- Tests: `.agent/scripts/tests/test_sitrep_ci_main.sh` (new, stubbed gh, 50 checks: every state the plan lists plus the review's past-workflow, branch-head, pull-request-run and every-call-names-the-repository cases); `test_skill_paths.sh` gains three `has` pins for steps 6 and 8.
+- Design picture: `docs/design.md` Direction row names the CI fact and a change-log row is added; `.agent/knowledge/script_reference.md` gains the script's row.
+
+Suites run, each on its own: `bash .agent/scripts/tests/test_sitrep_ci_main.sh` → "Results: 50 passed, 0 failed"; `bash .agent/scripts/tests/test_skill_paths.sh` → "test_skill_paths: 264 passed, 0 failed". No other suite names `sitrep_ci_main.sh` (grep). Commit hooks other than `validate-script-tests` ran and passed (shellcheck after one fix). The full pre-commit pass and every suite are left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 12:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `aa014c7b`
+**Base**: origin/main
+**Depth**: Deep (reason: 200+ changed lines of code and tests, plus sit-rep skill text); scope Part 1 only per the newest checkpoint
+**Must-fix**: 4 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Reviewers: Claude adversarial ran (6 findings, 1 kept as must-fix, 2 merged into suggestions, 1 downgraded); Gemini (agy) ran, EXIT=0, 10 findings, 2 merged into must-fix, 4 into suggestions, 4 dropped (cannot occur with gh's output: null conclusion, naive timestamps, empty headSha; --dir edge cases the sit-rep does not use); Codex ran, EXIT=0, 2 findings, both kept as must-fix (reproduced on the verdict logic). Static: pre-commit on the changed files, every hook but validate-script-tests clean; that hook failed on test_sitrep_checks.sh (finding 3 and 4).
+
+### Findings
+- [x] (must-fix) A re-run of the failed run hides the red: while the re-run is queued or in progress the run has status != completed and conclusion "", so line 246 skips it and an older green run becomes the verdict (green, printed as nothing) until the re-run ends; the first reaction to a red main is often "Re-run failed jobs". `gh run list` offers `attempt`; a run with attempt > 1 not yet completed had an earlier finished attempt. Needs a test case (Codex) — `.agent/scripts/sitrep_ci_main.sh:246`
+- [x] (must-fix) No check that every active workflow was read: an active workflow with no run among the last 50 on the branch (a weekly scheduled one behind a busy push one), one past the `--all --limit 200` workflow cap (treated as no longer active at line 207), or a window filled entirely by left-out runs (prints `none`, which the sit-rep drops) leaves a red workflow silently absent while the line says green or nothing (Codex, Gemini, Claude) — `.agent/scripts/sitrep_ci_main.sh:153,157,207-221`
+- [x] (must-fix) test_sitrep_checks.sh fails "(skill 8) no list item joins items with '; '": the new step 8 template line `commits>[; a newer run has not finished yet]` breaks the report-layout rule the suite pins — `.claude/skills/sitrep/SKILL.md:1188`
+- [x] (must-fix) test_sitrep_checks.sh fails "(skill 6) audit" and "(project 6)" with rc=127: the step 6 block now calls `sitrep_ci_main.sh`, which the sandbox workspaces (ws, ws6) do not have; the fixtures need it (with a `--repo none` or stubbed gh path, never the network) and the cases need to see its line. The implementation entry's "no other suite names sitrep_ci_main.sh" missed a suite that runs the skill's blocks — `.agent/scripts/tests/test_sitrep_checks.sh:793-795,1564-1572`
+- [x] (suggestion) The output never names the branch it read, yet the skill's lines say "CI on <branch>" (the host must supply one; the local default branch can differ from GitHub's); `unknown` lines before the branch is read have none, and a sole `unknown` drops the run URL that `ci_main_unknown=` carries — `.agent/scripts/sitrep_ci_main.sh:309`, `.claude/skills/sitrep/SKILL.md:1046,1184,1190`
+- [x] (suggestion) Step 8's CI template has no wording for the script's third head phrase "cannot tell whether <branch> has newer commits", nor the event, which the plan names — `.claude/skills/sitrep/SKILL.md:1184-1189`
+- [x] (suggestion) An empty `--repo` is "skipped" (silent in the sit-rep). Not reachable from the sit-rep today (sitrep_root.sh defaults pr_source to none, and step 6 exits when it fails), but empty should be refused or unknown, not the silent state — `.agent/scripts/sitrep_ci_main.sh:102`
+- [x] (suggestion) run_gh: with `timeout -k 5 30`, a gh that needs the kill exits 137 and is reported as "exit 137", not as the timeout; a gh stderr notice written mid-JSON gives "did not parse" (loud, so not must-fix) — `.agent/scripts/sitrep_ci_main.sh:130-140`
+- [x] (suggestion) Naming in gh calls: the branch goes raw into `gh api repos/$REPO/commits/$BRANCH` (a `#`, `%` or `?` in a branch name reads another ref), SLUG_RE accepts `owner/..`, and the plan review's direction 7 asked `-R github.com/<slug>`, while `-R owner/repo` follows gh's default host — `.agent/scripts/sitrep_ci_main.sh:100,331`
+- [x] (suggestion) Tests: `go()`/`go_dir()` merge stderr into stdout and drop the exit status, so a run that exits non-zero or prints a stray traceback after line 1 still passes; no `--repo ""` case — `.agent/scripts/tests/test_sitrep_ci_main.sh:87,323`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `6d06ad6c`
+**Addressed**: Local Review (Pre-Push) at `aa014c7b` (2026-11-30 12:56 -05:00)
+**Commits**: f4fb06e4, b3cc1248, 6d06ad6c
+
+Fix pass after the first pre-push review, Part 1 scope only (no change to merge_pr.sh, run-issue, triage-reviews, the standing rules, the ADRs, the roadmap or .github/workflows). New code in `sitrep_ci_main.sh`: the verdict and the gh calls moved into its Python part (subprocess, own timeout, stderr apart); the bash part still decides the repository. Each new must-fix case was run against the pre-fix script and fails there (the re-run and the quiet workflow read green, the full window of pull-request runs read none, the 500-workflow list and an unlistable workflow read green).
+
+### Actions
+- [x] M1, a re-run hides the red: a run with no result of its own (queued, running, or cancelled) whose attempt is above 1 takes its earlier attempt's result from `gh api --hostname github.com repos/<repo>/actions/runs/<id>/attempts/<n>` (down to attempt 1, at most 5 lookups); the red line says "it is being re-run"; an earlier result that cannot be read makes the workflow not told, never the older green. Tests: re-run of a failed run, third attempt after a cancelled second, cancelled re-run, re-run of a green run, unreadable earlier attempt, a streak reaching an unreadable re-run ("at least") — `.agent/scripts/sitrep_ci_main.sh` (Workflow.result), `.agent/scripts/tests/test_sitrep_ci_main.sh`
+- [x] M2, an active workflow not read: each active workflow (the hosting service's own `dynamic/` ones left out) is read through its own `gh run list --workflow <id> --branch <b> --limit 50`; green, running and none are answered only when every active workflow was read; one whose 50 runs hold no result, whose run list fails or does not parse, or whose runs were all cancelled or skipped gets a `ci_main_unknown=<workflow>: <why>[; <url>]` line, beside red or under `ci_main=unknown (could not tell the result of k of n active workflows)`; a workflow list as long as its limit (500) is unknown. A workflow never run on the branch (no run at all, fewer than 50 read) is named in the green detail. Tests: a quiet workflow's red behind 60 busy runs, 50 pull-request runs, 50 cancelled runs, 500 workflows, one workflow's list failing (alone and beside red) — same files
+- [x] M3, step 8 joined items with "; ": the CI template's notes are separate sentences, one item per line; the suite's layout rule untouched — `.claude/skills/sitrep/SKILL.md` step 8
+- [x] M4, the step 6 sandboxes lacked the script (exit 127): `sitrep_ci_main.sh` joins the root helpers every sandbox workspace gets; gh stays stubbed; the workspace case asserts `skipped` with no gh call, the project case swaps in a stub answering the reader's calls and asserts the red line read from github.com/acme/proj — `.agent/scripts/tests/test_sitrep_checks.sh`
+- [x] S1, the branch read and the run link: `ci_main_branch=<branch>` follows the first line once the branch is read; every `ci_main_unknown=` line keeps its run's link, also when unknown stands alone; step 6 says <branch> is that name, else "the default branch" — script, `.claude/skills/sitrep/SKILL.md` step 6
+- [x] S2, the third head phrase and the event: step 8's template has "Cannot tell whether <branch> has newer commits." and "from <a push | a scheduled run | a manual run | ...>"; step 6's rule says the same — `.claude/skills/sitrep/SKILL.md`
+- [x] S3, empty --repo: `ci_main=unknown (no repository was named)`, no gh call; tested — script, test
+- [x] S4, timeout and stderr: gh runs under `subprocess.run(timeout=30)` with stderr captured apart, so a timeout reads "timed out after <n> seconds" and a stderr notice cannot corrupt the JSON; `SITREP_CI_GH_TIMEOUT` overrides the 30 seconds (used by the timeout test) — script, test
+- [x] S5, naming in gh calls: the branch is percent-encoded in the API path (`urllib.parse.quote(branch, safe="/")`) and passed as is to `gh run list --branch`; `owner/.` and `owner/..` are usage errors; every call names github.com (`-R github.com/<repo>`, `gh repo view github.com/<repo>`, `gh api --hostname github.com`); tested — script, test
+- [x] S6, the test helpers: `go` keeps stdout, stderr and the exit status apart, and every check fails on a non-zero exit or any stderr; `--repo ""` case added — `.agent/scripts/tests/test_sitrep_ci_main.sh`
+
+Also from the outside reviewers' raw findings, small and in the same code: a run time with no zone and a null conclusion parse as unknown and as no result, not a traceback; an empty head commit reads "cannot tell". Consequences updated: `.agent/knowledge/script_reference.md` row and the `docs/design.md` Direction row (a workflow not read is a line too); `test_skill_paths.sh` pins follow the new step 6 and 8 wording.
+
+Suites run, each on its own from the worktree: `bash .agent/scripts/tests/test_sitrep_ci_main.sh` → "Results: 88 passed, 0 failed"; `bash .agent/scripts/tests/test_skill_paths.sh` → "test_skill_paths: 264 passed, 0 failed"; `bash .agent/scripts/tests/test_sitrep_checks.sh` → "test_sitrep_checks: 303 passed, 0 failed" (the only other suite that runs the sit-rep skill's blocks; `grep -lwF sitrep_ci_main.sh` lists these three). Commit hooks other than `validate-script-tests` ran and passed, shellcheck included. The full pre-commit pass and every suite are left to the host. Not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 13:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `acbd81a9`
+**Base**: origin/main
+**Depth**: Deep (reason: 2152 changed lines, new script with its embedded Python, sit-rep skill text); scope Part 1 only per the newest checkpoint
+**Must-fix**: 1 | **Suggestions**: 9
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+Round 1's fixes hold: M1 (a queued, running or cancelled re-run takes its earlier attempt's result; an unreadable earlier attempt is not told, never the older green), M2 (each active workflow read through its own run list; green, running and none only when all were read; the rest named; one gap in S1), M3 and M4 (test_sitrep_checks.sh 303 passed, layout rule unchanged, fixtures only; no suite touches the network). No state was found where a red default branch reads green, none, running or prints nothing from the script itself. Reviewers: Claude adversarial ran (7 points, 2 kept as suggestions S3 and S4, 1 merged into the must-fix, 1 into S2, the disabled/deleted-workflow point dropped as the plan review's own direction); Gemini (agy) ran, EXIT=0, 8 findings: 2 marked must-fix downgraded (wording in an unknown line; a test-only env var that fails safe to unknown), 1 merged into the must-fix, the rest suggestions; Codex ran, EXIT=0, 2 findings, the must-fix kept, 1 suggestion. Static: pre-commit on the changed files clean (validate-script-tests skipped by the one-full-run rule); flake8 on the embedded Python: style only. Suites: test_sitrep_ci_main.sh 88 passed, test_sitrep_checks.sh 303 passed, test_skill_paths.sh 266 passed. Live read-only smoke on the workspace repository: green, 3 s.
+
+### Findings
+- [x] (must-fix) Workflow names (and run fields) are printed raw into the line-based output: a newline in a name (a folded YAML `name: >` ends in one) splits a `ci_main_red=`/`ci_main_unknown=` line, and a crafted name can add a `ci_main=green` record after the red header (Codex reproduced it); replace newlines and control characters before printing, as the branch already is — `.agent/scripts/sitrep_ci_main.sh:381,394,415`
+- [x] (suggestion) `gh workflow list` without `--all` fetches 500 and then hides disabled ones, so the 500-cap check undercounts when non-active workflows exist; pass `--all` (the state filter is already in the code) and let the stub mirror gh — `.agent/scripts/sitrep_ci_main.sh:364,378`
+- [x] (suggestion) No overall deadline: each call is bounded at 30 s but calls are serial per workflow (run list, up to 5 attempt lookups, the since walk) and batched 4 at a time, plus the head lookup; a degraded GitHub can push step 6 past the host's 2-minute Bash timeout and lose all of step 6's facts; a deadline after which unread workflows are named unknown — `.agent/scripts/sitrep_ci_main.sh:153,386-387`
+- [x] (suggestion) The skill has no rule for a missing `ci_main=` line or a state its table does not name (script missing, exit 2 on a slug SLUG_RE refuses, a future state): say it is one line "CI on <branch>: could not be read (<why>)", or have the step 6 block echo `ci_main=unknown (the check did not run)` on failure — `.claude/skills/sitrep/SKILL.md:998,1030`
+- [x] (suggestion) An unexpected exception in one workflow's evaluate reaches only the top-level handler: the whole answer becomes one bare unknown, other workflows' red lines and the branch line lost; catch per workflow and mark that one not told — `.agent/scripts/sitrep_ci_main.sh:386-387,439-444`
+- [x] (suggestion) "Failing since" walk: an older run still in progress (attempt 1) is skipped like a cancelled one, so "failing since <B> (the first failed run after the last passing one)" can name a later start than the true one; an unfinished run in the walk should give "at least"; also "among its last <n> runs" counts left-out runs, and an empty conclusion prints "ended " with no word — `.agent/scripts/sitrep_ci_main.sh:330-351`
+- [x] (suggestion) Head words: a different SHA proves only that the head moved, not that the branch has newer commits (a rollback force-push), and `repos/<repo>/commits/<branch>` resolves a tag of the same name too; read `branches/<branch>` (`.commit.sha`) and say "the branch head is now another commit" — `.agent/scripts/sitrep_ci_main.sh:400-414`
+- [x] (suggestion) A completed (cancelled) re-run whose earlier attempt cannot be read is reported "is being re-run"; say so only when the run's status is not completed, as line 306 does — `.agent/scripts/sitrep_ci_main.sh:293-299`
+- [x] (suggestion) `SITREP_CI_GH_TIMEOUT` is not validated: a non-integer gives a traceback on stderr (fails safe to unknown), 0 or negative times out every call; accept positive integers only — `.agent/scripts/sitrep_ci_main.sh:153,447`
+- [x] (suggestion) The Main's CI rule says "a merge no longer waits for it": untrue until Part 2 lands, and for project roots (the skill is `session_scope: both`) it stays untrue; say a merge may not wait for it — `.claude/skills/sitrep/SKILL.md:1031`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4b845cd73ad9d75f, resume 2 of 3)
+
+**Branch**: feature/issue-550 at `0f39aa83`
+**Addressed**: Local Review (Pre-Push) at `acbd81a9` (2026-11-30 13:27 -05:00)
+**Commits**: d55af3e7, 0f39aa83
+
+Second fix pass, Part 1 scope only, changes kept to the findings. The script's fixes share one file and interleave, so they are one commit (d55af3e7); the skill's two are the other (0f39aa83). Every new case below was run against the script before this pass and fails there.
+
+### Actions
+- [x] Must-fix, values from GitHub printed raw: every printed line goes through one function, `safe()` in `done()`, which replaces newlines, control characters (C0, DEL, C1) and the Unicode line and paragraph separators with a space. Tests: a workflow name ending in a newline stays on its line (three lines, `ci_main_red=Validate : failure; ...`); a name carrying `\nci_main=green (...)` and ` ci_main=none (...)` leaves exactly one `ci_main=` line, red, with the text inside the red line — `.agent/scripts/sitrep_ci_main.sh`, `.agent/scripts/tests/test_sitrep_ci_main.sh`
+- [x] S1 `--all`: the workflow list is read with `--all`, so the 500 cap counts disabled ones; the stub mirrors gh (cut to the limit, then without `--all` only active ones). Test: 499 active and 1 disabled is unknown — same files
+- [x] S2 overall limit: the whole check is bounded at 60 seconds (`SITREP_CI_DEADLINE`); each gh call gets the smaller of its 30 seconds and what is left; a workflow not read by then is `ci_main_unknown=<w>: gh could not list its runs: the check's limit of <n> seconds ran out`. Test: six workflows, slow run lists, a 2-second limit: all six named, done within 5 seconds — same files
+- [x] S3 no `ci_main=` line: step 6's block prints `ci_main=unknown (the check did not run)` when the script gives no `ci_main=` line (missing, or a usage refusal); step 6's rule and step 8's template make that, and a state step 6 does not name, the one "could not be read" line. Test: `test_sitrep_checks.sh` runs step 6 with the script removed: the line is there, the other facts kept, exit 0 — `.claude/skills/sitrep/SKILL.md`, `.agent/scripts/tests/test_sitrep_checks.sh`, pins in `test_skill_paths.sh`
+- [x] S4 one workflow's exception: `Workflow.judge` wraps `evaluate`; an unexpected exception makes that workflow `its runs could not be judged (<exception>)` and keeps the others' lines and the branch line; the verdict's date is computed inside it, so the red and green lines use strings only. Test: a run dated year 1 under a western time zone (OverflowError) beside another red workflow — script, test
+- [x] S5 the "failing since" walk: a run not finished stops the walk with "at least (the run before it has not finished)"; "no passing run among the <n> run(s) of it read" counts the runs not left out; an empty result reads "finished with no result named", both in the walk and as the verdict (not told). Four tests — script, test
+- [x] S6 head words: the head is read from `repos/<repo>/branches/<branch>` (`.commit.sha`); a different head reads "<branch>'s head is now another commit", a failed lookup "cannot tell whether <branch>'s head has moved"; the skill's rule and template follow — script, skill, tests and pins
+- [x] S7 re-run wording: "is being re-run" only for a run not finished; a finished one whose earlier result cannot be read is "was re-run with no result". Test — script, test
+- [x] S8 timing knobs: `SITREP_CI_GH_TIMEOUT` and `SITREP_CI_DEADLINE` take whole seconds above 0 (1 to 9999), else a usage error. Tests: 0, -1, abc, 1.5, and a 0 limit exit 2 — script, test
+- [x] S9 the rule's opening: "A run on the default branch can fail after its merge, and no merge waits for that run, so this is where such a failure shows", which holds for every root today; the script header says the same — skill, script
+
+Consequence: `.agent/knowledge/script_reference.md`'s row gains `--all`, the safe printing and the 60-second limit.
+
+Suites run, each on its own from the worktree, on the committed state: `bash .agent/scripts/tests/test_sitrep_ci_main.sh` → "Results: 109 passed, 0 failed"; `bash .agent/scripts/tests/test_sitrep_checks.sh` → "test_sitrep_checks: 304 passed, 0 failed"; `bash .agent/scripts/tests/test_skill_paths.sh` → "test_skill_paths: 266 passed, 0 failed"; `bash .agent/scripts/tests/test_script_tests_hook_scope.sh` (names `test_sitrep_checks.sh`, changed here) → "test_script_tests_hook_scope: 375 passed, 0 failed". Commit hooks other than `validate-script-tests` ran and passed, shellcheck included. The full pre-commit pass and every suite are left to the host. Not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aeed8707021b73b3c, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `8f7748c4`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: round 2's ten findings and the fix diff since it (d55af3e7, 0f39aa83). Cross-model: skipped (round-3 convergence check, per handoff). Each of the ten is fixed as the Implementation entry says. Checked by hand with a stub gh: a workflow name carrying `\r`, `\n`, `ci_main=green (forged)` and a U+2028, an event and a run link carrying `\r\n ci_main=` text, all stay inside their one line (one `ci_main=` line, red); with a 3-second limit and five slow run lists the red workflow already read is printed and the five unread ones are each a `ci_main_unknown=` line, done in 3 s; a red found before the limit keeps its line when the head lookup runs out (it reads "cannot tell"). Every printed line passes through `done()`/`safe()`; the top-level fallback prints only an exception's type name. Step 6's fallback `ci_main=unknown (the check did not run)` and step 8's "could not be read (<why>). (only when unknown names no workflow, the check did not run, or the state is one step 6 does not name)" agree with the Main's CI rule. Suites: test_sitrep_ci_main.sh 109 passed, test_sitrep_checks.sh 304 passed, test_skill_paths.sh 266 passed.
+
+Ruling asked by the host: the `docs/design.md` change-log row for #550 ("so a red main shows once a merge no longer waits for CI") need not be reworded. It is a dated record of why the change was made, and the reason is true as written: it is conditional and names the owner's decision of 2026-11-30. Round 2's finding was against the skill rule, which hosts read as current behaviour on every root; a change-log row is not read that way.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the round 3 pre-push review approved with nothing open, and the full pre-commit pass passed on the head to be pushed)
+**After**: publish
+**Decision**: publish
+
+Host answer under /orchestrator's checkpoint table. Read: the round 3 Local Review (Pre-Push) at bfd561b8 (approved, must-fix 0, suggestions 0, Ship recommended). After it main moved (pull request 609 merged) and the branch conflicted in the docs/design.md change log; main was merged in at ca8205ff, both sides kept, no code change. The host's full pre-commit pass, no SKIP, over the changed files on ca8205ff: every hook passed, the script test suites included, exit 0; the branch is 0 commits behind origin/main. An earlier pass on bfd561b8, before that merge, passed too. Part 1 only is published (a red main shows in the sit-rep); the pull request says Part of #550.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #619 at `87260f76`
+**Sources**: 4 (Local Review (Pre-Push) round 1 @ `aa014c7b` and round 2 @ `acbd81a9`, both stale, every finding closed by the Implementation entries after them; round 3 @ `8f7748c4`, recorded at `bfd561b8`, approved, nothing open; CI rollup). No pull-request review and no conversation comment: automatic Copilot review is off and none was requested, which is not a gap.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Coverage of the pushed head. The last approved review (round 3, `8f7748c4`; `bfd561b8` adds only its record) does not formally cover `87260f76`: the merge of main at `ca8205ff` sits between them and brings non-bookkeeping files, so `review_progress.sh sources` keeps no covering entry. Checked by hand instead: every file of the pull request's own diff is byte-identical between `bfd561b8` and the head (`sitrep_ci_main.sh`, its tests, `test_sitrep_checks.sh`, `test_skill_paths.sh`, the sit-rep SKILL.md, plan.md) except `docs/design.md` and `.agent/knowledge/script_reference.md`, where the pull request's own added and removed lines are identical too, save the #550 change-log row's line count, 1329 to 1334, which equals the file's length now (correct). What main brought (worktree scripts and their tests, `test_merge_pr.sh`, issue 585 records) touches no file the new script or the sit-rep step reads; it was reviewed in its own pull request (609). `ca8205ff` to `87260f76` is the publish checkpoint only. The host's full pre-commit pass, script suites included, passed on `ca8205ff`. So the reviews cover the pull request's own changes as pushed; the merged-in main code they did not read, and the cold cross-model read (run-issue step 9a) should read the final diff against current main.
+
+### Findings
+- [x] No open findings at this head. (deferred: not a finding: the triage wrote its 'no open findings' statement as an unchecked box; ticked by the host so the loop does not raise a findings checkpoint on it)
+
+### Pull request text (for the host; not a code finding)
+Checked against the branch: the six states, the 30- and 60-second limits, the left-out pull-request runs, the safe printing, 109 checks in `test_sitrep_ci_main.sh` (as recorded by the implementation entry, not rerun here), two plan reviews, three pre-push rounds with the reviewers and counts as stated, three merges of main, and `Part of #550` all hold. Wrong or missing:
+- Missing: the approach list names the script, the skill and the tests but not the other two files changed, the `docs/design.md` Direction row and change-log row, and the `.agent/knowledge/script_reference.md` row. A design-document change belongs in the summary.
+- Wording: "It changes no merge behaviour, no CI configuration and no rule text" while the sit-rep skill gains a Main's CI rule in step 6; "no standing-rule text" says what is meant.
+- Precision: "passed on the pushed head" — the pass ran on `ca8205ff`; the pushed head adds only the publish checkpoint record. True in substance; naming `ca8205ff` would be exact.
+- Optional: the round 3 approval predates the last merge of main; one line saying the merge changed none of the pull request's own code (only the change-log line count) would let a reader see the reviews still apply.
+
+### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 13:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `87260f7`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 0
+
+Cold read: Codex alone was given the title, URL and diff (`cross_model_review.sh --pr 619 --issue 550 --agents codex`; `--issue` was needed because the part-1 body has no closure keyword). The lead did not read earlier review entries, PR comments or the plan. Codex ran to completion (EXIT=0) and returned one finding. The lead checked it against real gh 2.104.0: valid.
+
+### Findings
+- [x] (must-fix) A GitHub repository with no workflows reads `unknown`, not `none`. Its sit-rep then shows a Problems line ("CI on <branch>: could not be read (the answer from GitHub did not parse)") for an ordinary root with no CI. Cause: with stdout not a terminal, real `gh workflow list --json` prints nothing and exits 0 when no workflows exist. `json.loads("")` then fails, and the broad `except Exception` turns that into "did not parse", so the `if not active` → `none` branch is unreachable for this case. Evidence: `gh workflow list -R github.com/octocat/linguist --all --limit 500 --json id,name,path,state` gives 0 bytes, rc=0, nothing on stderr; `sitrep_ci_main.sh --repo octocat/linguist` prints `ci_main=unknown (the answer from GitHub did not parse)` / `ci_main_branch=master`. The tests stub `[]`, which real gh never prints, so they miss it. Fix direction is open: treat an empty successful answer as no workflows, or read the list from an API endpoint that returns an empty array. Either way, add a test with gh's real empty output. — `.agent/scripts/sitrep_ci_main.sh:415-428`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #619 at `d5f0f5be`
+**Addressed**: Local Review at `87260f7` (2026-11-30 13:58 -05:00)
+**Commits**: d5f0f5be
+
+### Actions
+- [x] (must-fix) A repository with no workflows read `unknown`, not `none`: the workflow list call now reads an empty answer (0 bytes) with exit 0 as an empty list (`gh_json(..., nothing=[])`); a non-zero exit, or text that does not parse, stays unknown. The run lists keep the strict reading. Real check after the fix: `sitrep_ci_main.sh --repo octocat/linguist` prints `ci_main=none (octocat/linguist has no active workflow of its own)`. — `.agent/scripts/sitrep_ci_main.sh:206-215,421-423`
+
+### What the real gh prints for an empty list (gh 2.104.0, read-only, public repositories)
+- `gh workflow list -R github.com/<repo> --all --limit 500 --json id,name,path,state`, a repository with no workflows: nothing (0 bytes), exit 0; the same without `--all`. The stub assumed `[]`; it now prints nothing.
+- `gh run list -R github.com/<repo> --workflow <id> --branch <no runs> --limit 50 --json ...`: `[]` and a newline, exit 0; the same without `--workflow` on a repository with no runs. The stub already printed this.
+- `gh api --hostname github.com repos/<repo>/actions/runs/<id>/attempts/<n>`: a JSON object, exit 0; a missing attempt is a 404 body with exit 1. `gh api ... branches/<branch> --jq .commit.sha`: the 40-character sha, exit 0; a missing branch is 404 with exit 1. Neither gives an empty answer with exit 0, so neither changed.
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: "a repository with no workflows (gh prints nothing, exit 0) is none" — failed before the fix (`ci_main=unknown (the answer from GitHub did not parse)`), passes after; with it, "no workflows: the branch is still named".
+- New: "an empty workflow list with a failing exit stays unknown" and "an empty answer for the runs is unknown, not none" (with "and named") hold the honest side of the line; they passed before and after.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 114 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh` (names the script): test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `f34eafab`
+**Depth**: Deep (reason: fix-round re-review classified on the whole diff, +2490 lines; cross-model dispatched)
+**Must-fix**: 1 | **Suggestions**: 2
+
+Scope: the fix d5f0f5be (empty workflow list reads none), then the whole pull request through the cross-model reviewers. The fix itself has no finding: `nothing=[]` only on the workflow list (line 424); run lists and attempt lookups still read an empty answer as not parsing; the check is exact (`out == ""`, so a lone newline or whitespace stays unknown). Real gh 2.104.0: octocat/linguist gives 0 bytes, exit 0, and `gh api .../actions/workflows` says total_count 0; a missing repository exits 1 (HTTP 404). gh exits non-zero on API, auth, rate-limit and paging errors, and prints empty with exit 0 only from its no-results path after a successful zero-workflow answer, so a truncated or rate-limited reply cannot read as none, and with zero workflows nothing can be red. GH_FORCE_TTY colours the JSON, which then does not parse: unknown, the safe side. The stub prints nothing for an empty workflow list (as gh) and `[]` for an empty run list (as gh, per the Implementation entry's real check). The new no-workflows case fails on 87260f76's script (113 passed, 1 failed) and passes now; the two other new cases guard the strict side and pass on both. `test_sitrep_ci_main.sh`: Results: 114 passed, 0 failed. shellcheck (workspace venv) clean on both files. The must-fix below is not from this fix: it has been in the script since round 1 and no earlier review read it.
+
+Reviewers: Claude adversarial (fresh sub-agent, the fix diff): no finding. Gemini (EXIT=0): 7 suggestions, 1 kept after filter, 1 merged, 1 false positive (`extract_gh_slug` already applies the slug pattern and rejects . and ..), the rest below threshold or the plan's recorded divergence. Codex (EXIT=0): 1 must-fix, reproduced with the test stub.
+
+### Findings
+- [x] (must-fix) A re-run that fails after its first attempt passed backdates the failure: run created Nov 20, attempt 1 passed, attempt 2 failed Nov 30 prints "failing since 2026-11-20 (the first failed run after the last passing one); latest failed run 2026-11-20" (reproduced). Dates are `createdAt` and earlier attempts are never read once the current one has a result; breaks the sit-rep rule "never a start date the runs do not show". Fix direction open (read attempt history, or "since at least" when attempt > 1); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:400-409,474`
+- [x] (suggestion) Runs of events that execute on the default branch without being about it (`issues`, `issue_comment`, and similar) count toward the verdict, so a failed comment-bot run shows main red until its next run. — `.agent/scripts/sitrep_ci_main.sh:177`
+- [x] (suggestion) SKILL.md says "failing in every run read" where the script says "every finished run read"; the step 8 template has no slot for a result other than `failure` that step 6 says to name in words. — `.claude/skills/sitrep/SKILL.md:1040,1197`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 1 of 3)
+
+**PR**: #619 at `236b3811`
+**Addressed**: Local Review at `f34eafab` (2026-11-30 14:12 -05:00)
+**Commits**: 8b5c2364, 4f637bb9, 236b3811
+
+### Actions
+- [x] (must-fix) A re-run's failure was dated by the run's `createdAt`. Each verdict is now dated by the start of the attempt that gave it: the run list's `startedAt` (the current attempt) or the attempts endpoint's `run_started_at` (an earlier attempt). When the first red result in a streak comes from an attempt above 1, the line reads "failing since at least <date> (an earlier attempt of its run was not read)". Green's "latest finished run" uses the same date. — `.agent/scripts/sitrep_ci_main.sh` (`stamp`, `parse_run`, `Workflow.result`, the since walk) (8b5c2364)
+- [x] (suggestion) Only `push`, `schedule` and `workflow_dispatch` runs count: they run the pushed commit, or the branch's latest one, as a check of it. Everything else is left out: pull requests, issues and comments, `workflow_run`, `repository_dispatch` and `dynamic`. The rule is named in the header. — `.agent/scripts/sitrep_ci_main.sh:177` (4f637bb9)
+- [x] (suggestion) Step 6 and step 8 now say "failing in every finished run read". Step 6 names the new "at least" case and says dates are the failing attempt's. Step 8 has a slot for a result other than `failure`, and its "from" list names only the three counted events. — `.claude/skills/sitrep/SKILL.md` (236b3811)
+
+### What the real gh returned (gh 2.104.0, read-only, public repositories)
+- `gh run list --json attempt,createdAt,startedAt,updatedAt,...` on a run with attempt 2: `createdAt` is the first attempt's creation (17:00:46Z) and `startedAt` is attempt 2's start (18:27:37Z).
+- `gh api .../actions/runs/<id>/attempts/<n>`: each attempt has its own `run_started_at` and `created_at` (attempt 1: 17:00:46Z; attempt 2: 18:27:37Z / 18:27:40Z), plus `updated_at`.
+- The stubs now mirror this. The run list returns only the `--json` fields asked for and carries `startedAt`. Attempt files carry `created_at` and `run_started_at`. The run-list stub in `test_sitrep_checks.sh` (project step 6) gained `startedAt`.
+
+### Tests
+- New in `test_sitrep_ci_main.sh`. These failed before the fix (6 FAIL, 115 passed) and pass after:
+  - "a re-run that failed after its first attempt passed is dated by the failing attempt, 'at least'" and "and never by the run's creation".
+  - "a verdict from an earlier attempt above 1 is dated by that attempt".
+  - "a re-run that passed is dated by its attempt".
+  - "failed runs of issue_comment, workflow_run and repository_dispatch do not make the branch red".
+  - "a workflow whose only runs are left-out events is named, never counted green".
+- "a manual run (workflow_dispatch) counts" passed before and after; it guards the new list.
+- The judging-break case's planted year-1 date now covers both stamps (`sed .../g`), because dates come from `startedAt` now.
+- `test_skill_paths.sh` has three new pins. All three are absent from the previous SKILL.md text.
+
+### Seen on a real repository, not changed
+`sitrep_ci_main.sh --repo cli/cli` now prints `ci_main_unknown=Issue Triaging: no finished result among its last 50 runs on trunk`. That workflow runs only on `issues` events, now left out, so its 50-run window fills with runs that do not count. This is the round-1 guarantee as written ("could not tell", never green), but such a repository now gets a Problems line. Left for the host to weigh.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 121 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 2 of 3)
+
+**PR**: #619 at `c84c0bbb`
+**Addressed**: Local Review at `f34eafab` (2026-11-30 14:12 -05:00); the host's direction on the event rule's side effect
+**Commits**: c84c0bbb
+
+This entry answers the host's direction on the event rule's side effect. The rule stays. A workflow that only ever runs on left-out events gives no permanent Problems line, and a failed push run can no longer be pushed out of the window by runs of other events.
+
+### Actions
+- [x] Each active workflow's runs are listed per counted event: `gh run list --workflow <id> --branch <b> --event <e> --limit 50` for push, schedule and workflow_dispatch. The three lists are merged newest first by creation, the order the API cuts them in. When a list is full, the merge stops at its oldest run, since that event's older runs were not read. Every existing rule applies to the merge unchanged. — `.agent/scripts/sitrep_ci_main.sh` (`Workflow.evaluate`)
+- [x] A workflow with no run of a counted event on the branch is not a check of it. It is left out of the verdict, gets no line, and is counted in the first line of green and running: `ci_main=green (2 workflows; latest finished run <date>; 1 more has never run as a check of main)` ("have" for more than one). When every active workflow is of that kind: `ci_main=none (no active workflow has run as a check of main)`. Red and unknown keep "<k> of <n> active workflows", where <n> counts these workflows too. — `.agent/scripts/sitrep_ci_main.sh` (`main`, header)
+
+### What the real gh did with `--event` (gh 2.104.0, read-only, cli/cli)
+- GitHub filters it before `--limit` cuts the list. On the Code Scanning workflow, branch trunk, limit 50: unfiltered, the window went back to 2026-11-09. `--event push` returned 50 push runs back to 2026-11-06, and `--event schedule` returned 44 schedule runs back to 2026-02-01.
+- An empty list prints `[]` with exit 0. `--event workflow_dispatch` on that workflow, and all three counted events on the Issue Triaging workflow (whose runs are all `issues`), each printed that.
+- The stubs mirror this. In `test_sitrep_ci_main.sh` the run list filters by `--event` before `--limit`. In `test_sitrep_checks.sh` the project step-6 stub answers only `--event push` and gives `[]` for the other events.
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: "a failed push run behind 60 issue_comment runs of the same workflow is still red" (with "and named"). Failed against the previous script (it read `unknown`).
+- New: "the runs of event push / schedule / workflow_dispatch are listed on their own". Failed against the previous script.
+- New: "a full list stops the merge: an older run of another event is not the last passing one". Guards the merge; it passed on the previous script too.
+- Changed to the new behaviour: the left-out-only case is now "not a check: counted, never green, no line" (plus a `lacks` for its name). "50 newer pull_request runs do not hide a failed push run: red" replaces the old 50-pull_request "unknown" case. The green and running lines now say "1 more has never run as a check of main", and none says "no active workflow has run as a check of main".
+- The malformed-run case now gives its run `"event":"push"`, so the event filter does not drop it. The call-count case expects 9 calls: three run lists per active workflow.
+- Run against the previous script, the new suite gave 20 FAIL, 108 passed. With the change it passes.
+- Skill text: neither step 6 nor step 8 names the changed states ("never run on", none's wording), so it is unchanged.
+
+### Wall time
+- `sitrep_ci_main.sh --repo rolker/agent_workspace`: 3.27 s and 3.0 s, answering `ci_main=green (1 workflow; latest finished run 2026-11-30)`.
+- `--repo cli/cli` (17 active workflows, 51 run lists): 11.66 s, inside the 60 s deadline. Its "Issue Triaging" could-not-tell line is gone, and the real red line stays.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 128 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `eeddaddb`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 2 | **Suggestions**: 1
+
+Scope: the round 2 Local Review at `f34eafab` (recorded 406aff3d; one must-fix, two suggestions) and the fix diff since it: 8b5c2364, 4f637bb9, 236b3811, c84c0bbb, then the host's merge eeddaddb. Cross-model: skipped (round-3 convergence check, per handoff). Claude adversarial: done by the lead on the fix diff, no sub-agent. Static: shellcheck --severity=warning (workspace venv) clean on the script and its test; the embedded Python compiles. Pre-commit and the suites were not run (the host runs them).
+
+Round 2 findings: the verdict run's re-run date is fixed (startedAt / run_started_at, never createdAt; "at least" when the oldest red result comes from an attempt above 1); the event rule and the skill wording are in. The round-1 guarantee after c84c0bbb holds, checked by reading `evaluate` and `main`: any one of the three event lists failing, timing out or not parsing makes the workflow `unknown` (the loop raises before any verdict); a workflow is "not a check" only when all three lists were read and empty; an old red counted run stays red; the merge cut-off keeps every run newer than the edge, and above the edge each list is complete, so the verdict is the newest result in the whole history above it, and no result above it is `unknown`, never green; push runs only on other branches are filtered out by `--branch` server side, so such a workflow is "not a check" by the data. No path found where a red default branch reads green, none or nothing.
+
+Merge eeddaddb: 29 commits from main, 8 files (register_project / register_session_root and their tests, issue 618 records, ADR-0021, docs/manifest/design.md); none is read by `sitrep_ci_main.sh`, its tests, the sit-rep skill or `test_skill_paths.sh`. `docs/design.md` was not touched by the merge; its issue 550 change-log row states 1334 and the file has 1334 lines at eeddaddb: not stale.
+
+The two must-fix were reproduced with the test suite's own gh stub (copied into the session scratchpad; no file in the worktree changed).
+
+### Findings
+- [x] (must-fix) The "failing since" walk only checks the attempt of the oldest red result, so a red result from attempt > 1 in the middle of the streak still backdates the start: runs push G (Nov 24, passed), P (Nov 25, attempt 1, failed), Q (created Nov 26, attempt 2 failed Nov 29, attempt 1 not read), V (Nov 28, failed) print "failing since 2026-11-25 (the first failed run after the last passing one)". If Q's attempt 1 passed on Nov 26, the newer commit passed after P, and the date claims more than the runs read show: the round 2 must-fix for runs other than the oldest. Fix direction open (for example: a red result from an attempt above 1 anywhere in the walk stops it with "at least"); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:421-439`
+- [x] (must-fix) The script_reference row for `sitrep_ci_main.sh` was not updated for 4f637bb9 and c84c0bbb: it still says each workflow's "last 50 runs on the branch" and "leaves out `dynamic` and pull-request runs" (now: three lists per counted event, only push, schedule and workflow_dispatch counted), "in every run read" (now "every finished run read"), and says nothing of a workflow that is not a check of the branch (left out, counted in the first line) or of none's new meaning. — `.agent/knowledge/script_reference.md:59`
+- [x] (suggestion) "failing since at least <date>" can print a date later than the latest failed run, which reads as a contradiction: the same runs with P passed print "failing since at least 2026-11-29 (an earlier attempt of its run was not read); latest failed run 2026-11-28". True (the newest commit has been red since at least then) but weaker than the runs show; the earliest start among the red results read would match the data. — `.agent/scripts/sitrep_ci_main.sh:437-439`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 3 of 3)
+
+**PR**: #619 at `e1443caf`
+**Addressed**: Local Review at `eeddaddb` (2026-11-30 14:34 -05:00)
+**Commits**: 8062a09c, e1443caf
+
+### Actions
+- [x] (must-fix) A red result from an attempt above 1 in the middle of the streak backdated the start. "Failing since" is now ONE rule, as the host directed. The special cases, the separate "failing in every finished run read" form among them, are deleted. — `.agent/scripts/sitrep_ci_main.sh` (the since walk in `Workflow.evaluate`, header) (8062a09c)
+- [x] (suggestion) "at least" could print a date after the latest failure. The date is now the earliest start among the red results walked, which include the newest, so it is never after "latest failed run". — same change (8062a09c)
+- [x] (must-fix) The script_reference row for `sitrep_ci_main.sh` now matches the code. — `.agent/knowledge/script_reference.md:59` (e1443caf)
+
+### The rule as implemented
+- Walk back from the newest red result, past cancelled and skipped runs, through the consecutive red results read. A red result from an attempt above 1 is the last one walked, because the attempt before it was not read. The date is the earliest attempt start among the red results walked.
+- The line reads "failing since <date> (the first failed run after the last passing one)" only when the walk ended at a passing result it read. Since a re-run ends the walk first, this also means every red result in the streak was a first attempt.
+- Otherwise it reads "failing since at least <date> (<one reason>)". The reasons are: no passing run among the runs read; the run before it ended <c>; the run before it could not be read; the run before it has not finished; an earlier attempt of its run was not read.
+- "latest failed run <date>" is the newest red result's attempt start.
+
+### One point where the code differs from the direction's wording
+The direction says to walk "through the consecutive red results read". Taken literally, the walk would pass a re-run's red result, and on the reviewer's case print "since at least 2026-11-25". If Q's unread attempt 1 passed on Nov 26, that date claims more than the runs read show. So the walk counts that red result and stops there: what lies before it (the earlier attempt) is unread, which is one of the direction's own "at least" cases. That drops precision rather than adding a branch. Both of the reviewer's variants now print "failing since at least 2026-11-28 (an earlier attempt of its run was not read); latest failed run 2026-11-28".
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: the reviewer's two cases. G passed Nov 24; P failed (or passed) Nov 25, attempt 1; Q was created Nov 26, its attempt 2 failed Nov 29, attempt 1 not read; V failed Nov 28. Both failed against the previous script: the first printed "failing since 2026-11-25 (the first failed run …)", the second "since at least 2026-11-29 … latest failed run 2026-11-28".
+- New: "a streak of first attempts that ends at a passing run read keeps the plain wording" ("failing since 2026-11-25 (the first failed run after the last passing one); latest failed run 2026-11-28"). It guards the plain form and also passed on the previous script, which already handled this case.
+- Changed to the one rule: three cases that expected "failing in every finished run read … (no passing run among the N runs of it read)" now expect "failing since at least <date> (no passing run among the runs read)". The left-out-count case is now "passing pull_request runs are not passing runs read", and one label no longer says "never 'since'".
+- Against the previous script, the new suite gave 5 FAIL, 126 passed.
+- Skill steps 6 and 8 (`.claude/skills/sitrep/SKILL.md`) state the one rule. In `test_skill_paths.sh`, three pins replace the two "failing in every finished run read" pins; all three are absent from the previous skill text. The pin "never a start date the runs do not show" still holds.
+- The reference row now says: three lists per counted event (`--event` push, schedule, workflow_dispatch, filtered by GitHub, merged; a full list stops the merge), other events left out, a workflow that is not a check of the branch gets no line and is counted in the first line of green and running, none means no active workflow has run as a check, dates are the attempt's start, and the one since rule. No suite names that file.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 131 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a21a9d2f57ed85220, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #619 at `ffde6613`
+**Depth**: Deep (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the three round 3 findings (Local Review at `eeddaddb`, recorded f1d29d7b) and the fix diff `git diff f1d29d7b ffde6613 -- . ':!.agent/work-plans'`: 8062a09c (one since-date rule, skill text and pins) and e1443caf (the script reference row). Cross-model: skipped (round-4 convergence check, per handoff). Claude adversarial: done by the lead on the fix diff. Static: shellcheck --severity=warning (workspace venv) clean on the script and its test; the embedded Python compiles. Pre-commit and the suites were not run (the host runs them).
+
+The code change is only the since block of `Workflow.evaluate` (`.agent/scripts/sitrep_ci_main.sh:421-453`); the verdict search, the merge cut-off, and the red, could-not-tell, running, none and not-a-check branches are byte-identical to the round 3 head. The rule as coded: start from the verdict's attempt (an attempt above 1 ends it at once), walk older counted runs past runs with no result, collect each red result's attempt start, stop after a red result from an attempt above 1 (also one reached through result()'s earlier-attempt lookup), and print plain "since" only when the walk stopped at a green result it read; the date is min(starts), and starts holds the verdict's own start, so it is never after "latest failed run".
+
+Checked with the test suite's gh stub, copied into the session scratchpad and removed after:
+- round 3 case A (mid-streak re-run red on attempt 2, attempt 1 unread): "failing since at least 2026-11-28 (an earlier attempt of its run was not read); latest failed run 2026-11-28"; no longer backdated.
+- round 3 case B (the same with the run before it passed): the same line; the date is no longer after the latest failure.
+- a run in the streak whose attempt 2 was cancelled and whose attempt 1 failed (read through the attempts endpoint), then a passing run: plain "failing since 2026-11-26"; correct, attempt 1 has no earlier attempt.
+- the same with attempt 3 cancelled and attempt 2 red: "at least", ended there.
+- the verdict from attempt 2 while attempt 3 runs: "at least", dated by attempt 2, "it is being re-run".
+- an older attempt-1 red run queued until after the newest red: dated by the earlier start, never after the latest failure.
+No printed date claims more than the runs read show.
+
+Text against code: the script header (the `<since>` reasons and the "Failing since" paragraph), the skill's step 6 and step 8, and the script reference row (now also the per-event lists, the counted events, not-a-check and none) all state the rule the code implements. No "failing in every finished run read" wording is left outside the work-plan records.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #619 at `ffde6613`
+**Sources**: 2 (Local Review round 4 @ `ffde6613`, approved, nothing open; CI rollup). No pull-request review and no conversation comment: none was requested (owner, 2026-11-30: the loop's one Copilot request is dropped), which is not a gap. `review_progress.sh sources` at `ffde6613`: no open local finding, no dropped entry, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Since the first Integrated Review (at `87260f76`): the Codex cold read (1 must-fix: an empty workflow list read as "did not parse"), round 2 with Gemini and Codex (1 must-fix: a re-run backdated the failure's date; 2 suggestions: count only push, schedule and workflow_dispatch runs, skill wording), round 3 (2 must-fix: a re-run in the middle of a streak still backdated the since-date, and the stale script reference row; 1 suggestion: an "at least" date after the latest failure). Every one is ticked and closed by the Implementation entries after it (d5f0f5be; 8b5c2364, 4f637bb9, 236b3811, c84c0bbb on the host's direction; 8062a09c, e1443caf). Round 4 read that fix diff and found nothing. The host's merge of main (eeddaddb) sits before round 3 and round 4, both of which read it; the local commit after `ffde6613` (9d2c17a9) adds only the round 4 record.
+
+### Findings
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### Pull request text (for the host; not a code finding)
+The body was written at `87260f76` and is stale in four places: the approach list (pull-request runs only, no per-event lists, no since rule, no attempt dating, no not-a-check rule), the test count (109; the last suite run recorded is 131), the Review section (stops at round 3 and the first triage; main merged three times, now four; the "approval before the last merge" line no longer applies, round 4 approved after it) and the pre-commit line (names `ca8205ff`; the host's pass on the current head is running). Replacement text is in the hand-back.
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer in the dialog, to "How should pull request 619 be merged?": "Merge now, skip CI wait (Recommended)". The option read: "Merge at once on the strength of the reviews and the green local pass; the CI wait is skipped for this merge on your word, as for pull request 609. CI still runs on main afterwards. Undo: revert the merge commit on main." So merge_pr.sh is run with --no-wait on his word for this merge.
+
+The dialog showed: what part 1 does (a read-only sit-rep check of CI on the default branch; no merge behaviour or CI configuration changed); before publishing, two plan reviews and three code review rounds with Gemini and Codex in the first two, 5 must-fix found and fixed; after publishing, a Codex cold read and three more rounds, 4 must-fix found and fixed with tests, the last round approved with nothing open and triage with nothing open (Integrated Review at d8e58fad, Reviews-read none); the host's full pre-commit pass on ffde6613, the reviewed head: every hook and suite passed, exit 0; CI on the pushed head: 3 jobs passed, 7 running; main 22 commits ahead of the last merge of main into the branch, touching no file this change reads, GitHub reporting the pull request mergeable; Codex ran three times, Gemini three times, Copilot not requested on his word of 2026-11-30. The cold read ran for this pull request, so step 9a has nothing to route; no review is on the pull request.
+
+Part 1 of 3: the pull request says Part of #550, so the issue stays open. Part 2 starts with a fresh run and a plan checkpoint answered revise, carrying the second plan review's findings 1 to 6 and the owner's answers of 2026-11-30 to P1 (a trial merge with main before the pre-merge local pass: yes), P2 (the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes) and P3 (under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes).
