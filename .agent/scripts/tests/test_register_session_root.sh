@@ -348,6 +348,17 @@ done
 out="$(rsr "$OTHER" --manifest-path m.yaml --manifest-ref main --distro fakefox)"
 check "--manifest-path and --manifest-ref without --manifest: the error names them" \
     has "$out" "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"
+# A value that is or holds the word --manifest is no --manifest option
+# (issue 618 item 5, 613 item 1): the check reads the options, not the
+# flattened list of options and values.
+out="$(rsr "$OTHER" --distro --manifest)"; rc=$?
+check "--distro --manifest (the word as --distro's value): exit 2, the error names the pairing, nothing written" \
+    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
+    _ "$rc" "$out" "$(reg_snapshot)" "$snap"
+out="$(rsr "$OTHER" --fetch-from "x --manifest y")"; rc=$?
+check "--fetch-from 'x --manifest y' (the word inside a value): exit 2, the error names the pairing, nothing written" \
+    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
+    _ "$rc" "$out" "$(reg_snapshot)" "$snap"
 
 echo "TEST: --manifest-path and --manifest-ref are passed to register_project.sh as given (issue 615)"
 GROOT="$SANDBOX/fresh/mu"

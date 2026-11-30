@@ -7,7 +7,7 @@
 workspace script"); the rest of ADR-0016 stands, decision 6 (the user-tier
 rule) included.
 
-Note (2026-11-30): the session script takes `--manifest <file>` with `--distro`, `--role`, `--with` and `--fetch-from` (issue #503 part 2), and `--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]` for a manifest kept in a git repo (issue #615): an empty folder is set up from the manifest and registered in one call, after the same dry run, yes in text and permission prompt. The owner's rules on issue #473: "The user names a source (a URL, or a repository found with `gh` and confirmed), not a type"; "The source is confirmed before anything is fetched". On 2026-11-30 he said: "yes, open the issue for step 3 and run it".
+Note (2026-11-30): the session script also sets an empty folder up from a manifest (issues #503 part 2 and #615); its options are in the script's header and docs/manifest/design.md.
 
 ## Context
 
@@ -131,3 +131,5 @@ does not take (a name, a type, a parent root, `--remove`).
 - [ADR-0017](0017-design-document-is-the-current-picture.md) — why this is a
   new ADR and not an edit of ADR-0016
 - Issue #466 (this change), #332 (registration and onboarding, D1)
+- Issue #473, the owner's rules on the source: "The user names a source (a URL, or a repository found with `gh` and confirmed), not a type"; "The source is confirmed before anything is fetched"
+- Issue #615 (registration from a manifest in a git repo), the owner on 2026-11-30: "yes, open the issue for step 3 and run it"
