@@ -1914,3 +1914,11 @@ The plan checkpoint after a merge. Pull requests 513 and 514 (part 1), 562 (part
 What the revision has to plan, from the plan's own outline: sessions started in `<root>/<distro>/` (superseding ADR-0020's refusal of a subdirectory of a root in no git repository); the session's distro carried into worktrees (the `.worktree-repos` header and `session_root.sh`'s output); `worktree_create.sh`'s three adapter calls agreeing on one distro (Plan Review finding 6); registering a root with several distros; and `setup` for a distro not set up yet through the tool's `add-distro`.
 
 Read at this checkpoint: the tool has no `add-distro` command on main (`tools/repos-manifest/src/repos_manifest/cli.py` does not name it; issue 509, the tool's add-distro, is open). The issue's "Depends on" says that where the adapter needs something the tool does not give yet, the plan says so and stops short of rebuilding it in the adapter. The change to ADR-0020 is a design change and goes to the owner alone at the plan checkpoint.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 10:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `9e12e953`
+
+Revision: part 3 planned in full (sessions in `<root>/<distro>/` with a settings-file condition, a new `session_distro` adapter verb, `distro=` in the `.worktree-repos` header, the adapter reading it inside a worktree), parts 1, 2 and 4 marked delivered. Plan Review finding 6 was already closed in part 1 (`CALLER_DIR`); a test pins it. `setup` for a distro not set up waits for issue 509 (no `add-distro` in the tool); no adapter substitute. One question for the owner (the session start), with a "not now" option.
