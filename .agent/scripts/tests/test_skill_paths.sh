@@ -5,8 +5,9 @@
 # replacement of the old what-next skill by the sit-rep (#389), and the
 # orchestrator skill, the host's standing rules, the run-issue
 # checkpoint text they rely on, and the workspace roadmap's five Paths
-# paragraphs (#321, #477, #560) with Path 3's marker phrase, and the
-# onboard-project and audit-project rules the owner gave (#332).
+# paragraphs (#321, #477, #560) with Path 3's marker phrase, the
+# onboard-project and audit-project rules the owner gave (#332), and the
+# sit-rep's line for a red main (#550).
 #
 # A skill whose SKILL.md declares `session_scope: project` or `both` can run
 # in a session started in a project checkout. There, a bare
@@ -279,6 +280,24 @@ has() {  # <file> <label> <fixed text>...: every text appears in the file,
     done
     pass "$label"
 }
+
+# --- The sit-rep shows a red main (#550 part 1): step 6 reads main's CI
+# through sitrep_ci_main.sh for the root's own repository, its Main's CI
+# rule never claims a start date the runs do not show and prints nothing
+# for a root with no GitHub repository, and step 8's Problems list has the
+# line's format.
+has "$SITREP" "sitrep step 6: main's CI is read through sitrep_ci_main.sh for the root's own repository" \
+    '"$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)"'
+has "$SITREP" "sitrep step 6: the Main's CI rule (red per workflow, no start date the runs do not show, a newer run noted, unknown one line, skipped silent)" \
+    '- **Main'"'"'s CI**: `ci_main=` is GitHub'"'"'s last finished verdict on the default branch, workflow by workflow' \
+    'never a start date the runs do not show' \
+    '"a newer run has not finished yet"' \
+    '`unknown` is one line: "CI on <branch>: could not be read (<why>)"' \
+    '`skipped` prints nothing either: hosting is optional, so a root with no GitHub repository is an ordinary case'
+has "$SITREP" "sitrep step 8: the Problems list has the CI line's format" \
+    '- CI on <branch>: <workflow> failing since <date>, the first failed run after the last passing one' \
+    '- CI on <branch>: could not be read (<why>). (only when unknown)'
+
 if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
         '/run-issue' '$WS_ROOT/.agent/knowledge/host_standing_rules.md'

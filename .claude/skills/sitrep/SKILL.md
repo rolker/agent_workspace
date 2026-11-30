@@ -1,6 +1,6 @@
 ---
 name: sitrep
-description: "Use when asked 'what's next?', 'what should I work on?' or 'where are we?'. Situation report for the session's own root (the workspace, or the project the session was started in) from checked facts, easy to take in: what the acceptance case is for, the next step of each path as the roadmap's Direction section writes them (each path's first line not yet true, checked this run, the paths in no fixed order, and the work in flight for it), where work in flight stands, and problems to know about (an audit or research due, documentation that may have fallen behind, judged by dates and commits since, and deferrals that are due), then the counts and the inbox; each piece of work in flight is marked with the path whose line names it, and the closing question asks which path to focus on. Reads only, except one line to a machine-local run record; in a workspace session it may start a due read-only check in the background and says so."
+description: "Use when asked 'what's next?', 'what should I work on?' or 'where are we?'. Situation report for the session's own root (the workspace, or the project the session was started in) from checked facts, easy to take in: what the acceptance case is for, the next step of each path as the roadmap's Direction section writes them (each path's first line not yet true, checked this run, the paths in no fixed order, and the work in flight for it), where work in flight stands, and problems to know about (an audit or research due, documentation that may have fallen behind, judged by dates and commits since, a failing CI run on the default branch, and deferrals that are due), then the counts and the inbox; each piece of work in flight is marked with the path whose line names it, and the closing question asks which path to focus on. Reads only, except one line to a machine-local run record; in a workspace session it may start a due read-only check in the background and says so."
 session_scope: both
 ---
 
@@ -65,8 +65,8 @@ its own is a read-only check that is due (step 7), and the report says
 so. Every statement in the report comes from a command run in this
 invocation: the check runner's rows, the roadmap's acceptance-case
 paragraph, the inbox file, the worktree list, the open pull requests,
-the issue timelines, and the files and history of the root's local
-default branch. The
+the issue timelines, the files and history of the root's local
+default branch, and GitHub's CI runs on that branch. The
 words those facts are put in come from fixed tables (step 3's states,
 step 8's results); the one free rewording is Suggested next, which
 restates the next line, printed as written just above it, as an action.
@@ -888,7 +888,8 @@ read from the enclosing repository. With no default branch (no
 naming the file; the checks that read the default branch go by the file
 as committed there, so a root checked out on another branch is still
 checked, and a file only in the working tree reads "not on the default
-branch".
+branch". One fact is not local: main's CI, read from GitHub for the
+root's own repository (`pr_source`) by `sitrep_ci_main.sh`.
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
@@ -992,6 +993,9 @@ elif ! out="$("$WS_ROOT/.agent/scripts/check_design_anchors.sh" "$ROOT" 2>&1)"; 
     echo "design_anchors=failed"
     printf '%s\n' "$out" | head -n 10
 fi
+# Main's CI: GitHub's last verdict on the default branch, per workflow
+# (read only; its header gives the rules). `none` as pr_source is skipped.
+"$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)"
 ```
 
 Each problem is printed as its facts, then one judgment word: "probably
@@ -1023,6 +1027,28 @@ due", "recent" or "cannot tell" (a date or count is missing).
   behind GitHub, as last fetched; the facts above are from local main".
   When it is `unknown` or "cannot tell", the Problems heading reads
   "Problems (as of local main)". At 0 nothing is said.
+- **Main's CI**: `ci_main=` is GitHub's last finished verdict on the
+  default branch, workflow by workflow; a merge no longer waits for it,
+  so a failure after a merge shows here. `red` gives one Problems line
+  per `ci_main_red=` line, in words: the workflow's name, then "failing
+  since <date>" when the runs read show where the failures began (the
+  first failed run after the last passing one), "failing in every run
+  read, back to <date>" when no passing run is among them, or "failing
+  since at least <date>" when the run before had another result; never
+  a start date the runs do not show. Then the latest failed run's date
+  and commit, whether that commit is still the newest on the branch, "a
+  newer run has not finished yet" when the script says a newer run is
+  in progress (the line stays until a run finishes and passes), and the
+  run's link. A result other than `failure` is named in words: timed
+  out, could not start (`startup_failure`), waiting for approval
+  (`action_required`), went stale (`stale`). A `ci_main_unknown=` line
+  beside red is one more line, "could not tell its result". `unknown`
+  is one line: "CI on <branch>: could not be read (<why>)". `green`,
+  `running` and `none` print nothing. `skipped` prints nothing either:
+  hosting is optional, so a root with no GitHub repository is an
+  ordinary case, unlike the skipped checks below, which name a file
+  the reader may want to add. The sit-rep only reports: it holds no
+  merge and sends no notice.
 - **Skipped**: every Problems fact is the session root's. A check the
   root's files do not allow (`audit=skipped (...)`, `research=skipped
   (...)`, `design_doc=skipped (...)`, `design_anchors=skipped (...)`) is
@@ -1155,6 +1181,13 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   ago. <c> commits since changed <the workspace's | this project's>
   scripts, skills or docs. <Judgment>.
 - Deferral due: <the deferral, as written>.
+- CI on <branch>: <workflow> failing since <date>, the first failed run
+  after the last passing one | failing in every run read, back to
+  <date> | failing since at least <date>. Last failed <date>, commit
+  <sha>, <still the newest commit on <branch> | <branch> has newer
+  commits>[; a newer run has not finished yet]. <run link> (one per
+  failing workflow; only when red)
+- CI on <branch>: could not be read (<why>). (only when unknown)
 - <only when present: local main behind GitHub, a failed anchor check,
   a malformed Direction section, a step whose check could not run, a
   check skipped for a file this root does not have, worktrees that
@@ -1350,7 +1383,8 @@ Rules for the report:
   A deferral whose revisit check is `true` is listed here, as written,
   on every run, whether or not a step is unmet. Step 6's local-main rule
   says when local main lagging GitHub is a line, or "(as of local main)"
-  goes on the heading. `format` rows and `unknown` lines go here too.
+  goes on the heading, and its Main's CI rule gives the CI line's words.
+  `format` rows and `unknown` lines go here too.
 - In the Steps section a `true` line is a `Done:` bullet; a `false`,
   `unknown`, `partial` or `unchecked` line is a `Not yet:` bullet with
   its result in words.
