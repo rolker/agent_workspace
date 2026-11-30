@@ -381,3 +381,13 @@ Ruling asked by the host: the `docs/design.md` change-log row for #550 ("so a re
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the round 3 pre-push review approved with nothing open, and the full pre-commit pass passed on the head to be pushed)
+**After**: publish
+**Decision**: publish
+
+Host answer under /orchestrator's checkpoint table. Read: the round 3 Local Review (Pre-Push) at bfd561b8 (approved, must-fix 0, suggestions 0, Ship recommended). After it main moved (pull request 609 merged) and the branch conflicted in the docs/design.md change log; main was merged in at ca8205ff, both sides kept, no code change. The host's full pre-commit pass, no SKIP, over the changed files on ca8205ff: every hook passed, the script test suites included, exit 0; the branch is 0 commits behind origin/main. An earlier pass on bfd561b8, before that merge, passed too. Part 1 only is published (a red main shows in the sit-rep); the pull request says Part of #550.
