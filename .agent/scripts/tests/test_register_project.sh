@@ -1003,6 +1003,22 @@ check "the same call again is refused (set up already), naming the tool's sync" 
     bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"* && "$2" == *"sync --distro fakefox"* ]] && [ ! -s "$3" ]' _ "$rc" "$out" "$MLOG"
 rm -rf "$MGK"
 
+echo "TEST: the tool's sync step is printed quoted, so it runs as printed from a root whose path holds a shell character ('&')"
+MQ="$SANDBOX/mroots/a&b/mk"
+out="$(export STUB_INIT=made-fail; mreg "$MQ" --manifest "$MD/m.yaml" --distro fakefox)"; rc=$?
+_qstep="cd $(printf '%q' "$MQ") && $(printf '%q' "$WSM/.venv/bin/repos-manifest") sync --distro fakefox"
+check "init made the system and failed: exit 1, NEXT names the step quoted" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"NEXT=fix what the manifest tool reports; then $3 when the sync did not finish"* ]]' _ "$rc" "$out" "$_qstep"
+_step="$(grep -oE 'cd [^ ]+ && [^ ]+ sync( --distro [a-z0-9_]+)?' <<< "$out" | head -n1 || true)"
+: > "$MLOG"
+bash -c "$_step" >/dev/null 2>&1; rc=$?
+check "the step taken from the output runs: exit 0, the tool's sync run in the root" \
+    bash -c '[ "$1" -eq 0 ] && [ "$(cat "$2")" = "INIT_IN:$3 ARGS:sync --distro fakefox" ]' _ "$rc" "$MLOG" "$MQ"
+out="$(mreg "$MQ" --manifest "$MD/m.yaml" --distro fakefox --dry-run)"; rc=$?
+check "the root set up already: the refusal names the same step quoted" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"*"the tool'"'"'s sync finishes it: $3"* ]]' _ "$rc" "$out" "$_qstep"
+rm -rf "$SANDBOX/mroots/a&b"
+
 echo "TEST: --manifest: the manifest tool not installed is refused before anything is written, a dry run too"
 WSN="$(make_ws)"
 for dry in "" --dry-run; do

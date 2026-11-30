@@ -888,6 +888,11 @@ manifest_is_remote() {
 manifest_is_url() {
     [[ "$1" =~ ^[^/:]+:. ]]
 }
+# The manifest tool's sync in the root, as a command that runs as printed
+# (printf %q: the same text for an ordinary path and distro).
+manifest_sync_cmd() {
+    printf 'cd %q && %q sync --distro %q' "$PROJECT_ROOT" "$TOOL_BIN" "$M_DISTRO"
+}
 if [ -n "$MANIFEST" ]; then
     if [ -z "$CONF_MANIFEST" ] || [ "$CONF_MANIFEST" = none ]; then
         echo "ERROR: a project of type $TYPE is not set up from a manifest (its registration.conf says manifest=${CONF_MANIFEST:-none})" >&2
@@ -898,7 +903,7 @@ if [ -n "$MANIFEST" ]; then
         final refused "give the manifest in a form the type lists, or a type that lists $M_FORM" 1
     fi
     if [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; then
-        echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO" >&2
+        echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: $(manifest_sync_cmd)" >&2
         final refused "register it: $M_RERUN" 1
     fi
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
@@ -1382,7 +1387,7 @@ rollback_manifest_root() {
 manifest_next() {
     [ -n "$MANIFEST" ] && [ "$SETUP_RAN" -eq 1 ] || return 0
     [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ] || return 0
-    echo "cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO when the sync did not finish, then $M_RERUN"
+    echo "$(manifest_sync_cmd) when the sync did not finish, then $M_RERUN"
 }
 # What a rollback cut short leaves (an exit inside it): each step it had
 # not finished, under the conditions that step undoes, checked on disk
