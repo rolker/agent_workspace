@@ -32,7 +32,7 @@ checks are relative to the workspace's root.
 | The adapter's `setup`, `sync`, `build` and `validate` call the tool's `sync`, `build` and `status` on the tool route (#503 parts 1 and 4) | `file-contains .agent/project_types/ros2_colcon/adapter.sh _rc_nofd "$bin" status --distro` ; `file-contains .agent/project_types/ros2_colcon/adapter.sh _rc_nofd "$bin" build --distro` |
 | The adapter's own manifest fetch and generated directories are removed | |
 | A worktree of a package repo builds against an instance in the tool's layout | |
-| A session says which distro of its root it is working on (#503 part 3: a session in `<root>/<distro>/`, ADR-0023) | `file-contains .agent/scripts/session_root.sh subdir=` |
+| A session says which distro of its root it is working on | |
 | The workspace keeps no copy of what the instance records: the registry line's `role=` and `distro=` and the settings file's `source`, `source_ref` and `source_path` are gone | |
 | Project11's root on the second machine is set up and built for Rolling from that manifest and `adapter validate` passes; the result is recorded on the issue before it is closed (#436) | `gh-issue 436 closed` |
 | A session started in an empty directory sets up and onboards a project from the repo that holds its manifest (#473) | `gh-issue 473 closed` |
