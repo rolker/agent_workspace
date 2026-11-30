@@ -192,3 +192,34 @@ Commit `eab5ae19` (fix, tests and design sentence; refs #616). The eight plan-re
 - [x] (suggestion) The second-stop test does not assert that `discard` was called twice, so it would pass without the rerun. Add a call-count assertion. — `tools/repos-manifest/tests/test_output.py:771` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
 
 Checked: `tests/test_output.py` 68 passed on the branch. The first three new tests failed on main's `output.py`, each at its leftover assertion (`.out.old-*`, `.out.new-*`, `.out.old-*`). The fourth passed on main, as the implementer said it would. Every cut point in `cleanup()` and the discard was traced: the second pass finishes each one. `_sweep_leftovers` matches the `.new-` name, and `_put_back_the_previous_output` matches only `.old-`. A collision with the run's own `new` cannot destroy the new output, because `new` has already been renamed to `--out` before the discard runs. The implementation notes said such a collision would cause a "could not be removed" warning; in fact the rename then succeeds without one. The design sentence matches the code. Cross-model: gemini completed and confirmed the warning-order finding. Its other must-fix (a stop raised in the body, then a second stop during the cleanup, leads to a rerun) was rejected: that matches the design sentence and plan review finding 7. Its `_remove_ours` marker-order concern was rejected because the marker is removed last. codex completed and found the must-fix above.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 15:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-616 at `6985a461`
+**Addressed**: Local Review (Pre-Push) at `9403670f` (2026-11-30 14:49 -05:00)
+**Commits**: a107dadf (fix and tests), 6985a461 (the two deferrals)
+
+### Actions
+- [x] (must-fix) A put-back after a failed second rename no longer removes what sits at the derived `.<name>.new-` name. `old = None` once the put-back rename succeeds; `_discard_previous_output` removes `doomed` only when it is not a link and either a call renamed `old` to it or `_is_ours_or_empty(doomed)` holds; otherwise it returns "<name> is not a directory this tool made; it is left as it is", which the existing warning reports. A link is never followed. — `tools/repos-manifest/src/repos_manifest/output.py:195`, `:363`
+- [x] (suggestion) Order of clearing `old` and printing the warning — `tools/repos-manifest/src/repos_manifest/output.py:362` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) Call-count assertion in the second-stop test — `tools/repos-manifest/tests/test_output.py:771` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+### How "this call renamed it" reaches the second pass
+`write_output` keeps a list `moved` beside `old` and passes it to every `_discard_previous_output` call; the call appends `doomed` right after its rename succeeds, so the second cleanup pass (which did not rename) sees it. A stop between the rename and the append is covered by the ownership test: the renamed previous output holds the marker (removed last by `_remove_ours`) or is empty.
+
+### Tests
+- New, failing before the fix (on ba1dc050's output.py): `test_a_put_back_leaves_what_sits_at_the_removal_name_alone[link]` (an extra "could not be removed (Not a directory)" warning) and `[directory]` (the foreign directory's file removed). Both pass on main's output.py, which confirms main's behaviour. Also new: `test_the_removal_leaves_what_it_did_not_move_there_alone[link|directory]`, `test_a_second_call_removes_what_the_first_call_moved_there`, `test_the_removal_of_a_link_it_moved_there_does_not_follow_it` (unit tests of the new argument; they fail on main and ba1dc050 by signature).
+- The three regression tests of the first commit still fail on main's output.py at their leftover assertion (`.out.old-*`, `.out.new-*` for the cut-after-rename test, `.out.old-*`) and pass here.
+- `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests/test_output.py`: 74 passed in 0.51s.
+- Whole `tools/repos-manifest/tests`, same way: 2164 passed in 729.30s (0:12:09).
+- The full pre-commit pass is left to the host.
+
+### No-signal paths, main vs this branch (run by a script on both)
+- Swap succeeds: both exit 0, new output in place, nothing beside it, no stderr.
+- First rename fails: both exit 1, previous output in place, nothing beside it, "ERROR: --out <out>: cannot be written (No space left on device)".
+- Second rename fails, put-back succeeds: both exit 1, previous output in place, nothing beside it, the same single ERROR line.
+- Second rename fails, put-back fails: both exit 1, no `--out`, the previous output kept in `.out.old-<pid>-<random>`, the "is now missing; the previous output is kept in ..." WARNING then the same ERROR line.
+The only difference left is the intended one: a completed swap interrupted in its cleanup now finishes the removal.
