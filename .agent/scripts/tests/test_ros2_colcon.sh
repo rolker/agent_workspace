@@ -3187,7 +3187,7 @@ test_tool_setup_distro_adds_a_distro() {
     assert_contains "an empty name: refused as a name" "'' is not a distro name the adapter reads" "$out"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro worktrees 2>&1)" || rc=$?
     assert_contains "worktrees: reserved, said why" \
-        "ERROR: setup --distro: 'worktrees' is reserved: $root/worktrees holds the root's package worktrees, so a distro cannot have that name" "$out"
+        "ERROR: setup --distro: 'worktrees' is reserved: $root/worktrees is the default worktrees directory, so a distro cannot have that name" "$out"
     # A distro that is set up: the tool's sync for it, as setup does today.
     rc=0; out="$(run_tool "$sb" "$sb" setup --distro fakefox 2>&1)" || rc=$?
     assert_eq "set up: exit 0" "0" "$rc"
@@ -4716,7 +4716,7 @@ test_setup_from_manifest() {
     # The reserved name worktrees: refused (exit 2) before anything is made.
     rc=0; out="$(run_fresh setup --manifest m/m.yaml --distro worktrees 2>&1)" || rc=$?
     assert_eq "--distro worktrees: exit 2" "2" "$rc"
-    assert_contains "--distro worktrees: reserved, said why" "setup --distro: 'worktrees' is reserved: $root/worktrees holds the root's package worktrees" "$out"
+    assert_contains "--distro worktrees: reserved, said why" "setup --distro: 'worktrees' is reserved: $root/worktrees is the default worktrees directory" "$out"
     assert_eq "--distro worktrees: init not run, the root not made" "false false" \
         "$([ -e "$sb/tool.log" ] && echo true || echo false) $([ -e "$sb/roots/deep" ] && echo true || echo false)"
     # init refuses: the root and the directory above it, both made here, are removed.

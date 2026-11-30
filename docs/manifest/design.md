@@ -235,8 +235,12 @@ lacks is the check.
   no `--distro` only from outside every distro's directory when nothing is resolved yet.
   `setup --distro <x>` (issue 503 part 3b) adds a distro: the adapter checks `<x>` against
   its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's, and
-  not `worktrees`, the root's package worktrees' directory, which `setup --manifest` and the
-  bootstrap route's distro refuse too; exit 2 before anything runs), then, with
+  not `worktrees`: `<root>/worktrees` is the default worktrees directory, the one used when
+  the registry line has no `worktrees=`, and the distro-directory rule never takes a
+  directory of that name for a distro; `setup --manifest ... --distro` and the bootstrap
+  route's distro check refuse the name too, while the rules after the distro-directory rule
+  still take a recorded `distro=worktrees` or a `resolved/worktrees/`; exit 2 before
+  anything runs), then, with
   `resolved/<x>/` there (a copy the tool set aside while replacing it, `.<x>.old-*` or
   `.<x>.new-*`, counts as there, as in the adapter's header), runs `repos-manifest sync
   --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which

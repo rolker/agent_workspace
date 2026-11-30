@@ -65,9 +65,12 @@
 #      the cwd, taken as a physical path) is <root>/<x> or below it, where
 #      <x> is a real directory (not a link) directly under the physical
 #      root, other than
-#      worktrees (a name the adapter refuses for a distro: setup --distro,
-#      setup --manifest and the bootstrap route's distro refuse it) and
-#      names starting with a dot: x, and only x. A call from
+#      worktrees (<root>/worktrees is the default worktrees directory, the
+#      one used when the registry line has no worktrees=; three places
+#      refuse the name for a distro: setup --distro, setup --manifest ...
+#      --distro and the bootstrap route's distro check, _rc_distro; rules
+#      1a and 2 below still take a recorded distro=worktrees or a
+#      resolved/worktrees/) and names starting with a dot: x, and only x. A call from
 #      inside the project's registered worktrees directory (worktrees=,
 #      wherever it is, or <root>/worktrees) never matches here, so a
 #      worktree is never taken for a distro whatever the override. The
@@ -421,10 +424,13 @@ _rc_distro() {
 }
 
 # The distro name `worktrees` refused, in one place: <root>/worktrees is
-# where the root's package worktrees are made, and rule 1 of the header
-# never takes it for a distro's directory. $1 says what named it.
+# the default worktrees directory (the one used when the registry line has
+# no worktrees=), and rule 1 of the header never takes a directory of that
+# name for a distro's. Called by the three places that check a name the
+# user gives: setup --distro, setup --manifest ... --distro and
+# _rc_distro (the bootstrap route). $1 says what named it.
 _rc_reserved_distro_refusal() {
-    echo "ERROR: $1: 'worktrees' is reserved: $(_rc_root)/worktrees holds the root's package worktrees, so a distro cannot have that name" >&2
+    echo "ERROR: $1: 'worktrees' is reserved: $(_rc_root)/worktrees is the default worktrees directory, so a distro cannot have that name" >&2
 }
 
 # Root under which distro underlays live: ROS_ROOT_DIR from the process
