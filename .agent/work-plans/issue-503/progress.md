@@ -2069,3 +2069,46 @@ Readers checked: every caller of session_root.sh reads fields by key (`sed -n 's
 - [x] (suggestion) The comment says `--every` covers every distro "when steps 1 and 2 choose none"; since 1a, validate from inside a worktree with `distro=` checks that distro only: say "steps 1, 1a and 2" — `.agent/project_types/ros2_colcon/adapter.sh:818`
 - [x] (suggestion) The supersession parenthetical was added inside ADR-0020's decision 6 text; ADR-0008 permits Status-line notes and References additions only: keep the Status note and add ADR-0023 to References instead (gemini) — `docs/decisions/0020-plugin-enabled-once-at-user-scope.md:132`
 - [x] (suggestion) Rule 1a takes the nearest `.worktree-repos` walking up, so a file of that name inside a checked-out package would shadow the aggregate worktree's header; read it from the worktree root under the registered worktrees directory (codex) — `.agent/project_types/ros2_colcon/adapter.sh:796`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 10:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-503 at `0ddbbf97`
+**Addressed**: Local Review (Pre-Push) at `92d1e52f` (2026-11-30 09:55 -05:00)
+**Commits**: 5574ccbd, 29222689, e5acf26b, 68c70a63, 9bf2950a, e475362b, d9d1fd2d, 0ddbbf97
+
+### Actions
+- [x] (must-fix) `session_distro` had no ADR: new ADR-0024 (the verb, why the calling directory decides, the owner's 2026-11-18 words quoted); ADR-0011 gains only a Status-line note and a References entry (ADR-0008); review guide row 0011 and a new row 0024, script reference, design contract bullet, register rows 0011 and 0024 (24 rows), change-log row — `docs/decisions/0024-session-distro-verb.md` (5574ccbd)
+- [x] Reusing a worktree from another distro's directory: `worktree_enter.sh` compares the header's `distro=` with `adapter session_distro` from the calling directory and refuses with exit 3, naming both; enters as before when the directory chooses none; `start-task` stops on exit 3 instead of falling through to creation; tests in `test_ros2_colcon.sh`; guide, design, script reference — `.agent/scripts/worktree_enter.sh` (0ddbbf97)
+- [x] Roadmap line "A worktree of a package repo builds against an instance in the tool's layout" restored to the owner's text with no check — `docs/manifest/roadmap.md:34` (e5acf26b)
+- [x] Dot-directory accepted / `subdir=` called a distro: `session_root.sh` refuses a dot-directory of the root (tests); `start-task` and `run-issue` report the directory and say only `session_distro` names a distro; ADR-0023, design, manifest design and references say `subdir=` names a directory — `.agent/scripts/session_root.sh` (e475362b, d9d1fd2d)
+- [x] Worktrees-directory refusal now checked before the nested-repo test (tests for a repository in a package worktree and a `worktrees=` directory inside another repository) — `.agent/scripts/session_root.sh` (e475362b)
+- [x] Directories between the root and the session's are checked for `.claude`/`.mcp.json`, the message naming each path; ADR-0023 says so as a consequence of the owner's condition (his quoted words unchanged); tests — `.agent/scripts/session_root.sh` (e475362b)
+- [x] `--every` comment names steps 1, 1a and 2 — `.agent/project_types/ros2_colcon/adapter.sh:818` (68c70a63)
+- [x] ADR-0020's supersession parenthetical moved out of decision 6 into References (Status note kept) — `docs/decisions/0020-plugin-enabled-once-at-user-scope.md` (29222689)
+- [x] Rule 1a reads only `<worktrees dir>/<w>/.worktree-repos`, never one found walking up; tests with a shadowing file, a shadowing file alone, and a file outside the worktrees directory — `.agent/project_types/ros2_colcon/adapter.sh:791` (9bf2950a)
+
+### Suites run (each on its own, from the worktree)
+- test_session_root.sh: 101 passed, 0 failed
+- test_ros2_colcon.sh: 1308 passed, 0 failed, 0 skipped
+- test_worktree_enter_stderr.sh: 35 passed, 0 failed
+- test_worktree_create.sh: PASS: 113, FAIL: 0
+- test_adapter.sh: 262 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_user_tier_guard.sh: 64 passed, 0 failed
+- test_skill_paths.sh: 261 passed, 0 failed
+- test_project_integration_audit.sh: 286 passed, 0 failed
+- test_register_session_root.sh: 87 passed, 0 failed
+- test_sitrep_root.sh: 82 passed, 0 failed
+- test_sitrep_checks.sh: 301 passed, 0 failed
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_plan_correlation.sh: 18 passed, 0 failed
+- `check_design_anchors.sh`: exit 0
+The full pre-commit pass was left to the host.
+
+### Left for the host or owner
+- The roadmap line "A session says which distro of its root it is working on" still carries the parenthetical added in part 3 and the check `file-contains .agent/scripts/session_root.sh subdir=`; with `subdir=` now a directory and never a distro, that check does not show the line true either. Not changed here (the direction named only the other line); the owner's call whether to restore it the same way.
