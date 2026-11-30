@@ -3190,8 +3190,26 @@ test_tool_setup_distro_adds_a_distro() {
     rc=0; out="$(run_tool "$sb" "$root/fakefox/core" setup --distro fakefox2 2>&1)" || rc=$?
     assert_eq "from inside <root>/fakefox: exit 2" "2" "$rc"
     assert_contains "from inside <root>/fakefox: both distros named" "setup --distro fakefox2: the call comes from $root/fakefox/core, which is distro fakefox's" "$out"
-    assert_contains "from inside <root>/fakefox: where to run it from" "Run it from $root, from the workspace or from outside $root" "$out"
+    assert_contains "from inside <root>/fakefox: where to run it from" \
+        "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project toolsys: cd " "$out"
+    assert_not_contains "from inside <root>/fakefox: never 'from outside the root' (the dispatcher refuses that)" "from outside $root" "$out"
     assert_eq "from inside <root>/fakefox: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # What the hint says, as the dispatcher has it: from a directory inside
+    # another registered root, with --project, accepted; from a directory
+    # inside neither the workspace nor a registered root, refused before
+    # the adapter runs.
+    local other
+    other="$(mktemp -d -p "$SANDBOX")/otherroot"
+    mkdir -p "$other/sub"
+    echo "otherroot ros2_colcon $other" >> "$sb/.agent/projects.local"
+    TOOL_ADD_REFUSE=1 run_tool "$sb" "$other/sub" setup --distro fakefox2 >/dev/null 2>&1 || true
+    assert_eq "from inside another registered root, with --project: accepted, add-distro run" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -f "$sb/tool.log"
+    rc=0; out="$(run_tool "$sb" "$(dirname "$other")" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from a directory inside no registered root and not the workspace: exit 1" "1" "$rc"
+    assert_contains "from outside every root: the dispatcher's refusal" "is neither inside the workspace" "$out"
+    assert_eq "from outside every root: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     # From a package worktree recorded for fakefox: refused the same way.
     wt="$root/worktrees/issue-toolsys-owner-pkg_a-9"
     mkdir -p "$wt"

@@ -179,8 +179,12 @@ lacks is the check.
   sync without needing the resolve. The adapter does not read the tool's settings, so it
   cannot tell a distro's directory from another directory there: a directory under the root
   that is not a distro is taken as one and refused (as not a distro the tool resolved), since
-  a wrong distro chosen without a word is worse than a refusal. A call from anywhere else (the root itself, `<root>/worktrees/...`,
-  outside the root) is for the one distro under `resolved/` when there is exactly one, a
+  a wrong distro chosen without a word is worse than a refusal. A call from anywhere else (the
+  root itself or a directory in it that this rule does not take, the registered worktrees
+  directory outside a worktree that records a distro, or, with `--project <name>`, the
+  workspace checkout or a directory inside another registered root; the dispatcher refuses a
+  call from a directory inside neither the workspace checkout nor a registered root) is for
+  the one distro under `resolved/` when there is exactly one, a
   resolve the tool has set aside while replacing it (`.<d>.old-*`, `.<d>.new-*`) counting as
   `<d>` with no usable resolve;
   otherwise `validate` checks every one, one after another, and fails naming each that fails
@@ -190,7 +194,11 @@ lacks is the check.
   `sync` that replaces `resolved/<distro>/` meanwhile (in two renames) cannot leave a loop with
   no layer. The rule, and which distros a call covers, is stated once, in the header of
   `adapter.sh`; the dispatcher passes the calling directory, `--from` or the current
-  directory, as `ACTIVE_PROJECT_FROM`. On a root with several distros, then: registration passes from the
+  directory, as `ACTIVE_PROJECT_FROM`. The dispatcher refuses, for every verb and before the
+  adapter loads, a call whose directory (`--from <dir>` when given, else the current
+  directory), taken as a physical path (a symbolic link counts where it points), is inside
+  neither the workspace checkout whose `.agent/scripts/adapter` is run (its own
+  `worktrees/workspace/...` included) nor a registered project root. On a root with several distros, then: registration passes from the
   workspace or a session at the root, since its gate runs `validate`; a package worktree is
   made with `worktree_create.sh --project <name>` called from inside `<root>/<distro>/`
   (every adapter call it makes comes from that directory, so all read that distro), and
@@ -213,7 +221,8 @@ lacks is the check.
   top of a root with one distro, that one), or its refusal as it is (several distros and the
   session in none of them); they say nothing about a distro when it prints nothing.
   `setup --distro <x>` names its distro itself, for a distro being added: it is taken from
-  the root, the workspace or outside the root (where no directory chooses one), and from
+  a directory that chooses no distro (the root itself, for one, or, with `--project <name>`,
+  the workspace checkout or a directory inside another registered root), and from
   inside `<x>`'s own directory or a worktree recorded for `<x>`; from inside another distro
   `<y>`'s directory, or a worktree recorded for `<y>`, it is refused (exit 2), naming both
   and where to run it from. The argument never overrides the calling directory.

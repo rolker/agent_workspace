@@ -86,9 +86,14 @@
 #      distro= (a worktree made before the field existed), falls through:
 #      such a worktree on a root with several distros is refused, as
 #      before.
-#   2. otherwise (the root itself, <root>/worktrees/..., outside the root):
-#      the one distro under resolved/ (a directory resolved/<d>/, or one
-#      the tool set aside while replacing it, .<d>.new-* or .<d>.old-*,
+#   2. otherwise (the root itself or a directory in it that rule 1 does
+#      not take, the registered worktrees directory outside a worktree that
+#      records a distro, or, with --project <name>, the workspace checkout or
+#      a directory inside another registered root; the dispatcher refuses a
+#      call from a directory inside neither the workspace checkout nor a
+#      registered root): the one distro under resolved/ (a directory
+#      resolved/<d>/, or one the tool set aside while replacing it,
+#      .<d>.new-* or .<d>.old-*,
 #      which counts as d with no usable resolve), when there is exactly one;
 #   3. otherwise refuse, listing them; except `validate`, which then checks
 #      every one, one after another, and fails if any fails, naming it (so
@@ -117,9 +122,11 @@
 # by the rules of its own design, and leaves one with local work.
 # `setup --distro <x>` and nothing else (issue 503 part 3b) names the
 # distro itself: <x> must be a name the adapter reads (its rule:
-# lowercase letters, digits and '_'), and the call must come from the
-# root, the workspace or outside the root, or from inside <x>'s own
-# directory or a worktree recorded for <x>; from inside another distro
+# lowercase letters, digits and '_'), and the call must come from a
+# directory for which steps 1 and 1a choose no distro (the root itself,
+# for one, or, with --project <name>, the workspace checkout or a directory
+# inside another registered root), or from inside <x>'s own directory or a
+# worktree recorded for <x>; from inside another distro
 # <y>'s directory or worktree it is refused (the calling directory chooses
 # the distro, and the argument never overrides it). With
 # resolved/<x>/ there (the list _rc_tool_distros gives), it runs the
@@ -1051,7 +1058,7 @@ _rc_tool_setup_distro() {
     _rc_tool_distro_select --dir || return 1
     if [ -n "$_RC_TOOL_DISTRO" ] && [ "$_RC_TOOL_DISTRO" != "$x" ]; then
         echo "ERROR: setup --distro $x: the call comes from ${ACTIVE_PROJECT_FROM:-an unknown directory}, which is distro $_RC_TOOL_DISTRO's (inside $root/$_RC_TOOL_DISTRO/, or a package worktree recorded for $_RC_TOOL_DISTRO); the directory a call comes from chooses the distro, and --distro does not override it" >&2
-        echo "Run it from $root, from the workspace or from outside $root: cd $(printf '%q' "$root") && $(printf '%q' "$WORKSPACE_ROOT")/.agent/scripts/adapter --project $(_rc_name) setup --distro $x" >&2
+        echo "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project $(_rc_name): cd $(printf '%q' "$root") && $(printf '%q' "$WORKSPACE_ROOT")/.agent/scripts/adapter --project $(_rc_name) setup --distro $x" >&2
         _RC_TOOL_DISTRO=""
         return 2
     fi
