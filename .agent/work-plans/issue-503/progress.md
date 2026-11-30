@@ -2470,3 +2470,17 @@ On the cold read's first suggestion, I checked Codex's claim in the code. In dis
 Asked again at the findings checkpoint for pull request 614 after the cold read (Local Review at `2698f43b`, Codex, approved) and the Integrated Review at `7bed6c01` (CI all-pass on `b7c023ef`, no must-fix, two suggestions): "Merge pull request 614 now, with F1 and F2 deferred?" The option he chose read: "F1 and F2 are ticked as deferred and the merge runs now through the merge script, which checks the review and CI itself. Issue 503 stays open for the second-distro part." The dialog quoted F1 (`.agent/scripts/worktree_enter.sh:323`, Codex's must-fix downgraded by the lead reviewer and by triage, with the reasons), F2 (`.agent/scripts/session_root.sh:235`, the `.mcp.json` test against ADR-0023's "a file or a link"), and the dismissed Codex claim at `worktree_enter.sh:331`.
 
 Outside reviewers for this pull request: Gemini and Codex ran in pre-push rounds 1 and 2 and in the PR-mode re-review; Copilot was requested once and answered "unable to review ... insufficient remaining quota" (review 6116881149, read by triage); the cold read's agent was Codex. During this drive the owner said "Stop asking and waiting for copilot"; asked whether to open an issue to change `/run-issue` and the standing rules to match, he answered "No".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:42 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan names part 3b but does not plan it, so proceed is not open)
+**After**: plan
+**Decision**: revise
+
+The plan checkpoint after a merge. Pull request 614 (part 3: a session inside a distro's directory, and its distro carried into worktrees) merged on 2026-11-30; the issue is still open because part 3b remains: `setup` for a distro not set up yet. It waited for the tool's `add-distro`, which merged the same day as pull request 623 (issue 509). `plan.md` is unchanged since its last review, but it only names part 3b ("A later part 3b, planned when 509 merges"), so there is no reviewed plan to implement. The drive runs on the owner's go-ahead of 2026-11-30: "While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work."
+
+What the revision has to plan: on a root the tool set up with a directory per distro, the adapter's `setup --distro <x>` for a distro not yet there runs `repos-manifest add-distro <x> --yes` (today it refuses a second distro and names `add-distro`); what registration does with a second distro; the roadmap line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance". The plan's older sentence that 3b passes `--manifest-ref` and the vcs arguments to `add-distro` no longer holds: pull request 623 built the core only, and `add-distro` takes a name and `--yes`. This is the last part: its pull request says "Closes #503" if the issue's acceptance list is then met, and the plan walks that list.
+
+This part changes only the adapter's use of the tool and registration from a manifest: manifest work, lighter review level.
