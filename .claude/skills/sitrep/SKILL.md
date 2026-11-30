@@ -1037,12 +1037,14 @@ due", "recent" or "cannot tell" (a date or count is missing).
   line is missing. `red` gives one Problems line per `ci_main_red=`
   line, in words: the workflow's name, then "failing since <date>" when
   the runs read show where the failures began (the first failed run
-  after the last passing one), "failing in every run read, back to
-  <date>" when no passing run is among them, or "failing since at least
-  <date>" when the run before had another result or could not be read;
-  never a start date the runs do not show. Then the latest failed run's
+  after the last passing one), "failing in every finished run read, back
+  to <date>" when no passing run is among them, or "failing since at
+  least <date>" when the run before had another result or could not be
+  read, or an earlier attempt of a re-run was not read; never a start
+  date the runs do not show. Dates are when the failing attempt ran, not
+  when its run was first created. Then the latest failed run's
   date, commit and what started it (a push, a scheduled run, a manual
-  run), and whether that commit is still the newest on the branch, the
+  run: the only events counted), and whether that commit is still the newest on the branch, the
   branch's head is now another commit, or the script cannot tell. "It is being
   re-run" or "a newer run has not finished yet" when the script says so
   (the line stays until a run finishes and passes), and the run's link.
@@ -1194,9 +1196,11 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   scripts, skills or docs. <Judgment>.
 - Deferral due: <the deferral, as written>.
 - CI on <branch>: <workflow> failing since <date>, the first failed run
-  after the last passing one | failing in every run read, back to
-  <date> | failing since at least <date>. Last failed <date>, commit
-  <sha>, from <a push | a scheduled run | a manual run | ...>. <Still
+  after the last passing one | failing in every finished run read, back
+  to <date> | failing since at least <date>. Last failed <date>[,
+  <timed out | could not start | waiting for approval | went stale>,
+  when the result is not `failure`], commit <sha>, from <a push | a
+  scheduled run | a manual run>. <Still
   the newest commit on <branch>. | <branch>'s head is now another
   commit. | Cannot tell whether <branch>'s head has moved.> [It is being re-run.] [A
   newer run has not finished yet.] <run link> (one per failing
