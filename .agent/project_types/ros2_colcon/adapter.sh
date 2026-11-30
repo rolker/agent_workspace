@@ -815,8 +815,8 @@ _rc_tool_worktree_distro() {
 # The distro rule (the header's steps 1, 1a, 2 and 3), in one place: sets
 # _RC_TOOL_DISTRO, or refuses, naming the next step. Run outside a
 # subshell so the choice holds for the rest of the run. Which distros a
-# call covers is decided here too: with --every (validate), when steps 1
-# and 2 choose none, _RC_TOOL_DISTROS is every distro under resolved/ and
+# call covers is decided here too: with --every (validate), when steps 1,
+# 1a and 2 choose none, _RC_TOOL_DISTROS is every distro under resolved/ and
 # _RC_TOOL_DISTRO is left empty for the caller to set to each in turn;
 # with --sync (setup and sync), nothing under resolved/ chooses none (the
 # tool's sync then syncs every distro it recorded); otherwise
