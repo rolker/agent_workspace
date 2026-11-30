@@ -1107,7 +1107,7 @@ _rc_tool_setup_distro() {
     _rc_tool_distro_select --dir || return 1
     if [ -n "$_RC_TOOL_DISTRO" ] && [ "$_RC_TOOL_DISTRO" != "$x" ]; then
         echo "ERROR: setup --distro $x: the call comes from ${ACTIVE_PROJECT_FROM:-an unknown directory}, which is distro $_RC_TOOL_DISTRO's (inside $root/$_RC_TOOL_DISTRO/, or a package worktree recorded for $_RC_TOOL_DISTRO); the directory a call comes from chooses the distro, and --distro does not override it" >&2
-        echo "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project $(_rc_name): cd $(printf '%q' "$root") && $(printf '%q' "$WORKSPACE_ROOT")/.agent/scripts/adapter --project $(_rc_name) setup --distro $x" >&2
+        echo "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project $(_rc_name): $(_rc_setup_distro_cmd "$x")" >&2
         _RC_TOOL_DISTRO=""
         return 2
     fi
@@ -1494,13 +1494,20 @@ adapter_env() {
     done < <(_rc_layers)
 }
 
+# `setup --distro <x>` as a command that runs from any directory: cd to
+# the root, then the workspace's adapter by its full path. Printed by
+# _rc_tool_setup_distro's hint and by _rc_setup_already_refusal.
+_rc_setup_distro_cmd() {
+    printf 'cd %q && %q/.agent/scripts/adapter --project %s setup --distro %s' \
+        "$(_rc_root)" "$WORKSPACE_ROOT" "$(_rc_name)" "$1"
+}
+
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
-# _rc_setup_from_manifest's two checks. Setup with no arguments syncs the
-# distro the calling directory chooses (_rc_tool_sync with no argument),
-# not the --distro given, so no sync command for that distro is printed.
+# _rc_setup_from_manifest's two checks. One way on only: adding a distro,
+# with <distro> as a placeholder, never the --distro the call gave.
 _rc_setup_already_refusal() {
-    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project $(_rc_name) setup; to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
+    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
 }
 
 # `setup --manifest <file> --distro <d> [--role <r>] [--with <group>]...

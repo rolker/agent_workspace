@@ -3317,8 +3317,10 @@ test_tool_setup_distro_adds_a_distro() {
     # setup --manifest ... --distro on a set-up root: still refused, naming setup --distro.
     rc=0; out="$(run_tool "$sb" "$sb" setup --manifest "$(dirname "$root")/m.manifest.yaml" --distro fakefox2 2>&1)" || rc=$?
     assert_eq "setup --manifest on a set-up root: exit 1" "1" "$rc"
-    assert_contains "setup --manifest on a set-up root: names setup --distro" \
-        "to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project toolsys setup --distro <distro>" "$out"
+    assert_contains "setup --manifest on a set-up root: names setup --distro, from the root by full paths" \
+        "To add a distro it does not have yet: cd $root && $sb/.agent/scripts/adapter --project toolsys setup --distro <distro>" "$out"
+    assert_not_contains "setup --manifest on a set-up root: no sentence on setup with no arguments" "Setup with no arguments" "$out"
+    assert_not_contains "setup --manifest on a set-up root: no bare relative adapter path" " .agent/scripts/adapter" "$out"
     # --distro with other arguments but no --manifest, on a set-up root:
     # the set-up refusal (exit 1), never "needs --manifest".
     local extra
@@ -3329,13 +3331,41 @@ test_tool_setup_distro_adds_a_distro() {
         out="$(run_tool "$sb" "$sb" setup --distro fakefox2 $extra 2>&1)" || rc=$?
         assert_eq "setup --distro fakefox2 $extra on a set-up root: exit 1" "1" "$rc"
         assert_contains "setup --distro fakefox2 $extra: set up already" "is set up already (it holds .repos-manifest/)" "$out"
-        assert_contains "setup --distro fakefox2 $extra: names setup --distro alone" "run setup with --distro <distro> alone" "$out"
+        assert_contains "setup --distro fakefox2 $extra: names setup --distro, from the root by full paths" \
+            "To add a distro it does not have yet: cd $root && $sb/.agent/scripts/adapter --project toolsys setup --distro <distro>" "$out"
         assert_not_contains "setup --distro fakefox2 $extra: no sync command for fakefox2" "sync --distro fakefox2" "$out"
-        assert_contains "setup --distro fakefox2 $extra: setup with no arguments, for the calling directory's distro" \
-            "Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project toolsys setup;" "$out"
+        assert_not_contains "setup --distro fakefox2 $extra: no sentence on setup with no arguments" "Setup with no arguments" "$out"
+        assert_not_contains "setup --distro fakefox2 $extra: no bare relative adapter path" " .agent/scripts/adapter" "$out"
         assert_not_contains "setup --distro fakefox2 $extra: not 'needs --manifest'" "needs --manifest" "$out"
         assert_eq "setup --distro fakefox2 $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     done
+    # The command the refusal prints runs as printed (issue 629): taken
+    # from its output, <distro> replaced, run from the root on this
+    # two-distro root. fakefox2 is resolved here, so it is its sync.
+    _rc_run_printed() {  # <sb> <start dir> <refusal output> <distro>
+        local line cmd
+        line="$(grep -m1 'is set up already' <<< "$3")"
+        cmd="${line##*: }"
+        cmd="${cmd//<distro>/$4}"
+        (cd "$2" && export ROS_ROOT_DIR="$1/rosroot" && PATH="$1/bin:$PATH" COLCON_LOG="$1/colcon.log" \
+            VCS_LOG="$1/vcs.log" && eval "$cmd")
+    }
+    out="$(run_tool "$sb" "$sb" setup --distro fakefox2 --role dev 2>&1)" || true
+    rm -f "$sb/tool.log"
+    rc=0; _rc_run_printed "$sb" "$root" "$out" fakefox2 >/dev/null 2>&1 || rc=$?
+    assert_eq "the refusal's command, run as printed on a two-distro root: exit 0, the tool's sync --distro fakefox2" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox2 EXIT:0" "$rc $(cat "$sb/tool.log" 2>/dev/null)"
+    # And for a distro the root does not have: on a one-distro root, the
+    # printed command with fakefox2 runs the tool's add-distro.
+    local sb1 root1
+    sb1="$(make_sandbox)"
+    make_toolchain_stubs "$sb1"
+    root1="$(make_tool_root "$sb1" fakefox)"
+    out="$(run_tool "$sb1" "$sb1" setup --distro fakefox2 --role dev 2>&1)" || true
+    rm -f "$sb1/tool.log"
+    rc=0; _rc_run_printed "$sb1" "$root1" "$out" fakefox2 >/dev/null 2>&1 || rc=$?
+    assert_eq "the refusal's command, run as printed for a new distro: exit 0, the tool's add-distro fakefox2" \
+        "0 TOOL_RAN_IN:$root1 ARGS:add-distro fakefox2 --yes EXIT:0" "$rc $(cat "$sb1/tool.log" 2>/dev/null)"
     # --role alone (no --distro): still needs --manifest and --distro.
     rc=0; out="$(run_tool "$sb" "$sb" setup --role dev 2>&1)" || rc=$?
     assert_eq "setup --role alone on a set-up root: exit 2" "2" "$rc"
@@ -4748,8 +4778,12 @@ test_setup_from_manifest() {
     assert_eq "a root set up already: exit 1" "1" "$rc"
     assert_contains "a root set up already: says so, naming the tool's sync" \
         "is set up already (it holds .repos-manifest/)" "$out"
-    assert_contains "a root set up already: setup with no arguments, for the calling directory's distro" \
-        "Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project fresh setup;" "$out"
+    assert_contains "a root set up already: names setup --distro, from the root by full paths" \
+        "To add a distro it does not have yet: cd " "$out"
+    assert_contains "a root set up already: the workspace's adapter, <distro> a placeholder" \
+        "/.agent/scripts/adapter --project fresh setup --distro <distro>" "$out"
+    assert_not_contains "a root set up already: no sentence on setup with no arguments" "Setup with no arguments" "$out"
+    assert_not_contains "a root set up already: no bare relative adapter path" " .agent/scripts/adapter" "$out"
     assert_not_contains "a root set up already: no sync command for the --distro given" "sync --distro fakefox" "$out"
     assert_eq "a root set up already: init not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     rm -rf "$root"
