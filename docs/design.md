@@ -521,7 +521,8 @@ Status: `decided`
   is read from the tool's resolved files for one distro, chosen by the directory the call comes from
   (the dispatcher's `ACTIVE_PROJECT_FROM`), else the one distro resolved, else refused (`validate`
   then checks every distro); its `setup` and
-  `sync` run the tool's `sync`, `build` runs the tool's `build` with the distro's environment sourced
+  `sync` run the tool's `sync`, and `setup --distro <x>` from outside every other distro's directory
+  runs the tool's `add-distro <x> --yes` for a distro not resolved yet (part 3b), `build` runs the tool's `build` with the distro's environment sourced
   first (part 4), `test` is the colcon loop over its layers given the resolved repos on disk, and
   `validate` reads the tool's `status --json` (failing as its exit status does) and refuses a `role=`,
   `distro=` or manifest source recorded beside the tool's. A `.repos-manifest/` the adapter cannot use is an error naming the way out with the tool's own
@@ -1277,6 +1278,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-24 | Sessions and roots | The bullet on the user-tier file says where the four worktree scripts take their root: the main checkout git names for their location, also as the copy inside a linked worktree, refused when there is no such workspace checkout (`wt_main_root`); the other workspace scripts are unchanged. Sessions and roots grows by 2 lines, past the 60-line prompt already: the helper's cases stay in the `_worktree_helpers.sh` header and `script_reference.md` | #585 | 1288 |
 | 2026-11-24 | Registry and adapters | Table 1: the `worktree_enter.sh` and `worktree_list.sh` citations in Table 1 refreshed (enter 146-180, list 182), which the four worktree scripts' new root lines moved; the create and remove citations, already off before this change, are left for a refresh of their own | #585 | 1289 |
 | 2026-11-30 | Change log | Main merged into issue 585's branch (pull request 609): the rows of both sides are kept, the rows main gained since (#498, #503, already on main) before #585's, and their line counts are each side's own file at the time; the Table 1 citations #585 refreshed (enter 146-180, list 182) still hold in the merged scripts; this row's count is the merged file's | #585 | 1333 |
+| 2026-11-30 | Registry and adapters | `ros2_colcon`'s `setup --distro <x>` adds a distro to a root the manifest tool set up (issue 503 part 3b): the tool-route bullet says it runs the tool's `add-distro <x> --yes` for a distro not resolved yet, from outside every other distro's directory; the rule and its refusals live in the `ros2_colcon/adapter.sh` header and `docs/manifest/design.md`. The section grows by 1 line | #503 | 1335 |
 
 ## Glossary
 
