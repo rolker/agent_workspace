@@ -359,3 +359,36 @@ The cold read's two suggestions, deferred by the fix pass, for the findings ques
 - The sentence "A .worktree-repos ... that cannot be read ... is refused" is true only for a regular file: the `-f` test treats a broken symbolic link, or a directory of that name, as no record — `.agent/project_types/ros2_colcon/adapter.sh:859`, `:97`, `docs/manifest/design.md:216`
 
 Outside reviewers: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex, with substance (the must-fix); Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 17:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #630 at `7c65029e`
+**Sources**: 3 (Local Review (Pre-Push) @ `a986d62a` via the host's first publish Checkpoint; Local Review @ `591a5238` (Codex cold read) via the second publish Checkpoint; this triage's own read of commit `75430168`, which no reviewer read), CI rollup
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No pull-request reviews or conversation comments (Copilot not requested: owner, 2026-11-30). CI at the time of writing: Lint (pre-commit), Validate Adapter Contract and Validate Documentation pass on both runs; the two repos-manifest test jobs (Python 3.10, 3.14) still pending on both runs; the caller re-checks before the merge checkpoint.
+
+The fix at `75430168`, read here: the new refusal, for both callers (`_rc_setup_from_manifest`'s no-`--manifest` branch at adapter.sh:1567 and its set-up check at :1594; `adapter_setup` sends every call with arguments other than `--distro <x>` alone there), reads "Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project <name> setup; to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project <name> setup --distro <distro>". The old false `sync --distro <x>` is gone, and the second command works as printed from the workspace checkout. The first does not: reproduced in a sandbox with the suite's helpers (two-distro root fakefox+fakefox2, the refusal from `setup --distro fakefox2 --role dev`, then the printed `.agent/scripts/adapter --project toolsys setup` run from the workspace checkout): exit 1, "holds several distros (fakefox, fakefox2), and the call comes from <workspace>, which is in none of them", tool not run. The relative path resolves only in the workspace checkout, which is no distro's directory, so on a root with several distros the printed step never runs as printed (from the root: exit 127, no such file). It works on a one-distro root (rule 2). With nothing resolved, `_rc_tool_sync` syncs every recorded distro, which "the distro the directory chooses" does not say either.
+
+### Findings
+- [ ] (must-fix, triage read of `75430168`) The set-up refusal's first step fails as printed on a root with several distros: `.agent/scripts/adapter --project <name> setup` resolves only from the workspace checkout, which chooses no distro, so `_rc_tool_distro_select --sync` refuses (exit 1, reproduced). Print a form that works, e.g. `cd <root>/<distro> && <WORKSPACE_ROOT>/.agent/scripts/adapter --project <name> setup` or with `--from <root>/<distro>` (as :1110 prints the absolute dispatcher path), say that with one distro, or none resolved, the call's directory does not matter, and add a test that runs the printed step on a two-distro root — `.agent/project_types/ros2_colcon/adapter.sh:1503`, tests `.agent/scripts/tests/test_ros2_colcon.sh:3333-3335`, `:4751-4753`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Move the "Round 2 ... suggestion 1" comment down to the test it describes — `.agent/scripts/tests/test_ros2_colcon.sh:4106` (test at :4141)
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) On a set-up root `setup --manifest m --distro worktrees` gets the reserved-name refusal (exit 2) before "set up already" (exit 1); put the reserved check after the route check — `.agent/project_types/ros2_colcon/adapter.sh:1574`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The another-registered-root case asserts only the failing add-distro; add the success path (exit 0) — `.agent/scripts/tests/test_ros2_colcon.sh:3242`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) One `mkdir` with ~1000 long paths (~350 KB of arguments); create in batches — `.agent/scripts/tests/test_ros2_colcon.sh:4127`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The second unreadable-file case guards on `id -u` rather than `[ -r ]`, prints no SKIPPED line, asserts no message — `.agent/scripts/tests/test_ros2_colcon.sh:4516-4521`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The unreadable refusal runs before the `project=` check, so another project's unreadable worktree in a shared `worktrees=` directory refuses this project's call; say so in the comment — `.agent/project_types/ros2_colcon/adapter.sh:859-861`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Comment line of 130 characters left unwrapped — `.agent/project_types/ros2_colcon/adapter.sh:892`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Outside the diff: `_rc_is_optional_layer` / `_rc_is_optional_repo` still end a pipeline in `grep -q` under pipefail — `.agent/project_types/ros2_colcon/adapter.sh:331-343`
+- [ ] (suggestion, Local Review @ `591a5238`, Codex) In `--dir` mode `known="$(_rc_tool_distros)"` ignores a failed listing; refuse when it fails — `.agent/project_types/ros2_colcon/adapter.sh:919`
+- [ ] (suggestion, Local Review @ `591a5238`, Codex) "A .worktree-repos ... that cannot be read ... is refused" holds for a regular file only (the `-f` gate passes a dangling link or a directory as no record) — `.agent/project_types/ros2_colcon/adapter.sh:859`, `:97`, `docs/manifest/design.md:216`
+
+Noted, not this pull request (from the first publish Checkpoint): the dispatcher's guard refuses a `worktrees=` directory outside both the root and the workspace while the adapter header and design say "wherever it is"; the manifest tool could itself refuse a distro named `worktrees`; the tool's "already recorded" hint could name a sync step that works from outside the root.
+
+### False positives
+- None this round. (Resolved, not carried: pre-push suggestion 2, the `sync --distro <x>` step, by `75430168`; pre-push suggestion 4, the exit-status wording, by `65ae664b`.)
