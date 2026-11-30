@@ -515,3 +515,42 @@ Reviewers: Claude adversarial (fresh sub-agent, the fix diff): no finding. Gemin
 - `test_sitrep_ci_main.sh`: Results: 121 passed, 0 failed
 - `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
 - `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 2 of 3)
+
+**PR**: #619 at `c84c0bbb`
+**Addressed**: Local Review at `f34eafab` (2026-11-30 14:12 -05:00); the host's direction on the event rule's side effect
+**Commits**: c84c0bbb
+
+This entry answers the host's direction on the event rule's side effect. The rule stays. A workflow that only ever runs on left-out events gives no permanent Problems line, and a failed push run can no longer be pushed out of the window by runs of other events.
+
+### Actions
+- [x] Each active workflow's runs are listed per counted event: `gh run list --workflow <id> --branch <b> --event <e> --limit 50` for push, schedule and workflow_dispatch. The three lists are merged newest first by creation, the order the API cuts them in. When a list is full, the merge stops at its oldest run, since that event's older runs were not read. Every existing rule applies to the merge unchanged. — `.agent/scripts/sitrep_ci_main.sh` (`Workflow.evaluate`)
+- [x] A workflow with no run of a counted event on the branch is not a check of it. It is left out of the verdict, gets no line, and is counted in the first line of green and running: `ci_main=green (2 workflows; latest finished run <date>; 1 more has never run as a check of main)` ("have" for more than one). When every active workflow is of that kind: `ci_main=none (no active workflow has run as a check of main)`. Red and unknown keep "<k> of <n> active workflows", where <n> counts these workflows too. — `.agent/scripts/sitrep_ci_main.sh` (`main`, header)
+
+### What the real gh did with `--event` (gh 2.104.0, read-only, cli/cli)
+- GitHub filters it before `--limit` cuts the list. On the Code Scanning workflow, branch trunk, limit 50: unfiltered, the window went back to 2026-11-09. `--event push` returned 50 push runs back to 2026-11-06, and `--event schedule` returned 44 schedule runs back to 2026-02-01.
+- An empty list prints `[]` with exit 0. `--event workflow_dispatch` on that workflow, and all three counted events on the Issue Triaging workflow (whose runs are all `issues`), each printed that.
+- The stubs mirror this. In `test_sitrep_ci_main.sh` the run list filters by `--event` before `--limit`. In `test_sitrep_checks.sh` the project step-6 stub answers only `--event push` and gives `[]` for the other events.
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: "a failed push run behind 60 issue_comment runs of the same workflow is still red" (with "and named"). Failed against the previous script (it read `unknown`).
+- New: "the runs of event push / schedule / workflow_dispatch are listed on their own". Failed against the previous script.
+- New: "a full list stops the merge: an older run of another event is not the last passing one". Guards the merge; it passed on the previous script too.
+- Changed to the new behaviour: the left-out-only case is now "not a check: counted, never green, no line" (plus a `lacks` for its name). "50 newer pull_request runs do not hide a failed push run: red" replaces the old 50-pull_request "unknown" case. The green and running lines now say "1 more has never run as a check of main", and none says "no active workflow has run as a check of main".
+- The malformed-run case now gives its run `"event":"push"`, so the event filter does not drop it. The call-count case expects 9 calls: three run lists per active workflow.
+- Run against the previous script, the new suite gave 20 FAIL, 108 passed. With the change it passes.
+- Skill text: neither step 6 nor step 8 names the changed states ("never run on", none's wording), so it is unchanged.
+
+### Wall time
+- `sitrep_ci_main.sh --repo rolker/agent_workspace`: 3.27 s and 3.0 s, answering `ci_main=green (1 workflow; latest finished run 2026-11-30)`.
+- `--repo cli/cli` (17 active workflows, 51 run lists): 11.66 s, inside the 60 s deadline. Its "Issue Triaging" could-not-tell line is gone, and the real red line stays.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 128 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
