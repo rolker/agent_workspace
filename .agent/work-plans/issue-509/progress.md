@@ -117,3 +117,59 @@ Manifest work, lighter review level.
 **Plan**: `.agent/work-plans/issue-509/plan.md` at `924c2738`
 
 Core `add-distro <name> --yes` only, per the Checkpoint: refusals in the design's order, manifest resolved before anything is written, config.yaml replaced under a small config lock, first sync of that distro through `sync_distros`. `--manifest-ref`/`manifest_version`, the `--` pass-through and the local-copy line are not built (listed for veto in the plan). Tests per refusal row plus an interruption test; design, spec-side and roadmap edits in the same change.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 13:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #509 — repos-manifest: `add-distro` adds a distro to a system directory
+**Plan**: `.agent/work-plans/issue-509/plan.md` at `924c2738`
+**Branch**: `feature/issue-509`
+
+Reviewed against the Checkpoint's scope (core `add-distro <name> [--yes]`), not the issue's older text. Repository: rolker/agent_workspace.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Core command only; one new module, ~9 files. The three cut items are listed for veto. |
+| Issue alignment | Good | Covers the Checkpoint's directions (acceptance reworded, interruption test, `init` rows, `NOT_BUILT`, adapter call later). Serves, as checked: "Flexibility" (`README.md#workspace-goals`); `tools/repos-manifest/docs/design.md#adding-a-distro` (root: `docs/design.md#registry-and-adapters`); all three anchors exist. |
+| File targeting | Good | Source claims verified: `Config.distros` a list of names, `read_config` refuses any key in a `distros` entry, `config_text` writes `{}` per entry, `replace_file` writes aside and renames, `sync_distro` takes `hold_build_lock(..., holder="sync")` and raises `Refusal` before changing anything, `sync_distros` catches it per distro, `resolve_for`/`plan_distros`/`fetch_from_named` as described, `manifest._NAME` exists, `init.summary`/`init.ask` importable, `cli.py` has no `add-distro` parser. Two doc targets are vague (findings 7, 8). |
+| Consequences | Needs work | Design Refusals rows 1/9/279 and the sentence under the table not listed (finding 6); tool roadmap line 41 not named (finding 8). |
+| Principle alignment | Good | Minimal; tests per row. `config.lock` is a mechanism choice that earns its place only as finding 1 shapes it. |
+| ADR compliance | Good | ADR-0017, ADR-0022, ADR-0013 handled. |
+| ROS conventions | N/A | Workspace tool plan. |
+
+### Findings
+
+1. **[Approach, major] `add_distro.py` step 2: write the re-read config, not `new_config`.** The plan builds `new_config` from the config read at step a and writes `config_text(new_config)` after re-reading under the lock. If another `add-distro` recorded Y meanwhile, that write drops Y: the very race the lock is for. Under the lock, write `re-read config + name` and pass that config to `sync_distros`; simpler still, compare the re-read `Config` (less `distros`) with the step-a one and refuse "config.yaml changed while this ran; run it again" if it differs. Use a blocking `flock(LOCK_EX)` for `hold_config_lock` (held for milliseconds; `Stopped` still interrupts it), which removes the "held config lock" refusal and its test. No deadlock or staleness: the config lock is released before `sync_distro` takes the distro lock, never nested, and `flock` dies with the process.
+2. **[Approach, minor] `add_distro.py` step 2: repeat check e (`<name>/` exists) under the lock too**, before the replace. Otherwise something made at `<name>/` between e and `os.mkdir` records the distro, then fails with a bare `OSError` message after the record.
+3. **[Approach, minor] `add_distro.py`: set the `recorded` flag inside the same `signals_held()` block as `replace_file`** (as `init.make_system_dir`'s `on_made` callback does); a signal between the replace and the flag would otherwise say "nothing was changed" over a recorded distro.
+4. **[Approach, minor] `add_distro.py`/`sync.py`: the next step after a failed clone.** `closing()` prints `FINISH` = "run `repos-manifest sync` to finish", which at the system top syncs the first distro too. Print `sync --distro <name>` instead (a parameter to `closing`, or a line after it), and make the clone-failure test assert it.
+5. **[Tests, minor] `tests/test_add_distro.py`: "a lock held on the new distro by another sync (nothing changed)" is wrong.** The distro lock is taken inside `sync_distros`, after the record and the `mkdir`; the result is exit 1, the distro recorded, `sync --distro <name>` the next step. Assert that, or drop the case (no real run can hold an unrecorded distro's lock: a racing `add-distro` of the same name is refused at check d under the config lock).
+6. **[Consequences, minor] `tools/repos-manifest/docs/design.md` Refusals:** step 6 must also (a) rewrite `init` row 9's next step to what `init.py` will print (no `add-distro <name> --manifest-ref <ref>`), (b) rewrite `add-distro`'s "does not list the distro" row (line ~279) to "add the distro to its `distros:`" as step 1f prints, (c) change the sentence under the table (line ~281) to name `--manifest-ref` instead of `add-distro`, (d) change "Adding a distro"'s "finished with `sync`" to `sync --distro <name>`. "Which manifest a distro reads" has no "not built" note to lose; it needs one added (`manifest_version`, `--manifest-ref` and the local copy are not built).
+7. **[Approach, minor] `add_distro.py` step 1f: for a path manifest, call `require_tools()` after the resolve and before the question**, as `init` does; the plan names it only for the git form.
+8. **[Docs, minor] Roadmaps:** `docs/manifest/roadmap.md` line 28 becomes true; give it `file-exists tools/repos-manifest/src/repos_manifest/add_distro.py` (the vocabulary already allows `file-exists`, line 27). `tools/repos-manifest/docs/roadmap.md` line 41 ("holds more than one distro, and gains another later without moving the first") also becomes true; give it `file-exists src/repos_manifest/add_distro.py`, as line 34 does. The tool's `README.md` has no command list to edit; add an `add-distro` paragraph under "What works today" beside `init` and `sync`.
+9. **[Scope, note] `--manifest-ref` via argparse (exit 2) differs from the Checkpoint's "stays as a refusal of the option".** Argparse is smaller and acceptable; if kept, the design's `add-distro` section says `--manifest-ref` is not accepted yet (a usage error, exit 2), not "the row is not built". Host's call, not the owner's.
+10. **[Tests, low] `tests/test_add_distro.py` success test:** also assert `status` at the system top covers both distros and `show`/`build` at the top give the existing "several distros; name one" error, so the two-distro behaviour is pinned.
+
+On the owner's over-engineering concern: `--yes` and the terminal row earn their place (the design already says `add-distro` asks and `--yes` skips; the row is init's four lines, and the adapter needs `--yes`). `config.lock` earns its place only shaped as finding 1; without it a lost entry leaves a cloned `<name>/` that a repeated `add-distro` refuses ("move it out of the way"). The design accepts the same race for `state.yaml`, so the veto alternative (a documented limit) is coherent. No finding is an owner question.
+
+### Summary
+
+The plan is sound and scoped to the Checkpoint; its claims about `system.py`, `sync.py`, `init.py` and `cli.py` hold. One real defect (finding 1: the locked write uses a stale config) and several small directions for the implementer; none needs a re-plan.
+
+### Recommended Actions
+
+- [ ] Finding 1: write the re-read config plus the name under a blocking `config.lock`, or refuse when it changed.
+- [ ] Finding 2: recheck `<name>/` under the lock.
+- [ ] Finding 3: set `recorded` inside the `signals_held()` block with the replace.
+- [ ] Finding 4: name `sync --distro <name>` after a failed clone.
+- [ ] Finding 5: fix the distro-lock-held test expectation, or drop it.
+- [ ] Finding 6: the four design Refusals/Adding-a-distro edits, and the "not built" note in "Which manifest a distro reads".
+- [ ] Finding 7: `require_tools()` for a path manifest before the question.
+- [ ] Finding 8: checks on both roadmap lines; README paragraph.
+- [ ] Finding 9: say in the design how `--manifest-ref` is rejected.
+- [ ] Finding 10: two-distro `status`/`show`/`build` assertions.
