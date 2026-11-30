@@ -1601,6 +1601,11 @@ run_step 6
     && pass "(skill 6) research: Last verified, else Added, against 30 and 90 days" || fail "(skill 6) research '$OUT'"
 [[ "$OUT" == *"ci_main=skipped (no GitHub repository for this root)"* && ! -s "$MARK/gh" ]] \
     && pass "(skill 6) main's CI: a root with no GitHub repository is skipped, no gh call" || fail "(skill 6) CI '$OUT' gh: $(cat "$MARK/gh" 2>/dev/null)"
+mv "$W6/.agent/scripts/sitrep_ci_main.sh" "$SB/ci_main.saved"
+run_step 6
+[[ $RC -eq 0 && "$OUT" == *"ci_main=unknown (the check did not run)"* && "$OUT" == *"audit_adrs=3"* ]] \
+    && pass "(skill 6) main's CI: a missing script is one unknown line, the other facts kept" || fail "(skill 6) CI missing rc=$RC '$OUT'"
+mv "$SB/ci_main.saved" "$W6/.agent/scripts/sitrep_ci_main.sh"
 [[ "$OUT" == *"design_doc_changed=$D40 days=40 commits_since_touching_agent_claude_docs=1"* ]] \
     && pass "(skill 6) documentation: commits since design.md changed, under .agent/.claude/docs only" || fail "(skill 6) docs '$OUT'"
 [[ "$OUT" != *design_anchors* && "$OUT" == *"session_type=workspace"* && "$OUT" == *"default_branch=main"* ]] \

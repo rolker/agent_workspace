@@ -995,7 +995,8 @@ elif ! out="$("$WS_ROOT/.agent/scripts/check_design_anchors.sh" "$ROOT" 2>&1)"; 
 fi
 # Main's CI: GitHub's last verdict on the default branch, per workflow
 # (read only; its header gives the rules). `none` as pr_source is skipped.
-"$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)"
+ci="$("$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)" 2>/dev/null)"
+if [ "${ci#ci_main=}" != "$ci" ]; then printf '%s\n' "$ci"; else echo "ci_main=unknown (the check did not run)"; fi
 ```
 
 Each problem is printed as its facts, then one judgment word: "probably
@@ -1028,8 +1029,9 @@ due", "recent" or "cannot tell" (a date or count is missing).
   When it is `unknown` or "cannot tell", the Problems heading reads
   "Problems (as of local main)". At 0 nothing is said.
 - **Main's CI**: `ci_main=` is GitHub's last finished verdict on the
-  default branch, workflow by workflow; a merge no longer waits for it,
-  so a failure after a merge shows here. `ci_main_branch=` names the
+  default branch, workflow by workflow. A run on the default branch can
+  fail after its merge, and no merge waits for that run, so this is
+  where such a failure shows. `ci_main_branch=` names the
   branch read, GitHub's default branch, which can differ from the local
   one; <branch> below is that name, or "the default branch" when the
   line is missing. `red` gives one Problems line per `ci_main_red=`
@@ -1041,7 +1043,7 @@ due", "recent" or "cannot tell" (a date or count is missing).
   never a start date the runs do not show. Then the latest failed run's
   date, commit and what started it (a push, a scheduled run, a manual
   run), and whether that commit is still the newest on the branch, the
-  branch has newer commits, or the script cannot tell. "It is being
+  branch's head is now another commit, or the script cannot tell. "It is being
   re-run" or "a newer run has not finished yet" when the script says so
   (the line stays until a run finishes and passes), and the run's link.
   A result other than `failure` is named in words: timed out, could not
@@ -1051,7 +1053,9 @@ due", "recent" or "cannot tell" (a date or count is missing).
   each `ci_main_unknown=` line, beside red or under `unknown`, is one
   Problems line, "CI on <branch>: could not tell <workflow>'s result
   (<why>)", with the run's link when the line has one. `unknown` with no
-  such line is one line: "CI on <branch>: could not be read (<why>)".
+  such line, `ci_main=unknown (the check did not run)` (the script is
+  missing or printed no `ci_main=` line) and a state not named here are
+  each one line: "CI on <branch>: could not be read (<why>)".
   `green`, `running` and `none` print nothing. `skipped` prints nothing
   either: hosting is optional, so a root with no GitHub repository is an
   ordinary case, unlike the skipped checks below, which name a file
@@ -1193,14 +1197,15 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   after the last passing one | failing in every run read, back to
   <date> | failing since at least <date>. Last failed <date>, commit
   <sha>, from <a push | a scheduled run | a manual run | ...>. <Still
-  the newest commit on <branch>. | <branch> has newer commits. | Cannot
-  tell whether <branch> has newer commits.> [It is being re-run.] [A
+  the newest commit on <branch>. | <branch>'s head is now another
+  commit. | Cannot tell whether <branch>'s head has moved.> [It is being re-run.] [A
   newer run has not finished yet.] <run link> (one per failing
   workflow, only when red)
 - CI on <branch>: could not tell <workflow>'s result (<why>). [<run
   link>] (one per workflow not read, beside red or when unknown)
 - CI on <branch>: could not be read (<why>). (only when unknown names
-  no workflow)
+  no workflow, the check did not run, or the state is one step 6 does
+  not name)
 - <only when present: local main behind GitHub, a failed anchor check,
   a malformed Direction section, a step whose check could not run, a
   check skipped for a file this root does not have, worktrees that

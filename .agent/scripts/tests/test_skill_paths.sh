@@ -287,20 +287,21 @@ has() {  # <file> <label> <fixed text>...: every text appears in the file,
 # workflow it could not read and prints nothing for a root with no GitHub
 # repository, and step 8's Problems list has the lines' format.
 has "$SITREP" "sitrep step 6: main's CI is read through sitrep_ci_main.sh for the root's own repository" \
-    '"$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)"'
+    'ci="$("$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)" 2>/dev/null)"' \
+    'else echo "ci_main=unknown (the check did not run)"; fi'
 has "$SITREP" "sitrep step 6: the Main's CI rule (the branch read named, red per workflow, no start date the runs do not show, a re-run or newer run noted, each workflow not read a line, unknown one line, skipped silent)" \
     '- **Main'"'"'s CI**: `ci_main=` is GitHub'"'"'s last finished verdict on the default branch, workflow by workflow' \
     '`ci_main_branch=` names the branch read' \
     'never a start date the runs do not show' \
     '"It is being re-run" or "a newer run has not finished yet"' \
     'each `ci_main_unknown=` line, beside red or under `unknown`, is one Problems line, "CI on <branch>: could not tell <workflow>'"'"'s result (<why>)"' \
-    '`unknown` with no such line is one line: "CI on <branch>: could not be read (<why>)"' \
+    '`unknown` with no such line, `ci_main=unknown (the check did not run)` (the script is missing or printed no `ci_main=` line) and a state not named here are each one line: "CI on <branch>: could not be read (<why>)"' \
     '`skipped` prints nothing either: hosting is optional, so a root with no GitHub repository is an ordinary case'
 has "$SITREP" "sitrep step 8: the Problems list has the CI lines' format" \
     '- CI on <branch>: <workflow> failing since <date>, the first failed run after the last passing one' \
-    'Cannot tell whether <branch> has newer commits.' \
+    'Cannot tell whether <branch>'"'"'s head has moved.' \
     '- CI on <branch>: could not tell <workflow>'"'"'s result (<why>).' \
-    '- CI on <branch>: could not be read (<why>). (only when unknown names no workflow)'
+    '- CI on <branch>: could not be read (<why>). (only when unknown names no workflow, the check did not run, or the state is one step 6 does not name)'
 
 if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
