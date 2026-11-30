@@ -2666,3 +2666,21 @@ Downgrade check (cold read, `adapter.sh:821`): it holds. `_rc_tool_worktree_dist
 
 ### False positives
 - None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:52 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 627 (part 3b), together with the merge question as the manifest-work rule says, after the Integrated Review at `d9862ffa` (CI all-pass on `6f2da2c`, no must-fix, nine suggestions from the pre-push review and the Codex cold read, two found by both). The dialog said what the part does, gave the host's correction of its own earlier statement ("from the root, the workspace or outside the root" was wrong: the dispatcher refuses a caller outside the workspace and every registered root; the pull request's description was corrected before the question, and the same phrase in `docs/manifest/design.md:216` and `adapter.sh:1054` is F1), listed all nine with their `file:line`, and offered fixing F1 before merging as an option. The option he chose read: "I open one follow-up issue holding F1 to F9, with F1 marked as a wrong statement in the design to fix first, tick them as deferred, and merge. Issue 503 stays open for your by-hand run."
+
+The follow-up issue for this pull request's deferred suggestions is #629 (one issue, its body naming pull request 627), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+Issue 503 after this merge: every part that builds something is delivered (pull requests 513, 514, 562, 610, 614, 627). What stays open is the owner's by-hand acceptance run of his project from the manifest; the loop does not close the issue.
