@@ -183,3 +183,15 @@ The plan is sound and scoped to the Checkpoint; its claims about `system.py`, `s
 **Decision**: proceed
 
 The Plan Review at `fcdcfeab` found the plan ready, with one major finding and nine smaller ones; all ten go into the implement handoff as directions. Host's choices where a finding leaves one: finding 1, the `config.lock` is kept, in the form the review gives (a blocking `flock`; the config written is the one re-read under the lock plus the new name, and that config is the one passed to the sync; no "held config lock" refusal), rather than dropped with the race written down as a known limit: about twenty lines against a silently lost distro entry. Finding 9, `--manifest-ref` is not offered on `add-distro`; argparse refuses it as a usage error with exit 2, and the design says so. Finding 5, the held-distro-lock test expects exit 1 with the distro recorded.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-509 at `ec82c098`
+
+- `1c23c295` New `add_distro.py` (`add-distro <name> [--yes]`), `hold_config_lock` in `system.py` (blocking `flock`), `closing(results, finish)` parameter in `sync.py`, `manifest.NAME`/`NAME_RULE` made public, `cli.py` parser; `tests/test_add_distro.py` (30 tests).
+- `8edd9469` `init`'s row 1 (system with `--distro-dirs`) and row 9 messages name `add-distro <name>`; `test_init_refusals.py`: `add-distro` out of `NOT_BUILT`, a check that no message names `add-distro` with `--manifest-ref`.
+- `ec82c098` Tool `docs/design.md` ("Adding a distro", Refusals rows and notes, "Which manifest a distro reads" not-built note, sync edge case, "What is built", "Not built yet", Open questions), `README.md` paragraph, `file-exists` checks on the two roadmap lines (both evaluate true), `docs/manifest/design.md` lines 339 and 564.
+- All ten plan-review findings applied. Departures from the plan: the config lock is blocking with no "held config lock" refusal or test (finding 1); the held-distro-lock test expects exit 1 with the distro recorded (finding 5); `init` row 9 drops the git-form distinction, since `add-distro` has no `--manifest-ref`; added tests for a distro recorded, and a `<name>/` made, while the question waits (findings 1, 2).
+- Tests: `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests`: "2152 passed in 724.08s" (the venv's editable install points at the main checkout, so PYTHONPATH was needed to test this branch's source; REPOS_MANIFEST_REQUIRE_COLCON not set). `bash .agent/scripts/tests/test_sitrep_checks.sh`: "301 passed, 0 failed". The full pre-commit pass was left to the host.
