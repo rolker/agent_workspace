@@ -91,3 +91,21 @@ The owner said: "a project root that holds several distros, starting with one, a
 - [ ] Rewrite the acceptance to what is built: drop the local-copy sentence; say the first distro's directories, `resolved/<distro>/` and state entry are unchanged, and that `config.yaml` gains one entry.
 - [ ] Decide in the plan, and write into the design, the open question of a new distro whose manifest lacks the system's role or a group: resolve before writing anything, refuse with nothing changed, name the role or group.
 - [ ] Plan the adapter's use: `setup`'s call is `add-distro <name> --yes`; confirm with #503's plan that no other flag is assumed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:23 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the scope is cut back to the owner's own words; nothing his words ask for is dropped)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review at `44d3b156` finds the core sound and the issue over-scoped and stale against the code. The drive was started on the owner's go-ahead of 2026-11-30: "While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work."
+
+Scope for this pull request, the core: `add-distro <name> [--yes]` run inside a system directory set up with `init --distro-dirs`; the seven `add-distro` rows of the design's Refusals table (the name-rule and case-twin row included); the manifest resolved for the new distro before anything is written, so a manifest that lacks the system's role or a group for it refuses with nothing changed; the distro recorded in `config.yaml`; its directory made; the first sync of that distro only, through the per-distro sync `sync` already has; tests; the design and roadmap edits that follow (ADR-0017).
+
+Left out, as beyond what the owner asked for. His words for this feature (2026-11-18): a project root that holds several distros, "starting with one, adding more". On 2026-11-30 he said of a later part of the tool: "I just want to make sure that when http(s) support gets added, it doesn't get over-engineered from specs I didn't ask for." Read in that spirit, these three, which only the agent-written issue and design ask for, are not built here and are listed for his veto in the hand-back: `--manifest-ref` on `add-distro` with a per-distro `manifest_version` in `config.yaml` (a manifest kept on a different branch per distro; the largest piece, touching `Config`, `read_config` and the manifest read of five commands); the `-- <vcs import arguments>` pass-through (not built for `init` or `sync` either); and the acceptance line about the manifest's own local copy (it rests on parts of `sync` that are not built). The `--manifest-ref` refusal row stays as a refusal of the option until it is built.
+
+Directions for the plan: the acceptance reworded (the first distro's directories, its `resolved/<distro>/` and its state entry are unchanged; `config.yaml` is replaced whole and `state.yaml` gains an entry); an interruption after the `config.yaml` replace is finished by `sync --distro`, tested; `init`'s refusal rows that will now name `add-distro`, and `tests/test_init_refusals.py`'s `NOT_BUILT` list; the workspace adapter will call it as `add-distro <name> --yes` in a later part of issue 503, not in this pull request.
+
+Manifest work, lighter review level.
