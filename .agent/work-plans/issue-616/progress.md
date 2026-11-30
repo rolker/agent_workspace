@@ -78,3 +78,11 @@ The Issue Review at `c88dab91` reads the cause from the code and the failed job'
 The review asks the owner to choose between holding the signals through the cleanup and catching `Stopped` around it, finishing the removal, then raising it again. Decided by the host as mechanism and listed for his veto: catch `Stopped` around the removal of the previous output, finish the removal, then raise it again. Either form finishes the removal before the stop takes effect, so the interrupt is delayed by the same short time; the catch keeps the signals-held region as the design describes it ("held during the two moves") and changes nothing else. A deterministic test raises `Stopped` inside `_discard_previous_output` and fails before the fix; the existing test is left as it is, with no sleep or retry.
 
 Manifest work, lighter review level. One small pull request.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 19:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-616/plan.md` at `25adc1c3`
+
+Run the whole cleanup in the swap's `finally` a second time when `Stopped` interrupts it, then re-raise the stop; a second interrupt during that pass ends the run and the next `resolve` sweeps the leftover. The catch covers the whole cleanup rather than only `_discard_previous_output`, because a late `Stopped` can land just before the discard call too. Tests raise `Stopped` deterministically; one design sentence added. Single small PR, about 20 lines of code.
