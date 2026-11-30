@@ -206,3 +206,24 @@ A call that worked before prints and does the same, except where the branch mean
 - [ ] (suggestion) `need_plain_value`'s refusal prints a value holding control characters raw (now reached by `--with`, `--fetch-from`, `--distro`, `--role`); quote it as the manifest refusals do — `.agent/scripts/register_project.sh:260`
 - [ ] (suggestion) The dry run still passes git locations init refuses: `https:///x`, `ssh://host` (no path), `gh:` followed by a control character (`.` in the ERE matches it), and `user@host:` without `--manifest-path` gets "add --manifest-path" then, with it, "drop --manifest-path"; tighten `manifest_is_url`'s tail to a non-control character and align `manifest_is_remote`'s two older clauses — `.agent/scripts/register_project.sh:890`
 - [ ] (suggestion) The git-form cut-short test runs the printed sync with the stub but does not register afterwards; the real-tool test that does starts from a local file — `.agent/scripts/tests/test_register_project.sh:1037`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:58 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one pre-push review approved the branch and the full pre-commit pass passed)
+**After**: publish
+**Decision**: publish
+
+The Local Review (Pre-Push) at `f80f2fba` approved the branch (round 1, Ship: recommended; no must-fix, six suggestions). After it the host merged origin/main (`7f5cdc06`), because pull request 609 (the four worktree scripts take the workspace's main checkout as their root) had merged; the merge was clean and touches none of this branch's files. The host's full pre-commit pass then ran on `7f5cdc06` with no SKIP and every hook passed, the script suites included (exit 0).
+
+The review's six suggestions, for the findings question and the one follow-up issue:
+
+- `--distro` and `--role` are now refused when they start with `-` even without `--manifest` (before, `--distro -x` wrote `distro=-x` to the registry line); the comment's reason is wrong for that case: say it is deliberate or check only with `--manifest` — `.agent/scripts/register_project.sh:253`
+- An existing directory named like `a:b` now gets the "URL or git location, add --manifest-path" message instead of "is not a regular file"; move the `elif [ -e ]` branch above `manifest_is_remote` — `.agent/scripts/register_project.sh:962`
+- `$(...)` strips trailing newlines before the control-character check, so a refused value ending in a newline prints as a different value; test `$MANIFEST` itself — `.agent/scripts/register_project.sh:930`
+- The `need_plain_value` refusal prints control characters raw, and four more options now reach it; quote the value as the manifest refusals do — `.agent/scripts/register_project.sh:260`
+- The dry run still passes some locations `init` refuses (`https:///x`, `ssh://host` with no path, `gh:` followed by a control character), and `user@host:` without `--manifest-path` is told to add it, then to drop it once added; tighten the pattern and align the two older clauses of `manifest_is_remote` — `.agent/scripts/register_project.sh:890`
+- The cut-short git-form test runs the printed sync step against the stub but never registers afterwards; the real-tool test that does register starts from a local manifest file — `.agent/scripts/tests/test_register_project.sh:1037`
+
+Outside reviewers: Gemini ran (three must-fix ratings, downgraded by the lead reviewer: none a regression, the tool refuses each input; one of its claims, that the tool reads schemes case-insensitively, was wrong). Codex ran (two must-fix ratings, downgraded for the same reason). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
