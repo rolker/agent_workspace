@@ -605,3 +605,25 @@ Checked:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 13:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #609 at `2a2f2e20`
+**Sources**: 3 (Local Review round 4 @ `2a2f2e20` (code head: merge `a001d481`), the merge of origin/main and only that; the Integrated Review at `7435374` (no open findings); CI rollup); no hosted review and no comment on the pull request; no Copilot review requested (the cold cross-model read ran on 2026-11-24)
+**Cross-source confirmations**: 0
+**CI**: pending (Validate Documentation: pass x2; Validate Adapter Contract: pass x1, running x1; Lint (pre-commit): running x2; repos-manifest tests Python 3.10: running x2; Python 3.14: running x2; read 13:38). The owner skipped the CI wait for this merge (Checkpoint 2026-11-30 13:32), with the host's full local pre-commit pass on this head standing in; that pass is the host's to report, not read here.
+
+Since the Integrated Review at `7435374` (no open findings): the pull request conflicted with main; the owner chose "Update, local pass, merge". The merge `a001d481` of origin/main `f1d007d4` had one conflict, the `docs/design.md` Change log, both sides kept. Round 4 reviewed that merge only and approved with nothing open: the branch's diff against its base is the same before and after except the merge row's count (1330 to 1333, the merged file's 1333 lines, checked here with `wc -l`), and main changed none of the four worktree scripts or `_worktree_helpers.sh`. The `sources` helper finds no open finding covering this head. It lists the cold-read Local Review at `95cc260` as stale with one open box: the end-to-end outside-worktree refusal test, deferred by the owner on 2026-11-24 and already ruled so in both earlier Integrated Reviews; it stays deferred (ticked below with its deferral), not open.
+
+Ruling on the round-4 note (not a finding): the branch's merge row (`docs/design.md:1279`) names "the rows main gained since (#498, #503, already on main)" while main's two #615 rows (1275, 1276) now sit before #585's rows too. Accepted as a record row; no fix before the merge. Each thing it claims holds: the #498 and #503 rows are main's and sit before #585's; every row's count is its own side's file at the time (1300 and 1328 are #615's branch file, as its own merge row 1276 says); the row's count, 1333, is the merged file's. The #615 rows explain themselves through their own merge row. The parenthetical is incomplete, not wrong, and the doc anchors check passed in round 4.
+
+Pull request text checked against the branch at `2a2f2e20`: "three history rows (two for this change, one for the merge of main)" holds (1277, 1278, 1279 are #585's only rows); "250 checks" holds (round 4 and the merge's implementation: 250 passed, suite unchanged by the merge). It needs one addition for the merge question: the Review section stops at round 3 of 2026-11-30. Missing: the second merge of main (one conflict, the `docs/design.md` Change log, both sides kept, nothing else changed), round 4 (a review of that merge only, approved, nothing open), and that the CI wait is skipped for this merge on the owner's word with the host's full local pre-commit pass in its place (the "host's full pre-commit pass" line there is the 2026-11-24 one). Optional: "one for the merge of main" could say the row covers both of today's merges.
+
+### Findings
+- [x] (suggestion, Local Review (Codex cold read) @ `95cc260`) End-to-end test of the four scripts refusing from a workspace worktree outside the main checkout's worktrees folder, with `worktree_remove.sh` deleting nothing — `.agent/scripts/tests/test_worktree_main_root.sh:194` (deferred: by the owner at the findings checkpoint 2026-11-24, carried to a follow-up; not reopened)
+
+### False positives
