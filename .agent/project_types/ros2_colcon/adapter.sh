@@ -812,7 +812,9 @@ _rc_tool_read_layers() {
     file="$(_rc_manifest_dir)/layers.txt" || return 1
     _RC_TOOL_LAYERS="$(_rc_layer_lines "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     [ -n "$_RC_TOOL_LAYERS" ] && return 0
-    if ! _rc_tool_distros | grep -qxF "$_RC_TOOL_DISTRO"; then
+    # grep reads to the end (no -q): under pipefail a grep that stops at
+    # its match leaves the list's sort writing into a closed pipe.
+    if ! _rc_tool_distros | grep -xF -- "$_RC_TOOL_DISTRO" >/dev/null; then
         local root d list=""
         root="$(_rc_root)"
         while IFS= read -r d; do
@@ -1103,7 +1105,8 @@ _rc_tool_setup_distro() {
         _RC_TOOL_DISTRO=""
         return 2
     fi
-    if _rc_tool_distros | grep -qxF "$x"; then
+    # No -q, as in _rc_tool_read_layers: the list is read to its end.
+    if _rc_tool_distros | grep -xF -- "$x" >/dev/null; then
         _rc_tool_sync "$x"
         return
     fi

@@ -4082,6 +4082,35 @@ tool_distros() {  # <sb> <root>
 # unmatched pattern gives no name. The disappearance is staged by
 # removing a set-aside directory the moment the function tests it with
 # [ (a name gone between the glob and its use cannot be timed in a test).
+test_tool_distro_list_read_to_the_end() {
+    echo "TEST: tool route: a long list of resolved distros is read to its end, so a match early in it is never lost to a closed pipe under pipefail (issue 629)"
+    local sb root out rc=0 target pad i
+    local -a dirs=()
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    # About 1000 names of 250 characters (some 250 KB, well past a pipe's
+    # buffer), the target sorting first: grep -q would stop reading at the
+    # first line and leave sort writing into a closed pipe.
+    pad="$(printf '%0245d' 0)"
+    target="a$pad""0000"
+    for i in $(seq 1 1000); do
+        dirs+=("$root/.repos-manifest/resolved/b$(printf '%04d' "$i")$pad")
+    done
+    mkdir "${dirs[@]}" "$root/.repos-manifest/resolved/$target"
+    : > "$root/.repos-manifest/resolved/$target/layers.txt"
+    # setup --distro <target>: resolved, so its sync, never add-distro.
+    rc=0; out="$(run_tool "$sb" "$sb" setup --distro "$target" 2>&1)" || rc=$?
+    assert_eq "setup --distro <first of 1000>: the tool's sync, not add-distro" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro $target EXIT:0" "$rc $(cat "$sb/tool.log" 2>/dev/null)"
+    # Its layers.txt is empty: "cannot be used", never "not resolved".
+    mkdir -p "$root/$target"
+    rc=0; out="$(run_tool "$sb" "$root/$target" env 2>&1)" || rc=$?
+    assert_eq "env from <root>/<first of 1000>, empty layers.txt: refused" "1" "$rc"
+    assert_contains "empty layers.txt: cannot be used" "the manifest tool's last resolve for distro $target cannot be used" "$out"
+    assert_not_contains "empty layers.txt: never 'not a distro the tool resolved'" "is not a distro the manifest tool has resolved" "$out"
+}
+
 test_tool_distros_counts_each_name_globbed() {
     echo "TEST: tool route: _rc_tool_distros counts each name its globs returned; an unmatched pattern is no distro"
     local sb root res out
@@ -5165,6 +5194,7 @@ mr_test test_tool_distro_rule_never_moves_on
 mr_test test_tool_set_aside_resolve_is_a_distro
 mr_test test_tool_distro_listed_once_beside_its_set_aside
 mr_test test_tool_distros_counts_each_name_globbed
+mr_test test_tool_distro_list_read_to_the_end
 mr_test test_tool_not_a_distro_directory
 mr_test test_tool_links_are_not_candidates
 mr_test test_tool_sync_steps_run_literally
