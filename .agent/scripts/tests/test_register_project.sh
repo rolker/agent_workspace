@@ -960,6 +960,22 @@ for mp in sys/m.yaml a/..b/m.yaml ./m.yaml; do
         bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init https://***@example.invalid/sys.git --manifest-path $3 --distro-dirs"* ]]' _ "$rc" "$out" "$(printf '%q' "$mp")"
 done
 
+echo "TEST: a refused --manifest or --manifest-path holding a control character is printed quoted, so it cannot break the line; an ordinary one prints as given"
+for dry in "" --dry-run; do
+    out="$(mreg "$MG" --manifest $'bad\nname' --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "--manifest with a newline, with --manifest-path ${dry:-(real run)}: the value printed as \$'bad\\nname' inside the ERROR line, nothing written" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: --manifest \$'"'"'bad\\nname'"'"' with --manifest-path: "* ]] && [[ "$2" != *$'"'"'\nname'"'"'* ]] && [ ! -e "$3" ] && [ ! -s "$4" ]' _ "$rc" "$out" "$MG" "$MLOG"
+    out="$(mreg "$MG" --manifest $'https://u:secret@h/x\r' --distro fakefox $dry)"; rc=$?
+    check "a masked URL with a carriage return, without --manifest-path ${dry:-(real run)}: masked and quoted, the password nowhere" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: --manifest \$'"'"'https://***@h/x\\r'"'"': a URL or git location is read as a git repo"* && "$2" != *secret* && "$2" != *$'"'"'\r'"'"'* ]]' _ "$rc" "$out"
+    out="$(mreg "$MG" --manifest "$MGURL" --manifest-path $'/m\tx.yaml' --distro fakefox $dry)"; rc=$?
+    check "--manifest-path with a tab ${dry:-(real run)}: printed quoted in its refusal" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: --manifest-path \$'"'"'/m\\tx.yaml'"'"': the manifest file is named"* && "$2" != *$'"'"'\t'"'"'* ]]' _ "$rc" "$out"
+    out="$(mreg "$MG" --manifest "https://u:secret@h/x" --distro fakefox $dry)"; rc=$?
+    check "an ordinary masked URL ${dry:-(real run)}: printed as before, unquoted" \
+        has "$out" "ERROR: --manifest https://***@h/x: a URL or git location is read as a git repo"
+done
+
 echo "TEST: --manifest-path: a type that lists local-file only is refused for the git form, and no type is chosen for it"
 cp "$WSM/.agent/project_types/ros2_colcon/registration.conf" "$SANDBOX/rc.conf.orig"
 sed -i 's/^manifest=.*/manifest=local-file/' "$WSM/.agent/project_types/ros2_colcon/registration.conf"
