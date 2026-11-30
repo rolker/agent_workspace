@@ -300,6 +300,30 @@ else
     fi
 fi
 
+# A package worktree records the distro of the directory it was made from
+# (distro= in its .worktree-repos header, ADR-0024). Entering it from a
+# directory that chooses another distro would have the session work on one
+# distro while every call from inside the worktree reads the other, so it
+# is refused, naming both, with exit 3 (found, but not entered; a caller
+# tells it from "not found", exit 1). The session's distro is the adapter's
+# session_distro from the calling directory; when that names none (a type
+# without a distro) or refuses (a root with several distros and the call
+# in none of them, as at the root), there is nothing to compare and the
+# worktree's own distro= decides inside it.
+if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_DIR/.worktree-repos" ]; then
+    wt_read_manifest "$WORKTREE_DIR" >/dev/null
+    if [ -n "$WT_MANIFEST_DISTRO" ] && [ -n "$WT_MANIFEST_PROJECT" ]; then
+        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>/dev/null)" || _SESSION_DISTRO=""
+        if [ -n "$_SESSION_DISTRO" ] && [ "$_SESSION_DISTRO" != "$WT_MANIFEST_DISTRO" ]; then
+            echo "Error: the worktree $WORKTREE_DIR was made for distro '$WT_MANIFEST_DISTRO' (distro= in its .worktree-repos), but this session's directory ($PWD) chooses distro '$_SESSION_DISTRO'" >&2
+            echo "Enter it from a session in the '$WT_MANIFEST_DISTRO' distro's directory (or at the root), or remove it and create it again from this one" >&2
+            unset _SESSION_DISTRO
+            return 3 2>/dev/null || exit 3
+        fi
+        unset _SESSION_DISTRO
+    fi
+fi
+
 if [ -n "$SKILL_NAME" ]; then
     WORKTREE_SKILL_VALUE="$SKILL_NAME"
     WORKTREE_ISSUE_VALUE=""

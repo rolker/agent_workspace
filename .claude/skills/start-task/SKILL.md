@@ -151,10 +151,19 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 # `--plan-file *.md`) won't expand against the cwd. Restored in every
 # branch exit.
 set -f
-if WT=$($WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path 2>/dev/null); then
+ENTER_RC=0
+WT=$($WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path 2>/dev/null) || ENTER_RC=$?
+if [ "$ENTER_RC" -eq 0 ]; then
     set +f
     # Worktree already exists for this issue/skill.
     :
+elif [ "$ENTER_RC" -eq 3 ]; then
+    # The worktree exists but was made for another distro than the one this
+    # session's directory chooses (ADR-0024). Run it again to show its
+    # message, surface that verbatim and STOP: never create over it.
+    $WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path >/dev/null
+    set +f
+    exit 1
 elif WT=$($WS_ROOT/.agent/scripts/worktree_create.sh $ARGUMENTS --print-path-only); then
     set +f
     # New worktree created; $WT is the path.
@@ -177,6 +186,7 @@ fi
 ```
 
 - The `2>/dev/null` on the enter step suppresses the "No worktree found" message — that's the expected non-error case for our flow.
+- Exit 3 from `worktree_enter.sh` means the worktree was found but not entered: its `.worktree-repos` records `distro=<d>`, and the adapter's `session_distro` from this session's directory names another distro. The message names both; report it and stop.
 - Both scripts exit non-zero on real failures; the `elif`/`else` chain handles each.
 - If `worktree_create.sh` accepts an unknown flag (e.g., a typo), it errors with `Unknown option <flag>` on stderr (in `--print-path-only` mode, set up by an early pre-scan in the script) and exits non-zero.
 

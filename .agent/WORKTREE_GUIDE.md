@@ -281,7 +281,12 @@ package repos, and issue are all explicit:
   `<root>/<distro>/` (a session may start there, ADR-0023); from the root it
   is refused before anything is made. Every adapter call from inside the
   worktree then chooses that distro. A worktree made before the field has
-  none and is refused there with several distros, as before. The header
+  none and is refused there with several distros, as before.
+  `worktree_enter.sh` refuses (exit 3, naming both) to enter a worktree
+  whose `distro=` differs from the distro the calling directory chooses
+  (ADR-0024); from the root, which chooses none on a root with several
+  distros, it enters, and the worktree's own `distro=` decides inside it.
+  The header
   reads `# project=<p> issue=<i> layer=<l>[ base=<b>][ distro=<d>]`; fields
   after `layer=` are read unanchored, in any order.
 - Directory: `<project root>/worktrees/issue-<project>-<owner>-<repo>-<N>/`

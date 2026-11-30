@@ -4171,6 +4171,25 @@ test_tool_worktree_create_records_distro() {
     assert_not_contains "env.sh names nothing of fakefox's directory" "$root/fakefox/" "$(cat "$wt/env.sh" 2>/dev/null)"
     rc=0; out="$(run_tool "$sb" "$wt/core_ws/src/pkg_a" session_distro 2>&1)" || rc=$?
     assert_eq "from inside the new worktree: fakefox2" "0 fakefox2" "$rc $out"
+    # worktree_enter.sh compares the recorded distro with the session's (ADR-0024).
+    enter_from() {  # <dir>
+        (cd "$1" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+            "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --print-path)
+    }
+    rc=0; out="$(enter_from "$root/fakefox2" 2>&1)" || rc=$?
+    assert_eq "enter from <root>/fakefox2 (the recorded distro): the path" "0 $wt" "$rc $out"
+    rc=0; out="$(enter_from "$root/fakefox2/core" 2>&1)" || rc=$?
+    assert_eq "enter from below <root>/fakefox2: the path" "0 $wt" "$rc $out"
+    rc=0; out="$(enter_from "$root" 2>&1)" || rc=$?
+    assert_eq "enter from the root (in no distro): the path, the worktree's distro decides inside it" "0 $wt" "$rc $out"
+    rc=0; out="$(enter_from "$wt/core_ws" 2>&1)" || rc=$?
+    assert_eq "enter from inside the worktree: the path" "0 $wt" "$rc $out"
+    local errout
+    rc=0; out="$(enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from <root>/fakefox (another distro): refused, exit 3, nothing on stdout" "3 " "$rc $out"
+    assert_contains "the refusal names the recorded distro and the worktree" "the worktree $wt was made for distro 'fakefox2'" "$errout"
+    assert_contains "the refusal names the session's distro and directory" "this session's directory ($root/fakefox) chooses distro 'fakefox'" "$errout"
     # dispatch_phase.sh base on the existing worktree takes the recorded base and calls no adapter, from anywhere.
     rc=0; out="$(cd "$root" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys 2>&1)" || rc=$?

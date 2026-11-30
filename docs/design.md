@@ -716,7 +716,8 @@ Status: `decided`
   repositories start from their default branch as before. The `.worktree-repos` header records it as
   `base=` (every header field is read unanchored, so a reader skips the fields it does not know), and
   the distro the calling directory chose as `distro=` (the adapter's `session_distro`, asked first so
-  a refusal comes before anything is made; nothing for a type without one; issue 503 part 3), which
+  a refusal comes before anything is made; nothing for a type without one; ADR-0024), which
+  `worktree_enter.sh` compares with the calling directory's (another distro is refused, exit 3) and
   `ros2_colcon` reads from inside the worktree (`docs/manifest/design.md`, "The tool route"). For a
   branch this workspace did not start (an owning branch that already existed at creation, or a worktree
   made before the field, on resume) where it started cannot be known, so the pin is never recorded for
@@ -1265,6 +1266,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Registry and adapters, Worktrees, Decision register | The distro is carried into a package worktree (issue 503 part 3): the contract gains a 14th verb, `session_distro` (what it prints for each type and route), Table 2 its row (tally 4 no-op), register row 0011 its count; the Worktrees base bullet says the `.worktree-repos` header records `distro=` from that verb, asked first, and that `ros2_colcon` reads it from inside the worktree, with the mechanics in `docs/manifest/design.md`. Registry and adapters grows by 4 lines and Worktrees by 3, both past the 60-line prompt: the rule lives in the `ros2_colcon/adapter.sh` header and the manifest design, so no detail moves | #503 | 1316 |
 | 2026-11-30 | Registry and adapters, Decision register | The 14th verb, `session_distro`, gets its own ADR, ADR-0024 (a review finding on issue 503 part 3: a verb-count change needs a new ADR per ADR-0008, as ADR-0019 did for `repo_pin`): the contract bullet cites ADR-0024 for 14, register row 0011 says its Status notes 14 verbs, and row 0024 is added (24 rows). No section grows | #503 | 1318 |
 | 2026-11-30 | Sessions and roots, Decision register | Review findings on issue 503 part 3: `session_root.sh` checks every directory between the root and the session's for a `.claude` or `.mcp.json` too (ADR-0023, as a consequence of the owner's condition), refuses a dot-directory of the root, and checks the worktrees directory first so its reason is the one given; `subdir=` is said to name a directory, never a distro (only `session_distro` names one, ADR-0024); register row 0023 says so. Sessions and roots grows by 2 lines; the rules stay in the script's header and the ADR | #503 | 1321 |
+| 2026-11-30 | Worktrees | `worktree_enter.sh` compares a package worktree's recorded `distro=` with the distro the calling directory chooses and refuses another, naming both (a review finding on issue 503 part 3; ADR-0024); the base bullet says so. Worktrees grows by 1 line | #503 | 1323 |
 
 ## Glossary
 
