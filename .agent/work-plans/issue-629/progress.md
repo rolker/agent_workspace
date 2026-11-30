@@ -303,3 +303,20 @@ The review's ten suggestions, deferred by the fix pass, for the findings questio
 Also for that issue or their own, from the plan review and the implement pass, none fixed here: the dispatcher's guard refuses a `worktrees=` directory outside both the root and the workspace, while the adapter's header and the design say "wherever it is"; the manifest tool could itself refuse a distro named `worktrees`; the tool's "already recorded" hint could name a sync step that works from outside the root.
 
 Outside reviewers: Gemini ran (one must-fix rating downgraded to a suggestion; two suggestions kept). Codex ran (its must-fix, a race, dismissed as the change's intended behaviour; two test suggestions kept). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 16:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #630 at `591a5238`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+
+Codex ran alone (about 37 s, EXIT=0) on the pull request's title, URL and final diff; no earlier entry or finding was read or passed. Copilot: not requested (owner, 2026-11-30). Lead check of every changed sentence in docs/manifest/design.md, the adapter header and the adapter's messages against the code: all true except the must-fix below; no verb that worked on main from an ordinary state refuses or prints differently beyond the changes the description lists. Codex's must-fix on the `--dir` listing downgraded (a `sort` failure only; `_rc_tool_usable` has already checked resolved/ is readable, and the outcome is a missed refusal, not a change to another distro); its note on issue 503's progress.md checkbox dismissed (outside this diff).
+
+### Findings
+- [ ] (must-fix) The set-up refusal, now also printed for `setup --distro <x> --role/--with` with no --manifest, says "Setup with no arguments runs the tool's sync there: cd <root> && <tool> sync --distro <x>"; setup with no arguments syncs the calling directory's distro (`_rc_tool_sync` with no argument), not <x>, and for an <x> not yet recorded that command fails. Name the sync step without the given distro, or say it is the step for <x> once recorded — `.agent/project_types/ros2_colcon/adapter.sh:1500` (reached from :1566)
+- [ ] (suggestion) In `--dir` mode `known="$(_rc_tool_distros)"` ignores the listing's status (errexit is off under `|| return 1`); a failed listing would let a call from a resolved distro's directory pass as from no distro. Refuse when the listing fails — `.agent/project_types/ros2_colcon/adapter.sh:919`
+- [ ] (suggestion) The new sentence "A .worktree-repos there that cannot be read ... is refused" holds for a regular file only: the `-f` gate passes a dangling link or a directory of that name as no record (the workspace's worktree scripts use the same `-f` test). Say "an unreadable file", or refuse a non-file entry — `.agent/project_types/ros2_colcon/adapter.sh:859` (sentence at :97, and docs/manifest/design.md:216)
