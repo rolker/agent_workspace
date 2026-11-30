@@ -93,3 +93,11 @@ The Issue Review at `80e38540` says proceed, with actions. How the host takes ea
 - What the owner's machine needs for his test (the tool's `.venv`, the user tier, a jazzy distro in the manifest): for the merge hand-back.
 
 This issue is manifest work (registration and onboarding from a manifest) and runs under the lighter review level of `host_standing_rules.md`.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 13:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-615/plan.md` at `0f54896b`
+
+Pass the git form through both registration scripts and the adapter's setup (`--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]`), with `registration.conf` saying `manifest=local-file git-repo`, the dry run showing the masked `init` command, and the tool checked before anything is written. The skill offers the route in an empty folder and tells the user about a `.claude/` left there. Tests use a local git repo. ADR-0021 gets a dated note from the owner's quoted words; design text is edited last, after a rebase over pull request 614. Single small PR.
