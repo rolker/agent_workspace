@@ -214,8 +214,8 @@ reset
 runs "$(run 21 1 completed cancelled push 21)" "$(run 22 1 completed skipped push 21)" "$(run 20 1 completed failure push 20)"
 go
 first_line "red then a newer cancelled or skipped run stays red" "ci_main=red (1 of 2 active workflows)"
-expect "red with no green in the window says so, never 'since'" \
-    "failing in every finished run read, back to 2026-11-20 (no passing run among the 3 runs of it read)"
+expect "red with no green in the window: 'at least', never the plain 'since'" \
+    "failing since at least 2026-11-20 (no passing run among the runs read)"
 
 reset
 runs "$(run 21 1 queued '' push 21 "$HEAD_SHA")" "$(run 20 1 completed timed_out push 20)" "$(run 15 1 completed success push 15)"
@@ -311,6 +311,23 @@ go
 first_line "a re-run that passed is dated by its attempt" \
     "ci_main=green (1 workflow; latest finished run 2026-11-28; 1 more has never run as a check of main)"
 
+# A re-run inside the streak ends the walk: its earlier attempt was not read.
+for p in failure success; do
+    reset
+    runs "$(run 28 1 completed failure push 28 "$HEAD_SHA")" "$(run 26 1 completed failure push 26 '' 2 29)" \
+        "$(run 25 1 completed "$p" push 25)" "$(run 24 1 completed success push 24)" "$(run 19 2 completed success push 19)"
+    go
+    expect "a re-run inside the streak (the run before it $p) ends the walk: 'at least', never after the latest failure" \
+        "ci_main_red=Validate: failure; failing since at least 2026-11-28 (an earlier attempt of its run was not read); latest failed run 2026-11-28,"
+done
+
+reset
+runs "$(run 28 1 completed failure push 28 "$HEAD_SHA")" "$(run 25 1 completed failure push 25)" \
+    "$(run 24 1 completed success push 24)" "$(run 19 2 completed success push 19)"
+go
+expect "a streak of first attempts that ends at a passing run read keeps the plain wording" \
+    "ci_main_red=Validate: failure; failing since 2026-11-25 (the first failed run after the last passing one); latest failed run 2026-11-28,"
+
 # --- which events count: those that run the branch's own code as a check of it -----------
 reset
 runs "$(run 21 1 completed failure issue_comment 21)" "$(run 22 1 completed failure workflow_run 22)" \
@@ -353,7 +370,7 @@ for i in $(seq 100 149); do long+=("$(run "$i" 1 completed failure push 25)"); d
 runs "${long[@]}" "$(run 20 1 completed success schedule 01)" "$(run 19 2 completed success push 19)"
 go
 expect "a full list stops the merge: an older run of another event is not the last passing one" \
-    "ci_main_red=Validate: failure; failing in every finished run read, back to 2026-11-25 (no passing run among the 50 runs of it read)"
+    "ci_main_red=Validate: failure; failing since at least 2026-11-25 (no passing run among the runs read)"
 
 # --- every active workflow is read, or named as not read ----------------------------------
 reset
@@ -486,7 +503,8 @@ prs=()
 for i in $(seq 100 104); do prs+=("$(run "$i" 1 completed success pull_request 25)"); done
 runs "${prs[@]}" "$(run 20 1 completed failure push 20)"
 go
-expect "the runs read are counted without the runs left out" "(no passing run among the 1 run of it read)"
+expect "passing pull_request runs are not passing runs read" \
+    "failing since at least 2026-11-20 (no passing run among the runs read)"
 
 reset
 runs "$(run 20 1 completed cancelled push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"

@@ -293,14 +293,15 @@ has "$SITREP" "sitrep step 6: the Main's CI rule (the branch read named, red per
     '- **Main'"'"'s CI**: `ci_main=` is GitHub'"'"'s last finished verdict on the default branch, workflow by workflow' \
     '`ci_main_branch=` names the branch read' \
     'never a start date the runs do not show' \
-    '"failing in every finished run read, back to <date>"' \
+    'the earliest start among the consecutive failed results read, back from the newest (a re-run'"'"'s failure is the last one counted, since its earlier attempt was not read)' \
+    'It is "failing since <date>" (the first failed run after the last passing one) only when the runs read reach a passing result; otherwise "failing since at least <date>", with the script'"'"'s one reason in words' \
     '"It is being re-run" or "a newer run has not finished yet"' \
     'each `ci_main_unknown=` line, beside red or under `unknown`, is one Problems line, "CI on <branch>: could not tell <workflow>'"'"'s result (<why>)"' \
     '`unknown` with no such line, `ci_main=unknown (the check did not run)` (the script is missing or printed no `ci_main=` line) and a state not named here are each one line: "CI on <branch>: could not be read (<why>)"' \
     '`skipped` prints nothing either: hosting is optional, so a root with no GitHub repository is an ordinary case'
 has "$SITREP" "sitrep step 8: the Problems list has the CI lines' format" \
     '- CI on <branch>: <workflow> failing since <date>, the first failed run after the last passing one' \
-    '| failing in every finished run read, back to <date> |' \
+    '| failing since at least <date> (<the reason, in words>). Last failed <date>' \
     'Last failed <date>[, <timed out | could not start | waiting for approval | went stale>, when the result is not `failure`], commit <sha>' \
     'Cannot tell whether <branch>'"'"'s head has moved.' \
     '- CI on <branch>: could not tell <workflow>'"'"'s result (<why>).' \

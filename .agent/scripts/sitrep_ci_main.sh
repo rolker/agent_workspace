@@ -37,11 +37,10 @@
 #       the reason for unknown)
 # where <since> is one of
 #   failing since <date> (the first failed run after the last passing one)
-#   failing in every finished run read, back to <date> (no passing run
-#       among its last <n> runs)
-#   failing since at least <date> (the run before it ended <c> | the run
-#       before it could not be read | the run before it has not finished
-#       | an earlier attempt of its run was not read)
+#   failing since at least <date> (no passing run among the runs read |
+#       the run before it ended <c> | the run before it could not be read
+#       | the run before it has not finished | an earlier attempt of its
+#       run was not read)
 # <more> is "<m> more has (have) never run as a check of <branch>": the
 # active workflows that are not a check of the branch (below), counted so
 # none is hidden, and given no line of their own;
@@ -98,13 +97,15 @@
 #     workflow does not hide it, nor does a newer run of the same workflow
 #     in progress: that is noted); else unknown when any workflow could not
 #     be told; else green when one has a verdict; else running; else none.
-#   - "Failing since" walks the red workflow's runs back from the verdict
-#     run, past cancelled and skipped ones, to the first red run after the
-#     last green one. A run not finished, or whose earlier attempt could
-#     not be read, stops the walk with "at least"; so does a first red
-#     result from an attempt above 1, since the attempts before it were not
-#     read. It never claims more than the runs show; "the runs read" are
-#     those of the counted events.
+#   - "Failing since", one rule: walk back from the newest red result,
+#     past cancelled and skipped runs, through the consecutive red results
+#     read. A red result from an attempt above 1 is the last one walked
+#     (the attempt before it was not read). The date is the earliest
+#     attempt start among those red results, so never after the latest
+#     failed run's. It is plain "failing since" only when the walk ended at
+#     a passing result it read; otherwise "failing since at least", with
+#     the one reason the walk ended. "The runs read" are those of the
+#     counted events.
 #   - Dates are local calendar dates of when the attempt that gave the
 #     result started: the run's `startedAt` (its current attempt), or the
 #     earlier attempt's `run_started_at`. Never the run's `createdAt`, which
@@ -417,36 +418,39 @@ class Workflow:
             return
         if self.state != "red":
             return
-        first_att, first_at, stop = self.att, self.at, None
-        for k2 in shown[vi + 1:]:
+        # The streak: consecutive red results read, back from the newest. A
+        # red result from an attempt above 1 ends it, since the attempt
+        # before it was not read. The start is the earliest attempt start in
+        # it, plain only when the walk ended at a passing result it read.
+        starts, why = [self.at], None
+        if self.att > 1:
+            why = "an earlier attempt of its run was not read"
+        for k2 in ([] if why else shown[vi + 1:]):
             try:
                 res = self.result(k2[2])
             except (GhError, BadAnswer):
-                stop = "could not be read"
+                why = "the run before it could not be read"
                 break
             if res is None:
                 if k2[2]["status"] != "completed":
-                    stop = "has not finished"
+                    why = "the run before it has not finished"
                     break
                 continue
             if kind(res[0]) == "red":
-                first_att, first_at = res[2], res[3]
+                starts.append(res[3])
+                if res[2] > 1:
+                    why = "an earlier attempt of its run was not read"
+                    break
                 continue
-            stop = res[0]
+            why = "" if kind(res[0]) == "green" else "the run before it " + ended(res[0])
             break
-        since = day(first_at)
-        if first_att > 1:  # the attempts before the first red one were not read
-            self.since = "failing since at least %s (an earlier attempt of its run was not read)" % since
-        elif stop is None:
-            self.since = ("failing in every finished run read, back to %s "
-                          "(no passing run among the %d run%s of it read)"
-                          % (since, len(shown), "" if len(shown) == 1 else "s"))
-        elif stop in ("could not be read", "has not finished"):
-            self.since = "failing since at least %s (the run before it %s)" % (since, stop)
-        elif kind(stop) == "green":
+        else:
+            why = why or "no passing run among the runs read"
+        since = day(min(starts))
+        if why == "":
             self.since = "failing since %s (the first failed run after the last passing one)" % since
         else:
-            self.since = "failing since at least %s (the run before it %s)" % (since, ended(stop))
+            self.since = "failing since at least %s (%s)" % (since, why)
 
 
 def main():

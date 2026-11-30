@@ -1035,14 +1035,15 @@ due", "recent" or "cannot tell" (a date or count is missing).
   branch read, GitHub's default branch, which can differ from the local
   one; <branch> below is that name, or "the default branch" when the
   line is missing. `red` gives one Problems line per `ci_main_red=`
-  line, in words: the workflow's name, then "failing since <date>" when
-  the runs read show where the failures began (the first failed run
-  after the last passing one), "failing in every finished run read, back
-  to <date>" when no passing run is among them, or "failing since at
-  least <date>" when the run before had another result or could not be
-  read, or an earlier attempt of a re-run was not read; never a start
-  date the runs do not show. Dates are when the failing attempt ran, not
-  when its run was first created. Then the latest failed run's
+  line, in words: the workflow's name, then when it began failing, by one
+  rule: the earliest start among the consecutive failed results read,
+  back from the newest (a re-run's failure is the last one counted, since
+  its earlier attempt was not read). It is "failing since <date>" (the
+  first failed run after the last passing one) only when the runs read
+  reach a passing result; otherwise "failing since at least <date>", with
+  the script's one reason in words; never a start date the runs do not
+  show, and never after the latest failure. Dates are when the failing
+  attempt ran, not when its run was first created. Then the latest failed run's
   date, commit and what started it (a push, a scheduled run, a manual
   run: the only events counted), and whether that commit is still the newest on the branch, the
   branch's head is now another commit, or the script cannot tell. "It is being
@@ -1196,8 +1197,8 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   scripts, skills or docs. <Judgment>.
 - Deferral due: <the deferral, as written>.
 - CI on <branch>: <workflow> failing since <date>, the first failed run
-  after the last passing one | failing in every finished run read, back
-  to <date> | failing since at least <date>. Last failed <date>[,
+  after the last passing one | failing since at least <date> (<the
+  reason, in words>). Last failed <date>[,
   <timed out | could not start | waiting for approval | went stale>,
   when the result is not `failure`], commit <sha>, from <a push | a
   scheduled run | a manual run>. <Still
