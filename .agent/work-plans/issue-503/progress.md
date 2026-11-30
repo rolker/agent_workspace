@@ -2416,3 +2416,19 @@ Asked at the findings checkpoint for pull request 614 after the Integrated Revie
 In the same dialog, asked "Should I open an issue for that intermittent manifest-tool test, with the failing lines and the two run numbers?", he answered: "Yes, open it (Recommended)".
 
 Before `merge_pr.sh`: run-issue step 11's re-fetch, then step 9a (the one Copilot request, or the cold read), then CI on the head confirmed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 12:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #614 at `b7c023e`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Codex ran once (about 53 s, EXIT=0) on the PR title, URL and final diff (23 files; the issue's work-plan files left out of the prompt). 5a-5d skipped per the cold-read handoff. Lead judgment: Codex's two must-fix claims were not upheld. Its first (a caller whose own distro is unresolved bypasses the mismatch check) is downgraded to a suggestion: worktree_enter.sh prints a note and start-task step 5 reports the skipped comparison, so it is not silent as Codex said. Its second (entry succeeds when the worktree's recorded distro is unresolved) is dismissed: every distro-reading verb inside refuses it loudly (ADR-0024: never replaced by another), and refusing entry would block entering only to commit or remove the worktree.
+
+### Findings
+- [ ] (suggestion) A caller in distro A's directory whose resolve is missing (mid-sync) skips the mismatch check with only a note; the directory names A without the resolve, so the names could be compared and a B worktree refused — `.agent/scripts/worktree_enter.sh:323`
+- [ ] (suggestion) The `.mcp.json` check uses `-e`, so a directory or FIFO named `.mcp.json` refuses a subdirectory session; ADR-0023 scopes it to a file or a link (use `-f || -L`, or align the ADR) — `.agent/scripts/session_root.sh:235`
