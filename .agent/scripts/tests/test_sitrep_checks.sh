@@ -1789,7 +1789,7 @@ printf '%s\n' "\$*" >> "$MARK/gh"
 case "\$1 \$2" in
     "repo view") echo main ;;
     "workflow list") echo '[{"id":1,"name":"Validate","path":".github/workflows/v.yml","state":"active"}]' ;;
-    "run list") echo '[{"databaseId":7,"attempt":1,"status":"completed","conclusion":"failure","event":"push","headSha":"$(printf 'a%.0s' {1..40})","createdAt":"2026-11-20T12:00:00Z","url":"https://github.com/acme/proj/actions/runs/7"}]' ;;
+    "run list") echo '[{"databaseId":7,"attempt":1,"status":"completed","conclusion":"failure","event":"push","headSha":"$(printf 'a%.0s' {1..40})","createdAt":"2026-11-20T12:00:00Z","startedAt":"2026-11-20T12:00:00Z","url":"https://github.com/acme/proj/actions/runs/7"}]' ;;
     "api --hostname") printf 'a%.0s' {1..40}; echo ;;
     *) exit 1 ;;
 esac

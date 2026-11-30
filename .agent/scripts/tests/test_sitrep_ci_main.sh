@@ -94,7 +94,8 @@ elif key == "run":
         runs = json.loads(text)
         mine = [r for r in runs if wf is None or str(r.get("workflowDatabaseId")) == wf]
         mine.sort(key=lambda r: (r.get("createdAt", ""), r.get("databaseId", 0)), reverse=True)
-        print(json.dumps(mine[:int(opt("--limit"))]))
+        fields = opt("--json").split(",")  # as gh: only the fields asked for
+        print(json.dumps([{f: r.get(f) for f in fields} for r in mine[:int(opt("--limit"))]]))
     except (ValueError, AttributeError, TypeError):
         sys.stdout.write(text)
 elif key == "api":
@@ -116,15 +117,18 @@ SLUG=acme/ws
 HEAD_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 OTHER_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
-# run <id> <workflow id> <status> <conclusion> <event> <day> [sha] [attempt]
+# run <id> <workflow id> <status> <conclusion> <event> <day> [sha] [attempt] [start day]
+# As gh: createdAt is the run's creation (its first attempt), startedAt the
+# start of its current attempt (default: the day it was created).
 run() {
-    printf '{"databaseId":%s,"workflowName":"%s","workflowDatabaseId":%s,"attempt":%s,"status":"%s","conclusion":"%s","event":"%s","headSha":"%s","createdAt":"2026-11-%sT12:00:00Z","url":"https://github.com/%s/actions/runs/%s"}' \
-        "$1" "$(wfname "$2")" "$2" "${8:-1}" "$3" "$4" "$5" "${7:-$OTHER_SHA}" "$6" "$SLUG" "$1"
+    printf '{"databaseId":%s,"workflowName":"%s","workflowDatabaseId":%s,"attempt":%s,"status":"%s","conclusion":"%s","event":"%s","headSha":"%s","createdAt":"2026-11-%sT12:00:00Z","startedAt":"2026-11-%sT12:00:00Z","url":"https://github.com/%s/actions/runs/%s"}' \
+        "$1" "$(wfname "$2")" "$2" "${8:-1}" "$3" "$4" "$5" "${7:-$OTHER_SHA}" "$6" "${9:-$6}" "$SLUG" "$1"
 }
 wfname() { case "$1" in 1) echo Validate ;; 2) echo Lint ;; 3) echo Old ;; 9) echo "Code review" ;; *) echo "W$1" ;; esac; }
 runs() { local IFS=,; printf '[%s]\n' "$*" > "$STUB/runs.json"; }
-attempt() {  # <run id> <n> <status> <conclusion>: the run's earlier attempt n
-    printf '{"run_attempt":%s,"status":"%s","conclusion":"%s"}\n' "$2" "$3" "$4" > "$STUB/attempt_$1_$2.json"
+attempt() {  # <run id> <n> <status> <conclusion> <day>: the run's earlier attempt n, started that day
+    printf '{"run_attempt":%s,"status":"%s","conclusion":"%s","created_at":"2026-11-%sT12:00:00Z","run_started_at":"2026-11-%sT12:00:00Z"}\n' \
+        "$2" "$3" "$4" "$5" "$5" > "$STUB/attempt_$1_$2.json"
 }
 
 # reset: branch main; Validate (1) and Lint (2) active, Old (3) disabled,
@@ -235,7 +239,7 @@ done
 # --- a re-run does not hide the red ----------------------------------------------------
 reset
 runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
-attempt 20 1 completed failure
+attempt 20 1 completed failure 20
 go
 first_line "a failed run being re-run stays red, not the older green run" "ci_main=red (1 of 2 active workflows)"
 expect "a re-run: the earlier attempt's result, said to be re-run" \
@@ -248,22 +252,22 @@ fi
 
 reset
 runs "$(run 20 1 queued '' push 20 "$HEAD_SHA" 3)" "$(run 19 1 completed success push 19)"
-attempt 20 2 completed cancelled
-attempt 20 1 completed failure
+attempt 20 2 completed cancelled 20
+attempt 20 1 completed failure 20
 go
 expect "a queued third attempt after a cancelled second: the first attempt's failure" \
     "ci_main=red (" "ci_main_red=Validate: failure;" "it is being re-run"
 
 reset
 runs "$(run 20 1 completed cancelled push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
-attempt 20 1 completed failure
+attempt 20 1 completed failure 20
 go
 expect "a re-run cancelled: the earlier attempt's failure still counts" "ci_main=red (" "ci_main_red=Validate: failure;"
 lacks "a cancelled re-run is not said to be running" "it is being re-run"
 
 reset
 runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed failure push 19)"
-attempt 20 1 completed success
+attempt 20 1 completed success 20
 go
 first_line "a green run being re-run stays green" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
 
@@ -282,6 +286,28 @@ echo "HTTP 502" > "$STUB/fail_attempt"
 go
 expect "a streak reaching a re-run that cannot be read claims 'at least'" \
     "failing since at least 2026-11-21 (the run before it could not be read)"
+
+# A re-run's dates are its attempt's start, never the run's creation.
+reset
+runs "$(run 20 1 completed failure push 20 "$HEAD_SHA" 2 30)" "$(run 15 1 completed success push 15)"
+attempt 20 1 completed success 20
+go
+expect "a re-run that failed after its first attempt passed is dated by the failing attempt, 'at least'" \
+    "ci_main_red=Validate: failure; failing since at least 2026-11-30 (an earlier attempt of its run was not read); latest failed run 2026-11-30, commit aaaaaaa"
+lacks "and never by the run's creation" "2026-11-20"
+
+reset
+runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 3 29)" "$(run 15 1 completed success push 15)"
+attempt 20 2 completed failure 25
+go
+expect "a verdict from an earlier attempt above 1 is dated by that attempt" \
+    "failing since at least 2026-11-25 (an earlier attempt of its run was not read); latest failed run 2026-11-25," "it is being re-run"
+
+reset
+runs "$(run 20 1 completed success push 20 "$HEAD_SHA" 2 28)"
+go
+first_line "a re-run that passed is dated by its attempt" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-28; never run on main: Lint)"
 
 # --- every active workflow is read, or named as not read ----------------------------------
 reset
@@ -384,7 +410,7 @@ clean "a crafted name: exit 0, no stderr" && pass "a crafted name: exit 0, no st
 
 # --- one workflow that cannot be judged keeps the others' lines ----------------------------
 reset
-runs "$(run 20 1 completed failure push 20 | sed 's/2026-11-20T12/0001-01-01T00/')" "$(run 19 2 completed failure push 19)"
+runs "$(run 20 1 completed failure push 20 | sed 's/2026-11-20T12/0001-01-01T00/g')" "$(run 19 2 completed failure push 19)"
 RC=0; OUT="$(TZ=America/New_York bash "$SUT" --repo "$SLUG" 2> "$SB/err")" || RC=$?; ERR="$(cat "$SB/err")"
 first_line "a workflow whose runs break the judging: the others' red stays" "ci_main=red (1 of 2 active workflows)"
 expect "the broken one is named, the branch line kept" "ci_main_branch=main" "ci_main_red=Lint: failure;" \

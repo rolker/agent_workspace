@@ -39,7 +39,8 @@
 #   failing in every finished run read, back to <date> (no passing run
 #       among its last <n> runs)
 #   failing since at least <date> (the run before it ended <c> | the run
-#       before it could not be read | the run before it has not finished)
+#       before it could not be read | the run before it has not finished
+#       | an earlier attempt of its run was not read)
 # and <head words> is "still the newest commit on <branch>", "<branch>'s
 # head is now another commit" or "cannot tell whether <branch>'s head has
 # moved" (the head is read from the branch, `branches/<branch>`).
@@ -85,10 +86,14 @@
 #   - "Failing since" walks the red workflow's runs back from the verdict
 #     run, past cancelled and skipped ones, to the first red run after the
 #     last green one. A run not finished, or whose earlier attempt could
-#     not be read, stops the walk with "at least". It never claims more
-#     than the runs show; "the runs read" are those not left out.
-#   - Dates are local calendar dates of the run's creation time (a re-run
-#     keeps its run's creation time).
+#     not be read, stops the walk with "at least"; so does a first red
+#     result from an attempt above 1, since the attempts before it were not
+#     read. It never claims more than the runs show; "the runs read" are
+#     those not left out.
+#   - Dates are local calendar dates of when the attempt that gave the
+#     result started: the run's `startedAt` (its current attempt), or the
+#     earlier attempt's `run_started_at`. Never the run's `createdAt`, which
+#     a re-run keeps from its first attempt.
 #
 # Every gh call names the repository on github.com: `-R github.com/<repo>`
 # for workflow and run lists, `gh repo view github.com/<repo>`, and
@@ -253,10 +258,17 @@ def ended(c):
     return "ended %s" % c if c else "finished with no result named"
 
 
+def stamp(v, f):
+    t = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError(f)
+    return t
+
+
 def parse_run(r):
-    when = datetime.datetime.fromisoformat(str(r["createdAt"]).replace("Z", "+00:00"))
-    if when.tzinfo is None:
-        raise ValueError("createdAt")
+    when = stamp(r["createdAt"], "createdAt")
+    if r["status"] == "completed":  # its own result is dated by its attempt's start
+        r["startedAt"] = stamp(r["startedAt"], "startedAt")
     for f in ("status", "event", "headSha", "url"):
         if not isinstance(r[f], str):
             raise ValueError(f)
@@ -277,17 +289,18 @@ class Workflow:
         self.wid, self.name = wid, name
         self.state, self.why, self.url = "unknown", "", None
         self.verdict = None      # (when, id, run, conclusion)
-        self.day = ""            # the verdict run's date
+        self.att, self.at = 0, None  # the verdict's attempt and its start
+        self.day = ""            # the verdict attempt's date
         self.since = ""
         self.notes = []
         self.read = 0
 
     def result(self, r):
-        """(conclusion, from an earlier attempt) or None: the run's own result,
-        else its newest earlier attempt's. GhError/BadAnswer when one could not
-        be read."""
+        """(conclusion, from an earlier attempt, attempt, its start) or None:
+        the run's own result, else its newest earlier attempt's. GhError/
+        BadAnswer when one could not be read."""
         if r["status"] == "completed" and r["conclusion"] not in NO_RESULT:
-            return r["conclusion"], False
+            return r["conclusion"], False, r["attempt"], r["startedAt"]
         a = r["attempt"] - 1
         lookups = 0
         while a >= 1:
@@ -302,7 +315,10 @@ class Workflow:
             if not isinstance(c, str):
                 raise BadAnswer()
             if got["status"] == "completed" and c not in NO_RESULT:
-                return c, True
+                try:
+                    return c, True, a, stamp(got.get("run_started_at"), "run_started_at")
+                except ValueError:
+                    raise BadAnswer()
             a -= 1
         return None
 
@@ -319,7 +335,7 @@ class Workflow:
         try:
             raw = gh_json("run", "list", "-R", FULL, "--workflow", str(self.wid), "--branch", branch,
                           "--limit", str(PER_WORKFLOW), "--json",
-                          "databaseId,attempt,conclusion,status,event,headSha,createdAt,url")
+                          "databaseId,attempt,conclusion,status,event,headSha,createdAt,startedAt,url")
             if not isinstance(raw, list):
                 raise BadAnswer()
             try:
@@ -353,7 +369,7 @@ class Workflow:
                 return
             if res is not None:
                 vi = i
-                conclusion, earlier = res
+                conclusion, earlier, self.att, self.at = res
                 self.verdict = (when, rid, r, conclusion)
                 if earlier and r["status"] != "completed":
                     self.notes.append("it is being re-run")
@@ -370,8 +386,8 @@ class Workflow:
             return
         if any(r["status"] != "completed" for _, _, r in shown[:vi]):
             self.notes.append("a newer run is in progress")
-        when, _, r, c = self.verdict
-        self.day = day(when)
+        _, _, r, c = self.verdict
+        self.day = day(self.at)
         self.state = kind(c)
         if self.state == "unknown":
             self.why = ("its latest run ended '%s', a result the sit-rep does not know" % c if c
@@ -380,7 +396,7 @@ class Workflow:
             return
         if self.state != "red":
             return
-        first, stop = shown[vi], None
+        first_att, first_at, stop = self.att, self.at, None
         for k2 in shown[vi + 1:]:
             try:
                 res = self.result(k2[2])
@@ -393,20 +409,23 @@ class Workflow:
                     break
                 continue
             if kind(res[0]) == "red":
-                first = k2
+                first_att, first_at = res[2], res[3]
                 continue
             stop = res[0]
             break
-        if stop is None:
+        since = day(first_at)
+        if first_att > 1:  # the attempts before the first red one were not read
+            self.since = "failing since at least %s (an earlier attempt of its run was not read)" % since
+        elif stop is None:
             self.since = ("failing in every finished run read, back to %s "
                           "(no passing run among the %d run%s of it read)"
-                          % (day(first[0]), len(shown), "" if len(shown) == 1 else "s"))
+                          % (since, len(shown), "" if len(shown) == 1 else "s"))
         elif stop in ("could not be read", "has not finished"):
-            self.since = "failing since at least %s (the run before it %s)" % (day(first[0]), stop)
+            self.since = "failing since at least %s (the run before it %s)" % (since, stop)
         elif kind(stop) == "green":
-            self.since = "failing since %s (the first failed run after the last passing one)" % day(first[0])
+            self.since = "failing since %s (the first failed run after the last passing one)" % since
         else:
-            self.since = "failing since at least %s (the run before it %s)" % (day(first[0]), ended(stop))
+            self.since = "failing since at least %s (the run before it %s)" % (since, ended(stop))
 
 
 def main():
@@ -482,7 +501,7 @@ def main():
         done("ci_main=unknown (could not tell the result of %d of %d active workflows)"
              % (len(unknown), len(active)), branch, unknown_lines)
     if green:
-        latest = max(green, key=lambda w: w.verdict[0]).day
+        latest = max(green, key=lambda w: w.at).day
         extra = ""
         if running:
             extra += "; %d with a first run in progress" % len(running)
