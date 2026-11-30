@@ -95,7 +95,8 @@ wt_main_root() {
         return 1
     fi
     main="$(unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; registry_main_checkout "$own")"
-    main="$(cd "$main" 2>/dev/null && pwd -P)" || main=""
+    # An empty answer stays empty: `cd ""` succeeds in the cwd.
+    main="$([ -n "$main" ] && cd "$main" 2>/dev/null && pwd -P)" || main=""
     # registry_main_checkout answers with the folder itself both for a main
     # checkout and when a git call inside it failed (git older than 2.31
     # has no --path-format, or any failure after --show-toplevel), so that

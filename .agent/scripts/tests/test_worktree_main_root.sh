@@ -343,6 +343,16 @@ check_has "--separate-git-dir worktree: says git names no main checkout" "main c
 run_helper "$SEP" "$SEP/.agent/scripts"
 check_eq "the --separate-git-dir main checkout itself is accepted" "$SEP" "$OUT"
 
+# registry_main_checkout answering nothing (it does not today, but nothing
+# else stops it): refused, never resolved against the cwd. `cd ""` succeeds
+# in the cwd, so without a guard the cwd (here another workspace's main
+# checkout) would be printed as the root.
+RC=0
+OUT="$(cd "$OTHER_WS" && bash -c 'source "$1/_worktree_helpers.sh" && registry_main_checkout() { :; } && wt_main_root "$1" test.sh' _ "$W3S" 2>"$SANDBOX/stderr.empty")" || RC=$?
+ERR="$(cat "$SANDBOX/stderr.empty")"
+check_refused "main checkout answered empty"
+check_has "main checkout answered empty: says the root is unknown" "(unknown) holds no .agent/scripts/_worktree_helpers.sh" "$ERR"
+
 # ============================== the copy inside a linked worktree ===
 echo "TEST: the copy inside a linked worktree makes, finds, lists and removes where the main checkout keeps them"
 
