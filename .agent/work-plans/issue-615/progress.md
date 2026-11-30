@@ -161,3 +161,13 @@ The plan is the right size and its claims about the existing code hold, except t
 - [ ] Serves goal "Easy to use", not "Onboarding" (finding 7)
 - [ ] Keep the ADR-0021 Status note; drop the References line unless it links ADR-0023 (finding 8)
 - [ ] Real-tool git-form run from the ~973 block with a non-default `--manifest-ref`; dry run asserts the stub tool was not called; `register_session_root.sh` pass-through tests (finding 9)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 11:05 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is ready; its nine findings are directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `c2f4405b` found the plan ready, with findings 1 to 3 required and 4 to 9 minor; all nine go into the implement handoff as directions. Host's choices where a finding leaves one: finding 5 (a URL carrying a password is stored as given by the tool in `.repos-manifest/config.yaml`): not refused; the dry run and the skill say that the tool's file keeps the URL as given, since a private server may need one. Finding 2: pull request 614 (issue 503 part 3) is not merged, so the skill's `.claude/` paragraph is worded against `session_root.sh` as it is on main and does not cite ADR-0023; it is revisited if 614 merges first. Finding 8: the dated Status-line note on ADR-0021 is kept, with no References line.
