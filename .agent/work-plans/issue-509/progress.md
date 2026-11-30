@@ -241,3 +241,26 @@ Specialists: static analysis (flake8 clean on the changed Python), governance an
 - `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests/test_add_distro.py tools/repos-manifest/tests/test_init_refusals.py`: `64 passed in 19.04s`
 - The same over the whole `tools/repos-manifest/tests`: `2154 passed in 740.00s (0:12:19)`
 - Pre-commit hooks ran on each commit with `SKIP=validate-script-tests` (black reformatted the test file once, then all passed); the full pre-commit pass is left to the host.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:21 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+**After**: publish
+**Decision**: publish
+
+Written by the host where `next` would start a second pre-push review round (`action=review-code` after the one fix pass's `## Implementation` at `948222a5`), under the manifest-work rule in `.agent/knowledge/host_standing_rules.md`. The fix pass (commit `89f8ebc8`) fixed the review's one must-fix (`tools/repos-manifest/src/repos_manifest/add_distro.py:135-160`) by the host's choice of the smaller fix: when `config.yaml` changed while the command was waiting, `add-distro` refuses with nothing changed and says to run it again; its three tests failed on the old code. After it the host merged origin/main (`bb0259b3`, clean; pull request 620 had merged), and the host's full pre-commit pass ran on `bb0259b3` with no SKIP: every hook passed (exit 0). The tool's own pytest suite is not a pre-commit hook; the fix pass ran the whole of it against this branch's source ("2154 passed in 740.00s") and CI runs it on the push.
+
+The review's six suggestions, deferred by the fix pass, for the findings question and the one follow-up issue:
+
+- The design and the docstring say the Refusals table is checked in the order listed; `add-distro` checks its own rows first, the tools row after the manifest read, and the terminal row last (`init` does the same) — `tools/repos-manifest/docs/design.md:276-305`, `tools/repos-manifest/src/repos_manifest/add_distro.py:3`
+- Test gaps: no test makes two runs contend for `config.lock`; two "refused meanwhile" tests compare only `config.yaml` and the directory, not whole trees; no test uses a manifest in the git form — `tools/repos-manifest/tests/test_add_distro.py:255-297`
+- A refusal raised under the lock leaves a new `config.lock` behind, so "a refusal changes nothing" is not literally true — `tools/repos-manifest/src/repos_manifest/system.py:616-635`
+- `replace_file` resets `config.yaml` to the default mode, so a file its owner made 0600 becomes world-readable; a `fetch_from` prefix may carry credentials — `tools/repos-manifest/src/repos_manifest/add_distro.py:162`, `system.py:407`
+- Older than this branch: `put_distro_state` reads, changes and replaces `state.yaml` with no lock across distros, so syncs of two distros at once can drop each other's entry updates; this now includes an `add-distro`'s first sync beside a `sync` of the first distro — `tools/repos-manifest/src/repos_manifest/system.py:503-510`
+- `init` row 9's message says `add-distro <name>` though the distro's name is known, and dropped the option of adding the distro to `distros:` and running `init` again — `tools/repos-manifest/src/repos_manifest/init.py:110-111`
+
+Also for that issue, from the implement pass: the workspace venv's editable install of the tool points at the main checkout, so a plain `pytest` run from a worktree tests main's source; a branch's tests need `PYTHONPATH=tools/repos-manifest/src`.
+
+Outside reviewers: Gemini and Codex both ran in the one review round, with substance (the must-fix). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
