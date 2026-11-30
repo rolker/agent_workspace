@@ -627,3 +627,13 @@ Pull request text checked against the branch at `2a2f2e20`: "three history rows 
 - [x] (suggestion, Local Review (Codex cold read) @ `95cc260`) End-to-end test of the four scripts refusing from a workspace worktree outside the main checkout's worktrees folder, with `worktree_remove.sh` deleting nothing — `.agent/scripts/tests/test_worktree_main_root.sh:194` (deferred: by the owner at the findings checkpoint 2026-11-24, carried to a follow-up; not reopened)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:43 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer of today, to "How should pull request 609 get merged?": "Update, local pass, merge (Recommended)", whose option read: "An agent merges main in and resolves the conflict; a narrow review checks only that merge; I run the full local test pass on the result (about 4 minutes); if all clean I merge at once, skipping the CI wait for this merge on your word." It was recorded in the address checkpoint above as his merge answer for the updated head on condition that all of it is clean. The conditions, checked by the host: main merged in (a001d481, one conflict, the docs/design.md change log, both sides kept); round 4 Local Review of that merge at 583afeda: approved, nothing open; Integrated Review at b1460d4a: no open findings, Reviews-read none; the host's full pre-commit pass over the changed files on 2a2f2e20: every hook passed, the script test suites included, exit 0; the branch is 0 commits behind origin/main and GitHub reports it mergeable; no review on the pull request; the cold read ran for this pull request, so step 9a has nothing to route. CI on the new head is still running and is not waited for: merge_pr.sh is run with --no-wait on his word for this merge. The deferred end-to-end refusal test of 2026-11-24 stays deferred; no issue tracks it yet.
