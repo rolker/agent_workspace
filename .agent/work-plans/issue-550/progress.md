@@ -147,3 +147,23 @@ The plan delivers A in a safe order and covers most of the texts that state the 
 - [ ] Decide PR 2 item 4 now (finding 8).
 
 For the owner (goal-level, not decided here): whether the three added kinds of unchecked defect in finding 2 are accepted as part of A, or a local check that does not wait on CI covers them (for example the host's full pass run again when code changed after publish, or a local Python 3.10 run for manifest work); and whether "a merge never waits on CI" covers project merges (finding 5). Unchanged and still his: Q-WORKFLOW (Ask First) and Q-ADR.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:12 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is needs-work with two must-fix findings; the owner's answers below go into the one revision)
+**After**: plan
+**Decision**: revise
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review entry at 3ca37759 (F1 to F8, O1, O2).
+
+The owner's answers, 2026-11-30. Asked five questions with recommendations, he answered "yes"; asked what the yes covered, he chose "All five as recommended":
+
+- O1, the wider cost of no pull-request CI (fix commits after publish, main moving after the local pass, the manifest work's lighter level relying on CI): the option "Add one local check (recommended): the host re-runs the full local pass before the merge question whenever code changed, or main was merged in, since the last pass. About 4 minutes, on this machine, no GitHub wait. It covers the first two kinds and most of the third. Cross-Python-version failures still land on main first."
+- O2, project merges: "Recommended: no, workspace only. A project keeps its own CI and may require a check before merging; the workspace should not decide that for it."
+- O3, the CI workflow change (Ask First), yes to exactly: "CI runs on a push to main, daily on a schedule, and when started by hand. The pull-request trigger and the feature-branch and fix-branch push triggers are removed. A newer run on the same branch cancels the older one. Python 3.10 and 3.14 both stay. No path filters."
+- O4, ADR-0005 and the row of ADR-0004's table: "Recommended: amend both in Part 2, with a dated note of your decision."
+- Q2, asked beside them: "Drop the one Copilot review request the loop makes before each merge, going straight to the cross-model read." Yes. Behind it, his words the same day: "can you make sure the part about not waiting for copilot gets done? I thought it had a while ago, but it keeps on being reported as not done."
+
+Host decisions, listed to him for veto: the removed --no-wait flag refuses with a message; no "main is red" line inside merge_pr.sh; a merge onto a red main is not held; the wait is measured separately for docs-only and code pull requests; Q2's change to run-issue step 9a is folded into this issue's part 2, which rewrites steps 9 to 11 anyway, with no separate issue.
