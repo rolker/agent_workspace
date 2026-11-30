@@ -301,15 +301,36 @@ if ! (cd "$SEP" && git rev-parse --git-dir >/dev/null 2>&1) || [ -z "$(git -C "$
     exit 1
 fi
 
+# The line git itself prints when `rev-parse --show-toplevel` fails in <dir>
+# (the call wt_main_root quotes), asked of the same git here. Its wording
+# differs between git versions and locales (for the checkout whose .git names
+# a missing git dir, git 2.43 names that git dir, the CI runner's git names the
+# .git file), so the refusal is checked for quoting this line, never for words
+# of it.
+git_line() {  # <dir>
+    (cd "$1" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+        git -C "$1" rev-parse --show-toplevel 2>&1 >/dev/null | head -n1)
+}
+check_quotes_git() {  # <label> <dir>: the last refusal quotes git's own line for <dir>
+    local line
+    line="$(git_line "$2")"
+    if [ -z "$line" ]; then
+        fail "$1: git printed no error line in $2, so the case tests nothing"
+        return
+    fi
+    check_has "$1" "(git: $line)" "$ERR"
+}
+
 run_helper "$NOGIT" "$NOGIT/.agent/scripts"
 check_refused "not a git checkout"
 check_has "not a git checkout: says so" "is not a git checkout" "$ERR"
-check_has "not a git checkout: carries git's own line" "fatal: not a git repository" "$ERR"
+check_quotes_git "not a git checkout: carries git's own line" "$NOGIT"
 check_has "not a git checkout: names the script" "test.sh" "$ERR"
 
 run_helper "$BROKEN" "$BROKEN/.agent/scripts"
 check_refused "git fails"
-check_has "git fails: carries git's own line, naming the missing git dir" "$SANDBOX/no-such-gitdir" "$ERR"
+check_has "git fails: says it is not a git checkout" "is not a git checkout" "$ERR"
+check_quotes_git "git fails: carries git's own line" "$BROKEN"
 
 run_helper "$PLAIN" "$PLAIN/.agent/scripts"
 check_refused "plain directory inside another repository"
