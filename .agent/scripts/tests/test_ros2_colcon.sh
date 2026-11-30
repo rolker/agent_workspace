@@ -4292,6 +4292,36 @@ test_tool_worktree_create_records_distro() {
     rc=0; out="$(cd "$root" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys 2>&1)" || rc=$?
     assert_eq "base, the worktree exists, from the root: the recorded base" "0 base=main" "$rc $out"
+    # Issue 585: worktree_enter.sh run as the copy inside a linked worktree of
+    # the workspace compares the distro through the main checkout's adapter.
+    # The copy's own adapter would read the copy's registry, which is empty
+    # (.agent/projects.local is untracked, so only the main checkout has it):
+    # the comparison would be skipped with a "could not be read" note and a
+    # mismatch entered with exit 0.
+    echo "TEST: worktree_enter.sh as a linked worktree's copy refuses another distro (exit 3) and enters from the recorded one, through the main checkout's adapter (issue 585)"
+    local wtc
+    git -C "$sb" add .agent/scripts .agent/project_types
+    git -C "$sb" -c user.name=t -c user.email=t@t commit --quiet -m "workspace scripts"
+    wtc="$sb/worktrees/workspace/issue-workspace-3"
+    mkdir -p "$sb/worktrees/workspace"
+    git -C "$sb" worktree add --quiet -b feature/issue-3 "$wtc" main
+    if [ ! -x "$wtc/.agent/scripts/worktree_enter.sh" ] || [ ! -x "$wtc/.agent/scripts/adapter" ] \
+       || [ -e "$wtc/.agent/projects.local" ]; then
+        assert_eq "fixture: the worktree carries the scripts and its own adapter, without the registry" "true" "false"
+        return
+    fi
+    copy_enter_from() {  # <dir>
+        (cd "$1" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
+            "$wtc/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --print-path)
+    }
+    rc=0; out="$(copy_enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "copy: enter from <root>/fakefox (another distro): refused, exit 3, nothing on stdout" "3 " "$rc $out"
+    assert_contains "copy: the refusal names the recorded distro" "the worktree $wt was made for distro 'fakefox2'" "$errout"
+    assert_not_contains "copy: no could-not-be-read note" "could not be read" "$errout"
+    rc=0; out="$(copy_enter_from "$root/fakefox2" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "copy: enter from <root>/fakefox2 (the recorded distro): the path" "0 $wt" "$rc $out"
+    assert_eq "copy: ...with nothing on stderr" "" "$(cat "$sb/enter.err")"
 }
 
 # `setup --manifest ...` (issue 503 part 2): a root that is not set up yet,

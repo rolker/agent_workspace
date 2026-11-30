@@ -322,11 +322,14 @@ if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_D
     if [ -n "$WT_MANIFEST_DISTRO" ] && [ -n "$WT_MANIFEST_PROJECT" ]; then
         # stdout and the exit status first, stderr discarded; only when it
         # fails is it asked again for its message (no temporary file, so no
-        # failure path of our own before the adapter runs).
+        # failure path of our own before the adapter runs). The main
+        # checkout's adapter: it takes its workspace root, and so the
+        # registry, from its own location, and a linked worktree's copy has
+        # an empty registry (issue 585, as in worktree_create.sh).
         _SD_RC=0
-        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>/dev/null)" || _SD_RC=$?
+        _SESSION_DISTRO="$("$ROOT_DIR/.agent/scripts/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>/dev/null)" || _SD_RC=$?
         if [ "$_SD_RC" -ne 0 ]; then
-            _SD_MSG="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>&1 >/dev/null)" || true
+            _SD_MSG="$("$ROOT_DIR/.agent/scripts/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>&1 >/dev/null)" || true
             echo "Note: this session's distro could not be read from $PWD (adapter session_distro exited $_SD_RC), so the worktree's recorded distro '$WT_MANIFEST_DISTRO' was not compared with it; calls from inside the worktree use '$WT_MANIFEST_DISTRO'. The adapter said:" >&2
             [ -n "$_SD_MSG" ] || _SD_MSG="(no message on a second run)"
             printf '%s\n' "$_SD_MSG" | sed 's/^/  /' >&2
