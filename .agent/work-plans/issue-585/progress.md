@@ -564,3 +564,23 @@ Checked and still right: the Table 1 citations (enter 146-180, list 182) hold at
 The owner's answer in the dialog, to "How should pull request 609 get merged?": "Update, local pass, merge (Recommended)". The option read: "An agent merges main in and resolves the conflict; a narrow review checks only that merge; I run the full local test pass on the result (about 4 minutes); if all clean I merge at once, skipping the CI wait for this merge on your word. This is the route you chose for issue 550. Undo: revert the merge commit on main."
 
 So: the finding for this fix pass is that pull request 609 conflicts with main (GitHub: CONFLICTING; the branch is 22 commits behind origin/main), with reviews clean and CI green on 7435374f (all five jobs passed). The pass merges origin/main and resolves the conflict keeping both sides. Then a narrow PR-mode review of that merge only, triage, and the host's full pre-commit pass on the merged head. If all of that is clean, his answer here is his merge answer for that head, with the CI wait skipped on his word for this merge (merge_pr.sh --no-wait); if anything is not clean, or main conflicts again before the merge, it returns to him. The dialog showed: today's two rounds (1 must-fix found by Claude, Gemini and Codex, 1 suggestion, both fixed with tests that failed first; round 3 approved, nothing open); CI all passed; the deferred end-to-end refusal test of 2026-11-24 with no issue yet; Gemini and Codex ran, Copilot not requested.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2ce32be228241fca, resume 2 of 3)
+
+**PR**: #609 at `a001d481`
+**Addressed**: merge conflict with main at `7435374f` (Checkpoint 2026-11-30 13:32 -05:00, After: merge, Decision: address)
+**Commits**: a001d481 (merge of origin/main, 22 commits)
+
+### Actions
+- [x] Merged origin/main (`f1d007d4`). One file conflicted, `docs/design.md` (Change log). Both sides kept with no rewording: main's two rows (#615 at 1300 and 1328) as they are, then this branch's three rows. Rows 1288 and 1289 keep their counts, which are the branch file's length after each change, as the file's rule says. The branch's own merge row says "this row's count is the merged file's", so its count moves from 1330 to 1333, the length of the file as now merged. No new merge row was added. No other file conflicted — `docs/design.md:1279`
+- [x] Seams: main changed none of the four worktree scripts or `_worktree_helpers.sh` (`git diff` merge-base..origin/main), so it brought no new call to the copy's own `$SCRIPT_DIR` adapter and no copy-relative registry read; no test or fix was needed. Main's one change to `_project_registry.sh`, which the helper sources, is the `registration.conf` `manifest` grammar (`git-repo` added), and the helper calls nothing of it. The Table 1 citations (enter 146-180, list 182) still hold, since the scripts are unchanged
+
+### Noticed on main, left
+- Nothing new in scope. Main's changes are in `register_project.sh`, `register_session_root.sh` and their suites, `test_adapter.sh`, `test_ros2_colcon.sh` (+60, the git-form manifest cases) and `test_skill_paths.sh`.
+
+### Tests
+Each run on its own, on `a001d481`: test_worktree_main_root: 250 passed, 0 failed; test_ros2_colcon: 1360 passed, 0 failed, 0 skipped; test_worktree_create: PASS 113, FAIL 0; test_worktree_remove: 138 passed, 0 failed; test_worktree_enter_stderr: 35 passed, 0 failed; test_skill_paths: 263 passed, 0 failed; test_project_registry: 423 passed, 0 failed; test_user_tier_guard: 64 passed, 0 failed; plus the suites naming `design.md`: test_design_anchors: 82 passed, 0 failed; test_discover_governance: 32 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_real_case_path: 10 passed, 0 failed; test_sitrep_checks: 301 passed, 0 failed; test_sitrep_root: 82 passed, 0 failed; test_update_roadmap: 16 passed, 0 failed. Commit made with SKIP=validate-script-tests; the full pre-commit pass is left to the host. Not pushed.
