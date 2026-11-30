@@ -116,3 +116,59 @@ Manifest work, lighter review level.
 **Plan**: `.agent/work-plans/issue-629/plan.md` at `cc00885b`
 
 One pull request, one commit per item in the order 1, 5, 2, 7, 4 (with 503's part-3 deferral), 3, 6, 8, 9, each fix with a test seen to fail first (items 1, 8 and 9 excepted as wording or coverage). Item 1 states the dispatcher's rule from `adapter:175-180` and `registry_require_root` and rewords six places; nine decisions are listed for veto; no owner question; nothing under `tools/repos-manifest/` changes.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 16:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #629 — ros2_colcon setup --distro: suggestions deferred from pull request #627 (part 3b of #503)
+**Plan**: `.agent/work-plans/issue-629/plan.md` at `cc00885b`
+**Branch**: `feature/issue-629`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Nine items plus 503's part-3 deferral, one PR, one commit each, in the Checkpoint's order. |
+| Issue alignment | Needs work | All nine items and the Issue Review's actions are covered. Serves as written: "Registry and adapters ... `docs/design.md#registry-and-adapters`" (anchor checked, `docs/design.md:426`); it names a principle but no goal under `README.md#workspace-goals` (finding 10). |
+| File targeting | Good | adapter.sh, test_ros2_colcon.sh, docs/manifest/design.md. The fourth file (503's progress.md) should go (finding 9). |
+| Consequences | Good | Callers of the changed refusals checked below; none branches on the statuses that change. |
+| Principle alignment | Needs work | "Verify before claiming": item 1's planned sentences are still not exactly true read as a user reads them (findings 1-3). Item 5's condition misses two of the tool's own wordings (finding 4). |
+| ADR compliance | Good | ADR-0022 kept (no `config.yaml` read, nothing under `tools/`); ADR-0013: decision 7 conflicts with the records gate (finding 9). |
+| ROS conventions | N/A | Workspace plan. |
+
+What was checked against source: `.agent/scripts/adapter:175-180` (guard on `--from` or `$PWD`), `:81` (`WORKSPACE_ROOT` is the checkout whose `adapter` runs), `_project_registry.sh:727-741` (`registry_require_root`: physical path inside that checkout, or `registry_resolve_from_dir`, any registered root, any depth; a registry parse error returns 2, refused), `:637-659`; `adapter.sh` rule header 62-100, selector 849-930, `_rc_tool_worktree_distro` 813-835, `_rc_tool_setup_distro` 1039-1063, `_rc_setup_from_manifest` 1457-1500, `adapter_setup` 1582-1595, `_rc_distro` 362-398; `tools/repos-manifest/src/repos_manifest/add_distro.py` (every refusal and stop line); `_worktree_helpers.sh:479` (`${distro:+ distro=$distro}`); `worktree_create.sh:588-600`, `worktree_enter.sh:320-345`; `_resolve_work_plans_dir.sh:336-349`.
+
+### Findings
+
+1. **[Principle alignment / item 1, major]** "another registered root" in the hint (`adapter.sh:1054`), the header (`:89`, `:121`) and `design.md:182-183`, `:216` reads as "run the same call there". From inside another registered root a call without `--project` resolves THAT root's project (`registry_resolve_from_dir`, longest match), so it is true only with `--project <name>`, and only for a directory inside the root, not the root alone. Direction: write "the workspace checkout or a directory inside another registered root, with `--project <name>`" in all five places; the hint becomes `Run it from $root, or from the workspace checkout or another registered root with --project $(_rc_name): cd ... && ...` (the command after the colon unchanged).
+2. **[Principle alignment / item 1, major]** The planned rule-2 list "the root itself, `<root>/worktrees/...`, the workspace checkout or another registered root; the dispatcher refuses any other directory" (`adapter.sh:89`, and the same list at `design.md:182-183`) is read as exhaustive and is not: a dot directory or a link directory under the root, and a worktree in the registered worktrees directory that records no `distro=`, also reach rule 2 and are accepted; and the worktrees directory is `worktrees=` wherever it is, not only `<root>/worktrees`. Direction: "otherwise (the root itself or a directory in it that rule 1 does not take, the registered worktrees directory outside a worktree that records a distro, or, with `--project`, the workspace checkout or another registered root; the dispatcher refuses a call from a directory inside neither the workspace checkout nor a registered root)".
+3. **[Principle alignment / item 1, minor]** The added `design.md` sentence is true; make two words exact: "taken as physical paths (a symbolic link counts where it points)" and "the workspace checkout whose `.agent/scripts/adapter` is run (its own `worktrees/workspace/...` included)". Answers to the host's cases, from the source: a subdirectory of the workspace checkout, yes; a workspace worktree, yes (physically under the main checkout, `wt_workspace_base`); a registered project's worktree under its root, yes; a symlinked path, judged by its target. Not for this PR, for the hand-back: the guard uses `registry_resolve_from_dir`, not `registry_resolve_session_dir`, so a `worktrees=` directory outside both the root and the workspace is refused, while `adapter.sh:70` and `design.md:205` say "wherever it is"; a separate issue.
+4. **[Principle alignment / item 5, major]** The planned condition "says distro <x> is already recorded, or that its first sync did not finish" misses two of the tool's own lines that name the bare sync (`add_distro.py:57`, `:178`, `:183`, `:103`): "distro <x> is recorded: run `repos-manifest sync --distro <x>` to finish" (mkdir or resolve error after recording) and "stopped by SIG...; run `repos-manifest sync --distro <x>` to finish" (exit 128+n). Direction: condition on what the tool prints, not on the case: "If the output above names `repos-manifest sync --distro <x>`, that step works from any directory as: cd <root> && <tool> sync --distro <x>". The stub's `TOOL_ADD_RECORDED` mode stays; assert the line in it, and not in the success case.
+5. **[Consequences / item 2, minor]** Only the `--dir` branch changes (the loop is shared, so the filter must sit behind `[ "$mode" = --dir ]` and `_rc_tool_distros` be read once, outside the loop). The stay-case test covers `validate` only; add `session_distro` and `env` from `<root>/docs` (refused as on main), since `/start-task` and `worktree_create.sh` ask `session_distro`. Decision 2 is right: from `<root>/<y>/` with `<y>` recorded but not resolved, `setup --distro x` then runs `add-distro x` (or `sync x`) in the root, which is exactly what the argument names; no distro is chosen without a word, and `setup --distro y` from there behaves as today. Say that consequence in the header text, not only in the decision.
+6. **[Consequences / item 4, good]** No ordinary state turns a working call into a refusal: no tool writes an empty `distro=` (`_worktree_helpers.sh:479` writes the field only when set); a worktree made before the field has none and stays as today; a workspace worktree has no `.worktree-repos` (single "." entry, `worktree_create.sh:1053-1058`) and is outside the project's worktrees directory anyway; another project's header is reached only inside this project's worktrees directory. Callers: `worktree_create.sh:592` exits 1 before anything is made (right); `worktree_enter.sh:330` enters with its note on any nonzero status (right); `/start-task` and `/run-issue` report the refusal; `dispatch_phase.sh`, `merge_pr.sh`, `worktree_remove.sh` do not call the adapter. Exit 1 matches the invalid-name `distro=` refusal beside it. Direction: in the `[[ "$header" == *" distro="* ]]` test, keep the project check first (as planned) so another project's empty field stays quiet.
+7. **[Consequences / item 7, good]** No caller branches on the 2: `register_project.sh:1588-1590` runs `setup` bare or with `--manifest` on a root not set up. Exit 1 matches the existing `setup --manifest ... --distro ...` set-up-already refusal it shares text with.
+8. **[File targeting / item 3, minor]** Nothing can be stranded: rule 1 already skips `<root>/worktrees`, so a tool distro named `worktrees` is unreachable by directory today, and on the bootstrap route `/opt/ros/worktrees` does not exist. The third place (`_rc_setup_from_manifest`) should return 2, like every other argument refusal in that function, and sit after the "needs --manifest" check; test it too (`setup --manifest <f> --distro worktrees` on a fresh root: exit 2, tool not run).
+9. **[ADR compliance / decision 7, major]** Do not edit `.agent/work-plans/issue-503/progress.md` from this branch. The records gate refuses it: `records_path --write` needs `feature/issue-503` or a folder `issue-*-503` (`_resolve_work_plans_dir.sh:336-349`), so `progress_append.sh` exits 4 here; a hand edit is outside the contract and rewrites a dated review entry, and it can conflict with 503's own later entries. Direction: drop the fourth row of Files to Change and the ADR-0013 row's "deferral line closed"; say in the PR body that it closes the suggestion recorded at 503's Code Review (`adapter.sh:805`), and the host records it on 503's timeline from 503's worktree.
+10. **[Issue alignment, minor]** `## Serves` names no README goal; add the goal (for example "Easy to use", `README.md#easy-to-use`: a refusal names a place that works) beside the design section.
+11. **[Principle alignment / item 6, minor]** Several thousand directories is more than needed. The failure needs sort's output to pass the 64 KiB pipe buffer with the match in grep's first read: about 1000 `resolved/` directories with names of about 250 characters (the adapter's rule has no length limit; NAME_MAX is 255), the target sorting first, gives about 250 KB, fails on every run on the unfixed code and makes 1000 directories, not 10000. Keep the 20-run check local, not in the test. If the adapter's other checks reject such names, fall back to the plan's count.
+
+None of these is an owner question: each is wording, a test, or a mechanism the host decides.
+
+### Summary
+
+The plan is sound in scope, order and method, and items 2, 3, 4, 7 change only refused or damaged calls as claimed. Item 1, the reason for the PR, still plans sentences a user would read wrongly (another root without `--project`, an exhaustive-looking list), item 5's condition misses two of the tool's lines, and decision 7 would hand-edit another issue's timeline that the records tools gate. Fix those directions and it is ready.
+
+### Recommended Actions
+
+- [ ] Item 1: "a directory inside another registered root, with `--project <name>`" in the hint, header 89/121 and design 182-183/216; the hint names `--project`.
+- [ ] Item 1: rule 2's list rewritten so it is not read as exhaustive (dot/link directories in the root, the registered worktrees directory wherever it is); the design sentence says "physical" and which workspace checkout.
+- [ ] Item 1: note for the hand-back that the guard refuses a `worktrees=` directory outside both the root and the workspace (separate issue).
+- [ ] Item 5: condition the added line on the tool naming `repos-manifest sync --distro <x>`; assert it for the recorded, refuse and fail stubs, not for success.
+- [ ] Item 2: filter only under `--dir`, `_rc_tool_distros` read once; stay-case tests for `session_distro` and `env` from `<root>/docs`; header states the recorded-not-resolved consequence.
+- [ ] Item 3: third place returns 2, after the "needs --manifest" check, with its own test.
+- [ ] Decision 7: drop the edit to `issue-503/progress.md`; record the closure in the PR body; the host marks 503's timeline from 503's worktree.
+- [ ] Serves: add the README goal.
+- [ ] Item 6: about 1000 directories with ~250-character names instead of several thousand.
