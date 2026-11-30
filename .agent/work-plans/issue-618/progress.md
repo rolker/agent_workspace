@@ -272,3 +272,19 @@ The cold read's two downgrades from Codex's must-fix hold. (1) `need_plain_value
 
 ### False positives
 - (Codex, via Local Review @ `4514dc71`) the two must-fix ratings (control characters in the '-'-leading refusal; `echo` of the `%q` step) as regressions — both are suggestions: the first only formats the message for a value that is refused before anything is written, and the second needs `xpg_echo`, which no ordinary invocation sets, and improves on main's unquoted step either way.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:20 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 620, together with the merge question as the manifest-work rule says, after the Integrated Review at `9c5e4cc8` (CI all-pass on `4514dc71`, no must-fix, seven suggestions from the pre-push review and the Codex cold read, three of them found by both). The dialog listed all seven with their `file:line`, the two Codex must-fix ratings that two reviewers downgraded with the reasons, and what the pull request does. The option he chose read: "I open one follow-up issue holding F1 to F7, tick them as deferred, and merge through the merge script. Issue 618 closes. Your machine under test gets the fixes at its next pull of main." The other options offered were to hold the merge until his test is done, or to fix some first.
+
+The follow-up issue for this pull request's deferred suggestions is #622 (one issue, its body naming pull request 620), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot"). The cold read ran straight after the push, before triage, so the merge question was asked once.
