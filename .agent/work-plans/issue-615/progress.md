@@ -238,10 +238,34 @@ Dismissed: Gemini's skill/plan step 6 divergence (the checkpoint's host choice o
 
 ### Findings
 - [x] (must-fix) With `--manifest-path`, the adapter still treats `--manifest` as a local file: a repo location that is also a file name in the cwd (`host:repo.git`, or `gh:org/repo.git` under a dir `gh:org`) is made absolute and init refuses it as a path, while the dry run showed the URL; gate the anchoring (and the leading-`-` file exemption at line 1353) on `[ -z "$mpath" ]` and add a test (Gemini, Codex, Claude adversarial) — `.agent/project_types/ros2_colcon/adapter.sh:1383`
-- [ ] (suggestion) Without `--manifest-path`, `host:path` and an ssh alias fall to "does not exist" instead of the `--manifest-path` guidance: test `manifest_is_url` after the `-f` check in place of `manifest_is_remote` (Gemini, Codex) — `.agent/scripts/register_project.sh:879`
-- [ ] (suggestion) `manifest_is_url` accepts an empty host or path (`:`, `:x`, `gh:`): require text on both sides of the ':' — `.agent/scripts/register_project.sh:885`
-- [ ] (suggestion) The `--manifest` presence check reads the flattened option list, so a value holding ` --manifest ` passes it; set a flag when `--manifest` is parsed — `.agent/scripts/register_session_root.sh:134`
-- [ ] (suggestion) The tool-installed check sits between setting `_bu` and testing it; move it after the bootstrap_url block. It also now refuses the local-file route's dry run on a machine without the tool, a change to that route worth one line in the PR description — `.agent/scripts/register_project.sh:946`
-- [ ] (suggestion) The partial-sync test deletes the kept root without registering it again with no manifest options (covered only in the real-tool block, skipped without the tool) (Gemini, Codex) — `.agent/scripts/tests/test_register_project.sh:954`
-- [ ] (suggestion) No test of the skill's actual case: the git form into an existing folder holding only `.claude/` with init failing (the folder as it was, nothing registered); the stub tests use a missing root — `.agent/scripts/tests/test_register_project.sh:922`
-- [ ] (suggestion) ADR-0008 lists cross-reference Status notes; this note records new options and owner words rather than a related ADR. It misleads no reader about the original decision and ADR-0021 already carries a dated note, so it is a watch, not a violation; a References line to issue 615 or a later ADR would fit the form better — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10`
+- [x] (suggestion) Without `--manifest-path`, `host:path` and an ssh alias fall to "does not exist" instead of the `--manifest-path` guidance: test `manifest_is_url` after the `-f` check in place of `manifest_is_remote` (Gemini, Codex) — `.agent/scripts/register_project.sh:879` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) `manifest_is_url` accepts an empty host or path (`:`, `:x`, `gh:`): require text on both sides of the ':' — `.agent/scripts/register_project.sh:885` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) The `--manifest` presence check reads the flattened option list, so a value holding ` --manifest ` passes it; set a flag when `--manifest` is parsed — `.agent/scripts/register_session_root.sh:134` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) The tool-installed check sits between setting `_bu` and testing it; move it after the bootstrap_url block. It also now refuses the local-file route's dry run on a machine without the tool, a change to that route worth one line in the PR description — `.agent/scripts/register_project.sh:946` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) The partial-sync test deletes the kept root without registering it again with no manifest options (covered only in the real-tool block, skipped without the tool) (Gemini, Codex) — `.agent/scripts/tests/test_register_project.sh:954` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) No test of the skill's actual case: the git form into an existing folder holding only `.claude/` with init failing (the folder as it was, nothing registered); the stub tests use a missing root — `.agent/scripts/tests/test_register_project.sh:922` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) ADR-0008 lists cross-reference Status notes; this note records new options and owner words rather than a related ADR. It misleads no reader about the original decision and ADR-0021 already carries a dated note, so it is a watch, not a violation; a References line to issue 615 or a later ADR would fit the form better — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 12:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-615 at `11e78fdb`
+**Addressed**: Local Review (Pre-Push) at `03efea0a` (2026-11-30 11:36 -05:00)
+**Commits**: 11e78fdb
+
+### Actions
+- [x] (must-fix) With `--manifest-path`, the repo location is given to init as given: the anchoring to an absolute path and the leading-`-` existing-file exemption now apply only when `--manifest-path` is empty; tests added in `test_setup_from_manifest` (a location that is also a file here, `host:sys.git` and `gh:org/sys.git`, reaches init unchanged; a `-` location that is also a file is a usage error). The new tests failed on the old code (5 FAIL, plus the knock-on "usage errors: nothing made") — `.agent/project_types/ros2_colcon/adapter.sh:1383`, `:1353`
+- [x] (suggestion) `host:path` without `--manifest-path` gets "does not exist" — `.agent/scripts/register_project.sh:879` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) `manifest_is_url` accepts an empty host or path — `.agent/scripts/register_project.sh:885` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) the `--manifest` presence check reads the flattened option list — `.agent/scripts/register_session_root.sh:134` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) the tool-installed check's placement, and its refusal of the local-file route's dry run without the tool — `.agent/scripts/register_project.sh:946` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) the partial-sync test does not register again — `.agent/scripts/tests/test_register_project.sh:954` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) no test of the git form into a folder holding only `.claude/` with init failing — `.agent/scripts/tests/test_register_project.sh:922` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) the ADR-0021 note's form — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: `=== Results: 1278 passed, 0 failed, 0 skipped ===`
+- `bash .agent/scripts/tests/test_adapter.sh`: `=== Results: 265 passed, 0 failed ===`
+- The full pre-commit pass, and the other suites that name `adapter.sh` (test_register_project, test_project_registry, test_project_file, test_worktree_create), are left to the host's full pass.
