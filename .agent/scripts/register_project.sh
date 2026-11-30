@@ -245,12 +245,16 @@ M_FETCH=""
 FIELD_KEYS="parent distro role worktrees default_instance"
 # shellcheck disable=SC2034  # read as ${!_v} below
 F_parent="" F_distro="" F_role="" F_worktrees="" F_default_instance=""
+# --distro or --role given more than once: refused with --manifest (the
+# root is set up for one distro); without it the last one counts.
+DUP_FIELD=""
 
 need_value() { [ $# -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value"; }
-# A --manifest-path or --manifest-ref value that starts with '-' would
-# reach the tool's init as an option; refused here, before anything is
-# written (so is such a --manifest with --manifest-path, below; a local
-# file's name is passed made absolute).
+# A --manifest-path, --manifest-ref, --with, --fetch-from, --distro or
+# --role value that starts with '-' would reach the tool's init as an
+# option (and is no valid group, prefix, distro or role either way);
+# refused here, before anything is written (so is such a --manifest with
+# --manifest-path, below; a local file's name is passed made absolute).
 need_plain_value() {
     need_value "$@"
     [[ "$2" != -* ]] || die_usage "$1 needs a value that does not start with '-'; got '$(mask_url_userinfo "$2")'"
@@ -273,12 +277,16 @@ while [ $# -gt 0 ]; do
         --manifest-ref)
             need_plain_value "$@"; [ -z "$M_REF" ] || die_usage "--manifest-ref given twice"
             M_REF="$2"; shift 2 ;;
-        --with) need_value "$@"; M_WITH+=("$2"); shift 2 ;;
+        --with) need_plain_value "$@"; M_WITH+=("$2"); shift 2 ;;
         --fetch-from)
-            need_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
+            need_plain_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
             M_FETCH="$2"; shift 2 ;;
-        --parent|--distro|--role|--worktrees|--default-instance)
+        --parent|--worktrees|--default-instance)
             need_value "$@"; _k="${1#--}"; printf -v "F_${_k//-/_}" '%s' "$2"; shift 2 ;;
+        --distro|--role)
+            need_plain_value "$@"; _k="${1#--}"
+            _v="F_$_k"; [ -z "${!_v}" ] || DUP_FIELD="$1"
+            printf -v "F_$_k" '%s' "$2"; shift 2 ;;
         --set) need_value "$@"; SETS+=("$2"); shift 2 ;;
         --no-setup) NO_SETUP=1; shift ;;
         --skip-run) SKIP_RUN=1; shift ;;
@@ -328,6 +336,7 @@ case "$MODE" in
             [ -z "$M_PATH" ] || [[ "$MANIFEST" != -* ]] \
                 || die_usage "--manifest needs a value that does not start with '-'; got '$(mask_url_userinfo "$MANIFEST")'"
             [ -n "$F_distro" ] || die_usage "--manifest needs --distro: the manifest tool's init --distro-dirs sets the root up for one distro"
+            [ -z "$DUP_FIELD" ] || die_usage "$DUP_FIELD given twice: registration sets the root up for one distro, with one role"
             [ "$NO_SETUP" -eq 0 ] || die_usage "--manifest sets the root up, so it cannot go with --no-setup"
         fi
         ;;
@@ -873,17 +882,25 @@ root_is_empty() {
     return 0
 }
 # Without --manifest-path, a location that is not a local file but looks
-# like a URL or a git location (scheme://..., user@host:path): refused,
-# naming --manifest-path. Checked only for an argument that is not an
-# existing regular file.
+# like a URL or a git location (scheme://..., [user@]host:path, an ssh
+# alias): refused, naming --manifest-path. Checked only for an argument
+# that is not an existing regular file. manifest_is_url is defined below
+# and resolved when this is called.
 manifest_is_remote() {
-    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]]
+    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]] || manifest_is_url "$1"
 }
 # With --manifest-path (issue 615), the repo's location by the manifest
 # tool's own rule (_colon_before_slash in its manifest.py): a ':' before
-# the first '/' is a URL, so [user@]host:path and an ssh alias count.
+# the first '/' is a URL, so [user@]host:path and an ssh alias count;
+# a host before that ':' and something after it, as the tool requires
+# (it refuses ':', ':x' and 'gh:').
 manifest_is_url() {
-    [[ "$1" == *:* && "${1%%:*}" != */* ]]
+    [[ "$1" =~ ^[^/:]+:. ]]
+}
+# The manifest tool's sync in the root, as a command that runs as printed
+# (printf %q: the same text for an ordinary path and distro).
+manifest_sync_cmd() {
+    printf 'cd %q && %q sync --distro %q' "$PROJECT_ROOT" "$TOOL_BIN" "$M_DISTRO"
 }
 if [ -n "$MANIFEST" ]; then
     if [ -z "$CONF_MANIFEST" ] || [ "$CONF_MANIFEST" = none ]; then
@@ -895,7 +912,7 @@ if [ -n "$MANIFEST" ]; then
         final refused "give the manifest in a form the type lists, or a type that lists $M_FORM" 1
     fi
     if [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; then
-        echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO" >&2
+        echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: $(manifest_sync_cmd)" >&2
         final refused "register it: $M_RERUN" 1
     fi
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
@@ -907,13 +924,31 @@ if [ -n "$MANIFEST" ]; then
         final refused "give a new or empty directory" 1
     fi
     # The argument as printed: a URL's user name and password masked
-    # (mask_url_userinfo); the checks below read it as given.
+    # (mask_url_userinfo); the checks below read it as given. A value
+    # holding a control character is printed quoted (printf %q), so it
+    # cannot break or garble the line; any other prints as given.
     _m_shown="$(mask_url_userinfo "$MANIFEST")"
+    if [[ "$_m_shown" == *[[:cntrl:]]* ]]; then _m_shown="$(printf '%q' "$_m_shown")"; fi
+    _p_shown="$M_PATH"
+    if [[ "$_p_shown" == *[[:cntrl:]]* ]]; then _p_shown="$(printf '%q' "$_p_shown")"; fi
     if [ -n "$M_PATH" ]; then
         # A file in a git repo: the repo's location is handed to init as
         # given; init reads the file from the repo, and refuses what is
         # not a git repo (the registry line is rolled back then).
         if manifest_is_url "$MANIFEST"; then
+            # What init refuses by the tool's own rules (_check_path, and
+            # its four URL schemes, compared as written), refused here so a
+            # dry run does not pass it; the rest of the URL is init's.
+            if [[ "$M_PATH" == /* || "/$M_PATH/" == */../* ]]; then
+                echo "ERROR: --manifest-path $_p_shown: the manifest file is named by its path relative to the top of the repo, with no leading '/' and no '..' part" >&2
+                final refused "give --manifest-path a path relative to the top of the repo" 1
+            fi
+            case "$MANIFEST" in
+                https://*|http://*|ssh://*|file://*) ;;
+                *://*)
+                    echo "ERROR: --manifest $_m_shown: the manifest tool reads a repo URL that starts with https://, http://, ssh:// or file:// (written so), or a [user@]host:path location" >&2
+                    final refused "give --manifest the repo's https, http, ssh or file URL, or a [user@]host:path location" 1 ;;
+            esac
             M_ABS="$MANIFEST"
         else
             echo "ERROR: --manifest $_m_shown with --manifest-path: --manifest is then the git repo that holds the manifest file, as a URL or git location (scheme://..., [user@]host:path); a manifest file on the local disk is given to --manifest without --manifest-path" >&2
@@ -943,17 +978,18 @@ if [ -n "$MANIFEST" ]; then
     elif [ "$ADOPT" -eq 0 ] && [ -f "$_kept" ] && grep -qE '^[[:space:]]*bootstrap_url[[:space:]]*=' "$_kept" 2>/dev/null; then
         _bu="the settings file $_kept, kept from an earlier registration,"
     fi
-    # The manifest tool runs in setup; without it nothing can be set up.
-    if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
-        echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
-        final refused "install the manifest tool, then re-run" 1
-    fi
     if [ -n "$_bu" ]; then
         echo "ERROR: $_bu sets bootstrap_url, the bootstrap route's setting; a root set up from a manifest is on the manifest tool's route, where validate refuses it as a second record beside the tool's" >&2
         if [ "${_bu#--set}" != "$_bu" ]; then
             final refused "drop --set bootstrap_url" 1
         fi
         final refused "remove the bootstrap_url line from $_kept (or remove the file), then re-run" 1
+    fi
+    # The manifest tool runs in setup; without it nothing can be set up.
+    # After bootstrap_url, whose fix needs no install.
+    if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
+        echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
+        final refused "install the manifest tool, then re-run" 1
     fi
 fi
 # --distro or --role without --manifest on a root the manifest tool set up,
@@ -1360,7 +1396,7 @@ rollback_manifest_root() {
 manifest_next() {
     [ -n "$MANIFEST" ] && [ "$SETUP_RAN" -eq 1 ] || return 0
     [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ] || return 0
-    echo "cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO when the sync did not finish, then $M_RERUN"
+    echo "$(manifest_sync_cmd) when the sync did not finish, then $M_RERUN"
 }
 # What a rollback cut short leaves (an exit inside it): each step it had
 # not finished, under the conditions that step undoes, checked on disk
