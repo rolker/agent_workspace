@@ -109,3 +109,11 @@ Left out, as beyond what the owner asked for. His words for this feature (2026-1
 Directions for the plan: the acceptance reworded (the first distro's directories, its `resolved/<distro>/` and its state entry are unchanged; `config.yaml` is replaced whole and `state.yaml` gains an entry); an interruption after the `config.yaml` replace is finished by `sync --distro`, tested; `init`'s refusal rows that will now name `add-distro`, and `tests/test_init_refusals.py`'s `NOT_BUILT` list; the workspace adapter will call it as `add-distro <name> --yes` in a later part of issue 503, not in this pull request.
 
 Manifest work, lighter review level.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-509/plan.md` at `924c2738`
+
+Core `add-distro <name> --yes` only, per the Checkpoint: refusals in the design's order, manifest resolved before anything is written, config.yaml replaced under a small config lock, first sync of that distro through `sync_distros`. `--manifest-ref`/`manifest_version`, the `--` pass-through and the local-copy line are not built (listed for veto in the plan). Tests per refusal row plus an interruption test; design, spec-side and roadmap edits in the same change.
