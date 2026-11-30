@@ -582,12 +582,14 @@ fi
 # session_distro, asked first and from CALLER_DIR (with --from, like
 # worktree_env), so a refusal (several distros and the call in none of
 # them) comes before anything is made. Its answer goes into the header as
-# distro=; a type with no distro prints nothing and none is written.
+# distro=; a type with no distro prints nothing and none is written. The
+# main checkout's adapter, as for every adapter call here (issue 585; see
+# resolve_worktree_repos).
 SESSION_DISTRO=""
 resolve_session_distro() {
     local -a sd_args=(--from "$CALLER_DIR")
     [ -n "$PROJECT_NAME" ] && sd_args+=(--project "$PROJECT_NAME")
-    if ! SESSION_DISTRO="$("$SCRIPT_DIR/adapter" "${sd_args[@]}" session_distro)"; then
+    if ! SESSION_DISTRO="$("$ROOT_DIR/.agent/scripts/adapter" "${sd_args[@]}" session_distro)"; then
         exit 1
     fi
     if [ -n "$SESSION_DISTRO" ] && ! [[ "$SESSION_DISTRO" =~ ^[a-z0-9_]+$ ]]; then
