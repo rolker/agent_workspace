@@ -907,8 +907,8 @@ passed on to colcon. The last two lines show the refusals.
 | 1 (1A, 1B): the tool route | 513, 514 | delivered (merged) |
 | 4: `validate`, `build`, `test` call the tool | 562 | delivered (merged) |
 | 2: registration from a manifest | 610 | delivered (merged) |
-| 3: sessions in `<root>/<distro>/`, the distro carried into worktrees | next | planned in full below (owner said yes to the session start, 2026-11-30) |
-| 3b: `setup` for a distro not set up yet | none | waits for issue 509 (the tool's `add-distro`) |
+| 3: sessions in `<root>/<distro>/`, the distro carried into worktrees | 614 | delivered (merged 2026-11-30) |
+| 3b: `setup` for a distro not set up yet | next | issue 509 merged (pull request 623, 2026-11-30); planned in full in "Part 3b" below, the last part |
 
 The sections above are the record of what those parts planned; they are not edited.
 
@@ -1179,8 +1179,8 @@ the `subdir=` line.
 ## Later parts
 
 - **Part 2:** delivered (pull request 610): registration from a manifest.
-- **Part 3:** planned in full above ("Part 3 (revised 2026-11-30)"), the next pull request. Its
-  second half, `setup` for a distro not set up yet, waits for issue 509 (the tool's `add-distro`).
+- **Part 3:** delivered (pull request 614): sessions in `<root>/<distro>/` and the distro in worktrees.
+- **Part 3b:** planned in full below ("Part 3b"), the next and last pull request.
 - **Part 4:** delivered (pull request 562): `build` calls `repos-manifest build`, `validate` calls
   `repos-manifest status`, `sync` relies on the tool updating clones.
 
@@ -1193,3 +1193,205 @@ tested against main's `resolve`, with the stub tool. Size: one PR, about +175/âˆ
 `worktree_create.sh`, +14/âˆ’4 in start-task, +560 test lines (`test_ros2_colcon.sh` +480,
 `test_register_project.sh` +40, `test_worktree_create.sh` +20, `test_register_session_root.sh`
 +25), +90 document lines, and the one-line `AGENTS.md` commit if approved.
+
+## Part 3b (2026-11-30): `setup --distro <x>` adds a distro to a root the tool set up
+
+Planned against this branch (equal to main with pull requests 614, 617, 620 and 623 merged). The
+sentence of part 3 saying 3b passes `--manifest-ref` and the vcs arguments to `add-distro` no longer
+holds and is dropped: `add-distro` takes a name and `--yes`, and nothing else.
+
+### What `add-distro` is, as merged (read from `add_distro.py`, `cli.py` and the tool's design)
+
+`repos-manifest add-distro <name> [--yes]`, run in the system directory (or below it). Exit 0 and
+"Distro <name> is added." on success. A refusal is one `ERROR:` line, exit 1, nothing changed (name
+rule; a name differing only in case; a flat system; already recorded, whose next step is `sync
+--distro <name>`; `<root>/<name>` exists; no system directory; manifest unreadable, without
+`distros:`, not listing the name, or not resolving for it). Past the record, a failed clone leaves the
+distro recorded, exits 1, and the closing line names `sync --distro <name>`. Usage error: exit 2;
+`--manifest-ref` is refused with exit 2. Without `--yes` and without a terminal it refuses. It takes
+the distro lock and the config lock itself. Its first sync writes `.repos-manifest/resolved/<name>/`.
+
+### Serves (part 3b)
+
+Goal: "Easy to use" and "Modular" (`README.md#workspace-goals`): a second distro is one command in the
+workspace, and the tool keeps the record. Design: `docs/manifest/design.md#the-design-we-are-working-towards`
+(the `setup` row of the verb table, and step 6 of the case it is designed for).
+
+### Design Picture (part 3b)
+
+Changes in the same pull request (ADR-0017): `docs/manifest/design.md` (the `setup` row: `add-distro`
+is built, without `--manifest-ref`; the tool-route paragraph of "What exists today"; the sentence at
+line 339 that lists tool options not built stays true and is not touched), `docs/design.md`
+(`#registry-and-adapters`, the tool-route bullet around line 520: `setup` adds a distro; Change log
+row). `docs/manifest/design.md` line 565 ("Not decided": `--manifest-ref` on `add-distro`) stays
+true. Neither document says a second distro "is not built" in those words; they say `setup` runs the
+tool's `sync` only, and that sentence is what changes.
+
+### What is true today (checked in the source)
+
+- `adapter_setup` (adapter.sh line 1499): with arguments it calls `_rc_setup_from_manifest`, without
+  it, on the tool route, `_rc_tool_sync` (line 967), which lets `_rc_tool_distro_select --sync` choose
+  and runs `sync [--distro <d>]`.
+- `_rc_setup_from_manifest` takes exactly one `--distro` ("one --distro only (a second distro is the
+  tool's add-distro)", line 1403), needs `--manifest` and `--distro` (line 1419 area), and on a root
+  that holds `.repos-manifest/` refuses and names the tool's `sync` (line 1435). So today
+  `setup --distro <x>` alone is "needs --manifest", and `setup --manifest m --distro <x>` on a set-up
+  root is the "set up already" refusal. That is what 3b replaces for `--distro` alone.
+- The adapter takes no lock and sets no time limit on the tool route (`grep lock` finds none outside
+  a message): the tool's own config lock and distro lock, and its own fetch limits, apply. 3b adds
+  none; a second run at once is the tool's refusal, passed through.
+- `_rc_tool_distro_select` begins with the checks that the root is usable (a link to nothing, not a
+  directory, unreadable, a flat layout), then rule 1 and the others. With several distros and the call
+  in none, its `--sync` mode refuses (step 3), which is wrong for `setup --distro <x>` from the root.
+
+### What part 3b delivers (one pull request)
+
+1. **`setup --distro <x>` and nothing else, on the tool route.** `adapter_setup` sees exactly
+   `--distro <x>` (after `_rc_refuse_removed_source`) and calls a new `_rc_tool_setup_distro <x>`.
+   The name is checked against `^[a-z0-9_]+$` first (exit 2, a usage error, before any tool call; a
+   name that starts with `-` can never reach the tool as an option). Any other argument still goes to
+   `_rc_setup_from_manifest`, so on the bootstrap route `setup --distro <x>` still says it needs
+   `--manifest`, and `--distro` given twice keeps its refusal. The "set up already" refusal in
+   `_rc_setup_from_manifest` gets one more sentence: "to add a distro, run `setup --distro <x>`".
+2. **The usability checks are one helper.** The first block of `_rc_tool_distro_select` (link to
+   nothing, not a directory, unreadable, flat layout) moves unchanged into `_rc_tool_usable`, called by
+   the select function as its first line and by `_rc_tool_setup_distro`. No behaviour of the other verbs
+   changes (their tests pin it). The explicit `--distro` wins over the calling directory: no distro rule
+   is applied, so `setup --distro jazzy` from `<root>/rolling/` adds jazzy.
+3. **Set up, recorded, or new, decided from two outputs the adapter may read.** For `<x>`:
+   `resolved/<x>/` is there, or `<root>/<x>` exists (a directory, a link or a file: the tool's own
+   `add-distro` refuses "exists" for any of them), then the tool's `sync --distro <x>`
+   (`_rc_tool_sync` gains an optional distro argument that skips the select call and keeps its
+   before/after layers note). This is what `setup` does today for a distro that is set up, and it
+   stays so. Otherwise `add-distro <x> --yes`, run as `sync` is (`cd <root> && _rc_nofd <bin> ...`,
+   "Running: ..." printed first), its output and exit status passed through. The adapter reads
+   neither `config.yaml` nor `state.yaml` (ADR-0022).
+4. **Recorded but not synced.** After `add-distro` leaves the distro recorded (a failed clone, a stop
+   signal after the record, a distro lock another run held), `<root>/<x>` exists, so a re-run takes
+   item 3's first branch: `sync --distro <x>`, never `add-distro` again. The one gap: a stop between
+   the record and `mkdir` leaves it recorded with no directory; the re-run calls `add-distro`, whose
+   own refusal "already recorded" names `sync --distro <x>`, passed through (the line names the next
+   step; no adapter code for a window of two statements).
+5. **Registration is not changed to add a distro.** `register_project.sh` refuses a root that holds
+   `.repos-manifest/` (line 914), and that stays: adding a distro is `adapter setup`, not
+   registration, and the registry line holds no distro (a `distro=` there is a second record that
+   `validate` refuses). One edit in registration: that refusal's text names what to type to add a
+   distro (item "What the user types"). Undo of this choice: none needed; a later
+   `register_project.sh --distro <second>` would be one more branch there.
+6. **Worktrees and sessions: nothing more to build, with a test.** Read from the source: after
+   `add-distro`, `resolved/<x>/layers.txt` exists, so `adapter_session_distro` (adapter.sh line 2001)
+   from `<root>/<x>/` chooses `<x>` by rule 1 and reads its layers; from the root with two distros it
+   refuses (rule 3); `worktree_create.sh` records `distro=<x>` (part 3) and rule 1a reads it inside the
+   worktree. The end-to-end test below pins this on a two-distro root.
+
+### What the user types to add a second distro
+
+On the machine that has the registered root (for the owner's project, once he decides to):
+
+```
+.agent/scripts/adapter --project <name> setup --distro jazzy
+```
+
+run from the workspace checkout, or from anywhere inside the root; `jazzy` must be a distro the
+manifest lists. It runs `cd <root> && repos-manifest add-distro jazzy --yes`, which clones the
+distro's repos into `<root>/jazzy/`. Then `adapter --project <name> validate` checks both distros, and
+a session started in `<root>/jazzy/` works on it. If the clones stop part way, the same command again
+finishes it. This is the mechanism for the roadmap line "Jazzy is set up from the manifest too, as a
+second distro of the same root or by moving today's Jazzy instance"; that line is the owner's
+project, true only when he has run it, and this pull request does not mark it true or reword it.
+
+### Tests (no network; the stub tool of `test_ros2_colcon.sh`, `make_tool_root`)
+
+The stub tool gains an `add-distro` case: it logs `TOOL_RAN_IN:<dir> ARGS:<args>`, and on success
+makes `<root>/<name>` and writes `resolved/<name>/` by the fixture's own `resolve` call (the one in
+`make_tool_root`), cloning the fixture's repos for it (the fixture's per-distro body is factored into
+a helper both use); `TOOL_ADD_FAIL=1` does that and exits 1 (a failed clone); `TOOL_ADD_REFUSE=1`
+prints one `ERROR:` line and exits 1 with nothing made.
+
+- A one-distro root (fakefox): `setup --distro fakefox2` runs exactly `add-distro fakefox2 --yes` in
+  the root, exit 0, nothing else run (no sync).
+- `setup --distro fakefox` (set up) runs `sync --distro fakefox`, no `add-distro`.
+- A failed first sync: exit 1 passed through; then the same command runs `sync --distro fakefox2`,
+  not `add-distro` (the directory is there).
+- A refusal: exit 1 passed through, the tool's `ERROR:` line shown, nothing made, and no sync run.
+- A bad name (`-x`, `A`, empty, a second `--distro`, an extra argument) exits 2 before the tool runs.
+- From inside `<root>/fakefox/`, `setup --distro fakefox2` adds fakefox2 (the argument wins).
+- A flat root and a root with a broken `.repos-manifest/` are refused by `_rc_tool_usable` with the
+  existing messages; the bootstrap route's `setup --distro x` gives today's "needs --manifest".
+- `setup --manifest m --distro x` on a set-up root: still refused, the message now names
+  `setup --distro`.
+- **A two-distro root end to end:** after the add, `validate` from the root covers both distros;
+  `session_distro` prints `fakefox2` from `<root>/fakefox2` and refuses from the root; a package
+  worktree made from `<root>/fakefox2` records `distro=fakefox2`, and `worktree_env` and `repo_pin`
+  from inside it read fakefox2, while one made from `<root>/fakefox` reads fakefox.
+- `test_register_project.sh`: a root that holds `.repos-manifest/` registered again with `--manifest
+  ... --distro <second>` is still refused, and the refusal names the `setup --distro` command.
+- `validate_adapter.sh` on both types (no verb is added, so it is unchanged).
+
+One real-tool test is not added: `tools/repos-manifest`'s own tests cover `add-distro`, and the adapter
+only builds a command line and passes the result on.
+
+### Files to Change (part 3b)
+
+| File | Change |
+|---|---|
+| `.agent/project_types/ros2_colcon/adapter.sh` | `_rc_tool_usable` (moved block), `_rc_tool_setup_distro`, optional distro argument of `_rc_tool_sync`, the `adapter_setup` branch, one sentence in the "set up already" message, the header's `setup` description |
+| `.agent/scripts/register_project.sh` | the "set up already" refusal (line 914) names `setup --distro` |
+| `.agent/scripts/tests/test_ros2_colcon.sh`, `test_register_project.sh` | as above |
+| `docs/manifest/design.md`, `docs/design.md` | the `setup` row, the tool-route paragraph and bullet, Change log row |
+| `docs/manifest/roadmap.md` | one new Direction line "The adapter's `setup --distro` adds a distro to a root the tool set up (#503 part 3b)" with `file-contains .agent/project_types/ros2_colcon/adapter.sh add-distro`; the Jazzy line untouched |
+| `.agent/knowledge/script_reference.md` | only if its adapter or registration rows list `setup` usage (checked at implementation) |
+
+Size: about +70 lines in `adapter.sh` (the moved block is a move), +3 in `register_project.sh`, +200
+test lines, +30 document lines: one small pull request, about 300 lines, two thirds tests and
+documents.
+
+### Acceptance walk (issue 503, as written and with its review comment's scope notes)
+
+- "The adapter's tests cover an instance on the tool for each verb, and the route order; instances on
+  the two older routes still pass": delivered by parts 1A and 1B (pull requests 513, 514: `env`,
+  `setup`, `sync`, `test`, `validate`, `repos`, the worktree verbs, the route order) and 4 (562:
+  `build`, `validate` through the tool); 3b adds `setup --distro`. Open: nothing.
+- "By hand on the owner's machine: project11 registered at a new root from the draft manifest, for
+  `developer` on `rolling`; `adapter setup`, `adapter build` and `adapter validate` through the tool; a
+  worktree of one package repo builds against the instance": the mechanism is delivered (610
+  registration from a manifest; 562; 514); the run itself is the owner's and stays open on the issue.
+- "`docs/design.md` and `docs/manifest/design.md` describe the code as it then is": each part updated
+  them; 3b updates the last two sentences that said `setup` only syncs. Open: nothing after this
+  pull request.
+- What to build, "registration passes the manifest's location, role, first distro and extra groups to
+  `init`": 610. "The route order": 513 and 514 (the tool's route is the presence of `.repos-manifest/`,
+  decided in the plan, not `status`). "`setup` (`init` for a directory or a distro not set up yet,
+  `sync` for one that is)": `init` by 610, a distro not set up by 3b, `sync` by 513 and 514. "`build`",
+  "`test`", "`validate` (from `status`)": 562 and 514. "Worktrees read the layers from the tool's
+  output": 514. "How a session says which distro": 614 (and ADR-0023, ADR-0024).
+- The review comment's later scope notes: part 3 (sessions in `<root>/<distro>/`, the distro in
+  worktrees) delivered by 614; "together with the tool's `add-distro`", this part. "Removing the older
+  routes" is out of scope and stays on its roadmap lines; onboarding from an empty folder is issue 473.
+
+**"Closes #503" or "Part of #503": "Part of #503".** With 3b every item the code can deliver is
+delivered, but the issue's second acceptance line is the owner's by-hand run on his machine, and
+closing the issue would record it as met. The pull request says "Part of #503" and the issue stays
+open, with a comment listing what to run, until he records the run; then he (or the host at his word)
+closes it. Undo: edit the pull request body.
+
+### Decisions made (owner may veto)
+
+- `setup --distro <x>` alone is the way to add a distro; registration is not widened. Undo: one more
+  branch in `register_project.sh`; nothing built here is wasted.
+- Set up, recorded or new is decided from `resolved/<x>/` and the existence of `<root>/<x>`, not from
+  `config.yaml`; the stop-between-record-and-mkdir gap is left to the tool's own refusal. Undo: one
+  condition.
+- The explicit `--distro` beats the calling directory. Undo: one branch.
+- The usability checks of `_rc_tool_distro_select` move into one helper (no behaviour change). Undo:
+  move them back.
+- No adapter lock and no adapter time limit around `add-distro`, as for `sync` and `init`; the tool
+  holds its locks. Undo: none needed.
+- No `--manifest-ref` or vcs argument on `setup --distro` (the tool takes none).
+- A roadmap line is added for 3b; the Jazzy line is left as it is.
+- "Part of #503", not "Closes".
+- One pull request.
+
+### Question for the owner
+
+None. Nothing here changes what the work is for.

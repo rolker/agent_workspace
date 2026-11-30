@@ -853,8 +853,8 @@ echo notes > "$SANDBOX/mroots/full/README"
 : > "$SANDBOX/mroots/notadir"
 for dry in "" --dry-run; do
     out="$(mreg "$SANDBOX/mroots/setup" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
-    check "a root set up already ${dry:-(real run)}: refused as set up, naming the tool's sync and registering without --manifest, not as holding files" \
-        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"* && "$2" == *"cd $3 && "*"/repos-manifest sync --distro fakefox"* && "$2" == *"NEXT=register it: $4"* && "$2" != *"register_project.sh $3"* && "$2" != *"holds files already"* ]]' \
+    check "a root set up already ${dry:-(real run)}: refused as set up, naming the tool's sync, registering without --manifest and the adapter's setup --distro, not as holding files" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"* && "$2" == *"cd $3 && "*"/repos-manifest sync --distro fakefox"* && "$2" == *"NEXT=register it: $4"* && "$2" == *"once it is registered, .agent/scripts/adapter --project setup setup --distro <distro> adds it"* && "$2" != *"register_project.sh $3"* && "$2" != *"holds files already"* ]]' \
         _ "$rc" "$out" "$SANDBOX/mroots/setup" "$MRERUN"
     out="$(mreg "$SANDBOX/mroots/full" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
     check "a root holding a file ${dry:-(real run)}: refused, left as it was" \

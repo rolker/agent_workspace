@@ -212,9 +212,22 @@ lacks is the check.
   `session_distro` once, from the session's directory, and report the name it prints (at the
   top of a root with one distro, that one), or its refusal as it is (several distros and the
   session in none of them); they say nothing about a distro when it prints nothing.
+  `setup --distro <x>` names its distro itself, for a distro being added: it is taken from
+  the root, the workspace or outside the root (where no directory chooses one), and from
+  inside `<x>`'s own directory or a worktree recorded for `<x>`; from inside another distro
+  `<y>`'s directory, or a worktree recorded for `<y>`, it is refused (exit 2), naming both
+  and where to run it from. The argument never overrides the calling directory.
 - **`setup` and `sync`** run `repos-manifest sync --distro <distro>` in the root: `--distro
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
-  no `--distro` only from outside every distro's directory when nothing is resolved yet. They
+  no `--distro` only from outside every distro's directory when nothing is resolved yet.
+  `setup --distro <x>` (issue 503 part 3b) adds a distro: the adapter checks `<x>` against
+  its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's;
+  exit 2 before anything runs), then, with `resolved/<x>/` there, runs `repos-manifest sync
+  --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
+  records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
+  before any clone, so the same command after a first sync that did not finish runs `sync`;
+  the tool's own refusals (a distro the manifest does not list, one recorded with no
+  resolved files, a `<root>/<x>` already there) are passed through as it words them. They
   pass its output and exit status through
   (0; 1 when a repo that is not optional failed, a distro was reported, or on a refusal; 128+n
   on a signal). The adapter pulls, fetches and moves no clone on this route. The tool's `sync`
@@ -399,7 +412,7 @@ instance's directory, for one distro.
 
 | Adapter verb | Today | Target |
 |---|---|---|
-| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init`, with `--distro-dirs` when the project has a distro, for a directory that is not set up yet; `repos-manifest add-distro` for a distro the instance does not have yet, with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
+| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init`, with `--distro-dirs` when the project has a distro, for a directory that is not set up yet; `repos-manifest add-distro` for a distro the instance does not have yet (built: the adapter's `setup --distro <x>`, without `--manifest-ref`), with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
 | `sync` | On the bootstrap route: update each repo with git | `repos-manifest sync` |
 | `build` | `colcon build` per layer | `repos-manifest build`, with that distro's environment sourced first |
 | `test` | `colcon test` per layer | Stays in the adapter: `colcon test` per layer, over the layers the tool resolved. The tool has no test command |
@@ -407,7 +420,8 @@ instance's directory, for one distro.
 
 `setup`, `sync`, `build`, `test` and `validate` each act on one distro of the instance: for
 the adapter's commands, the one the directory the call comes from chooses, except that
-`validate` from outside every distro's directory checks each distro in turn (under "The tool
+`validate` from outside every distro's directory checks each distro in turn, and `setup
+--distro <x>` from outside every distro's directory names the distro it adds (under "The tool
 route"). A session may be started inside a distro's directory (ADR-0023).
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:

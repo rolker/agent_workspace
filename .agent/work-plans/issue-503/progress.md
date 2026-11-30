@@ -2470,3 +2470,217 @@ On the cold read's first suggestion, I checked Codex's claim in the code. In dis
 Asked again at the findings checkpoint for pull request 614 after the cold read (Local Review at `2698f43b`, Codex, approved) and the Integrated Review at `7bed6c01` (CI all-pass on `b7c023ef`, no must-fix, two suggestions): "Merge pull request 614 now, with F1 and F2 deferred?" The option he chose read: "F1 and F2 are ticked as deferred and the merge runs now through the merge script, which checks the review and CI itself. Issue 503 stays open for the second-distro part." The dialog quoted F1 (`.agent/scripts/worktree_enter.sh:323`, Codex's must-fix downgraded by the lead reviewer and by triage, with the reasons), F2 (`.agent/scripts/session_root.sh:235`, the `.mcp.json` test against ADR-0023's "a file or a link"), and the dismissed Codex claim at `worktree_enter.sh:331`.
 
 Outside reviewers for this pull request: Gemini and Codex ran in pre-push rounds 1 and 2 and in the PR-mode re-review; Copilot was requested once and answered "unable to review ... insufficient remaining quota" (review 6116881149, read by triage); the cold read's agent was Codex. During this drive the owner said "Stop asking and waiting for copilot"; asked whether to open an issue to change `/run-issue` and the standing rules to match, he answered "No".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:42 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan names part 3b but does not plan it, so proceed is not open)
+**After**: plan
+**Decision**: revise
+
+The plan checkpoint after a merge. Pull request 614 (part 3: a session inside a distro's directory, and its distro carried into worktrees) merged on 2026-11-30; the issue is still open because part 3b remains: `setup` for a distro not set up yet. It waited for the tool's `add-distro`, which merged the same day as pull request 623 (issue 509). `plan.md` is unchanged since its last review, but it only names part 3b ("A later part 3b, planned when 509 merges"), so there is no reviewed plan to implement. The drive runs on the owner's go-ahead of 2026-11-30: "While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work."
+
+What the revision has to plan: on a root the tool set up with a directory per distro, the adapter's `setup --distro <x>` for a distro not yet there runs `repos-manifest add-distro <x> --yes` (today it refuses a second distro and names `add-distro`); what registration does with a second distro; the roadmap line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance". The plan's older sentence that 3b passes `--manifest-ref` and the vcs arguments to `add-distro` no longer holds: pull request 623 built the core only, and `add-distro` takes a name and `--yes`. This is the last part: its pull request says "Closes #503" if the issue's acceptance list is then met, and the plan walks that list.
+
+This part changes only the adapter's use of the tool and registration from a manifest: manifest work, lighter review level.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `24b579c1`
+
+Part 3b planned in full as the last pull request; part 3 marked delivered (614); earlier parts untouched. `setup --distro <x>` alone, on the tool route: a distro with `resolved/<x>/` or a `<root>/<x>` directory gets `sync --distro <x>` (as today for a set-up distro, and the re-run after a failed first sync); otherwise `add-distro <x> --yes`, output and exit status passed through. Registration is not widened; its refusal names the command. Worktree/session side confirmed from source, pinned by a two-distro end-to-end test with the stub tool. Roadmap Jazzy line untouched; one new Direction line for 3b. About 300 lines. Acceptance walked; "Part of #503" because the owner's by-hand run stays open. No owner question.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 14:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #503 — ros2_colcon adapter: call the manifest tool's commands, and register a project from a manifest
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `24b579c1`
+**Branch**: `feature/issue-503`
+
+Scope of this review: the "Part 3b" section only (the earlier parts are the record of delivered work). Repository: rolker/agent_workspace. The one plan review of this pull request (manifest-work level); the findings are directions for the implementer.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One small pull request (adapter branch, a moved block, one message each in the adapter and registration, tests, two design documents). Only the two-distro end-to-end test goes past what adding a distro needs (finding 5). |
+| Issue alignment | Good | The issue's "`setup` (`init` for a directory or a distro not set up yet, `sync` for one that is)": 3b is the "distro not set up yet" part. "Part of #503" is right: the issue's second Acceptance bullet is "By hand on the owner's machine: project11 registered at a new root ...", which only his run can meet. Serves, as checked: Goal "Easy to use" and "Modular" (`README.md#workspace-goals`: both headings exist, README.md lines 71 and 90); Design `docs/manifest/design.md#the-design-we-are-working-towards` (heading at line 334; the `setup` row at line 402 already names `add-distro` "for a distro the instance does not have yet", and step 6 at line 375). |
+| File targeting | Needs work | The design paragraph "The distro" (`docs/manifest/design.md` lines 171-213) and the sentence at line 408 ("each act on one distro ... the one the directory the call comes from chooses") are not in the Design Picture list but must change (finding 2). `docs/manifest/roadmap.md` should not be touched (finding 4). |
+| Consequences | Good | Registration's refusal text, the "set up already" refusal, design rows and Change log are listed. |
+| Principle alignment | Needs work | "Only what's needed": the `<root>/<x>`-exists branch adds a state that gives a worse message than not having it (finding 1); the end-to-end block re-tests part 3 through the stub (finding 5). "Keep one current design": finding 2. "Test what breaks": the plan's tests are specific; add the stray-directory case (finding 1). Prior art: the tool's own `add-distro` and its refusals are reused, nothing rebuilt; correct. |
+| ADR compliance | Good | ADR-0022: the adapter reads neither `config.yaml` nor `state.yaml`; it reads `resolved/` only. ADR-0017: design documents updated in the same pull request (with finding 2's addition). ADR-0023/0024 untouched. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked against the source on this branch: `add-distro` takes `name` and `--yes` only (`cli.py` lines 303-312); refusals in `check_system` order name, case, flat, already recorded (next step `sync --distro <name>`), `<system>/<name>` exists by `os.path.lexists` (`add_distro.py`); no-terminal-without-`--yes` refusal; the record under the config lock, then `os.mkdir`, then `sync_distros`; failed first sync ends "Distro <name> is recorded, and its first sync did not finish ... run `repos-manifest sync --distro <name>` to finish", exit 1. `adapter_setup` sends any arguments to `_rc_setup_from_manifest` (adapter.sh ~1486); "one --distro only" (~1403); "set up already" refusal (~1434); `_rc_tool_sync` calls `_rc_tool_distro_select --sync` (976); the usability block opens `_rc_tool_distro_select` (832-855); `register_project.sh` refusal at line 914. All as the plan says.
+
+### Findings
+
+1. **[Approach, adapter.sh — medium]** Decide "sync or add-distro" on `resolved/<x>/` alone (membership in `_rc_tool_distros`, which also counts a set-aside `.<x>.new-*`/`.<x>.old-*`), and drop the "`<root>/<x>` exists, then sync" branch. Walk of the states: (a) new: add-distro, right. (b) recorded, no directory (a stop after the record, or an `os.mkdir` OSError such as permission denied, which persists and is not "a window of two statements"): add-distro, whose "already recorded" refusal names `sync --distro <x>`; right in both designs. (c) directory made, first sync failed part way: `_sync_distro` writes the resolved files first, under the distro lock, before any clone (`sync.py` `_sync_distro`, `write_output` before the layer loop), so `resolved/<x>/` is there and the re-run is `sync --distro <x>`; right in both designs. (c') recorded and directory made but the first sync never wrote `resolved/<x>/` (the distro lock held by a build or another sync, a stop before the write): with resolved-only, add-distro's "already recorded; run sync --distro <x>" refusal, one more step but a correct message. (d) fully set up: sync, right. (e) a stray directory, link or file `<root>/<x>` that is not a recorded distro (or `<x>` = `worktrees`, the registered worktrees directory under the root): the plan runs `sync --distro <x>`, and the tool answers "--distro <x>: this system does not record it (it records: ...)" (`system.py` `distros_for`), confusing for a user who asked to add `<x>`; with resolved-only, add-distro answers "<root>/<x>: exists, and add-distro would create it; Move it out of the way", the right message. (f) a flat root: `_rc_tool_usable` refuses when `resolved/layers.txt` exists; otherwise add-distro's flat refusal is passed through; right. (g) `--distro-dirs` and one distro: add-distro for a new name, sync for the set-up one; right. No state runs add-distro where it should not (the tool refuses every such case with nothing changed). Direction: rewrite items 3 and 4 accordingly, keep the "same command again finishes it" claim for (c) only, and add a test: an unrecorded `<root>/fakefox2` directory, `setup --distro fakefox2` runs `add-distro fakefox2 --yes` (stub `TOOL_ADD_REFUSE=1`), the refusal is passed through, no `sync` runs.
+2. **[Design, `docs/manifest/design.md` and adapter.sh — medium]** "The explicit `--distro` wins over the calling directory" contradicts the design's distro rule: "A call from inside `<root>/<x>/` ... is for distro `<x>`, and only `<x>`" (the owner, 2026-11-18, line 171ff) and rule 1a for a worktree that records `distro=`. From the root, the workspace or outside the root the argument is the only thing that can name a new distro, and taking it there is right (rule 3's refusal must not apply). Direction: when rule 1 (the call physically inside `<root>/<y>/`, a real directory, not `worktrees`) or rule 1a (`_rc_tool_worktree_distro` gives `<y>`) chooses a `<y>` other than `<x>`, refuse with exit 2, naming the same command run from the root; equal is fine. Change the test "From inside `<root>/fakefox/`, `setup --distro fakefox2` adds fakefox2" to expect that refusal, and add a from-the-root test on a two-distro root. Then update the design's "The distro" bullet, the `setup`/`sync` bullet at line 215 and the sentence at line 408 to say `setup --distro <x>` names its distro from the root or outside every distro's directory. Not an owner question if done this way (it keeps his rule); it becomes one only if the host instead wants the argument to override the calling directory.
+3. **[Name rule, adapter.sh — low]** Keep `^[a-z0-9_]+$`, but as the adapter's own distro rule, not a duplicate of the tool's: the tool accepts `[A-Za-z][A-Za-z0-9_-]*` (`manifest.py` line 42), while the adapter refuses any other distro name on every later call (adapter.sh lines 815, 903, 920; `worktree_create.sh` line 595). Refusing before the add stops the tool from making a distro the adapter can never use, so the check is needed and the tool's refusal alone is not enough; a name the adapter accepts and the tool refuses (a leading digit) is passed through. Direction: the message says it is the adapter's rule ("the adapter reads a distro name of lowercase letters, digits and '_'"), and the plan's mechanism text uses placeholders: item 2's "`setup --distro jazzy` from `<root>/rolling/`" becomes `<x>`/`<y>`, and the header and messages name no ROS distro (the "What the user types" record section may name his).
+4. **[Roadmap, `docs/manifest/roadmap.md` — medium]** Drop the planned Direction line "The adapter's `setup --distro` adds a distro to a root the tool set up (#503 part 3b)". Direction lines state the owner's goals and are drafted only from his quoted words (`.agent/knowledge/host_standing_rules.md`, line 43); this one is mechanism with no quote. The goal is already his line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance" (line 39), and the mechanism is covered by "The tool has the commands the adapter calls: ... `add-distro` ..." (line 28) and the design's `setup` row. Leave the Jazzy line unmarked and unworded; no new line. Remove the roadmap row from Files to Change and the decision "A roadmap line is added for 3b".
+5. **[Tests, `test_ros2_colcon.sh` — low]** Trim "A two-distro root end to end" to: after the add, `validate` from the root covers both distros, and `session_distro` from `<root>/fakefox2` prints fakefox2. The worktree_create / `worktree_env` / `repo_pin` half re-tests part 3's rules 1 and 1a, already pinned on fakefox/fakefox2 roots (the "several distros (fakefox, fakefox2)" cases from ~line 3017 to ~4243); after the stub's add the root has the same shape, so it tests the stub. Item 6 can then say "nothing more to build" with the two checks.
+6. **[Helper move, adapter.sh — low]** `_rc_tool_usable` is behaviour-preserving if the three resets (`_RC_TOOL_DISTRO=""`, `_RC_TOOL_DISTROS=()`, `_RC_WT_NODISTRO=""`) and `root=`/`resolved=` stay at the top of `_rc_tool_distro_select` (later messages at 885, 903 and 920 use them) and the helper returns 1 through `|| return 1`. Its callers: lines 235 and 354 (default mode), 976 (`--sync`: setup, sync), 1239 (`--every`: validate), 1577, 2011 (session_distro). The guard is `test_tool_unusable_root_is_an_error_never_a_fetch` (line 2913): file, dangling link and unreadable for `validate` and `env`, the flat layout for `setup`, `sync`, `validate`, `env`, and "the tool was not run on a flat system"; `test_tool_distro_rule` (3017) and `test_tool_setup_and_sync_run_the_tool` (3073) pin the modes after it. Add `setup --distro fakefox2` to that test's file/dangling/unreadable loop and its flat loop (no tool run). Also: `_rc_tool_sync <x>` must set `_RC_TOOL_DISTRO=<x>` before its before/after `_rc_manifest_dir` reads, or `_rc_manifest_dir` stops with "internal: the tool route's distro was not chosen".
+7. **[Registration message, `register_project.sh` — low]** The refusal at line 914 is also reached for a root set up by hand and not registered yet, where `adapter --project <name>` does not work; word the added sentence as "once it is registered, `adapter --project <name> setup --distro <x>` adds a distro", after the existing "register it" line.
+
+### Summary
+
+Part 3b is the right size and reuses the tool's `add-distro` without rebuilding anything; "Part of #503" is right. Two directions change behaviour: decide sync-or-add from `resolved/<x>/` alone, so a stray directory gets the tool's "move it out of the way" rather than "does not record it"; and refuse an explicit `--distro` that differs from the distro of the calling directory or worktree, keeping the owner's directory rule. Drop the new roadmap line. No owner question.
+
+### Recommended Actions
+
+- [ ] Items 3 and 4 of the plan: decide on `resolved/<x>/` (`_rc_tool_distros`) alone; add the stray-directory test (finding 1).
+- [ ] Refuse `setup --distro <x>` from inside another distro's directory or worktree; update the design's distro bullet, line 215 and line 408 (finding 2).
+- [ ] The name check's message names the adapter's rule; placeholders in mechanism text (finding 3).
+- [ ] No roadmap edit (finding 4).
+- [ ] Trim the end-to-end test (finding 5); add `setup --distro` to the unusable-root loops and set `_RC_TOOL_DISTRO` in `_rc_tool_sync <x>` (finding 6).
+- [ ] Registration refusal wording (finding 7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:49 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: one plan review; its findings are concrete directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `cb744842` says needs-work for part 3b, with seven findings that each give the change to make and no owner question. The host answers `proceed` rather than `revise`: the approach stands, every finding is a direction the implementer can follow as written, and a revised plan would not be reviewed again under the manifest-work rule. Where the plan and a finding differ, the finding wins; the implement handoff quotes all seven.
+
+Host's choices where a finding leaves one. Finding 2: the design's rule stands (owner, 2026-11-18: the calling directory decides the distro); `setup --distro <x>` given from inside another distro's directory, or from a worktree recorded for another distro, is refused with exit 2, and is accepted from the root, the workspace or outside the root; the explicit argument never overrides the calling directory, so there is no owner question. Finding 4: no new Direction line is added to `docs/manifest/roadmap.md`; the owner's line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance" already states the goal and is left unmarked and unworded. Finding 5: the two-distro test is cut to `validate` covering both distros and `session_distro` from the second distro's directory.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 15:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-503 at `fae134f0`
+
+Part 3b, following the plan with the seven Plan Review findings as directions (the host's proceed at the checkpoint):
+
+- `adapter.sh`: `setup --distro <x>` alone, on the tool route, calls the new `_rc_tool_setup_distro`: the adapter's name rule `^[a-z0-9_]+$` first (exit 2, message names it the adapter's rule); the root-usability checks; the calling directory by steps 1 and 1a (new `--dir` mode of `_rc_tool_distro_select`), refusing exit 2 when they choose another distro `<y>`, naming both and where to run from; then `sync --distro <x>` when `_rc_tool_distros` lists `<x>`, else `cd <root> && add-distro <x> --yes`, output and exit status passed through. No "`<root>/<x>` exists" branch (finding 1). The usability block moved unchanged into `_rc_tool_usable`; the resets and the `root`/`resolved` locals stay at the top of the select function (finding 6). `_rc_tool_sync <x>` sets `_RC_TOOL_DISTRO` before reading `_rc_manifest_dir`. Bootstrap route and `setup` with no arguments unchanged. The "set up already" refusal and the "one --distro only" message name `setup --distro <distro>`; the header describes the verb.
+- `register_project.sh`: the refusal of a root holding `.repos-manifest/` adds "once it is registered, `.agent/scripts/adapter --project <name> setup --distro <distro>` adds it" (finding 7).
+- Tests: the stub tool's `add-distro` (`TOOL_ADD_REFUSE`, `TOOL_ADD_FAIL`), the fixture's per-distro body factored into `distro_body.sh`; new `test_tool_setup_distro_adds_a_distro` (bad names and arguments, a set-up distro syncs, a stray unrecorded `<root>/fakefox2` gets the tool's refusal passed through with no sync, refusal from inside `<root>/fakefox/` and from a worktree recorded for fakefox, a failed first sync then a re-run that syncs, the plain add, `validate` covering both distros and `session_distro` from `<root>/fakefox2` (finding 5), the same distro from its own directory accepted, `setup --manifest` on a set-up root, the bootstrap route's "needs --manifest"); `setup --distro fakefox2` added to both loops of `test_tool_unusable_root_is_an_error_never_a_fetch`; `test_register_project.sh` checks the new sentence.
+- Documents (ADR-0017): `docs/manifest/design.md` "The distro" bullet, the `setup`/`sync` bullet, the "each act on one distro" sentence and the `setup` row; `docs/design.md` tool-route bullet and a Change log row. `docs/manifest/roadmap.md` not touched (finding 4).
+
+Departures: none from the findings. From the plan: the plan's `<root>/<x>`-exists branch, "argument wins", roadmap line and worktree half of the two-distro test are dropped per findings 1, 2, 4 and 5. `.agent/knowledge/script_reference.md` needed no change (no row lists `setup` usage). The new refusal message names its run-from command with the workspace's absolute adapter path.
+
+Suites run, each on its own: `test_ros2_colcon.sh` "=== Results: 1421 passed, 0 failed, 0 skipped ==="; `test_adapter.sh` "=== Results: 267 passed, 0 failed ==="; `test_register_project.sh` "test_register_project: 419 passed, 0 failed"; `test_worktree_create.sh` "PASS: 113"; `test_project_registry.sh` "423 passed, 0 failed"; `test_project_file.sh` "701 passed, 0 failed"; `test_register_session_root.sh` "97 passed, 0 failed"; `test_project_integration_audit.sh` "286 passed, 0 failed"; `test_script_tests_hook_scope.sh` "382 passed, 0 failed"; `test_validate_workspace_stale.sh` "126 passed, 0 failed"; `test_fresh_clone_no_project.sh` "26 passed, 0 failed"; `test_skill_paths.sh` "263 passed, 0 failed"; `check_design_anchors.sh` exit 0; `validate_adapter.sh` "all 14 verbs implemented" for both types. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-503 at `b7ef523b`
+**Base**: origin/main
+**Depth**: Standard (reason: adapter enforcement code, about 290 code lines in 6 files; the one code review of part 3b under the manifest-work level)
+**Must-fix**: 0 | **Suggestions**: 7
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: part 3b only (code commits 9b96a45c, fae134f0; merge b7ef523b). Checked: `setup --distro <x>` is taken only as exactly two arguments on the tool route. All other argument shapes and every other verb run as on main: `setup` with no arguments, `setup --manifest`, `sync`, `validate`, `session_distro`, `build`, the bootstrap route and `single_project`. The `_rc_tool_usable` move is identical code, and the resets stay at the top of `_rc_tool_distro_select`. `--dir` returns before steps 2 and 3. `_rc_tool_sync <x>` sets `_RC_TOOL_DISTRO` before `_rc_manifest_dir`. The tool runs in the root under `_rc_nofd`, and its output and exit status are passed through. The name rule runs before anything else. The fixture's `distro_body.sh` equals the old loop plus `make_underlay`. The new tests fail without the new code (two-argument `setup --distro` used to exit 2 with "needs --manifest"). `docs/manifest/roadmap.md` is unchanged. The merge keeps main's #550 row, then #503's, and the count of 1336 matches `wc -l`. shellcheck --severity=warning is clean on the four changed scripts. `test_ros2_colcon.sh`: 1421 passed, 0 failed, 0 skipped.
+
+Cross-model: Gemini completed. Its must-fix, a SIGPIPE from `grep -q` under pipefail, was downgraded to a suggestion: the distro list is a few lines written by `sort` in one write, smaller than a pipe buffer, and the same pattern is already at adapter.sh:786. Gemini's unchecked `_rc_route` and locale `[a-z]` findings were dropped: `_rc_route` always prints and cannot fail, and the regex is used the same way across the adapter. Codex completed. Its must-fix, a distro named `worktrees`, was downgraded to a suggestion: it needs a manifest that lists a distro of that name, and `init --distro worktrees` already had the same collision before this part.
+
+### Findings
+- [ ] (suggestion) A distro recorded but with nothing resolved: `setup --distro <x>` re-runs add-distro, which refuses ("already recorded; run `repos-manifest sync --distro <x>`"), and that bare command fails outside the root. When add-distro exits non-zero, print the adapter's own step, `_rc_tool_sync_step "$x"`, worded for the "already recorded" case (reading config.yaml would break ADR-0022). Note the case in the design. Add a stub test that records without resolving. — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228`
+- [ ] (suggestion) With `--dir`, step 1 takes any real subdirectory of the root (for example `<root>/docs`) as a distro, so the refusal says "which is distro docs's". Keep a step-1 match only when `_rc_tool_distros` lists it. Add a test. — `.agent/project_types/ros2_colcon/adapter.sh:888`
+- [ ] (suggestion) `_rc_tool_distros | grep -qxF "$x"` under the dispatcher's pipefail: use `grep -xF "$x" >/dev/null` so the list is always read in full. — `.agent/project_types/ros2_colcon/adapter.sh:1058`
+- [ ] (suggestion) `setup --distro <x> --role <r>` (no `--manifest`) on a set-up root gets "needs --manifest" before the "set up already, use setup --distro alone" refusal. Check the tool route before the missing-`--manifest` check. — `.agent/project_types/ros2_colcon/adapter.sh:1489`
+- [ ] (suggestion) The name rule accepts `worktrees`, the name step 1 always skips. Refuse it in `_rc_tool_setup_distro`'s check. — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- [ ] (suggestion) Test gaps: assert the adapter's name-rule message for `-x` too; a worktree with no `distro=` is accepted; a worktree recorded for `<x>` itself is accepted; the tool is not installed. — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
+- [ ] (suggestion) Doc wording. Line 424 says "from outside every distro's directory"; `<x>`'s own directory and worktree are accepted too. Line 225 says "with `resolved/<x>/` there"; a copy the tool set aside counts as well (the adapter header already says so). — `docs/manifest/design.md:424`, `docs/manifest/design.md:225`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one pre-push review approved the branch and the full pre-commit pass passed)
+**After**: publish
+**Decision**: publish
+
+Part 3b. The Local Review (Pre-Push) at `99c12278` approved the branch at `b7ef523b` (round 1, Ship: recommended; no must-fix, seven suggestions). The branch is current with main. The host's full pre-commit pass ran on that head with no SKIP and every hook passed, the script suites included (exit 0).
+
+The review's seven suggestions, for the findings question and the one follow-up issue:
+
+- A distro recorded but never resolved (add-distro stopped after recording it): re-running `setup --distro <x>` gets the tool's "already recorded" refusal, which names a bare `repos-manifest sync --distro <x>` that fails outside the root; on a failed add-distro, print the adapter's own sync step worded for that case, with a stub test that records without resolving — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228`
+- In `--dir` mode any real subdirectory of the root (for example `<root>/docs`) counts as a distro, so the refusal says "which is distro docs's"; keep the match only when the tool's resolved list has it — `.agent/project_types/ros2_colcon/adapter.sh:888`
+- `_rc_tool_distros | grep -qxF` under pipefail should be `grep -xF "$x" >/dev/null` — `.agent/project_types/ros2_colcon/adapter.sh:1058`
+- `setup --distro <x> --role <r>` without `--manifest` on a set-up root is told "needs --manifest" before "set up already"; check the route first — `.agent/project_types/ros2_colcon/adapter.sh:1489`
+- The name rule accepts `worktrees`, which step 1 always skips; refuse it — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- Test gaps: assert the name-rule message for `-x`, not just exit 2; a worktree with no `distro=` is accepted; a worktree recorded for `<x>` itself is accepted; the tool-not-installed case — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
+- Design wording: line 424 should also allow `<x>`'s own directory and worktree; line 225 should say a copy the tool set aside counts as resolved — `docs/manifest/design.md:424`, `:225`
+
+Outside reviewers: Gemini ran (one must-fix rating, the pipe check, downgraded: the list fits one pipe write and the same pattern is at `adapter.sh:786`; two of its findings dropped). Codex ran (one must-fix rating, the `worktrees` name, downgraded: it needs a manifest listing a distro of that name, and `init` had the same collision before this part). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 15:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #627 at `6f2da2cb`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Cold read of the final diff (title, URL and diff only; no earlier review entries or findings read or passed). Codex ran alone (`cross_model_review.sh --pr 627 --agents codex --issue 503`, EXIT=0, 42 s); 5a-5d skipped per the cold-read rule. Copilot: not requested (owner, 2026-11-30). Codex marked finding 1 must-fix; the lead downgraded it to a suggestion: `_rc_tool_worktree_distro` treating an unreadable `.worktree-repos` as no header is main's helper, unchanged here, and even then `setup --distro <x>` runs the tool's own add-distro or sync for the distro the user named, in the root, with the exit status passed through, so no item of the must-fix bar is met.
+
+### Findings
+- [ ] (suggestion) An unreadable `.worktree-repos` in a worktree recorded for another distro reads as no distro, so `setup --distro <x>` from there is not refused (Codex said must-fix; downgraded, pre-existing helper behavior, unusual state) — `.agent/project_types/ros2_colcon/adapter.sh:821`
+- [ ] (suggestion) Step 1 counts any real top-level directory of the root as a distro, so `setup --distro <x>` from e.g. `<root>/docs` is refused naming `docs` a distro; a refusal only, nothing runs (main's rule, newly visible here) — `.agent/project_types/ros2_colcon/adapter.sh:872`
+- [ ] (suggestion) A distro named `worktrees` (the name step 1 skips) is passed to add-distro without a check; refuse the reserved name first — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- [ ] (suggestion) "from outside the root" in the docs and the refusal message: the dispatcher's guard (`registry_require_root`, `.agent/scripts/adapter:179`) refuses a caller outside the workspace and every registered root; name the places that work — `docs/manifest/design.md:216`, `.agent/project_types/ros2_colcon/adapter.sh:1054`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 15:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #627 at `6f2da2c`
+**Sources**: 3 (Local Review (Pre-Push) @ `b7ef523` (covers `6f2da2c` via bookkeeping), Local Review @ `6f2da2c` (Codex cold read), CI rollup); Copilot not requested (owner, 2026-11-30)
+**Cross-source confirmations**: 2
+**CI**: all-pass
+
+Both runs of every check passed at `6f2da2c`: Lint (pre-commit), Validate Adapter Contract, Validate Documentation, repos-manifest tests (Python 3.10 and 3.14). No pull-request reviews or conversation comments.
+
+Downgrade check (cold read, `adapter.sh:821`): it holds. `_rc_tool_worktree_distro` is byte-identical to origin/main; the pull request only adds the `--dir` early return to `_rc_tool_distro_select`. With an unreadable `.worktree-repos` the header is empty, so no distro is recorded, and `setup --distro <x>` runs exactly what it runs from the root: `cd <root> && repos-manifest add-distro <x> --yes` (or `sync --distro <x>` when `resolved/<x>/` is there), for distro `<x>`, the one the caller named. Nothing of the worktree's own distro is touched; only the refusal is missed, in a state that needs the worktree's own file made unreadable. Suggestion.
+
+"Outside the root" check: the claim is right. `registry_require_root` (`.agent/scripts/_project_registry.sh:727`, called at `.agent/scripts/adapter:180` on `--from` or `$PWD`) accepts only a directory inside the workspace checkout or under a registered project root (`registry_resolve_from_dir`, longest prefix); anywhere else is refused with exit 1 before the adapter is sourced. So outside `<root>` only the workspace and another registered root work. `docs/manifest/design.md:216`, the refusal's hint at `adapter.sh:1054` and the pull request description ("from the root, the workspace or outside the root it is accepted") are inaccurate; the code's safety is unaffected.
+
+### Findings
+- [x] (cross-confirmed) Step 1 of the distro rule takes any real top-level directory of the root as a distro, so with `--dir` a call from e.g. `<root>/docs` is refused as "distro docs's" (a refusal only; main's rule, newly visible). Keep a step-1 match only when `_rc_tool_distros` lists it; add a test — Local Review (Pre-Push) @ `b7ef523` (covers via bookkeeping) + Local Review @ `6f2da2c` — `.agent/project_types/ros2_colcon/adapter.sh:872` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (cross-confirmed) The name rule accepts `worktrees`, the name step 1 always skips; refuse the reserved name in `_rc_tool_setup_distro` before add-distro — Local Review (Pre-Push) @ `b7ef523` (covers via bookkeeping) + Local Review @ `6f2da2c` — `.agent/project_types/ros2_colcon/adapter.sh:1041` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review @ `6f2da2c`) "From outside the root" is wrong: the dispatcher's guard accepts only the workspace and registered roots. Name the places that work in the design, the refusal's hint and the pull request description — `docs/manifest/design.md:216`, `.agent/project_types/ros2_colcon/adapter.sh:1054` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review @ `6f2da2c`, downgraded from Codex must-fix; downgrade confirmed) An unreadable `.worktree-repos` in a worktree recorded for another distro reads as no distro, so `setup --distro <x>` from there is not refused; it then runs add-distro/sync for `<x>` in the root, as from the root. Pre-existing helper, unchanged from main — `.agent/project_types/ros2_colcon/adapter.sh:821` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review (Pre-Push) @ `b7ef523`) A distro recorded with nothing resolved: add-distro refuses with "run `repos-manifest sync --distro <x>`", a bare command that fails outside the root. On a non-zero add-distro, print the adapter's own step (`_rc_tool_sync_step "$x"`); note it in the design; add a stub test — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review (Pre-Push) @ `b7ef523`) `_rc_tool_distros | grep -qxF "$x"` under pipefail: use `grep -xF "$x" >/dev/null` so the list is read in full — `.agent/project_types/ros2_colcon/adapter.sh:1058` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review (Pre-Push) @ `b7ef523`) `setup --distro <x> --role <r>` without `--manifest` on a set-up root gets "needs --manifest" before the "use setup --distro alone" refusal; check the tool route first — `.agent/project_types/ros2_colcon/adapter.sh:1489` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review (Pre-Push) @ `b7ef523`) Test gaps: the adapter's name-rule message for `-x`; a worktree with no `distro=` accepted; a worktree recorded for `<x>` accepted; the tool not installed — `.agent/scripts/tests/test_ros2_colcon.sh:3159` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+- [x] (suggestion, Local Review (Pre-Push) @ `b7ef523`) Doc wording: line 424 "from outside every distro's directory" leaves out `<x>`'s own directory and worktree; line 225 "with `resolved/<x>/` there" leaves out a copy the tool set aside — `docs/manifest/design.md:424`, `docs/manifest/design.md:225` (deferred: owner, 2026-11-30: Merge; follow-up issue 629)
+
+### False positives
+- None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:52 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 627 (part 3b), together with the merge question as the manifest-work rule says, after the Integrated Review at `d9862ffa` (CI all-pass on `6f2da2c`, no must-fix, nine suggestions from the pre-push review and the Codex cold read, two found by both). The dialog said what the part does, gave the host's correction of its own earlier statement ("from the root, the workspace or outside the root" was wrong: the dispatcher refuses a caller outside the workspace and every registered root; the pull request's description was corrected before the question, and the same phrase in `docs/manifest/design.md:216` and `adapter.sh:1054` is F1), listed all nine with their `file:line`, and offered fixing F1 before merging as an option. The option he chose read: "I open one follow-up issue holding F1 to F9, with F1 marked as a wrong statement in the design to fix first, tick them as deferred, and merge. Issue 503 stays open for your by-hand run."
+
+The follow-up issue for this pull request's deferred suggestions is #629 (one issue, its body naming pull request 627), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+Issue 503 after this merge: every part that builds something is delivered (pull requests 513, 514, 562, 610, 614, 627). What stays open is the owner's by-hand acceptance run of his project from the manifest; the loop does not close the issue.

@@ -2595,25 +2595,35 @@ EOF
         git init --quiet --bare -b main "$bare"
         git -C "$work" push --quiet "$bare" main main:fakefox
     done
+    # One distro's part of the fixture (its resolve, its clones and its
+    # underlay), a script of its own so the stub tool's add-distro runs it
+    # too. Usage: distro_body.sh <distro>.
+    cat > "$sb/distro_body.sh" <<EOF
+#!/usr/bin/env bash
+set -e
+d="\$1"
+(cd "$outer" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve \\
+    --manifest m.manifest.yaml --distro "\$d" --out "$root/.repos-manifest/resolved/\$d" >/dev/null)
+for name in pkg_u pkg_a pkg_b pkg_c; do
+    case "\$name" in
+        pkg_u) layer="" ;;
+        pkg_c) layer=extra ;;
+        *) layer=core ;;
+    esac
+    dir="$root/\$d\${layer:+/\$layer}/src/\$name"
+    pin=main
+    [ "\$name/\$d" = pkg_a/fakefox ] && pin=fakefox
+    mkdir -p "\$(dirname "\$dir")"
+    git clone --quiet --branch "\$pin" "$outer/fake_remotes/github.com/owner/\$name.git" "\$dir"
+    git -C "\$dir" remote set-url origin "git@github.com:owner/\$name.git"
+    git -C "\$dir" fetch --quiet origin
+    git -C "\$dir" remote set-head origin main >/dev/null
+done
+mkdir -p "$sb/rosroot/\$d"
+echo 'export SOURCED_LAYERS="base"' > "$sb/rosroot/\$d/setup.bash"
+EOF
     for d in "$@"; do
-        (cd "$outer" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve \
-            --manifest m.manifest.yaml --distro "$d" --out "$root/.repos-manifest/resolved/$d" >/dev/null)
-        for name in pkg_u pkg_a pkg_b pkg_c; do
-            case "$name" in
-                pkg_u) layer="" ;;
-                pkg_c) layer=extra ;;
-                *) layer=core ;;
-            esac
-            dir="$root/$d${layer:+/$layer}/src/$name"
-            pin=main
-            [ "$name/$d" = pkg_a/fakefox ] && pin=fakefox
-            mkdir -p "$(dirname "$dir")"
-            git clone --quiet --branch "$pin" "$outer/fake_remotes/github.com/owner/$name.git" "$dir"
-            git -C "$dir" remote set-url origin "git@github.com:owner/$name.git"
-            git -C "$dir" fetch --quiet origin
-            git -C "$dir" remote set-head origin main >/dev/null
-        done
-        make_underlay "$sb" "$d"
+        bash "$sb/distro_body.sh" "$d"
     done
     echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
     mkdir -p "$sb/bin" "$sb/.venv/bin"
@@ -2651,6 +2661,28 @@ case "\${1:-}" in
             exit "\${TOOL_EXIT:-0}"
         fi
         exec "$MR_PY" -I "$sb/status_stub.py" "\$@"
+        ;;
+    add-distro)
+        # add-distro <name> --yes: TOOL_ADD_REFUSE=1 refuses with one
+        # ERROR: line, nothing made; otherwise <root>/<name> and its resolve
+        # and clones are made (distro_body.sh), and TOOL_ADD_FAIL=1 then
+        # exits 1, as a first sync that did not finish.
+        rc=0
+        if [ -n "\${TOOL_ADD_REFUSE:-}" ]; then
+            echo "ERROR: add-distro stub: refused" >&2
+            rc=1
+        else
+            mkdir "\$PWD/\$2"
+            bash "$sb/distro_body.sh" "\$2"
+            if [ -n "\${TOOL_ADD_FAIL:-}" ]; then
+                echo "Distro \$2 is recorded, and its first sync did not finish" >&2
+                rc=1
+            else
+                echo "Distro \$2 is added."
+            fi
+        fi
+        echo "TOOL_RAN_IN:\$(pwd -P) ARGS:\$* EXIT:\$rc" >> "$sb/tool.log"
+        exit "\$rc"
         ;;
     build)
         echo "build stub: ran"
@@ -2951,9 +2983,10 @@ test_tool_unusable_root_is_an_error_never_a_fetch() {
             echo "  SKIPPED: an unreadable directory is readable here (running as root)"
             continue
         fi
-        for verb in validate env; do
+        for verb in validate env "setup --distro fakefox2"; do
             rc=0
-            out="$(run_tool "$sb" "$root" "$verb" 2>&1)" || rc=$?
+            # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+            out="$(run_tool "$sb" "$root" $verb 2>&1)" || rc=$?
             assert_eq "$kind: $verb exits 1" "1" "$rc"
             assert_contains "$kind: $verb says what is wrong" "$root/.repos-manifest $want" "$out"
             assert_contains "$kind: $verb names fixing or removing it" "Fix $root/.repos-manifest" "$out"
@@ -2968,9 +3001,10 @@ test_tool_unusable_root_is_an_error_never_a_fetch() {
     # A flat system: setup and sync refuse before running the tool.
     mkdir -p "$root/.repos-manifest/resolved"
     printf 'core\n' > "$root/.repos-manifest/resolved/layers.txt"
-    for verb in setup sync validate env; do
+    for verb in setup sync validate env "setup --distro fakefox2"; do
         rc=0
-        out="$(run_tool "$sb" "$root" "$verb" 2>&1)" || rc=$?
+        # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+        out="$(run_tool "$sb" "$root" $verb 2>&1)" || rc=$?
         assert_eq "flat: $verb exits 1" "1" "$rc"
         assert_contains "flat: $verb names the layout and the way out" "without --distro-dirs" "$out"
         assert_contains "flat: $verb names init --distro-dirs" "init <manifest> --distro-dirs" "$out"
@@ -3111,6 +3145,107 @@ test_tool_setup_and_sync_run_the_tool() {
     assert_eq "tool not installed: exit 1" "1" "$rc"
     assert_contains "tool not installed: says how to install it" "make install-repos-manifest" "$out"
     assert_eq "no fetch: curl not reached" "false" "$([ -e "$sb/curl.log" ] && echo true || echo false)"
+}
+
+# Issue 503 part 3b: setup --distro <x> adds a distro through the tool's
+# add-distro, or syncs one the tool has resolved.
+test_tool_setup_distro_adds_a_distro() {
+    echo "TEST: tool route: setup --distro <x> runs the tool's add-distro for a distro not resolved, its sync for one that is; the calling directory still chooses (issue 503 part 3b)"
+    local sb root out rc=0 bad wt
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    # A bad name, a second --distro, an extra argument: exit 2, the tool not run.
+    for bad in -x A "" "fakefox2 --distro fakefox" "fakefox2 extra"; do
+        rc=0
+        # shellcheck disable=SC2086  # the extra arguments, split on purpose
+        out="$(run_tool "$sb" "$root" setup --distro ${bad:-""} 2>&1)" || rc=$?
+        assert_eq "bad '$bad': exit 2" "2" "$rc"
+        assert_eq "bad '$bad': the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro A 2>&1)" || rc=$?
+    assert_contains "a bad name: said to be the adapter's rule" "is not a distro name the adapter reads (the adapter's rule: lowercase letters, digits and '_')" "$out"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro "" 2>&1)" || rc=$?
+    assert_contains "an empty name: refused as a name" "'' is not a distro name the adapter reads" "$out"
+    # A distro that is set up: the tool's sync for it, as setup does today.
+    rc=0; out="$(run_tool "$sb" "$sb" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "set up: exit 0" "0" "$rc"
+    assert_eq "set up: the tool's sync --distro, no add-distro" \
+        "TOOL_RAN_IN:$root ARGS:sync --distro fakefox EXIT:0" "$(cat "$sb/tool.log")"
+    rm -f "$sb/tool.log"
+    # The tool's refusal (a stray, unrecorded <root>/fakefox2): passed
+    # through, add-distro run, never a sync.
+    mkdir "$root/fakefox2"
+    rc=0; out="$(TOOL_ADD_REFUSE=1 run_tool "$sb" "$sb" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "a stray <root>/fakefox2: the tool's exit 1 passed through" "1" "$rc"
+    assert_contains "a stray <root>/fakefox2: the tool's refusal shown" "ERROR: add-distro stub: refused" "$out"
+    assert_eq "a stray <root>/fakefox2: add-distro run, no sync" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log")"
+    assert_eq "a stray <root>/fakefox2: nothing resolved for it" "false" \
+        "$([ -e "$root/.repos-manifest/resolved/fakefox2" ] && echo true || echo false)"
+    rmdir "$root/fakefox2"
+    rm -f "$sb/tool.log"
+    # From inside the first distro's directory: refused, the calling
+    # directory chooses the distro; the tool not run.
+    rc=0; out="$(run_tool "$sb" "$root/fakefox/core" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from inside <root>/fakefox: exit 2" "2" "$rc"
+    assert_contains "from inside <root>/fakefox: both distros named" "setup --distro fakefox2: the call comes from $root/fakefox/core, which is distro fakefox's" "$out"
+    assert_contains "from inside <root>/fakefox: where to run it from" "Run it from $root, from the workspace or from outside $root" "$out"
+    assert_eq "from inside <root>/fakefox: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # From a package worktree recorded for fakefox: refused the same way.
+    wt="$root/worktrees/issue-toolsys-owner-pkg_a-9"
+    mkdir -p "$wt"
+    printf '# project=toolsys issue=owner/pkg_a#9 layer=core base=main distro=fakefox\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from a worktree recorded for fakefox: exit 2" "2" "$rc"
+    assert_contains "from a worktree recorded for fakefox: names fakefox" "which is distro fakefox's" "$out"
+    assert_eq "from a worktree: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # A first sync that did not finish: exit 1 passed through; the same
+    # command again runs the tool's sync (resolved/fakefox2/ is there).
+    rc=0; out="$(TOOL_ADD_FAIL=1 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "failed first sync: exit 1 passed through" "1" "$rc"
+    assert_contains "failed first sync: the tool's line shown" "Distro fakefox2 is recorded, and its first sync did not finish" "$out"
+    assert_eq "failed first sync: add-distro in the root" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log")"
+    rm -f "$sb/tool.log"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "re-run: exit 0" "0" "$rc"
+    assert_eq "re-run: the tool's sync --distro fakefox2, not add-distro" \
+        "TOOL_RAN_IN:$root ARGS:sync --distro fakefox2 EXIT:0" "$(cat "$sb/tool.log")"
+    # A one-distro root, from the root: exactly add-distro, nothing else.
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "add: exit 0" "0" "$rc"
+    assert_eq "add: exactly add-distro fakefox2 --yes in the root, no sync" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:0" "$(cat "$sb/tool.log")"
+    assert_contains "add: the tool's output passed through" "Distro fakefox2 is added." "$out"
+    assert_contains "add: the command printed" "Running: $sb/.venv/bin/repos-manifest add-distro fakefox2 --yes (in $root)" "$out"
+    # Two distros now: validate from the root covers both, and a session in
+    # the second distro's directory answers it.
+    rc=0; out="$(run_tool "$sb" "$root" validate 2>&1)" || rc=$?
+    assert_eq "two distros: validate exit 0" "0" "$rc"
+    assert_contains "two distros: validate checked fakefox" "for distro fakefox (" "$out"
+    assert_contains "two distros: validate checked fakefox2" "for distro fakefox2 (" "$out"
+    rc=0; out="$(run_tool "$sb" "$root/fakefox2" session_distro 2>&1)" || rc=$?
+    assert_eq "two distros: session_distro from <root>/fakefox2" "0 fakefox2" "$rc $out"
+    rm -f "$sb/tool.log"
+    rc=0; out="$(run_tool "$sb" "$root/fakefox2" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "from inside <root>/fakefox2, --distro fakefox2: the same distro, accepted: its sync" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox2 EXIT:0" "$rc $(cat "$sb/tool.log")"
+    # setup --manifest ... --distro on a set-up root: still refused, naming setup --distro.
+    rc=0; out="$(run_tool "$sb" "$sb" setup --manifest "$(dirname "$root")/m.manifest.yaml" --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "setup --manifest on a set-up root: exit 1" "1" "$rc"
+    assert_contains "setup --manifest on a set-up root: names setup --distro" \
+        "to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project toolsys setup --distro <distro>" "$out"
+    # The bootstrap route: setup --distro alone still needs --manifest.
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    make_colcon_project "$sb" >/dev/null
+    rc=0; out="$(run_adapter "$sb" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "bootstrap route: setup --distro alone exits 2" "2" "$rc"
+    assert_contains "bootstrap route: needs --manifest" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
 }
 
 test_tool_build_runs_the_tool() {
@@ -4843,6 +4978,7 @@ mr_test test_tool_unusable_root_is_an_error_never_a_fetch
 mr_test test_tool_nested_key_refused_by_name
 mr_test test_tool_distro_rule
 mr_test test_tool_setup_and_sync_run_the_tool
+mr_test test_tool_setup_distro_adds_a_distro
 mr_test test_tool_build_runs_the_tool
 mr_test test_tool_test_over_the_resolved_layers
 mr_test test_tool_validate
