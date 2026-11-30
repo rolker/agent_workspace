@@ -442,3 +442,38 @@ This is the third statement in this pull request found to claim more than is tru
 Written by the host where `next` would start a PR-mode re-review after the fix pass's `## Implementation` at `90b9b68c`, under the manifest-work rule; triage follows and reads the fix. The fix (commit `89dfef67`) follows the host's direction of the previous checkpoint: the set-up refusal makes fewer claims. It now reads: "ERROR: <root> is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: cd <root> && <workspace>/.agent/scripts/adapter --project <name> setup --distro <distro>". The sentence about `setup` with no arguments is removed. The command comes from one helper shared with the hint of `_rc_tool_setup_distro`, whose printed text is unchanged. New tests take the command from the refusal's output and run it: on a two-distro root it exits 0 through the stub tool's `sync --distro`, on a one-distro root through `add-distro <x> --yes`; with the earlier code the new tests failed (18 failures). `test_ros2_colcon.sh`: 1538 passed, 0 failed, 0 skipped.
 
 The ten suggestion boxes of the Integrated Review at `93d9f14c` stay open for the findings question and the one follow-up issue.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 17:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a25055dcf70f8987f, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #630 at `9adcd465`
+**Sources**: 2 (this triage's read and runs of commit `89dfef67`, which no reviewer read; the carried suggestions of Local Review (Pre-Push) @ `a986d62a` and Local Review @ `591a5238` via the previous Integrated Review), CI rollup
+**Cross-source confirmations**: 0
+**CI**: pending
+
+CI on `9adcd465` when this entry was written (the run was ended by the caller before the checks settled): Lint (pre-commit): pending; repos-manifest tests (#267 prototype) (Python 3.10): pending; repos-manifest tests (#267 prototype) (Python 3.14): pending; Validate Adapter Contract: pending; Validate Documentation: pass. The previous head `7c65029e` settled all-pass (Lint, Validate Adapter Contract, Validate Documentation, repos-manifest tests 3.10 and 3.14, both runs). The caller re-checks before the merge checkpoint.
+
+The fix at `89dfef67`, read and run here. The set-up refusal now reads "ERROR: <root> is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: cd <root> && <workspace>/.agent/scripts/adapter --project <name> setup --distro <distro>". On sandbox roots from the suite's helpers, the refusal was taken from both callers (`setup --distro fakefox3 --role dev`, the no-`--manifest` branch; `setup --manifest <m> --distro fakefox2`, the set-up check), and the printed command, with `<distro>` replaced, was run in a fresh `env -i` bash from a new directory that is not the root. One-distro root (fakefox): with fakefox2 or fakefox3 (absent), exit 0, the tool's `add-distro <d> --yes` in the root. Two-distro root (fakefox, fakefox2): with fakefox3 (absent), exit 0, add-distro; with fakefox2 (present), exit 0, its `sync --distro fakefox2`, which the message does not deny. Every clause is true: the refusal fires only on the tool route (`_rc_route`: the root holds `.repos-manifest`), init is for a directory not set up, and the command adds a distro from any directory. `_rc_tool_setup_distro`'s hint, from `<root>/fakefox` with `--distro fakefox2`, printed byte-for-byte the old form (`cd %q && %q/.agent/scripts/adapter --project <name> setup --distro <x>`), the helper's printf matching the old `printf '%q'` pieces. Nothing else changed: `git diff 7c65029e..HEAD` touches the adapter (the helper, the two messages, the comment), the test file and progress.md only. No must-fix found.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Move the "Round 2 ... suggestion 1" comment down to the test it describes — `.agent/scripts/tests/test_ros2_colcon.sh:4106` (test at :4141)
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) On a set-up root `setup --manifest m --distro worktrees` gets the reserved-name refusal (exit 2) before "set up already" (exit 1); put the reserved check after the route check — `.agent/project_types/ros2_colcon/adapter.sh:1574`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The another-registered-root case asserts only the failing add-distro; add the success path (exit 0) — `.agent/scripts/tests/test_ros2_colcon.sh:3242`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) One `mkdir` with ~1000 long paths (~350 KB of arguments); create in batches — `.agent/scripts/tests/test_ros2_colcon.sh:4127`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The second unreadable-file case guards on `id -u` rather than `[ -r ]`, prints no SKIPPED line, asserts no message — `.agent/scripts/tests/test_ros2_colcon.sh:4516-4521`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) The unreadable refusal runs before the `project=` check, so another project's unreadable worktree in a shared `worktrees=` directory refuses this project's call; say so in the comment — `.agent/project_types/ros2_colcon/adapter.sh:859-861`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Comment line of 130 characters left unwrapped — `.agent/project_types/ros2_colcon/adapter.sh:892`
+- [ ] (suggestion, Local Review (Pre-Push) @ `a986d62a`) Outside the diff: `_rc_is_optional_layer` / `_rc_is_optional_repo` still end a pipeline in `grep -q` under pipefail — `.agent/project_types/ros2_colcon/adapter.sh:331-343`
+- [ ] (suggestion, Local Review @ `591a5238`, Codex) In `--dir` mode `known="$(_rc_tool_distros)"` ignores a failed listing; refuse when it fails — `.agent/project_types/ros2_colcon/adapter.sh:919`
+- [ ] (suggestion, Local Review @ `591a5238`, Codex) "A .worktree-repos ... that cannot be read ... is refused" holds for a regular file only (the `-f` gate passes a dangling link or a directory as no record) — `.agent/project_types/ros2_colcon/adapter.sh:859`, `:97`, `docs/manifest/design.md:216`
+
+(Line numbers as carried; after `89dfef67` the test-file lines past 3317 sit about 32 lower and adapter.sh:1574 is now :1581.)
+
+Noted, not this pull request (from the first publish Checkpoint): the dispatcher's guard refuses a `worktrees=` directory outside both the root and the workspace while the adapter header and design say "wherever it is"; the manifest tool could itself refuse a distro named `worktrees`; the tool's "already recorded" hint could name a sync step that works from outside the root.
+
+### False positives
+- None this round. (Closed by `89dfef67`: the previous entry's must-fix, the set-up refusal's step that failed as printed on a root with several distros.)
