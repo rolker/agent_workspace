@@ -76,3 +76,20 @@ The sentence: make `~/project11`, cd in, onboard it for jazzy. What it needs: it
 - [ ] State in the plan how `registration.conf` expresses "takes a git location" (new value or key), and update the roadmap line's check with it.
 - [ ] Merge order with PR 614: rebase over it; the design documents and roadmap are the shared files, and ADR-0023 answers the `.claude/` question.
 - [ ] Say in the hand-back what the owner's machine needs for the test: the tool's `.venv`, the user-tier install, and a jazzy distro in the manifest.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 10:58 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; none changes what the work is for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review at `80e38540` says proceed, with actions. How the host takes each:
+
+- "Put the ADR-0021 change to the owner by name." Not asked again: what the owner already agreed covers it. Issue 473, "Rules agreed with the owner": "The user names a source (a URL, or a repository found with `gh` and confirmed), not a type" and "The source is confirmed before anything is fetched." On 2026-11-30 he asked for "creating a ~/project11 dir and cd'ing into it and onboarding it for working of jazzy" and answered "yes, open the issue for step 3 and run it", step 3 being "registration hands a repo URL through to `init`, and `/onboard-project` offers the manifest route in an empty folder". The plan records the change as a dated note on ADR-0021 (the form ADR-0008 allows) drafted from these words, and it is listed for his veto in the hand-back.
+- Cut the skill's reading of the manifest's distros and roles before `init`, and leave it to issue 473: taken. The skill asks for the distro and role in words; the tool's `init` refuses one the manifest does not have, and the dry run shows the command first. `--manifest-ref` is kept as a pass-through.
+- The design documents in the same pull request, the form `registration.conf` takes for a git location with the roadmap line's check, and rebasing over pull request 614 (issue 503 part 3) if it merges first: directions for the plan.
+- What the owner's machine needs for his test (the tool's `.venv`, the user tier, a jazzy distro in the manifest): for the merge hand-back.
+
+This issue is manifest work (registration and onboarding from a manifest) and runs under the lighter review level of `host_standing_rules.md`.
