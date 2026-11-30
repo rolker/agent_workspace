@@ -1458,6 +1458,13 @@ adapter_env() {
     done < <(_rc_layers)
 }
 
+# The refusal of a setup with arguments other than --distro <x> alone on a
+# root that is set up (it holds .repos-manifest/), in one place for
+# _rc_setup_from_manifest's two checks; $1 is the --distro given.
+_rc_setup_already_refusal() {
+    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there: $(_rc_tool_sync_step "$1"); to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
+}
+
 # `setup --manifest <file> --distro <d> [--role <r>] [--with <group>]...
 # [--fetch-from <prefix>]` (issue 503 part 2): a new root set up from a
 # manifest file by the manifest tool's init, run in the root as
@@ -1473,7 +1480,9 @@ adapter_env() {
 # for a missing or empty root, after its own checks (a URL or git location
 # refused there; the tool refuses one too). Refused here, before anything
 # is made: a root that holds .repos-manifest/ (set up already: setup with
-# no arguments is the tool's sync), and a project whose settings file or
+# no arguments is the tool's sync; a --distro with other arguments and no
+# --manifest gets the same refusal, exit 1, not "needs --manifest"), and a
+# project whose settings file or
 # registry line holds what the tool's record replaces (source, source_ref,
 # source_path, bootstrap_url, role=, distro=), which validate would refuse
 # as a second record after the clones. The root, and each directory above
@@ -1515,6 +1524,12 @@ _rc_setup_from_manifest() {
         esac
     done
     if [ -z "$manifest" ] || [ -z "$distro" ]; then
+        # --distro with other arguments but no --manifest, on a root that
+        # is set up: the set-up refusal, which names setup --distro alone.
+        if [ -n "$distro" ] && [ "$(_rc_route)" = tool ]; then
+            _rc_setup_already_refusal "$distro"
+            return 1
+        fi
         echo "ERROR: setup from a manifest needs --manifest <file> and --distro <distro>" >&2
         return 2
     fi
@@ -1535,7 +1550,7 @@ _rc_setup_from_manifest() {
     fi
     root="$(_rc_root)" || return 1
     if [ "$(_rc_route)" = tool ]; then
-        echo "ERROR: $root is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there: $(_rc_tool_sync_step "$distro"); to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
+        _rc_setup_already_refusal "$distro"
         return 1
     fi
     [ -n "${ACTIVE_PROJECT_SOURCE:-}" ] && second="${second:+$second, }source"

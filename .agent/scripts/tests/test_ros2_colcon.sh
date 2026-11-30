@@ -3283,6 +3283,24 @@ test_tool_setup_distro_adds_a_distro() {
     assert_eq "setup --manifest on a set-up root: exit 1" "1" "$rc"
     assert_contains "setup --manifest on a set-up root: names setup --distro" \
         "to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project toolsys setup --distro <distro>" "$out"
+    # --distro with other arguments but no --manifest, on a set-up root:
+    # the set-up refusal (exit 1), never "needs --manifest".
+    local extra
+    for extra in "--role dev" "--with g" "--role dev --with g"; do
+        rm -f "$sb/tool.log"
+        rc=0
+        # shellcheck disable=SC2086  # the extra arguments, split on purpose
+        out="$(run_tool "$sb" "$sb" setup --distro fakefox2 $extra 2>&1)" || rc=$?
+        assert_eq "setup --distro fakefox2 $extra on a set-up root: exit 1" "1" "$rc"
+        assert_contains "setup --distro fakefox2 $extra: set up already" "is set up already (it holds .repos-manifest/)" "$out"
+        assert_contains "setup --distro fakefox2 $extra: names setup --distro alone" "run setup with --distro <distro> alone" "$out"
+        assert_not_contains "setup --distro fakefox2 $extra: not 'needs --manifest'" "needs --manifest" "$out"
+        assert_eq "setup --distro fakefox2 $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
+    # --role alone (no --distro): still needs --manifest and --distro.
+    rc=0; out="$(run_tool "$sb" "$sb" setup --role dev 2>&1)" || rc=$?
+    assert_eq "setup --role alone on a set-up root: exit 2" "2" "$rc"
+    assert_contains "setup --role alone: needs --manifest and --distro" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
     # The bootstrap route: setup --distro alone still needs --manifest.
     sb="$(make_sandbox)"
     make_toolchain_stubs "$sb"
@@ -3290,6 +3308,9 @@ test_tool_setup_distro_adds_a_distro() {
     rc=0; out="$(run_adapter "$sb" setup --distro fakefox 2>&1)" || rc=$?
     assert_eq "bootstrap route: setup --distro alone exits 2" "2" "$rc"
     assert_contains "bootstrap route: needs --manifest" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
+    rc=0; out="$(run_adapter "$sb" setup --distro fakefox --role dev 2>&1)" || rc=$?
+    assert_eq "bootstrap route: setup --distro --role exits 2" "2" "$rc"
+    assert_contains "bootstrap route: --distro --role needs --manifest" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
 }
 
 test_tool_setup_distro_from_a_plain_directory() {
