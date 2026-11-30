@@ -2229,3 +2229,32 @@ The three open points the host asked me to judge:
 **Decision**: address
 
 Round 3 (the convergence check at `5b996680`) reached the round limit with one must-fix and two suggestions; its Ship line is "recommended" once the must-fix is fixed. The must-fix, introduced by the round-2 fix: when `mktemp` fails in `worktree_enter.sh` (an unusable `TMPDIR`), the adapter never runs, the note wrongly says it refused, and the distro-mismatch refusal is skipped, so a worktree of another distro is entered (`.agent/scripts/worktree_enter.sh:319`). The two suggestions (`/start-task` discards the enter script's stderr, so the "not compared" note does not show, `.claude/skills/start-task/SKILL.md:174`; the note says "refused" for any adapter failure, `.agent/scripts/worktree_enter.sh:322`) go to the same fix pass. This is the host's first `address` answer at `rounds` for this pull request. This pull request is reviewed unrelaxed (it changes `session_root.sh` and adds ADRs, outside the manifest parts the lighter level covers), so the fix is re-read before the push.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 10:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1843a5d9dd3b60eb, resume 3 of 3)
+
+**Branch**: feature/issue-503 at `56888f74`
+**Addressed**: Local Review (Pre-Push) at `1a25f773` (round 3)
+**Commits**: 9769ea70, 56888f74
+
+### Actions
+- [x] (must-fix) `worktree_enter.sh` no longer uses a temporary file: the adapter's stdout and exit status are read with stderr discarded, and only on failure is it asked again for its message, so an unusable `TMPDIR` cannot skip the mismatch refusal; test: with `TMPDIR` unusable, another distro is still refused with exit 3 and no "could not be read" note. The sourced-form test moved into a helper (shellcheck SC2320 flagged the inline form) — `.agent/scripts/worktree_enter.sh:319` (9769ea70)
+- [x] `/start-task` step 5 says the worktree's recorded distro was not compared when step 2a showed a `session_distro` refusal and an existing package worktree was entered; step 3 unchanged — `.claude/skills/start-task/SKILL.md` (56888f74)
+- [x] The note says the session's distro "could not be read" and gives the adapter's exit status and message, no longer "refused" — `.agent/scripts/worktree_enter.sh:322` (9769ea70, same line as the must-fix)
+
+### Suites run (each on its own, from the worktree)
+- test_ros2_colcon.sh: 1324 passed, 0 failed, 0 skipped
+- test_worktree_enter_stderr.sh: 35 passed, 0 failed
+- test_worktree_create.sh: PASS: 113, FAIL: 0
+- test_project_registry.sh: 423 passed, 0 failed
+- test_user_tier_guard.sh: 64 passed, 0 failed
+- test_skill_paths.sh: 261 passed, 0 failed
+- test_project_integration_audit.sh: 286 passed, 0 failed
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_plan_correlation.sh: 18 passed, 0 failed
+The full pre-commit pass was left to the host.
