@@ -609,6 +609,32 @@ def hold_build_lock(system: Path, distro: Optional[str], holder: str = "build") 
     return fd
 
 
+CONFIG_LOCK_FILE = "config.lock"
+
+
+@contextmanager
+def hold_config_lock(system: Path):
+    """Hold the lock on `config.yaml`'s changes (`flock` on `.repos-manifest/config.lock`) for
+    the block: a command that replaces `config.yaml` re-reads it inside the block and writes
+    what it read plus its change, so two runs never lose each other's change. The wait is
+    blocking: the lock is held only for the read and the rename. It is never held together with
+    a distro's lock."""
+    path = system / SYSTEM_DIR / CONFIG_LOCK_FILE
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o666)
+    except OSError as exc:
+        raise ManifestError(f"{path}: cannot be opened: {exc.strerror or type(exc).__name__}")
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError as exc:
+            raise ManifestError(f"{path}: cannot be locked: {exc.strerror or type(exc).__name__}")
+        yield
+    finally:
+        os.close(fd)
+
+
 def note_lock_holders(fd: int, pids: Sequence[int], holder: str = "build") -> None:
     """Write the pids of the processes that hold a build lock into its file: the tool's, and
     colcon's while one runs. A `sync` writes its name first and only its own pid, never a

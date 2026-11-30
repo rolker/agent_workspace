@@ -16,7 +16,6 @@ import repos_manifest
 from helpers import make_remote, repo, run, snapshot, write_manifest
 
 NOT_BUILT = [
-    "add-distro",
     "build",
     "status",
     "show",
@@ -55,6 +54,8 @@ def refused(where, capsys, *argv, expect):
     assert expect in err, err
     for name in NOT_BUILT:
         assert re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", err) is None, (name, err)
+    # add-distro is built without --manifest-ref: no message names the two together.
+    assert re.search(r"add-distro[^.]*--manifest-ref", err) is None, err
     return err
 
 
@@ -76,7 +77,7 @@ def test_1_a_system_set_up_here(tmp, capsys):
         "--distro",
         "jazzy",
         "--yes",
-        expect="Run `repos-manifest sync` there",
+        expect="Run `repos-manifest sync` there to bring it in line with its manifest\n",
     )
 
 
@@ -88,7 +89,7 @@ def test_1_a_system_set_up_above(tmp, capsys, dirs):
     assert run(system, "init", "../m.manifest.yaml", "--distro", "jazzy", *flags, "--yes") == 0
     capsys.readouterr()
     below = system / ("jazzy/core/src" if dirs else "core/src")
-    refused(
+    err = refused(
         below,
         capsys,
         os.path.relpath(tmp / "m.manifest.yaml", below),
@@ -97,6 +98,8 @@ def test_1_a_system_set_up_above(tmp, capsys, dirs):
         "--yes",
         expect=f"a system is already set up in {system}",
     )
+    add = ", or `repos-manifest add-distro <name>` to add a distro"
+    assert (add in err) == dirs, err
 
 
 def test_1b_a_system_dir_with_no_readable_config_is_that_error(tmp, capsys):
@@ -211,7 +214,10 @@ def test_7_a_distro_not_listed_with_distro_dirs(tmp, capsys):
         "--distro",
         "humble",
         "--yes",
-        expect="Set up with the distros it lists, or add the distro to its `distros:`",
+        expect=(
+            "Set up with the distros it lists, add the distro to its `distros:`, then run"
+            " `repos-manifest add-distro <name>` in the system directory"
+        ),
     )
 
 

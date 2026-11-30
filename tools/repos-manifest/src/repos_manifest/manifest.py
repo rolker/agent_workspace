@@ -39,8 +39,8 @@ _BASE_PATH_ONLY = (
 )
 
 # The name of a layer, a distro, a group or a role: a single word.
-_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
-_NAME_RULE = "a single word: letters, digits, '_' and '-', starting with a letter"
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+NAME_RULE = "a single word: letters, digits, '_' and '-', starting with a letter"
 
 # The directories of the unnamed layer.
 RESERVED_LAYERS = ("src", "build", "install", "log")
@@ -275,9 +275,9 @@ class _Checker:
         return version
 
     def name(self, value, kind: str, where: str) -> str:
-        if not isinstance(value, str) or not _NAME.fullmatch(value):
+        if not isinstance(value, str) or not NAME.fullmatch(value):
             raise self.error(
-                where, f"{kind} name {quoted_url(value)} is not allowed; a name is {_NAME_RULE}"
+                where, f"{kind} name {quoted_url(value)} is not allowed; a name is {NAME_RULE}"
             )
         return value
 

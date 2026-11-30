@@ -1,7 +1,7 @@
 """`repos-manifest` CLI: resolve writes what a manifest comes to for a machine as .repos files,
 and validate checks a manifest; show prints what a manifest comes to for a machine; init and
-sync set up a system directory and clone its repos; build builds its layers with colcon and
-writes its setup.bash.
+sync set up a system directory and clone its repos; add-distro adds a distro to a system set up
+with --distro-dirs; build builds its layers with colcon and writes its setup.bash.
 
 Every command that reads a manifest reads it in the format of docs/spec.md.
 """
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from . import output, selection
+from .add_distro import run_add_distro
 from .build import run_build
 from .fetch_from import FetchFromError
 from .init import run_init
@@ -174,6 +175,10 @@ def cmd_init(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_add_distro(args: argparse.Namespace) -> int:
+    return run_add_distro(args.name, args.yes)
+
+
 def cmd_sync(args: argparse.Namespace) -> int:
     return run_sync(args.distro or [])
 
@@ -294,6 +299,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init_p.add_argument("--yes", action="store_true", help="Set up without asking")
     init_p.set_defaults(func=cmd_init, parser=init_p)
+
+    add_distro_p = sub.add_parser(
+        "add-distro",
+        help=(
+            "Add a distro the manifest lists to a system set up with --distro-dirs, then clone"
+            " its repos"
+        ),
+    )
+    add_distro_p.add_argument("name", help="The distro to add")
+    add_distro_p.add_argument("--yes", action="store_true", help="Add it without asking")
+    add_distro_p.set_defaults(func=cmd_add_distro, parser=add_distro_p)
 
     sync_p = sub.add_parser(
         "sync",

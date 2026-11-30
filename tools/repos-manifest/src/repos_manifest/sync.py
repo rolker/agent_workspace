@@ -618,13 +618,13 @@ def sync_distros(
     return results
 
 
-def closing(results: Sequence[DistroResult]) -> int:
+def closing(results: Sequence[DistroResult], finish: str = FINISH) -> int:
     """Print what to do about the repos that failed; returns the exit status, 1 when a distro
     was reported or a repo that is not optional failed. Running sync again is advised only for
-    what a sync can fix."""
+    what a sync can fix; `finish` is the words that advise it."""
     failed = [repo for result in results for repo in result.of(FAILED)]
     if any(repo.fetch for repo in failed):
-        print(f"Some repos failed; {FINISH} once they can be fetched.")
+        print(f"Some repos failed; {finish} once they can be fetched.")
     if any(not repo.fetch for repo in failed):
         print(
             "Some repos could not be put in place or updated, and another sync will not change"

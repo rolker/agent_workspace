@@ -226,19 +226,46 @@ Layout: one directory for the system, with no directory per distro. A distro can
 #### Adding a distro
 
 ```
-repos-manifest add-distro <name> [--manifest-ref <ref>] [--yes] [-- <vcs import arguments>]
+repos-manifest add-distro <name> [--yes]
 ```
 
-`add-distro` adds a distro to a system set up with `--distro-dirs`. It reads the new distro's
-manifest, prints what `show` prints for it and asks before it goes on, which `--yes` skips.
-It then adds the distro's entry to `distros`, with `manifest_version` when `--manifest-ref`
-was given, and syncs that distro only; a sync that fails part way is finished with `sync`.
-The role, the groups, `fetch_from`, `remotes` and `local_manifest` are shared by every distro
-and changed by editing `config.yaml`. `add-distro` replaces `config.yaml` whole, written aside and moved into
-place, as `init` writes it.
+`add-distro` adds a distro to a system set up with `--distro-dirs`, run from the system
+directory or anywhere below it. It refuses as listed under "Refusals", before anything is
+changed. It reads the manifest `config.yaml` records, as every distro reads it, resolves it
+for the new distro with the system's role, groups and `fetch_from`, and builds the text of
+the distro's resolved files, so a manifest that does not resolve for the distro, one that
+lacks the system's role or one of its groups among them, is an error with the resolver's
+message and nothing changed. It then prints what `init` prints before its question, for the
+new distro (see "Setting up with init"), and asks before it goes on, which `--yes` skips; when
+its input is not a terminal it refuses without `--yes`.
 
-A system on a manifest kept on a branch per distro is set up and grown like this, which gives
-the `config.yaml` example above:
+It then adds the distro's entry to `distros` and makes the distro's directory, and syncs that
+distro only, by the same per-distro sync as `sync` (the distro's lock, its resolved files, its
+entry in `state.yaml`, its `setup.bash`). `config.yaml` is replaced whole, written aside and
+moved into place, under a lock on `.repos-manifest/config.lock`: the file is read again under
+the lock, the refusals for the name, a flat system, a distro already recorded and `<name>/`
+are checked again on what was read, and a file that differs in any way from the one the new
+distro was resolved from (a distro another `add-distro` recorded meanwhile, or a shared
+setting edited) is refused with nothing changed, since the distro would have to be resolved
+again, against the other distros too; what is written is what was read plus the new entry.
+The lock is held only for the read and the rename, and never together with a distro's lock.
+
+On success the summary and the sync's lines go to stdout, then `Distro <name> is added.`, and
+the exit status is 0. A refusal is one `ERROR:` line on stderr with its next step, exit status
+1. Answered no at the question, it prints `Nothing was changed.` and exits with 1. Once the
+distro is recorded it stays recorded: a sync that fails part way, such as a repo that cannot
+be cloned or a distro lock another run holds, gives exit status 1 and a closing line that names
+`sync --distro <name>`, which finishes it, and a stop signal ends the run with one line that
+says so (or, before the record, that nothing was changed). Nothing of the distros already
+there is changed: their directories, resolved files and entries in `state.yaml` stay as they
+were, though `config.yaml` and `state.yaml` are each written whole.
+
+The role, the groups, `fetch_from`, `remotes` and `local_manifest` are shared by every distro
+and changed by editing `config.yaml`. `--manifest-ref`, which would record a
+`manifest_version` for the distro, is not built: `add-distro` does not take it, and given one
+it is a usage error with exit status 2, as is anything after `--`. Once built, a system on a
+manifest kept on a branch per distro is set up and grown like this, which gives the
+`config.yaml` example above:
 
 ```
 repos-manifest init git@git.example.org:team/system.git --manifest-ref jazzy \
@@ -251,10 +278,11 @@ repos-manifest add-distro rolling --manifest-ref rolling
 A refusal changes nothing. Each command checks the conditions below in the order listed and
 gives the first that applies, with its next step. The checks that need no fetch come first.
 
-The `add-distro` rows are not built in this part, and no command makes their check, since
-`add-distro` is not built. Every other row is built. When the manifest is given in the git
-form, `init` and `sync` check the `vcs` and `git` row before they read it, since git reads it;
-for a path, the rows are checked in the order listed.
+The `add-distro` row for `--manifest-ref` is not built, since `add-distro` does not take
+`--manifest-ref` yet: given one, it is a usage error with exit status 2. Every other row is
+built. When the manifest is given in the git form, `init`, `sync` and `add-distro` check the
+`vcs` and `git` row before they read it, since git reads it; for a path, the rows are checked
+in the order listed.
 
 | Command | Condition | Next step the message gives |
 |---|---|---|
@@ -266,20 +294,21 @@ for a path, the rows are checked in the order listed.
 | `init` | No `--distro`, with a manifest that has `distros:`. | Name one with `--distro`. |
 | `init` | A `--distro` without `--distro-dirs`, with a manifest that has no `distros:`. | Set up without `--distro`. |
 | `init` | A `--distro` the manifest's `distros:` does not list, without `--distro-dirs`, which is the resolver's error (see "Distros" in the specification). | Name a distro it lists; or, when the manifest is given in the git form, give with `--manifest-ref` a version of it that lists the distro; or, when it is not, add the distro to its `distros:`. |
-| `init` | A `--distro` the manifest's `distros:` does not list, with `--distro-dirs`. | Name distros it lists; or set up with the ones it lists and add each other one afterwards: with `add-distro <name> --manifest-ref <ref>` when `manifest` is given in the git form, or, when it is not, by adding the distro to its `distros:` and then `add-distro <name>`. |
+| `init` | A `--distro` the manifest's `distros:` does not list, with `--distro-dirs`. | Set up with the distros it lists, add the distro to its `distros:`, then run `add-distro <name>` in the system directory. |
 | `init` | A directory or file it would create already exists, checked after the manifest is read. | Move it out of the way, or set up in another directory. |
-| `init`, `sync` | No `vcs` or no `git` on `PATH`, `vcs --version` fails, or `git rev-parse --local-env-vars` fails. | Install, repair or reinstall vcs2l or vcstool, or git. |
-| `init` | Its input is not a terminal and `--yes` is not given. | Give `--yes`. |
+| `init`, `sync`, `add-distro` | No `vcs` or no `git` on `PATH`, `vcs --version` fails, or `git rev-parse --local-env-vars` fails. | Install, repair or reinstall vcs2l or vcstool, or git. |
+| `init`, `add-distro` | Its input is not a terminal and `--yes` is not given. | Give `--yes`. |
 | `add-distro` | `<name>` is not a name by the rule for names in "Reading a manifest before using it" in the specification, or differs only in case from a recorded distro, since a distro's name is a directory name. | Use another name. |
 | `add-distro` | The system is flat. | Set up a new directory with `init --distro-dirs`. |
 | `add-distro` | The distro is already recorded. | `sync --distro <name>`. |
 | `add-distro` | `<name>/` exists in the system directory. | Move it out of the way. |
 | `add-distro` | `--manifest-ref` is given and `manifest` is not given in the git form. | Leave `--manifest-ref` out. |
 | `add-distro` | The manifest read has no `distros:`. | None: there is no distro to add. |
-| `add-distro` | The manifest read has `distros:` and does not list the distro. | When `manifest` is given in the git form, `--manifest-ref` for a version that lists it; when it is not, add the distro to its `distros:`. |
+| `add-distro` | The manifest read has `distros:` and does not list the distro. | Add the distro to its `distros:`, then run `add-distro` again. |
+| `add-distro` | `config.yaml`, read again under its lock after the question, differs from the one read before it. | Run `add-distro <name>` again. |
 
-A next step that names a command that is not built yet, `add-distro`, is left out of the
-message until it is built.
+A next step that names an option that is not built yet, `--manifest-ref` on `add-distro`, is
+left out of the message until it is built.
 
 #### Where the resolved files and state go
 
@@ -355,6 +384,10 @@ form has no version, and every distro reads the same file until its local copy e
 `build` reads no manifest; it uses the distro's resolved files. `init` reads the location on
 its command line, and `add-distro` the location in `manifest` at `--manifest-ref` when it is
 given, since a new distro has no local copy yet.
+
+Not built yet: a distro's own `manifest_version`, `--manifest-ref` on `add-distro`, and the
+local copy (`local_manifest`). Until they are, every distro, the one `add-distro` adds among
+them, reads the location in `manifest`, at the version it gives.
 
 ## Where the manifest comes from
 
@@ -712,7 +745,7 @@ is not resolved, and none of its repos is touched.
   only with `add-distro`.
 - The manifest this distro reads lacks the system's role or one of its groups. At `init`,
   where every distro reads the one location given, that is the resolver's error and nothing
-  is created.
+  is created; at `add-distro` too, for the distro it adds, and nothing is changed.
 
 A distro whose manifest does not resolve is reported in the same way, and so is one whose
 resolved files cannot be put on the disk (an error writing them, or something that is not
@@ -2269,6 +2302,10 @@ given in the git form from the repo of its name at the place. Not built yet: `fa
 (refused where `config.yaml` is read), the `upstream` remote, and reading a parent manifest
 from the other place.
 
+`add-distro <name> [--yes]` is built as "Adding a distro" describes: its refusals, the new
+distro resolved before anything is changed, `config.yaml` replaced under its lock, and the
+first sync of that distro only.
+
 `build` is built as "build" describes, for one distro at a time, stopping at the first layer
 that fails unless `--keep-going` is given. It reads the resolved files `sync` wrote and needs `colcon` on `PATH` or beside the
 Python running it.
@@ -2276,8 +2313,8 @@ Python running it.
 Not built yet: step 1 of "sync" (the manifest's own clone), the rebase of a repo with commits
 not on `origin`, `local_manifest`, a manifest's location given as a URL, the git form given to
 `resolve`, `validate` or `show` and in `base`, a manifest at a commit, arguments after `--` for
-`init` and `sync`, `add-distro`, `freeze`, `fetch_from` with `fallback: true` and extra
-remotes.
+`init`, `sync` and `add-distro`, `--manifest-ref` on `add-distro` and a distro's own
+`manifest_version`, `freeze`, `fetch_from` with `fallback: true` and extra remotes.
 
 ## Open questions
 
@@ -2288,5 +2325,3 @@ remotes.
   between distros. A distro's own manifest version is settled: it is used whenever the distro
   reads the recorded location.
 - How a distro is removed from a system with a directory per distro.
-- What a distro's manifest that lacks the system's role or one of its groups gives at
-  `add-distro`.
