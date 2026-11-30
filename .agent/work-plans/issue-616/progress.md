@@ -223,3 +223,24 @@ Checked: `tests/test_output.py` 68 passed on the branch. The first three new tes
 - Second rename fails, put-back succeeds: both exit 1, previous output in place, nothing beside it, the same single ERROR line.
 - Second rename fails, put-back fails: both exit 1, no `--out`, the previous output kept in `.out.old-<pid>-<random>`, the "is now missing; the previous output is kept in ..." WARNING then the same ERROR line.
 The only difference left is the intended one: a completed swap interrupted in its cleanup now finishes the removal.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:06 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+**After**: publish
+**Decision**: publish
+
+Written by the host where `next` would start a second pre-push review round (`action=review-code` after the one fix pass's `## Implementation` at `afe6318d`), under the manifest-work rule in `.agent/knowledge/host_standing_rules.md`. The fix pass (commit `a107dadf`) fixed the review's one must-fix (`tools/repos-manifest/src/repos_manifest/output.py:206` and `:359`: on the put-back path the cleanup removed whatever sat at the derived hidden name, following a symbolic link): nothing is discarded once the previous output is put back, and the discard removes only what a call of this run moved there, or what is this tool's own and not a symbolic link. Its two tests for the put-back path failed on the reviewed code and pass on main's; the three regression tests of the first commit still fail on main and pass here. The fix pass ran each no-signal path on main and on this branch and found them the same (swap succeeds; first rename fails; second rename fails with the put-back succeeding; second rename fails with the put-back failing). After it the host merged origin/main (`8748e7ed`, clean; pull request 619 had merged) and ran the full pre-commit pass on that head with no SKIP: every hook passed (exit 0). The tool's pytest suite, run by the fix pass against this branch's source before the merge: "2164 passed in 729.30s"; CI runs it on the push.
+
+Because this code replaces an output directory on every `resolve`, `sync`, `init` and `add-distro`, the cold read after the push is asked to read the fix in particular, and the path-by-path comparison goes to the owner with the merge question.
+
+The review's two suggestions, deferred by the fix pass, for the findings question and the one follow-up issue:
+
+- `kept, old = old, None` runs before the rename-back warning is printed, so a stop between the two means the second pass prints nothing: the run says "nothing was written" while `--out` is missing and the user never learns where the previous output is kept; print first, then clear (at worst the warning repeats). This reverses the Plan Review's finding 6 — `tools/repos-manifest/src/repos_manifest/output.py:362`
+- The second-stop test does not check that the discard ran twice, so it would pass without the rerun; add a call-count assertion — `tools/repos-manifest/tests/test_output.py:771`
+
+Also for that issue, from the plan and implement passes: the same late-stop shape in `sync.py` (`_remove_temporary`) and `init.py` (`rmtree(aside)`), where at most an empty temporary directory is left; neither file was changed.
+
+Outside reviewers: Codex ran in the one review round, with substance (the must-fix); Gemini ran, with some substance (the first suggestion). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
