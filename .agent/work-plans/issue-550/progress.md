@@ -614,3 +614,32 @@ The direction says to walk "through the consecutive red results read". Taken lit
 - `test_sitrep_ci_main.sh`: Results: 131 passed, 0 failed
 - `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
 - `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a21a9d2f57ed85220, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #619 at `ffde6613`
+**Depth**: Deep (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the three round 3 findings (Local Review at `eeddaddb`, recorded f1d29d7b) and the fix diff `git diff f1d29d7b ffde6613 -- . ':!.agent/work-plans'`: 8062a09c (one since-date rule, skill text and pins) and e1443caf (the script reference row). Cross-model: skipped (round-4 convergence check, per handoff). Claude adversarial: done by the lead on the fix diff. Static: shellcheck --severity=warning (workspace venv) clean on the script and its test; the embedded Python compiles. Pre-commit and the suites were not run (the host runs them).
+
+The code change is only the since block of `Workflow.evaluate` (`.agent/scripts/sitrep_ci_main.sh:421-453`); the verdict search, the merge cut-off, and the red, could-not-tell, running, none and not-a-check branches are byte-identical to the round 3 head. The rule as coded: start from the verdict's attempt (an attempt above 1 ends it at once), walk older counted runs past runs with no result, collect each red result's attempt start, stop after a red result from an attempt above 1 (also one reached through result()'s earlier-attempt lookup), and print plain "since" only when the walk stopped at a green result it read; the date is min(starts), and starts holds the verdict's own start, so it is never after "latest failed run".
+
+Checked with the test suite's gh stub, copied into the session scratchpad and removed after:
+- round 3 case A (mid-streak re-run red on attempt 2, attempt 1 unread): "failing since at least 2026-11-28 (an earlier attempt of its run was not read); latest failed run 2026-11-28"; no longer backdated.
+- round 3 case B (the same with the run before it passed): the same line; the date is no longer after the latest failure.
+- a run in the streak whose attempt 2 was cancelled and whose attempt 1 failed (read through the attempts endpoint), then a passing run: plain "failing since 2026-11-26"; correct, attempt 1 has no earlier attempt.
+- the same with attempt 3 cancelled and attempt 2 red: "at least", ended there.
+- the verdict from attempt 2 while attempt 3 runs: "at least", dated by attempt 2, "it is being re-run".
+- an older attempt-1 red run queued until after the newest red: dated by the earlier start, never after the latest failure.
+No printed date claims more than the runs read show.
+
+Text against code: the script header (the `<since>` reasons and the "Failing since" paragraph), the skill's step 6 and step 8, and the script reference row (now also the per-event lists, the counted events, not-a-check and none) all state the rule the code implements. No "failing in every finished run read" wording is left outside the work-plan records.
+
+### Findings
+- [ ] No issues found. LGTM.
