@@ -330,7 +330,7 @@ check "the real call: the folder holding only .claude/ is set up, init run in it
 check "the stub's root fails the gate: refused and rolled back, the folder (which existed) not on KEPT=" \
     bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [[ "$3" != *KEPT=* ]] && [ "$4" = "$5" ]' _ "$rc" "$(status_of "$out")" "$out" "$(reg_snapshot)" "$snap"
 check "the next step is the tool's sync, then the same register_project.sh command without the manifest's options" \
-    has "$out" "cd $EMPTY && $WS/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then re-run the same register_project.sh command without --manifest, --distro, --role, --with and --fetch-from"
+    has "$out" "cd $EMPTY && $WS/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then re-run the same register_project.sh command without --manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from"
 rm -f "$MSTUB_LOG"
 OTHER="$SANDBOX/fresh/lambda"
 mkdir -p "$OTHER/.claude"
@@ -339,11 +339,31 @@ out="$(rsr "$OTHER" --manifest "$MDIR/m.yaml" --distro fakefox)"; rc=$?
 check "a folder holding anything but .claude/: refused, nothing written, the tool not run" \
     bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"holds files already"* ]] && [ "$6" = "$3" ] && [ ! -e "$4" ] && [ "$(ls -A "$5" | tr "\n" " ")" = ".claude notes.txt " ]' \
     _ "$rc" "$out" "$snap" "$MSTUB_LOG" "$OTHER" "$(reg_snapshot)"
-for args in "--distro fakefox" "--role dev" "--with g" "--fetch-from p" "--manifest" "--manifest $MDIR/m.yaml"; do
+for args in "--distro fakefox" "--role dev" "--with g" "--fetch-from p" "--manifest" "--manifest $MDIR/m.yaml" \
+            "--manifest-path m.yaml --distro fakefox" "--manifest-ref main --distro fakefox" "--manifest-path"; do
     # shellcheck disable=SC2086  # each case is a word list
     out="$(rsr "$OTHER" $args)"; rc=$?
     check "'$args': a usage error, exit 2, nothing written" [ "$rc" -eq 2 -a "$(reg_snapshot)" = "$snap" ]
 done
+out="$(rsr "$OTHER" --manifest-path m.yaml --manifest-ref main --distro fakefox)"
+check "--manifest-path and --manifest-ref without --manifest: the error names them" \
+    has "$out" "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"
+
+echo "TEST: --manifest-path and --manifest-ref are passed to register_project.sh as given (issue 615)"
+GROOT="$SANDBOX/fresh/mu"
+mkdir -p "$GROOT/.claude"
+rm -f "$MSTUB_LOG"
+out="$(rsr "$GROOT" --dry-run --manifest "https://user:secret@example.invalid/sys.git" --manifest-path sys/m.yaml --manifest-ref field --distro fakefox)"; rc=$?
+check "dry run: exit 0, the git-form init with the URL masked, the password nowhere, the tool not run" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --yes"* && "$2" != *secret* ]] && [ ! -e "$3" ]' \
+    _ "$rc" "$out" "$MSTUB_LOG"
+check "dry run: nothing written" [ "$(reg_snapshot)" = "$snap" ]
+out="$(rsr "$GROOT" --manifest gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox)"; rc=$?
+check "the real call: init run in the folder holding only .claude/, with the location, the path and the ref as given" \
+    [ "$(cat "$MSTUB_LOG" 2>/dev/null)" = "INIT_IN:$GROOT ARGS:init gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --yes" ]
+check "the stub's root fails the gate: refused and rolled back" \
+    bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [ "$3" = "$4" ]' _ "$rc" "$(status_of "$out")" "$(reg_snapshot)" "$snap"
+rm -f "$MSTUB_LOG"
 rm -f "$WS/.venv/bin/repos-manifest"
 
 # ------------------------------------- a root the manifest tool set up ---
