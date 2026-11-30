@@ -2298,3 +2298,21 @@ The helper-wrapped sourced-form test still tests `return 3`. It runs in a `$(...
 Asked after the round-4 pre-push review approved the branch at `443a55ff` and the host's full pre-commit pass failed on one suite. The full pass: every hook passed except `validate-script-tests`, where 56 of 57 suites passed and `test_review_viewer.sh` failed: "FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line) ... AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display \":0\"); review in chat instead (see --help)"; "Ran 90 tests ... FAILED (failures=1, skipped=1)". The branch changes no review-viewer file; the host ran the same suite on main in the same session and it failed the same way; it is open issue 598 (review viewer: a test fails in a session with no local display), and this session runs over remote control. The host did not answer `address` itself because the failure is not this branch's, and put it to the owner. The option he chose read: "Push and open the pull request now. CI is the check on the review-viewer suite; if it fails there too, it comes back to you before any merge."
 
 One suggestion is open from round 4, for the findings question: the note in `worktree_enter.sh` can end with an empty "The adapter said:" line when the second adapter run prints nothing (`.agent/scripts/worktree_enter.sh:325`).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 11:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #614 at `6d91f981`
+**Sources**: 2 (Local Review (Pre-Push) round 4 @ `d4fba227` (covers 6d91f981 via bookkeeping), CI rollup). Copilot: not requested (automatic Copilot review is off); no human reviews or conversation comments.
+**Cross-source confirmations**: 0
+**CI**: all-pass
+
+Rounds 1 to 3 of this part's pre-push reviews closed all their findings (fixes recorded in the Implementation entries above); round 4 approved with one suggestion, re-read here against `.agent/scripts/worktree_enter.sh` at the head: still present. CI at 6d91f981, both workflow runs (push and pull_request): Lint (pre-commit) pass 14m41s / 14m1s; Validate Adapter Contract pass 3m22s / 2m58s; Validate Documentation pass 12s / 9s; repos-manifest tests Python 3.10 pass 16m6s / 12m36s; Python 3.14 pass 13m23s / 17m16s. The Lint job runs `make lint` (`pre-commit run --all-files`), whose `validate-script-tests` hook passed; with more than FILES_MAX (200) files the runner runs every suite, so `test_review_viewer.sh` (failing locally for want of a display, issue 598) passed in CI.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ d4fba227) When the first `session_distro` call fails and the second prints nothing on stderr, the note ends "The adapter said:" followed by an empty indented line (`printf '%s\n' ""`); print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
+
+### False positives
