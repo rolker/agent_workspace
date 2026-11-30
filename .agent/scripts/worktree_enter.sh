@@ -306,21 +306,32 @@ fi
 # distro while every call from inside the worktree reads the other, so it
 # is refused, naming both, with exit 3 (found, but not entered; a caller
 # tells it from "not found", exit 1). The session's distro is the adapter's
-# session_distro from the calling directory; when that names none (a type
-# without a distro) or refuses (a root with several distros and the call
-# in none of them, as at the root), there is nothing to compare and the
-# worktree's own distro= decides inside it.
+# session_distro from the calling directory. When it names none (a type
+# or route without a distro) there is nothing to compare. When it refuses
+# (a root with several distros and the call in none of them, as at the
+# root, or the calling directory's distro not resolved), the worktree is
+# entered, but not silently: stderr says the session's distro could not
+# be read, with the adapter's message, and that the recorded distro was
+# not compared. Either way the worktree's own distro= decides inside it.
 if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_DIR/.worktree-repos" ]; then
     wt_read_manifest "$WORKTREE_DIR" >/dev/null
     if [ -n "$WT_MANIFEST_DISTRO" ] && [ -n "$WT_MANIFEST_PROJECT" ]; then
-        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>/dev/null)" || _SESSION_DISTRO=""
+        _SD_ERR="$(mktemp)"
+        _SD_RC=0
+        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>"$_SD_ERR")" || _SD_RC=$?
+        if [ "$_SD_RC" -ne 0 ]; then
+            echo "Note: this session's distro could not be read from $PWD (adapter session_distro refused), so the worktree's recorded distro '$WT_MANIFEST_DISTRO' was not compared with it; calls from inside the worktree use '$WT_MANIFEST_DISTRO'. The adapter said:" >&2
+            sed 's/^/  /' "$_SD_ERR" >&2
+            _SESSION_DISTRO=""
+        fi
+        rm -f "$_SD_ERR"
         if [ -n "$_SESSION_DISTRO" ] && [ "$_SESSION_DISTRO" != "$WT_MANIFEST_DISTRO" ]; then
             echo "Error: the worktree $WORKTREE_DIR was made for distro '$WT_MANIFEST_DISTRO' (distro= in its .worktree-repos), but this session's directory ($PWD) chooses distro '$_SESSION_DISTRO'" >&2
-            echo "Enter it from a session in the '$WT_MANIFEST_DISTRO' distro's directory (or at the root), or remove it and create it again from this one" >&2
-            unset _SESSION_DISTRO
+            echo "Enter it from a session in the '$WT_MANIFEST_DISTRO' distro's directory, or remove it and create it again from this one" >&2
+            unset _SESSION_DISTRO _SD_ERR _SD_RC
             return 3 2>/dev/null || exit 3
         fi
-        unset _SESSION_DISTRO
+        unset _SESSION_DISTRO _SD_ERR _SD_RC
     fi
 fi
 

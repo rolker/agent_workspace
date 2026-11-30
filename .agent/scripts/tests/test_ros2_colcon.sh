@@ -4176,20 +4176,37 @@ test_tool_worktree_create_records_distro() {
         (cd "$1" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
             "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --print-path)
     }
-    rc=0; out="$(enter_from "$root/fakefox2" 2>&1)" || rc=$?
-    assert_eq "enter from <root>/fakefox2 (the recorded distro): the path" "0 $wt" "$rc $out"
-    rc=0; out="$(enter_from "$root/fakefox2/core" 2>&1)" || rc=$?
-    assert_eq "enter from below <root>/fakefox2: the path" "0 $wt" "$rc $out"
-    rc=0; out="$(enter_from "$root" 2>&1)" || rc=$?
-    assert_eq "enter from the root (in no distro): the path, the worktree's distro decides inside it" "0 $wt" "$rc $out"
-    rc=0; out="$(enter_from "$wt/core_ws" 2>&1)" || rc=$?
-    assert_eq "enter from inside the worktree: the path" "0 $wt" "$rc $out"
     local errout
+    rc=0; out="$(enter_from "$root/fakefox2" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "enter from <root>/fakefox2 (the recorded distro): the path" "0 $wt" "$rc $out"
+    assert_eq "...with nothing on stderr" "" "$(cat "$sb/enter.err")"
+    rc=0; out="$(enter_from "$root/fakefox2/core" 2>/dev/null)" || rc=$?
+    assert_eq "enter from below <root>/fakefox2: the path" "0 $wt" "$rc $out"
+    rc=0; out="$(enter_from "$wt/core_ws" 2>/dev/null)" || rc=$?
+    assert_eq "enter from inside the worktree: the path" "0 $wt" "$rc $out"
+    # The root chooses no distro (several): entered, but stderr says the distro was not compared, with the adapter's words.
+    rc=0; out="$(enter_from "$root" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from the root (in no distro): the path" "0 $wt" "$rc $out"
+    assert_contains "from the root: says the session's distro could not be read" "this session's distro could not be read from $root (adapter session_distro refused)" "$errout"
+    assert_contains "from the root: says the recorded distro was not compared" "the worktree's recorded distro 'fakefox2' was not compared" "$errout"
+    assert_contains "from the root: the adapter's message shown" "several distros (fakefox, fakefox2)" "$errout"
+    # A distro directory whose distro is not resolved: the adapter refuses there; entered with the same note.
+    mkdir -p "$root/fakefox3"
+    rc=0; out="$(enter_from "$root/fakefox3" 2>"$sb/enter.err")" || rc=$?
+    errout="$(cat "$sb/enter.err")"
+    assert_eq "enter from an unresolved distro's directory: the path" "0 $wt" "$rc $out"
+    assert_contains "unresolved distro: the note" "could not be read from $root/fakefox3" "$errout"
+    assert_contains "unresolved distro: the adapter's message names it" "fakefox3" "$(sed -n '2,$p' "$sb/enter.err")"
+    rmdir "$root/fakefox3"
+    # Another distro: refused, exit 3, in each form.
     rc=0; out="$(enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
     errout="$(cat "$sb/enter.err")"
     assert_eq "enter from <root>/fakefox (another distro): refused, exit 3, nothing on stdout" "3 " "$rc $out"
     assert_contains "the refusal names the recorded distro and the worktree" "the worktree $wt was made for distro 'fakefox2'" "$errout"
     assert_contains "the refusal names the session's distro and directory" "this session's directory ($root/fakefox) chooses distro 'fakefox'" "$errout"
+    assert_contains "the refusal points at the recorded distro's directory" "Enter it from a session in the 'fakefox2' distro's directory, or remove it" "$errout"
+    assert_not_contains "the refusal never advises the root" "at the root" "$errout"
     # dispatch_phase.sh base on the existing worktree takes the recorded base and calls no adapter, from anywhere.
     rc=0; out="$(cd "$root" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/dispatch_phase.sh" base --issue owner/pkg_a#505 --type project --project toolsys 2>&1)" || rc=$?
