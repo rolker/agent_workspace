@@ -2369,3 +2369,34 @@ Cross-model (gemini, codex) ran on the whole PR diff per the fix-round rule, bot
 ### Findings
 - [ ] (suggestion) The comment rewrap left one line at about 140 characters where the block wraps near 72; rewrap it — `.agent/scripts/worktree_enter.sh:315`
 - [ ] (suggestion, codex, outside the fix diff) An unreadable `.worktree-repos` (head fails, header empty) or a hand-written empty `distro=` is read as "no distro recorded" without a message; consider reporting a read error or empty value rather than falling back — `.agent/project_types/ros2_colcon/adapter.sh:805`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 11:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae53288d4a38ee42d, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #614 at `b7c023ef`
+**Sources**: 2 (Local Review @ `b7c023ef` (PR mode, exact; Gemini and Codex ran on the whole PR diff), CI rollup). Copilot: not requested. No human reviews or conversation comments.
+**Cross-source confirmations**: 0
+**CI**: failures-noted
+
+The round-4 pre-push suggestion (`worktree_enter.sh:325`) is fixed in 3aa8315c; `sources` reports that entry stale (code changed since), and the Local Review at b7c023ef confirms the fix. Both of that review's suggestions were re-read against the code at the head and still apply. That review's dismissals of Gemini's two must-fix claims (session_root.sh has no `set -e`; `_rc_route` returns 0) are carried, not re-ruled.
+
+CI at b7c023ef, push and pull_request runs: Lint (pre-commit) pass 14m8s / 12m53s; Validate Adapter Contract pass 3m8s / 2m12s; Validate Documentation pass 5s / 6s; repos-manifest tests Python 3.10 pass 15m24s / 15m40s; Python 3.14 pass 17m3s in run 46459002611, **fail** 15m55s in run 46459017672 (job 141989798864):
+
+    FAILED tools/repos-manifest/tests/test_output.py::test_ctrl_c_during_the_swap_leaves_the_new_output_and_says_so - AssertionError: assert ['.out.old-23....yaml', 'out'] == ['m.manifest.yaml', 'out']
+    E         +     '.out.old-2312-7rmt7yvg',
+    ================== 1 failed, 2119 passed in 934.45s (0:15:34) ==================
+
+This pull request changes nothing under `tools/` (`git diff --stat origin/main...b7c023ef -- tools/` is empty; the fix round touched only worktree_enter.sh, test_ros2_colcon.sh and progress.md). The same test passed in the other three repos-manifest jobs at this head and in all four at 6d91f981, so it is intermittent: after a SIGINT held during the output swap, the moved-aside `.out.old-<pid>-<random>` directory was sometimes left behind. No issue for it was found (`gh issue list --search`).
+
+### Findings
+- [ ] (suggestion, CI) The intermittent repos-manifest failure is not this PR's code, but merge_pr.sh gates on CI: re-run job 141989798864, and open an issue for the leftover `.out.old-*` directory after a SIGINT during the swap (test or `signals_held`/swap cleanup) — `tools/repos-manifest/tests/test_output.py:678`
+- [ ] (suggestion, Local Review @ b7c023ef) One comment line is 141 characters long in a block that wraps near 72; rewrap it — `.agent/scripts/worktree_enter.sh:315`
+- [ ] (suggestion, Local Review @ b7c023ef via Codex) If `.worktree-repos` exists but cannot be read, `head` fails, the header is empty and rule 1a returns quietly without setting `_RC_WT_NODISTRO`, so the refusal for several distros omits its worktree note and a root with one distro silently takes that one. A hand-written empty `distro=` is noted only when step 3 refuses. Report a read error, or an empty value, instead — `.agent/project_types/ros2_colcon/adapter.sh:805`
+
+### False positives
+- (Gemini, via Local Review @ b7c023ef) The hoisted NESTED_WHY assignment in session_root.sh can abort the script — it cannot: session_root.sh sets `-uo pipefail` and not `-e` (ruled in that review, carried)
+- (Gemini, via Local Review @ b7c023ef) `_rc_route` failure aborts its caller — it always returns 0 (adapter.sh:629-636; ruled in that review, carried)
