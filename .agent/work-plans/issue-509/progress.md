@@ -173,3 +173,13 @@ The plan is sound and scoped to the Checkpoint; its claims about `system.py`, `s
 - [ ] Finding 8: checks on both roadmap lines; README paragraph.
 - [ ] Finding 9: say in the design how `--manifest-ref` is rejected.
 - [ ] Finding 10: two-distro `status`/`show`/`build` assertions.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is ready; its ten findings are directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `fcdcfeab` found the plan ready, with one major finding and nine smaller ones; all ten go into the implement handoff as directions. Host's choices where a finding leaves one: finding 1, the `config.lock` is kept, in the form the review gives (a blocking `flock`; the config written is the one re-read under the lock plus the new name, and that config is the one passed to the sync; no "held config lock" refusal), rather than dropped with the race written down as a known limit: about twenty lines against a silently lost distro entry. Finding 9, `--manifest-ref` is not offered on `add-distro`; argparse refuses it as a usage error with exit 2, and the design says so. Finding 5, the held-distro-lock test expects exit 1 with the distro recorded.
