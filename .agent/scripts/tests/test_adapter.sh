@@ -337,7 +337,7 @@ test_validator_passes_complete_adapters() {
     sb="$(make_sandbox)"
     out="$("$sb/.agent/scripts/validate_adapter.sh" 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
-    assert_contains "reports single_project complete" "single_project: all 13 verbs implemented" "$out"
+    assert_contains "reports single_project complete" "single_project: all 14 verbs implemented" "$out"
 }
 
 test_validator_flags_missing_verbs() {
@@ -351,7 +351,7 @@ test_validator_flags_missing_verbs() {
     assert_eq "exit 1" "1" "$rc"
     assert_contains "flags partial_type" "partial_type: missing verbs" "$out"
     assert_contains "lists a missing verb" "adapter_scope_for_pr" "$out"
-    assert_contains "complete type still passes" "single_project: all 13 verbs implemented" "$out"
+    assert_contains "complete type still passes" "single_project: all 14 verbs implemented" "$out"
 }
 
 test_validator_flags_missing_adapter_file() {
@@ -1018,6 +1018,15 @@ test_validator_flags_missing_repo_pin() {
     assert_not_contains "no other verb missing" "adapter_worktree_env" "$out"
 }
 
+test_session_distro_emits_nothing() {
+    echo "TEST: single_project session_distro prints nothing and exits 0 (issue 503 part 3)"
+    local sb out rc=0
+    sb="$(make_sandbox)"
+    out="$(run_in_ws "$sb" "$sb/.agent/scripts/adapter" session_distro)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "no output" "" "$out"
+}
+
 test_worktree_env_emits_nothing() {
     echo "TEST: single_project worktree_env emits nothing and exits 0"
     local sb out rc=0
@@ -1269,6 +1278,7 @@ test_worktree_repos_accepts_qualified_issue
 test_worktree_repos_rejects_layer_flags
 test_worktree_repos_requires_issue
 test_worktree_env_emits_nothing
+test_session_distro_emits_nothing
 test_repo_pin_from_origin_head
 test_repo_pin_asks_origin_without_origin_head
 test_repo_pin_undetermined_fails

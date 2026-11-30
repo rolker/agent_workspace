@@ -900,19 +900,289 @@ passed on to colcon. The last two lines show the refusals.
   design's own order). Change later: one refusal in `register_project.sh`, plus the roadmap's
   removal line.
 
+## Status of the parts (2026-11-30)
+
+| Part | Pull request | State |
+|---|---|---|
+| 1 (1A, 1B): the tool route | 513, 514 | delivered (merged) |
+| 4: `validate`, `build`, `test` call the tool | 562 | delivered (merged) |
+| 2: registration from a manifest | 610 | delivered (merged) |
+| 3: sessions in `<root>/<distro>/`, the distro carried into worktrees | next | planned in full below (owner said yes to the session start, 2026-11-30) |
+| 3b: `setup` for a distro not set up yet | none | waits for issue 509 (the tool's `add-distro`) |
+
+The sections above are the record of what those parts planned; they are not edited.
+
+## Part 3 (revised 2026-11-30, second revision): the session's distro, carried into worktrees
+
+Planned against the code of this branch (equal to main, after pull request 610 merged). Checked
+today: `tools/repos-manifest/src/repos_manifest/cli.py` has `resolve`, `validate`, `show`, `init`,
+`sync`, `status` and `build` and no `add-distro` (issue 509, "repos-manifest: add-distro adds a
+distro to a system directory", is open, not started). Where the adapter would need `add-distro`,
+this part says so and builds no substitute. This revision applies the eight findings of the Plan
+Review at `1aa2751b` and the owner's answer of 2026-11-30 (below).
+
+### Serves (part 3)
+
+Goal: "Easy to use" and "Modular" (`README.md#workspace-goals`): a person starts a session where
+the work is, in `<root>/<distro>/`, and the distro follows into the worktree, with no flag.
+Design: `docs/design.md#sessions-and-roots` (what a session may start in; this part changes it),
+`docs/manifest/design.md#a-project-instance-is-a-system-directory` (the distro paragraph and the
+"Not decided" bullet) and the `.worktree-repos` header (new `distro=` field; the header is described
+in `.agent/WORKTREE_GUIDE.md`, `docs/manifest/design.md` and `.agent/knowledge/script_reference.md`).
+
+### Design Picture (part 3)
+
+The design picture changes in the same pull request: `docs/design.md#sessions-and-roots` (the second
+refusal becomes conditional, plus its Change log row), `docs/manifest/design.md` (the distro
+paragraph of "The tool route", the first "Not decided" bullet, the header field), and a new
+ADR-0023 superseding the second refusal of ADR-0020 decision 6. No other section changes.
+
+### Owner's decision (recorded 2026-11-30)
+
+The question "Should part 3 accept a session started inside a distro's directory?" was put to the
+owner alone after the Plan Review (the Checkpoint after that review). His answer: "Yes, widened
+(Recommended)". The option he chose read: "Accept it when the root has no .claude directory and no
+.mcp.json at all (F1's wider condition), and say in the ADR that memory, history and approvals are
+per distro directory. Undo: revert one condition and mark ADR-0023 superseded."
+
+So part 3 includes the `session_root.sh` change and ADR-0023. The condition is: `session_root.sh`
+accepts `<root>/<x>/` (and below) for a root in no git repository only when the root has no
+`.claude` directory and no `.mcp.json`; otherwise today's refusal, with a message that names what
+was found. Checked on this machine on 2026-11-30 (read-only, by the host): `/home/roland/project11`
+has no `.claude` directory and no `.mcp.json`, and one resolved distro (rolling). Nothing more is
+claimed: other machines and other roots are unchecked, and the refusal message is how a root with
+leftovers learns what to do (see "What part 3 delivers", item 1).
+
+### What is already true (checked, so not planned again)
+
+- Finding 6 of the first Plan Review (the three adapter calls of `worktree_create.sh` disagreeing
+  on the distro) is already closed in part 1: `worktree_create.sh` records `CALLER_DIR="$PWD"` at
+  the top (line 40), the calls before its `cd "$ROOT_DIR"` run in it, and `worktree_env` is given
+  `--from "$CALLER_DIR"` (line 1074). `worktree_repos` (line 582) and `pr_base_for` (line 837)
+  inherit the same directory. Part 3 adds a test that all three read one distro on a two-distro
+  root, not new mechanism for it.
+- Registering a root that already holds several distros works and is tested
+  (`test_register_project.sh` line 1369: two distros, registered from the workspace, `validate`
+  covers both). Nothing to build; this part's documents say so.
+- `register_project.sh --manifest` takes one `--distro` and `setup` refuses a second ("a second
+  distro is the tool's add-distro").
+
+### What part 3 delivers
+
+1. **A session may start in `<root>/<x>/`** (the owner said yes, above). `session_root.sh` stops
+   refusing a subdirectory of a root in no git repository when the root has no `.claude` directory
+   (any, even empty) and no `.mcp.json` (file or link). Otherwise it refuses with the present
+   reason, now naming what was found ("the root holds `.claude/` and `.mcp.json`") and what to do
+   ("move or remove it, or put a rule you want in every session in `~/.claude/settings.json`, or
+   start the session at the root"); this is how a root with leftovers (the pre-ADR-0020 plugin
+   enablement wrote `.claude/settings.local.json` into each registered root, and
+   `user_tier_install.sh`'s `legacy_state` still reads such files) learns what to do, since only
+   one root was checked. It keeps refusing a git repository nested in a root, now also under a root
+   in no git repository: a directory that is a git repository of its own (a package repo under
+   `<x>/src/`, and every package worktree, which is one) is refused with the present nested-repo
+   message, so a session never starts inside a package repo or a worktree of one under such a root
+   (today the second refusal covers them by refusing every subdirectory). The root's registered
+   worktrees directory itself is refused as today. It stays free of type knowledge: "a subdirectory
+   of the root", not "a distro".
+   **Output (finding 5, decided):** one more line, `subdir=<first path component under the root>`,
+   printed **only when non-empty**, i.e. only for a session accepted by this new rule. At the root,
+   in a worktree, in a git-root project's subdirectory and for the workspace nothing is added, so
+   every existing exact-output case in `test_session_root.sh` (the `root` helper at line 71, the
+   cases at line 165) is unchanged; callers read the line with `sed -n 's/^subdir=//p'`. The first
+   component is taken only after the new rule accepted the directory, never by cutting the path,
+   so a worktree (whose first component under the root would be `worktrees`) cannot yield it.
+   `registry_resolve_session_dir` already matches the longest registered prefix, so no registry
+   change.
+   **Per-directory state (ADR-0023 says it plainly):** a session started in `<root>/<x>/` has its
+   own memory, its own session history (resume) and its own permission approvals, separate from a
+   session at the root, because Claude Code keys them by the start directory; and it reads no
+   `.claude/` or `.mcp.json` of the root, which the condition guarantees there is none. The plugin
+   is enabled at user scope and reaches it.
+2. **A new adapter verb `session_distro`** (required, like `worktree_env`: `ros2_colcon` answers,
+   `single_project` prints nothing and exits 0). On the tool route it prints the distro the call
+   comes from chooses, by the one function that already decides it (`_rc_tool_distro_select`),
+   or exits 1 with that function's message when several distros are set up and the call is in
+   none. `worktree_create.sh` calls it once for a package worktree, first, from `CALLER_DIR`
+   with `--from "$CALLER_DIR"`, so a refusal happens before anything is made, and keeps the
+   answer for the header.
+3. **The header records `distro=<d>`.** `wt_write_manifest` gains an optional sixth argument; the
+   header reads `# project=<p> issue=<i> layer=<l>[ base=<b>][ distro=<d>]`, written only when the
+   verb printed a distro (so `single_project` and older worktrees are unchanged). `wt_read_manifest`
+   sets `WT_MANIFEST_DISTRO`, read unanchored like the other fields. `wt_set_manifest_base` already
+   preserves the rest of the header; a test pins that it keeps `distro=`.
+4. **The adapter reads the header** when the calling directory is inside a package worktree.
+   `_rc_tool_distro_select` gains a step between its present 1 and 2: if rule 1 did not match,
+   walk up from `ACTIVE_PROJECT_FROM` to the nearest directory holding `.worktree-repos` (stop at
+   `/`), and when its header says `project=<ACTIVE_PROJECT_NAME>` and `distro=<d>` with `d`
+   matching `^[a-z0-9_]+$`, choose `d` (and only `d`, as rule 1 does: if `d` is not resolved the
+   call is refused naming the tool's `sync --distro <d>`). A header with no `distro=` falls through
+   to the present rules, so a worktree made before this part behaves as today. This is what makes
+   `adapter build`, `validate`, `env` and `/run-issue`'s calls from inside a package worktree
+   work on a root with several distros; today they are refused there.
+   **Rule 1 and the worktrees directory (finding 7, decided: fix rule 1).** Rule 1 skips only a
+   directory named `worktrees` (adapter.sh line 808), so on a root whose `worktrees=` override is
+   another directory under the root, rule 1 would choose that directory as a "distro" before the
+   header step runs. Rule 1 instead also skips the project's registered worktree directory
+   (`registry_worktree_dir "$WORKSPACE_ROOT" "$ACTIVE_PROJECT_NAME"`, compared as a physical path
+   with the same `[ -L ]` and prefix test), keeping the `worktrees` name test as well. Test: a root
+   registered with `worktrees=<root>/wt`, a worktree there with `distro=d2` and a second distro d1:
+   from inside the worktree the call chooses d2 (not `wt`), and from `<root>/wt` itself it is
+   refused as in none of the distros.
+5. **`session_root.sh`'s output and skills.** `/start-task` and `run-issue` print the `subdir=`
+   line when present ("working on `<x>`"); nothing else reads it. No skill is made to depend on it.
+6. **Documents, same pull request.** ADR-0023 "A session may start in a subdirectory of a root in
+   no git repository when the root has no `.claude` directory and no `.mcp.json`", superseding
+   decision 6's second refusal in ADR-0020 only (ADR-0020's status line and the sentence in decision
+   6 get a pointer, not a rewrite). Its decision text states the owner's decision in his words
+   quoted above with the smallest edit, says plainly the per-directory state of item 1, and records
+   the undo (revert one condition, mark ADR-0023 superseded). Also: `docs/design.md#sessions-and-roots`
+   (the two-refusals sentence, lines 249 to 254) and its Change log row; `docs/manifest/design.md`
+   ("The tool route" distro paragraph, "Not decided" first bullet, the header's `distro=`);
+   `.agent/WORKTREE_GUIDE.md` (the header's fields, around lines 267-278: add `distro=`; finding 4);
+   `docs/manifest/roadmap.md`: the lines "A session says which distro of its root it is working on"
+   and "A worktree of a package repo builds against an instance in the tool's layout" (lines 34-35)
+   get checks (`file-contains .agent/scripts/session_root.sh subdir=` and `file-contains
+   .agent/project_types/ros2_colcon/adapter.sh session_distro`), once true; the `ros2_colcon`
+   `adapter.sh` header's distro rules (the new step and rule 1's change);
+   `.agent/knowledge/script_reference.md`.
+
+### What the callers of the adapter do (finding 1, corrected)
+
+`dispatch_phase.sh` line 881 (`adapter ... worktree_repos`) and the `pr_base_for --layer` call at
+line 898 (which runs `adapter repo_pin` through `_pr_base.sh`) are both on the "No worktree yet" path
+of `dispatch_phase.sh base`, which runs before any header exists. The existing-worktree path calls
+`pr_base_for --recorded <base>` (line 839), and `_pr_base.sh` returns the recorded base without
+calling the adapter. So both adapter calls always run from the session's own directory (the adapter
+defaults `--from` to the cwd), and **no `--from` is added to them**. The earlier plan's "pass
+`--from` the worktree" is withdrawn.
+
+What `/run-issue` step 1 (`dispatch_phase.sh base --layer ... --package-repos ...`, SKILL.md line 241)
+does on a root with several distros, now that a session in a distro directory is accepted:
+- from the root: `adapter worktree_repos` is refused with the several-distros message (the call is in
+  none), so `base` exits 2 ("adapter worktree_repos exited 1"), and `/run-issue` cannot start a
+  package issue from the root; the message says to run it from inside `<root>/<distro>/`;
+- from `<root>/<d>/` (an accepted session): rule 1 chooses `d`, `worktree_repos` and `repo_pin` read
+  `d`, `base` prints `base=<pin>`, and `worktree_create.sh` made from the same directory records
+  `distro=d`;
+- from a worktree of the root: with the header's `distro=`, the adapter chooses it (item 4), though
+  `base` takes the recorded branch and calls no adapter there.
+A test in `test_worktree_create.sh` (or `test_dispatch_phase.sh` if it already holds `base` cases;
+the implementer checks) pins the first two.
+
+### What waits for issue 509
+
+- `setup` (and `register_project.sh --manifest`) for a second distro: the adapter's one-distro
+  refusal stays as it is, and its message already names `add-distro`. No adapter-side `init`,
+  `resolve` or config edit is built to stand in for it.
+- `setup` from inside `<root>/<x>/` where `<x>` is not set up: the tool's own refusal from
+  `sync --distro <x>` is passed through, as today; part 3 adds a test that pins that the adapter
+  passes it on and writes nothing.
+- A later part 3b, planned when 509 merges: `setup --distro <x>` on a set-up root runs
+  `add-distro <x>` (with `--manifest-ref` and the vcs arguments, as 509 gives them), the
+  roadmap's "Jazzy is set up from the manifest too" line, and the design's `add-distro` step.
+
+### Tests (no network; the stub and the real tool as in parts 1 and 2)
+
+There is no `test_worktree_helpers`: `wt_write_manifest`, `wt_read_manifest` and
+`wt_set_manifest_base` are tested in `test_worktree_create.sh` (around line 724), so the test files
+are four, plus a `validate_adapter.sh` run (finding 6).
+
+- `test_session_root.sh` (existing cases unchanged, since `subdir=` prints only when non-empty):
+  a root in no git repository with neither `.claude` nor `.mcp.json`: a session in `<root>/x` and
+  `<root>/x/deep` accepted, output with `subdir=x`; at the root no `subdir=` line; with a `.claude`
+  directory (empty), with only `.mcp.json`, and with a `.mcp.json` link: refused, the message
+  naming what was found and what to do; the `worktrees` directory of such a root refused; a nested
+  git repository under `<root>/x/src/pkg` still refused with the nested-repo message; **a session in
+  a worktree** (a git worktree under a git-root project's `worktrees/`, as the existing line 110
+  case, and a package worktree of a no-git root) prints no `subdir=` line (a naive first path
+  component would be `worktrees`); a git-root project and the workspace unchanged; an issue of
+  another root still refused from `<root>/x`.
+- `test_ros2_colcon.sh`: `session_distro` from `<root>/d2` prints `d2`; from the root with two
+  distros exits 1 with the listing; from the root with one distro prints it; a worktree whose
+  header says `distro=d2` chosen from inside it (two distros), also from a subdirectory; a header
+  for another project, a bad name, an unresolved distro and a header with no `distro=` each behave as
+  stated (the last falls through and is refused with two distros); the `worktrees=` override case of
+  item 4; `single_project` prints nothing.
+- `test_worktree_create.sh`: from `<root>/d2` the header has `distro=d2` and the `worktree_repos`,
+  `pr_base_for` and `worktree_env` calls read d2 (the stub logs the distro each call chose); from the
+  root with two distros nothing is made; a one-distro root records `distro=`; `single_project`
+  writes no `distro=`; helper round trip, `wt_set_manifest_base` keeps `distro=`, an old header
+  reads an empty distro; the two `dispatch_phase.sh base` cases above.
+- A skills check: `start-task` and `run-issue` text mentions `subdir=` (the existing skill-text
+  tests, if any, are extended; the implementer names them).
+- `validate_adapter.sh` run on both types (the verb list changes).
+
+### Files to Change (part 3)
+
+| File | Change |
+|---|---|
+| `.agent/scripts/session_root.sh` | accept a subdirectory when the root has no `.claude` and no `.mcp.json`; the nested-repo refusal under a no-git root; `subdir=` line when non-empty; messages and header text |
+| `.agent/scripts/adapter` | `session_distro` in `REQUIRED_VERBS` and the verb list in its header |
+| `.agent/project_types/ros2_colcon/adapter.sh` | `session_distro`; the header step in `_rc_tool_distro_select`; rule 1 skips the registered worktrees directory; header comment |
+| `.agent/project_types/single_project/adapter.sh` | `session_distro` prints nothing |
+| `.agent/scripts/worktree_create.sh` | call `session_distro` first, record the distro |
+| `.agent/scripts/_worktree_helpers.sh` | `distro=` field in write and read |
+| `.claude/skills/start-task/SKILL.md`, `.claude/skills/run-issue/SKILL.md` | print `subdir=` when present |
+| `docs/decisions/0023-*.md`, `docs/decisions/0020-*.md` (pointer) | the superseding decision |
+| `docs/design.md`, `docs/manifest/design.md`, `docs/manifest/roadmap.md`, `.agent/WORKTREE_GUIDE.md`, `.agent/knowledge/script_reference.md` | as item 6 |
+| `.agent/scripts/tests/test_session_root.sh`, `test_ros2_colcon.sh`, `test_worktree_create.sh`, `validate_adapter.sh` run | as listed |
+
+Size: about +60/-10 in `session_root.sh`, +85 in `adapter.sh`, +25 in the dispatcher and
+`single_project`, +20 in `worktree_create.sh`, +25 in the helpers, +70 document lines and the ADR
+(about 60 lines), +370 test lines: one pull request, about 780 lines of which half is tests and
+documents. If the code review round finds it too large, the split is: 3a (items 2 to 4, the
+adapter and worktree side) first, 3b' (items 1, 5 and the ADR) second; they share no code but
+the `subdir=` line.
+
+### Consequences to check at implementation
+
+- Every caller of `.agent/scripts/adapter` in the scripts (`dispatch_phase.sh`, `merge_pr.sh`,
+  `_pr_base.sh`, `worktree_*`) is listed in the pull request with the directory it runs from; a
+  caller that runs from the host's directory with several distros and no `--from` is still
+  refused, as today, and is named, not silently changed. Known now: see "What the callers of the
+  adapter do" above; `dispatch_phase.sh` gets no `--from`.
+- `ros2_colcon` worktrees made before this part have no `distro=`: unchanged behaviour, refused with
+  several distros. Said in the adapter header.
+- Principles: only what is needed (no new flag on `worktree_create.sh`: the directory the call
+  comes from keeps deciding, as the owner said on 2026-11-18); put each thing at the level it
+  applies to (`session_root.sh` names no distro; the type answers in `session_distro`); one record
+  (the header is the workspace's own, not a copy of the tool's `config.yaml`).
+
+### Decisions made (owner may veto)
+
+- The accepting condition is the owner's (above). The mechanism beyond it is mine: the refusal
+  message names what was found and what to do. Undo: reword the message.
+- A package repo or package worktree under a no-git root stays refused (the nested-repo message),
+  and so does the registered worktrees directory itself; only plain directories are accepted. Undo:
+  drop the one `D_REPO` test; a session in a package repo would then be accepted, as a root's
+  `.claude` could not reach it either.
+- `session_root.sh` gains `subdir=`, printed only when non-empty, and stays type-free; the distro is
+  the adapter's. Undo: delete the line and the two skill lines. (Printing it always would change
+  every existing exact-output case; not chosen.)
+- A new required adapter verb `session_distro` rather than a new flag on `worktree_create.sh` or the
+  dispatcher (a `--distro` flag would collide with `setup --distro`). Undo: remove the verb from both
+  adapters and the list; the header field stays harmless.
+- The header field is named `distro=`, optional and last. Undo: older readers ignore it (every field
+  is read unanchored); remove the writer line.
+- A worktree's header beats rules 2 and 3 but not rule 1 (the directory under the root still
+  decides). Rule 1 now skips the registered worktrees directory, not only one named `worktrees`, so
+  a worktree is never "under a distro" whatever the override. Undo: delete one step in
+  `_rc_tool_distro_select`, and one skip test.
+- No `--from` is added to the dispatcher's adapter calls (they run before any worktree exists).
+- An unresolved recorded distro is refused, never replaced by another (as rule 1).
+- No `--distro` on `worktree_create.sh`; the calling directory decides, as on 2026-11-18.
+- Registering several distros is not built (it already works, and a second distro in one command
+  waits for 509); no adapter-side `add-distro` substitute.
+- ADR-0023 supersedes one sentence of decision 6, leaving the rest of ADR-0020.
+- One pull request, with the split named above if review finds it too large.
+
 ## Later parts
 
-- **Part 2:** planned in full above ("Part 2 (revised 2026-11-24)"): registration from a manifest.
-- **Part 3 (named, not planned in detail):** sessions in `<root>/<d>/` (superseding ADR-0020's refusal of a subdirectory of a
-  root in no git repository); the session's distro carried into worktrees (`.worktree-repos`
-  header). It must also make `worktree_create.sh`'s three adapter calls agree: `worktree_repos`
-  and `pr_base_for` run from the caller's cwd, `worktree_env` after `cd "$ROOT_DIR"`, so with
-  two distros a session in `<root>/<d2>/` would get d2, then a refusal (finding 6): pass
-  `--from` or the recorded distro. `add-distro`; registering a root with several distros.
-- **Part 4:** planned in full below ("Part 4"), the next pull request: `build` →
-  `repos-manifest build`, `validate` → `repos-manifest status`, `sync` relies on the tool
-  updating clones. Written 2026-11-23, after the tool's `build` (#518), `sync` updating clones
-  (#535) and `status` (#546) merged.
+- **Part 2:** delivered (pull request 610): registration from a manifest.
+- **Part 3:** planned in full above ("Part 3 (revised 2026-11-30)"), the next pull request. Its
+  second half, `setup` for a distro not set up yet, waits for issue 509 (the tool's `add-distro`).
+- **Part 4:** delivered (pull request 562): `build` calls `repos-manifest build`, `validate` calls
+  `repos-manifest status`, `sync` relies on the tool updating clones.
 
 ## Dependencies, order, size
 

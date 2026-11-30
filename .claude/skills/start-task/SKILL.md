@@ -133,6 +133,31 @@ non-empty `project=<name>`, append `--project <name>` to `$ARGUMENTS` in
 step 3, so `worktree_create.sh` resolves this session's project rather than
 its single-registered fallback.
 
+If it printed a `subdir=<x>` line (a session started in `<root>/<x>/` of a
+root in no git repository, ADR-0023), say the session runs from
+`<root>/<x>/` in the report. `subdir=` names a directory, not a distro;
+nothing else reads it.
+
+Then, when it printed a non-empty `project=<name>`, ask the project's
+adapter which distro this session works on, from this session's directory
+(before step 4's `cd`; ADR-0024):
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <name> session_distro
+```
+
+Remember the answer for step 5, and say it there once:
+
+- It prints a name `<d>`: report
+  "distro `<d>`: the distro this session is working on". At the top of a
+  root with one distro, this names that one.
+- It prints nothing (a project type or route without a distro): say
+  nothing about a distro.
+- It exits non-zero (for example, a root with several distros and this
+  directory in none of them): show its message as it is. This does not
+  stop the task; a step that needs a distro refuses on its own.
+
 ### 3. Resolve the worktree path (existing → create-new fallback)
 
 Exit-code-checked idiom — error text from `worktree_enter.sh`'s failure paths goes to stderr, so `2>/dev/null` suppresses it and `$WT` never captures error or usage text (enforced by `$WS_ROOT/.agent/scripts/tests/test_worktree_enter_stderr.sh`).
@@ -145,10 +170,19 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 # `--plan-file *.md`) won't expand against the cwd. Restored in every
 # branch exit.
 set -f
-if WT=$($WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path 2>/dev/null); then
+ENTER_RC=0
+WT=$($WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path 2>/dev/null) || ENTER_RC=$?
+if [ "$ENTER_RC" -eq 0 ]; then
     set +f
     # Worktree already exists for this issue/skill.
     :
+elif [ "$ENTER_RC" -eq 3 ]; then
+    # The worktree exists but was made for another distro than the one this
+    # session's directory chooses (ADR-0024). Run it again to show its
+    # message, surface that verbatim and STOP: never create over it.
+    $WS_ROOT/.agent/scripts/worktree_enter.sh $ARGUMENTS --print-path >/dev/null
+    set +f
+    exit 1
 elif WT=$($WS_ROOT/.agent/scripts/worktree_create.sh $ARGUMENTS --print-path-only); then
     set +f
     # New worktree created; $WT is the path.
@@ -171,6 +205,7 @@ fi
 ```
 
 - The `2>/dev/null` on the enter step suppresses the "No worktree found" message — that's the expected non-error case for our flow.
+- Exit 3 from `worktree_enter.sh` means the worktree was found but not entered: its `.worktree-repos` records `distro=<d>`, and the adapter's `session_distro` from this session's directory names another distro. The message names both; report it and stop.
 - Both scripts exit non-zero on real failures; the `elif`/`else` chain handles each.
 - If `worktree_create.sh` accepts an unknown flag (e.g., a typo), it errors with `Unknown option <flag>` on stderr (in `--print-path-only` mode, set up by an early pre-scan in the script) and exits non-zero.
 
@@ -195,6 +230,8 @@ After `cd` returns successfully, briefly tell the user:
 - Which worktree they're now in (issue/skill, branch)
 - Whether it was newly created or pre-existing (you know from step 3 — the `if` branch hit means existing, `elif` means new)
 - Any setup messages the underlying scripts printed (e.g., "Branch is up to date with origin")
+- The distro this session is working on, as step 2a's `adapter session_distro` answered (a name, or its refusal message as it is; nothing when it printed nothing)
+- When step 2a showed a `session_distro` refusal and step 3 entered an existing package worktree, that the worktree's recorded distro (`distro=` in its `.worktree-repos`) was not compared with this session's: step 3 discards `worktree_enter.sh`'s stderr, where that note goes
 
 ## Manual verification
 
@@ -208,9 +245,9 @@ After changes to this skill, run these checks from a fresh main-tree session to 
 
 4. **Re-entry case** — exit the worktree from check 1 (`cd -` back to the workspace root), then re-run the same `/start-task --issue <test-N> --type workspace`. Expected: step 3's `if` branch fires (existing worktree found); no new creation; `cd` puts the session back in the existing worktree.
 
-5. **Glob safety (structural check)** — inspect step 3 of this skill body and confirm `set -f` precedes the `if` block and `set +f` is restored in each of the three branches. Without these, an invocation containing values like `--branch main*` or `--plan-file *.md` would glob-expand against the cwd before reaching the script. The bracket makes the failure mode structurally impossible.
+5. **Glob safety (structural check)** — inspect step 3 of this skill body and confirm `set -f` precedes the `if` block and `set +f` is restored in each of the four branches. Without these, an invocation containing values like `--branch main*` or `--plan-file *.md` would glob-expand against the cwd before reaching the script. The bracket makes the failure mode structurally impossible.
 
-6. **Root outside git** — from a registered project root that is not a git repository (a plain directory holding clones), `/start-task --issue <owner/repo#N> --type project --layer <l> --package-repos <r>`. Expected: step 1 prints that it is not in a git repository and does not stop; step 2a passes; the package worktree is created under the root's `worktrees/`. From a subdirectory of that root, step 2a refuses.
+6. **Root outside git** — from a registered project root that is not a git repository (a plain directory holding clones), `/start-task --issue <owner/repo#N> --type project --layer <l> --package-repos <r>`. Expected: step 1 prints that it is not in a git repository and does not stop; step 2a passes; the package worktree is created under the root's `worktrees/`. From a plain subdirectory of that root, step 2a passes and prints `subdir=` when neither the root nor a directory between holds a `.claude` or a `.mcp.json`, and refuses, naming what it found, when one does (ADR-0023); from a dot-directory of the root, or the root's worktrees directory, it refuses.
 
 ## Exit semantics
 
