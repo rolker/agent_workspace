@@ -309,6 +309,25 @@ go
 first_line "a re-run that passed is dated by its attempt" \
     "ci_main=green (1 workflow; latest finished run 2026-11-28; never run on main: Lint)"
 
+# --- which events count: those that run the branch's own code as a check of it -----------
+reset
+runs "$(run 21 1 completed failure issue_comment 21)" "$(run 22 1 completed failure workflow_run 22)" \
+    "$(run 23 1 completed failure repository_dispatch 23)" "$(run 20 1 completed success push 20)" "$(run 19 2 completed success push 19)"
+go
+first_line "failed runs of issue_comment, workflow_run and repository_dispatch do not make the branch red" \
+    "ci_main=green (2 workflows; latest finished run 2026-11-20)"
+
+reset
+runs "$(run 21 1 completed failure workflow_dispatch 21)" "$(run 20 1 completed success push 20)" "$(run 19 2 completed success push 19)"
+go
+expect "a manual run (workflow_dispatch) counts" "ci_main=red (1 of 2 active workflows)" "ci_main_red=Validate: failure; failing since 2026-11-21"
+
+reset
+runs "$(run 21 1 completed failure issues 21)" "$(run 19 2 completed success push 19)"
+go
+first_line "a workflow whose only runs are left-out events is named, never counted green" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-19; never run on main: Validate)"
+
 # --- every active workflow is read, or named as not read ----------------------------------
 reset
 busy=()

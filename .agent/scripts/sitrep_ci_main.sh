@@ -63,10 +63,14 @@
 #     no runs, so an empty answer there does not parse.
 #   - Per active workflow, its own last 50 runs on the branch
 #     (`gh run list --workflow <id> --branch <branch>`), so a busy workflow
-#     never pushes a quiet one out of a shared window. Left out: runs with
-#     event `dynamic`, `pull_request` and `pull_request_target` (a pull
-#     request whose head branch carries the default branch's name, e.g.
-#     from a fork, is not the default branch's verdict).
+#     never pushes a quiet one out of a shared window. Counted: only runs
+#     with event `push`, `schedule` or `workflow_dispatch`, the events that
+#     run the branch's own commit as a check of it (the pushed commit, or
+#     the branch's latest one for a scheduled or manual run). Every other
+#     event is left out: pull requests (one whose head branch carries the
+#     default branch's name, e.g. from a fork), issues and comments,
+#     `workflow_run`, `repository_dispatch`, the hosting service's
+#     `dynamic` runs; they run on the branch for something else's sake.
 #   - A workflow's verdict is its newest run with a result: completed and
 #     not `cancelled` or `skipped`. A run with no result of its own whose
 #     attempt is above 1 (a re-run queued, running, or itself cancelled)
@@ -179,7 +183,7 @@ ATTEMPT_LOOKUPS = 5
 GREEN = {"success", "neutral"}
 RED = {"failure", "timed_out", "startup_failure", "action_required", "stale"}
 NO_RESULT = {"cancelled", "skipped"}
-LEFT_OUT_EVENTS = {"dynamic", "pull_request", "pull_request_target"}
+COUNTED_EVENTS = {"push", "schedule", "workflow_dispatch"}
 
 
 class GhError(Exception):
@@ -351,7 +355,7 @@ class Workflow:
         self.read = len(keyed)
         full = len(keyed) >= PER_WORKFLOW
         keyed.sort(key=lambda k: (k[0], k[1]), reverse=True)
-        shown = [k for k in keyed if k[2]["event"] not in LEFT_OUT_EVENTS]
+        shown = [k for k in keyed if k[2]["event"] in COUNTED_EVENTS]
         vi = None
         for i, (when, rid, r) in enumerate(shown):
             rerun = "is being re-run" if r["status"] != "completed" else "was re-run with no result"
