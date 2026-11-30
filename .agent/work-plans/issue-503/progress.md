@@ -1996,3 +1996,15 @@ Every claim the plan makes about the current code holds except the `dispatch_pha
 Asked alone, as a question that changes the design, after the Plan Review at `1aa2751b` (needs-work, eight findings): "Should part 3 accept a session started inside a distro's directory?" The option he chose read: "Accept it when the root has no .claude directory and no .mcp.json at all (F1's wider condition), and say in the ADR that memory, history and approvals are per distro directory. Undo: revert one condition and mark ADR-0023 superseded." The dialog gave what ADR-0020 decision 6 records, his 2026-11-18 request, the plan's proposal, the review's findings 2, 3 and 1 (as F1, F2, F3), and the undo cost. Read by the host for F2: `~/project11` on this machine (pickerel) has no `.claude` directory and no `.mcp.json`, and one resolved distro, rolling.
 
 The token `revise` is the host's routing of the needs-work verdict: the plan is revised with his answer and the review's eight findings. Under the manifest-work rule (one plan review) no second `review-plan` follows the revised plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 09:19 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `43e89c61`
+
+Second revision of part 3 (the other parts untouched). The owner's answer of 2026-11-30 ("Yes, widened (Recommended)") is recorded in the plan: sessions in `<root>/<x>/` are accepted when the root has no `.claude` directory and no `.mcp.json`; ADR-0023 says memory, history and approvals are per distro directory. Host check recorded as checked on 2026-11-30 on this machine: `/home/roland/project11` has neither and one resolved distro (rolling).
+
+Review findings: 1 callers corrected (`dispatch_phase.sh` calls at lines 881 and 898 run before any worktree exists, from the session's directory; no `--from` added; `/run-issue` step 1 behaviour from the root and from `<root>/<d>/` stated); 2 owner's widened condition; 3 refusal message names what was found and what to do, one root checked; 4 `.agent/WORKTREE_GUIDE.md` added; 5 `subdir=` printed only when non-empty, worktree case tested; 6 test list corrected (helpers are in `test_worktree_create.sh`); 7 rule 1 skips the registered worktrees directory, with a test; 8 Serves and Design Picture lines for part 3.
+
+One addition of my own, listed for veto in the plan: a package repo or package worktree under a no-git root stays refused (nested-repo message). Size: about 780 lines, one pull request, with the 3a / 3b' split named. No second plan review follows.
