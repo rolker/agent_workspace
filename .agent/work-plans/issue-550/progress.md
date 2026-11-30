@@ -416,3 +416,18 @@ Checked against the branch: the six states, the 30- and 60-second limits, the le
 - Optional: the round 3 approval predates the last merge of main; one line saying the merge changed none of the pull request's own code (only the change-log line count) would let a reader see the reviews still apply.
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 13:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `87260f7`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 0
+
+Cold read: Codex alone was given the title, URL and diff (`cross_model_review.sh --pr 619 --issue 550 --agents codex`; `--issue` was needed because the part-1 body has no closure keyword). The lead did not read earlier review entries, PR comments or the plan. Codex ran to completion (EXIT=0) and returned one finding. The lead checked it against real gh 2.104.0: valid.
+
+### Findings
+- [ ] (must-fix) A GitHub repository with no workflows reads `unknown`, not `none`. Its sit-rep then shows a Problems line ("CI on <branch>: could not be read (the answer from GitHub did not parse)") for an ordinary root with no CI. Cause: with stdout not a terminal, real `gh workflow list --json` prints nothing and exits 0 when no workflows exist. `json.loads("")` then fails, and the broad `except Exception` turns that into "did not parse", so the `if not active` → `none` branch is unreachable for this case. Evidence: `gh workflow list -R github.com/octocat/linguist --all --limit 500 --json id,name,path,state` gives 0 bytes, rc=0, nothing on stderr; `sitrep_ci_main.sh --repo octocat/linguist` prints `ci_main=unknown (the answer from GitHub did not parse)` / `ci_main_branch=master`. The tests stub `[]`, which real gh never prints, so they miss it. Fix direction is open: treat an empty successful answer as no workflows, or read the list from an API endpoint that returns an empty array. Either way, add a test with gh's real empty output. — `.agent/scripts/sitrep_ci_main.sh:415-428`
