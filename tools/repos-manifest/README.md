@@ -149,6 +149,15 @@ pushes). Both need `git` 2.23 or later, and `vcs` from vcs2l or vcstool, on `PAT
 [docs/design.md](docs/design.md#sync) gives the rules and
 [docs/design.md](docs/design.md#what-is-built) says how far they go.
 
+`add-distro <name>` adds a distro the manifest lists to a system set up with `init --distro-dirs`,
+run from the system directory or below it: it resolves the manifest for the new distro with the
+system's role and groups before it changes anything, prints what `init` prints and asks (`--yes`
+skips the question), records the distro in `config.yaml`, and syncs that distro only. The
+distros already there are not touched. A sync of the new distro that fails part way leaves it
+recorded, and `sync --distro <name>` finishes it. `--manifest-ref`, for a manifest kept on a
+branch per distro, is not built yet. [docs/design.md](docs/design.md#adding-a-distro) gives the
+refusals.
+
 A field machine can fetch every repo from one place, such as a private server, from the one
 published manifest: `fetch_from` in `.repos-manifest/config.yaml` names a url prefix, and each
 repo is fetched from the prefix, its name (the last part of its published url's path, without

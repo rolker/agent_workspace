@@ -336,8 +336,9 @@ editable into the workspace's shared `.venv` in the main checkout. The adapter r
 Nothing in this section is built beyond its first cut, the tool route under "What exists
 today". It depends on two things outside the workspace's own code:
 
-- tool commands that are not built yet (`add-distro`; `show`, `init`, `sync`, `build` and
-  `status` are), which the tool's roadmap has;
+- tool commands and options that are not built yet (`--manifest-ref` on `add-distro`;
+  `show`, `init`, `add-distro`, `sync`, `build` and `status` are), which the tool's roadmap
+  has;
 - some of what the adapter relies on today, which the tool's design does not promise yet. It
   is listed under "What the tool has to give".
 
@@ -561,7 +562,8 @@ no user and is removed, with `bootstrap_url` and `configs/manifest`.
 ## Not decided
 
 - How a session gives the version of the manifest for a distro it adds whose manifest is on
-  a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is issue 509). Which
+  a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is built without
+  `--manifest-ref`, issue 509). Which
   distro the adapter's commands act on is decided: the directory the call comes from (under
   "The tool route"), and a session may start inside a distro's directory (ADR-0023). A
   worktree's environment script is written for one distro, the one its creation chose.

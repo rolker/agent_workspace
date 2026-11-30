@@ -38,7 +38,7 @@ are relative to the tool's own directory.
 | A developer's machine fetches each repo from their fork where it exists, and from the published repo otherwise (`fetch_from` with fallback on) | |
 | A manifest can be read from a private git server | `file-exists src/repos_manifest/fetch.py` |
 | `sync` adds the extra remotes a machine names to every clone | |
-| A system set up with a directory per distro holds more than one distro, and gains another later without moving the first | |
+| A system set up with a directory per distro holds more than one distro, and gains another later without moving the first | `file-exists src/repos_manifest/add_distro.py` |
 | Project11 is described by a manifest in one of its repos and set up from it | |
 | A short set of instructions gets someone project11 running in the simulator, including installing the tool | |
 | Project11's CI fetches and builds with the tools | |
