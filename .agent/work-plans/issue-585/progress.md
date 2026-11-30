@@ -524,3 +524,31 @@ Run this round: shellcheck --severity=warning on `worktree_enter.sh`, `_worktree
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 13:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #609 at `7435374`
+**Sources**: 4 (Local Review round 3 convergence @ `7435374` (code head `e725595`); Local Review PR-mode round 2 @ `d9c0d5c` (stale for this head, both findings fixed and verified by round 3); the Checkpoint of 2026-11-24 14:51 (CI failure at `95cc2606`, sent back as a finding); CI rollup); no hosted review and no comment on the pull request; no Copilot review requested
+**Cross-source confirmations**: 0
+**CI**: pending (Validate Documentation: pass; Validate Adapter Contract: pass; Lint (pre-commit): pending; repos-manifest tests Python 3.10: pending; repos-manifest tests Python 3.14: pending; read 13:14)
+
+Since the Integrated Review at `95cc260` (2026-11-24 14:38): CI's "Lint (pre-commit)" failed at `95cc2606` on one case of `test_worktree_main_root.sh` that asserted git's own error wording, which differs by git version. Fixed in `c0ff385b`: the two cases now ask the same git for its line and check the refusal quotes it. The fix pass also merged main (`4f0601d7`, two conflicts, both sides kept) and, in `2ca52a7a`, pointed main's new `resolve_session_distro` call in `worktree_create.sh` at the main checkout's adapter. PR-mode round 2 at `d9c0d5c` (Claude specialists, Gemini and Codex) found one must-fix, raised by all three: `worktree_enter.sh`'s distro comparison, brought in by the merge, called the copy's own adapter, so from a linked worktree's copy a distro mismatch was never refused (exit 3). It also found one suggestion: an empty `registry_main_checkout` answer became the cwd, so the empty-answer refusal could not fire. Both fixed (`7e5ba6f1`, `e7255952`) with a test each that failed first; round 3 confirmed both closed and found nothing new (`test_worktree_main_root.sh` 250 passed, `test_ros2_colcon.sh` 1338 passed, shellcheck clean).
+
+The `sources` helper lists the cold-read Local Review at `95cc260` as stale with 1 open box: that is the end-to-end outside-worktree refusal test, which the owner deferred to a follow-up on 2026-11-24. It stays deferred and is not reopened (recorded ticked below with its deferral). No issue tracks that follow-up yet; `gh issue list` shows none.
+
+Pull request text checked against the branch at `7435374` (the body was revised after the previous triage: the Review section now has the cold read, and the Tests bullet names the five existing suites). It still needs:
+- "with its two history rows": the `docs/design.md` Change log now has three rows for issue 585 (1288, 1289, and the 2026-11-30 merge row, 1330).
+- "a new suite, `test_worktree_main_root.sh` (245 checks)": it has 250 now (the git-wording rewrite and the empty-answer case).
+- "From a worktree's copy, `worktree_create.sh` now runs the main checkout's project adapter": `worktree_enter.sh` now does too, for the `session_distro` comparison (`worktree_enter.sh:330,332`). The create bullet should also mention main's `resolve_session_distro` call it now routes there.
+- The Review section stops at the cold read. Missing: the CI failure on git's wording and its fix, the merge of main, PR-mode round 2 (1 must-fix found by Claude, Gemini and Codex, 1 suggestion, both fixed with tests that failed first) and round 3 (approved, nothing open).
+- "Open, small" should say the owner deferred the end-to-end refusal test to a follow-up (2026-11-24), and name the issue once one is opened.
+Checked and still right: the Table 1 citations (enter 146-180, list 182) hold at `7435374`; no `$SCRIPT_DIR`-relative adapter call is left in the four scripts (round 3 grep); the refusal list, the remove-script ordering and the "Not fixed here" list match the code. The "Not fixed here" items (the other scripts and first-line readers, the Table 1 citations already wrong on main) still have no tracking issue, as at the previous triage.
+
+### Findings
+- [x] (suggestion, Local Review (Codex cold read) @ `95cc260`) End-to-end test of the four scripts refusing from a workspace worktree outside the main checkout's worktrees folder, with `worktree_remove.sh` deleting nothing — `.agent/scripts/tests/test_worktree_main_root.sh:194` (deferred: by the owner at the findings checkpoint 2026-11-24, carried to a follow-up; not reopened)
+
+### False positives
