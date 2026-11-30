@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -405,6 +406,125 @@ def test_a_failed_second_rename_puts_the_previous_output_back(manifest, tmp_path
     assert _resolve(manifest, out, "--role", "robot", "--distro", "jazzy") == 1
     assert {name: (out / name).read_text() for name in _names(out)} == before
     assert _names(tmp_path) == ["m.manifest.yaml", "out"]
+
+
+def _second_rename_fails_with(monkeypatch, plant):
+    """Make the second rename of the swap fail with an OS error, after calling `plant` with the
+    `.new-` name the previous output would be moved to for its removal (the one derived from
+    the `.old-` name it is aside in)."""
+    real_rename = os.rename
+
+    def rename(src, dst):
+        if ".new-" in os.path.basename(src):
+            for aside in Path(src).parent.iterdir():
+                if aside.name.startswith(".out.old-"):
+                    plant(aside.with_name(".out.new-" + aside.name[len(".out.old-") :]))
+            raise OSError(28, "No space left on device")
+        return real_rename(src, dst)
+
+    monkeypatch.setattr(output.os, "rename", rename)
+    return real_rename
+
+
+def _outside_directory(tmp_path):
+    """A directory of files outside the output's parent; returns it and what is in it."""
+    target = tmp_path.parent / (tmp_path.name + "-outside")
+    target.mkdir()
+    (target / "keep.txt").write_text("keep\n")
+    (target / "sub").mkdir()
+    (target / "sub" / "also.txt").write_text("also\n")
+    return target, sorted(str(p.relative_to(target)) for p in target.rglob("*"))
+
+
+@pytest.mark.parametrize("planted", ["link", "directory"])
+def test_a_put_back_leaves_what_sits_at_the_removal_name_alone(
+    manifest, tmp_path, monkeypatch, capsys, planted
+):
+    # The second rename fails and the previous output is put back: nothing is removed, so a
+    # link (to a directory of files elsewhere) or a directory that is not this tool's, sitting
+    # at the name the removal would use, is left as it is. Exit status and message as before.
+    out = tmp_path / "out"
+    assert _resolve(manifest, out, "--role", "dev", "--distro", "jazzy") == 0
+    before = {name: (out / name).read_text() for name in _names(out)}
+    capsys.readouterr()
+    target, contents = _outside_directory(tmp_path)
+    planted_at = []
+
+    def plant(path):
+        if planted == "link":
+            path.symlink_to(target, target_is_directory=True)
+        else:
+            path.mkdir()
+            (path / "theirs.txt").write_text("theirs\n")
+        planted_at.append(path)
+
+    real_rename = _second_rename_fails_with(monkeypatch, plant)
+    assert _resolve(manifest, out, "--role", "robot", "--distro", "jazzy") == 1
+    monkeypatch.setattr(output.os, "rename", real_rename)
+    assert capsys.readouterr().err == (
+        f"ERROR: --out {out}: cannot be written (No space left on device)\n"
+    )
+    assert {name: (out / name).read_text() for name in _names(out)} == before
+    assert sorted(str(p.relative_to(target)) for p in target.rglob("*")) == contents
+    assert (target / "keep.txt").read_text() == "keep\n"
+    assert len(planted_at) == 1
+    if planted == "link":
+        assert planted_at[0].is_symlink()
+    else:
+        assert (planted_at[0] / "theirs.txt").read_text() == "theirs\n"
+    assert _names(tmp_path) == sorted(["m.manifest.yaml", planted_at[0].name, "out"])
+
+
+@pytest.mark.parametrize("planted", ["link", "directory"])
+def test_the_removal_leaves_what_it_did_not_move_there_alone(tmp_path, planted):
+    # The previous output is no longer at its `.old-` name and something this run did not put
+    # there sits at the `.new-` name: it is not removed, and the problem is reported.
+    target, contents = _outside_directory(tmp_path)
+    old = tmp_path / ".out.old-123-abcd_123"
+    doomed = tmp_path / ".out.new-123-abcd_123"
+    if planted == "link":
+        doomed.symlink_to(target, target_is_directory=True)
+    else:
+        doomed.mkdir()
+        (doomed / "theirs.txt").write_text("theirs\n")
+    problem = output._discard_previous_output(old, "out", [])
+    assert problem is not None and doomed.name in problem
+    assert sorted(str(p.relative_to(target)) for p in target.rglob("*")) == contents
+    assert os.path.lexists(doomed)
+
+
+def test_a_second_call_removes_what_the_first_call_moved_there(tmp_path, monkeypatch):
+    # The first call renames the previous output and is stopped before removing it; the second
+    # finds `old` gone and removes what the first moved, which `moved` records for it, even
+    # when (unlike a real previous output) it holds no marker.
+    old = tmp_path / ".out.old-123-abcd_123"
+    old.mkdir()
+    (old / "file.txt").write_text("previous\n")
+    moved = []
+
+    def stopped(path):
+        raise Stopped(signal.SIGINT)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(output, "_remove_ours", stopped)
+        with pytest.raises(Stopped):
+            output._discard_previous_output(old, "out", moved)
+    assert moved == [tmp_path / ".out.new-123-abcd_123"]
+    assert output._discard_previous_output(old, "out", []) is not None  # not known as ours
+    assert output._discard_previous_output(old, "out", moved) is None
+    assert _names(tmp_path) == []
+
+
+def test_the_removal_of_a_link_it_moved_there_does_not_follow_it(tmp_path):
+    # Even at a name this run renamed the previous output to, a link is never followed.
+    target, contents = _outside_directory(tmp_path)
+    old = tmp_path / ".out.old-123-abcd_123"
+    doomed = tmp_path / ".out.new-123-abcd_123"
+    doomed.symlink_to(target, target_is_directory=True)
+    problem = output._discard_previous_output(old, "out", [doomed])
+    assert problem is not None and doomed.name in problem
+    assert sorted(str(p.relative_to(target)) for p in target.rglob("*")) == contents
+    assert doomed.is_symlink()
 
 
 def test_a_previous_output_that_cannot_be_put_back_is_named_and_put_back_next_run(

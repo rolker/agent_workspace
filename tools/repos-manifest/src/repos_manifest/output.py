@@ -192,19 +192,25 @@ def _remove_ours(path: Path) -> Optional[str]:
     return None
 
 
-def _discard_previous_output(old: Path, name: str) -> Optional[str]:
+def _discard_previous_output(old: Path, name: str, moved: List[Path]) -> Optional[str]:
     """Remove the previous output, aside in `old` after a good swap. It is first renamed to the
     `.new-` name with the same process id and random part as `old`, which a later run sweeps but
     never puts back, so a removal cut short can never come back as the output. Each step looks
-    at the disk first, so a second call finishes what a call cut short began. Returns why it
-    could not be removed, or None."""
+    at the disk first, so a second call finishes what a call cut short began. `moved` holds the
+    name once a call has renamed `old` to it, for a second call to see. What is at that name is
+    removed only if a call put it there or it is this tool's (a directory, not a link, that
+    holds the marker or is empty); a link is never followed. Returns why it could not be
+    removed, or None."""
     old_prefix = f".{name}.old-"
     doomed = old.with_name(f".{name}.new-" + old.name[len(old_prefix) :])
     try:
         if os.path.lexists(old):
             os.rename(old, doomed)
+            moved.append(doomed)
         if not os.path.lexists(doomed):
             return None
+        if doomed.is_symlink() or not (doomed in moved or _is_ours_or_empty(doomed)):
+            return f"{doomed.name} is not a directory this tool made; it is left as it is"
     except OSError as exc:
         return exc.strerror or "an OS error"
     return _remove_ours(doomed)
@@ -346,6 +352,7 @@ def write_output(
             f"{where}: cannot be written ({exc.strerror or 'an OS error'})"
         ) from None
     old = None
+    moved: List[Path] = []  # where `_discard_previous_output` renamed `old` to, once it has
 
     def cleanup() -> None:
         # Whatever stopped the run (an OS error, or an interrupt where signals cannot be held),
@@ -357,6 +364,7 @@ def write_output(
         if old is not None and not os.path.lexists(out_abs):
             try:
                 os.rename(old, out_abs)
+                old = None  # back in place: nothing is left to remove
             except OSError:
                 # It stays where it is, marked, and is not removed by this run.
                 kept, old = old, None
@@ -368,7 +376,7 @@ def write_output(
         if new.exists():
             _remove_ours(new)
         if old is not None:
-            problem = _discard_previous_output(old, name)
+            problem = _discard_previous_output(old, name, moved)
             if problem is not None:
                 print(
                     f"WARNING: {where}: the previous output, moved aside beside it, could"
