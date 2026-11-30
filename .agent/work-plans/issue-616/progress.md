@@ -86,3 +86,55 @@ Manifest work, lighter review level. One small pull request.
 **Plan**: `.agent/work-plans/issue-616/plan.md` at `25adc1c3`
 
 Run the whole cleanup in the swap's `finally` a second time when `Stopped` interrupts it, then re-raise the stop; a second interrupt during that pass ends the run and the next `resolve` sweeps the leftover. The catch covers the whole cleanup rather than only `_discard_previous_output`, because a late `Stopped` can land just before the discard call too. Tests raise `Stopped` deterministically; one design sentence added. Single small PR, about 20 lines of code.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 14:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #616 — repos-manifest: test_ctrl_c_during_the_swap fails intermittently in CI, leaving .out.old-* behind
+**Plan**: `.agent/work-plans/issue-616/plan.md` at `25adc1c3`
+**Branch**: `feature/issue-616`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One function, tests, one design sentence. |
+| Issue alignment | Needs work | Serves: Workspace goal "Quality of the work"; `tools/repos-manifest/docs/design.md#resolve` (checked: the `resolve` paragraph, line 636). The catch-and-rerun choice matches the Checkpoint; the claim that a second pass finishes a half-done first pass is wrong at two cut points (finding 1). |
+| File targeting | Good | `output.py`, `test_output.py`, the part's `design.md`. |
+| Consequences | Good | Same-pattern check in `sync.py`/`init.py`/`system.py` is named for follow-up. |
+| Principle alignment | Needs work | "Test what breaks": test 2 does not fail before the fix and cannot pass as written in-process; test 3's `Path.exists` patch fires before the swap (findings 3, 4). |
+| ADR compliance | Good | ADR-0013, ADR-0017, ADR-0022 addressed. |
+| ROS conventions | N/A | Workspace tool. |
+
+### Findings
+
+1. **[Approach, Concern, output.py]** The cleanup is not safe to run twice at every cut point. `_discard_previous_output` is `mkdtemp(.new-)` → `os.rename(old, doomed)` → `_remove_ours(doomed)`. Cut after the `rename` (or anywhere inside `_remove_ours(doomed)`, which is Python code with many bytecode boundaries): `old` no longer exists, so the second pass's `old.exists()` is False and skips; `doomed` (the previous output plus marker, partly removed) is orphaned as `.out.new-<pid>-*` until a later run's `_sweep_leftovers`. Cut after `mkdtemp` made its directory but before the `rename`: the second pass makes a second `doomed` and the first, empty, is orphaned. Direction: make the discard resumable. Either keep `doomed` where the cleanup can see it (a `nonlocal`/holder set by the cleanup itself, then on the second pass `if doomed is not None and os.path.lexists(doomed): _remove_ours(doomed)`, guarded by the existence check, because `_remove_ours` on a missing path returns "No such file or directory" and would print a spurious warning); or drop `mkdtemp` from the discard and rename `old` to a deterministic sibling (`old`'s name with `.old-` replaced by `.new-`, same pid and random part), so each pass does "if old exists, rename it; if doomed exists, remove it" with no unnamed window. The second form leaves no orphan at any cut point; the first still leaves an empty directory if cut inside `mkdtemp` between its `os.mkdir` and its return — if that form is taken, the plan and the design sentence say so.
+2. **[Reading of the code, Needs work, plan.md Context]** In a single-threaded process the held signal cannot land in the `finally`: `signal.pthread_sigmask` calls `PyErr_CheckSignals()` after changing the mask, so a signal held during the swap raises `Stopped` from inside `signals_held`'s restore, still inside the `try` body, and the `finally` then runs uninterrupted (checked here on Python 3.14.4: a self-sent SIGINT under a block lands at the unblock call, every time). The window in the `finally` opens when the signal is delivered to another thread that does not block it (the mask is per thread; the tests' `githttp.py` starts daemon server threads), whose C handler trips the flag asynchronously, so the main thread raises `Stopped` at a later eval-breaker check, anywhere — or when a real signal simply arrives during the cleanup (a first Ctrl-C just after the swap, or a second one). Direction: correct the Context paragraph; the fix does not depend on it, but the design sentence and the answer on the alternative do (see below).
+3. **[Tests, Needs work, test_output.py]** Test 2 ("`Stopped` on every call", then "a later `resolve` ... leaves no `.out.old-*`/`.out.new-*`") cannot pass in-process: the leftover's name carries the test process's own pid, which is alive, so `_sweep_leftovers` (`process_has_ended`) and `_put_back_the_previous_output` skip it. It also does not fail before the fix (the unfixed code leaves the same `.old-` directory). Direction: monkeypatch `output.process_has_ended` to return True for the later resolve (or assert the leftover is marked and `.old-`/`.new-` named and stop there), and describe it as pinning the second-interrupt behaviour, not as a regression test.
+4. **[Tests, Needs work, test_output.py]** Test 3's "patched `Path.exists` that raises once" fires at the first call, which is `exists = out_abs.exists()` in `write_output`'s pre-checks (and possibly earlier in `cli`/manifest loading), before the swap, so it exercises the "nothing was written" path, not the `finally`. Direction: arm the patch only after the swap (e.g. set a flag from a wrapped `output.os.rename` when `dst` is `out`, or from the second rename) and raise only for a path named `.out.new-*` or the `.out.old-*` directory; restrict it with `monkeypatch` to the `_resolve` call so pytest's own use of `Path.exists` is untouched between tests. Then it fails before the fix (old left) and passes after.
+5. **[Tests, Needs work, test_output.py]** No planned test cuts the discard after its `rename`, the case of finding 1. Add one: patch `output._remove_ours` to raise `Stopped(SIGINT)` the first time it is called with a `.out.new-*` path (after a good swap `new` no longer exists, so the first such call is the discard's), then the real one; assert 128+SIGINT, the stopped-after-replace message, the new output, and `_names(tmp_path) == ["m.manifest.yaml", "out"]`. It fails on the plan as written and on the unfixed code. If the deterministic-name form of finding 1 is chosen, also cut once between the rename and the removal.
+6. **[Behaviour, Good with one note, output.py]** Exit status, the stopped message and an ordinary run are unchanged: `raise stop` re-raises the same `Stopped`, `cmd_resolve` maps it through `_stopped`, and `replaced` was filled by `on_replaced` inside the held region. `OSError` handling stays inside the cleanup's steps, so warnings and exit status are unchanged in a single pass. Note: a cut between a warning's `print` and the next statement (`old = None` after the failed rename-back, or after the discard warning) prints the same warning twice on the second pass; acceptable, but set `old = None` before printing in the rename-back branch so the second pass does not retry, and say in the plan that a warning can repeat.
+7. **[Placement, Minor, output.py]** Define `cleanup()` before the outer `try`, so the `finally` body is only `try: cleanup()` / `except Stopped as stop: cleanup(); raise stop`. A `Stopped` raised inside the `except` handler's `cleanup()` (a second signal) propagates as the plan says; one landing between `cleanup()` returning and `raise stop` replaces `stop` with an equal `Stopped`, cleanup done: both fine. Raising `stop` while a `ManifestError` or an earlier `Stopped` was already propagating replaces it with a `Stopped`, as before the fix.
+8. **[Design text, Needs work, tools/repos-manifest/docs/design.md]** The sentence "a stop delivered while the previous output is being removed lets the removal finish first" is true only after finding 1. Write it after the code, and include that a second stop during that pass ends the run at once and leaves a marked hidden directory that a later `resolve` removes (the paragraph's leftover text covers only a killed run).
+
+### On the alternative (holding the signals through the cleanup)
+
+Not simpler or more certain. A second `with signals_held():` around the `finally` body leaves a gap: a signal that arrives after the swap's mask is restored is run by `pthread_sigmask`'s own `PyErr_CheckSignals()` when the cleanup's block begins, so `Stopped` would be raised from the cleanup's `__enter__` and skip the whole cleanup. Closing that needs one continuous held region from the swap through the cleanup (a restructure of `write_output`), and even then a signal delivered to another thread trips Python's flag regardless of the main thread's mask, which is the very case that produces this race. Catch-and-rerun handles both; keep it, with finding 1 fixed.
+
+### Summary
+
+The catch-and-rerun approach is the right one, and better than holding. The plan's claim that the cleanup is safe to run twice fails when the discard is cut after its rename (or after its `mkdtemp`). Two of the three tests do not test what they name. Fix the discard so a second pass finishes it, then fix the tests.
+
+### Recommended Actions
+
+- [ ] Make the discard resumable (track `doomed`, or a deterministic `.new-` sibling of `old`) and guard the second pass with an existence check (finding 1).
+- [ ] Correct the Context paragraph on where `Stopped` lands (finding 2).
+- [ ] Test 2: patch `output.process_has_ended` or narrow its assertions; do not call it a regression test (finding 3).
+- [ ] Test 3: arm the `Path.exists` patch after the swap and for the temporary paths only (finding 4).
+- [ ] Add a test that cuts the discard after its rename (finding 5).
+- [ ] Set `old = None` before the rename-back warning; note that a warning can repeat (finding 6).
+- [ ] Define `cleanup()` before the outer `try` (finding 7).
+- [ ] Write the design sentence after the code, covering the second-stop case (finding 8).
