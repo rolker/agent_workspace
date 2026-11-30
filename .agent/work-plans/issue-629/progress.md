@@ -172,3 +172,15 @@ The plan is sound in scope, order and method, and items 2, 3, 4, 7 change only r
 - [ ] Decision 7: drop the edit to `issue-503/progress.md`; record the closure in the PR body; the host marks 503's timeline from 503's worktree.
 - [ ] Serves: add the README goal.
 - [ ] Item 6: about 1000 directories with ~250-character names instead of several thousand.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 16:05 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: one plan review; its findings are concrete directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `17022059` says needs-work, with eleven findings (four major) that each give the change to make and no owner question. The host answers `proceed` rather than `revise`: the scope stands, every finding is a direction the implementer can follow as written (the entry gives replacement wording for the item-1 sentences), and a revised plan would not be reviewed again under the manifest-work rule. Where the plan and a finding differ, the finding wins; the implement handoff quotes all eleven.
+
+Host's choices: finding 9, the plan's decision 7 is dropped: nothing in `.agent/work-plans/issue-503/` is edited from this branch (the records gate would refuse it, and a hand edit rewrites a dated review entry); the pull request's body says it resolves that deferred suggestion. Finding 3's note that a `worktrees=` directory outside both the root and the workspace is refused by the dispatcher's guard, although the adapter's header and the design say "wherever it is", is not fixed here; it goes to the hand-back as a candidate for its own issue.
