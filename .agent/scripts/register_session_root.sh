@@ -105,11 +105,13 @@ DRY_RUN=0
 SETS=()
 SEEN=" "
 MANIFEST_ARGS=()
+HAVE_MANIFEST=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run) DRY_RUN=1; shift ;;
         --manifest|--manifest-path|--manifest-ref|--distro|--role|--with|--fetch-from)
             [[ $# -ge 2 && -n "$2" ]] || usage
+            [[ "$1" == --manifest ]] && HAVE_MANIFEST=1
             MANIFEST_ARGS+=("$1" "$2")
             shift 2 ;;
         --set)
@@ -131,7 +133,9 @@ while [[ $# -gt 0 ]]; do
 done
 # The manifest options go with --manifest only (a --distro or --role alone
 # would write the registry line's fields, which this script never did).
-if [[ ${#MANIFEST_ARGS[@]} -gt 0 && " ${MANIFEST_ARGS[*]} " != *" --manifest "* ]]; then
+# Read from the options as parsed, so a value that is or holds the word
+# --manifest does not count as one.
+if [[ ${#MANIFEST_ARGS[@]} -gt 0 && $HAVE_MANIFEST -eq 0 ]]; then
     echo "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest" >&2
     exit 2
 fi
