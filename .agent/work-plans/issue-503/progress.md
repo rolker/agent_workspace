@@ -2112,3 +2112,43 @@ The full pre-commit pass was left to the host.
 
 ### Left for the host or owner
 - The roadmap line "A session says which distro of its root it is working on" still carries the parenthetical added in part 3 and the check `file-contains .agent/scripts/session_root.sh subdir=`; with `subdir=` now a directory and never a distro, that check does not show the line true either. Not changed here (the direction named only the other line); the owner's call whether to restore it the same way.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 10:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent a681fcd5309f5a245, resume 1 of 3)
+
+**Branch**: feature/issue-503 at `c6e297c2`
+**Base**: origin/main
+**Depth**: Deep (reason: whole-diff classification, unchanged from round 1: 26 files, adapter contract, session-root rule, ADRs and design documents)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: continue — round 2: 1 must-fix, a design/correctness concern (not mechanical)
+
+Fix round over 598c7d88..c6e297c2. All nine round-1 findings are fixed correctly, each checked against the diff. ADR-0024 follows ADR-0008 and ADR-0019's shape: a new ADR, with only a Status-line note and a References entry on ADR-0011. ADR-0020's note is now in References. Rule 1a reads only `<worktrees dir>/<w>/.worktree-repos`. session_root.sh checks the worktrees directory before the nested-repository test, refuses dot-directories, and checks every directory between the root and the start directory, excluding the start directory itself (the adversarial reviewer confirmed the loop bounds).
+
+worktree_enter.sh's exit 3:
+- No script calls worktree_enter.sh, including dispatch_phase.sh, merge_pr.sh, worktree_remove.sh and the Makefile.
+- /start-task stops on exit 3 before its create fallback; /run-issue goes through start-task.
+- The skills that source the script, or call it with --print-path or --shell-snippet, treat exit 3 as they treat exit 1: no path, no cd, message on stderr.
+- No comparison is made for single_project, skill or workspace worktrees, the bootstrap route, a header with no distro=, or a root with several distros where the call is in none of them.
+- A session at the root of a one-distro root matches the recorded distro.
+
+Specialists:
+- Static analysis: shellcheck is not installed here, so it did not run. validate_adapter.sh passes both types with 14 verbs.
+- Suites I re-ran: test_session_root 101/0, test_worktree_enter_stderr 35/0, test_adapter 262/0.
+- The adversarial reviewer ran test_ros2_colcon 1308/0.
+
+Cross-model findings dropped:
+- gemini 1, 3, 4 and 7 repeat round-1 false positives: no set -e in session_root.sh, _rc_route cannot fail, stdout errors match the file's style, and a differing base= is refused rather than rewritten.
+- codex 2: base= is recorded only from an explicit, origin-checked --base, which no distro changes, and only for a worktree made with no base.
+- codex 3: an empty distro= is never written.
+
+### Findings
+- [ ] (must-fix) Issue 503 asks "how a session says which distro of its root it is working on", and part 3 as built leaves that unmet. The owner's 2026-11-18 answer decides which distro (the start directory), but nothing tells the person: the skills now report only the directory and say subdir= is not a distro, and at a root's top with one distro nothing names it at all. The roadmap line is left unchecked, consistently. Fix: have /start-task and /run-issue report `adapter session_distro`'s answer ("distro <d>") when it prints one; the verb is type-agnostic. Then the roadmap line can carry a check. Alternatively the owner rules that the start directory is the whole answer and the issue text says so — `.claude/skills/start-task/SKILL.md:136`, `.claude/skills/run-issue/SKILL.md:48`
+- [ ] (suggestion) The refusal advises "(or at the root)", but the root can be the very place that chose the other distro: one distro resolved, and it is not the recorded one. Drop the clause or make it conditional (adversarial, gemini) — `.agent/scripts/worktree_enter.sh:319`
+- [ ] (suggestion) The check fails open. When session_distro refuses in a distro directory (that distro's resolve missing or unreadable), the worktree of another distro is entered with no comparison and no word. Every verb in that directory refuses anyway, so this is not must-fix, but say so on stderr or in the comment, which names only the several-distros case (adversarial, codex rated it must-fix) — `.agent/scripts/worktree_enter.sh:315`
+- [ ] (suggestion) ADR-0023 decision 4 still gives "one of a package worktree's repositories" the nested-repository message, while the code and tests give the worktrees-directory message; drop that clause (gemini) — `docs/decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md:66`
+- [ ] (suggestion) start-task's check 5 still says set +f is restored in "each of the three branches"; step 3 now has four (gemini) — `.claude/skills/start-task/SKILL.md:227`
+- [ ] (suggestion) The exit-3 refusal is tested only through --print-path. The sourced `return 3`, --shell-snippet and start-task's exit-3 branch have no test (adversarial) — `.agent/scripts/worktree_enter.sh:321`
