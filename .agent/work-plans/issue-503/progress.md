@@ -1982,3 +1982,17 @@ Every claim the plan makes about the current code holds except the `dispatch_pha
 - [ ] Check whether the owner's root holds a legacy `.claude/settings.local.json`, or say in the question that it is unchecked.
 - [ ] Add `.agent/WORKTREE_GUIDE.md` to the documents; fix the test file list; decide when `subdir=` is printed and cover the worktree case.
 - [ ] Handle or document the `worktrees=` override in rule 1; add a Serves line for part 3.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 09:17 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+
+"Yes, widened (Recommended)"
+
+Asked alone, as a question that changes the design, after the Plan Review at `1aa2751b` (needs-work, eight findings): "Should part 3 accept a session started inside a distro's directory?" The option he chose read: "Accept it when the root has no .claude directory and no .mcp.json at all (F1's wider condition), and say in the ADR that memory, history and approvals are per distro directory. Undo: revert one condition and mark ADR-0023 superseded." The dialog gave what ADR-0020 decision 6 records, his 2026-11-18 request, the plan's proposal, the review's findings 2, 3 and 1 (as F1, F2, F3), and the undo cost. Read by the host for F2: `~/project11` on this machine (pickerel) has no `.claude` directory and no `.mcp.json`, and one resolved distro, rolling.
+
+The token `revise` is the host's routing of the needs-work verdict: the plan is revised with his answer and the review's eight findings. Under the manifest-work rule (one plan review) no second `review-plan` follows the revised plan.
