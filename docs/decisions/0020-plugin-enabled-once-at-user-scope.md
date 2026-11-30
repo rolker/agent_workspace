@@ -10,6 +10,10 @@ at user scope"; the rest of ADR-0018 stands.
 Withdraws the scoped exception to
 [ADR-0016](0016-session-roots-and-the-user-tier.md) decision 2 that
 ADR-0018 decision 4 recorded.
+Decision 6's refusal of a subdirectory of a root in no git repository is
+superseded by [ADR-0023](0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md)
+(2026-11-30): such a session is accepted when the root has no `.claude`
+and no `.mcp.json`.
 
 ## Context
 
@@ -125,7 +129,8 @@ checkout's entry are left. `--uninstall` removes both scopes' entries.
 checkout's git repository and `agent-workspace:` anywhere else; it reads no
 registry and refuses nothing. `session_root.sh` keeps refusing a package
 repository nested in a root and a subdirectory of a root in no git
-repository, for reasons that are about the root, not the plugin.
+repository, for reasons that are about the root, not the plugin. (The
+second refusal is superseded by ADR-0023.)
 
 ## Consequences
 

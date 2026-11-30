@@ -133,6 +133,11 @@ non-empty `project=<name>`, append `--project <name>` to `$ARGUMENTS` in
 step 3, so `worktree_create.sh` resolves this session's project rather than
 its single-registered fallback.
 
+If it printed a `subdir=<x>` line (a session started in `<root>/<x>/` of a
+root in no git repository, ADR-0023), say "working on `<x>`" in the report.
+Nothing else reads it: the directory this session runs from already decides
+what the project type makes of `<x>` (for `ros2_colcon`, the distro).
+
 ### 3. Resolve the worktree path (existing → create-new fallback)
 
 Exit-code-checked idiom — error text from `worktree_enter.sh`'s failure paths goes to stderr, so `2>/dev/null` suppresses it and `$WT` never captures error or usage text (enforced by `$WS_ROOT/.agent/scripts/tests/test_worktree_enter_stderr.sh`).

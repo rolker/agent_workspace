@@ -17,6 +17,9 @@
 #           root=<absolute pwd -P path>
 #           type=workspace|project
 #           project=<registered name>      (empty for the workspace)
+#           subdir=<x>                     (only for a session accepted in
+#                                           <root>/<x>/ of a root in no git
+#                                           repository; see below)
 #
 #   session_root.sh [--dir <dir>] --type workspace|project [--project <name>]
 #       Also resolves the root an issue of that --type/--project belongs to,
@@ -28,20 +31,33 @@
 # instance beats its parent; registered roots before the workspace, so a
 # root inside the workspace tree is its own root), or one whose
 # worktrees= directory contains it, else the workspace checkout when <dir>
-# is inside it or in its repository. Anywhere else: exit 1. Two
-# directories under a root are refused too (exit 1), each for its own
-# reason:
-#   - a git repository nested in a root (a package repository under src/):
-#     a multi-repo project's root is its registered hosting directory,
-#     never a package repository nested in it (docs/design.md, "Sessions
-#     and roots");
-#   - a subdirectory of a root in no git repository: a session started
-#     outside git reads the settings of its own directory, so the root's
-#     .claude/settings.json and .claude/settings.local.json (its hooks and
-#     permission rules) never reach a session in a subdirectory of the root.
-# Neither is about the workspace plugin, which is enabled once, at user
-# scope, and reaches both (skill_prefix.sh answers agent-workspace: there).
-#
+# is inside it or in its repository. Anywhere else: exit 1. Under a root,
+# some directories are refused (exit 1), each for its own reason:
+#   - a git repository nested in a root (a package repository under src/,
+#     or one of a package worktree's repositories): a multi-repo project's
+#     root is its registered hosting directory, never a package repository
+#     nested in it (docs/design.md, "Sessions and roots");
+#   - under a root in no git repository, the root's registered worktrees
+#     directory and everything in it: a session is started at the root, and
+#     a worktree is entered from there;
+#   - a subdirectory of a root in no git repository whose root holds a
+#     .claude (any, even empty) or a .mcp.json (a file or a link): a session
+#     started outside git reads the settings of its own directory, so what
+#     the root holds there (its hooks, permission rules, MCP servers) would
+#     never reach a session in the subdirectory. The message names what was
+#     found and what to do.
+# A plain subdirectory <root>/<x>/ (or below) of a root in no git
+# repository that holds neither is accepted (ADR-0023, owner 2026-11-30),
+# and the output gains subdir=<x>, the first path component under the
+# root, taken only after that rule accepted it. Such a session has its own
+# memory, history and approvals (Claude Code keys them by the start
+# directory). The script names no project type: "a subdirectory of the
+# root", not "a distro"; what <x> means is the type adapter's
+# (`adapter session_distro`).
+# None of this is about the workspace plugin, which is enabled once, at
+# user scope, and reaches every directory (skill_prefix.sh answers
+# agent-workspace: there).
+
 # The issue's root, for --type project: --project <name> (a parent root
 # becomes its default or only instance). Without --project, in a project
 # session it is the session's own project -- callers then pass that name on
@@ -154,29 +170,62 @@ if ! SESSION="$(root_of "$DIR_PHYS")"; then
 fi
 IFS="$US" read -r S_TYPE S_NAME S_ROOT <<< "$SESSION"
 
-# The two refusals of the header, each with its own reason. A directory in
+# The refusals of the header, each with its own reason. A directory in
 # the root's git repository (a plain directory, or a worktree) is the
 # root's; so is the root itself when it is in no git repository.
 S_REPO="$(common_dir "$S_ROOT")"
 D_REPO="$(common_dir "$DIR_PHYS")"
+NESTED_WHY="it is a git repository of its own ($(git -C "$DIR_PHYS" rev-parse --show-toplevel 2>/dev/null)), and a multi-repo project's root is its registered hosting directory, never a package repository nested in it"
 if [[ -n "$S_REPO" && "$D_REPO" != "$S_REPO" ]]; then
     if [[ -n "$D_REPO" ]]; then
-        why="it is a git repository of its own ($(git -C "$DIR_PHYS" rev-parse --show-toplevel 2>/dev/null)), and a multi-repo project's root is its registered hosting directory, never a package repository nested in it"
+        why="$NESTED_WHY"
     else
         why="it is in no git repository, so a session there reads the settings of its own directory, and the root's .claude/settings.json and .claude/settings.local.json (its hooks and permission rules) never reach it"
     fi
     echo "session_root: $DIR_PHYS lies under the root $S_ROOT, but $why -- start the session at $S_ROOT or a worktree of it" >&2
     exit 1
 fi
+SUBDIR=""
 if [[ -z "$S_REPO" && "$DIR_PHYS" != "$S_ROOT" ]]; then
-    echo "session_root: $DIR_PHYS lies under the root $S_ROOT, which is in no git repository: a session started outside git reads the settings of its own directory, so the root's .claude/settings.json and .claude/settings.local.json (its hooks and permission rules) never reach a session in a subdirectory of the root -- start the session at $S_ROOT" >&2
-    exit 1
+    if [[ -n "$D_REPO" ]]; then
+        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, but $NESTED_WHY -- start the session at $S_ROOT" >&2
+        exit 1
+    fi
+    WT_DIR=""
+    if [[ -n "$S_NAME" ]]; then
+        rc=0
+        wt="$(registry_worktree_dir "$WS_ROOT" "$S_NAME" 2>/dev/null)" || rc=$?
+        [[ $rc -eq 2 ]] && { echo "session_root: cannot parse $(registry_file "$WS_ROOT")" >&2; exit 2; }
+        [[ $rc -eq 0 && -n "$wt" ]] && WT_DIR="$(phys "$wt")" || WT_DIR=""
+    fi
+    if [[ -n "$WT_DIR" ]] && [[ "$DIR_PHYS" == "$WT_DIR" || "$DIR_PHYS" == "$WT_DIR"/* ]]; then
+        echo "session_root: $DIR_PHYS is in the worktrees directory ($WT_DIR) of the root $S_ROOT, which is in no git repository; a session is not started there -- start the session at $S_ROOT and enter the worktree from it" >&2
+        exit 1
+    fi
+    if [[ "$DIR_PHYS" != "$S_ROOT"/* ]]; then
+        # Not under the root and not in its worktrees directory: no rule
+        # accepts it (root_of found it some other way).
+        echo "session_root: $DIR_PHYS is not under the root $S_ROOT -- start the session at $S_ROOT" >&2
+        exit 1
+    fi
+    found=()
+    [[ -e "$S_ROOT/.claude" || -L "$S_ROOT/.claude" ]] && found+=(".claude/")
+    [[ -e "$S_ROOT/.mcp.json" || -L "$S_ROOT/.mcp.json" ]] && found+=(".mcp.json")
+    if [[ ${#found[@]} -gt 0 ]]; then
+        what="${found[0]}"
+        [[ ${#found[@]} -eq 2 ]] && what="${found[0]} and ${found[1]}"
+        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, which is in no git repository and holds $what: a session started outside git reads the settings of its own directory, so what the root holds there (hooks, permission rules, MCP servers) would never reach a session in a subdirectory of the root -- move or remove $what from $S_ROOT, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $S_ROOT" >&2
+        exit 1
+    fi
+    rel="${DIR_PHYS#"$S_ROOT"/}"
+    SUBDIR="${rel%%/*}"
 fi
 
 report() {
     echo "root=$S_ROOT"
     echo "type=$S_TYPE"
     echo "project=$S_NAME"
+    [[ -z "$SUBDIR" ]] || echo "subdir=$SUBDIR"
 }
 
 if [[ -z "$TYPE" ]]; then

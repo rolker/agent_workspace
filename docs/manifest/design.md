@@ -190,9 +190,10 @@ git form through to `init` from registration is a later change.
   (every adapter call it makes comes from that directory, so all read that distro), and
   from the root it is refused before anything is made; any other verb is run from inside
   `<root>/<distro>/` (a call to the adapter itself may give its own `--from <root>/<distro>`
-  instead). A session is still started at the
-  root; a session started inside a distro's directory is a later part (ADR-0020 refuses a
-  subdirectory of a root in no git repository).
+  instead). A session may be started inside `<root>/<distro>/` when the root holds no
+  `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
+  `subdir=<distro>`), and its calls then come from that distro's directory; such a session has
+  its own memory, history and approvals, apart from a session at the root.
 - **`setup` and `sync`** run `repos-manifest sync --distro <distro>` in the root: `--distro
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
   no `--distro` only from outside every distro's directory when nothing is resolved yet. They
@@ -386,7 +387,7 @@ instance's directory, for one distro.
 `setup`, `sync`, `build`, `test` and `validate` each act on one distro of the instance: for
 the adapter's commands, the one the directory the call comes from chooses, except that
 `validate` from outside every distro's directory checks each distro in turn (under "The tool
-route"). A session started inside a distro's directory is a later part.
+route"). A session may be started inside a distro's directory (ADR-0023).
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:
 
@@ -542,13 +543,12 @@ no user and is removed, with `bootstrap_url` and `configs/manifest`.
 
 ## Not decided
 
-- How a session started inside a distro's directory is accepted (ADR-0020 refuses a
-  subdirectory of a root in no git repository today), how the distro a worktree is for is
-  carried into it, and how a session gives the version of the manifest for a distro it adds
-  whose manifest is on a branch of its own (`add-distro --manifest-ref`). Which distro the
-  adapter's commands act on is decided: the directory the call comes from (under "The tool
-  route"). A worktree's environment script is written for one distro, the one its creation
-  chose.
+- How the distro a worktree is for is carried into it, and how a session gives the version
+  of the manifest for a distro it adds whose manifest is on
+  a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is issue 509). Which
+  distro the adapter's commands act on is decided: the directory the call comes from (under
+  "The tool route"), and a session may start inside a distro's directory (ADR-0023). A
+  worktree's environment script is written for one distro, the one its creation chose.
 - Which distro runs on the host and which in a container. That is a fact about a machine. It
   would be recorded with the instance, and the adapter would use it to decide where `build`
   runs.

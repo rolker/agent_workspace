@@ -232,6 +232,9 @@ supersedes ADR-0018 decisions 3 and 4: the plugin is enabled once, at user scope
 [Open questions](#open-questions) OQ-2 records where that run was tracked and who ran it.
 [ADR-0021](decisions/0021-a-project-session-may-register-its-own-folder.md) (2026-11-13, #466)
 supersedes ADR-0016 decision 5: a session may register the folder it was started in.
+[ADR-0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) (2026-11-30,
+#503) supersedes ADR-0020 decision 6's second refusal: a session may start in a subdirectory of a root in
+no git repository that holds no `.claude` and no `.mcp.json`.
 
 - The workspace and each project are separate session roots. A session is in exactly one, found from
   its cwd by the longest-prefix match against the registry; registered project roots are checked before
@@ -246,12 +249,16 @@ supersedes ADR-0016 decision 5: a session may register the folder it was started
   `/start-task` run it before anything is created. Worktrees live under their root (a root's
   `worktrees=` directory counts as its own, for the `SessionStart` hook too), so the directory a run
   starts from names its root, and nothing records where a session started. `session_root.sh` refuses
-  two directories under a root, each for its own reason: a package repository nested in it (a
-  multi-repo project's root is its registered hosting directory, above), and a subdirectory of a root
-  in no git repository (a session started outside git reads the settings of its own directory, so the
-  root's `.claude/settings.json` and `.claude/settings.local.json`, its hooks and permission rules,
-  never reach a session in a subdirectory of the root). Neither refusal is about the plugin, which
-  reaches both (ADR-0018 decision 6, ADR-0020).
+  a package repository nested in a root (a multi-repo project's root is its registered hosting
+  directory, above). Under a root in no git repository it accepts a plain subdirectory `<root>/<x>/`
+  (and below) only when the root holds no `.claude` and no `.mcp.json`, since a session started outside
+  git reads the settings of its own directory and would miss them; it then prints one more line,
+  `subdir=<x>`, which `/start-task` and `run-issue` show. A root that holds either is refused, the
+  message naming what was found and what to do, and so are the root's registered worktrees directory
+  and everything in it (ADR-0023, owner 2026-11-30). Such a session has its own memory, history and
+  approvals, which Claude Code keys by the start directory. `session_root.sh` names no project type: what
+  `<x>` means is the adapter's (`ros2_colcon`'s `session_distro`, the distro). None of this is about the
+  plugin, which reaches every directory (ADR-0018 decision 6, ADR-0020).
 - Two exceptions to working only under the root, both per-machine, gitignored workspace configuration
   the project's onboarding owns, not tracked changes to the workspace. A project session writes its own
   project's settings file `.agent/projects.d/<name>` in the workspace checkout, through
@@ -1051,7 +1058,7 @@ no budget of their own.
 Status: `decided`
 
 Purpose: tell a reader which ADR still governs, so nobody follows a superseded or drifted one. One row
-per ADR in `docs/decisions/` (22), in order. The ADRs are history and none is edited here (owner
+per ADR in `docs/decisions/` (23), in order. The ADRs are history and none is edited here (owner
 decision 2026-10-09, C1-c); this table is the only place the standing below is recorded.
 
 Standing takes one of four values. `in force`: the ADR's Status line says Accepted and nothing found
@@ -1085,9 +1092,10 @@ no section of this file carries that ADR.
 | [0017](decisions/0017-design-document-is-the-current-picture.md) | This file is the current picture and the authority; an ADR is written only when two parts could otherwise choose incompatibly | in force | [The design](#the-design) | yes 2026-10-09 |
 | [0018](decisions/0018-plugin-based-skill-delivery.md) | Workspace skills reach project sessions through the `agent-workspace` Claude Code plugin, not `~/.claude/skills/` symlinks. Decisions 3 and 4 (enabled at local scope per registered root; the exception to ADR-0016 decision 2) and decision 6's paragraph on how `run-issue` decides the prefix (`skill_prefix.sh` refusing and `run-issue` stopping) are superseded by ADR-0020 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
 | [0019](decisions/0019-repo-pin-verb.md) | The `repo_pin` adapter verb: the ref a repository is pinned at and whether it is a branch, tag, commit or unknown, so a base never comes from the forge's default branch | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-11-12 |
-| [0020](decisions/0020-plugin-enabled-once-at-user-scope.md) | The plugin is enabled once, at user scope; nothing is written into a project checkout; the workspace checkout's tracked settings set it to false, and a session in a subdirectory of the checkout lists each shipped skill under both names (accepted, 2026-11-12) | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
+| [0020](decisions/0020-plugin-enabled-once-at-user-scope.md) | The plugin is enabled once, at user scope; nothing is written into a project checkout; the workspace checkout's tracked settings set it to false, and a session in a subdirectory of the checkout lists each shipped skill under both names (accepted, 2026-11-12). Decision 6's refusal of a subdirectory of a root in no git repository is superseded by ADR-0023 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
 | [0021](decisions/0021-a-project-session-may-register-its-own-folder.md) | A session started in a folder that is not registered may write that folder's own registry line and settings file through one guarded script, `register_session_root.sh`, and nothing else in the workspace; the script is not promoted, so each call asks for permission; registration from the workspace keeps working | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-13 |
 | [0022](decisions/0022-a-part-owns-its-inside.md) | A part of a root may carry its own goals, design and roadmap; the root's design describes it only by what crosses its boundary and points at the part's design, the one current picture of that part; no limit on levels in the rule, one followed by the sit-rep's checker; scopes ADR-0017 | in force | [Documentation layers](#documentation-layers) | yes 2026-11-18 |
+| [0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) | A session may start in `<root>/<x>/` of a root in no git repository when the root has no `.claude` and no `.mcp.json`; `session_root.sh` then prints `subdir=<x>`; memory, history and approvals are per start directory; supersedes ADR-0020 decision 6's second refusal only | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-30 |
 
 Plan-level decisions that never got an ADR: none are listed. The plan for this rewrite names none that
 is not already stated in a section above with its issue.
@@ -1242,6 +1250,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-24 | Registry and adapters | Registration from a manifest (issue 503 part 2): `register_project.sh` and `register_session_root.sh` take `--manifest <file> --distro <d>` and `init`'s options, and the type's `adapter setup` runs the tool's `init` in a new or empty root; nothing about the manifest is recorded in the workspace. `registration.conf` gains a required `manifest` key (`local-file` or `none`). A settings file kept from an earlier registration that sets a key of `registration_refused` is refused too (issue 599). The section grows by 7 lines | #503 | 1293 |
 | 2026-11-24 | Change log | Main merged into issue 503's branch after #498 part 2b-1 landed (pull request 611): the rows of both sides are kept, #498's (already on main) before #503's, and their line counts are each side's own file at the time; this row's count is the merged file's | #503 | 1295 |
 | 2026-11-24 | Registry and adapters | Registration's refusal of a manifest given to `--manifest` as a URL or git location is made true after #498 part 2b-1 (issue 503 part 2): the tool reads a manifest from a git repo, so the refusal no longer waits on issue 498; `--manifest` still takes a file on the local disk, and the refusal names the tool's `init` in its git form, then registering without `--manifest`. The section grows by 2 lines | #503 | 1298 |
+| 2026-11-30 | Sessions and roots, Decision register | A session may start in a subdirectory of a root in no git repository (issue 503 part 3, ADR-0023, owner 2026-11-30, superseding ADR-0020 decision 6's second refusal): the Now block names ADR-0023; the root-rule bullet says `session_root.sh` accepts `<root>/<x>/` when the root holds no `.claude` and no `.mcp.json`, prints `subdir=<x>` then, refuses a root that holds either (naming what was found) and the root's registered worktrees directory, that such a session has its own memory, history and approvals, and that what `<x>` means is the adapter's; register row 0023 is added (23 rows) and row 0020 notes the supersession. Sessions and roots grows by 7 lines, past the 60-line prompt: the bullet names the script and the ADR that hold the rule, so no detail moves | #503 | 1307 |
 
 ## Glossary
 
