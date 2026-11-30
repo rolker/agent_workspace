@@ -108,3 +108,11 @@ Scope: the nine items, the first one first: the wrong "from outside the root" st
 Not in this pull request, noted for the hand-back: whether the manifest tool itself should refuse a distro named `worktrees`, and whether the tool's "already recorded" refusal should name a sync step that works from outside the root; both are the tool's and would be a separate issue.
 
 Manifest work, lighter review level.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 16:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-629/plan.md` at `cc00885b`
+
+One pull request, one commit per item in the order 1, 5, 2, 7, 4 (with 503's part-3 deferral), 3, 6, 8, 9, each fix with a test seen to fail first (items 1, 8 and 9 excepted as wording or coverage). Item 1 states the dispatcher's rule from `adapter:175-180` and `registry_require_root` and rewords six places; nine decisions are listed for veto; no owner question; nothing under `tools/repos-manifest/` changes.
