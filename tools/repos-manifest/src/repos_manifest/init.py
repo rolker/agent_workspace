@@ -107,11 +107,8 @@ def check_distros(manifest, distros: List[str], distro_dirs: bool, git_form: boo
     if unlisted:
         raise Refusal(
             f"{source}: does not list distro {unlisted[0]!r}; its distros are {listed}",
-            (
-                "Set up with the distros it lists"
-                if git_form
-                else "Set up with the distros it lists, or add the distro to its `distros:`"
-            ),
+            "Set up with the distros it lists, add the distro to its `distros:`, then run"
+            " `repos-manifest add-distro <name>` in the system directory",
         )
 
 
@@ -327,10 +324,12 @@ def _init(
     with reporting_oserror():
         found = find_system(system)
         if found is not None:
-            read_config(found)  # one that cannot be read is that error, not the refusal
+            # One that cannot be read is that error, not the refusal.
+            dirs = read_config(found).layout == LAYOUT_DISTRO_DIRS
             raise Refusal(
                 f"a system is already set up in {found}",
-                "Run `repos-manifest sync` there to bring it in line with its manifest",
+                "Run `repos-manifest sync` there to bring it in line with its manifest"
+                + (", or `repos-manifest add-distro <name>` to add a distro" if dirs else ""),
             )
         if len(distros) > 1 and not distro_dirs:
             raise Refusal(
