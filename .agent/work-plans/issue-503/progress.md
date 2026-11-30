@@ -2456,3 +2456,17 @@ On the cold read's first suggestion, I checked Codex's claim in the code. In dis
 ### False positives
 - (Codex, via Local Review @ b7c023ef) Entering a worktree whose recorded distro is unresolved must be refused — every distro-reading verb inside it already refuses loudly (ADR-0024: never replaced by another), and refusing entry would block only committing in or removing the worktree (lead's ruling, carried) — `.agent/scripts/worktree_enter.sh:331`
 - (Copilot 6116881149) No findings: a could-not-review notice (quota), per its own text
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked again at the findings checkpoint for pull request 614 after the cold read (Local Review at `2698f43b`, Codex, approved) and the Integrated Review at `7bed6c01` (CI all-pass on `b7c023ef`, no must-fix, two suggestions): "Merge pull request 614 now, with F1 and F2 deferred?" The option he chose read: "F1 and F2 are ticked as deferred and the merge runs now through the merge script, which checks the review and CI itself. Issue 503 stays open for the second-distro part." The dialog quoted F1 (`.agent/scripts/worktree_enter.sh:323`, Codex's must-fix downgraded by the lead reviewer and by triage, with the reasons), F2 (`.agent/scripts/session_root.sh:235`, the `.mcp.json` test against ADR-0023's "a file or a link"), and the dismissed Codex claim at `worktree_enter.sh:331`.
+
+Outside reviewers for this pull request: Gemini and Codex ran in pre-push rounds 1 and 2 and in the PR-mode re-review; Copilot was requested once and answered "unable to review ... insufficient remaining quota" (review 6116881149, read by triage); the cold read's agent was Codex. During this drive the owner said "Stop asking and waiting for copilot"; asked whether to open an issue to change `/run-issue` and the standing rules to match, he answered "No".
