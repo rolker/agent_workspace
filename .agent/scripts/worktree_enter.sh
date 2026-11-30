@@ -316,22 +316,24 @@ fi
 if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_DIR/.worktree-repos" ]; then
     wt_read_manifest "$WORKTREE_DIR" >/dev/null
     if [ -n "$WT_MANIFEST_DISTRO" ] && [ -n "$WT_MANIFEST_PROJECT" ]; then
-        _SD_ERR="$(mktemp)"
+        # stdout and the exit status first, stderr discarded; only when it
+        # fails is it asked again for its message (no temporary file, so no
+        # failure path of our own before the adapter runs).
         _SD_RC=0
-        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>"$_SD_ERR")" || _SD_RC=$?
+        _SESSION_DISTRO="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>/dev/null)" || _SD_RC=$?
         if [ "$_SD_RC" -ne 0 ]; then
-            echo "Note: this session's distro could not be read from $PWD (adapter session_distro refused), so the worktree's recorded distro '$WT_MANIFEST_DISTRO' was not compared with it; calls from inside the worktree use '$WT_MANIFEST_DISTRO'. The adapter said:" >&2
-            sed 's/^/  /' "$_SD_ERR" >&2
+            _SD_MSG="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>&1 >/dev/null)" || true
+            echo "Note: this session's distro could not be read from $PWD (adapter session_distro exited $_SD_RC), so the worktree's recorded distro '$WT_MANIFEST_DISTRO' was not compared with it; calls from inside the worktree use '$WT_MANIFEST_DISTRO'. The adapter said:" >&2
+            printf '%s\n' "$_SD_MSG" | sed 's/^/  /' >&2
             _SESSION_DISTRO=""
         fi
-        rm -f "$_SD_ERR"
         if [ -n "$_SESSION_DISTRO" ] && [ "$_SESSION_DISTRO" != "$WT_MANIFEST_DISTRO" ]; then
             echo "Error: the worktree $WORKTREE_DIR was made for distro '$WT_MANIFEST_DISTRO' (distro= in its .worktree-repos), but this session's directory ($PWD) chooses distro '$_SESSION_DISTRO'" >&2
             echo "Enter it from a session in the '$WT_MANIFEST_DISTRO' distro's directory, or remove it and create it again from this one" >&2
-            unset _SESSION_DISTRO _SD_ERR _SD_RC
+            unset _SESSION_DISTRO _SD_MSG _SD_RC
             return 3 2>/dev/null || exit 3
         fi
-        unset _SESSION_DISTRO _SD_ERR _SD_RC
+        unset _SESSION_DISTRO _SD_MSG _SD_RC
     fi
 fi
 

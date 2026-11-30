@@ -4188,7 +4188,7 @@ test_tool_worktree_create_records_distro() {
     rc=0; out="$(enter_from "$root" 2>"$sb/enter.err")" || rc=$?
     errout="$(cat "$sb/enter.err")"
     assert_eq "enter from the root (in no distro): the path" "0 $wt" "$rc $out"
-    assert_contains "from the root: says the session's distro could not be read" "this session's distro could not be read from $root (adapter session_distro refused)" "$errout"
+    assert_contains "from the root: says the session's distro could not be read" "this session's distro could not be read from $root (adapter session_distro exited 1)" "$errout"
     assert_contains "from the root: says the recorded distro was not compared" "the worktree's recorded distro 'fakefox2' was not compared" "$errout"
     assert_contains "from the root: the adapter's message shown" "several distros (fakefox, fakefox2)" "$errout"
     # A distro directory whose distro is not resolved: the adapter refuses there; entered with the same note.
@@ -4207,13 +4207,25 @@ test_tool_worktree_create_records_distro() {
     assert_contains "the refusal names the session's distro and directory" "this session's directory ($root/fakefox) chooses distro 'fakefox'" "$errout"
     assert_contains "the refusal points at the recorded distro's directory" "Enter it from a session in the 'fakefox2' distro's directory, or remove it" "$errout"
     assert_not_contains "the refusal never advises the root" "at the root" "$errout"
+    # An unusable TMPDIR changes nothing: the mismatch is still refused with exit 3.
+    rc=0; out="$(export TMPDIR="$sb/no-such-tmpdir"; enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
+    assert_eq "TMPDIR unusable, another distro: still refused, exit 3" "3 " "$rc $out"
+    assert_contains "TMPDIR unusable: the refusal, not the could-not-be-read note" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
+    assert_not_contains "TMPDIR unusable: no could-not-be-read note" "could not be read" "$(cat "$sb/enter.err")"
     rc=0; out="$(cd "$root/fakefox" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys --shell-snippet 2>"$sb/enter.err")" || rc=$?
     assert_eq "--shell-snippet from another distro: exit 3, no snippet" "3 " "$rc $out"
     assert_contains "--shell-snippet: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
-    rc=0; out="$(cd "$root/fakefox" && unset WORKTREE_ROOT && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/stubbin:$PATH" && \
-        { source "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys; \
-          echo "rc=$? pwd=$(pwd -P) wt_root=${WORKTREE_ROOT:-}"; } 2>"$sb/enter.err")" || rc=$?
+    source_enter() {  # <dir>: source worktree_enter.sh there (run in a $(...) subshell)
+        local src_rc=0
+        cd "$1" || return 9
+        unset WORKTREE_ROOT
+        export ROS_ROOT_DIR="$sb/rosroot" PATH="$sb/stubbin:$PATH"
+        # shellcheck source=/dev/null
+        source "$sb/.agent/scripts/worktree_enter.sh" --issue owner/pkg_a#505 --type project --project toolsys || src_rc=$?
+        echo "rc=$src_rc pwd=$(pwd -P) wt_root=${WORKTREE_ROOT:-}"
+    }
+    rc=0; out="$(source_enter "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
     assert_eq "sourced from another distro: return 3, the shell stays where it was, nothing exported" \
         "0 rc=3 pwd=$root/fakefox wt_root=" "$rc $out"
     assert_contains "sourced: the refusal on stderr" "was made for distro 'fakefox2'" "$(cat "$sb/enter.err")"
