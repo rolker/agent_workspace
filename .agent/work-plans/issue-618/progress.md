@@ -227,3 +227,21 @@ The review's six suggestions, for the findings question and the one follow-up is
 - The cut-short git-form test runs the printed sync step against the stub but never registers afterwards; the real-tool test that does register starts from a local manifest file — `.agent/scripts/tests/test_register_project.sh:1037`
 
 Outside reviewers: Gemini ran (three must-fix ratings, downgraded by the lead reviewer: none a regression, the tool refuses each input; one of its claims, that the tool reads schemes case-insensitively, was wrong). Codex ran (two must-fix ratings, downgraded for the same reason). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #620 at `4514dc71`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Codex ran alone (55 s, EXIT=0) on the pull request's title, URL and final diff; 5a-5d skipped per the cold-read rule. Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot"). Codex's two must-fix claims are downgraded by the lead: (1) an unescaped control character in a refused '-'-leading value is the message for an input the tool itself refuses, not a defect in a call that worked on main; (2) the `echo` of a `printf %q` step is changed only under `xpg_echo`, which bash does not set in a script unless BASHOPTS carries it in, and the step printed on main was not quoted at all, so this is a hardening, not a regression.
+
+### Findings
+- [ ] (suggestion) need_plain_value prints a refused value that starts with '-' without the control-character quoting the --manifest refusals got; quote it the same way — `.agent/scripts/register_project.sh:260`
+- [ ] (suggestion) the sync step quoted with printf %q is printed through echo (refusal and manifest_next); printf '%s\n' keeps it copyable under xpg_echo — `.agent/scripts/register_project.sh:1399`
+- [ ] (suggestion) $(mask_url_userinfo ...) drops a trailing newline before the [[:cntrl:]] check, so such a value prints as if it had none — `.agent/scripts/register_project.sh:930`
+- [ ] (suggestion) the comment cites the real-tool "printed next step, run literally" test as covering the failed-init NEXT, but that test (line 1617) registers without --manifest; correct the comment or drive the failed-init step through to STATUS=registered — `.agent/scripts/tests/test_register_project.sh:1034`
