@@ -41,8 +41,10 @@ g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
 
 # --- the gh stub ------------------------------------------------------------
 # Answers from $STUB: branch (repo view), workflows.json (workflow list,
-# cut to --limit, then, without --all, only the active ones, as gh does), runs.json (run list: the runs of --workflow, newest
-# first, cut to --limit; every workflow's without --workflow), attempt_<run>_<n>.json (api .../attempts/<n>),
+# cut to --limit, then, without --all, only the active ones, as gh does;
+# an empty list prints nothing, as gh does), runs.json (run list: the runs of --workflow, newest
+# first, cut to --limit; every workflow's without --workflow; an empty list
+# prints [], as gh does), attempt_<run>_<n>.json (api .../attempts/<n>),
 # head (api .../branches/<branch>). A file fail_<repo|workflow|run|attempt|api>
 # makes that call fail with its content on stderr; fail_run_<workflow id>
 # fails one workflow's run list; sleep_run makes run lists sleep 10 s.
@@ -76,7 +78,8 @@ elif key == "workflow":
         got = json.loads(text)[:int(opt("--limit"))]
         if "--all" not in a:  # as gh: the page is cut, then disabled ones hidden
             got = [w for w in got if w.get("state") == "active"]
-        print(json.dumps(got))
+        if got:  # as gh off a terminal: no workflows prints nothing, exit 0
+            print(json.dumps(got))
     except ValueError:
         sys.stdout.write(text)
 elif key == "run":
@@ -461,6 +464,26 @@ reset
 printf '%s\n' '[{"id":3,"name":"Old","path":".github/workflows/old.yml","state":"disabled_manually"},{"id":9,"name":"Code review","path":"dynamic/x","state":"active"}]' > "$STUB/workflows.json"
 go
 first_line "no active workflow of the repository's own: none" "ci_main=none (acme/ws has no active workflow of its own)"
+
+reset
+echo '[]' > "$STUB/workflows.json"  # the stub then prints nothing, exit 0, as gh does
+go
+first_line "a repository with no workflows (gh prints nothing, exit 0) is none" \
+    "ci_main=none (acme/ws has no active workflow of its own)"
+expect "no workflows: the branch is still named" "ci_main_branch=main"
+
+reset
+: > "$STUB/fail_workflow"  # exit 1 with nothing on stdout or stderr
+go
+first_line "an empty workflow list with a failing exit stays unknown" \
+    "ci_main=unknown (gh could not list acme/ws's workflows: exit 1)"
+
+reset
+: > "$STUB/runs.json"  # gh prints [] for no runs; an empty run list answer is not one
+go
+first_line "an empty answer for the runs is unknown, not none" \
+    "ci_main=unknown (could not tell the result of 2 of 2 active workflows)"
+expect "and named" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
 
 # --- unknown, none, running ---------------------------------------------------------
 reset

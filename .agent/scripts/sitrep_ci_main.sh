@@ -57,7 +57,9 @@
 #   - The active workflows: `gh workflow list --all` (state `active`), leaving
 #     out the hosting service's own (`dynamic/` paths, such as its code
 #     review). A list as long as the limit asked (500), disabled ones
-#     counted, is unknown: more may exist.
+#     counted, is unknown: more may exist. An empty answer with exit 0 is
+#     no workflows (gh prints nothing then); the run lists print `[]` for
+#     no runs, so an empty answer there does not parse.
 #   - Per active workflow, its own last 50 runs on the branch
 #     (`gh run list --workflow <id> --branch <branch>`), so a busy workflow
 #     never pushes a quiet one out of a shared window. Left out: runs with
@@ -203,8 +205,13 @@ def gh(*args):
     return p.stdout
 
 
-def gh_json(*args):
+def gh_json(*args, nothing=None):
+    """gh's answer parsed. nothing: what an empty answer with exit 0 means,
+    for a call where gh prints nothing for an empty list; otherwise an empty
+    answer, like any text that does not parse, is BadAnswer."""
     out = gh(*args)
+    if nothing is not None and out == "":
+        return nothing
     try:
         return json.loads(out)
     except ValueError:
@@ -412,8 +419,9 @@ def main():
         done("ci_main=unknown (gh named no default branch for %s)" % REPO)
 
     try:
+        # gh prints nothing (exit 0) for a repository with no workflows.
         wfs = gh_json("workflow", "list", "-R", FULL, "--all", "--limit", str(WORKFLOW_LIMIT),
-                      "--json", "id,name,path,state")
+                      "--json", "id,name,path,state", nothing=[])
         if not isinstance(wfs, list):
             raise BadAnswer()
         listed = []
