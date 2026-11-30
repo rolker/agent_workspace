@@ -404,3 +404,29 @@ Noted, not this pull request (from the first publish Checkpoint): the dispatcher
 The Integrated Review at `93d9f14c` (CI pending when written: three checks passed, the two tool-test jobs still running) has one open must-fix, from triage's own read of the unreviewed fix `75430168`: the reworded set-up refusal prints `.agent/scripts/adapter --project <name> setup` as what to run, and that command fails as printed on a root with several distros (from the workspace checkout the adapter refuses, the call being in none of the distros; from the root the relative path does not exist). Triage reproduced it on a two-distro root. The sentence "for the distro the directory it is run from chooses" also leaves out the case where nothing is resolved.
 
 This is the third statement in this pull request found to claim more than is true, each in text written to correct the one before. The host's direction for the fix, to end that: the refusal makes fewer claims. It keeps the fact (the root is set up already; the tool's `init` is for a directory that is not set up yet) and gives one way forward that the code already prints correctly elsewhere: how to add a distro, in the same form as the hint of `_rc_tool_setup_distro` (run from the root, with the workspace's adapter by its absolute path and `--project`). The sentence about what `setup` with no arguments does, and its command, are removed, not reworded. A test runs the printed command on a two-distro root.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 17:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a8a0b965c77da254c, resume 3 of 3)
+
+**PR**: #630 at `89dfef67`
+**Addressed**: Integrated Review at `7c65029e` (2026-11-30 17:08 -05:00)
+**Commits**: 89dfef67
+
+### Actions
+- [x] (must-fix) The set-up refusal's first step failed as printed (relative path; from the workspace refused on a root with several distros) — `.agent/project_types/ros2_colcon/adapter.sh` `_rc_setup_already_refusal`, new helper `_rc_setup_distro_cmd` shared with `_rc_tool_setup_distro`'s hint (hint text unchanged). The sentence on setup with no arguments is removed. Final message: "ERROR: <root> is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: cd <root> && <workspace>/.agent/scripts/adapter --project <name> setup --distro <distro>" (both paths through `printf '%q'`; `<distro>` is a literal placeholder).
+  Clause by clause, for both callers (`_rc_setup_from_manifest`'s `--distro`-without-`--manifest` branch and its set-up-root check):
+  - "<root> is set up already (it holds .repos-manifest/)": both callers print it only when `_rc_route` is `tool`, which it is exactly when `<root>/.repos-manifest` exists or is a link.
+  - "the manifest tool's init is for a directory that is not set up yet": the adapter runs init only past that check, on a root without `.repos-manifest/`; on a set-up root both callers refuse before init.
+  - "To add a distro it does not have yet: cd <root> && <workspace>/.agent/scripts/adapter --project <name> setup --distro <distro>": after the `cd`, the dispatcher's guard passes (the call is from a registered root); `adapter_setup` with exactly `--distro <x>` on the tool route goes to `_rc_tool_setup_distro`; from the root itself, rules 1 and 1a choose no distro, so there is no conflict with `<x>`; an `<x>` not under `resolved/` gets the tool's `add-distro <x> --yes`. `<workspace>` is the `WORKSPACE_ROOT` of the adapter that printed it, an absolute path. Tested by running the printed command.
+  Tests (`.agent/scripts/tests/test_ros2_colcon.sh`): the new text asserted for both callers; "Setup with no arguments" and " .agent/scripts/adapter" (bare relative path) asserted absent; new: the printed command taken from the refusal's output, `<distro>` replaced, run from the root: two-distro root, fakefox2 → exit 0, `sync --distro fakefox2`; one-distro root, fakefox2 → exit 0, `add-distro fakefox2 --yes`. Before the fix (adapter at HEAD~ with the new tests): 18 FAIL, both run-as-printed tests among them.
+- Suggestion boxes 1-10 of the Integrated Review: left open, not ticked, as the host directed (they go to the follow-up issue at the merge).
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: === Results: 1538 passed, 0 failed, 0 skipped ===
+- `bash .agent/scripts/tests/test_adapter.sh`: === Results: 267 passed, 0 failed ===
+- `bash .agent/scripts/tests/test_register_project.sh`: test_register_project: 419 passed, 0 failed
+- `.agent/scripts/check_design_anchors.sh`: exit 0
+- shellcheck ran through the commit hook (passed); full pre-commit pass left to the host. Not pushed.
