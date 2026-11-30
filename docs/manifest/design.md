@@ -199,7 +199,8 @@ git form through to `init` from registration is a later change.
   on a root with several distros, as before. A call from inside the registered worktrees
   directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
-  `subdir=<distro>`), and its calls then come from that distro's directory; such a session has
+  `subdir=` with the directory's name, never read as a distro), and its calls then come from
+  that distro's directory, so the adapter's `session_distro` names that distro; such a session has
   its own memory, history and approvals, apart from a session at the root.
 - **`setup` and `sync`** run `repos-manifest sync --distro <distro>` in the root: `--distro
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with

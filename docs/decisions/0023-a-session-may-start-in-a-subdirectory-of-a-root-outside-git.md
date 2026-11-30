@@ -42,9 +42,16 @@ superseded."
    below it) of a root in no git repository when the root has no
    `.claude` (any, even an empty directory) and no `.mcp.json` (a file or
    a link). With nothing there, there is nothing of the root's that a
-   session in `<x>` would miss.
-2. When the root holds either, the refusal stays, and its message names
-   what was found and what to do: move or remove it, or put a rule wanted
+   session in `<x>` would miss. The same reason holds for every directory
+   between the root and the session's own (`<root>/<x>/` for a session in
+   `<root>/<x>/sub/`): a session started outside git reads the settings
+   of its own directory only, so a `.claude` or `.mcp.json` in any of
+   them would be missed just as the root's would. As a consequence of
+   the owner's condition, those directories are checked too; the
+   session's own directory is not, since a session reads what it holds.
+2. When the root, or a directory between it and the session's, holds
+   either, the refusal stays, and its message names each path found and
+   what to do: move or remove it, or put a rule wanted
    in every session in `~/.claude/settings.json`, or start the session at
    the root. Only one root was checked before this decision (the owner's
    `project11`, on 2026-11-30: neither file); a root registered before
@@ -57,13 +64,17 @@ superseded."
    at the root and from one in another `<root>/<y>/`.
 4. Still refused under such a root: a directory that is a git repository
    of its own (a package repository, or one of a package worktree's
-   repositories), with the nested-repository message; and the root's
-   registered worktrees directory and everything in it (a worktree is
-   entered from a session at the root).
+   repositories), with the nested-repository message; the root's
+   registered worktrees directory and everything in it, a repository
+   there included, with the worktrees-directory message (a worktree is
+   entered from a session at the root); and a dot-directory of the root
+   (`<root>/.repos-manifest/`, `<root>/.<name>/` and below), which holds
+   the root's own records or tooling, not work.
 5. An accepted session's output gains one line, `subdir=<x>`, the first
-   path component under the root, printed only then. `session_root.sh`
-   names no project type: what `<x>` means is the type adapter's
-   (`ros2_colcon` answers `adapter session_distro`).
+   path component under the root, printed only then. It names a
+   directory, never a distro: `session_root.sh` names no project type,
+   and only the type adapter's `session_distro` names a distro (on a
+   `ros2_colcon` root it answers from the directory the call comes from).
 
 Undo: revert the one condition in `session_root.sh` (and the `subdir=`
 line and the two skill lines that print it), and mark this ADR
@@ -79,8 +90,9 @@ superseded.
   at user scope (ADR-0020), reaches it.
 - What a session at the root remembers, resumes or was allowed is not
   shared with a session in `<root>/<x>/`, and the reverse.
-- Adding a `.claude/` or a `.mcp.json` to such a root later makes sessions
-  in its subdirectories refused again, with the message of decision 2.
+- Adding a `.claude/` or a `.mcp.json` to such a root, or to a directory
+  between it and a session's directory, later makes those sessions
+  refused again, with the message of decision 2.
 
 ## Alternatives Considered
 

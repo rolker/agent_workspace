@@ -124,7 +124,11 @@ rootsub() {
 # a repo worktree in src/); nogitwt: the same with a worktrees= override
 # under the root.
 mkdir -p "$R/nogit/d1/deep" "$R/nogit/d2/src" "$R/nogit/worktrees/issue-nogit-x-y-1/src" \
-    "$R/nogitwt/d1" "$R/nogitwt/wt/issue-1" "$R/claude1/x" "$R/mcp1/x" "$R/mcplink/x"
+    "$R/nogitwt/d1" "$R/nogitwt/wt/issue-1" "$R/claude1/x" "$R/mcp1/x" "$R/mcplink/x" \
+    "$R/nogit/.repos-manifest/resolved" "$R/nogit/.notes" "$R/mid/x/sub/deeper" "$R/mid/y/sub/deeper2" \
+    "$R/nogitws" "$WSC/wt2/issue-1"
+mkdir -p "$R/mid/x/.claude"                         # a .claude between the root and the session
+: > "$R/mid/y/sub/.mcp.json"                        # ...and a .mcp.json two levels down
 mkdir -p "$R/nogit/d2/src/pkg" && g -C "$R/nogit/d2/src/pkg" init -q
 g -C "$R/nogit/d2/src/pkg" commit -q --allow-empty -m init
 g -C "$R/nogit/d2/src/pkg" worktree add -q "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" 2>/dev/null
@@ -138,6 +142,8 @@ nogitwt  single_project  $R/nogitwt  worktrees=$R/nogitwt/wt
 claude1  single_project  $R/claude1
 mcp1     single_project  $R/mcp1
 mcplink  single_project  $R/mcplink
+mid      single_project  $R/mid
+nogitws  single_project  $R/nogitws  worktrees=$WSC/wt2
 REG
 root "at the root of a root in no git repository: no subdir= line" "$R/nogit" "$R/nogit" project nogit
 rootsub "a plain subdirectory of such a root is accepted, with subdir=" "$R/nogit/d1" "$R/nogit" nogit d1
@@ -149,17 +155,36 @@ check "the root's worktrees directory is refused" "$R/nogit/worktrees" refuse \
     "is in the worktrees directory ($R/nogit/worktrees) of the root $R/nogit" --
 check "a package worktree (a plain directory) in it is refused, never subdir=worktrees" "$R/nogit/worktrees/issue-nogit-x-y-1" refuse \
     "is in the worktrees directory ($R/nogit/worktrees)" --
-check "a repository of a package worktree is refused with the nested-repo message" "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" refuse \
-    "it is a git repository of its own" --
+check "a repository of a package worktree is refused for the worktrees directory, not as a nested repo" "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" refuse \
+    "is in the worktrees directory ($R/nogit/worktrees) of the root $R/nogit" --
+err="$(bash "$SR" --dir "$R/nogit/worktrees/issue-nogit-x-y-1/src/pkg" 2>&1 >/dev/null)"
+[[ "$err" != *"git repository of its own"* ]] && pass "...and not with the nested-repo reason" \
+    || fail "a package worktree's repository refused as a nested repo: $err"
+check "a worktrees= directory inside the workspace repository: refused for the worktrees directory" "$WSC/wt2/issue-1" refuse \
+    "is in the worktrees directory ($WSC/wt2) of the root $R/nogitws" --
+check "a dot-directory of the root is refused (the manifest tool's records)" "$R/nogit/.repos-manifest" refuse \
+    "is in $R/nogit/.repos-manifest, a dot-directory of the root $R/nogit" --
+check "...and below it" "$R/nogit/.repos-manifest/resolved" refuse "a dot-directory of the root $R/nogit" --
+check "...whatever its name" "$R/nogit/.notes" refuse "is in $R/nogit/.notes, a dot-directory" --
+check "a .claude between the root and the session: refused, naming it" "$R/mid/x/sub" refuse \
+    "and from the root down to it there is $R/mid/x/.claude/: a session started outside git reads the settings of its own directory only" --
+check "...also from further below" "$R/mid/x/sub/deeper" refuse "there is $R/mid/x/.claude/:" --
+rootsub "a .claude in the session's own directory is its own: accepted" "$R/mid/x" "$R/mid" mid x
+check "a .mcp.json two levels between: refused, naming it" "$R/mid/y/sub/deeper2" refuse "there is $R/mid/y/sub/.mcp.json:" --
+rootsub "...while the directory holding it is accepted" "$R/mid/y/sub" "$R/mid" mid y
 check "a worktrees= override under the root is refused too" "$R/nogitwt/wt/issue-1" refuse \
     "is in the worktrees directory ($R/nogitwt/wt) of the root $R/nogitwt" --
 rootsub "...while a plain subdirectory beside it is accepted" "$R/nogitwt/d1" "$R/nogitwt" nogitwt d1
 check "a root holding an empty .claude directory: refused, naming it and what to do" "$R/claude1/x" refuse \
-    "which is in no git repository and holds .claude/: a session started outside git reads the settings of its own directory, so what the root holds there (hooks, permission rules, MCP servers) would never reach a session in a subdirectory of the root -- move or remove .claude/ from $R/claude1, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $R/claude1" --
-check "a root holding only .mcp.json: refused, naming it" "$R/mcp1/x" refuse "holds .mcp.json:" --
-check "a root holding a .mcp.json link (dangling): refused, naming it" "$R/mcplink/x" refuse "holds .mcp.json:" --
+    "which is in no git repository, and from the root down to it there is $R/claude1/.claude/: a session started outside git reads the settings of its own directory only, so what a directory above it holds (hooks, permission rules, MCP servers) would never reach a session started in $R/claude1/x -- move or remove $R/claude1/.claude/, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $R/claude1" --
+check "a root holding only .mcp.json: refused, naming it" "$R/mcp1/x" refuse "there is $R/mcp1/.mcp.json:" --
+check "a root holding a .mcp.json link (dangling): refused, naming it" "$R/mcplink/x" refuse "there is $R/mcplink/.mcp.json:" --
 mkdir -p "$R/mcp1/.claude"
-check "a root holding both: refused, naming both" "$R/mcp1/x" refuse "holds .claude/ and .mcp.json:" --
+check "a root holding both: refused, naming both" "$R/mcp1/x" refuse "there is $R/mcp1/.claude/ and $R/mcp1/.mcp.json:" --
+mkdir -p "$R/mid/y/.claude"; : > "$R/mid/.mcp.json"
+check "three found, root down: listed with commas and a final and" "$R/mid/y/sub/deeper2" refuse \
+    "there is $R/mid/.mcp.json, $R/mid/y/.claude/ and $R/mid/y/sub/.mcp.json:" --
+rm -rf "$R/mid/y/.claude" "$R/mid/.mcp.json"
 root "the root itself is accepted whatever it holds" "$R/claude1" "$R/claude1" project claude1
 for d in "$R/gitroot/worktrees/issue-gitroot-1" "$WSC/wt/wtroot/issue-wtroot-1" "$R/gitroot/src/deeper" "$WSC/docs"; do
     out="$(bash "$SR" --dir "$d" 2>/dev/null)"

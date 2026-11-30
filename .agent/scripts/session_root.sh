@@ -38,22 +38,29 @@
 #     root is its registered hosting directory, never a package repository
 #     nested in it (docs/design.md, "Sessions and roots");
 #   - under a root in no git repository, the root's registered worktrees
-#     directory and everything in it: a session is started at the root, and
-#     a worktree is entered from there;
-#   - a subdirectory of a root in no git repository whose root holds a
-#     .claude (any, even empty) or a .mcp.json (a file or a link): a session
-#     started outside git reads the settings of its own directory, so what
-#     the root holds there (its hooks, permission rules, MCP servers) would
-#     never reach a session in the subdirectory. The message names what was
-#     found and what to do.
+#     directory and everything in it, a git repository there included
+#     (checked first, so this is the reason given): a session is started
+#     at the root, and a worktree is entered from there;
+#   - under a root in no git repository, a dot-directory of the root
+#     (<root>/.<name>/ and below, such as the manifest tool's
+#     .repos-manifest/): the root's own records or tooling, not a
+#     directory to work in;
+#   - a subdirectory of a root in no git repository when the root, or any
+#     directory between the root and it (not the directory itself), holds
+#     a .claude (any, even empty) or a .mcp.json (a file or a link): a
+#     session started outside git reads the settings of its own directory
+#     only, so what a directory above it holds (hooks, permission rules,
+#     MCP servers) would never reach it. The message names each path found
+#     and what to do.
 # A plain subdirectory <root>/<x>/ (or below) of a root in no git
-# repository that holds neither is accepted (ADR-0023, owner 2026-11-30),
+# repository with none of these is accepted (ADR-0023, owner 2026-11-30),
 # and the output gains subdir=<x>, the first path component under the
-# root, taken only after that rule accepted it. Such a session has its own
-# memory, history and approvals (Claude Code keys them by the start
-# directory). The script names no project type: "a subdirectory of the
-# root", not "a distro"; what <x> means is the type adapter's
-# (`adapter session_distro`).
+# root, taken only after those rules accepted it. Such a session has its
+# own memory, history and approvals (Claude Code keys them by the start
+# directory). subdir= names a directory, never a distro: the script names
+# no project type, and what the directory a session runs from means to a
+# type is the adapter's to say (`adapter session_distro`, the only answer
+# that names a distro).
 # None of this is about the workspace plugin, which is enabled once, at
 # user scope, and reaches every directory (skill_prefix.sh answers
 # agent-workspace: there).
@@ -187,10 +194,9 @@ if [[ -n "$S_REPO" && "$D_REPO" != "$S_REPO" ]]; then
 fi
 SUBDIR=""
 if [[ -z "$S_REPO" && "$DIR_PHYS" != "$S_ROOT" ]]; then
-    if [[ -n "$D_REPO" ]]; then
-        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, but $NESTED_WHY -- start the session at $S_ROOT" >&2
-        exit 1
-    fi
+    # The worktrees directory first, so a directory in it (a package
+    # repository there included, or a worktrees= directory inside another
+    # repository) is refused for that reason, not as a nested repository.
     WT_DIR=""
     if [[ -n "$S_NAME" ]]; then
         rc=0
@@ -202,23 +208,44 @@ if [[ -z "$S_REPO" && "$DIR_PHYS" != "$S_ROOT" ]]; then
         echo "session_root: $DIR_PHYS is in the worktrees directory ($WT_DIR) of the root $S_ROOT, which is in no git repository; a session is not started there -- start the session at $S_ROOT and enter the worktree from it" >&2
         exit 1
     fi
+    if [[ -n "$D_REPO" ]]; then
+        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, but $NESTED_WHY -- start the session at $S_ROOT" >&2
+        exit 1
+    fi
     if [[ "$DIR_PHYS" != "$S_ROOT"/* ]]; then
         # Not under the root and not in its worktrees directory: no rule
         # accepts it (root_of found it some other way).
         echo "session_root: $DIR_PHYS is not under the root $S_ROOT -- start the session at $S_ROOT" >&2
         exit 1
     fi
-    found=()
-    [[ -e "$S_ROOT/.claude" || -L "$S_ROOT/.claude" ]] && found+=(".claude/")
-    [[ -e "$S_ROOT/.mcp.json" || -L "$S_ROOT/.mcp.json" ]] && found+=(".mcp.json")
-    if [[ ${#found[@]} -gt 0 ]]; then
-        what="${found[0]}"
-        [[ ${#found[@]} -eq 2 ]] && what="${found[0]} and ${found[1]}"
-        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, which is in no git repository and holds $what: a session started outside git reads the settings of its own directory, so what the root holds there (hooks, permission rules, MCP servers) would never reach a session in a subdirectory of the root -- move or remove $what from $S_ROOT, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $S_ROOT" >&2
+    rel="${DIR_PHYS#"$S_ROOT"/}"
+    first="${rel%%/*}"
+    if [[ "$first" == .* ]]; then
+        echo "session_root: $DIR_PHYS is in $S_ROOT/$first, a dot-directory of the root $S_ROOT (the root's own records or tooling, not a directory to work in); a session is not started there -- start the session at $S_ROOT or in a plain directory under it" >&2
         exit 1
     fi
-    rel="${DIR_PHYS#"$S_ROOT"/}"
-    SUBDIR="${rel%%/*}"
+    # The root and every directory between it and <dir> (not <dir> itself,
+    # whose settings a session there reads): a .claude or .mcp.json in any
+    # of them would never reach the session.
+    found=()
+    d="$S_ROOT"
+    rest="$rel"
+    while :; do
+        [[ -e "$d/.claude" || -L "$d/.claude" ]] && found+=("$d/.claude/")
+        [[ -e "$d/.mcp.json" || -L "$d/.mcp.json" ]] && found+=("$d/.mcp.json")
+        [[ "$rest" == */* ]] || break
+        d="$d/${rest%%/*}"
+        rest="${rest#*/}"
+    done
+    if [[ ${#found[@]} -gt 0 ]]; then
+        what="${found[0]}"
+        for ((i = 1; i < ${#found[@]}; i++)); do
+            if (( i == ${#found[@]} - 1 )); then what="$what and ${found[i]}"; else what="$what, ${found[i]}"; fi
+        done
+        echo "session_root: $DIR_PHYS lies under the root $S_ROOT, which is in no git repository, and from the root down to it there is $what: a session started outside git reads the settings of its own directory only, so what a directory above it holds (hooks, permission rules, MCP servers) would never reach a session started in $DIR_PHYS -- move or remove $what, or put a rule you want in every session in ~/.claude/settings.json, or start the session at $S_ROOT" >&2
+        exit 1
+    fi
+    SUBDIR="$first"
 fi
 
 report() {

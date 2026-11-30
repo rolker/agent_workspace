@@ -251,13 +251,15 @@ no git repository that holds no `.claude` and no `.mcp.json`.
   starts from names its root, and nothing records where a session started. `session_root.sh` refuses
   a package repository nested in a root (a multi-repo project's root is its registered hosting
   directory, above). Under a root in no git repository it accepts a plain subdirectory `<root>/<x>/`
-  (and below) only when the root holds no `.claude` and no `.mcp.json`, since a session started outside
-  git reads the settings of its own directory and would miss them; it then prints one more line,
-  `subdir=<x>`, which `/start-task` and `run-issue` show. A root that holds either is refused, the
-  message naming what was found and what to do, and so are the root's registered worktrees directory
-  and everything in it (ADR-0023, owner 2026-11-30). Such a session has its own memory, history and
-  approvals, which Claude Code keys by the start directory. `session_root.sh` names no project type: what
-  `<x>` means is the adapter's (`ros2_colcon`'s `session_distro`, the distro). None of this is about the
+  (and below) only when neither the root nor a directory between it and the session's holds a `.claude`
+  or a `.mcp.json`, since a session started outside git reads the settings of its own directory only and
+  would miss them; it then prints one more line, `subdir=<x>`, which `/start-task` and `run-issue` show.
+  When one holds either, the session is refused, the message naming each path found and what to do; so
+  are the root's registered worktrees directory and everything in it (checked first, so that is the reason
+  given) and a dot-directory of the root such as `.repos-manifest/` (ADR-0023, owner 2026-11-30). Such a
+  session has its own memory, history and approvals, which Claude Code keys by the start directory.
+  `subdir=` names a directory, never a distro: `session_root.sh` names no project type, and only the
+  adapter's `session_distro` names a distro (ADR-0024). None of this is about the
   plugin, which reaches every directory (ADR-0018 decision 6, ADR-0020).
 - Two exceptions to working only under the root, both per-machine, gitignored workspace configuration
   the project's onboarding owns, not tracked changes to the workspace. A project session writes its own
@@ -1103,7 +1105,7 @@ no section of this file carries that ADR.
 | [0020](decisions/0020-plugin-enabled-once-at-user-scope.md) | The plugin is enabled once, at user scope; nothing is written into a project checkout; the workspace checkout's tracked settings set it to false, and a session in a subdirectory of the checkout lists each shipped skill under both names (accepted, 2026-11-12). Decision 6's refusal of a subdirectory of a root in no git repository is superseded by ADR-0023 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-12 |
 | [0021](decisions/0021-a-project-session-may-register-its-own-folder.md) | A session started in a folder that is not registered may write that folder's own registry line and settings file through one guarded script, `register_session_root.sh`, and nothing else in the workspace; the script is not promoted, so each call asks for permission; registration from the workspace keeps working | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-13 |
 | [0022](decisions/0022-a-part-owns-its-inside.md) | A part of a root may carry its own goals, design and roadmap; the root's design describes it only by what crosses its boundary and points at the part's design, the one current picture of that part; no limit on levels in the rule, one followed by the sit-rep's checker; scopes ADR-0017 | in force | [Documentation layers](#documentation-layers) | yes 2026-11-18 |
-| [0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) | A session may start in `<root>/<x>/` of a root in no git repository when the root has no `.claude` and no `.mcp.json`; `session_root.sh` then prints `subdir=<x>`; memory, history and approvals are per start directory; supersedes ADR-0020 decision 6's second refusal only | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-30 |
+| [0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) | A session may start in `<root>/<x>/` of a root in no git repository when neither the root nor a directory between it and the session's has a `.claude` or a `.mcp.json`, and not in a dot-directory of the root; `session_root.sh` then prints `subdir=<x>`, a directory, not a distro; memory, history and approvals are per start directory; supersedes ADR-0020 decision 6's second refusal only | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-11-30 |
 | [0024](decisions/0024-session-distro-verb.md) | The `session_distro` adapter verb: the distro the calling directory chooses, asked by `worktree_create.sh` before it makes a package worktree and recorded as `distro=` in its header, which `ros2_colcon` reads from inside the worktree | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-11-30 |
 
 Plan-level decisions that never got an ADR: none are listed. The plan for this rewrite names none that
@@ -1262,6 +1264,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Sessions and roots, Decision register | A session may start in a subdirectory of a root in no git repository (issue 503 part 3, ADR-0023, owner 2026-11-30, superseding ADR-0020 decision 6's second refusal): the Now block names ADR-0023; the root-rule bullet says `session_root.sh` accepts `<root>/<x>/` when the root holds no `.claude` and no `.mcp.json`, prints `subdir=<x>` then, refuses a root that holds either (naming what was found) and the root's registered worktrees directory, that such a session has its own memory, history and approvals, and that what `<x>` means is the adapter's; register row 0023 is added (23 rows) and row 0020 notes the supersession. Sessions and roots grows by 7 lines, past the 60-line prompt: the bullet names the script and the ADR that hold the rule, so no detail moves | #503 | 1307 |
 | 2026-11-30 | Registry and adapters, Worktrees, Decision register | The distro is carried into a package worktree (issue 503 part 3): the contract gains a 14th verb, `session_distro` (what it prints for each type and route), Table 2 its row (tally 4 no-op), register row 0011 its count; the Worktrees base bullet says the `.worktree-repos` header records `distro=` from that verb, asked first, and that `ros2_colcon` reads it from inside the worktree, with the mechanics in `docs/manifest/design.md`. Registry and adapters grows by 4 lines and Worktrees by 3, both past the 60-line prompt: the rule lives in the `ros2_colcon/adapter.sh` header and the manifest design, so no detail moves | #503 | 1316 |
 | 2026-11-30 | Registry and adapters, Decision register | The 14th verb, `session_distro`, gets its own ADR, ADR-0024 (a review finding on issue 503 part 3: a verb-count change needs a new ADR per ADR-0008, as ADR-0019 did for `repo_pin`): the contract bullet cites ADR-0024 for 14, register row 0011 says its Status notes 14 verbs, and row 0024 is added (24 rows). No section grows | #503 | 1318 |
+| 2026-11-30 | Sessions and roots, Decision register | Review findings on issue 503 part 3: `session_root.sh` checks every directory between the root and the session's for a `.claude` or `.mcp.json` too (ADR-0023, as a consequence of the owner's condition), refuses a dot-directory of the root, and checks the worktrees directory first so its reason is the one given; `subdir=` is said to name a directory, never a distro (only `session_distro` names one, ADR-0024); register row 0023 says so. Sessions and roots grows by 2 lines; the rules stay in the script's header and the ADR | #503 | 1321 |
 
 ## Glossary
 
