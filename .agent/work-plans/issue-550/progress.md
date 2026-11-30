@@ -577,3 +577,40 @@ The two must-fix were reproduced with the test suite's own gh stub (copied into 
 - [x] (must-fix) The "failing since" walk only checks the attempt of the oldest red result, so a red result from attempt > 1 in the middle of the streak still backdates the start: runs push G (Nov 24, passed), P (Nov 25, attempt 1, failed), Q (created Nov 26, attempt 2 failed Nov 29, attempt 1 not read), V (Nov 28, failed) print "failing since 2026-11-25 (the first failed run after the last passing one)". If Q's attempt 1 passed on Nov 26, the newer commit passed after P, and the date claims more than the runs read show: the round 2 must-fix for runs other than the oldest. Fix direction open (for example: a red result from an attempt above 1 anywhere in the walk stops it with "at least"); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:421-439`
 - [x] (must-fix) The script_reference row for `sitrep_ci_main.sh` was not updated for 4f637bb9 and c84c0bbb: it still says each workflow's "last 50 runs on the branch" and "leaves out `dynamic` and pull-request runs" (now: three lists per counted event, only push, schedule and workflow_dispatch counted), "in every run read" (now "every finished run read"), and says nothing of a workflow that is not a check of the branch (left out, counted in the first line) or of none's new meaning. — `.agent/knowledge/script_reference.md:59`
 - [x] (suggestion) "failing since at least <date>" can print a date later than the latest failed run, which reads as a contradiction: the same runs with P passed print "failing since at least 2026-11-29 (an earlier attempt of its run was not read); latest failed run 2026-11-28". True (the newest commit has been red since at least then) but weaker than the runs show; the earliest start among the red results read would match the data. — `.agent/scripts/sitrep_ci_main.sh:437-439`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03fc99b80a5793c4, resume 3 of 3)
+
+**PR**: #619 at `e1443caf`
+**Addressed**: Local Review at `eeddaddb` (2026-11-30 14:34 -05:00)
+**Commits**: 8062a09c, e1443caf
+
+### Actions
+- [x] (must-fix) A red result from an attempt above 1 in the middle of the streak backdated the start. "Failing since" is now ONE rule, as the host directed. The special cases, the separate "failing in every finished run read" form among them, are deleted. — `.agent/scripts/sitrep_ci_main.sh` (the since walk in `Workflow.evaluate`, header) (8062a09c)
+- [x] (suggestion) "at least" could print a date after the latest failure. The date is now the earliest start among the red results walked, which include the newest, so it is never after "latest failed run". — same change (8062a09c)
+- [x] (must-fix) The script_reference row for `sitrep_ci_main.sh` now matches the code. — `.agent/knowledge/script_reference.md:59` (e1443caf)
+
+### The rule as implemented
+- Walk back from the newest red result, past cancelled and skipped runs, through the consecutive red results read. A red result from an attempt above 1 is the last one walked, because the attempt before it was not read. The date is the earliest attempt start among the red results walked.
+- The line reads "failing since <date> (the first failed run after the last passing one)" only when the walk ended at a passing result it read. Since a re-run ends the walk first, this also means every red result in the streak was a first attempt.
+- Otherwise it reads "failing since at least <date> (<one reason>)". The reasons are: no passing run among the runs read; the run before it ended <c>; the run before it could not be read; the run before it has not finished; an earlier attempt of its run was not read.
+- "latest failed run <date>" is the newest red result's attempt start.
+
+### One point where the code differs from the direction's wording
+The direction says to walk "through the consecutive red results read". Taken literally, the walk would pass a re-run's red result, and on the reviewer's case print "since at least 2026-11-25". If Q's unread attempt 1 passed on Nov 26, that date claims more than the runs read show. So the walk counts that red result and stops there: what lies before it (the earlier attempt) is unread, which is one of the direction's own "at least" cases. That drops precision rather than adding a branch. Both of the reviewer's variants now print "failing since at least 2026-11-28 (an earlier attempt of its run was not read); latest failed run 2026-11-28".
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: the reviewer's two cases. G passed Nov 24; P failed (or passed) Nov 25, attempt 1; Q was created Nov 26, its attempt 2 failed Nov 29, attempt 1 not read; V failed Nov 28. Both failed against the previous script: the first printed "failing since 2026-11-25 (the first failed run …)", the second "since at least 2026-11-29 … latest failed run 2026-11-28".
+- New: "a streak of first attempts that ends at a passing run read keeps the plain wording" ("failing since 2026-11-25 (the first failed run after the last passing one); latest failed run 2026-11-28"). It guards the plain form and also passed on the previous script, which already handled this case.
+- Changed to the one rule: three cases that expected "failing in every finished run read … (no passing run among the N runs of it read)" now expect "failing since at least <date> (no passing run among the runs read)". The left-out-count case is now "passing pull_request runs are not passing runs read", and one label no longer says "never 'since'".
+- Against the previous script, the new suite gave 5 FAIL, 126 passed.
+- Skill steps 6 and 8 (`.claude/skills/sitrep/SKILL.md`) state the one rule. In `test_skill_paths.sh`, three pins replace the two "failing in every finished run read" pins; all three are absent from the previous skill text. The pin "never a start date the runs do not show" still holds.
+- The reference row now says: three lists per counted event (`--event` push, schedule, workflow_dispatch, filtered by GitHub, merged; a full list stops the merge), other events left out, a workflow that is not a check of the branch gets no line and is counted in the first line of green and running, none means no active workflow has run as a check, dates are the attempt's start, and the one since rule. No suite names that file.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 131 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
