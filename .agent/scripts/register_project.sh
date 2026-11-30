@@ -917,6 +917,19 @@ if [ -n "$MANIFEST" ]; then
         # given; init reads the file from the repo, and refuses what is
         # not a git repo (the registry line is rolled back then).
         if manifest_is_url "$MANIFEST"; then
+            # What init refuses by the tool's own rules (_check_path, and
+            # its four URL schemes, compared as written), refused here so a
+            # dry run does not pass it; the rest of the URL is init's.
+            if [[ "$M_PATH" == /* || "/$M_PATH/" == */../* ]]; then
+                echo "ERROR: --manifest-path $M_PATH: the manifest file is named by its path relative to the top of the repo, with no leading '/' and no '..' part" >&2
+                final refused "give --manifest-path a path relative to the top of the repo" 1
+            fi
+            case "$MANIFEST" in
+                https://*|http://*|ssh://*|file://*) ;;
+                *://*)
+                    echo "ERROR: --manifest $_m_shown: the manifest tool reads a repo URL that starts with https://, http://, ssh:// or file:// (written so), or a [user@]host:path location" >&2
+                    final refused "give --manifest the repo's https, http, ssh or file URL, or a [user@]host:path location" 1 ;;
+            esac
             M_ABS="$MANIFEST"
         else
             echo "ERROR: --manifest $_m_shown with --manifest-path: --manifest is then the git repo that holds the manifest file, as a URL or git location (scheme://..., [user@]host:path); a manifest file on the local disk is given to --manifest without --manifest-path" >&2

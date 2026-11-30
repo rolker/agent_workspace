@@ -939,6 +939,27 @@ for dry in "" --dry-run; do
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest org/sys.git: no such file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
 done
 
+echo "TEST: --manifest-path absolute or with a '..' part, and a repo URL whose scheme the tool does not read, are refused before anything is written, a dry run too"
+for dry in "" --dry-run; do
+    for mp in /etc/m.yaml ../m.yaml a/../m.yaml sys/..; do
+        out="$(mreg "$MG" --manifest "$MGURL" --manifest-path "$mp" --distro fakefox $dry)"; rc=$?
+        check "--manifest-path $mp ${dry:-(real run)}: refused, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: --manifest-path $6: the manifest file is named by its path relative to the top of the repo"* && "$2" == *"NEXT=give --manifest-path a path relative to the top of the repo"* && "$2" != *secret* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^gitform " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$MG" "$MLOG" "$WSM/.agent/projects.local" "$mp"
+    done
+    for loc in ftp://example.invalid/sys.git git://example.invalid/sys.git HTTPS://example.invalid/sys.git; do
+        out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+        check "--manifest $loc ${dry:-(real run)}: refused, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: --manifest $6: the manifest tool reads a repo URL that starts with https://, http://, ssh:// or file://"* && "$2" == *"NEXT=give --manifest the repo'"'"'s https, http, ssh or file URL, or a [user@]host:path location"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^gitform " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$MG" "$MLOG" "$WSM/.agent/projects.local" "$loc"
+    done
+done
+for mp in sys/m.yaml a/..b/m.yaml ./m.yaml; do
+    out="$(mreg "$MG" --manifest "$MGURL" --manifest-path "$mp" --distro fakefox --dry-run)"; rc=$?
+    check "--manifest-path $mp: a path in the repo, the dry run passes as before" \
+        bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init https://***@example.invalid/sys.git --manifest-path $3 --distro-dirs"* ]]' _ "$rc" "$out" "$(printf '%q' "$mp")"
+done
+
 echo "TEST: --manifest-path: a type that lists local-file only is refused for the git form, and no type is chosen for it"
 cp "$WSM/.agent/project_types/ros2_colcon/registration.conf" "$SANDBOX/rc.conf.orig"
 sed -i 's/^manifest=.*/manifest=local-file/' "$WSM/.agent/project_types/ros2_colcon/registration.conf"
