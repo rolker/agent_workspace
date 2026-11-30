@@ -320,3 +320,25 @@ Codex ran alone (about 37 s, EXIT=0) on the pull request's title, URL and final 
 - [x] (must-fix) The set-up refusal, now also printed for `setup --distro <x> --role/--with` with no --manifest, says "Setup with no arguments runs the tool's sync there: cd <root> && <tool> sync --distro <x>"; setup with no arguments syncs the calling directory's distro (`_rc_tool_sync` with no argument), not <x>, and for an <x> not yet recorded that command fails. Name the sync step without the given distro, or say it is the step for <x> once recorded — `.agent/project_types/ros2_colcon/adapter.sh:1500` (reached from :1566)
 - [x] (suggestion) In `--dir` mode `known="$(_rc_tool_distros)"` ignores the listing's status (errexit is off under `|| return 1`); a failed listing would let a call from a resolved distro's directory pass as from no distro. Refuse when the listing fails — `.agent/project_types/ros2_colcon/adapter.sh:919` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
 - [x] (suggestion) The new sentence "A .worktree-repos there that cannot be read ... is refused" holds for a regular file only: the `-f` gate passes a dangling link or a directory of that name as no record (the workspace's worktree scripts use the same `-f` test). Say "an unreadable file", or refuse a non-file entry — `.agent/project_types/ros2_colcon/adapter.sh:859` (sentence at :97, and docs/manifest/design.md:216) (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 16:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a8a0b965c77da254c, resume 2 of 3)
+
+**PR**: #630 at `75430168`
+**Addressed**: Local Review at `591a5238` (2026-11-30 16:49 -05:00)
+**Commits**: 75430168
+
+### Actions
+- [x] (must-fix) The set-up refusal printed `sync --distro <x>` for the --distro given, while setup with no arguments syncs the calling directory's distro — `.agent/project_types/ros2_colcon/adapter.sh:1498-1504` (callers :1568, :1595 no longer pass the distro). Final message: "ERROR: <root> is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there, for the distro the directory it is run from chooses: .agent/scripts/adapter --project <name> setup; to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project <name> setup --distro <distro>". The `--manifest` caller printed the same false step on main; the rewording fixes both. New assertions (`test_ros2_colcon.sh:3333-3335`, `:4751-4753`): the new text, and no `sync --distro <x>` in either refusal; they failed before the fix (8 FAIL), pass after. `docs/manifest/design.md` does not repeat the claim; unchanged.
+- [x] (suggestion) `--dir` mode ignores a failed listing — `adapter.sh:919` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) "cannot be read" holds for a regular file only — `adapter.sh:859`, `:97`, `docs/manifest/design.md:216` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: === Results: 1528 passed, 0 failed, 0 skipped ===
+- `bash .agent/scripts/tests/test_adapter.sh`: === Results: 267 passed, 0 failed ===
+- `bash .agent/scripts/tests/test_register_project.sh` (it checks set-up refusals too): test_register_project: 419 passed, 0 failed
+- `.agent/scripts/check_design_anchors.sh`: exit 0
+- Full pre-commit pass left to the host; commits with SKIP=validate-script-tests. Not pushed.
