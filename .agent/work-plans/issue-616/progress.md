@@ -244,3 +244,21 @@ The review's two suggestions, deferred by the fix pass, for the findings questio
 Also for that issue, from the plan and implement passes: the same late-stop shape in `sync.py` (`_remove_temporary`) and `init.py` (`rmtree(aside)`), where at most an empty temporary directory is left; neither file was changed.
 
 Outside reviewers: Codex ran in the one review round, with substance (the must-fix); Gemini ran, with some substance (the first suggestion). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 15:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #626 at `66f7b38f`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Cross-model: codex completed (EXIT=0, under a minute) on the title, URL and final diff only; Copilot not requested (owner, 2026-11-30). Lead checks: tests/test_output.py 74 passed; a scratch probe stopped the cleanup once and twice after the discard rename and inside the removal, and planted a symbolic link at the derived `.new-` name: the output stayed the new one, the stop was re-raised, nothing outside the run was removed, the link was not followed, and the next run left only `--out`.
+Dismissed: codex #1 (must-fix, `output.py:212`, a directory swapped in at the `moved` name between passes is removed) needs a hostile writer in the parent between two passes; the ordinary first pass (rename, then `_remove_ours`) and the code before this pull request have the same rename-then-remove window, so the retry adds no exposure.
+Downgraded: codex #2 (must-fix to suggestion) needs a foreign entry at `.<name>.new-<this pid>-<old's random part>`; the probe shows the rename then fails with a warning and the `.old-` directory is swept by the next run while `--out` exists, as any discard failure was before.
+
+### Findings
+- [ ] (suggestion) The derived `.new-` name is not reserved as the mkdtemp one was: a planted entry there makes the discard fail (warning, `.old-` left for the sweep), and an empty directory there is replaced by the rename; fall back to a fresh mkdtemp name when the rename fails — `tools/repos-manifest/src/repos_manifest/output.py:205`
+- [ ] (suggestion) A stop landing after `kept, old = old, None` and before the warning is printed makes the second pass skip the warning that names where the previous output is kept; clear `old` after the print — `tools/repos-manifest/src/repos_manifest/output.py:370`
