@@ -144,3 +144,13 @@ The plan is sound and each change refuses only inputs the tool itself refuses (c
 - [ ] Item 9: `DUP_FIELD` only in the `--distro|--role` arm, message saying one distro (finding 7)
 - [ ] Item 12: ADR table wording and References bullet form; quote check before and after (finding 8)
 - [ ] PR description: plan's item-number slips, Serves section, principle name (finding 9)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:31 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is ready on condition that its findings are followed; none is an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `f8d00675` found the plan ready provided the implementer follows findings 1 to 6; all nine go into the implement handoff as directions. It checked each changed check against inputs that work today and found none newly refused except what the manifest tool itself refuses. Finding 1 changes the plan's item 4: a refused value is quoted with `printf '%q'` only when it holds a control character, not with `${var@Q}` (which would change every refusal line on the route the owner is testing, break three existing tests and need bash 4.4).
