@@ -664,3 +664,17 @@ No open findings at this head (plain text, not a box: nothing to act on).
 The body was written at `87260f76` and is stale in four places: the approach list (pull-request runs only, no per-event lists, no since rule, no attempt dating, no not-a-check rule), the test count (109; the last suite run recorded is 131), the Review section (stops at round 3 and the first triage; main merged three times, now four; the "approval before the last merge" line no longer applies, round 4 approved after it) and the pre-commit line (names `ca8205ff`; the host's pass on the current head is running). Replacement text is in the hand-back.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer in the dialog, to "How should pull request 619 be merged?": "Merge now, skip CI wait (Recommended)". The option read: "Merge at once on the strength of the reviews and the green local pass; the CI wait is skipped for this merge on your word, as for pull request 609. CI still runs on main afterwards. Undo: revert the merge commit on main." So merge_pr.sh is run with --no-wait on his word for this merge.
+
+The dialog showed: what part 1 does (a read-only sit-rep check of CI on the default branch; no merge behaviour or CI configuration changed); before publishing, two plan reviews and three code review rounds with Gemini and Codex in the first two, 5 must-fix found and fixed; after publishing, a Codex cold read and three more rounds, 4 must-fix found and fixed with tests, the last round approved with nothing open and triage with nothing open (Integrated Review at d8e58fad, Reviews-read none); the host's full pre-commit pass on ffde6613, the reviewed head: every hook and suite passed, exit 0; CI on the pushed head: 3 jobs passed, 7 running; main 22 commits ahead of the last merge of main into the branch, touching no file this change reads, GitHub reporting the pull request mergeable; Codex ran three times, Gemini three times, Copilot not requested on his word of 2026-11-30. The cold read ran for this pull request, so step 9a has nothing to route; no review is on the pull request.
+
+Part 1 of 3: the pull request says Part of #550, so the issue stays open. Part 2 starts with a fresh run and a plan checkpoint answered revise, carrying the second plan review's findings 1 to 6 and the owner's answers of 2026-11-30 to P1 (a trial merge with main before the pre-merge local pass: yes), P2 (the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes) and P3 (under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes).
