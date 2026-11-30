@@ -40,6 +40,7 @@ import yaml
 
 from .masking import mask_url
 from .selection import Resolved
+from .signals import Stopped
 from .yamlload import ManifestError, has_unsafe_char
 
 MARKER = ".repos-manifest-output"
@@ -191,18 +192,20 @@ def _remove_ours(path: Path) -> Optional[str]:
     return None
 
 
-def _discard_previous_output(old: Path, parent: Path, name: str) -> Optional[str]:
-    """Remove the previous output, aside in `old` after a good swap. It is first renamed to a
-    `.new-` name, which a later run sweeps but never puts back, so a removal cut short can never
-    come back as the output. Returns why it could not be removed, or None."""
+def _discard_previous_output(old: Path, name: str) -> Optional[str]:
+    """Remove the previous output, aside in `old` after a good swap. It is first renamed to the
+    `.new-` name with the same process id and random part as `old`, which a later run sweeps but
+    never puts back, so a removal cut short can never come back as the output. Each step looks
+    at the disk first, so a second call finishes what a call cut short began. Returns why it
+    could not be removed, or None."""
+    old_prefix = f".{name}.old-"
+    doomed = old.with_name(f".{name}.new-" + old.name[len(old_prefix) :])
     try:
-        doomed = Path(tempfile.mkdtemp(prefix=_temp_prefix(name, "new"), dir=parent))
+        if os.path.lexists(old):
+            os.rename(old, doomed)
+        if not os.path.lexists(doomed):
+            return None
     except OSError as exc:
-        return exc.strerror or "an OS error"
-    try:
-        os.rename(old, doomed)  # onto the empty directory mkdtemp made
-    except OSError as exc:
-        _remove_ours(doomed)
         return exc.strerror or "an OS error"
     return _remove_ours(doomed)
 
@@ -343,6 +346,36 @@ def write_output(
             f"{where}: cannot be written ({exc.strerror or 'an OS error'})"
         ) from None
     old = None
+
+    def cleanup() -> None:
+        # Whatever stopped the run (an OS error, or an interrupt where signals cannot be held),
+        # the output is the previous one or the new one, never neither. What is on the disk
+        # says how far the swap got: no `--out` means the previous output is aside, in `old`.
+        # Each step looks at the disk first, so a second call finishes what one cut short
+        # began; a warning printed just before the cut can then be printed again.
+        nonlocal old
+        if old is not None and not os.path.lexists(out_abs):
+            try:
+                os.rename(old, out_abs)
+            except OSError:
+                # It stays where it is, marked, and is not removed by this run.
+                kept, old = old, None
+                print(
+                    f"WARNING: {where}: is now missing; the previous output is kept in {kept},"
+                    f" and the next {again} puts it back if {named} is still missing",
+                    file=sys.stderr,
+                )
+        if new.exists():
+            _remove_ours(new)
+        if old is not None:
+            problem = _discard_previous_output(old, name)
+            if problem is not None:
+                print(
+                    f"WARNING: {where}: the previous output, moved aside beside it, could"
+                    f" not be removed ({problem}); a later {again} tries again",
+                    file=sys.stderr,
+                )
+
     try:
         # mkdtemp makes a private directory. The output keeps the mode of the one it replaces,
         # or gets the mode a plain mkdir would.
@@ -370,28 +403,14 @@ def write_output(
             f"{where}: cannot be written ({exc.strerror or 'an OS error'})"
         ) from None
     finally:
-        # Whatever stopped the run (an OS error, or an interrupt where signals cannot be held),
-        # the output is the previous one or the new one, never neither. What is on the disk
-        # says how far the swap got: no `--out` means the previous output is aside, in `old`.
-        if old is not None and not os.path.lexists(out_abs):
-            try:
-                os.rename(old, out_abs)
-            except OSError:
-                # It stays where it is, marked, and is not removed by this run.
-                print(
-                    f"WARNING: {where}: is now missing; the previous output is kept in {old},"
-                    f" and the next {again} puts it back if {named} is still missing",
-                    file=sys.stderr,
-                )
-                old = None
-        if new.exists():
-            _remove_ours(new)
-        if old is not None and old.exists():
-            problem = _discard_previous_output(old, parent, name)
-            if problem is not None:
-                print(
-                    f"WARNING: {where}: the previous output, moved aside beside it, could"
-                    f" not be removed ({problem}); a later {again} tries again",
-                    file=sys.stderr,
-                )
+        # A stop held during the two renames is raised when they are done, in the body above,
+        # before this cleanup. One taken by another thread, or arriving after the swap, can be
+        # raised in the cleanup itself: it is then run again to the end and the stop raised
+        # after it. A second stop during that pass ends the run at once; what it leaves is
+        # marked, and a later run to the same place removes it.
+        try:
+            cleanup()
+        except Stopped:
+            cleanup()
+            raise
     return [out_abs / file_name for file_name in files]

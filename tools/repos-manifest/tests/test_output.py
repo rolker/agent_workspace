@@ -14,6 +14,7 @@ import pytest
 from repos_manifest import output
 from repos_manifest.cli import main
 from repos_manifest.output import MARKER, strip_head_comment
+from repos_manifest.signals import Stopped
 
 MANIFEST = """\
 distros: [jazzy]
@@ -677,6 +678,117 @@ def test_ctrl_c_during_the_swap_leaves_the_new_output_and_says_so(
     assert "# role: robot\n" in (out / "layers.txt").read_text()
     assert _names(tmp_path) == ["m.manifest.yaml", "out"]
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def _stopped_after_the_swap(manifest, out, capsys):
+    """Resolve over `out` and check what a stop after a good swap leaves: the stop's exit
+    status and message, and the new output in place."""
+    assert _resolve(manifest, out, "--role", "robot", "--distro", "jazzy") == 128 + signal.SIGINT
+    assert capsys.readouterr().err == (
+        f"ERROR: stopped by SIGINT after --out {out} was replaced by the new output\n"
+    )
+    assert "# role: robot\n" in (out / "layers.txt").read_text()
+
+
+def test_a_stop_before_the_previous_output_is_removed_lets_the_removal_finish(
+    manifest, tmp_path, monkeypatch, capsys
+):
+    # A stop taken by another thread, or arriving just after the swap, is raised wherever the
+    # cleanup is; the cleanup runs again and the previous output is removed before the run ends.
+    out = tmp_path / "out"
+    assert _resolve(manifest, out, "--role", "dev", "--distro", "jazzy") == 0
+    capsys.readouterr()
+    real_discard = output._discard_previous_output
+    calls = []
+
+    def discard(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise Stopped(signal.SIGINT)
+        return real_discard(*args)
+
+    monkeypatch.setattr(output, "_discard_previous_output", discard)
+    _stopped_after_the_swap(manifest, out, capsys)
+    assert _names(tmp_path) == ["m.manifest.yaml", "out"]
+
+
+def test_a_stop_after_the_previous_output_is_moved_to_be_removed_lets_the_removal_finish(
+    manifest, tmp_path, monkeypatch, capsys
+):
+    # Cut between the rename of the previous output to its `.new-` name and its removal: the
+    # second pass finds it under that name and removes it.
+    out = tmp_path / "out"
+    assert _resolve(manifest, out, "--role", "dev", "--distro", "jazzy") == 0
+    capsys.readouterr()
+    real_remove = output._remove_ours
+    stopped = []
+
+    def remove(path):
+        if path.name.startswith(".out.new-") and not stopped:
+            stopped.append(path)
+            raise Stopped(signal.SIGINT)
+        return real_remove(path)
+
+    monkeypatch.setattr(output, "_remove_ours", remove)
+    _stopped_after_the_swap(manifest, out, capsys)
+    assert stopped
+    assert _names(tmp_path) == ["m.manifest.yaml", "out"]
+
+
+def test_a_stop_early_in_the_cleanup_lets_the_removal_finish(
+    manifest, tmp_path, monkeypatch, capsys
+):
+    # Cut at the first check of the run's own hidden directories after the swap, before the
+    # removal of the previous output has started.
+    out = tmp_path / "out"
+    assert _resolve(manifest, out, "--role", "dev", "--distro", "jazzy") == 0
+    capsys.readouterr()
+    real_rename = os.rename
+    real_exists = output.Path.exists
+    swapped = []
+    stopped = []
+
+    def rename(src, dst):
+        real_rename(src, dst)
+        if os.path.basename(dst) == "out":  # the second rename: the new output in place
+            swapped.append(dst)
+
+    def exists(self, *args, **kwargs):
+        hidden = self.name.startswith(".out.new-") or self.name.startswith(".out.old-")
+        if swapped and hidden and not stopped:
+            stopped.append(self)
+            raise Stopped(signal.SIGINT)
+        return real_exists(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(output.os, "rename", rename)
+        patch.setattr(output.Path, "exists", exists)
+        _stopped_after_the_swap(manifest, out, capsys)
+    assert stopped
+    assert _names(tmp_path) == ["m.manifest.yaml", "out"]
+
+
+def test_a_second_stop_during_the_cleanup_ends_the_run_and_a_later_run_sweeps_the_leftover(
+    manifest, tmp_path, monkeypatch, capsys
+):
+    # Not a regression test (the code before the fix leaves the same): a stop on every pass
+    # ends the run at once, with the new output in place and the previous one left marked, and
+    # the next resolve to the same place removes it once this process has ended.
+    out = tmp_path / "out"
+    assert _resolve(manifest, out, "--role", "dev", "--distro", "jazzy") == 0
+    capsys.readouterr()
+
+    def discard(*args):
+        raise Stopped(signal.SIGINT)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(output, "_discard_previous_output", discard)
+        _stopped_after_the_swap(manifest, out, capsys)
+    left = [p for p in tmp_path.iterdir() if p.name.startswith(".out.")]
+    assert len(left) == 1 and (left[0] / MARKER).is_file()
+    monkeypatch.setattr(output, "process_has_ended", lambda pid: True)
+    assert _resolve(manifest, out, "--role", "robot", "--distro", "jazzy") == 0
+    assert _names(tmp_path) == ["m.manifest.yaml", "out"]
 
 
 def test_ctrl_c_while_resolving_says_nothing_was_written(manifest, tmp_path, monkeypatch, capsys):
