@@ -241,3 +241,36 @@ Dismissed: Codex's race (a first resolve of `<y>` finishing during `setup --dist
 ### Cross-model
 - Gemini: ran, complete; one must-fix claimed (item 7 path, downgraded to suggestion: the set-up refusal is right, only its sync step is weak), six suggestions, two kept.
 - Codex: ran, complete; one must-fix claimed (race, dismissed as item 2's intended behaviour), two test suggestions kept.
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 16:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-629 at `d799e6cc`
+**Addressed**: Local Review (Pre-Push) at `a986d62a` (2026-11-30 16:37 -05:00)
+**Commits**: d799e6cc
+
+### Actions
+- [x] (must-fix) Reserved-name wording said more than is true; words only, plus the two test assertions of the refusal message — `.agent/project_types/ros2_colcon/adapter.sh:68-73`, `:425-432`, `docs/manifest/design.md:238-243`, `.agent/scripts/tests/test_ros2_colcon.sh:3190,4719`. Final sentences:
+  - adapter header: "worktrees (<root>/worktrees is the default worktrees directory, the one used when the registry line has no worktrees=; three places refuse the name for a distro: setup --distro, setup --manifest ... --distro and the bootstrap route's distro check, _rc_distro; rules 1a and 2 below still take a recorded distro=worktrees or a resolved/worktrees/)"
+  - _rc_reserved_distro_refusal comment: "<root>/worktrees is the default worktrees directory (the one used when the registry line has no worktrees=), and rule 1 of the header never takes a directory of that name for a distro's. Called by the three places that check a name the user gives: setup --distro, setup --manifest ... --distro and _rc_distro (the bootstrap route)."
+  - refusal message: "ERROR: $1: 'worktrees' is reserved: <root>/worktrees is the default worktrees directory, so a distro cannot have that name"
+  - design.md: "not `worktrees`: `<root>/worktrees` is the default worktrees directory, the one used when the registry line has no `worktrees=`, and the distro-directory rule never takes a directory of that name for a distro; `setup --manifest ... --distro` and the bootstrap route's distro check refuse the name too, while the rules after the distro-directory rule still take a recorded `distro=worktrees` or a `resolved/worktrees/`"
+  - Searched `git diff origin/main...HEAD` for other worktrees-directory or reserved-name sentences: the rest say "the registered worktrees directory", which is accurate; none changed.
+- [x] (suggestion) test comment placement — `test_ros2_colcon.sh:4101-4109` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) item 7 refusal's sync step — `adapter.sh:1559-1561` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) reserved check before route check — `adapter.sh:1566` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) bootstrap route exit status wording — `docs/manifest/design.md:238-240` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) another-registered-root successful path — `test_ros2_colcon.sh:3242` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) mkdir batching — `test_ros2_colcon.sh:4124` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) unreadable-file case guard — `test_ros2_colcon.sh:4513-4518` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) unreadable refusal before project= check, comment — `adapter.sh:854` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) unwrapped comment line — `adapter.sh:886` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+- [x] (suggestion) grep -q under pipefail outside the diff — `adapter.sh:331-343` (deferred: manifest-work rule: suggestions go to one follow-up issue for this pull request)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: === Results: 1521 passed, 0 failed, 0 skipped ===
+- `bash .agent/scripts/tests/test_adapter.sh`: === Results: 267 passed, 0 failed ===
+- `.agent/scripts/check_design_anchors.sh`: exit 0, no output
+- Full pre-commit pass left to the host; commits made with SKIP=validate-script-tests. Not pushed.
