@@ -1922,3 +1922,63 @@ Read at this checkpoint: the tool has no `add-distro` command on main (`tools/re
 **Plan**: `.agent/work-plans/issue-503/plan.md` at `9e12e953`
 
 Revision: part 3 planned in full (sessions in `<root>/<distro>/` with a settings-file condition, a new `session_distro` adapter verb, `distro=` in the `.worktree-repos` header, the adapter reading it inside a worktree), parts 1, 2 and 4 marked delivered. Plan Review finding 6 was already closed in part 1 (`CALLER_DIR`); a test pins it. `setup` for a distro not set up waits for issue 509 (no `add-distro` in the tool); no adapter substitute. One question for the owner (the session start), with a "not now" option.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 09:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #503 — ros2_colcon adapter: call the manifest tool's commands, and register a project from a manifest
+**Plan**: `.agent/work-plans/issue-503/plan.md` at `9e12e953`
+**Branch**: `feature/issue-503`
+
+Scope: part 3 only ("Part 3 (revised 2026-11-30)", plan lines 915-1113); the earlier parts are the record of delivered work.
+
+### Claims checked against this branch
+
+- `worktree_create.sh`: `CALLER_DIR="$PWD"` at line 40; `worktree_env` gets `--from "$CALLER_DIR"` at line 1074; `worktree_repos` (line 582) and `pr_base_for` (line 837) run before the only top-level `cd "$ROOT_DIR"` (line 880), so they inherit the caller's directory. True.
+- `test_register_project.sh` line 1369: a root with two distros registers from the workspace and `validate` covers both. True (its `config.yaml` is written by hand, not by the tool; enough for the claim).
+- `tools/repos-manifest/src/repos_manifest/cli.py`: subcommands resolve, validate, show, init, sync, status, build; no `add-distro`. Issue 509 is OPEN. True.
+- `ros2_colcon/adapter.sh` line 1316: `setup` refuses a second `--distro`, naming add-distro. True.
+- Next ADR number is 0023 (0022 is the last). `docs/manifest/roadmap.md` lines 34-35 hold both Direction lines part 3 would check. True.
+- `dispatch_phase.sh` line 881 calls `worktree_repos`, and `pr_base_for` calls `repo_pin`: true, but see finding 1 on when they run.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR of about 700 lines, half tests and documents, with a named 3a/3b' split. What waits for 509 is kept out, and nothing stands in for it. |
+| Issue alignment | Good | Takes the manifest design's "Not decided" first bullet (session start, distro carried into a worktree). Serves: the plan-level line is "Easy to use and Modular (`README.md#workspace-goals`); `docs/design.md#registry-and-adapters`, `docs/manifest/design.md#a-project-instance-is-a-system-directory`". Part 3 has no line of its own (finding 8). |
+| File targeting | Needs work | `.agent/WORKTREE_GUIDE.md` (describes the header's fields) is missing, and the test file list names a file that does not exist (findings 4 and 6). |
+| Consequences | Needs work | The `dispatch_phase.sh` callers are misread (finding 1), and the exact-output tests of `session_root.sh` are not mentioned (finding 5). |
+| Principle alignment | Good | `session_root.sh` stays free of type knowledge, the type decides in `session_distro`, the header is the one record, there is no new flag, and an unresolved recorded distro is refused rather than replaced. |
+| ADR compliance | Needs work | ADR-0020 decision 6 is superseded by a new ADR, which is correct. ADR-0012 holds (the header stays the generic manifest and the distro comes from the adapter). The owner question leaves out some facts (findings 2 and 3). |
+| ROS conventions | N/A | Workspace scripts only. |
+
+### Findings
+
+1. **[Consequences] Medium**: the plan says `dispatch_phase.sh` line 881 and `_pr_base.sh`'s `repo_pin` should get `--from` the worktree "for a worktree with a recorded `distro=`". In the code, line 881 and its `pr_base_for --layer` call are on the "No worktree yet" path, which runs before any header exists. The existing-worktree path calls `pr_base_for --recorded <base>`, and that returns the recorded base without calling the adapter (`_pr_base.sh`, the `recorded` branch). So both calls always run from the session's own directory. With a "yes" from the owner, a session in `<root>/<d>/` makes rule 1 choose `d`. With "not now", `/run-issue`'s step-1 `dispatch_phase.sh base` is refused on a root with several distros (the session sits at the root), so `/run-issue` cannot start a package issue there at all. Correct the consequence line, and say this in the "not now" option.
+2. **[Owner question] Medium**: the settings-file condition protects two files. A session started in `<root>/<x>/` loses more than those two files, and gets separate per-directory state. The root's `.mcp.json` and `.claude/skills|agents|commands` are not read. Claude Code also keys its per-project memory directory, session history (resume) and trust and approval state by the start directory, so a `rolling` session does not share these with a root session. Either put these in "What it changes", or widen the condition (for example, refuse when the root holds anything under `.claude/` or a `.mcp.json`).
+3. **[Owner question] Medium**: "Registration writes neither file today, so the check is true on every root registered by the workspace unless you wrote one by hand" leaves something out. Before ADR-0020, the plugin was enabled at local scope in each registered root's `.claude/settings.local.json`, and `user_tier_install.sh`'s `legacy_state` still reads such leftovers. A root registered back then may still hold that file, and then the change is refused on exactly the root it is meant for. Check `~/project11` from a project session (a workspace session stays out of project roots), or say in the question that it is unchecked.
+4. **[File targeting] Low**: `.agent/WORKTREE_GUIDE.md` (lines 267-278) describes the `.worktree-repos` header and its `base=` field. Add `distro=` there alongside `script_reference.md`.
+5. **[Tests] Low**: `test_session_root.sh` compares the whole output exactly (the helper at line 71, and line 165). If `subdir=` is always printed (empty at the root), every existing case changes. Say whether the line is printed always (then update the helper) or only when non-empty. Also add a case showing `subdir=` is empty for a session in a worktree under the root, since a naive first path component gives `worktrees`.
+6. **[File targeting] Low**: there is no `test_worktree_helpers`. `wt_write_manifest` and `wt_read_manifest` are tested only in `test_worktree_create.sh`, so "the five test files" are four test files plus a `validate_adapter.sh` run.
+7. **[Design] Low**: rule 1 of `_rc_tool_distro_select` skips only a directory named `worktrees` (adapter.sh line 808). Take a root whose `worktrees=` override is another directory under the root: rule 1 chooses that directory before the new header step runs. So "a worktree is never under one" holds only for the default name. Either skip the registered worktrees directory in rule 1, or state the limit in the adapter header.
+8. **[Issue alignment] Low**: part 3 has no Serves or Design Picture line of its own. The plan-level lines cite `#registry-and-adapters`, but part 3 changes `docs/design.md#sessions-and-roots` and the worktree header. Add one line naming the goal and those sections.
+
+### Owner question
+
+It is mostly put fairly. What is recorded is quoted, the change is stated, the undo cost is true (one condition, one output line and one ADR, with no data or registry change), the recommendation gives its reason, and there is a "not now" option. It is incomplete on three points: findings 2 and 3, and what "not now" costs `/run-issue` (finding 1). Nothing else in "Decisions made" is a goal or design question in the dress of mechanism. The owner already decided the calling directory, there is no `--distro` flag, the verb and header-field choices are mechanism, and each comes with an undo.
+
+### Summary
+
+Every claim the plan makes about the current code holds except the `dispatch_phase.sh` consequence. The mechanism (items 2 to 4) is sound and is the right size. Correct finding 1 and complete the owner question (findings 2 and 3) before it is put to the owner. The rest can be fixed during implementation.
+
+### Recommended Actions
+
+- [ ] Rewrite the `dispatch_phase.sh` consequence (both calls run before any worktree exists, from the session's directory), and add the `/run-issue` cost to "not now".
+- [ ] Add the other per-directory effects to the owner question, or widen the condition.
+- [ ] Check whether the owner's root holds a legacy `.claude/settings.local.json`, or say in the question that it is unchecked.
+- [ ] Add `.agent/WORKTREE_GUIDE.md` to the documents; fix the test file list; decide when `subdir=` is printed and cover the worktree case.
+- [ ] Handle or document the `worktrees=` override in rule 1; add a Serves line for part 3.
