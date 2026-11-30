@@ -431,3 +431,29 @@ Cold read: Codex alone was given the title, URL and diff (`cross_model_review.sh
 
 ### Findings
 - [x] (must-fix) A GitHub repository with no workflows reads `unknown`, not `none`. Its sit-rep then shows a Problems line ("CI on <branch>: could not be read (the answer from GitHub did not parse)") for an ordinary root with no CI. Cause: with stdout not a terminal, real `gh workflow list --json` prints nothing and exits 0 when no workflows exist. `json.loads("")` then fails, and the broad `except Exception` turns that into "did not parse", so the `if not active` → `none` branch is unreachable for this case. Evidence: `gh workflow list -R github.com/octocat/linguist --all --limit 500 --json id,name,path,state` gives 0 bytes, rc=0, nothing on stderr; `sitrep_ci_main.sh --repo octocat/linguist` prints `ci_main=unknown (the answer from GitHub did not parse)` / `ci_main_branch=master`. The tests stub `[]`, which real gh never prints, so they miss it. Fix direction is open: treat an empty successful answer as no workflows, or read the list from an API endpoint that returns an empty array. Either way, add a test with gh's real empty output. — `.agent/scripts/sitrep_ci_main.sh:415-428`
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #619 at `d5f0f5be`
+**Addressed**: Local Review at `87260f7` (2026-11-30 13:58 -05:00)
+**Commits**: d5f0f5be
+
+### Actions
+- [x] (must-fix) A repository with no workflows read `unknown`, not `none`: the workflow list call now reads an empty answer (0 bytes) with exit 0 as an empty list (`gh_json(..., nothing=[])`); a non-zero exit, or text that does not parse, stays unknown. The run lists keep the strict reading. Real check after the fix: `sitrep_ci_main.sh --repo octocat/linguist` prints `ci_main=none (octocat/linguist has no active workflow of its own)`. — `.agent/scripts/sitrep_ci_main.sh:206-215,421-423`
+
+### What the real gh prints for an empty list (gh 2.104.0, read-only, public repositories)
+- `gh workflow list -R github.com/<repo> --all --limit 500 --json id,name,path,state`, a repository with no workflows: nothing (0 bytes), exit 0; the same without `--all`. The stub assumed `[]`; it now prints nothing.
+- `gh run list -R github.com/<repo> --workflow <id> --branch <no runs> --limit 50 --json ...`: `[]` and a newline, exit 0; the same without `--workflow` on a repository with no runs. The stub already printed this.
+- `gh api --hostname github.com repos/<repo>/actions/runs/<id>/attempts/<n>`: a JSON object, exit 0; a missing attempt is a 404 body with exit 1. `gh api ... branches/<branch> --jq .commit.sha`: the 40-character sha, exit 0; a missing branch is 404 with exit 1. Neither gives an empty answer with exit 0, so neither changed.
+
+### Tests (`test_sitrep_ci_main.sh`)
+- New: "a repository with no workflows (gh prints nothing, exit 0) is none" — failed before the fix (`ci_main=unknown (the answer from GitHub did not parse)`), passes after; with it, "no workflows: the branch is still named".
+- New: "an empty workflow list with a failing exit stays unknown" and "an empty answer for the runs is unknown, not none" (with "and named") hold the honest side of the line; they passed before and after.
+
+### Suites (each run on its own; the full pre-commit pass is left to the host)
+- `test_sitrep_ci_main.sh`: Results: 114 passed, 0 failed
+- `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
+- `test_skill_paths.sh` (names the script): test_skill_paths: 266 passed, 0 failed
