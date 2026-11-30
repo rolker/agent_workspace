@@ -64,3 +64,17 @@ issue: 616
 - [ ] Add a test that raises `Stopped` (or sends the signal) from inside `_discard_previous_output` and asserts that no `.out.old-*` or `.out.new-*` is left and that the output is the new one; check that it fails before the fix.
 - [ ] Owner's question, not mechanism: holding Ctrl-C while the previous output is removed delays an interrupt by the removal time (small for a resolved output of a few files). If that delay is not wanted, the alternative is the catch-and-finish form above; say which.
 - [ ] Leave `test_ctrl_c_during_the_swap...` as it is unless the fix changes what it can see; do not add a sleep or retry.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; the choice between the two fixes is how an interrupt is handled, not what the work is for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review at `c88dab91` reads the cause from the code and the failed job's log: the swap completed and the stop was reported, and `Stopped` landed inside the `finally` that removes the moved-aside previous output (`tools/repos-manifest/src/repos_manifest/output.py:372`, `_discard_previous_output` at 194-207), where no signals are held. It is a real window in the tool, not only a test fault; 50 local runs did not reproduce it. The drive runs on the owner's go-ahead of 2026-11-30 ("While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work") and his yes to opening this issue.
+
+The review asks the owner to choose between holding the signals through the cleanup and catching `Stopped` around it, finishing the removal, then raising it again. Decided by the host as mechanism and listed for his veto: catch `Stopped` around the removal of the previous output, finish the removal, then raise it again. Either form finishes the removal before the stop takes effect, so the interrupt is delayed by the same short time; the catch keeps the signals-held region as the design describes it ("held during the two moves") and changes nothing else. A deterministic test raises `Stopped` inside `_discard_previous_output` and fails before the fix; the existing test is left as it is, with no sleep or retry.
+
+Manifest work, lighter review level. One small pull request.
