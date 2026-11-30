@@ -244,9 +244,11 @@ distro only, by the same per-distro sync as `sync` (the distro's lock, its resol
 entry in `state.yaml`, its `setup.bash`). `config.yaml` is replaced whole, written aside and
 moved into place, under a lock on `.repos-manifest/config.lock`: the file is read again under
 the lock, the refusals for the name, a flat system, a distro already recorded and `<name>/`
-are checked again on what was read, and what is written is what was read plus the new entry,
-so two `add-distro` runs never lose each other's distro. The lock is held only for the read
-and the rename, and never together with a distro's lock.
+are checked again on what was read, and a file that differs in any way from the one the new
+distro was resolved from (a distro another `add-distro` recorded meanwhile, or a shared
+setting edited) is refused with nothing changed, since the distro would have to be resolved
+again, against the other distros too; what is written is what was read plus the new entry.
+The lock is held only for the read and the rename, and never together with a distro's lock.
 
 On success the summary and the sync's lines go to stdout, then `Distro <name> is added.`, and
 the exit status is 0. A refusal is one `ERROR:` line on stderr with its next step, exit status
@@ -303,6 +305,7 @@ in the order listed.
 | `add-distro` | `--manifest-ref` is given and `manifest` is not given in the git form. | Leave `--manifest-ref` out. |
 | `add-distro` | The manifest read has no `distros:`. | None: there is no distro to add. |
 | `add-distro` | The manifest read has `distros:` and does not list the distro. | Add the distro to its `distros:`, then run `add-distro` again. |
+| `add-distro` | `config.yaml`, read again under its lock after the question, differs from the one read before it. | Run `add-distro <name>` again. |
 
 A next step that names an option that is not built yet, `--manifest-ref` on `add-distro`, is
 left out of the message until it is built.

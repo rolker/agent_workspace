@@ -3,8 +3,9 @@
 Every refusal is checked before anything is changed, in the order of the design's table, and the
 new distro is resolved and the text of its resolved files built then too, so a manifest that
 lacks the system's role or a group for it is refused with nothing changed. The distro is then
-recorded in `config.yaml`, replaced whole under the config lock from what is read under that
-lock, and its directory made; from there on, `sync --distro <name>` finishes what this began.
+recorded in `config.yaml`, replaced whole under the config lock, and its directory made; a
+`config.yaml` that changed while this run waited is refused there, with nothing changed. From
+there on, `sync --distro <name>` finishes what this began.
 """
 
 from __future__ import annotations
@@ -153,11 +154,18 @@ def _add_distro(name: str, yes: bool, recorded: List[bool]) -> int:
             print("Nothing was changed.")
             return 1
         with hold_config_lock(system):
-            # What another run recorded meanwhile is kept: the config written is the one read
-            # under the lock, plus this distro.
-            config = read_config(system)
-            check_system(system, config, name)
-            config = replace(config, distros=[*(config.distros or []), name])
+            # The distro was resolved and planned from `config`; a config changed meanwhile,
+            # such as a distro another run recorded, could make that resolve wrong, so it is
+            # refused rather than resolved again.
+            now = read_config(system)
+            check_system(system, now, name)
+            if now != config:
+                raise Refusal(
+                    f"{system / SYSTEM_DIR / CONFIG_FILE}: the system's configuration changed"
+                    " while this command was waiting; nothing was changed",
+                    f"Run `repos-manifest add-distro {name}` again",
+                )
+            config = wanted
             with signals_held():
                 replace_file(system, system / SYSTEM_DIR / CONFIG_FILE, config_text(config))
                 recorded.append(True)

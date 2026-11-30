@@ -1,7 +1,7 @@
 """`add-distro`: a distro added to a system set up with `--distro-dirs` is recorded and synced,
 and nothing of the first distro changes; each refusal changes nothing and gives its next step;
-`config.yaml` is written from what is read under its lock; a run stopped or failed after the
-record is finished by `sync --distro <name>`."""
+a `config.yaml` changed while it waits is refused under its lock; a run stopped or failed after
+the record is finished by `sync --distro <name>`."""
 
 import io
 import os
@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from helpers import (
+    git,
     make_remote,
     repo,
     rewrite_manifest,
@@ -265,16 +266,110 @@ class _Meanwhile(_Terminal):
         return super().readline(*args)
 
 
-def test_a_distro_recorded_meanwhile_is_kept(one, capsys, monkeypatch):
+class _Then(_Meanwhile):
+    """A `_Meanwhile` that keeps a snapshot of `top` taken just after `change`: what this run
+    must leave as it is."""
+
+    def __init__(self, change, top):
+        super().__init__(change)
+        self.top = top
+        self.after = None
+
+    def readline(self, *args):
+        line = super().readline(*args)
+        self.after = snapshot(self.top)
+        return line
+
+
+CHANGED = "the system's configuration changed while this command was waiting; nothing was changed"
+
+
+def test_a_distro_recorded_meanwhile_refuses_this_one(one, capsys, monkeypatch):
     system, _ = one
     # Another add-distro records humble while this one asks.
-    monkeypatch.setattr(
-        "sys.stdin", _Meanwhile(lambda: run(system, "add-distro", "humble", "--yes"))
-    )
-    assert run(system, "add-distro", "rolling") == 0
-    assert list(_config(system)["distros"]) == ["jazzy", "humble", "rolling"]
+    stdin = _Then(lambda: run(system, "add-distro", "humble", "--yes"), system.parent)
+    monkeypatch.setattr("sys.stdin", stdin)
+    assert run(system, "add-distro", "rolling") == 1
+    err = capsys.readouterr().err
+    assert CHANGED in err and "Run `repos-manifest add-distro rolling` again" in err, err
+    assert err.count("ERROR:") == 1
+    assert list(_config(system)["distros"]) == ["jazzy", "humble"]
     assert (system / "humble/core/src/a/.git").is_dir()
-    assert (system / "rolling/core/src/a/.git").is_dir()
+    assert not (system / "rolling").exists()
+    assert snapshot(system.parent) == stdin.after
+
+
+def test_a_shared_setting_edited_meanwhile_refuses_this_one(one, capsys, monkeypatch):
+    system, _ = one
+    config = system / ".repos-manifest/config.yaml"
+
+    def edit():
+        data = yaml.safe_load(config.read_text())
+        data["groups"] = ["extra"]
+        config.write_text(yaml.safe_dump(data, sort_keys=False))
+
+    stdin = _Then(edit, system.parent)
+    monkeypatch.setattr("sys.stdin", stdin)
+    assert run(system, "add-distro", "rolling") == 1
+    assert CHANGED in capsys.readouterr().err
+    # The lock file the refusal was made under is left, as a refusal under it leaves it.
+    after = snapshot(system.parent)
+    assert after.pop("sys/.repos-manifest/config.lock")[0] == "file"
+    assert after == stdin.after
+
+
+def test_a_conflicting_distro_recorded_meanwhile_with_fetch_from(
+    vcs, tmp_path, capsys, monkeypatch
+):
+    """With `fetch_from`, distro two selects `x/tools` and distro three `y/tools`: two repos
+    of one name, which `fetch_from` refuses across the system's distros. Two is recorded by
+    another add-distro while this one, for three, asks; three was resolved before two was
+    recorded, so it is refused, not recorded beside two."""
+    a = make_remote(tmp_path / "remotes", "a")
+    x = make_remote(tmp_path / "x", "tools")
+    y = make_remote(tmp_path / "y", "tools")
+    data = {
+        "format": 1,
+        "distros": ["one", "two", "three"],
+        "repositories": {
+            "a": repo(a, "main"),
+            "b": {
+                **repo(x, "main"),
+                "distros": {"one": {"absent": True}, "three": {"absent": True}},
+            },
+            "c": {**repo(y, "main"), "distros": {"one": {"absent": True}, "two": {"absent": True}}},
+        },
+    }
+    write_manifest(tmp_path / "m.manifest.yaml", data)
+    place = tmp_path / "place"
+    place.mkdir()
+    for remote in (a, x):
+        git("clone", "-q", "--bare", str(remote), str(place / f"{remote.name}.git"))
+    system = _system(
+        tmp_path,
+        "init",
+        "../m.manifest.yaml",
+        "--distro-dirs",
+        "--distro",
+        "one",
+        "--fetch-from",
+        f"{place}/",
+        "--yes",
+    )
+    capsys.readouterr()
+    stdin = _Then(lambda: run(system, "add-distro", "two", "--yes"), tmp_path)
+    monkeypatch.setattr("sys.stdin", stdin)
+    assert run(system, "add-distro", "three") == 1
+    err = capsys.readouterr().err
+    assert CHANGED in err and "Run `repos-manifest add-distro three` again" in err, err
+    assert list(_config(system)["distros"]) == ["one", "two"]
+    assert (system / "two/src/b/.git").is_dir()
+    assert not (system / "three").exists()
+    assert snapshot(tmp_path) == stdin.after
+    # Run again, three is refused for what two selects, with nothing changed.
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    err = refused(system, capsys, "three", "--yes", expect="nothing was changed")
+    assert "both named tools" in err, err
 
 
 def test_the_same_distro_recorded_meanwhile_is_refused(one, capsys, monkeypatch):
