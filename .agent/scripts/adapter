@@ -26,6 +26,10 @@
 #   repo_pin        Given a repo name [--layer <l>], print <ref>\t<kind>: the
 #                   ref the project pins it at and whether that ref is a
 #                   branch, tag, commit or unknown (ADR-0019)
+#   session_distro  Print the distro the calling directory chooses, or
+#                   nothing when the type has no such choice (issue 503
+#                   part 3); worktree_create.sh records it in a package
+#                   worktree's .worktree-repos header as distro=
 #
 # `adapter env` output protocol: each stdout line is a complete shell
 # statement; callers eval the whole stdout. Example caller:
@@ -71,7 +75,7 @@
 set -euo pipefail
 
 # Single source of truth for the contract. validate_adapter.sh imports this.
-REQUIRED_VERBS=(setup sync validate build test install env project_root repos scope_for_pr worktree_repos worktree_env repo_pin)
+REQUIRED_VERBS=(setup sync validate build test install env project_root repos scope_for_pr worktree_repos worktree_env repo_pin session_distro)
 
 _ADAPTER_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(dirname "$(dirname "$_ADAPTER_SCRIPT_DIR")")"
@@ -347,9 +351,10 @@ fi
 # registry or the settings file has errors): unknown is never read as
 # "nothing". Telling what the file holds means sourcing (running) it in a
 # subshell, so the machine-read verbs (env, project_root, repos,
-# scope_for_pr, worktree_repos, worktree_env, repo_pin), which scripts call
-# often and which read no command setting, skip the check; make validate
-# and the dashboard still report the file (registry_stale_report).
+# scope_for_pr, worktree_repos, worktree_env, repo_pin, session_distro),
+# which scripts call often and which read no command setting, skip the
+# check; make validate and the dashboard still report the file
+# (registry_stale_report).
 case "$VERB" in
     setup|sync|validate|build|test|install) _STALE_CHECK=1 ;;
     *) _STALE_CHECK=0 ;;

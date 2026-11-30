@@ -487,12 +487,16 @@ Status: `decided`
   read by no adapter. A `ros2_colcon` project's distro comes from `distro=` on its registry line or
   its manifest (on the tool route below, from the directory the call comes from), and `ROS_ROOT_DIR` (the underlay root, default `/opt/ros`) from the process
   environment, the one value an adapter reads there.
-- Behaviour that differs per project shape sits behind a 13-verb adapter contract, one `adapter.sh` per
-  type in `.agent/project_types/<type>/` (ADR-0011, extended by ADR-0012 from 10 verbs to 12 and by
-  ADR-0019 to 13). The 13th, `repo_pin <repo> [--layer <l>]`, prints the ref the project pins a
+- Behaviour that differs per project shape sits behind a 14-verb adapter contract, one `adapter.sh` per
+  type in `.agent/project_types/<type>/` (ADR-0011, extended by ADR-0012 from 10 verbs to 12, by
+  ADR-0019 to 13 and by issue 503 part 3 to 14). The 13th, `repo_pin <repo> [--layer <l>]`, prints the ref the project pins a
   repository at and its kind (`branch`, `tag`, `commit` or `unknown`, judged by origin, from local refs
   and marked unverified when origin cannot be asked): `ros2_colcon` reads the `.repos` files, and
-  `single_project` answers its default branch from `origin/HEAD` (#429).
+  `single_project` answers its default branch from `origin/HEAD` (#429). The 14th, `session_distro`,
+  prints the distro the calling directory chooses: `ros2_colcon` on the tool route answers by its
+  distro rule (or refuses, as its other verbs do), and prints nothing on the bootstrap route;
+  `single_project` prints nothing. `worktree_create.sh` records the answer in a package worktree's
+  header (Worktrees).
   `REQUIRED_VERBS` in `.agent/scripts/adapter` is the one list, and `validate_adapter.sh` checks that
   every type implements every verb, in pre-commit and in CI. Beside the contract, each type has a
   `registration.conf` (#332): the commands a project of the type must have of its own, whether
@@ -576,7 +580,7 @@ the cwd's git top level, through the records gate, lines 138-140 and 340-350), `
 93-94 and 107-108),
 `_resolve_work_plans_dir.sh` and `_bookkeeping.sh`.
 
-*Table 2: the 13 adapter verbs, if the workspace were a registered project.* "Real" means the workspace
+*Table 2: the 14 adapter verbs, if the workspace were a registered project.* "Real" means the workspace
 needs logic of its own; "thin wrapper" means a script or target that already exists does the work;
 "no-op" means the `adapter` header allows doing nothing.
 
@@ -595,8 +599,9 @@ needs logic of its own; "thin wrapper" means a script or target that already exi
 | `worktree_repos` | real, trivial | One line `<root>`, `.`, `feature/issue-<N>`; `worktree_create.sh` does not call it for the workspace today |
 | `worktree_env` | no-op | No per-worktree environment |
 | `repo_pin` | real, small | Its default branch; `single_project`'s verb already reads it from `origin/HEAD` generically (#429, 2026-11-12) |
+| `session_distro` | no-op | The workspace has no distro; `single_project`'s verb prints nothing (issue 503 part 3, 2026-11-30) |
 
-Tally: 3 no-op, 5 thin wrapper, 5 real. No conclusion is drawn from it here; that is the #295 decision.
+Tally: 4 no-op, 5 thin wrapper, 5 real. No conclusion is drawn from it here; that is the #295 decision.
 
 **Target**
 
@@ -707,7 +712,10 @@ Status: `decided`
   with no upstream (the strict start path in `_wt_add_repo`): origin lacking it or not answering stops
   creation, also with `--allow-unverified-branch`, and the local copy is never used; sibling
   repositories start from their default branch as before. The `.worktree-repos` header records it as
-  `base=` (every header field is read unanchored, so a reader skips the fields it does not know). For a
+  `base=` (every header field is read unanchored, so a reader skips the fields it does not know), and
+  the distro the calling directory chose as `distro=` (the adapter's `session_distro`, asked first so
+  a refusal comes before anything is made; nothing for a type without one; issue 503 part 3), which
+  `ros2_colcon` reads from inside the worktree (`docs/manifest/design.md`, "The tool route"). For a
   branch this workspace did not start (an owning branch that already existed at creation, or a worktree
   made before the field, on resume) where it started cannot be known, so the pin is never recorded for
   it: the owner names the base with `--base`, and it is recorded after two checks
@@ -1083,7 +1091,7 @@ no section of this file carries that ADR.
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-10-27 |
 | [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0010](decisions/0010-git-bug-is-optional.md) | git-bug is installed by default and `skip-git-bug` opts out; scripts work without it | in force | [Decision register](#decision-register) | yes 2026-10-27 |
-| [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher resolves `--project`, then the cwd inside a registered directory, and nothing else (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone; the verb count is not drift, its Status already says 13 (ADR-0019) | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
+| [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher resolves `--project`, then the cwd inside a registered directory, and nothing else (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone; its Status says 13 verbs (ADR-0019); the contract has 14 since issue 503 part 3 added `session_distro` (2026-11-30, a mechanism decision of that plan, with no ADR of its own) | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
 | [0012](decisions/0012-worktree-composition-is-an-adapter-concern.md) | Worktree composition is an adapter concern: the `worktree_repos` and `worktree_env` verbs | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
 | [0013](decisions/0013-progress-md-entry-type-vocabulary.md) | `progress.md` has a fixed entry vocabulary and header, with a correlation key per entry type | superseded in practice: its writer table says `address-findings` and "any future implement skill" write `## Implementation`; there is no implement skill, and the dispatched implement pass writes it | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-10-09 |
 | [0014](decisions/0014-in-process-phase-handoff.md) | Each phase runs in a fresh in-process sub-agent through `dispatch_phase.sh`, and the host checks the exit instead of trusting the sub-agent | superseded in practice: its Decision calls `implement` the inline pass; since #314 `implement` is dispatched like every other phase and only a `takeover` answer runs a phase inline | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-10-09 |
@@ -1251,6 +1259,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-24 | Change log | Main merged into issue 503's branch after #498 part 2b-1 landed (pull request 611): the rows of both sides are kept, #498's (already on main) before #503's, and their line counts are each side's own file at the time; this row's count is the merged file's | #503 | 1295 |
 | 2026-11-24 | Registry and adapters | Registration's refusal of a manifest given to `--manifest` as a URL or git location is made true after #498 part 2b-1 (issue 503 part 2): the tool reads a manifest from a git repo, so the refusal no longer waits on issue 498; `--manifest` still takes a file on the local disk, and the refusal names the tool's `init` in its git form, then registering without `--manifest`. The section grows by 2 lines | #503 | 1298 |
 | 2026-11-30 | Sessions and roots, Decision register | A session may start in a subdirectory of a root in no git repository (issue 503 part 3, ADR-0023, owner 2026-11-30, superseding ADR-0020 decision 6's second refusal): the Now block names ADR-0023; the root-rule bullet says `session_root.sh` accepts `<root>/<x>/` when the root holds no `.claude` and no `.mcp.json`, prints `subdir=<x>` then, refuses a root that holds either (naming what was found) and the root's registered worktrees directory, that such a session has its own memory, history and approvals, and that what `<x>` means is the adapter's; register row 0023 is added (23 rows) and row 0020 notes the supersession. Sessions and roots grows by 7 lines, past the 60-line prompt: the bullet names the script and the ADR that hold the rule, so no detail moves | #503 | 1307 |
+| 2026-11-30 | Registry and adapters, Worktrees, Decision register | The distro is carried into a package worktree (issue 503 part 3): the contract gains a 14th verb, `session_distro` (what it prints for each type and route), Table 2 its row (tally 4 no-op), register row 0011 its count; the Worktrees base bullet says the `.worktree-repos` header records `distro=` from that verb, asked first, and that `ros2_colcon` reads it from inside the worktree, with the mechanics in `docs/manifest/design.md`. Registry and adapters grows by 4 lines and Worktrees by 3, both past the 60-line prompt: the rule lives in the `ros2_colcon/adapter.sh` header and the manifest design, so no detail moves | #503 | 1316 |
 
 ## Glossary
 

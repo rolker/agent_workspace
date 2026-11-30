@@ -190,7 +190,14 @@ git form through to `init` from registration is a later change.
   (every adapter call it makes comes from that directory, so all read that distro), and
   from the root it is refused before anything is made; any other verb is run from inside
   `<root>/<distro>/` (a call to the adapter itself may give its own `--from <root>/<distro>`
-  instead). A session may be started inside `<root>/<distro>/` when the root holds no
+  instead). A package worktree carries its distro: `worktree_create.sh` asks the adapter's
+  `session_distro` first, from the directory it is called from, and records the answer in the
+  worktree's `.worktree-repos` header as `distro=`; a call from inside the worktree (wherever the
+  registered worktrees directory is) then chooses that distro, after the distro-directory rule
+  and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
+  for it, never replaced by another; a worktree made before the field has none and is refused
+  on a root with several distros, as before. A call from inside the registered worktrees
+  directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=<distro>`), and its calls then come from that distro's directory; such a session has
   its own memory, history and approvals, apart from a session at the root.
@@ -303,7 +310,9 @@ environment script for it. The script sources the ROS distro, then each lower la
 main checkout, then the main checkout's copy of the same layer, then the worktree's own
 build. `layers/main` holds the default checkouts on the bootstrap route, and
 `<root>/<distro>/<layer>` on the tool route; no issue work is done there. A lower layer with no
-`install/local_setup.bash` when the worktree is made is named in a note on its creation.
+`install/local_setup.bash` when the worktree is made is named in a note on its creation. On the
+tool route the worktree's `.worktree-repos` header records the distro its creation chose
+(`distro=`), and the adapter reads it from inside the worktree (under "The tool route").
 
 ### Installing the resolver
 
@@ -543,8 +552,7 @@ no user and is removed, with `bootstrap_url` and `configs/manifest`.
 
 ## Not decided
 
-- How the distro a worktree is for is carried into it, and how a session gives the version
-  of the manifest for a distro it adds whose manifest is on
+- How a session gives the version of the manifest for a distro it adds whose manifest is on
   a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is issue 509). Which
   distro the adapter's commands act on is decided: the directory the call comes from (under
   "The tool route"), and a session may start inside a distro's directory (ADR-0023). A

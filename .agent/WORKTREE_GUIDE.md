@@ -273,6 +273,17 @@ package repos, and issue are all explicit:
   `base=` is recorded (a note says so), and `dispatch_phase.sh base --base
   <branch>` records one later. Sibling repos start from their default
   branch.
+- Distro (issue 503 part 3): `worktree_create.sh` asks the adapter's
+  `session_distro` first, from the directory it is called from, and the
+  header records the answer as `distro=` (a type with no distro, such as
+  `single_project`, prints nothing and no field is written). On a
+  `ros2_colcon` root with several distros, call it from inside
+  `<root>/<distro>/` (a session may start there, ADR-0023); from the root it
+  is refused before anything is made. Every adapter call from inside the
+  worktree then chooses that distro. A worktree made before the field has
+  none and is refused there with several distros, as before. The header
+  reads `# project=<p> issue=<i> layer=<l>[ base=<b>][ distro=<d>]`; fields
+  after `layer=` are read unanchored, in any order.
 - Directory: `<project root>/worktrees/issue-<project>-<owner>-<repo>-<N>/`
   (under the instance's own worktree dir, issue #265) — cosmetic only. Every
   script that needs project/issue/layer reads the `.worktree-repos` manifest

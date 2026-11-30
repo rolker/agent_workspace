@@ -189,6 +189,12 @@ adapter_worktree_env() {
     :
 }
 
+adapter_session_distro() {
+    # single_project has no distro: prints nothing, exit 0 (issue 503
+    # part 3), so worktree_create.sh records no distro= for it.
+    :
+}
+
 adapter_repo_pin() {
     # <repo>: a single repository pins nothing, so its base is its default
     # branch: "<branch>\tbranch" (ADR-0019). <repo> must be the name
