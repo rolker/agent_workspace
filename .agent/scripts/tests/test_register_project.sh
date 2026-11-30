@@ -1026,9 +1026,21 @@ check "NEXT= the tool's sync, then registering without the manifest's options" \
     has "$out" "NEXT=fix what the manifest tool reports; then cd $MGK && $WSM/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then $MRERUN"
 check "the tool was handed the URL unmasked; the output never shows the password" \
     bash -c '[[ "$(cat "$1")" == *"init $2 --manifest-path m.yaml --distro-dirs"* && "$3" != *secret* ]]' _ "$MLOG" "$MGURL" "$out"
+_mgk_out="$out"
 out="$(mreg "$MGK" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox)"; rc=$?
 check "the same call again is refused (set up already), naming the tool's sync" \
     bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"is set up already (it holds .repos-manifest/)"* && "$2" == *"sync --distro fakefox"* ]] && [ ! -s "$3" ]' _ "$rc" "$out" "$MLOG"
+# The NEXT's sync step, taken from the output and run as printed, runs the
+# tool's sync in the root (issue 618 item 2). The stub cannot pass the
+# gate's validate, so the registration that follows is not run here; the
+# real-tool test "after a refused, rolled-back registration of a root the
+# real tool set up, the printed next step, run literally, fixes it" runs
+# the printed step and then registers.
+_step="$(grep -oE 'cd [^ ]+ && [^ ]+ sync( --distro [a-z0-9_]+)?' <<< "$_mgk_out" | head -n1 || true)"
+: > "$MLOG"
+(cd "$SANDBOX" && bash -c "$_step" >/dev/null 2>&1); rc=$?
+check "the printed sync step, run literally: exit 0, the tool's sync for fakefox run in the root" \
+    bash -c '[ "$1" -eq 0 ] && [ "$(cat "$2")" = "INIT_IN:$3 ARGS:sync --distro fakefox" ]' _ "$rc" "$MLOG" "$MGK"
 rm -rf "$MGK"
 
 echo "TEST: the tool's sync step is printed quoted, so it runs as printed from a root whose path holds a shell character ('&')"
