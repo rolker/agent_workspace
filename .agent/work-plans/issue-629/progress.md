@@ -274,3 +274,32 @@ Dismissed: Codex's race (a first resolve of `<y>` finishing during `setup --dist
 - `bash .agent/scripts/tests/test_adapter.sh`: === Results: 267 passed, 0 failed ===
 - `.agent/scripts/check_design_anchors.sh`: exit 0, no output
 - Full pre-commit pass left to the host; commits made with SKIP=validate-script-tests. Not pushed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 16:46 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+**After**: publish
+**Decision**: publish
+
+Written by the host where `next` would start a second pre-push review round (`action=review-code` after the one fix pass's `## Implementation` at `60a9fa2e`), under the manifest-work rule in `.agent/knowledge/host_standing_rules.md`. The fix pass (commit `d799e6cc`, words only) fixed the review's one must-fix: the new text about the reserved name `worktrees` claimed more than is true (it said `<root>/worktrees` "holds the root's package worktrees" and that the adapter "refuses" the name for a distro; now: it is the default worktrees directory, rule 1 never takes a directory of that name, and three named places refuse the name). After it, on the host's direction, one more words-only commit (`65ae664b`) made the design sentence say which of those refusals exit 2 and which exits 1; that was the review's suggestion 4, fixed here rather than deferred because this pull request exists to remove a false statement. The branch is current with main. The host's full pre-commit pass ran on `65ae664b` with no SKIP: every hook passed, the script suites included (exit 0).
+
+The review found all six reworded sentences of the issue's first item true against the dispatcher and the adapter's selection rules.
+
+The review's ten suggestions, deferred by the fix pass, for the findings question and the one follow-up issue (the fourth is resolved by `65ae664b` and is carried only as resolved):
+
+- The new test sits between a "Round 2... suggestion 1" comment and the test that comment describes; move the comment — `.agent/scripts/tests/test_ros2_colcon.sh:4101-4109`
+- On a root that is already set up, the "set up already" refusal for `setup --distro <x> --role/--with` prints `sync --distro <x>`, a distro that is usually not added yet or may be a bad or reserved name; give the bare sync step, or check the name first — `.agent/project_types/ros2_colcon/adapter.sh:1559-1561`
+- On a set-up root, `setup --manifest m --distro worktrees` hits the reserved-name refusal (exit 2) before the more useful "set up already" refusal (exit 1) — `.agent/project_types/ros2_colcon/adapter.sh:1566`
+- (resolved by `65ae664b`) The design sentence read as if the bootstrap route exits 2; it exits 1 — `docs/manifest/design.md:238-240`
+- The another-registered-root test covers only the failing path; the success path (exit 0) is not asserted — `.agent/scripts/tests/test_ros2_colcon.sh:3242`
+- One `mkdir` gets about 350 KB of arguments; create the directories in batches — `.agent/scripts/tests/test_ros2_colcon.sh:4124`
+- The unreadable-file case checks `id -u` instead of `[ -r ]`, prints no SKIPPED line and asserts no message — `.agent/scripts/tests/test_ros2_colcon.sh:4513-4518`
+- The unreadable-file refusal runs before the `project=` check, so another project's unreadable worktree in a shared `worktrees=` directory now refuses this project's call; say so in the comment — `.agent/project_types/ros2_colcon/adapter.sh:854`
+- A comment line of about 130 characters was left unwrapped — `.agent/project_types/ros2_colcon/adapter.sh:886`
+- Outside the diff: `_rc_is_optional_layer` and `_rc_is_optional_repo` still end a pipeline in `grep -q` under pipefail, the hazard item 6 fixed elsewhere; the files are small — `.agent/project_types/ros2_colcon/adapter.sh:331-343`
+
+Also for that issue or their own, from the plan review and the implement pass, none fixed here: the dispatcher's guard refuses a `worktrees=` directory outside both the root and the workspace, while the adapter's header and the design say "wherever it is"; the manifest tool could itself refuse a distro named `worktrees`; the tool's "already recorded" hint could name a sync step that works from outside the root.
+
+Outside reviewers: Gemini ran (one must-fix rating downgraded to a suggestion; two suggestions kept). Codex ran (its must-fix, a race, dismissed as the change's intended behaviour; two test suggestions kept). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
