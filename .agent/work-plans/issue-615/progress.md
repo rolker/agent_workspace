@@ -101,3 +101,63 @@ This issue is manifest work (registration and onboarding from a manifest) and ru
 **Plan**: `.agent/work-plans/issue-615/plan.md` at `0f54896b`
 
 Pass the git form through both registration scripts and the adapter's setup (`--manifest <repo url> --manifest-path <file> [--manifest-ref <ref>]`), with `registration.conf` saying `manifest=local-file git-repo`, the dry run showing the masked `init` command, and the tool checked before anything is written. The skill offers the route in an empty folder and tells the user about a `.claude/` left there. Tests use a local git repo. ADR-0021 gets a dated note from the owner's quoted words; design text is edited last, after a rebase over pull request 614. Single small PR.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 11:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #615 — onboard-project sets an empty folder up from a manifest kept in a git repo (the manifest case of #473)
+**Plan**: `.agent/work-plans/issue-615/plan.md` at `0f54896b`
+**Branch**: `feature/issue-615`
+**Repository**: rolker/agent_workspace
+
+Ready for implementation with the directions below; none needs the plan rewritten and none is an owner question (all are mechanism). Findings 1 to 3 are required in the implementation, the rest are smaller.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: two scripts, the adapter's `setup`, one conf value, the skill's step 1, tests, a few design sentences. The smallest change that makes "creating a ~/project11 dir and cd'ing into it and onboarding it for working of jazzy" true, given the host's cut of pre-`init` manifest reading. |
+| Issue alignment | Needs work | Serves line names a goal "Onboarding" that `README.md#workspace-goals` does not have (finding 7). The `.claude/` note and the new-session message depend on ADR-0023, which is only in PR 614 (finding 2). Otherwise covers the issue and every Issue Review action the host's checkpoint kept. Serves as written: "Onboarding: a project is set up and registered from the folder the owner is in (`README.md#workspace-goals`, Onboarding); `docs/design.md#registry-and-adapters`, and the part's own `docs/manifest/design.md#the-tool-route`" (both design anchors exist). |
+| File targeting | Needs work | Code claims checked and true: `_rc_setup_from_manifest` (adapter.sh 1304-1381: option loop, `[ -f ]` anchoring, `shown[1]` masked, `--fetch-from` at `${#shown[@]}-2`); `manifest_is_remote` and the git-form refusal (register_project.sh 823-862); `CONF_MANIFEST` readers at 708, 827, 889; `INIT_LINE` built with `printf %q` (1046); `MANIFEST_ARGS` case (register_session_root.sh 105); `_registration_value_error` `manifest)` case (_project_registry.sh 2364); `validate_adapter.sh` only calls `registration_conf_problems` (line 82); `init`'s `--manifest-path`/`--manifest-ref` (cli.py 260-284, `_Once`). Wrong: the git-location test does not match the tool's (finding 3). |
+| Consequences | Needs work | PR 614 overlap is wider than the plan says (finding 1). Roadmap check is sound: `sitrep_checks.sh` `file-contains` takes the rest of the line as one fixed string (`grep -qF`, line 733-738), so `manifest=local-file git-repo` works if the conf keeps exactly one space. |
+| Principle alignment | Good | Tests planned for each refusal and the masking; design sentences in the same PR; prior art named. Smaller notes in findings 6 and 9. |
+| ADR compliance | Good | ADR-0021 note: acceptable (finding 8). ADR-0016 decision 6 kept (no promotion). ADR-0023 dependency is finding 2. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Safety checks (asked by the host)
+
+- Nothing fetched before the yes: true. The dry run never calls the tool (register_project.sh 1100-1130 prints `INIT_LINE` only); the tool reads a git-form manifest into a `tempfile.mkdtemp` outside the root (`fetch.py` 106) and makes the system directory only after its checks (`init.py` `make_system_dir`). Add one assert: the stub tool's MLOG is empty after the git-form dry run.
+- Failed or interrupted `init`: existing rollback holds for the git form (line removed, empty dirs made by setup removed by `rollback_manifest_root`, a root holding `.repos-manifest/` kept with `manifest_next`); the stub's `early`, `made-fail` and `kill` modes cover it once per form. No new code needed.
+- Credential masking: dry run (`SETUP_SHOWN`, `INIT_LINE`), the adapter's `Running:` line and `_m_shown` refusals are covered by the plan; nothing about the manifest goes to the registry or settings file (true today, stays true). Not covered: the URL as given is kept in `<root>/.repos-manifest/config.yaml` by the tool, and shown in full in the permission prompt (finding 5).
+- Option injection: finding 4.
+
+### Findings
+
+1. **[Consequences]** (required) The plan says PR 614 "touches none of this plan's code files". False: 614 changes `.agent/project_types/ros2_colcon/adapter.sh` (hunks at 65, 84, 764-842, 1891; not `_rc_setup_from_manifest`), `.agent/scripts/tests/test_adapter.sh` (hunks at 337, 351, 903, 1018, 1269, 3608, 3996, 4010, 4484; not line 458) and `.agent/knowledge/script_reference.md` (the `worktree_*`, `adapter` and `session_root.sh` rows; not the `register_*` rows). Textual conflicts are unlikely, but rebase the whole branch over `origin/main` if 614 has merged before the code commits, and find the test by its text, not by line 458.
+2. **[Issue alignment]** (required) ADR-0023 does not exist on this branch (`docs/decisions/` stops at 0022); it is in open PR 614. The skill's `.claude/` paragraph (plan step 6) must not cite it unless 614 has merged: write that paragraph in the last, post-rebase commit, or, if 614 is still open, word it against main's `session_root.sh` (a session in `<root>/<distro>/` is refused today) and name no ADR number. The likeliest source of `<root>/.claude` is this very flow: answering "don't ask again" on `register_session_root.sh`'s permission prompt writes `<root>/.claude/settings.local.json`; say so in the skill. The closing message (plan step 6, "a new session at the folder is needed") should name where the owner works on Jazzy: `<root>/jazzy/` when 614's rule is in and the root has no `.claude`, else `<root>`; the script's own `NEXT=` (`ONBOARD_NEXT`, register_project.sh) says "start a Claude Code session at $PROJECT_ROOT", so the skill adds the distro directory, the script does not change.
+3. **[File targeting]** (required) `manifest_is_remote` (register_project.sh 823) treats `user@host:path` and `scheme://` as remote, but the tool takes any text with a ':' before its first '/' as a URL, `[user@]host:path` included (`_colon_before_slash`, manifest.py 61; `is_path`, location.py 49). So `github.com:org/repo.git` or an ssh host alias like `gh:org/repo.git` (this owner uses ssh aliases) would be refused by plan step 3 though `init` reads it. With `--manifest-path`, test the tool's rule instead (`[[ "$MANIFEST" == *:* && "${MANIFEST%%:*}" != */* ]]`), keep `manifest_is_remote` for the no-`--manifest-path` refusal, and add a test case with a `host:path` location (stub tool).
+4. **[Safety]** (minor) `need_value` (register_project.sh) and the adapter's option loop accept a value starting with '-'. `--manifest-ref --yes` or `--manifest-path -x` reach argparse, which refuses them only after the registry line is written (rolled back, but noisy and the refusal is the tool's). Refuse a `--manifest`, `--manifest-path` or `--manifest-ref` value starting with '-' in `register_project.sh`'s checks before anything is written (dry run too) and in `_rc_setup_from_manifest`; one test each in `test_register_project.sh` and `test_adapter.sh`. The tool's own checks (`not_an_option`, manifest.py 250; `_check_path`, location.py 87) stay the second line.
+5. **[Safety]** (minor) A URL with a password (`https://user:secret@host/...`) is masked in everything registration prints, but the tool records it as given in `<root>/.repos-manifest/config.yaml` and the permission prompt shows it. Refuse, before anything is written, a `--manifest` URL whose user information holds a password (the case where `mask_url_userinfo` changes it and the user information has a ':'), naming ssh or a credential helper; the plan's dry-run masking test then asserts the refusal and that `secret` appears nowhere in the output. A user name alone (`git@`, `ssh://git@`) stays allowed. If the implementer judges this out of scope, the skill text must at least say the URL is kept in `.repos-manifest/config.yaml`.
+6. **[Principle alignment]** (minor) `_project_registry.sh` `_registration_value_error`: reuse the existing word-list loop (`allowed=" local-file git-repo "` for `manifest`, `none` alone, no repeats) instead of a new case; the message then follows the loop's wording, and `test_adapter.sh`'s assert ("manifest must be 'none' or 'local-file'") follows it. In `register_project.sh`, split `CONF_MANIFEST` into words (`read -ra`) before testing a form, since the parser trims only the ends of a value; and `manifest_type` picks the type that lists the form asked for (`git-repo` with `--manifest-path`, else `local-file`), so its "none has manifest=local-file" message names the form.
+7. **[Issue alignment]** (minor) `## Serves` names a goal "Onboarding", which `README.md#workspace-goals` does not have; the goal is "Easy to use" ("start an agent in the project's own directory and the workspace is there"; "Setting up the workspace is something an agent can do for the user"). Use that name in the PR description and any doc that cites the plan.
+8. **[ADR compliance]** (minor) The ADR-0021 Status-line note: ADR-0008's permitted list is cross-reference pointers, but dated Status-line notes recording a later change are established practice here (ADR-0002, ADR-0011, ADR-0018, notes of 2026-11-17), and decision 1 already says "The script's header holds the current rules", so the note informs rather than reverses. The draft is built from the owner's words as the host's checkpoint quotes them; keep it, and check "pull request 610" is #503 part 2 (`git log` shows "Merge pull request #610 from rolker/feature/issue-503"). Drop the planned "References line" unless it links an ADR (ADR-0008 lists related ADRs there; ADR-0023 qualifies, once 614 has merged). Not an owner question.
+9. **[Principle alignment]** (minor) Tests: the real-tool setup the plan cites as "the 1336-1450 block" starts at the `MR_SRC`/`MR_PY` block near line 973 of `test_register_project.sh`; reuse it for the one real-tool git-form run (a local repo with the manifest committed, `file://` URL, `--manifest-ref` to a non-default branch so the ref is proven passed). Add the dry-run "stub tool not called" assert (Safety checks, above) and a case that `register_session_root.sh` passes `--manifest-path`/`--manifest-ref` through and refuses them without `--manifest` (its error at line 129 names the options).
+
+### Summary
+
+The plan is the right size and its claims about the existing code hold, except the git-location test (finding 3) and the overlap with PR 614, which reaches `adapter.sh`, `test_adapter.sh` and `script_reference.md` and holds the ADR-0023 the skill text leans on (findings 1, 2). With those three taken into the implementation, it is ready. No finding is an owner question.
+
+### Recommended Actions
+
+- [ ] Rebase the whole branch (code commits too) over `origin/main` if PR 614 has merged; locate `test_adapter.sh`'s manifest-value assert by text (finding 1)
+- [ ] Cite ADR-0023 in the skill only after 614 merges; otherwise word the `.claude/` paragraph against main's `session_root.sh`; name `settings.local.json` from "don't ask again" as the likely source; closing message names `<root>/jazzy/` or `<root>` (finding 2)
+- [ ] With `--manifest-path`, accept a location by the tool's colon-before-slash rule, with a `host:path` test (finding 3)
+- [ ] Refuse `-`-leading values for `--manifest`, `--manifest-path`, `--manifest-ref` in `register_project.sh` and the adapter, with tests (finding 4)
+- [ ] Refuse a `--manifest` URL carrying a password, or at least say in the skill that `.repos-manifest/config.yaml` keeps the URL (finding 5)
+- [ ] Reuse the word-list loop for `manifest=`; split `CONF_MANIFEST` into words; `manifest_type` by requested form (finding 6)
+- [ ] Serves goal "Easy to use", not "Onboarding" (finding 7)
+- [ ] Keep the ADR-0021 Status note; drop the References line unless it links ADR-0023 (finding 8)
+- [ ] Real-tool git-form run from the ~973 block with a non-default `--manifest-ref`; dry run asserts the stub tool was not called; `register_session_root.sh` pass-through tests (finding 9)
