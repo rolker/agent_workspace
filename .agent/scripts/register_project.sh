@@ -913,6 +913,7 @@ if [ -n "$MANIFEST" ]; then
     fi
     if [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; then
         echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: $(manifest_sync_cmd)" >&2
+        echo "To add a distro it does not have yet: once it is registered, .agent/scripts/adapter --project $NAME setup --distro <distro> adds it (the manifest tool's add-distro)" >&2
         final refused "register it: $M_RERUN" 1
     fi
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
