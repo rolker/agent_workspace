@@ -311,8 +311,8 @@ fi
 # (a root with several distros and the call in none of them, as at the
 # root, or the calling directory's distro not resolved), the worktree is
 # entered, but not silently: stderr says the session's distro could not
-# be read, with the adapter's message, and that the recorded distro was
-# not compared. Either way the worktree's own distro= decides inside it.
+# be read, with the adapter's message (or, when a second run prints none,
+# a line saying so), and that the recorded distro was not compared. Either way the worktree's own distro= decides inside it.
 if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_DIR/.worktree-repos" ]; then
     wt_read_manifest "$WORKTREE_DIR" >/dev/null
     if [ -n "$WT_MANIFEST_DISTRO" ] && [ -n "$WT_MANIFEST_PROJECT" ]; then
@@ -324,6 +324,7 @@ if [ -z "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" = "project" ] && [ -f "$WORKTREE_D
         if [ "$_SD_RC" -ne 0 ]; then
             _SD_MSG="$("$SCRIPT_DIR/adapter" --from "$PWD" --project "$WT_MANIFEST_PROJECT" session_distro 2>&1 >/dev/null)" || true
             echo "Note: this session's distro could not be read from $PWD (adapter session_distro exited $_SD_RC), so the worktree's recorded distro '$WT_MANIFEST_DISTRO' was not compared with it; calls from inside the worktree use '$WT_MANIFEST_DISTRO'. The adapter said:" >&2
+            [ -n "$_SD_MSG" ] || _SD_MSG="(no message on a second run)"
             printf '%s\n' "$_SD_MSG" | sed 's/^/  /' >&2
             _SESSION_DISTRO=""
         fi

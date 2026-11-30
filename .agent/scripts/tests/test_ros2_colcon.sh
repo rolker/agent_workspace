@@ -4199,6 +4199,15 @@ test_tool_worktree_create_records_distro() {
     assert_contains "unresolved distro: the note" "could not be read from $root/fakefox3" "$errout"
     assert_contains "unresolved distro: the adapter's message names it" "fakefox3" "$(sed -n '2,$p' "$sb/enter.err")"
     rmdir "$root/fakefox3"
+    # The adapter fails with nothing on stderr: the note says no message came, never an empty line.
+    mv "$sb/.agent/scripts/adapter" "$sb/.agent/scripts/adapter.real"
+    printf '#!/bin/sh\nexit 1\n' > "$sb/.agent/scripts/adapter"
+    chmod +x "$sb/.agent/scripts/adapter"
+    rc=0; out="$(enter_from "$root/fakefox2" 2>"$sb/enter.err")" || rc=$?
+    mv "$sb/.agent/scripts/adapter.real" "$sb/.agent/scripts/adapter"
+    assert_eq "silent adapter failure: entered" "0 $wt" "$rc $out"
+    assert_contains "silent adapter failure: the note" "could not be read from $root/fakefox2 (adapter session_distro exited 1)" "$(cat "$sb/enter.err")"
+    assert_eq "silent adapter failure: the fallback line ends the note" "  (no message on a second run)" "$(tail -n1 "$sb/enter.err")"
     # Another distro: refused, exit 3, in each form.
     rc=0; out="$(enter_from "$root/fakefox" 2>"$sb/enter.err")" || rc=$?
     errout="$(cat "$sb/enter.err")"

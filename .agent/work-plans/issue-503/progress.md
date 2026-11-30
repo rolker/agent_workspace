@@ -2313,7 +2313,7 @@ One suggestion is open from round 4, for the findings question: the note in `wor
 Rounds 1 to 3 of this part's pre-push reviews closed all their findings (fixes recorded in the Implementation entries above); round 4 approved with one suggestion, re-read here against `.agent/scripts/worktree_enter.sh` at the head: still present. CI at 6d91f981, both workflow runs (push and pull_request): Lint (pre-commit) pass 14m41s / 14m1s; Validate Adapter Contract pass 3m22s / 2m58s; Validate Documentation pass 12s / 9s; repos-manifest tests Python 3.10 pass 16m6s / 12m36s; Python 3.14 pass 13m23s / 17m16s. The Lint job runs `make lint` (`pre-commit run --all-files`), whose `validate-script-tests` hook passed; with more than FILES_MAX (200) files the runner runs every suite, so `test_review_viewer.sh` (failing locally for want of a display, issue 598) passed in CI.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ d4fba227) When the first `session_distro` call fails and the second prints nothing on stderr, the note ends "The adapter said:" followed by an empty indented line (`printf '%s\n' ""`); print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
+- [x] (suggestion, Local Review (Pre-Push) @ d4fba227) When the first `session_distro` call fails and the second prints nothing on stderr, the note ends "The adapter said:" followed by an empty indented line (`printf '%s\n' ""`); print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
 
 ### False positives
 
