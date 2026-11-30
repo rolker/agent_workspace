@@ -245,6 +245,9 @@ M_FETCH=""
 FIELD_KEYS="parent distro role worktrees default_instance"
 # shellcheck disable=SC2034  # read as ${!_v} below
 F_parent="" F_distro="" F_role="" F_worktrees="" F_default_instance=""
+# --distro or --role given more than once: refused with --manifest (the
+# root is set up for one distro); without it the last one counts.
+DUP_FIELD=""
 
 need_value() { [ $# -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value"; }
 # A --manifest-path, --manifest-ref, --with, --fetch-from, --distro or
@@ -281,7 +284,9 @@ while [ $# -gt 0 ]; do
         --parent|--worktrees|--default-instance)
             need_value "$@"; _k="${1#--}"; printf -v "F_${_k//-/_}" '%s' "$2"; shift 2 ;;
         --distro|--role)
-            need_plain_value "$@"; _k="${1#--}"; printf -v "F_$_k" '%s' "$2"; shift 2 ;;
+            need_plain_value "$@"; _k="${1#--}"
+            _v="F_$_k"; [ -z "${!_v}" ] || DUP_FIELD="$1"
+            printf -v "F_$_k" '%s' "$2"; shift 2 ;;
         --set) need_value "$@"; SETS+=("$2"); shift 2 ;;
         --no-setup) NO_SETUP=1; shift ;;
         --skip-run) SKIP_RUN=1; shift ;;
@@ -331,6 +336,7 @@ case "$MODE" in
             [ -z "$M_PATH" ] || [[ "$MANIFEST" != -* ]] \
                 || die_usage "--manifest needs a value that does not start with '-'; got '$(mask_url_userinfo "$MANIFEST")'"
             [ -n "$F_distro" ] || die_usage "--manifest needs --distro: the manifest tool's init --distro-dirs sets the root up for one distro"
+            [ -z "$DUP_FIELD" ] || die_usage "$DUP_FIELD given twice: registration sets the root up for one distro, with one role"
             [ "$NO_SETUP" -eq 0 ] || die_usage "--manifest sets the root up, so it cannot go with --no-setup"
         fi
         ;;

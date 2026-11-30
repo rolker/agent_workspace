@@ -780,6 +780,23 @@ for _case in "with|--distro fakefox --with -x" "fetch-from|--distro fakefox --fe
         _ "$rc" "$out" "$MLOG" "$MR8" "$WSM/.agent/projects.local" "$_opt"
 done
 
+echo "TEST: with --manifest, a repeated --distro or --role is a usage error (registration sets the root up for one distro); without --manifest the last still counts"
+MR9="$SANDBOX/mroots/twice"
+for _case in "distro|--distro a --distro fakefox" "role|--distro fakefox --role x --role y"; do
+    _opt="${_case%%|*}"; args="${_case#*|}"
+    for dry in "" --dry-run; do
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(mreg "$MR9" --manifest "$MD/m.yaml" $args $dry)"; rc=$?
+        check "'$args' ${dry:-(real run)}: exit 2, '--$_opt given twice', nothing written, no tool run" \
+            bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"--$6 given twice: registration sets the root up for one distro"* ]] && [ ! -s "$3" ] && [ ! -e "$4" ] && ! grep -q "^twice " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$MLOG" "$MR9" "$WSM/.agent/projects.local" "$_opt"
+    done
+done
+MP9="$(make_proj twicep)"
+out="$(reg "$WSM" "$MP9" --distro a --distro b --skip-run --dry-run)"; rc=$?
+check "without --manifest, two --distro: the last is taken, as before" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"distro=b"* && "$2" != *"distro=a"* ]]' _ "$rc" "$out"
+
 echo "TEST: --manifest --dry-run prints the init command line and writes nothing"
 out="$(cd "$MD" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MR1" --manifest m.yaml \
     --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --dry-run 2>&1)"; rc=$?
