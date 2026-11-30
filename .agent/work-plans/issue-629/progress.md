@@ -92,3 +92,19 @@ The idea: "a call from outside the root is allowed". The dispatcher refuses any 
 - [ ] One small pull request holds all nine plus the 503 deferral; order the commits as above (1, then 5, 2, 7, 4+503, 3, 6, then 8 and 9 with their code), each atomic.
 - [ ] Host to decide (not widened here): whether item 3's `worktrees` refusal also goes to `init`'s name rule at `adapter.sh:394`; whether the manifest tool itself should refuse a distro named `worktrees` (a tool change, so a separate issue); and whether `add-distro` refusals should print the tool's own sync step in the root form (tool-side fix for item 5).
 - [ ] No owner question: every item is mechanism; wording choices follow the existing messages.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; none changes what the work is for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review at `1604975b` finds all nine suggestions still real, no owner question, and one small pull request. The drive runs on the owner's go-ahead of 2026-11-30 ("While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work"); at pull request 627's merge question he chose to merge with the issue's first item deferred and marked "fix first".
+
+Scope: the nine items, the first one first: the wrong "from outside the root" statement, in every place the review found it (`docs/manifest/design.md:216` and `:182-183`; `.agent/project_types/ros2_colcon/adapter.sh:1054`, `:89` and `:121`; the test asserting the wrong hint at `.agent/scripts/tests/test_ros2_colcon.sh:3193`), reworded to name what the dispatcher accepts (the root, the workspace checkout, another registered root; the guard judges `--from <dir>` when given). Taken in with item 4 because it is the same six lines of `_rc_tool_worktree_distro`: the suggestion issue 503's part 3 deferred on its own timeline (an unreadable `.worktree-repos`, or a hand-written empty `distro=`, read quietly as no distro recorded); a missing `distro=` stays accepted for older worktrees, an empty one and a read error are refused. Item 3's refusal of the reserved name `worktrees` also goes into the adapter's other name check for `setup --manifest` (the same rule a few hundred lines up), since it is the same rule in the same file.
+
+Not in this pull request, noted for the hand-back: whether the manifest tool itself should refuse a distro named `worktrees`, and whether the tool's "already recorded" refusal should name a sync step that works from outside the root; both are the tool's and would be a separate issue.
+
+Manifest work, lighter review level.
