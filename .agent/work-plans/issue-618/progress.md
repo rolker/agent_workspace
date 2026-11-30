@@ -71,3 +71,11 @@ Taken into this pull request from issue 613 (suggestions deferred from pull requ
 Not reopened: a repo URL carrying a password stays warn-only (owner, 2026-11-30).
 
 Manifest work, lighter review level.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 13:55 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-618/plan.md` at `ac5574f6`
+
+Thirteen small items in one pull request, each with its test: the eight suggestions of #618 plus #613 items 1, 7, 3, 8, 2, 10 and 11 (613-6 confirmed already resolved in `manifest_next`; 613-4, 5, 9, 12 left out; password URL stays warn-only). Items 2 and 7 of #618 are coverage only (they pass before); the choices left open are listed in the plan under "Decisions made (owner may veto)"; no owner question.
