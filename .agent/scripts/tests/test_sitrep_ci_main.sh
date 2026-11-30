@@ -3,14 +3,17 @@
 # Tests for .agent/scripts/sitrep_ci_main.sh (issue #550, part 1): the CI
 # state of a root's default branch, per workflow, for the sit-rep's
 # Problems step. One case per state: green, red (and what does not hide
-# it), running over red, the conclusion mapping, none, all cancelled or
-# skipped, gh failing, an answer that does not parse, no GitHub
-# repository, workflows no longer active, and pull-request runs.
+# it, a re-run included), running over red, the conclusion mapping, none,
+# all cancelled or skipped, every active workflow read or named as not
+# read (a quiet workflow behind a busy one, a window of runs with no
+# result, too many workflows), gh failing or timing out, an answer that
+# does not parse, no GitHub repository, workflows no longer active, and
+# pull-request runs.
 #
 # Hermetic: gh is a stub on PATH that answers from files in the sandbox
 # and logs every call; all under one `mktemp -d` sandbox (honours TMPDIR).
 # TZ=UTC so run dates are the dates written below. No network, no real
-# repository.
+# repository. Every run is checked for exit 0 and an empty stderr.
 #
 # Run: bash .agent/scripts/tests/test_sitrep_ci_main.sh
 
@@ -37,25 +40,67 @@ mkdir -p "$HOME"
 g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
 
 # --- the gh stub ------------------------------------------------------------
-# Answers from $STUB: branch (repo view), workflows.json (workflow list),
-# runs.json (run list), head (api). A file fail_<repo|workflow|run|api>
-# makes that call fail with its content on stderr. Every call is logged,
-# one line each, to $SB/calls.
+# Answers from $STUB: branch (repo view), workflows.json (workflow list,
+# cut to --limit), runs.json (run list: the runs of --workflow, newest
+# first, cut to --limit; every workflow's without --workflow), attempt_<run>_<n>.json (api .../attempts/<n>),
+# head (api .../commits/<branch>). A file fail_<repo|workflow|run|attempt|api>
+# makes that call fail with its content on stderr; fail_run_<workflow id>
+# fails one workflow's run list; sleep_run makes run lists sleep 10 s.
+# Every call is logged, one line each, to $SB/calls.
 STUB="$SB/stub"
 BIN="$SB/bin"
 mkdir -p "$STUB" "$BIN"
 cat > "$BIN/gh" <<'GH'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$GH_STUB_CALLS"
-key="$1"
-if [[ -f "$GH_STUB/fail_$key" ]]; then cat "$GH_STUB/fail_$key" >&2; exit 1; fi
-case "$key" in
-    repo) cat "$GH_STUB/branch" ;;
-    workflow) cat "$GH_STUB/workflows.json" ;;
-    run) cat "$GH_STUB/runs.json" ;;
-    api) cat "$GH_STUB/head" ;;
-    *) echo "stub: unexpected gh $*" >&2; exit 99 ;;
-esac
+#!/usr/bin/env python3
+import json, os, sys, time
+a = sys.argv[1:]
+d = os.environ["GH_STUB"]
+with open(os.environ["GH_STUB_CALLS"], "a") as f:
+    f.write(" ".join(a) + "\n")
+def opt(name):
+    return a[a.index(name) + 1] if name in a else None
+def failed(key):
+    p = os.path.join(d, "fail_" + key)
+    if os.path.exists(p):
+        sys.stderr.write(open(p).read())
+        sys.exit(1)
+def cat(name):
+    sys.stdout.write(open(os.path.join(d, name)).read())
+key = a[0]
+if key == "repo":
+    failed("repo"); cat("branch")
+elif key == "workflow":
+    failed("workflow")
+    text = open(os.path.join(d, "workflows.json")).read()
+    try:
+        print(json.dumps(json.loads(text)[:int(opt("--limit"))]))
+    except ValueError:
+        sys.stdout.write(text)
+elif key == "run":
+    wf = opt("--workflow")
+    failed("run")
+    if wf is not None:
+        failed("run_" + wf)
+    if os.path.exists(os.path.join(d, "sleep_run")):
+        time.sleep(10)
+    text = open(os.path.join(d, "runs.json")).read()
+    try:
+        runs = json.loads(text)
+        mine = [r for r in runs if wf is None or str(r.get("workflowDatabaseId")) == wf]
+        mine.sort(key=lambda r: (r.get("createdAt", ""), r.get("databaseId", 0)), reverse=True)
+        print(json.dumps(mine[:int(opt("--limit"))]))
+    except (ValueError, AttributeError, TypeError):
+        sys.stdout.write(text)
+elif key == "api":
+    path = a[3]
+    if "/attempts/" in path:
+        failed("attempt")
+        parts = path.split("/")
+        cat("attempt_%s_%s.json" % (parts[-3], parts[-1]))
+    else:
+        failed("api"); cat("head")
+else:
+    sys.stderr.write("stub: unexpected gh %s\n" % " ".join(a)); sys.exit(99)
 GH
 chmod +x "$BIN/gh"
 export GH_STUB="$STUB" GH_STUB_CALLS="$SB/calls"
@@ -65,37 +110,54 @@ SLUG=acme/ws
 HEAD_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 OTHER_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
-# run <id> <workflow id> <status> <conclusion> <event> <day> [sha]
+# run <id> <workflow id> <status> <conclusion> <event> <day> [sha] [attempt]
 run() {
-    printf '{"databaseId":%s,"workflowName":"%s","workflowDatabaseId":%s,"status":"%s","conclusion":"%s","event":"%s","headSha":"%s","createdAt":"2026-11-%sT12:00:00Z","url":"https://github.com/%s/actions/runs/%s"}' \
-        "$1" "$(wfname "$2")" "$2" "$3" "$4" "$5" "${7:-$OTHER_SHA}" "$6" "$SLUG" "$1"
+    printf '{"databaseId":%s,"workflowName":"%s","workflowDatabaseId":%s,"attempt":%s,"status":"%s","conclusion":"%s","event":"%s","headSha":"%s","createdAt":"2026-11-%sT12:00:00Z","url":"https://github.com/%s/actions/runs/%s"}' \
+        "$1" "$(wfname "$2")" "$2" "${8:-1}" "$3" "$4" "$5" "${7:-$OTHER_SHA}" "$6" "$SLUG" "$1"
 }
 wfname() { case "$1" in 1) echo Validate ;; 2) echo Lint ;; 3) echo Old ;; 9) echo "Code review" ;; *) echo "W$1" ;; esac; }
 runs() { local IFS=,; printf '[%s]\n' "$*" > "$STUB/runs.json"; }
+attempt() {  # <run id> <n> <status> <conclusion>: the run's earlier attempt n
+    printf '{"run_attempt":%s,"status":"%s","conclusion":"%s"}\n' "$2" "$3" "$4" > "$STUB/attempt_$1_$2.json"
+}
 
-# reset: branch main, workflows 1, 2 and 9 active, 3 disabled, head HEAD_SHA,
-# no failures, empty call log.
+# reset: branch main; Validate (1) and Lint (2) active, Old (3) disabled,
+# Code review (9) the hosting service's own (a dynamic/ path); head
+# HEAD_SHA; no failures; empty call log.
 reset() {
-    rm -f "$STUB"/fail_* "$SB/calls"
+    rm -f "$STUB"/fail_* "$STUB"/attempt_* "$STUB/sleep_run" "$SB/calls"
     echo main > "$STUB/branch"
     echo "$HEAD_SHA" > "$STUB/head"
-    printf '%s\n' '[{"id":1,"name":"Validate","state":"active"},{"id":2,"name":"Lint","state":"active"},{"id":3,"name":"Old","state":"disabled_manually"},{"id":9,"name":"Code review","state":"active"}]' > "$STUB/workflows.json"
+    printf '%s\n' '[{"id":1,"name":"Validate","path":".github/workflows/validate.yml","state":"active"},{"id":2,"name":"Lint","path":".github/workflows/lint.yml","state":"active"},{"id":3,"name":"Old","path":".github/workflows/old.yml","state":"disabled_manually"},{"id":9,"name":"Code review","path":"dynamic/copilot-pull-request-reviewer/copilot-pull-request-reviewer","state":"active"}]' > "$STUB/workflows.json"
     echo '[]' > "$STUB/runs.json"
 }
 
-OUT=""
-go() { OUT="$(bash "$SUT" --repo "$SLUG" 2>&1)"; }
+# go [args]: runs the script (default --repo $SLUG); OUT is stdout, ERR
+# stderr, RC the exit status. Every check below also fails on RC != 0 or
+# any stderr.
+OUT="" ERR="" RC=0
+go() {
+    [[ $# -gt 0 ]] || set -- --repo "$SLUG"
+    RC=0; OUT="$(bash "$SUT" "$@" 2> "$SB/err")" || RC=$?
+    ERR="$(cat "$SB/err")"
+}
+clean() {  # <label>: 0 when the run exited 0 with no stderr
+    if [[ "$RC" -ne 0 || -n "$ERR" ]]; then fail "$1: exit $RC, stderr '$ERR'"; return 1; fi
+}
 expect() {  # <label> <fixed text>...: every text is in OUT
     local label="$1" t; shift
+    clean "$label" || return
     for t in "$@"; do
         grep -qF -- "$t" <<< "$OUT" || { fail "$label: no '$t' in: $OUT"; return; }
     done
     pass "$label"
 }
 lacks() {  # <label> <fixed text>: the text is not in OUT
+    clean "$1" || return
     if grep -qF -- "$2" <<< "$OUT"; then fail "$1: '$2' found in: $OUT"; else pass "$1"; fi
 }
 first_line() {  # <label> <exact first line>
+    clean "$1" || return
     if [[ "$(head -n1 <<< "$OUT")" == "$2" ]]; then pass "$1"; else fail "$1: first line is '$(head -n1 <<< "$OUT")', want '$2'"; fi
 }
 
@@ -107,18 +169,25 @@ runs "$(run 20 1 completed success push 20 "$HEAD_SHA")" "$(run 19 2 completed n
 go
 first_line "all green: every workflow's latest verdict is green (neutral counts)" \
     "ci_main=green (2 workflows; latest finished run 2026-11-20)"
+expect "the second line names the branch read" "$(printf 'ci_main=green (2 workflows; latest finished run 2026-11-20)\nci_main_branch=main')"
 
 reset
 runs "$(run 21 1 in_progress '' push 21)" "$(run 20 1 completed success push 20)"
 go
-first_line "green with a newer run in progress stays green" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20)"
+first_line "green with a newer run in progress stays green; a workflow never run on the branch is named" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+
+reset
+runs "$(run 21 2 in_progress '' push 21)" "$(run 20 1 completed success push 20)"
+go
+first_line "green beside a workflow whose first run is in progress" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 with a first run in progress)"
 
 # --- red ------------------------------------------------------------------------
 reset
-runs "$(run 20 1 completed failure push 20 "$HEAD_SHA")" "$(run 18 1 completed failure schedule 18)" "$(run 15 1 completed success push 15)"
+runs "$(run 20 1 completed failure push 20 "$HEAD_SHA")" "$(run 18 1 completed failure schedule 18)" "$(run 15 1 completed success push 15)" "$(run 14 2 completed success push 14)"
 go
-first_line "red: the latest verdict failed" "ci_main=red (1 of 1 workflows with a finished run)"
+first_line "red: the latest verdict failed" "ci_main=red (1 of 2 active workflows)"
 expect "red: names the workflow, conclusion, the streak's first red run, the latest red run, commit, event and URL" \
     "ci_main_red=Validate: failure; failing since 2026-11-18 (the first failed run after the last passing one); latest failed run 2026-11-20, commit aaaaaaa, push, still the newest commit on main; https://github.com/acme/ws/actions/runs/20"
 lacks "red: no in-progress note without a newer run" "a newer run is in progress"
@@ -126,21 +195,21 @@ lacks "red: no in-progress note without a newer run" "a newer run is in progress
 reset
 runs "$(run 21 2 completed success push 21)" "$(run 20 1 completed failure push 20)" "$(run 15 1 completed success push 15)"
 go
-first_line "red with a newer green run of a second workflow stays red" "ci_main=red (1 of 2 workflows with a finished run)"
+first_line "red with a newer green run of a second workflow stays red" "ci_main=red (1 of 2 active workflows)"
 expect "red beside green: main has moved on" "main has newer commits"
 
 reset
 runs "$(run 21 1 completed cancelled push 21)" "$(run 22 1 completed skipped push 21)" "$(run 20 1 completed failure push 20)"
 go
-first_line "red then a newer cancelled or skipped run stays red" "ci_main=red (1 of 1 workflows with a finished run)"
+first_line "red then a newer cancelled or skipped run stays red" "ci_main=red (1 of 2 active workflows)"
 expect "red with no green in the window says so, never 'since'" \
-    "failing in every finished run read, back to 2026-11-20 (no passing run among the last 3 runs)"
+    "failing in every finished run read, back to 2026-11-20 (no passing run among its last 3 runs)"
 
 reset
 runs "$(run 21 1 queued '' push 21 "$HEAD_SHA")" "$(run 20 1 completed timed_out push 20)" "$(run 15 1 completed success push 15)"
 go
 first_line "running over red: the workflow's newest run in progress, the last finished one red" \
-    "ci_main=red (1 of 1 workflows with a finished run)"
+    "ci_main=red (1 of 2 active workflows)"
 expect "running over red: noted, and timed_out is red and named" \
     "ci_main_red=Validate: timed_out;" "; a newer run is in progress;"
 
@@ -157,32 +226,137 @@ for c in startup_failure action_required stale; do
     expect "conclusion $c is red" "ci_main=red (" "ci_main_red=Validate: $c;"
 done
 
-# --- runs left out ----------------------------------------------------------------
+# --- a re-run does not hide the red ----------------------------------------------------
+reset
+runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
+attempt 20 1 completed failure
+go
+first_line "a failed run being re-run stays red, not the older green run" "ci_main=red (1 of 2 active workflows)"
+expect "a re-run: the earlier attempt's result, said to be re-run" \
+    "ci_main_red=Validate: failure; failing since 2026-11-20 (the first failed run after the last passing one); latest failed run 2026-11-20, commit aaaaaaa, push, still the newest commit on main; it is being re-run; https://github.com/acme/ws/actions/runs/20"
+if grep -qF 'api --hostname github.com repos/acme/ws/actions/runs/20/attempts/1' "$SB/calls"; then
+    pass "the earlier attempt is read from the run's attempts"
+else
+    fail "no attempts lookup: $(cat "$SB/calls")"
+fi
+
+reset
+runs "$(run 20 1 queued '' push 20 "$HEAD_SHA" 3)" "$(run 19 1 completed success push 19)"
+attempt 20 2 completed cancelled
+attempt 20 1 completed failure
+go
+expect "a queued third attempt after a cancelled second: the first attempt's failure" \
+    "ci_main=red (" "ci_main_red=Validate: failure;" "it is being re-run"
+
+reset
+runs "$(run 20 1 completed cancelled push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
+attempt 20 1 completed failure
+go
+expect "a re-run cancelled: the earlier attempt's failure still counts" "ci_main=red (" "ci_main_red=Validate: failure;"
+lacks "a cancelled re-run is not said to be running" "it is being re-run"
+
+reset
+runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed failure push 19)"
+attempt 20 1 completed success
+go
+first_line "a green run being re-run stays green" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+
+reset
+runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
+echo "HTTP 502" > "$STUB/fail_attempt"
+go
+first_line "a re-run whose earlier result cannot be read is unknown, never the older green" \
+    "ci_main=unknown (could not tell the result of 1 of 2 active workflows)"
+expect "the workflow not read is named, with why and its run" \
+    "ci_main_unknown=Validate: its run of 2026-11-20 is being re-run and its earlier result could not be read (HTTP 502); https://github.com/acme/ws/actions/runs/20"
+
+reset
+runs "$(run 21 1 completed failure push 21)" "$(run 20 1 in_progress '' push 20 '' 2)" "$(run 19 1 completed success push 19)"
+echo "HTTP 502" > "$STUB/fail_attempt"
+go
+expect "a streak reaching a re-run that cannot be read claims 'at least'" \
+    "failing since at least 2026-11-21 (the run before it could not be read)"
+
+# --- every active workflow is read, or named as not read ----------------------------------
+reset
+busy=()
+for i in $(seq 100 159); do busy+=("$(run "$i" 1 completed success push 25)"); done
+runs "${busy[@]}" "$(run 20 2 completed failure schedule 01)"
+go
+first_line "a quiet workflow's red run behind 60 runs of a busy one is read" "ci_main=red (1 of 2 active workflows)"
+expect "the quiet workflow's failure is named" "ci_main_red=Lint: failure;"
+
+reset
+prs=()
+for i in $(seq 100 149); do prs+=("$(run "$i" 1 completed success pull_request 25)"); done
+runs "${prs[@]}" "$(run 20 1 completed failure push 01)" "$(run 19 2 completed success push 01)"
+go
+first_line "a workflow whose last 50 runs on the branch are all left out is unknown, never green" \
+    "ci_main=unknown (could not tell the result of 1 of 2 active workflows)"
+expect "and is named with why" "ci_main_unknown=Validate: no finished result among its last 50 runs on main"
+
+reset
+can=()
+for i in $(seq 100 149); do can+=("$(run "$i" 1 completed cancelled push 25)"); done
+runs "${can[@]}" "$(run 20 1 completed failure push 01)"
+go
+expect "50 cancelled runs hide the older result: unknown" "ci_main=unknown (" \
+    "ci_main_unknown=Validate: no finished result among its last 50 runs on main"
+
+reset
+python3 -c 'import json; print(json.dumps([{"id": i, "name": "W%d" % i, "path": ".github/workflows/w%d.yml" % i, "state": "active"} for i in range(1, 501)]))' > "$STUB/workflows.json"
+runs "$(run 20 1 completed success push 20)"
+go
+first_line "a workflow list as long as the limit is unknown: more may exist" \
+    "ci_main=unknown (acme/ws lists 500 workflows or more; not every one could be read)"
+
+reset
+runs "$(run 20 1 completed success push 20)"
+echo "HTTP 502" > "$STUB/fail_run_2"
+go
+first_line "one workflow's runs that cannot be listed: unknown, never green" \
+    "ci_main=unknown (could not tell the result of 1 of 2 active workflows)"
+expect "the workflow is named with gh's reason" "ci_main_unknown=Lint: gh could not list its runs: HTTP 502"
+
+reset
+runs "$(run 20 1 completed failure push 20)"
+echo "HTTP 502" > "$STUB/fail_run_2"
+go
+first_line "red beside a workflow not read: red" "ci_main=red (1 of 2 active workflows)"
+expect "red beside a workflow not read: both named" "ci_main_red=Validate: failure;" "ci_main_unknown=Lint: gh could not list its runs: HTTP 502"
+
+reset
+runs "$(run 20 1 completed success push 20)"
+touch "$STUB/sleep_run"
+RC=0; OUT="$(SITREP_CI_GH_TIMEOUT=2 bash "$SUT" --repo "$SLUG" 2> "$SB/err")" || RC=$?; ERR="$(cat "$SB/err")"
+expect "a gh call that times out is said to have timed out" "ci_main=unknown (" "gh could not list its runs: timed out after 2 seconds"
+
+# --- runs and workflows left out ----------------------------------------------------------
 reset
 runs "$(run 21 9 completed success dynamic 21)" "$(run 20 1 completed failure push 20)"
 go
-first_line "a dynamic green run beside a red one: the dynamic run is left out" \
-    "ci_main=red (1 of 1 workflows with a finished run)"
+first_line "the hosting service's own workflow is not read" "ci_main=red (1 of 2 active workflows)"
+if ! grep -q -- '--workflow 9 ' "$SB/calls"; then pass "no run list for a dynamic/ workflow"; else fail "a dynamic/ workflow was read"; fi
 
 reset
-runs "$(run 21 9 completed failure dynamic 21)" "$(run 20 1 completed success push 20)"
+runs "$(run 21 1 completed failure dynamic 21)" "$(run 20 1 completed success push 20)"
 go
-first_line "a red dynamic run does not make main red" "ci_main=green (1 workflow; latest finished run 2026-11-20)"
+first_line "a red dynamic run does not make main red" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
 
 reset
 runs "$(run 21 1 completed failure pull_request 21)" "$(run 22 2 completed failure pull_request_target 21)" "$(run 20 1 completed success push 20)"
 go
 first_line "a pull request run whose head branch is named main is left out" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20)"
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
 
 reset
 runs "$(run 21 3 completed failure push 21)" "$(run 20 1 completed success push 20)"
 go
 first_line "a red run of a workflow no longer active is left out" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20)"
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
 
 reset
-printf '%s\n' '[{"id":1,"name":"Validate","state":"active"}]' > "$STUB/workflows.json"
+printf '%s\n' '[{"id":1,"name":"Validate","path":".github/workflows/validate.yml","state":"active"}]' > "$STUB/workflows.json"
 runs "$(run 21 2 completed failure push 21)" "$(run 20 1 completed success push 20)"
 go
 first_line "a red run of a workflow deleted since (not in the list) is left out" \
@@ -191,32 +365,40 @@ first_line "a red run of a workflow deleted since (not in the list) is left out"
 reset
 runs "$(run 21 3 completed failure push 21)" "$(run 20 9 completed success dynamic 20)"
 go
-first_line "only runs left out: none, saying what was left out" \
-    "ci_main=none (no run of a current workflow among the last 2 runs on main; left out: 1 run of workflows no longer active, 1 run of the hosting service's own or of pull requests)"
+first_line "only runs left out: none" "ci_main=none (no active workflow has run on main)"
+
+reset
+printf '%s\n' '[{"id":3,"name":"Old","path":".github/workflows/old.yml","state":"disabled_manually"},{"id":9,"name":"Code review","path":"dynamic/x","state":"active"}]' > "$STUB/workflows.json"
+go
+first_line "no active workflow of the repository's own: none" "ci_main=none (acme/ws has no active workflow of its own)"
 
 # --- unknown, none, running ---------------------------------------------------------
 reset
 runs "$(run 20 1 completed bogus push 20)" "$(run 19 2 completed success push 19)"
 go
-first_line "an unmapped conclusion is unknown, never green" "ci_main=unknown (Validate: unmapped conclusion bogus)"
+first_line "an unmapped conclusion is unknown, never green" "ci_main=unknown (could not tell the result of 1 of 2 active workflows)"
+expect "an unmapped conclusion alone keeps its workflow and run link" \
+    "ci_main_unknown=Validate: its latest run ended 'bogus', a result the sit-rep does not know; https://github.com/acme/ws/actions/runs/20"
 
 reset
 runs "$(run 20 1 completed bogus push 20)" "$(run 19 2 completed failure push 19)"
 go
-first_line "red beside an unmapped conclusion is red" "ci_main=red (1 of 2 workflows with a finished run)"
+first_line "red beside an unmapped conclusion is red" "ci_main=red (1 of 2 active workflows)"
 expect "red beside unmapped: the unmapped workflow gets its own line" \
-    "ci_main_unknown=Validate: unmapped conclusion bogus; https://github.com/acme/ws/actions/runs/20"
+    "ci_main_unknown=Validate: its latest run ended 'bogus', a result the sit-rep does not know; https://github.com/acme/ws/actions/runs/20"
 
 reset
 runs
 go
-first_line "an empty run list is none" "ci_main=none (no runs on main)"
+first_line "an empty run list is none" "ci_main=none (no active workflow has run on main)"
 
 reset
 runs "$(run 21 1 completed cancelled push 21)" "$(run 20 2 completed skipped push 20)" "$(run 19 1 completed cancelled schedule 19)"
 go
 first_line "runs that were all cancelled or skipped are unknown, not none" \
-    "ci_main=unknown (the last 3 runs were all cancelled or skipped)"
+    "ci_main=unknown (could not tell the result of 2 of 2 active workflows)"
+expect "each named: all cancelled or skipped" "ci_main_unknown=Validate: its runs on main were all cancelled or skipped" \
+    "ci_main_unknown=Lint: its runs on main were all cancelled or skipped"
 
 reset
 runs "$(run 21 1 in_progress '' push 21)" "$(run 20 1 completed cancelled push 20)"
@@ -235,25 +417,38 @@ reset
 echo trunk > "$STUB/branch"
 runs "$(run 20 1 completed failure push 20 "$HEAD_SHA")"
 go
-expect "the default branch is GitHub's: runs and head are read for it" "still the newest commit on trunk"
-if grep -q -- '--branch trunk' "$SB/calls" && grep -qF 'api repos/acme/ws/commits/trunk' "$SB/calls"; then
-    pass "the run list and the head lookup name the default branch GitHub gave"
+expect "the default branch is GitHub's: runs and head are read for it, and named" "still the newest commit on trunk" "ci_main_branch=trunk"
+if grep -q -- '--branch trunk' "$SB/calls" && grep -qF 'api --hostname github.com repos/acme/ws/commits/trunk' "$SB/calls"; then
+    pass "the run lists and the head lookup name the default branch GitHub gave"
 else
     fail "the run list or head lookup did not name trunk: $(cat "$SB/calls")"
+fi
+
+reset
+printf '%s\n' 'rel/1#a?b%c d' > "$STUB/branch"
+runs "$(run 20 1 completed failure push 20 "$HEAD_SHA")"
+go
+if grep -qF 'api --hostname github.com repos/acme/ws/commits/rel/1%23a%3Fb%25c%20d --jq .sha' "$SB/calls" \
+    && grep -qF -- '--branch rel/1#a?b%c d ' "$SB/calls"; then
+    pass "the branch is percent-encoded in the API path, passed as is to the run list"
+else
+    fail "branch not encoded: $(cat "$SB/calls")"
 fi
 
 # --- gh failing, unparseable ----------------------------------------------------------
 reset
 echo "gh: not logged in" > "$STUB/fail_run"
 go
-first_line "gh failing on the run list is unknown with gh's reason" \
-    "ci_main=unknown (gh could not list the runs on main: gh: not logged in)"
+first_line "gh failing on the run lists is unknown" \
+    "ci_main=unknown (could not tell the result of 2 of 2 active workflows)"
+expect "gh's reason is kept" "ci_main_unknown=Validate: gh could not list its runs: gh: not logged in"
 
 reset
 echo "HTTP 404" > "$STUB/fail_repo"
 go
 first_line "gh failing on the default branch is unknown" \
     "ci_main=unknown (gh could not read acme/ws's default branch: HTTP 404)"
+lacks "no branch line before the branch is read" "ci_main_branch="
 
 reset
 echo "HTTP 403" > "$STUB/fail_workflow"
@@ -262,19 +457,35 @@ first_line "gh failing on the workflow list is unknown" \
     "ci_main=unknown (gh could not list acme/ws's workflows: HTTP 403)"
 
 reset
-printf 'not json\n' > "$STUB/runs.json"
+printf 'not json\n' > "$STUB/workflows.json"
 go
-first_line "an answer that does not parse is unknown" "ci_main=unknown (the answer from GitHub did not parse)"
+first_line "a workflow list that does not parse is unknown" "ci_main=unknown (the answer from GitHub did not parse)"
 
 reset
-printf '[{"databaseId":1}]\n' > "$STUB/runs.json"
+printf 'not json\n' > "$STUB/runs.json"
 go
-first_line "a run missing its fields is unknown" "ci_main=unknown (the answer from GitHub did not parse)"
+first_line "runs that do not parse are unknown" "ci_main=unknown (could not tell the result of 2 of 2 active workflows)"
+expect "and named" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
+
+reset
+printf '[{"databaseId":1,"workflowDatabaseId":1}]\n' > "$STUB/runs.json"
+go
+expect "a run missing its fields is unknown" "ci_main=unknown (" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
 
 reset
 printf '[%s]\n' "$(run 20 1 completed failure push 20 | sed 's/"headSha":"[a-z]*"/"headSha":null/')" > "$STUB/runs.json"
 go
-first_line "a run whose fields are not text is unknown" "ci_main=unknown (the answer from GitHub did not parse)"
+expect "a run whose fields are not text is unknown" "ci_main=unknown (" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
+
+reset
+printf '[%s]\n' "$(run 20 1 completed failure push 20 | sed 's/Z"/"/')" > "$STUB/runs.json"
+go
+expect "a run time with no zone is unknown, no traceback" "ci_main=unknown (" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
+
+reset
+printf '[%s,%s]\n' "$(run 21 1 in_progress x push 21 | sed 's/"conclusion":"x"/"conclusion":null/')" "$(run 20 1 completed success push 20)" > "$STUB/runs.json"
+go
+first_line "a null conclusion on a run in progress parses" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
 
 reset
 : > "$STUB/branch"
@@ -284,10 +495,10 @@ first_line "no default branch named is unknown" "ci_main=unknown (gh named no de
 # gh not installed: a PATH with the tools the script needs, but no gh.
 NOGH="$SB/nogh"
 mkdir -p "$NOGH"
-for t in bash dirname python3 sed grep timeout git cat; do
+for t in bash dirname python3 sed grep git cat; do
     p="$(command -v "$t")" && ln -s "$p" "$NOGH/$t"
 done
-OUT="$(PATH="$NOGH" bash "$SUT" --repo "$SLUG" 2>&1)"
+RC=0; OUT="$(PATH="$NOGH" bash "$SUT" --repo "$SLUG" 2> "$SB/err")" || RC=$?; ERR="$(cat "$SB/err")"
 first_line "gh not installed is unknown" "ci_main=unknown (gh is not installed)"
 
 # --- every gh call names the repository and only reads ------------------------------
@@ -297,16 +508,16 @@ go
 bad=""
 while IFS= read -r c; do
     case "$c" in
-        "repo view acme/ws "*) ;;
-        "workflow list -R acme/ws "*|"run list -R acme/ws "*) ;;
-        "api repos/acme/ws/commits/main --jq .sha") ;;
+        "repo view github.com/acme/ws "*) ;;
+        "workflow list -R github.com/acme/ws "*|"run list -R github.com/acme/ws --workflow "*) ;;
+        "api --hostname github.com repos/acme/ws/commits/main --jq .sha") ;;
         *) bad+="$c; " ;;
     esac
 done < "$SB/calls"
-if [[ -z "$bad" && "$(wc -l < "$SB/calls")" -eq 4 ]]; then
-    pass "every gh call names the repository and is a read (repo view, workflow list, run list, one api GET)"
+if [[ -z "$bad" && "$(wc -l < "$SB/calls")" -eq 5 ]]; then
+    pass "every gh call names the repository on github.com and is a read (repo view, workflow list, a run list per active workflow, one api GET)"
 else
-    fail "gh calls not naming acme/ws, not reads, or not four: ${bad:-$(cat "$SB/calls")}"
+    fail "gh calls not naming github.com/acme/ws, not reads, or not five: ${bad:-$(cat "$SB/calls")}"
 fi
 
 reset
@@ -320,10 +531,13 @@ fi
 
 # --- no GitHub repository -------------------------------------------------------------
 reset
-go_dir() { OUT="$(bash "$SUT" "$@" 2>&1)"; }
-OUT="$(bash "$SUT" --repo none 2>&1)"
+go --repo none
 first_line "--repo none is skipped" "ci_main=skipped (no GitHub repository for this root)"
 if [[ ! -e "$SB/calls" ]]; then pass "skipped makes no gh call"; else fail "skipped called gh: $(cat "$SB/calls")"; fi
+
+go --repo ""
+first_line "an empty --repo is unknown, not the silent skipped" "ci_main=unknown (no repository was named)"
+if [[ ! -e "$SB/calls" ]]; then pass "an empty --repo makes no gh call"; else fail "empty --repo called gh: $(cat "$SB/calls")"; fi
 
 mkdir -p "$SB/r/noorigin" "$SB/r/gitlab" "$SB/r/gh/sub"
 g -C "$SB/r/noorigin" init -q
@@ -331,24 +545,26 @@ g -C "$SB/r/gitlab" init -q
 g -C "$SB/r/gitlab" remote add origin git@gitlab.com:acme/ws.git
 g -C "$SB/r/gh" init -q
 g -C "$SB/r/gh" remote add origin https://github.com/acme/ws.git
-go_dir --dir "$SB/r/noorigin"
+go --dir "$SB/r/noorigin"
 first_line "a root with no origin is skipped" "ci_main=skipped (no origin remote)"
-go_dir --dir "$SB/r/gitlab"
+go --dir "$SB/r/gitlab"
 first_line "a root whose origin is not on GitHub is skipped" "ci_main=skipped (origin is not a GitHub repository)"
-go_dir --dir "$SB/r/gh/sub"
+go --dir "$SB/r/gh/sub"
 first_line "a folder inside another repository is skipped, never read as that repository" \
     "ci_main=skipped (this root is not a git repository of its own)"
-go_dir --dir "$SB/r"
+go --dir "$SB/r"
 first_line "a folder that is no git repository is skipped" "ci_main=skipped (this root is not a git repository of its own)"
-runs "$(run 20 1 completed success push 20)"
-go_dir --dir "$SB/r/gh"
-first_line "--dir reads the repository from a github.com origin" "ci_main=green (1 workflow; latest finished run 2026-11-20)"
-(cd "$SB/r/gh" && bash "$SUT" > "$SB/out" 2>&1); OUT="$(cat "$SB/out")"
-first_line "with no argument, the current directory is the root" "ci_main=green (1 workflow; latest finished run 2026-11-20)"
+runs "$(run 20 1 completed success push 20)" "$(run 19 2 completed success push 19)"
+go --dir "$SB/r/gh"
+first_line "--dir reads the repository from a github.com origin" "ci_main=green (2 workflows; latest finished run 2026-11-20)"
+RC=0; OUT="$(cd "$SB/r/gh" && bash "$SUT" 2> "$SB/err")" || RC=$?; ERR="$(cat "$SB/err")"
+first_line "with no argument, the current directory is the root" "ci_main=green (2 workflows; latest finished run 2026-11-20)"
 
 # --- usage ----------------------------------------------------------------------------
-rc=0; bash "$SUT" --repo 'not a slug' >/dev/null 2>&1 || rc=$?
-[[ "$rc" -eq 2 ]] && pass "a malformed --repo is a usage error (exit 2)" || fail "malformed --repo exited $rc"
+for bad_repo in 'not a slug' 'acme/..' 'acme/.'; do
+    rc=0; bash "$SUT" --repo "$bad_repo" >/dev/null 2>&1 || rc=$?
+    [[ "$rc" -eq 2 ]] && pass "--repo '$bad_repo' is a usage error (exit 2)" || fail "--repo '$bad_repo' exited $rc"
+done
 rc=0; bash "$SUT" --bogus >/dev/null 2>&1 || rc=$?
 [[ "$rc" -eq 2 ]] && pass "an unknown argument is a usage error (exit 2)" || fail "unknown argument exited $rc"
 
