@@ -55,3 +55,19 @@ Not worth folding in: 613-4 (NEXT for a non-empty root, needs a wording decision
 - [ ] Add to the same pull request the 613 items that share lines: 613-1 (is 618-5), 613-7 (is 618-1), 613-3 (is 618-6), 613-8, 613-2, 613-10 and 613-11; do 613-12 only if the adapter is touched for issue #612.
 - [ ] Leave 613-4, 613-5 and 613-9 for their own pass.
 - [ ] No owner question: the decision on a password URL stands (warn-only); the ADR note edit is mechanism.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 13:23 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; none changes what the work is for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review at `76461845` finds all eight suggestions still real and small, and no owner question. The drive was started on the owner's go-ahead of 2026-11-30: "While I'm testing the new code, I want you to keep orchestrating progress on the rest of the manifest work."
+
+Taken into this pull request from issue 613 (suggestions deferred from pull request 610, registration from a local manifest file), because they are in the same lines of the same scripts: 613's item 1 (the same defect as this issue's `--manifest` presence check), item 7 (`manifest_is_remote` misses `host:path`, the same defect as this issue's first item), item 3 (the tool-installed check, the same as this issue's sixth), item 8 (unquoted `$TOOL_BIN` and `$M_DISTRO` in NEXT lines, `${SETUP_ARGS[*]}` in the dry run), item 2 (values starting with `-` for `--distro`, `--role`, `--with`, `--fetch-from`), item 10 (a repeated `--distro` or `--role`) and item 11 (the settings table's wording in `docs/manifest/design.md`). 613's item 6 is reported already resolved; the plan confirms it against the source. Left for issue 613's own pass: its items 4, 5, 9 and 12. The pull request says "Closes #618" and "Part of #613"; nothing is written on issue 613 by the host.
+
+Not reopened: a repo URL carrying a password stays warn-only (owner, 2026-11-30).
+
+Manifest work, lighter review level.
