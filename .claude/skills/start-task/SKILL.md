@@ -231,6 +231,7 @@ After `cd` returns successfully, briefly tell the user:
 - Whether it was newly created or pre-existing (you know from step 3 — the `if` branch hit means existing, `elif` means new)
 - Any setup messages the underlying scripts printed (e.g., "Branch is up to date with origin")
 - The distro this session is working on, as step 2a's `adapter session_distro` answered (a name, or its refusal message as it is; nothing when it printed nothing)
+- When step 2a showed a `session_distro` refusal and step 3 entered an existing package worktree, that the worktree's recorded distro (`distro=` in its `.worktree-repos`) was not compared with this session's: step 3 discards `worktree_enter.sh`'s stderr, where that note goes
 
 ## Manual verification
 

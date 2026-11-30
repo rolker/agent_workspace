@@ -2217,7 +2217,7 @@ The three open points the host asked me to judge:
 
 ### Findings
 - [x] (must-fix) When mktemp fails (an unusable TMPDIR), `2>""` fails as a redirection, so the adapter never runs. The note then wrongly says the adapter refused, and the distro-mismatch refusal is skipped, so a worktree of another distro is entered. This regression comes from the fix (confirmed by the adversarial reviewer with TMPDIR=/nonexistent). Capture stderr without a temp file, or refuse when mktemp fails — `.agent/scripts/worktree_enter.sh:319`
-- [ ] (suggestion) start-task runs worktree_enter.sh with `2>/dev/null`, so the new "recorded distro was not compared" note never shows. Step 2a's refusal is still shown; step 5 could add that the worktree's distro was not compared when 2a refused — `.claude/skills/start-task/SKILL.md:174`
+- [x] (suggestion) start-task runs worktree_enter.sh with `2>/dev/null`, so the new "recorded distro was not compared" note never shows. Step 2a's refusal is still shown; step 5 could add that the worktree's distro was not compared when 2a refused — `.claude/skills/start-task/SKILL.md:174`
 - [x] (suggestion) The note says "adapter session_distro refused" even when the adapter failed for another reason (a malformed registry or settings file). The adapter's own message follows it, so this is wording only — `.agent/scripts/worktree_enter.sh:322`
 
 ## Checkpoint
