@@ -77,3 +77,13 @@ Comment posted: https://github.com/rolker/agent_workspace/issues/550#issuecommen
 - [ ] Split the work into two pull requests: workflow-only changes that do not alter what is checked (concurrency, duplicate trigger, path filters, the red-`main` line), then the merge-wait default change per G1, so the first can go in without waiting for the owner's policy answer. Note both need Ask First approval for the CI file.
 - [ ] Measure first, from `gh run list`: the median wait for a docs-only and a code pull request today (the host's local pass and parallel suites have changed it), and the number of defects CI caught that local did not over a longer window than 200 runs, to give G1 real numbers. Record them on the issue.
 - [ ] Add to the issue body's "Done when" the design and test updates listed under Consequences (the issue only lists the sit-rep surfacing).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 10:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions change no scope: they go into the plan, and its goal-level question G1 goes to the owner on its own)
+**After**: issue-actions
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Issue Review entry at 798419cd. Its actions are carried as follows. The wait policy (G1: a merge never waits on CI, waits only when the change can affect what CI checks, or waits as today) and G2 are asked of the owner on their own; his 2026-11-24 lean is not a decision. The plan is written in two parts: part 1 the workflow-only changes and the red-main line, which hold whichever way G1 goes; part 2 the merge-wait default, left open until his answer and then revised. Ask-First approval for CI configuration is asked at the plan checkpoint. The catch-rate measurement and the consequence updates (design rows, merge_pr.sh header and tests, agent texts) go into the plan.
