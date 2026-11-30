@@ -295,3 +295,21 @@ The review's seven suggestions, deferred by the fix pass, for the findings quest
 - The ADR-0021 Status note records new options and the owner's words, outside the forms ADR-0008 lists (a watch, not a violation) — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10`
 
 Outside reviewers so far: Gemini and Codex both ran in the one review round, with substance (the must-fix). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 12:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #617 at `cbd5e682`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Codex ran once (57 s, EXIT=0) on the PR title, URL and final diff only; no earlier review entries or findings were read or passed. Copilot: not requested (owner, 2026-11-30). Codex raised two must-fix items; the lead judged both suggestions (reasons below). The lead also checked the two parts no reviewer read before the push. The `docs/design.md` change-log merge keeps #503's three rows before #615's two, and the merged file's 1328 lines match its row. The `.claude/` paragraph of the manifest route (`.claude/skills/onboard-project/SKILL.md:309-326`) is true of `.agent/scripts/session_root.sh:196-247`: the root is always accepted, and a subdirectory is refused when the root or a directory between holds `.claude` or `.mcp.json`.
+
+### Findings
+- [ ] (suggestion) The skill accepts a repo URL with a user name and password after a warning, though plan step 6 asked for a credential-free URL. The real call's permission prompt shows the URL unmasked, and `init` keeps it in `.repos-manifest/config.yaml`. Codex rated this must-fix. The lead downgraded it because the PR body records this as a host decision the owner may veto, and the skill tells the user. It stays an open human call. — `.claude/skills/onboard-project/SKILL.md:271`
+- [ ] (suggestion) The dry run reports success for git-form inputs that `init` refuses later: an absolute or `..` `--manifest-path`, or an unsupported scheme. A masked URL is printed without `%q`, so a control character in it reaches the preview raw. Codex rated this must-fix. The lead downgraded it: the dry run calls no tool by design, and `init`'s refusal rolls registration back. The other parts of `INIT_LINE` are `%q`-quoted (line 1205). — `.agent/scripts/register_project.sh:1123`
+- [ ] (suggestion) The two location checks disagree. `manifest_is_url` accepts `gh:org/sys.git` (an ssh alias) with `--manifest-path`. Without `--manifest-path`, `manifest_is_remote` does not match it, so the user is told "no such file" instead of being pointed to `--manifest-path`. — `.agent/scripts/register_project.sh:936`
+- [ ] (suggestion) The partial-sync test stops at `NEXT=` and the refused repeat. It does not go on through the tool's sync and a registration without the manifest options, the recovery the plan describes. — `.agent/scripts/tests/test_register_project.sh:947`
