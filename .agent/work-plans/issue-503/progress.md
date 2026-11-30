@@ -2284,3 +2284,17 @@ The helper-wrapped sourced-form test still tests `return 3`. It runs in a `$(...
 
 ### Findings
 - [ ] (suggestion) If the first adapter call fails and the second gives no stderr (a transient failure), the note ends "The adapter said:" followed by an empty line. Print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 10:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+"Publish (Recommended)"
+
+Asked after the round-4 pre-push review approved the branch at `443a55ff` and the host's full pre-commit pass failed on one suite. The full pass: every hook passed except `validate-script-tests`, where 56 of 57 suites passed and `test_review_viewer.sh` failed: "FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line) ... AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display \":0\"); review in chat instead (see --help)"; "Ran 90 tests ... FAILED (failures=1, skipped=1)". The branch changes no review-viewer file; the host ran the same suite on main in the same session and it failed the same way; it is open issue 598 (review viewer: a test fails in a session with no local display), and this session runs over remote control. The host did not answer `address` itself because the failure is not this branch's, and put it to the owner. The option he chose read: "Push and open the pull request now. CI is the check on the review-viewer suite; if it fails there too, it comes back to you before any merge."
+
+One suggestion is open from round 4, for the findings question: the note in `worktree_enter.sh` can end with an empty "The adapter said:" line when the second adapter run prints nothing (`.agent/scripts/worktree_enter.sh:325`).
