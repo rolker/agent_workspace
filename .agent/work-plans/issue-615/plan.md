@@ -41,7 +41,7 @@ Reused: the existing `--manifest` options end to end (scripts, adapter `setup`, 
 
 ## Serves
 
-Onboarding: a project is set up and registered from the folder the owner is in (`README.md#workspace-goals`, Onboarding); `docs/design.md#registry-and-adapters`, and the part's own `docs/manifest/design.md#the-tool-route`.
+Easy to use (`README.md#workspace-goals`): a project is set up and registered from the folder the owner is in; `docs/design.md#registry-and-adapters`, and the part's own `docs/manifest/design.md#the-tool-route`.
 
 ## Design Picture
 
