@@ -45,9 +45,10 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 Pass `--type` only when the user gave it. The script prints `root=`,
 `type=` and `project=` for this session's root, and `subdir=<x>` when the
 session was started in `<root>/<x>/` of a root in no git repository
-(ADR-0023): then say "working on `<x>`" when reporting the root. Nothing
-else reads it; the directory the run starts from decides what the project
-type makes of it (for `ros2_colcon`, the distro). If it exits non-zero,
+(ADR-0023): then say the session runs from `<root>/<x>/` when reporting the
+root. `subdir=` names a directory, not a distro, and nothing else reads it;
+only the adapter's `session_distro` names a distro, asked by the scripts
+from the directory the run starts in. If it exits non-zero,
 **stop and report its message**: it names the directory to start a session
 in for this issue, or says why this directory is no session's root. Do not
 work around it with `cd`.

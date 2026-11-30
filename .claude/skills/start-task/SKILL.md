@@ -134,9 +134,10 @@ step 3, so `worktree_create.sh` resolves this session's project rather than
 its single-registered fallback.
 
 If it printed a `subdir=<x>` line (a session started in `<root>/<x>/` of a
-root in no git repository, ADR-0023), say "working on `<x>`" in the report.
-Nothing else reads it: the directory this session runs from already decides
-what the project type makes of `<x>` (for `ros2_colcon`, the distro).
+root in no git repository, ADR-0023), say the session runs from
+`<root>/<x>/` in the report. `subdir=` names a directory, not a distro;
+nothing else reads it. Only the adapter's `session_distro` names a distro,
+and the scripts ask it themselves from the directory they run in.
 
 ### 3. Resolve the worktree path (existing → create-new fallback)
 
@@ -215,7 +216,7 @@ After changes to this skill, run these checks from a fresh main-tree session to 
 
 5. **Glob safety (structural check)** — inspect step 3 of this skill body and confirm `set -f` precedes the `if` block and `set +f` is restored in each of the three branches. Without these, an invocation containing values like `--branch main*` or `--plan-file *.md` would glob-expand against the cwd before reaching the script. The bracket makes the failure mode structurally impossible.
 
-6. **Root outside git** — from a registered project root that is not a git repository (a plain directory holding clones), `/start-task --issue <owner/repo#N> --type project --layer <l> --package-repos <r>`. Expected: step 1 prints that it is not in a git repository and does not stop; step 2a passes; the package worktree is created under the root's `worktrees/`. From a subdirectory of that root, step 2a refuses.
+6. **Root outside git** — from a registered project root that is not a git repository (a plain directory holding clones), `/start-task --issue <owner/repo#N> --type project --layer <l> --package-repos <r>`. Expected: step 1 prints that it is not in a git repository and does not stop; step 2a passes; the package worktree is created under the root's `worktrees/`. From a plain subdirectory of that root, step 2a passes and prints `subdir=` when neither the root nor a directory between holds a `.claude` or a `.mcp.json`, and refuses, naming what it found, when one does (ADR-0023); from a dot-directory of the root, or the root's worktrees directory, it refuses.
 
 ## Exit semantics
 
