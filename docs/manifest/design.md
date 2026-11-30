@@ -236,7 +236,9 @@ lacks is the check.
   `setup --distro <x>` (issue 503 part 3b) adds a distro: the adapter checks `<x>` against
   its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's, and
   not `worktrees`, the root's package worktrees' directory, which `setup --manifest` and the
-  bootstrap route's distro refuse too; exit 2 before anything runs), then, with `resolved/<x>/` there, runs `repos-manifest sync
+  bootstrap route's distro refuse too; exit 2 before anything runs), then, with
+  `resolved/<x>/` there (a copy the tool set aside while replacing it, `.<x>.old-*` or
+  `.<x>.new-*`, counts as there, as in the adapter's header), runs `repos-manifest sync
   --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
   records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
   before any clone, so the same command after a first sync that did not finish runs `sync`;
@@ -440,7 +442,8 @@ instance's directory, for one distro.
 `setup`, `sync`, `build`, `test` and `validate` each act on one distro of the instance: for
 the adapter's commands, the one the directory the call comes from chooses, except that
 `validate` from outside every distro's directory checks each distro in turn, and `setup
---distro <x>` from outside every distro's directory names the distro it adds (under "The tool
+--distro <x>` from outside every distro's directory names the distro it adds, and from inside
+`<x>`'s own directory or a worktree recorded for `<x>` it is that same distro (under "The tool
 route"). A session may be started inside a distro's directory (ADR-0023).
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:
