@@ -2186,3 +2186,36 @@ Cross-model findings dropped:
 - test_plan_correlation.sh: 18 passed, 0 failed
 - `check_design_anchors.sh`: exit 0
 The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 10:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent a681fcd5309f5a245, resume 2 of 3)
+
+**Branch**: feature/issue-503 at `1a25f773`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 1), not rising — fix and ship rather than another full round
+
+Scope: the six round-2 findings and the fix diff 2395f983..1a25f773 only. Cross-model reviewers: skipped (round-3 convergence check, per handoff). A fresh Claude adversarial pass ran, scoped to this diff. Suites I re-ran: test_ros2_colcon 1321/0/0 and test_worktree_enter_stderr 35/0; the adversarial reviewer also ran test_worktree_enter_stderr 35/0.
+
+All six round-2 findings are fixed:
+- /start-task and /run-issue now ask `adapter session_distro` and report the distro.
+- The "(or at the root)" advice is gone from the refusal.
+- When the adapter refuses, a stderr note now says the recorded distro was not compared.
+- ADR-0023 decision 4 matches the code.
+- start-task's check 5 says four branches.
+- The sourced `return 3` and `--shell-snippet` paths are tested, and the tests really exercise them.
+
+The three open points the host asked me to judge:
+- The new adapter call in the skills cannot stop a task. A workspace session is skipped (project= is empty). single_project prints nothing and exits 0. The bootstrap route prints nothing. On the tool route it reads local files only. Every refusal is shown and passed over.
+- The new roadmap check is honest: the line is about what a session says, and the check greps the sentence each skill reports.
+- run-issue saying the distro twice is cosmetic; no finding.
+
+### Findings
+- [ ] (must-fix) When mktemp fails (an unusable TMPDIR), `2>""` fails as a redirection, so the adapter never runs. The note then wrongly says the adapter refused, and the distro-mismatch refusal is skipped, so a worktree of another distro is entered. This regression comes from the fix (confirmed by the adversarial reviewer with TMPDIR=/nonexistent). Capture stderr without a temp file, or refuse when mktemp fails — `.agent/scripts/worktree_enter.sh:319`
+- [ ] (suggestion) start-task runs worktree_enter.sh with `2>/dev/null`, so the new "recorded distro was not compared" note never shows. Step 2a's refusal is still shown; step 5 could add that the worktree's distro was not compared when 2a refused — `.claude/skills/start-task/SKILL.md:174`
+- [ ] (suggestion) The note says "adapter session_distro refused" even when the adapter failed for another reason (a malformed registry or settings file). The adapter's own message follows it, so this is wording only — `.agent/scripts/worktree_enter.sh:322`
