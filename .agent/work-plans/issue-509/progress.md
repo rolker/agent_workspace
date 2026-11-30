@@ -1,0 +1,93 @@
+---
+issue: 509
+---
+
+# Issue #509 — repos-manifest: `add-distro` adds a distro to a system directory
+
+## Issue Review
+**Status**: complete
+**When**: 2026-11-30 13:30 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #509
+
+### Scope Assessment
+
+**Well-scoped?** Not as written. The core (`add-distro <name> [--yes]`, with its refusals, on a system set up with `--distro-dirs`, sharing the manifest every distro already reads) fits one pull request. The issue also carries three things that are larger or not built, listed below; with all of them it is two pull requests.
+**Right repo?** Yes: `tools/repos-manifest/` in the workspace repo.
+**Serves**: "Flexibility" (README goals), the owner's aim of one project root that holds several distros, starting with one and adding more (2026-11-18) — `tools/repos-manifest/docs/design.md#adding-a-distro` (root: `docs/design.md#registry-and-adapters`).
+**Design picture?** Changes `tools/repos-manifest/docs/design.md` ("Adding a distro", "Refusals", "What is built", "Open questions") and `docs/manifest/design.md` lines 339 and 564 and `docs/manifest/roadmap.md` line 28. The text is already written (#495, merged); this issue builds it and updates "What is built" in the same change (ADR-0017). Whether to build `manifest_version` now is the owner's (below).
+**Dependencies**: #495 (design) and #500 part 1 (`init`, `sync`) are merged. #498 is built as well: `init` takes `--manifest-ref` and `--manifest-path`, `GitLocation` reads a manifest from git, and `show`, `status` and `build` exist. The issue's "Depends on" is met. Downstream: #503's `setup` for a distro not set up yet ("3b") waits on this issue. Nothing on the owner's first aim (p11 on a 24.04 machine using jazzy, one distro) needs it.
+
+### What no longer matches the code and the design
+
+| Issue says | Source on main |
+|---|---|
+| `[-- <vcs import arguments>]` | Not built for any command: `init` and `sync` take no `--` arguments (the design's "Not built yet" lists "arguments after `--` for `init` and `sync`"). `add-distro` cannot pass what the tool does not pass anywhere. |
+| "records the distro in `config.yaml` (with `manifest_version` when `--manifest-ref` was given)" | `manifest_version` is not read or written anywhere. `read_config` accepts no key in a `distros` entry (`_check_keys(settings, ..., (), ())`); `config_text` writes `{}` for each; `Config.distros` is a list of names, with nowhere to hold a version. |
+| "reads ... at `--manifest-ref` ... its own local copy afterwards" (Acceptance, third bullet) | The local copy is `local_manifest`, which is not built (not in `read_config`'s keys, in "Not built yet"); `sync`'s step 1, the manifest's own clone, is not built either. Every `sync`, `status`, `show` reads the recorded location from git afresh. The acceptance line cannot be met as written. |
+| "It reuses the per-distro sync that #500 builds" | True: `sync.sync_distro(system, config, planned, env)` and `plan_distros`. But `resolve_all` reads the manifest once per run with `read_recorded_manifest(system, config, env)` for all distros; a distro with its own `manifest_version` makes that one read per distinct version, and `status.py:180` and `cli.py:124` (`show`, `resolve`, `validate`) read the same way. |
+| Refusals: six rows named | The design's table has seven `add-distro` rows: the first is a name that fails the spec's name rule or differs only in case from a recorded distro. It is missing from the issue. |
+| "`init` and `sync` (#500) set up the first distro" | `init` and `sync` are merged, with `status`, `build` and `show`. #498's `--manifest-ref` exists on `init`. |
+
+Other things the plan has to meet:
+
+- Messages that must start naming `add-distro` once it is built: refusal row 1 of `init` ("`sync`, or `add-distro <name>` for a system set up with `--distro-dirs`") and the `init` row for a `--distro` the manifest does not list, both left out on purpose ("A next step that names a command that is not built yet ... is left out"); `tests/test_init_refusals.py` has `NOT_BUILT = ["add-distro", ...]` and asserts no message names it, so the test list changes with the build. The design sentence under the Refusals table ("The `add-distro` rows are not built in this part") goes, and "What is built"'s "Not built yet" line loses `add-distro`.
+- Open question the design leaves for this issue: "What a distro's manifest that lacks the system's role or one of its groups gives at `add-distro`" (design "Open questions"; also the "Not built" note at the end of the "sync" edge cases). Mechanism: resolve first, as `init` does, and refuse with nothing changed; the design text then moves from "Open questions" to the command.
+- `cli.py` has no `add-distro` parser; the design's "Which distro a command uses" row gives it the distro named as its argument, and `find_system` finds the system from a distro directory too.
+- The first distro must be untouched: `config.yaml` is replaced whole (written aside and moved, `replace_file`) and `state.yaml` gains an entry, so "byte-for-byte" holds for the first distro's directories, `resolved/<distro>/` and its state entry, not for those two files as a whole. The acceptance line should say so.
+
+### What the workspace side expects
+
+- `.agent/project_types/ros2_colcon/adapter.sh` line 1403: `setup` refuses a second `--distro` with "one --distro only (a second distro is the tool's add-distro)". It calls no `add-distro`.
+- Issue 503's plan: part 3b ("`setup` for a distro not set up yet") waits for this issue and adds no adapter-side substitute; the plan expects `add-distro <x>` with `--manifest-ref` and vcs arguments "as 509 gives them", then the roadmap's "Jazzy is set up from the manifest too" line and the design's `add-distro` step. So the adapter needs `add-distro <name> --yes` at least, non-interactive, with a refusal that reads well in `setup`. `--manifest-ref` is expected by 503 only for a manifest kept on a branch per distro; vcs arguments are not needed by anything built.
+
+### Beyond the owner's words
+
+The owner said: "a project root that holds several distros, starting with one, adding more." That is `add-distro <name>`, its refusals, and the first sync of the new distro. Beyond that, and not asked for:
+
+1. `--manifest-ref` and `manifest_version`: a manifest kept on a branch per distro. It is the largest piece: a per-distro version in `Config`, `config_text` and `read_config`, one manifest read per version in `sync`, `status`, `show`, `resolve`, `validate`, the `add-distro` summary, and a design decision on what `status` and `show` say for a distro on another version. #495 wrote it for the owner's later design discussion, and #503's plan names it, but nothing on p11 needs it today. Ask whether it is wanted now.
+2. `[-- <vcs import arguments>]`: not built for `init` or `sync`; build it for all three together when it is asked for, not here.
+3. The local-copy read ("its own local copy afterwards") rides on `local_manifest` and `sync` step 1, neither built. Drop it from this issue's acceptance.
+4. The case-twin check against recorded distros is small and follows from names being directory names; keep it.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Only what's needed | Action needed | Split off, or ask the owner about, the three items under "Beyond the owner's words": `--manifest-ref` with `manifest_version`, the `--` pass-through, and the local-copy acceptance line. The issue as written needs the per-distro manifest read across five commands. |
+| Keep one current design | Action needed | Update the issue's text against the code (table above): the acceptance's local copy, the `--` argument, `manifest_version` as not built, the seventh refusal row. Update the design's "What is built", "Refusals" note, "Open questions" and the manifest-part design/roadmap lines in the same change (ADR-0017). |
+| Enforcement over documentation | Watch | A test per refusal row (the issue says this), and the existing `NOT_BUILT` test no longer lists `add-distro`; keep the helper that checks messages for unbuilt command names. |
+| A change includes its consequences | Watch | Messages naming `add-distro` (init rows, `sync`'s unrecorded-distro text, the adapter's setup refusal) and the manifest-part roadmap line, as above. |
+| Test what you ship | OK | Local git repositories only, as the issue says; each refusal shows nothing changed; an interrupted add-distro finished by `sync --distro` needs a test that kills it after `config.yaml` is replaced (the `signals`/`Stopped` path in `run_sync` is the model). |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0017 (design updated with the change) | Yes | "What is built", the Refusals note, the Open questions entry. |
+| ADR-0022 (a part with its own design) | Yes | The design is `tools/repos-manifest/docs/design.md`; the root design changes only if a manifest-part line changes (`docs/manifest/design.md` 339, 564, roadmap 28). |
+| ADR-0013 (progress timeline) | Yes | This entry. |
+
+### Consequences
+
+- `tools/repos-manifest/tests/test_init_refusals.py` `NOT_BUILT`; `init` refusal rows 1 and 9 gain the `add-distro` step.
+- `docs/manifest/design.md` lines 339 and 564, `docs/manifest/roadmap.md` line 28 (the row stays open until `build`/`status` lines are all true; check it), `tools/repos-manifest/README.md` and its roadmap.
+- #503 part 3b is unblocked by the core command; the adapter's setup message at `adapter.sh:1403` is already right.
+
+### Recommendations
+
+- Ask the owner, before the plan builds it, whether `add-distro --manifest-ref` and `manifest_version` are wanted now. Without them: the core command is one pull request, about the size of `init`'s sync half (a new module plus a parser entry, a `Config` function for adding a distro, the seven refusals, tests, design edits). With them: a second pull request that adds `manifest_version` to `Config`, `read_config`, `config_text`, and the per-version manifest read in `sync`, `status` and `cli`.
+- Ask the owner whether the `-- <vcs import arguments>` pass-through is wanted at all; build it, if so, for `init`, `sync` and `add-distro` together.
+- Rewrite the acceptance to what is built: drop the local-copy sentence; say the first distro's directories, `resolved/<distro>/` and state entry are unchanged, and that `config.yaml` gains one entry.
+- Decide in the plan, and write into the design, the open question of a new distro whose manifest lacks the system's role or a group: resolve before writing anything, refuse with nothing changed, name the role or group.
+- Plan the adapter's use: `setup`'s call is `add-distro <name> --yes`; confirm with #503's plan that no other flag is assumed.
+
+### Actions
+- [ ] Split off, or ask the owner about, the three items under "Beyond the owner's words": `--manifest-ref` with `manifest_version`, the `--` pass-through, and the local-copy acceptance line. The issue as written needs the per-distro manifest read across five commands.
+- [ ] Update the issue's text against the code (table above): the acceptance's local copy, the `--` argument, `manifest_version` as not built, the seventh refusal row. Update the design's "What is built", "Refusals" note, "Open questions" and the manifest-part design/roadmap lines in the same change (ADR-0017).
+- [ ] Ask the owner, before the plan builds it, whether `add-distro --manifest-ref` and `manifest_version` are wanted now. Without them: the core command is one pull request, about the size of `init`'s sync half (a new module plus a parser entry, a `Config` function for adding a distro, the seven refusals, tests, design edits). With them: a second pull request that adds `manifest_version` to `Config`, `read_config`, `config_text`, and the per-version manifest read in `sync`, `status` and `cli`.
+- [ ] Ask the owner whether the `-- <vcs import arguments>` pass-through is wanted at all; build it, if so, for `init`, `sync` and `add-distro` together.
+- [ ] Rewrite the acceptance to what is built: drop the local-copy sentence; say the first distro's directories, `resolved/<distro>/` and state entry are unchanged, and that `config.yaml` gains one entry.
+- [ ] Decide in the plan, and write into the design, the open question of a new distro whose manifest lacks the system's role or a group: resolve before writing anything, refuse with nothing changed, name the role or group.
+- [ ] Plan the adapter's use: `setup`'s call is `add-distro <name> --yes`; confirm with #503's plan that no other flag is assumed.
