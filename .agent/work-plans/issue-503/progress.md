@@ -2040,3 +2040,32 @@ Where the plan and the source differ:
 Suites run, each alone: `test_session_root.sh` 90 passed, 0 failed; `test_ros2_colcon.sh` 1298 passed, 0 failed, 0 skipped; `test_worktree_create.sh` 113 passed, 0 failed; `test_adapter.sh` 262 passed, 0 failed; `test_skill_paths.sh` 261 passed, 0 failed; `test_register_session_root.sh` 87/0; `test_sitrep_root.sh` 82/0; `test_project_integration_audit.sh` 286/0; `test_sitrep_checks.sh` 301/0; `test_user_tier_guard.sh` 64/0; `test_fresh_clone_no_project.sh` 26/0; `test_register_project.sh` 308/0; `test_package_issue_loop.sh` 228/0; `test_precommit_hook_path.sh` 19/0; `test_session_start_layer.sh` 52/0; `test_validate_workspace_stale.sh` 126/0; `test_merge_pr.sh` 175/0; `test_project_registry.sh` 423/0; `test_project_file.sh` 701/0; `test_dispatch_phase.sh` 244/0; `test_merge_pr_gate.sh` 213/0; `test_merge_pr_skill.sh` 132/0; `test_issue_review_entry.sh` 6/0; `test_worktree_remove.sh` 136/0; `test_worktree_enter_stderr.sh` 35/0; `test_records_write_gate.sh` 68/0; `test_user_tier_install.sh` 276/0. `validate_adapter.sh`: both types, all 14 verbs. The full pre-commit pass is left to the host.
 
 For the host or the owner: `session_distro` is a contract verb added without an ADR of its own (ADR-0019 added `repo_pin` with one); register row 0011 says so. No instruction file, CI or branch protection was touched. Nothing is built for `add-distro` (issue 509).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 09:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-503 at `92d1e52f`
+**Base**: origin/main
+**Depth**: Deep (reason: 22 files, ~1100 lines; adapter contract, session-root rule, ADRs and design docs)
+**Must-fix**: 1 | **Suggestions**: 8
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Scope: part 3 code commits 347e14f9 and cf87626f. Specialists: static (shellcheck not installed here, so not run; `validate_adapter.sh` passes both types, 14 verbs), governance, plan drift, Claude adversarial, cross-model (gemini and codex both completed). Suites re-run by the lead: test_session_root 90/0, test_adapter 262/0, test_worktree_create 113/0; the adversarial reviewer also ran test_ros2_colcon 1298/0.
+
+Plan drift: the five departures listed in the Implementation entry each follow the source and are sound (refusing all of the worktrees directory keeps today's behaviour; skipping rule 1 inside the registered worktrees directory covers deeper overrides; layers.txt read in session_distro gives the sync-naming refusal; test placement is where the fixture is).
+
+Readers checked: every caller of session_root.sh reads fields by key (`sed -n 's/^key=//p'`), so `subdir=` breaks none; every `.worktree-repos` header reader is unanchored, and `wt_set_manifest_base` keeps `distro=`. `_rc_route` cannot fail and session_root.sh has no `set -e`, so gemini's two must-fix claims (swallowed route failure, NESTED_WHY abort) are false positives; gemini 3-6 were dropped (hand-malformed header only, stdout errors match the file's style, PROJECT_NAME is always set, a differing base= is refused not replaced).
+
+### Findings
+- [ ] (must-fix) The 14th contract verb `session_distro` has no ADR and ADR-0011's Status still says "now 13"; the consequences map requires ADR-0011 or a new ADR per ADR-0008 when the verb count changes (ADR-0019 set that precedent for `repo_pin`). At minimum a Status-line amendment in ADR-0011 naming where the verb was decided — `docs/decisions/0011-project-type-adapter-contract.md:7`, `.agent/knowledge/principles_review_guide.md:69`
+- [ ] (suggestion) Entering an existing worktree of the issue from another distro's directory reuses it silently: the session says "working on d2" while the worktree's `distro=` and env.sh are d1; compare the recorded distro with `adapter session_distro` on reuse and say so (codex) — `.claude/skills/start-task/SKILL.md:153`
+- [ ] (suggestion) The roadmap line "A worktree of a package repo builds against an instance in the tool's layout" is checked by `file-contains adapter.sh session_distro`, which is true whether or not any worktree builds; no build on the tool layout is exercised (codex, lead) — `docs/manifest/roadmap.md:34`
+- [ ] (suggestion) A dot-directory (`<root>/.repos-manifest`, present on every tool root) or a plain `<root>/worktrees` when `worktrees=` points elsewhere is accepted with `subdir=.repos-manifest` / `subdir=worktrees`, and the skills report "working on" it although the adapter never takes it for a distro (gemini, adversarial, lead) — `.agent/scripts/session_root.sh:227`
+- [ ] (suggestion) The nested-repo test runs before the worktrees-directory test, so a worktree in a `worktrees=` directory inside the workspace repo, or a package repo inside `<root>/worktrees/<wt>/`, is refused with the nested-package-repo reason instead of the worktrees-directory one (confirmed in a sandbox); move the WT_DIR test first — `.agent/scripts/session_root.sh:190`
+- [ ] (suggestion) Only `<root>/.claude` and `<root>/.mcp.json` are checked; a session started in `<root>/<x>/sub/` misses `<root>/<x>/.claude` for the same reason ADR-0023 gives; check the directories between, or say in the ADR that only the root is checked — `.agent/scripts/session_root.sh:211`
+- [ ] (suggestion) The comment says `--every` covers every distro "when steps 1 and 2 choose none"; since 1a, validate from inside a worktree with `distro=` checks that distro only: say "steps 1, 1a and 2" — `.agent/project_types/ros2_colcon/adapter.sh:818`
+- [ ] (suggestion) The supersession parenthetical was added inside ADR-0020's decision 6 text; ADR-0008 permits Status-line notes and References additions only: keep the Status note and add ADR-0023 to References instead (gemini) — `docs/decisions/0020-plugin-enabled-once-at-user-scope.md:132`
+- [ ] (suggestion) Rule 1a takes the nearest `.worktree-repos` walking up, so a file of that name inside a checked-out package would shadow the aggregate worktree's header; read it from the worktree root under the registered worktrees directory (codex) — `.agent/project_types/ros2_colcon/adapter.sh:796`
