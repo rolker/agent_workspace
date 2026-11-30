@@ -342,3 +342,20 @@ Codex ran alone (about 37 s, EXIT=0) on the pull request's title, URL and final 
 - `bash .agent/scripts/tests/test_register_project.sh` (it checks set-up refusals too): test_register_project: 419 passed, 0 failed
 - `.agent/scripts/check_design_anchors.sh`: exit 0
 - Full pre-commit pass left to the host; commits with SKIP=validate-script-tests. Not pushed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 16:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass after the cold read, no PR-mode re-review)
+**After**: publish
+**Decision**: publish
+
+Written by the host where `next` would start a PR-mode re-review (`action=review-code` after the fix pass's `## Implementation` at `caf92136`), under the manifest-work rule in `.agent/knowledge/host_standing_rules.md`: the cold read (Local Review at `091ffd41`, Codex) was not approved, with one must-fix; that fix pass ran; triage follows and brings the result to the owner with the merge question. The must-fix: the set-up refusal (`_rc_setup_already_refusal`, `.agent/project_types/ros2_colcon/adapter.sh:1500`) said "Setup with no arguments runs the tool's sync there" and printed `sync --distro <x>` for the distro the refused call gave, which is false (setup with no arguments syncs the calling directory's distro) and, for a distro not yet added, a command that fails. Main printed the same false step for `setup --manifest ... --distro`; the rewording (commit `75430168`) fixes both callers: the message now names `setup` with no arguments and `setup --distro <distro>`, and prints no sync command. Its new assertions failed before the fix (8) and pass after; `test_ros2_colcon.sh`: 1528 passed, 0 failed. The first code review had raised this message as its suggestion 2; the cold read's lead raised it to a must-fix as a false statement in changed text.
+
+The cold read's two suggestions, deferred by the fix pass, for the findings question and the one follow-up issue, with the nine still open from the pre-push review (listed in the earlier publish checkpoint; its second, on this same message, is now resolved):
+
+- In `--dir` mode, `known="$(_rc_tool_distros)"` ignores whether the listing failed (errexit is off there); only a failing `sort` triggers it and the result would be a missed refusal — `.agent/project_types/ros2_colcon/adapter.sh:919`
+- The sentence "A .worktree-repos ... that cannot be read ... is refused" is true only for a regular file: the `-f` test treats a broken symbolic link, or a directory of that name, as no record — `.agent/project_types/ros2_colcon/adapter.sh:859`, `:97`, `docs/manifest/design.md:216`
+
+Outside reviewers: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex, with substance (the must-fix); Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
