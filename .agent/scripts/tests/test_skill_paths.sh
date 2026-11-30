@@ -283,20 +283,24 @@ has() {  # <file> <label> <fixed text>...: every text appears in the file,
 
 # --- The sit-rep shows a red main (#550 part 1): step 6 reads main's CI
 # through sitrep_ci_main.sh for the root's own repository, its Main's CI
-# rule never claims a start date the runs do not show and prints nothing
-# for a root with no GitHub repository, and step 8's Problems list has the
-# line's format.
+# rule never claims a start date the runs do not show, gives a line to each
+# workflow it could not read and prints nothing for a root with no GitHub
+# repository, and step 8's Problems list has the lines' format.
 has "$SITREP" "sitrep step 6: main's CI is read through sitrep_ci_main.sh for the root's own repository" \
     '"$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)"'
-has "$SITREP" "sitrep step 6: the Main's CI rule (red per workflow, no start date the runs do not show, a newer run noted, unknown one line, skipped silent)" \
+has "$SITREP" "sitrep step 6: the Main's CI rule (the branch read named, red per workflow, no start date the runs do not show, a re-run or newer run noted, each workflow not read a line, unknown one line, skipped silent)" \
     '- **Main'"'"'s CI**: `ci_main=` is GitHub'"'"'s last finished verdict on the default branch, workflow by workflow' \
+    '`ci_main_branch=` names the branch read' \
     'never a start date the runs do not show' \
-    '"a newer run has not finished yet"' \
-    '`unknown` is one line: "CI on <branch>: could not be read (<why>)"' \
+    '"It is being re-run" or "a newer run has not finished yet"' \
+    'each `ci_main_unknown=` line, beside red or under `unknown`, is one Problems line, "CI on <branch>: could not tell <workflow>'"'"'s result (<why>)"' \
+    '`unknown` with no such line is one line: "CI on <branch>: could not be read (<why>)"' \
     '`skipped` prints nothing either: hosting is optional, so a root with no GitHub repository is an ordinary case'
-has "$SITREP" "sitrep step 8: the Problems list has the CI line's format" \
+has "$SITREP" "sitrep step 8: the Problems list has the CI lines' format" \
     '- CI on <branch>: <workflow> failing since <date>, the first failed run after the last passing one' \
-    '- CI on <branch>: could not be read (<why>). (only when unknown)'
+    'Cannot tell whether <branch> has newer commits.' \
+    '- CI on <branch>: could not tell <workflow>'"'"'s result (<why>).' \
+    '- CI on <branch>: could not be read (<why>). (only when unknown names no workflow)'
 
 if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \

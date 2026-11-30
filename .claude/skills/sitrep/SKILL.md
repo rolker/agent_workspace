@@ -1029,23 +1029,31 @@ due", "recent" or "cannot tell" (a date or count is missing).
   "Problems (as of local main)". At 0 nothing is said.
 - **Main's CI**: `ci_main=` is GitHub's last finished verdict on the
   default branch, workflow by workflow; a merge no longer waits for it,
-  so a failure after a merge shows here. `red` gives one Problems line
-  per `ci_main_red=` line, in words: the workflow's name, then "failing
-  since <date>" when the runs read show where the failures began (the
-  first failed run after the last passing one), "failing in every run
-  read, back to <date>" when no passing run is among them, or "failing
-  since at least <date>" when the run before had another result; never
-  a start date the runs do not show. Then the latest failed run's date
-  and commit, whether that commit is still the newest on the branch, "a
-  newer run has not finished yet" when the script says a newer run is
-  in progress (the line stays until a run finishes and passes), and the
-  run's link. A result other than `failure` is named in words: timed
-  out, could not start (`startup_failure`), waiting for approval
-  (`action_required`), went stale (`stale`). A `ci_main_unknown=` line
-  beside red is one more line, "could not tell its result". `unknown`
-  is one line: "CI on <branch>: could not be read (<why>)". `green`,
-  `running` and `none` print nothing. `skipped` prints nothing either:
-  hosting is optional, so a root with no GitHub repository is an
+  so a failure after a merge shows here. `ci_main_branch=` names the
+  branch read, GitHub's default branch, which can differ from the local
+  one; <branch> below is that name, or "the default branch" when the
+  line is missing. `red` gives one Problems line per `ci_main_red=`
+  line, in words: the workflow's name, then "failing since <date>" when
+  the runs read show where the failures began (the first failed run
+  after the last passing one), "failing in every run read, back to
+  <date>" when no passing run is among them, or "failing since at least
+  <date>" when the run before had another result or could not be read;
+  never a start date the runs do not show. Then the latest failed run's
+  date, commit and what started it (a push, a scheduled run, a manual
+  run), and whether that commit is still the newest on the branch, the
+  branch has newer commits, or the script cannot tell. "It is being
+  re-run" or "a newer run has not finished yet" when the script says so
+  (the line stays until a run finishes and passes), and the run's link.
+  A result other than `failure` is named in words: timed out, could not
+  start (`startup_failure`), waiting for approval (`action_required`),
+  went stale (`stale`). The script answers green only after reading
+  every active workflow, so one it could not read is never dropped:
+  each `ci_main_unknown=` line, beside red or under `unknown`, is one
+  Problems line, "CI on <branch>: could not tell <workflow>'s result
+  (<why>)", with the run's link when the line has one. `unknown` with no
+  such line is one line: "CI on <branch>: could not be read (<why>)".
+  `green`, `running` and `none` print nothing. `skipped` prints nothing
+  either: hosting is optional, so a root with no GitHub repository is an
   ordinary case, unlike the skipped checks below, which name a file
   the reader may want to add. The sit-rep only reports: it holds no
   merge and sends no notice.
@@ -1184,10 +1192,15 @@ Running: not looked up for the next step: <why: its line names no issue of this 
 - CI on <branch>: <workflow> failing since <date>, the first failed run
   after the last passing one | failing in every run read, back to
   <date> | failing since at least <date>. Last failed <date>, commit
-  <sha>, <still the newest commit on <branch> | <branch> has newer
-  commits>[; a newer run has not finished yet]. <run link> (one per
-  failing workflow; only when red)
-- CI on <branch>: could not be read (<why>). (only when unknown)
+  <sha>, from <a push | a scheduled run | a manual run | ...>. <Still
+  the newest commit on <branch>. | <branch> has newer commits. | Cannot
+  tell whether <branch> has newer commits.> [It is being re-run.] [A
+  newer run has not finished yet.] <run link> (one per failing
+  workflow, only when red)
+- CI on <branch>: could not tell <workflow>'s result (<why>). [<run
+  link>] (one per workflow not read, beside red or when unknown)
+- CI on <branch>: could not be read (<why>). (only when unknown names
+  no workflow)
 - <only when present: local main behind GitHub, a failed anchor check,
   a malformed Direction section, a step whose check could not run, a
   check skipped for a file this root does not have, worktrees that
