@@ -554,3 +554,26 @@ This entry answers the host's direction on the event rule's side effect. The rul
 - `test_sitrep_ci_main.sh`: Results: 128 passed, 0 failed
 - `test_sitrep_checks.sh`: test_sitrep_checks: 304 passed, 0 failed
 - `test_skill_paths.sh`: test_skill_paths: 266 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-11-30 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #619 at `eeddaddb`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 2 | **Suggestions**: 1
+
+Scope: the round 2 Local Review at `f34eafab` (recorded 406aff3d; one must-fix, two suggestions) and the fix diff since it: 8b5c2364, 4f637bb9, 236b3811, c84c0bbb, then the host's merge eeddaddb. Cross-model: skipped (round-3 convergence check, per handoff). Claude adversarial: done by the lead on the fix diff, no sub-agent. Static: shellcheck --severity=warning (workspace venv) clean on the script and its test; the embedded Python compiles. Pre-commit and the suites were not run (the host runs them).
+
+Round 2 findings: the verdict run's re-run date is fixed (startedAt / run_started_at, never createdAt; "at least" when the oldest red result comes from an attempt above 1); the event rule and the skill wording are in. The round-1 guarantee after c84c0bbb holds, checked by reading `evaluate` and `main`: any one of the three event lists failing, timing out or not parsing makes the workflow `unknown` (the loop raises before any verdict); a workflow is "not a check" only when all three lists were read and empty; an old red counted run stays red; the merge cut-off keeps every run newer than the edge, and above the edge each list is complete, so the verdict is the newest result in the whole history above it, and no result above it is `unknown`, never green; push runs only on other branches are filtered out by `--branch` server side, so such a workflow is "not a check" by the data. No path found where a red default branch reads green, none or nothing.
+
+Merge eeddaddb: 29 commits from main, 8 files (register_project / register_session_root and their tests, issue 618 records, ADR-0021, docs/manifest/design.md); none is read by `sitrep_ci_main.sh`, its tests, the sit-rep skill or `test_skill_paths.sh`. `docs/design.md` was not touched by the merge; its issue 550 change-log row states 1334 and the file has 1334 lines at eeddaddb: not stale.
+
+The two must-fix were reproduced with the test suite's own gh stub (copied into the session scratchpad; no file in the worktree changed).
+
+### Findings
+- [ ] (must-fix) The "failing since" walk only checks the attempt of the oldest red result, so a red result from attempt > 1 in the middle of the streak still backdates the start: runs push G (Nov 24, passed), P (Nov 25, attempt 1, failed), Q (created Nov 26, attempt 2 failed Nov 29, attempt 1 not read), V (Nov 28, failed) print "failing since 2026-11-25 (the first failed run after the last passing one)". If Q's attempt 1 passed on Nov 26, the newer commit passed after P, and the date claims more than the runs read show: the round 2 must-fix for runs other than the oldest. Fix direction open (for example: a red result from an attempt above 1 anywhere in the walk stops it with "at least"); add the regression case. — `.agent/scripts/sitrep_ci_main.sh:421-439`
+- [ ] (must-fix) The script_reference row for `sitrep_ci_main.sh` was not updated for 4f637bb9 and c84c0bbb: it still says each workflow's "last 50 runs on the branch" and "leaves out `dynamic` and pull-request runs" (now: three lists per counted event, only push, schedule and workflow_dispatch counted), "in every run read" (now "every finished run read"), and says nothing of a workflow that is not a check of the branch (left out, counted in the first line) or of none's new meaning. — `.agent/knowledge/script_reference.md:59`
+- [ ] (suggestion) "failing since at least <date>" can print a date later than the latest failed run, which reads as a contradiction: the same runs with P passed print "failing since at least 2026-11-29 (an earlier attempt of its run was not read); latest failed run 2026-11-28". True (the newest commit has been red since at least then) but weaker than the runs show; the earliest start among the red results read would match the data. — `.agent/scripts/sitrep_ci_main.sh:437-439`
