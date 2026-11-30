@@ -873,11 +873,12 @@ root_is_empty() {
     return 0
 }
 # Without --manifest-path, a location that is not a local file but looks
-# like a URL or a git location (scheme://..., user@host:path): refused,
-# naming --manifest-path. Checked only for an argument that is not an
-# existing regular file.
+# like a URL or a git location (scheme://..., [user@]host:path, an ssh
+# alias): refused, naming --manifest-path. Checked only for an argument
+# that is not an existing regular file. manifest_is_url is defined below
+# and resolved when this is called.
 manifest_is_remote() {
-    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]]
+    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]] || manifest_is_url "$1"
 }
 # With --manifest-path (issue 615), the repo's location by the manifest
 # tool's own rule (_colon_before_slash in its manifest.py): a ':' before

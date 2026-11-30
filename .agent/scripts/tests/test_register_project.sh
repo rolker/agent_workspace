@@ -926,6 +926,19 @@ for dry in "" --dry-run; do
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"a project of type single_project is not set up from a manifest (its registration.conf says manifest=none)"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
 done
 
+echo "TEST: --manifest host:path or an ssh alias without --manifest-path: refused naming --manifest-path, not as a missing file"
+for dry in "" --dry-run; do
+    for loc in example.invalid:org/sys.git gh:org/sys.git; do
+        out="$(mreg "$MG" --manifest "$loc" --distro fakefox $dry)"; rc=$?
+        check "$loc ${dry:-(real run)}: refused naming --manifest-path, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $6: a URL or git location is read as a git repo"* && "$2" == *"NEXT=add --manifest-path <file in the repo>"* && "$2" != *"no such file"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ] && ! grep -q "^gitform " "$5" 2>/dev/null' \
+            _ "$rc" "$out" "$MG" "$MLOG" "$WSM/.agent/projects.local" "$loc"
+    done
+    out="$(mreg "$MG" --manifest org/sys.git --distro fakefox $dry)"; rc=$?
+    check "org/sys.git (no ':') ${dry:-(real run)}: still refused as no such file" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest org/sys.git: no such file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
+done
+
 echo "TEST: --manifest-path: a type that lists local-file only is refused for the git form, and no type is chosen for it"
 cp "$WSM/.agent/project_types/ros2_colcon/registration.conf" "$SANDBOX/rc.conf.orig"
 sed -i 's/^manifest=.*/manifest=local-file/' "$WSM/.agent/project_types/ros2_colcon/registration.conf"
