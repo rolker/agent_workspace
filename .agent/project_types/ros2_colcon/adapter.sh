@@ -89,7 +89,8 @@
 #      `adapter session_distro`. A header for another project, or with no
 #      distro= (a worktree made before the field existed), falls through:
 #      such a worktree on a root with several distros is refused, as
-#      before.
+#      before. A .worktree-repos there that cannot be read, or whose
+#      distro= is empty, is refused, never read as no distro recorded.
 #   2. otherwise (the root itself or a directory in it that rule 1 does
 #      not take, the registered worktrees directory outside a worktree that
 #      records a distro, or, with --project <name>, the workspace checkout or
@@ -822,9 +823,11 @@ _rc_tool_read_layers() {
 # wt_read_manifest reads them (unanchored, one word each). Sets
 # _RC_WT_DISTRO to d when the header says project=<this project> and
 # distro=<d>; leaves it empty when there is no manifest, it is another
-# project's, or it records no distro= (then _RC_WT_NODISTRO is that
-# worktree's directory, for the refusal's message). A distro= that is not
-# a distro name is refused (returns 1), never passed over.
+# project's, or its header has no distro= field (a worktree made before
+# the field; then _RC_WT_NODISTRO is that worktree's directory, for the
+# refusal's message). A manifest that cannot be read, a distro= that is
+# empty, and one that is not a distro name are refused (returns 1), never
+# read as no distro recorded.
 _rc_tool_worktree_distro() {
     local from="$1" wtdir="$2" dir rel header proj d
     _RC_WT_DISTRO=""
@@ -833,13 +836,20 @@ _rc_tool_worktree_distro() {
     rel="${from#"$wtdir"/}"
     dir="$wtdir/${rel%%/*}"
     [ -f "$dir/.worktree-repos" ] || return 0
-    header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)" || header=""
+    if ! header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)"; then
+        echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        return 1
+    fi
     proj="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$header")"
     [ -n "$proj" ] && [ "$proj" = "${ACTIVE_PROJECT_NAME:-}" ] || return 0
-    d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
-    if [ -z "$d" ]; then
+    if [[ "$header" != *" distro="* ]]; then
         _RC_WT_NODISTRO="$dir"
         return 0
+    fi
+    d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
+    if [ -z "$d" ]; then
+        echo "ERROR: the distro= field of $dir/.worktree-repos is empty; recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        return 1
     fi
     if ! [[ "$d" =~ ^[a-z0-9_]+$ ]]; then
         echo "ERROR: invalid ROS distro name '$d' (the distro= field of $dir/.worktree-repos); recreate the worktree from inside $(_rc_root)/<distro>/" >&2

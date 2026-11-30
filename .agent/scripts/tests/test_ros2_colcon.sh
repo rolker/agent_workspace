@@ -4370,6 +4370,41 @@ test_tool_worktree_header_distro() {
     rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
     assert_eq "distro= not a distro name: refused" "1" "$rc"
     assert_contains "distro= not a distro name: named" "invalid ROS distro name 'Bad-Name' (the distro= field of $wt/.worktree-repos)" "$out"
+    # An empty distro= (at the end, or before base=): refused by every
+    # verb, never read as a worktree made before the field (issue 629).
+    local verb hdrline
+    for hdrline in "$hdr distro=" "# project=toolsys issue=owner/pkg_a#7 layer=core distro= base=main"; do
+        printf '%s\n' "$hdrline" > "$wt/.worktree-repos"
+        for verb in env validate session_distro; do
+            rc=0; out="$(run_tool "$sb" "$wt" "$verb" 2>&1)" || rc=$?
+            assert_eq "empty distro= ('${hdrline##*layer=core }'), $verb: refused" "1" "$rc"
+            assert_contains "empty distro=, $verb: the file and the empty field named" \
+                "the distro= field of $wt/.worktree-repos is empty; recreate the worktree from inside $root/<distro>/" "$out"
+            assert_not_contains "empty distro=, $verb: not read as made before the field" "records no distro=" "$out"
+        done
+    done
+    rm -f "$sb/tool.log"
+    rc=0; out="$(run_tool "$sb" "$wt" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "empty distro=, setup --distro fakefox2: refused" "1" "$rc"
+    assert_contains "empty distro=, setup --distro: named" "the distro= field of $wt/.worktree-repos is empty" "$out"
+    assert_eq "empty distro=, setup --distro: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # A .worktree-repos that cannot be read: refused by every verb (skipped
+    # as root, who can read it whatever its mode).
+    printf '%s distro=fakefox2\n' "$hdr" > "$wt/.worktree-repos"
+    chmod 000 "$wt/.worktree-repos"
+    if [ -r "$wt/.worktree-repos" ]; then
+        echo "  SKIPPED: an unreadable .worktree-repos (running as root, who reads it anyway)"
+    else
+        for verb in env validate session_distro "setup --distro fakefox2"; do
+            rc=0
+            # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+            out="$(run_tool "$sb" "$wt" $verb 2>&1)" || rc=$?
+            assert_eq "unreadable .worktree-repos, $verb: refused" "1" "$rc"
+            assert_contains "unreadable .worktree-repos, $verb: named" "cannot read $wt/.worktree-repos" "$out"
+        done
+        assert_eq "unreadable .worktree-repos: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    fi
+    chmod 644 "$wt/.worktree-repos"
     # An unresolved recorded distro: refused, naming the tool's sync for it, never another distro.
     printf '%s distro=gone\n' "$hdr" > "$wt/.worktree-repos"
     rc=0; out="$(run_tool "$sb" "$wt" env 2>&1)" || rc=$?
@@ -4397,6 +4432,26 @@ test_tool_worktree_header_distro() {
     printf '%s\n' "$hdr" > "$wt/.worktree-repos"
     rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
     assert_eq "one distro, no distro= in the header: the one" "0 fakefox" "$rc $out"
+    # One distro and an empty distro=: refused, never the one taken.
+    printf '%s distro=\n' "$hdr" > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "one distro, empty distro=: refused, not the one" "1" "$rc"
+    assert_contains "one distro, empty distro=: named" "the distro= field of $wt/.worktree-repos is empty" "$out"
+    # Another project's header with an empty distro=: not read, as before.
+    printf '# project=other issue=owner/pkg_a#7 layer=core distro=\n' > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "another project's header, empty distro=: not read, the one" "0 fakefox" "$rc $out"
+    # A zero-byte .worktree-repos: no header, falls through as before.
+    : > "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a zero-byte .worktree-repos: falls through, the one" "0 fakefox" "$rc $out"
+    if [ "$(id -u)" -ne 0 ]; then
+        printf '%s\n' "$hdr" > "$wt/.worktree-repos"
+        chmod 000 "$wt/.worktree-repos"
+        rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+        assert_eq "one distro, unreadable .worktree-repos: refused, not the one" "1" "$rc"
+        chmod 644 "$wt/.worktree-repos"
+    fi
 }
 
 test_tool_rule1_skips_registered_worktrees_dir() {
