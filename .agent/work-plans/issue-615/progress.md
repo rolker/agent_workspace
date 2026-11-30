@@ -269,3 +269,29 @@ Dismissed: Gemini's skill/plan step 6 divergence (the checkpoint's host choice o
 - `bash .agent/scripts/tests/test_ros2_colcon.sh`: `=== Results: 1278 passed, 0 failed, 0 skipped ===`
 - `bash .agent/scripts/tests/test_adapter.sh`: `=== Results: 265 passed, 0 failed ===`
 - The full pre-commit pass, and the other suites that name `adapter.sh` (test_register_project, test_project_registry, test_project_file, test_worktree_create), are left to the host's full pass.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:36 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+"Publish, and for this session (Recommended)"
+
+Written where `next` would start a second pre-push review round (`action=review-code` after the one fix pass's `## Implementation` at `966894f4`), under the manifest-work rule in `.agent/knowledge/host_standing_rules.md` (fix pass, no second round). The answer is the owner's, not the host's, because the host's full pre-commit pass failed: every hook passed except `validate-script-tests`, where 56 of 57 suites passed and `test_review_viewer.sh` failed: "FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line) ... AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display \":0\"); review in chat instead (see --help)". The branch changes no review-viewer file; it is open issue 598 (no local display in a remote-control session), and the same suite passed in CI on pull request 614. The option he chose read: "Push now, and for the rest of this session treat a full pass whose only failure is this review-viewer test as passed, saying so each time. CI still runs every suite before any merge."
+
+Since the review at `96aa1339`: the fix pass (commit `11e78fdb`, the must-fix at `.agent/project_types/ros2_colcon/adapter.sh:1383`; its new tests failed on the old code); a merge of origin/main after pull request 614 merged (`8d706031`; one conflict, the change log rows of `docs/design.md`, both sides kept); and the onboard-project skill's `.claude/` paragraph reworded to ADR-0023 as merged, with its `test_skill_paths.sh` check (`0985db0f`). The last two were not reviewed before the push; the cold read and CI are their check. The full pass above ran on `0985db0f`.
+
+The review's seven suggestions, deferred by the fix pass, for the findings question and the one follow-up issue:
+
+- `host:path` or an ssh alias given without `--manifest-path` gets "does not exist" instead of the `--manifest-path` guidance; test `manifest_is_url` after the `-f` check — `.agent/scripts/register_project.sh:879`
+- `manifest_is_url` accepts an empty host or path (`:`, `:x`, `gh:`) — `.agent/scripts/register_project.sh:885`
+- The `--manifest` presence check reads the flattened option list, so a value containing ` --manifest ` gets past it; use a flag set at parse time — `.agent/scripts/register_session_root.sh:134`
+- The tool-installed check splits the `_bu` set and test; it also refuses the local-file route's dry run when the tool is missing, which changes the existing route — `.agent/scripts/register_project.sh:946`
+- The partial-sync test deletes the kept root without registering it again with no manifest options; that recovery is covered only in the real-tool block — `.agent/scripts/tests/test_register_project.sh:954`
+- No test covers the git form into an existing folder holding only `.claude/` with `init` failing — `.agent/scripts/tests/test_register_project.sh:922`
+- The ADR-0021 Status note records new options and the owner's words, outside the forms ADR-0008 lists (a watch, not a violation) — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10`
+
+Outside reviewers so far: Gemini and Codex both ran in the one review round, with substance (the must-fix). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
