@@ -25,9 +25,10 @@
 #                             parse, too many workflows to list, or one
 #                             `ci_main_unknown=` line per workflow it could
 #                             not tell. Never a guess, never green.
-#   ci_main=none (<detail>)   no active workflow has run on the branch
-#   ci_main=running (<n> in progress, none finished)
-#   ci_main=green (<k> workflows; latest finished run <date>[; ...])
+#   ci_main=none (<detail>)   no active workflow has run as a check of the
+#                             branch
+#   ci_main=running (<n> in progress, none finished[; <more>])
+#   ci_main=green (<k> workflows; latest finished run <date>[; ...][; <more>])
 #   ci_main=red (<k> of <n> active workflows)
 #   ci_main_red=<workflow>: <conclusion>; <since>; latest failed run
 #       <date>, commit <sha7>, <event>, <head words>[; it is being re-run]
@@ -41,6 +42,9 @@
 #   failing since at least <date> (the run before it ended <c> | the run
 #       before it could not be read | the run before it has not finished
 #       | an earlier attempt of its run was not read)
+# <more> is "<m> more has (have) never run as a check of <branch>": the
+# active workflows that are not a check of the branch (below), counted so
+# none is hidden, and given no line of their own;
 # and <head words> is "still the newest commit on <branch>", "<branch>'s
 # head is now another commit" or "cannot tell whether <branch>'s head has
 # moved" (the head is read from the branch, `branches/<branch>`).
@@ -50,7 +54,9 @@
 #
 # The rule: green, none and running are answered only when a finished
 # result, or the whole run history on the branch, was read for every
-# active workflow. Whatever was not read is `ci_main_unknown=`, by name.
+# active workflow that is a check of the branch, and every other active
+# workflow was read to have no run as one. Whatever was not read is
+# `ci_main_unknown=`, by name.
 #
 # How it reads:
 #   - The branch is the repository's default branch as GitHub names it
@@ -61,9 +67,12 @@
 #     counted, is unknown: more may exist. An empty answer with exit 0 is
 #     no workflows (gh prints nothing then); the run lists print `[]` for
 #     no runs, so an empty answer there does not parse.
-#   - Per active workflow, its own last 50 runs on the branch
-#     (`gh run list --workflow <id> --branch <branch>`), so a busy workflow
-#     never pushes a quiet one out of a shared window. Counted: only runs
+#   - Per active workflow and counted event, its own last 50 runs on the
+#     branch (`gh run list --workflow <id> --branch <branch> --event <e>`,
+#     which GitHub filters), so neither a busy workflow nor runs of events
+#     left out push a run out of the window. The lists are merged newest
+#     first by creation; when one is full, the merge stops at its oldest
+#     run, since that event's older runs were not read. Counted: only runs
 #     with event `push`, `schedule` or `workflow_dispatch`, the events that
 #     run the branch's own commit as a check of it (the pushed commit, or
 #     the branch's latest one for a scheduled or manual run). Every other
@@ -79,10 +88,12 @@
 #     `success` and `neutral` are green; `failure`, `timed_out`,
 #     `startup_failure`, `action_required` and `stale` are red; anything
 #     else is a result it cannot tell.
-#   - A workflow with no verdict: its 50 runs all without one is "could not
-#     tell" (older runs were not read); fewer, with one in progress, is
-#     running; fewer, all cancelled or skipped, is "could not tell"; none at
-#     all is "never run on the branch" (it runs on other events only).
+#   - A workflow with no verdict: a full list and no run with one is
+#     "could not tell" (older runs were not read); fewer, with one in
+#     progress, is running; fewer, all cancelled or skipped, is "could not
+#     tell"; no run at all of a counted event is not a check of the branch
+#     (an issue bot, say, or one never run on it): it is left out of the
+#     verdict and gets no line, and is counted as <more>.
 #   - Overall: red when any workflow is red (a newer green run of another
 #     workflow does not hide it, nor does a newer run of the same workflow
 #     in progress: that is noted); else unknown when any workflow could not
@@ -93,7 +104,7 @@
 #     not be read, stops the walk with "at least"; so does a first red
 #     result from an attempt above 1, since the attempts before it were not
 #     read. It never claims more than the runs show; "the runs read" are
-#     those not left out.
+#     those of the counted events.
 #   - Dates are local calendar dates of when the attempt that gave the
 #     result started: the run's `startedAt` (its current attempt), or the
 #     earlier attempt's `run_started_at`. Never the run's `createdAt`, which
@@ -183,7 +194,8 @@ ATTEMPT_LOOKUPS = 5
 GREEN = {"success", "neutral"}
 RED = {"failure", "timed_out", "startup_failure", "action_required", "stale"}
 NO_RESULT = {"cancelled", "skipped"}
-COUNTED_EVENTS = {"push", "schedule", "workflow_dispatch"}
+COUNTED_EVENTS = ("push", "schedule", "workflow_dispatch")
+RUN_FIELDS = "databaseId,attempt,conclusion,status,event,headSha,createdAt,startedAt,url"
 
 
 class GhError(Exception):
@@ -336,24 +348,29 @@ class Workflow:
             self.why = "its runs could not be judged (%s)" % type(e).__name__
 
     def evaluate(self, branch):
+        lists = []
         try:
-            raw = gh_json("run", "list", "-R", FULL, "--workflow", str(self.wid), "--branch", branch,
-                          "--limit", str(PER_WORKFLOW), "--json",
-                          "databaseId,attempt,conclusion,status,event,headSha,createdAt,startedAt,url")
-            if not isinstance(raw, list):
-                raise BadAnswer()
-            try:
-                keyed = [parse_run(r) for r in raw]
-            except Exception:
-                raise BadAnswer()
+            for ev in COUNTED_EVENTS:
+                raw = gh_json("run", "list", "-R", FULL, "--workflow", str(self.wid), "--branch", branch,
+                              "--event", ev, "--limit", str(PER_WORKFLOW), "--json", RUN_FIELDS)
+                if not isinstance(raw, list):
+                    raise BadAnswer()
+                try:
+                    lists.append([parse_run(r) for r in raw])
+                except Exception:
+                    raise BadAnswer()
         except GhError as e:
             self.why = "gh could not list its runs: %s" % e
             return
         except BadAnswer:
             self.why = "GitHub's answer for its runs did not parse"
             return
+        # A full list's older runs were not read: the merge stops at its oldest.
+        edge = max((min(k[:2] for k in runs) for runs in lists if len(runs) >= PER_WORKFLOW),
+                   default=None)
+        keyed = [k for runs in lists for k in runs if edge is None or k[:2] >= edge]
+        full = edge is not None
         self.read = len(keyed)
-        full = len(keyed) >= PER_WORKFLOW
         keyed.sort(key=lambda k: (k[0], k[1]), reverse=True)
         shown = [k for k in keyed if k[2]["event"] in COUNTED_EVENTS]
         vi = None
@@ -472,7 +489,9 @@ def main():
     unknown = [w for w in active if w.state == "unknown"]
     green = [w for w in active if w.state == "green"]
     running = [w for w in active if w.state == "running"]
-    never = [w for w in active if w.state == "never"]
+    never = [w for w in active if w.state == "never"]  # not a check of the branch
+    more = ("; %d more %s never run as a check of %s" % (len(never), "has" if len(never) == 1 else "have", branch)
+            if never else "")
     unknown_lines = ["ci_main_unknown=%s: %s%s" % (w.name, w.why, "; " + w.url if w.url else "")
                      for w in unknown]
 
@@ -509,13 +528,12 @@ def main():
         extra = ""
         if running:
             extra += "; %d with a first run in progress" % len(running)
-        if never:
-            extra += "; never run on %s: %s" % (branch, ", ".join(w.name for w in never))
+        extra += more
         done("ci_main=green (%d workflow%s; latest finished run %s%s)"
              % (len(green), "" if len(green) == 1 else "s", latest, extra), branch)
     if running:
-        done("ci_main=running (%d in progress, none finished)" % len(running), branch)
-    done("ci_main=none (no active workflow has run on %s)" % branch, branch)
+        done("ci_main=running (%d in progress, none finished%s)" % (len(running), more), branch)
+    done("ci_main=none (no active workflow has run as a check of %s)" % branch, branch)
 
 
 try:

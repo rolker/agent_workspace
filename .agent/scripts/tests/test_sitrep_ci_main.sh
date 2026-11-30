@@ -43,8 +43,8 @@ g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
 # Answers from $STUB: branch (repo view), workflows.json (workflow list,
 # cut to --limit, then, without --all, only the active ones, as gh does;
 # an empty list prints nothing, as gh does), runs.json (run list: the runs of --workflow, newest
-# first, cut to --limit; every workflow's without --workflow; an empty list
-# prints [], as gh does), attempt_<run>_<n>.json (api .../attempts/<n>),
+# first, of --event only when given, cut to --limit; every workflow's without
+# --workflow; an empty list prints [], as gh does), attempt_<run>_<n>.json (api .../attempts/<n>),
 # head (api .../branches/<branch>). A file fail_<repo|workflow|run|attempt|api>
 # makes that call fail with its content on stderr; fail_run_<workflow id>
 # fails one workflow's run list; sleep_run makes run lists sleep 10 s.
@@ -92,7 +92,9 @@ elif key == "run":
     text = open(os.path.join(d, "runs.json")).read()
     try:
         runs = json.loads(text)
-        mine = [r for r in runs if wf is None or str(r.get("workflowDatabaseId")) == wf]
+        ev = opt("--event")  # as gh: GitHub filters by event before --limit cuts
+        mine = [r for r in runs if (wf is None or str(r.get("workflowDatabaseId")) == wf)
+                and (ev is None or r.get("event") == ev)]
         mine.sort(key=lambda r: (r.get("createdAt", ""), r.get("databaseId", 0)), reverse=True)
         fields = opt("--json").split(",")  # as gh: only the fields asked for
         print(json.dumps([{f: r.get(f) for f in fields} for r in mine[:int(opt("--limit"))]]))
@@ -184,8 +186,8 @@ expect "the second line names the branch read" "$(printf 'ci_main=green (2 workf
 reset
 runs "$(run 21 1 in_progress '' push 21)" "$(run 20 1 completed success push 20)"
 go
-first_line "green with a newer run in progress stays green; a workflow never run on the branch is named" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+first_line "green with a newer run in progress stays green; a workflow never run as a check of the branch is counted" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 runs "$(run 21 2 in_progress '' push 21)" "$(run 20 1 completed success push 20)"
@@ -269,7 +271,7 @@ reset
 runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed failure push 19)"
 attempt 20 1 completed success 20
 go
-first_line "a green run being re-run stays green" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+first_line "a green run being re-run stays green" "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 runs "$(run 20 1 in_progress '' push 20 "$HEAD_SHA" 2)" "$(run 19 1 completed success push 19)"
@@ -307,7 +309,7 @@ reset
 runs "$(run 20 1 completed success push 20 "$HEAD_SHA" 2 28)"
 go
 first_line "a re-run that passed is dated by its attempt" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-28; never run on main: Lint)"
+    "ci_main=green (1 workflow; latest finished run 2026-11-28; 1 more has never run as a check of main)"
 
 # --- which events count: those that run the branch's own code as a check of it -----------
 reset
@@ -325,8 +327,33 @@ expect "a manual run (workflow_dispatch) counts" "ci_main=red (1 of 2 active wor
 reset
 runs "$(run 21 1 completed failure issues 21)" "$(run 19 2 completed success push 19)"
 go
-first_line "a workflow whose only runs are left-out events is named, never counted green" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-19; never run on main: Validate)"
+first_line "a workflow whose only runs are left-out events is not a check: counted, never green, no line" \
+    "ci_main=green (1 workflow; latest finished run 2026-11-19; 1 more has never run as a check of main)"
+lacks "a workflow that is not a check of the branch gets no line" "Validate"
+
+reset
+bot=()
+for i in $(seq 100 159); do bot+=("$(run "$i" 1 completed success issue_comment 25)"); done
+runs "${bot[@]}" "$(run 20 1 completed failure push 20 "$HEAD_SHA")" "$(run 19 2 completed success push 19)"
+go
+first_line "a failed push run behind 60 issue_comment runs of the same workflow is still red" \
+    "ci_main=red (1 of 2 active workflows)"
+expect "and named" "ci_main_red=Validate: failure;"
+for e in push schedule workflow_dispatch; do
+    if grep -qF -- "run list -R github.com/acme/ws --workflow 1 --branch main --event $e --limit 50 " "$SB/calls"; then
+        pass "the runs of event $e are listed on their own"
+    else
+        fail "no run list for event $e: $(cat "$SB/calls")"
+    fi
+done
+
+reset
+long=()
+for i in $(seq 100 149); do long+=("$(run "$i" 1 completed failure push 25)"); done
+runs "${long[@]}" "$(run 20 1 completed success schedule 01)" "$(run 19 2 completed success push 19)"
+go
+expect "a full list stops the merge: an older run of another event is not the last passing one" \
+    "ci_main_red=Validate: failure; failing in every finished run read, back to 2026-11-25 (no passing run among the 50 runs of it read)"
 
 # --- every active workflow is read, or named as not read ----------------------------------
 reset
@@ -342,9 +369,9 @@ prs=()
 for i in $(seq 100 149); do prs+=("$(run "$i" 1 completed success pull_request 25)"); done
 runs "${prs[@]}" "$(run 20 1 completed failure push 01)" "$(run 19 2 completed success push 01)"
 go
-first_line "a workflow whose last 50 runs on the branch are all left out is unknown, never green" \
-    "ci_main=unknown (could not tell the result of 1 of 2 active workflows)"
-expect "and is named with why" "ci_main_unknown=Validate: no finished result among its last 50 runs on main"
+first_line "50 newer pull_request runs do not hide a failed push run: red" \
+    "ci_main=red (1 of 2 active workflows)"
+expect "and named" "ci_main_red=Validate: failure;"
 
 reset
 can=()
@@ -479,19 +506,19 @@ if ! grep -q -- '--workflow 9 ' "$SB/calls"; then pass "no run list for a dynami
 reset
 runs "$(run 21 1 completed failure dynamic 21)" "$(run 20 1 completed success push 20)"
 go
-first_line "a red dynamic run does not make main red" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+first_line "a red dynamic run does not make main red" "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 runs "$(run 21 1 completed failure pull_request 21)" "$(run 22 2 completed failure pull_request_target 21)" "$(run 20 1 completed success push 20)"
 go
 first_line "a pull request run whose head branch is named main is left out" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 runs "$(run 21 3 completed failure push 21)" "$(run 20 1 completed success push 20)"
 go
 first_line "a red run of a workflow no longer active is left out" \
-    "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+    "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 printf '%s\n' '[{"id":1,"name":"Validate","path":".github/workflows/validate.yml","state":"active"}]' > "$STUB/workflows.json"
@@ -503,7 +530,7 @@ first_line "a red run of a workflow deleted since (not in the list) is left out"
 reset
 runs "$(run 21 3 completed failure push 21)" "$(run 20 9 completed success dynamic 20)"
 go
-first_line "only runs left out: none" "ci_main=none (no active workflow has run on main)"
+first_line "only runs left out: none" "ci_main=none (no active workflow has run as a check of main)"
 
 reset
 printf '%s\n' '[{"id":3,"name":"Old","path":".github/workflows/old.yml","state":"disabled_manually"},{"id":9,"name":"Code review","path":"dynamic/x","state":"active"}]' > "$STUB/workflows.json"
@@ -548,7 +575,7 @@ expect "red beside unmapped: the unmapped workflow gets its own line" \
 reset
 runs
 go
-first_line "an empty run list is none" "ci_main=none (no active workflow has run on main)"
+first_line "an empty run list is none" "ci_main=none (no active workflow has run as a check of main)"
 
 reset
 runs "$(run 21 1 completed cancelled push 21)" "$(run 20 2 completed skipped push 20)" "$(run 19 1 completed cancelled schedule 19)"
@@ -561,7 +588,8 @@ expect "each named: all cancelled or skipped" "ci_main_unknown=Validate: its run
 reset
 runs "$(run 21 1 in_progress '' push 21)" "$(run 20 1 completed cancelled push 20)"
 go
-first_line "no finished verdict and a run in progress is running" "ci_main=running (1 in progress, none finished)"
+first_line "no finished verdict and a run in progress is running; a workflow not a check is counted" \
+    "ci_main=running (1 in progress, none finished; 1 more has never run as a check of main)"
 
 # --- the branch's head ----------------------------------------------------------------
 reset
@@ -626,7 +654,7 @@ first_line "runs that do not parse are unknown" "ci_main=unknown (could not tell
 expect "and named" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
 
 reset
-printf '[{"databaseId":1,"workflowDatabaseId":1}]\n' > "$STUB/runs.json"
+printf '[{"databaseId":1,"workflowDatabaseId":1,"event":"push"}]\n' > "$STUB/runs.json"
 go
 expect "a run missing its fields is unknown" "ci_main=unknown (" "ci_main_unknown=Validate: GitHub's answer for its runs did not parse"
 
@@ -643,7 +671,7 @@ expect "a run time with no zone is unknown, no traceback" "ci_main=unknown (" "c
 reset
 printf '[%s,%s]\n' "$(run 21 1 in_progress x push 21 | sed 's/"conclusion":"x"/"conclusion":null/')" "$(run 20 1 completed success push 20)" > "$STUB/runs.json"
 go
-first_line "a null conclusion on a run in progress parses" "ci_main=green (1 workflow; latest finished run 2026-11-20; never run on main: Lint)"
+first_line "a null conclusion on a run in progress parses" "ci_main=green (1 workflow; latest finished run 2026-11-20; 1 more has never run as a check of main)"
 
 reset
 : > "$STUB/branch"
@@ -672,10 +700,10 @@ while IFS= read -r c; do
         *) bad+="$c; " ;;
     esac
 done < "$SB/calls"
-if [[ -z "$bad" && "$(wc -l < "$SB/calls")" -eq 5 ]]; then
-    pass "every gh call names the repository on github.com and is a read (repo view, workflow list, a run list per active workflow, one api GET)"
+if [[ -z "$bad" && "$(wc -l < "$SB/calls")" -eq 9 ]]; then
+    pass "every gh call names the repository on github.com and is a read (repo view, workflow list, a run list per counted event per active workflow, one api GET)"
 else
-    fail "gh calls not naming github.com/acme/ws, not reads, or not five: ${bad:-$(cat "$SB/calls")}"
+    fail "gh calls not naming github.com/acme/ws, not reads, or not nine: ${bad:-$(cat "$SB/calls")}"
 fi
 
 reset
