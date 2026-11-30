@@ -1043,6 +1043,28 @@ check "the printed sync step, run literally: exit 0, the tool's sync for fakefox
     bash -c '[ "$1" -eq 0 ] && [ "$(cat "$2")" = "INIT_IN:$3 ARGS:sync --distro fakefox" ]' _ "$rc" "$MLOG" "$MGK"
 rm -rf "$MGK"
 
+echo "TEST: --manifest-path into a folder holding only .claude/, init failing: init runs there, the folder and its .claude/ are left as they were"
+MGC="$SANDBOX/mroots/gitclaude"
+mkdir -p "$MGC/.claude"
+echo '{"k": 1}' > "$MGC/.claude/settings.local.json"
+claude_state() { (cd "$1" && find .claude | sort && cat .claude/settings.local.json); }
+_claude_sum="$(claude_state "$MGC")"
+out="$(export STUB_INIT=early; mreg "$MGC" --manifest gh:org/sys.git --manifest-path m.yaml --distro fakefox)"; rc=$?
+check "init refusing with nothing made: init ran once in the folder" \
+    [ "$(cat "$MLOG")" = "INIT_IN:$MGC ARGS:init gh:org/sys.git --manifest-path m.yaml --distro-dirs --distro fakefox --yes" ]
+check "init refusing with nothing made: exit 1, no registry line, no settings file, no KEPT=" \
+    bash -c '[ "$1" -eq 1 ] && ! grep -q "^gitclaude " "$2" && [ ! -e "$3" ] && [[ "$4" != *KEPT=* ]]' _ "$rc" "$WSM/.agent/projects.local" "$(pfile "$WSM" gitclaude)" "$out"
+check "init refusing with nothing made: the folder holds only .claude/, its content unchanged" \
+    bash -c '[ "$(ls -A "$1")" = .claude ] && [ "$3" = "$2" ]' _ "$MGC" "$_claude_sum" "$(claude_state "$MGC")"
+out="$(export STUB_INIT=made-fail; mreg "$MGC" --manifest gh:org/sys.git --manifest-path m.yaml --distro fakefox)"; rc=$?
+check "init making the system and failing: init ran once in the folder" \
+    [ "$(cat "$MLOG")" = "INIT_IN:$MGC ARGS:init gh:org/sys.git --manifest-path m.yaml --distro-dirs --distro fakefox --yes" ]
+check "init making the system and failing: exit 1, no registry line, the folder (which existed) said to hold what init left, not on KEPT=" \
+    bash -c '[ "$1" -eq 1 ] && ! grep -q "^gitclaude " "$2" && [[ "$3" == *"$4 existed before; it holds what init left"* && "$3" != *KEPT=* ]]' _ "$rc" "$WSM/.agent/projects.local" "$out" "$MGC"
+check "init making the system and failing: .claude/ unchanged beside the tool's .repos-manifest/" \
+    bash -c '[ "$(ls -A "$1" | tr "\n" " ")" = ".claude .repos-manifest " ] && [ "$3" = "$2" ]' _ "$MGC" "$_claude_sum" "$(claude_state "$MGC")"
+rm -rf "$MGC"
+
 echo "TEST: the tool's sync step is printed quoted, so it runs as printed from a root whose path holds a shell character ('&')"
 MQ="$SANDBOX/mroots/a&b/mk"
 out="$(export STUB_INIT=made-fail; mreg "$MQ" --manifest "$MD/m.yaml" --distro fakefox)"; rc=$?
