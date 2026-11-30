@@ -2400,3 +2400,19 @@ This pull request changes nothing under `tools/` (`git diff --stat origin/main..
 ### False positives
 - (Gemini, via Local Review @ b7c023ef) The hoisted NESTED_WHY assignment in session_root.sh can abort the script — it cannot: session_root.sh sets `-uo pipefail` and not `-e` (ruled in that review, carried)
 - (Gemini, via Local Review @ b7c023ef) `_rc_route` failure aborts its caller — it always returns 0 (adapter.sh:629-636; ruled in that review, carried)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 12:12 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 614 after the Integrated Review at `c6813ec2` (CI failures-noted, no must-fix, three suggestions): "Merge pull request 614 with F2 and F3 deferred, once the re-run job passes and the outside read is clean?" The option he chose read: "F2 and F3 are ticked as deferred with your answer as the reason; the merge waits for the re-run CI job and a clean outside read. Issue 503 stays open (a second distro's setup waits for the tool's add-distro)." The dialog quoted: F1, the CI failure ("FAILED tools/repos-manifest/tests/test_output.py::test_ctrl_c_during_the_swap_leaves_the_new_output_and_says_so ... 1 failed, 2119 passed", in the manifest tool's tests, which this pull request does not change; job re-run by the host, run 46459017672); F2, a 141-character comment line at `.agent/scripts/worktree_enter.sh:315`; F3, an unreadable `.worktree-repos` or a hand-written empty `distro=` read quietly as no distro recorded, `.agent/project_types/ros2_colcon/adapter.sh:805`.
+
+In the same dialog, asked "Should I open an issue for that intermittent manifest-tool test, with the failing lines and the two run numbers?", he answered: "Yes, open it (Recommended)".
+
+Before `merge_pr.sh`: run-issue step 11's re-fetch, then step 9a (the one Copilot request, or the cold read), then CI on the head confirmed.
