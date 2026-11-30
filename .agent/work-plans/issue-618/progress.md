@@ -245,3 +245,30 @@ Codex ran alone (55 s, EXIT=0) on the pull request's title, URL and final diff; 
 - [ ] (suggestion) the sync step quoted with printf %q is printed through echo (refusal and manifest_next); printf '%s\n' keeps it copyable under xpg_echo — `.agent/scripts/register_project.sh:1399`
 - [ ] (suggestion) $(mask_url_userinfo ...) drops a trailing newline before the [[:cntrl:]] check, so such a value prints as if it had none — `.agent/scripts/register_project.sh:930`
 - [ ] (suggestion) the comment cites the real-tool "printed next step, run literally" test as covering the failed-init NEXT, but that test (line 1617) registers without --manifest; correct the comment or drive the failed-init step through to STATUS=registered — `.agent/scripts/tests/test_register_project.sh:1034`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #620 at `4514dc71`
+**Sources**: 3 (Local Review (Pre-Push) @ `d74e57bb` (recorded at `f80f2fba`; the `sources` helper marks it stale only because the merge of origin/main at `7f5cdc06` touched `.agent/WORKTREE_GUIDE.md`; every cited line was re-read at the head and still applies), Local Review @ `4514dc71` (Codex cold read), CI rollup)
+**Cross-source confirmations**: 0 (three findings are raised by both local reviews, but only the cold read covers the head by the helper's rule; each is listed once, naming both)
+**CI**: all-pass
+
+No pull-request reviews and no conversation comments on #620; Copilot not requested (owner, 2026-11-30: "Stop asking and waiting for copilot"). CI at `4514dc71`, both workflow runs: Lint (pre-commit), Validate Adapter Contract, Validate Documentation, repos-manifest tests (Python 3.10 and 3.14) all pass.
+
+The cold read's two downgrades from Codex's must-fix hold. (1) `need_plain_value` (:260) prints a refused '-'-leading value without the `printf %q` quoting; the value is still refused before anything is written, so only the message for an input nobody passes on purpose can be garbled. (2) The `printf %q` sync step printed through `echo` (:915, :1399) changes only under `xpg_echo`: the shebang is `#!/usr/bin/env bash` with no `-O`, the skills (onboard-project, audit-project) and the ros2_colcon registration.conf run it by path, nothing in the repo sets `xpg_echo` or `BASHOPTS`, and `BASHOPTS` is not exported in this environment (`printenv BASHOPTS` empty; `shopt xpg_echo` off in bash 5.3.9). Even with it on, `%q` output for a root (blanks, '=' and '#' refused at :729) holds a backslash escape `echo -e` reads only when the path or distro holds a backslash or a control character. On main the step was printed unquoted (`cd $PROJECT_ROOT && $TOOL_BIN sync --distro $M_DISTRO`, main :898 and :1363), so a value needing quoting was already not runnable as printed: a hardening, not a regression.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb` + Local Review @ `4514dc71`) `need_plain_value`'s refusal prints the value raw; it now reaches `--manifest-path`, `--manifest-ref`, `--with`, `--fetch-from`, `--distro`, `--role`: quote a value holding a control character with `printf %q`, as the `--manifest` refusals do — `.agent/scripts/register_project.sh:260`
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb` + Local Review @ `4514dc71`) `$(mask_url_userinfo ...)` drops trailing newlines before the `[[:cntrl:]]` check, so a refused `--manifest` ending in a newline prints as a different value; test `$MANIFEST` itself for a control character — `.agent/scripts/register_project.sh:930`
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb` + Local Review @ `4514dc71`) The git-form cut-short test's comment says the real-tool test "runs the printed step and then registers", but that test (:1617) starts from a root init set up directly and registers without `--manifest`, so the failed-init NEXT is never followed through to STATUS=registered; correct the comment, or drive this step through to a registration — `.agent/scripts/tests/test_register_project.sh:1034`
+- [ ] (suggestion, Local Review @ `4514dc71`) The `printf %q` sync step is printed through `echo` (:915 and `manifest_next` :1399), and `final` prints NEXT through `echo` again (:480); use `printf '%s\n'` at all three if the step is to stay copyable under `xpg_echo` (changing :1399 alone is not enough) — `.agent/scripts/register_project.sh:1399`
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb`) `need_plain_value` on `--distro`/`--role` also applies without `--manifest` (on main `--distro -x` wrote `distro=-x`); the comment's reason ("would reach the tool's init") is wrong for that case: say it is deliberate for the registry line too, or check only with `--manifest` — `.agent/scripts/register_project.sh:253`
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb`) `manifest_is_remote` runs before the `-e` branch, so an existing non-regular entry named like `a:b` gets the URL / add `--manifest-path` message instead of "is not a regular file"; move the `elif [ -e ]` branch above it — `.agent/scripts/register_project.sh:962`
+- [ ] (suggestion, Local Review (Pre-Push) @ `d74e57bb`) The dry run still passes git locations init refuses (`https:///x`, `ssh://host` without a path, `gh:` followed by a control character), and `user@host:` without `--manifest-path` is told to add it, then to drop it; tighten `manifest_is_url`'s tail to a non-control character and align `manifest_is_remote`'s two older clauses — `.agent/scripts/register_project.sh:890`
+
+### False positives
+- (Codex, via Local Review @ `4514dc71`) the two must-fix ratings (control characters in the '-'-leading refusal; `echo` of the `%q` step) as regressions — both are suggestions: the first only formats the message for a value that is refused before anything is written, and the second needs `xpg_echo`, which no ordinary invocation sets, and improves on main's unquoted step either way.
