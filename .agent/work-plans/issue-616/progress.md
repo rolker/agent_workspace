@@ -292,3 +292,19 @@ All four suggestions go to the one follow-up issue under the manifest-work rule 
 - (Codex via Local Review @ `66f7b38f`, must-fix) A directory swapped in at the `moved` name between the two cleanup passes is removed — main's single pass has the same rename-then-`_remove_ours` window with no ownership check; the added window exists only after a stop inside the cleanup, lasts one exception unwind in the same thread, and is reached only by something deleting this run's own marked directory and creating another at its pid-and-random name, which no other run or ordinary user command does.
 
 CI @ `66f7b38f`, both workflow runs (46502522648, 46502535544): Lint (pre-commit) pass, pass; Validate Adapter Contract pass, pass; Validate Documentation pass, pass; repos-manifest tests (Python 3.10) pass, pass; repos-manifest tests (Python 3.14) pass, pass. No test in `test_output.py` failed in any of the four tool jobs, `test_ctrl_c_during_the_swap_leaves_the_new_output_and_says_so` included.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:50 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 626, together with the merge question as the manifest-work rule says, after the Integrated Review at `5243b099` (CI all-pass on `66f7b38f`, the interrupt test included; no must-fix; four suggestions; one Codex claim dismissed as a false positive). The dialog said that this code runs on every `resolve`, `sync`, `init` and `add-distro`, that the first version of the fix had a defect the code review caught and reproduced before anything was pushed, what was checked since (the path-by-path comparison with main, the cold read's own walk, CI), listed the four suggestions with their `file:line` and the dismissed claim with the reason, and offered a full second review round before merging as an option. The option he chose read: "I open one follow-up issue holding F1 to F4, tick them as deferred, and merge through the merge script. Issue 616 closes."
+
+The follow-up issue for this pull request's deferred suggestions is #628 (one issue, its body naming pull request 626), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Codex and Gemini ran in the one pre-push round (Codex found the must-fix); the cold read's agent was Codex; Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
