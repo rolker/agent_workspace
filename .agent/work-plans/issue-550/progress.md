@@ -391,3 +391,28 @@ Ruling asked by the host: the `docs/design.md` change-log row for #550 ("so a re
 **Decision**: publish
 
 Host answer under /orchestrator's checkpoint table. Read: the round 3 Local Review (Pre-Push) at bfd561b8 (approved, must-fix 0, suggestions 0, Ship recommended). After it main moved (pull request 609 merged) and the branch conflicted in the docs/design.md change log; main was merged in at ca8205ff, both sides kept, no code change. The host's full pre-commit pass, no SKIP, over the changed files on ca8205ff: every hook passed, the script test suites included, exit 0; the branch is 0 commits behind origin/main. An earlier pass on bfd561b8, before that merge, passed too. Part 1 only is published (a red main shows in the sit-rep); the pull request says Part of #550.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #619 at `87260f76`
+**Sources**: 4 (Local Review (Pre-Push) round 1 @ `aa014c7b` and round 2 @ `acbd81a9`, both stale, every finding closed by the Implementation entries after them; round 3 @ `8f7748c4`, recorded at `bfd561b8`, approved, nothing open; CI rollup). No pull-request review and no conversation comment: automatic Copilot review is off and none was requested, which is not a gap.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Coverage of the pushed head. The last approved review (round 3, `8f7748c4`; `bfd561b8` adds only its record) does not formally cover `87260f76`: the merge of main at `ca8205ff` sits between them and brings non-bookkeeping files, so `review_progress.sh sources` keeps no covering entry. Checked by hand instead: every file of the pull request's own diff is byte-identical between `bfd561b8` and the head (`sitrep_ci_main.sh`, its tests, `test_sitrep_checks.sh`, `test_skill_paths.sh`, the sit-rep SKILL.md, plan.md) except `docs/design.md` and `.agent/knowledge/script_reference.md`, where the pull request's own added and removed lines are identical too, save the #550 change-log row's line count, 1329 to 1334, which equals the file's length now (correct). What main brought (worktree scripts and their tests, `test_merge_pr.sh`, issue 585 records) touches no file the new script or the sit-rep step reads; it was reviewed in its own pull request (609). `ca8205ff` to `87260f76` is the publish checkpoint only. The host's full pre-commit pass, script suites included, passed on `ca8205ff`. So the reviews cover the pull request's own changes as pushed; the merged-in main code they did not read, and the cold cross-model read (run-issue step 9a) should read the final diff against current main.
+
+### Findings
+- [ ] No open findings at this head.
+
+### Pull request text (for the host; not a code finding)
+Checked against the branch: the six states, the 30- and 60-second limits, the left-out pull-request runs, the safe printing, 109 checks in `test_sitrep_ci_main.sh` (as recorded by the implementation entry, not rerun here), two plan reviews, three pre-push rounds with the reviewers and counts as stated, three merges of main, and `Part of #550` all hold. Wrong or missing:
+- Missing: the approach list names the script, the skill and the tests but not the other two files changed, the `docs/design.md` Direction row and change-log row, and the `.agent/knowledge/script_reference.md` row. A design-document change belongs in the summary.
+- Wording: "It changes no merge behaviour, no CI configuration and no rule text" while the sit-rep skill gains a Main's CI rule in step 6; "no standing-rule text" says what is meant.
+- Precision: "passed on the pushed head" — the pass ran on `ca8205ff`; the pushed head adds only the publish checkpoint record. True in substance; naming `ca8205ff` would be exact.
+- Optional: the round 3 approval predates the last merge of main; one line saying the merge changed none of the pull request's own code (only the change-log line count) would let a reader see the reviews still apply.
+
+### False positives
