@@ -219,3 +219,29 @@ Suites run, each on its own, on the committed tree. The pre-commit stash during 
 - test_user_tier_guard: 64 passed, 0 failed
 
 shellcheck `--severity=warning` is clean on the changed scripts. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-615 at `03efea0a`
+**Base**: origin/main
+**Depth**: Standard (reason: governance files touched (skill, ADR-0021, design docs), ~850 lines across 18 files; manifest work under the lighter review level)
+**Must-fix**: 1 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes (the script's rule; under the lighter review level the host gives the one mechanical fix a single pass without re-review)
+
+Specialists: static (shellcheck --severity=warning clean on the 9 changed scripts), governance, plan drift, Claude adversarial, Gemini and Codex (both completed). Verified by reading: the URL rule matches the tool's `_colon_before_slash`; `-` values are refused in both scripts; the URL is masked in the dry run, refusals, the adapter's `Running:` line, and is in no registry line, settings file, `M_RERUN` or rollback line; every new refusal comes before any write and the dry run calls no tool; `none` still validates and `conf_lists_form`/`_registration_value_error` are the only readers of `manifest=`; the roadmap check is true (`sitrep_checks.sh`); the skill's `session_root.sh` claim holds (`session_root.sh:166-172`); the ADR-0021 quotes match issue 473's "Rules agreed with the owner".
+
+Dismissed: Gemini's skill/plan step 6 divergence (the checkpoint's host choice on plan finding 2: worded against main's `session_root.sh`, no ADR-0023 while pull request 614 is open; the text is true of this branch). Codex's "ask for a credential-free URL" as must-fix (the checkpoint's host choice on plan finding 5: not refused; the dry run and the skill say the tool keeps the URL and point at ssh or a credential helper).
+
+### Findings
+- [ ] (must-fix) With `--manifest-path`, the adapter still treats `--manifest` as a local file: a repo location that is also a file name in the cwd (`host:repo.git`, or `gh:org/repo.git` under a dir `gh:org`) is made absolute and init refuses it as a path, while the dry run showed the URL; gate the anchoring (and the leading-`-` file exemption at line 1353) on `[ -z "$mpath" ]` and add a test (Gemini, Codex, Claude adversarial) — `.agent/project_types/ros2_colcon/adapter.sh:1383`
+- [ ] (suggestion) Without `--manifest-path`, `host:path` and an ssh alias fall to "does not exist" instead of the `--manifest-path` guidance: test `manifest_is_url` after the `-f` check in place of `manifest_is_remote` (Gemini, Codex) — `.agent/scripts/register_project.sh:879`
+- [ ] (suggestion) `manifest_is_url` accepts an empty host or path (`:`, `:x`, `gh:`): require text on both sides of the ':' — `.agent/scripts/register_project.sh:885`
+- [ ] (suggestion) The `--manifest` presence check reads the flattened option list, so a value holding ` --manifest ` passes it; set a flag when `--manifest` is parsed — `.agent/scripts/register_session_root.sh:134`
+- [ ] (suggestion) The tool-installed check sits between setting `_bu` and testing it; move it after the bootstrap_url block. It also now refuses the local-file route's dry run on a machine without the tool, a change to that route worth one line in the PR description — `.agent/scripts/register_project.sh:946`
+- [ ] (suggestion) The partial-sync test deletes the kept root without registering it again with no manifest options (covered only in the real-tool block, skipped without the tool) (Gemini, Codex) — `.agent/scripts/tests/test_register_project.sh:954`
+- [ ] (suggestion) No test of the skill's actual case: the git form into an existing folder holding only `.claude/` with init failing (the folder as it was, nothing registered); the stub tests use a missing root — `.agent/scripts/tests/test_register_project.sh:922`
+- [ ] (suggestion) ADR-0008 lists cross-reference Status notes; this note records new options and owner words rather than a related ADR. It misleads no reader about the original decision and ADR-0021 already carries a dated note, so it is a watch, not a violation; a References line to issue 615 or a later ADR would fit the form better — `docs/decisions/0021-a-project-session-may-register-its-own-folder.md:10`
