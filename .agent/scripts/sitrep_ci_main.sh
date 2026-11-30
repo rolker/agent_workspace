@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_ci_main.sh
 # The CI state of a root's default branch on GitHub, per workflow, for the
-# sit-rep's Problems step (issue #550, part 1). Read-only: a merge no longer
-# has to wait on CI for a red main to be seen.
+# sit-rep's Problems step (issue #550, part 1). Read-only. A run on the
+# default branch can fail after its merge, which waits for no such run, so
+# this is where that failure is seen.
 #
 #   sitrep_ci_main.sh --repo <owner/repo|none>
 #       The repository the caller already decided (the sit-rep passes
@@ -38,9 +39,13 @@
 #   failing in every finished run read, back to <date> (no passing run
 #       among its last <n> runs)
 #   failing since at least <date> (the run before it ended <c> | the run
-#       before it could not be read)
-# and <head words> is "still the newest commit on <branch>", "<branch> has
-# newer commits" or "cannot tell whether <branch> has newer commits".
+#       before it could not be read | the run before it has not finished)
+# and <head words> is "still the newest commit on <branch>", "<branch>'s
+# head is now another commit" or "cannot tell whether <branch>'s head has
+# moved" (the head is read from the branch, `branches/<branch>`).
+# Every value from GitHub (names, events, conclusions, links, gh's error
+# lines) is printed with newlines and other control characters replaced
+# by a space, so it cannot split a line or add a record.
 #
 # The rule: green, none and running are answered only when a finished
 # result, or the whole run history on the branch, was read for every
@@ -49,10 +54,10 @@
 # How it reads:
 #   - The branch is the repository's default branch as GitHub names it
 #     (`gh repo view`), not the local one.
-#   - The active workflows: `gh workflow list` (state `active`), leaving
+#   - The active workflows: `gh workflow list --all` (state `active`), leaving
 #     out the hosting service's own (`dynamic/` paths, such as its code
-#     review). A list as long as the limit asked (500) is unknown: more
-#     may exist.
+#     review). A list as long as the limit asked (500), disabled ones
+#     counted, is unknown: more may exist.
 #   - Per active workflow, its own last 50 runs on the branch
 #     (`gh run list --workflow <id> --branch <branch>`), so a busy workflow
 #     never pushes a quiet one out of a shared window. Left out: runs with
@@ -76,9 +81,10 @@
 #     in progress: that is noted); else unknown when any workflow could not
 #     be told; else green when one has a verdict; else running; else none.
 #   - "Failing since" walks the red workflow's runs back from the verdict
-#     run, past runs with no result, to the first red run after the last
-#     green one. A run whose earlier attempt could not be read stops the
-#     walk with "at least". It never claims more than the runs show.
+#     run, past cancelled and skipped ones, to the first red run after the
+#     last green one. A run not finished, or whose earlier attempt could
+#     not be read, stops the walk with "at least". It never claims more
+#     than the runs show; "the runs read" are those not left out.
 #   - Dates are local calendar dates of the run's creation time (a re-run
 #     keeps its run's creation time).
 #
@@ -86,14 +92,16 @@
 # for workflow and run lists, `gh repo view github.com/<repo>`, and
 # `gh api --hostname github.com repos/<repo>/...` (the branch is
 # percent-encoded in the path). Each call is bounded at 30 seconds
-# (SITREP_CI_GH_TIMEOUT overrides, in whole seconds); gh's stderr is kept
-# apart from its answer.
+# (SITREP_CI_GH_TIMEOUT overrides) and the whole check at 60
+# (SITREP_CI_DEADLINE overrides), both whole seconds above 0: a workflow
+# not read by then is named as not told. gh's stderr is kept apart from
+# its answer.
 #
 # Exit: 0 whenever a line is printed (every state above); 2 on usage.
 #
 # user-tier: inert -- read-only: prints on stdout and writes nothing, no
 # temporary file either; its gh calls only read (repo view, workflow list,
-# run lists, api GETs of run attempts and the branch's head commit).
+# run lists, api GETs of run attempts and of the branch).
 
 set -uo pipefail
 
@@ -141,16 +149,23 @@ else
     [[ -n "$REPO" ]] || { echo "ci_main=skipped (origin is not a GitHub repository)"; exit 0; }
 fi
 
+for knob in SITREP_CI_GH_TIMEOUT SITREP_CI_DEADLINE; do
+    [[ -z "${!knob:-}" || "${!knob}" =~ ^[1-9][0-9]{0,3}$ ]] \
+        || usage "$knob takes a whole number of seconds above 0 (got '${!knob}')"
+done
+
 command -v gh >/dev/null 2>&1 || { echo "ci_main=unknown (gh is not installed)"; exit 0; }
 command -v python3 >/dev/null 2>&1 || { echo "ci_main=unknown (python3 is not installed)"; exit 0; }
 
 read -r -d '' CI_PY <<'PY'
-import concurrent.futures, datetime, json, os, subprocess, sys, urllib.parse
+import concurrent.futures, datetime, json, os, re, subprocess, sys, time, urllib.parse
 
 REPO = os.environ["CI_REPO"]
 HOST = "github.com"
 FULL = HOST + "/" + REPO
-TIMEOUT = int(os.environ.get("CI_TIMEOUT") or 30)
+TIMEOUT = int(os.environ["CI_TIMEOUT"])
+LIMIT = int(os.environ["CI_DEADLINE"])
+DEADLINE = time.monotonic() + LIMIT
 PER_WORKFLOW = 50
 WORKFLOW_LIMIT = 500
 ATTEMPT_LOOKUPS = 5
@@ -169,12 +184,17 @@ class BadAnswer(Exception):
 
 
 def gh(*args):
-    """gh's stdout; GhError with its first stderr line, or the timeout."""
+    """gh's stdout; GhError with its first stderr line, the call's timeout,
+    or the whole check's limit."""
+    left = DEADLINE - time.monotonic()
+    out_of_time = "the check's limit of %d seconds ran out" % LIMIT
+    if left <= 0:
+        raise GhError(out_of_time)
     try:
         p = subprocess.run(["gh", *args], stdin=subprocess.DEVNULL, capture_output=True,
-                           text=True, timeout=TIMEOUT)
+                           text=True, timeout=min(TIMEOUT, left))
     except subprocess.TimeoutExpired:
-        raise GhError("timed out after %d seconds" % TIMEOUT)
+        raise GhError("timed out after %d seconds" % TIMEOUT if TIMEOUT <= left else out_of_time)
     except OSError as e:
         raise GhError("could not run gh: %s" % (e.strerror or e))
     if p.returncode != 0:
@@ -191,12 +211,22 @@ def gh_json(*args):
         raise BadAnswer()
 
 
+# Newlines, other control characters and line separators in a value from
+# GitHub would split a line or start a record of their own.
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+
+
+def safe(line):
+    return UNSAFE.sub(" ", line).rstrip()
+
+
 def done(first, branch=None, rest=()):
-    print(first)
+    """Prints the record lines, each made safe, and ends the run."""
+    print(safe(first))
     if branch is not None:
-        print("ci_main_branch=" + branch)
+        print("ci_main_branch=" + safe(branch))
     for line in rest:
-        print(line)
+        print(safe(line))
     sys.exit(0)
 
 
@@ -210,6 +240,10 @@ def kind(c):
     if c in RED:
         return "red"
     return "unknown"
+
+
+def ended(c):
+    return "ended %s" % c if c else "finished with no result named"
 
 
 def parse_run(r):
@@ -236,6 +270,7 @@ class Workflow:
         self.wid, self.name = wid, name
         self.state, self.why, self.url = "unknown", "", None
         self.verdict = None      # (when, id, run, conclusion)
+        self.day = ""            # the verdict run's date
         self.since = ""
         self.notes = []
         self.read = 0
@@ -264,6 +299,15 @@ class Workflow:
             a -= 1
         return None
 
+    def judge(self, branch):
+        """evaluate, with anything unexpected making this workflow not told
+        rather than losing the other workflows' lines."""
+        try:
+            self.evaluate(branch)
+        except Exception as e:
+            self.state, self.url, self.notes = "unknown", None, []
+            self.why = "its runs could not be judged (%s)" % type(e).__name__
+
     def evaluate(self, branch):
         try:
             raw = gh_json("run", "list", "-R", FULL, "--workflow", str(self.wid), "--branch", branch,
@@ -287,16 +331,17 @@ class Workflow:
         shown = [k for k in keyed if k[2]["event"] not in LEFT_OUT_EVENTS]
         vi = None
         for i, (when, rid, r) in enumerate(shown):
+            rerun = "is being re-run" if r["status"] != "completed" else "was re-run with no result"
             try:
                 res = self.result(r)
             except GhError as e:
-                self.why = ("its run of %s is being re-run and its earlier result could not be read (%s)"
-                            % (day(when), e))
+                self.why = ("its run of %s %s and its earlier result could not be read (%s)"
+                            % (day(when), rerun, e))
                 self.url = r["url"]
                 return
             except BadAnswer:
-                self.why = ("its run of %s is being re-run and GitHub's answer for its earlier result did not parse"
-                            % day(when))
+                self.why = ("its run of %s %s and GitHub's answer for its earlier result did not parse"
+                            % (day(when), rerun))
                 self.url = r["url"]
                 return
             if res is not None:
@@ -319,9 +364,11 @@ class Workflow:
         if any(r["status"] != "completed" for _, _, r in shown[:vi]):
             self.notes.append("a newer run is in progress")
         when, _, r, c = self.verdict
+        self.day = day(when)
         self.state = kind(c)
         if self.state == "unknown":
-            self.why = "its latest run ended '%s', a result the sit-rep does not know" % c
+            self.why = ("its latest run ended '%s', a result the sit-rep does not know" % c if c
+                        else "its latest run finished with no result named")
             self.url = r["url"]
             return
         if self.state != "red":
@@ -334,6 +381,9 @@ class Workflow:
                 stop = "could not be read"
                 break
             if res is None:
+                if k2[2]["status"] != "completed":
+                    stop = "has not finished"
+                    break
                 continue
             if kind(res[0]) == "red":
                 first = k2
@@ -342,13 +392,14 @@ class Workflow:
             break
         if stop is None:
             self.since = ("failing in every finished run read, back to %s "
-                          "(no passing run among its last %d runs)" % (day(first[0]), len(keyed)))
-        elif stop == "could not be read":
-            self.since = "failing since at least %s (the run before it could not be read)" % day(first[0])
+                          "(no passing run among the %d run%s of it read)"
+                          % (day(first[0]), len(shown), "" if len(shown) == 1 else "s"))
+        elif stop in ("could not be read", "has not finished"):
+            self.since = "failing since at least %s (the run before it %s)" % (day(first[0]), stop)
         elif kind(stop) == "green":
             self.since = "failing since %s (the first failed run after the last passing one)" % day(first[0])
         else:
-            self.since = "failing since at least %s (the run before it ended %s)" % (day(first[0]), stop)
+            self.since = "failing since at least %s (the run before it %s)" % (day(first[0]), ended(stop))
 
 
 def main():
@@ -361,7 +412,7 @@ def main():
         done("ci_main=unknown (gh named no default branch for %s)" % REPO)
 
     try:
-        wfs = gh_json("workflow", "list", "-R", FULL, "--limit", str(WORKFLOW_LIMIT),
+        wfs = gh_json("workflow", "list", "-R", FULL, "--all", "--limit", str(WORKFLOW_LIMIT),
                       "--json", "id,name,path,state")
         if not isinstance(wfs, list):
             raise BadAnswer()
@@ -384,7 +435,7 @@ def main():
         done("ci_main=none (%s has no active workflow of its own)" % REPO, branch)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda w: w.evaluate(branch), active))
+        list(pool.map(lambda w: w.judge(branch), active))
 
     red = [w for w in active if w.state == "red"]
     unknown = [w for w in active if w.state == "unknown"]
@@ -397,23 +448,23 @@ def main():
     if red:
         head = ""
         try:
-            path = "repos/%s/commits/%s" % (REPO, urllib.parse.quote(branch, safe="/"))
-            head = gh("api", "--hostname", HOST, path, "--jq", ".sha").strip()
+            path = "repos/%s/branches/%s" % (REPO, urllib.parse.quote(branch, safe="/"))
+            head = gh("api", "--hostname", HOST, path, "--jq", ".commit.sha").strip()
         except GhError:
             pass
         if len(head) != 40 or any(ch not in "0123456789abcdef" for ch in head):
             head = ""
         lines = []
         for w in red:
-            when, _, r, c = w.verdict
+            _, _, r, c = w.verdict
             if not head or not r["headSha"]:
-                hw = "cannot tell whether %s has newer commits" % branch
+                hw = "cannot tell whether %s's head has moved" % branch
             elif head == r["headSha"]:
                 hw = "still the newest commit on %s" % branch
             else:
-                hw = "%s has newer commits" % branch
+                hw = "%s's head is now another commit" % branch
             line = "ci_main_red=%s: %s; %s; latest failed run %s, commit %s, %s, %s" % (
-                w.name, c, w.since, day(when), r["headSha"][:7] or "(none)", r["event"], hw)
+                w.name, c, w.since, w.day, r["headSha"][:7] or "(none)", r["event"], hw)
             for note in w.notes:
                 line += "; " + note
             lines.append(line + "; " + r["url"])
@@ -423,14 +474,14 @@ def main():
         done("ci_main=unknown (could not tell the result of %d of %d active workflows)"
              % (len(unknown), len(active)), branch, unknown_lines)
     if green:
-        latest = max(w.verdict[0] for w in green)
+        latest = max(green, key=lambda w: w.verdict[0]).day
         extra = ""
         if running:
             extra += "; %d with a first run in progress" % len(running)
         if never:
             extra += "; never run on %s: %s" % (branch, ", ".join(w.name for w in never))
         done("ci_main=green (%d workflow%s; latest finished run %s%s)"
-             % (len(green), "" if len(green) == 1 else "s", day(latest), extra), branch)
+             % (len(green), "" if len(green) == 1 else "s", latest, extra), branch)
     if running:
         done("ci_main=running (%d in progress, none finished)" % len(running), branch)
     done("ci_main=none (no active workflow has run on %s)" % branch, branch)
@@ -444,7 +495,8 @@ except Exception as e:
     print("ci_main=unknown (the verdict could not be computed: %s)" % type(e).__name__)
 PY
 
-if out="$(CI_REPO="$REPO" CI_TIMEOUT="${SITREP_CI_GH_TIMEOUT:-30}" python3 -I -c "$CI_PY")" \
+if out="$(CI_REPO="$REPO" CI_TIMEOUT="${SITREP_CI_GH_TIMEOUT:-30}" \
+    CI_DEADLINE="${SITREP_CI_DEADLINE:-60}" python3 -I -c "$CI_PY")" \
     && [[ "$out" == ci_main=* ]]; then
     printf '%s\n' "$out"
 else
