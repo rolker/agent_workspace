@@ -2595,3 +2595,25 @@ Cross-model: Gemini completed. Its must-fix, a SIGPIPE from `grep -q` under pipe
 - [ ] (suggestion) The name rule accepts `worktrees`, the name step 1 always skips. Refuse it in `_rc_tool_setup_distro`'s check. — `.agent/project_types/ros2_colcon/adapter.sh:1041`
 - [ ] (suggestion) Test gaps: assert the adapter's name-rule message for `-x` too; a worktree with no `distro=` is accepted; a worktree recorded for `<x>` itself is accepted; the tool is not installed. — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
 - [ ] (suggestion) Doc wording. Line 424 says "from outside every distro's directory"; `<x>`'s own directory and worktree are accepted too. Line 225 says "with `resolved/<x>/` there"; a copy the tool set aside counts as well (the adapter header already says so). — `docs/manifest/design.md:424`, `docs/manifest/design.md:225`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 15:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one pre-push review approved the branch and the full pre-commit pass passed)
+**After**: publish
+**Decision**: publish
+
+Part 3b. The Local Review (Pre-Push) at `99c12278` approved the branch at `b7ef523b` (round 1, Ship: recommended; no must-fix, seven suggestions). The branch is current with main. The host's full pre-commit pass ran on that head with no SKIP and every hook passed, the script suites included (exit 0).
+
+The review's seven suggestions, for the findings question and the one follow-up issue:
+
+- A distro recorded but never resolved (add-distro stopped after recording it): re-running `setup --distro <x>` gets the tool's "already recorded" refusal, which names a bare `repos-manifest sync --distro <x>` that fails outside the root; on a failed add-distro, print the adapter's own sync step worded for that case, with a stub test that records without resolving — `.agent/project_types/ros2_colcon/adapter.sh:1062`, `docs/manifest/design.md:228`
+- In `--dir` mode any real subdirectory of the root (for example `<root>/docs`) counts as a distro, so the refusal says "which is distro docs's"; keep the match only when the tool's resolved list has it — `.agent/project_types/ros2_colcon/adapter.sh:888`
+- `_rc_tool_distros | grep -qxF` under pipefail should be `grep -xF "$x" >/dev/null` — `.agent/project_types/ros2_colcon/adapter.sh:1058`
+- `setup --distro <x> --role <r>` without `--manifest` on a set-up root is told "needs --manifest" before "set up already"; check the route first — `.agent/project_types/ros2_colcon/adapter.sh:1489`
+- The name rule accepts `worktrees`, which step 1 always skips; refuse it — `.agent/project_types/ros2_colcon/adapter.sh:1041`
+- Test gaps: assert the name-rule message for `-x`, not just exit 2; a worktree with no `distro=` is accepted; a worktree recorded for `<x>` itself is accepted; the tool-not-installed case — `.agent/scripts/tests/test_ros2_colcon.sh:3159`
+- Design wording: line 424 should also allow `<x>`'s own directory and worktree; line 225 should say a copy the tool set aside counts as resolved — `docs/manifest/design.md:424`, `:225`
+
+Outside reviewers: Gemini ran (one must-fix rating, the pipe check, downgraded: the list fits one pipe write and the same pattern is at `adapter.sh:786`; two of its findings dropped). Codex ran (one must-fix rating, the `worktrees` name, downgraded: it needs a manifest listing a distro of that name, and `init` had the same collision before this part). Copilot: not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
