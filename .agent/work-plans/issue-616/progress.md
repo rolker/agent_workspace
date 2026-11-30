@@ -148,3 +148,28 @@ The catch-and-rerun approach is the right one, and better than holding. The plan
 **Decision**: proceed
 
 The Plan Review at `30a2c76f` says needs-work, with eight findings that each give the change to make. The host answers `proceed` rather than `revise`: the approach stands (catch `Stopped`, finish the cleanup, raise it again; the review confirms that holding the signals through the cleanup is neither simpler nor more certain), every finding is a direction the implementer can follow as written, and a revised plan would not be reviewed again under the manifest-work rule. Where the plan and a finding differ, the finding wins; the implement handoff quotes all eight. Host's choice in finding 1: the fixed-name form (the previous output is renamed to a fixed hidden sibling carrying the same pid and random part, so a second pass finds it), which leaves nothing at any cut point. The plan's Context paragraph on where `Stopped` lands is superseded by finding 2 (it is raised when the mask is restored, inside the `try` body, in a single-threaded process; the window is a signal taken by another thread, or one arriving during the cleanup).
+
+## Implementation
+**Status**: complete
+**When**: 2026-11-30 14:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-616 at `eab5ae19`
+
+Commit `eab5ae19` (fix, tests and design sentence; refs #616). The eight plan-review findings were followed as the host directed; where they differ from the plan, the findings were applied.
+
+- `output.py`: the `finally` body of `write_output` is now `cleanup()`, defined before the outer `try`. The `finally` runs it; on `Stopped` it runs it again and re-raises that stop (bare `raise`). A second stop inside the handler propagates and ends the run (findings 7, 2).
+- `_discard_previous_output(old, name)` uses the fixed-name form: the previous output is renamed to `.<name>.new-<pid>-<random>`, with the same pid and random part as `old`. `os.path.lexists` checks guard the rename and the removal, so a second pass finishes a first one cut at any point, and a missing path gives no warning. `mkdtemp` was dropped from the discard (finding 1). `cleanup()` calls the discard whenever `old is not None`, without the `old.exists()` check, because after a cut following the rename `old` is gone but the `.new-` copy is not.
+- Rename-back warning: `old` is cleared before the print (finding 6). The cleanup's comment says a warning can repeat if a stop lands just after it is printed. Exit status, the messages and the `OSError` handling are unchanged.
+- The comment on the `finally` describes where `Stopped` lands, following finding 2 rather than the plan's Context paragraph.
+- Tests in `test_output.py` (the existing `test_ctrl_c_during_the_swap_...` is unchanged):
+  - `test_a_stop_before_the_previous_output_is_removed_lets_the_removal_finish`
+  - `test_a_stop_after_the_previous_output_is_moved_to_be_removed_lets_the_removal_finish` (finding 5)
+  - `test_a_stop_early_in_the_cleanup_lets_the_removal_finish`: a patched `Path.exists`, armed after the second rename, raises only for `.out.new-`/`.out.old-` paths and is scoped with `monkeypatch.context()` to the call under test (finding 4).
+  - The three tests above failed on the unfixed `output.py`, each at the final leftover assertion (`.out.old-*`, `.out.new-*`, `.out.old-*` left).
+  - `test_a_second_stop_during_the_cleanup_ends_the_run_and_a_later_run_sweeps_the_leftover` patches `output.process_has_ended` for the later run. It is not a regression test: it passed on the unfixed code (finding 3).
+- `docs/design.md` (`resolve` paragraph), written after the code: a stop that arrives while the previous output is being removed lets the removal finish first; a second stop ends the run at once and can leave a marked hidden directory that a later `resolve` to the same place removes (finding 8).
+- Tests run:
+  - `tests/test_output.py`: `68 passed in 0.45s`
+  - whole `tools/repos-manifest/tests`: `2124 passed in 729.02s (0:12:09)`
+- Follow-up, not changed here: `sync.py` `_remove_temporary(temporary)` after the held clone rename, and `init.py` `rmtree(aside)` after the held rename, have the same late-stop shape.
+- Residual: the fixed `.new-` name could in theory collide with the run's own `new` directory if `mkdtemp` drew the same 8-character random part for both. In that case the rename fails and is reported as the usual "could not be removed" warning.
