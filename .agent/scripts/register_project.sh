@@ -964,17 +964,18 @@ if [ -n "$MANIFEST" ]; then
     elif [ "$ADOPT" -eq 0 ] && [ -f "$_kept" ] && grep -qE '^[[:space:]]*bootstrap_url[[:space:]]*=' "$_kept" 2>/dev/null; then
         _bu="the settings file $_kept, kept from an earlier registration,"
     fi
-    # The manifest tool runs in setup; without it nothing can be set up.
-    if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
-        echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
-        final refused "install the manifest tool, then re-run" 1
-    fi
     if [ -n "$_bu" ]; then
         echo "ERROR: $_bu sets bootstrap_url, the bootstrap route's setting; a root set up from a manifest is on the manifest tool's route, where validate refuses it as a second record beside the tool's" >&2
         if [ "${_bu#--set}" != "$_bu" ]; then
             final refused "drop --set bootstrap_url" 1
         fi
         final refused "remove the bootstrap_url line from $_kept (or remove the file), then re-run" 1
+    fi
+    # The manifest tool runs in setup; without it nothing can be set up.
+    # After bootstrap_url, whose fix needs no install.
+    if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
+        echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
+        final refused "install the manifest tool, then re-run" 1
     fi
 fi
 # --distro or --role without --manifest on a root the manifest tool set up,

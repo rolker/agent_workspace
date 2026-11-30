@@ -1010,6 +1010,10 @@ for dry in "" --dry-run; do
     check "${dry:-(real run)}: refused naming make install-repos-manifest, no line, no root" \
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"the manifest tool is not installed at $3"* && "$2" == *"make install-repos-manifest"* && "$2" != *"added the registry line"* ]] && ! grep -q "^gitform " "$4" 2>/dev/null && [ ! -e "$5" ]' \
         _ "$rc" "$out" "$WSN/.venv/bin/repos-manifest" "$WSN/.agent/projects.local" "$MG"
+    out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --set bootstrap_url=https://example.invalid/b.yaml $dry)"; rc=$?
+    check "with --set bootstrap_url ${dry:-(real run)}: refused naming bootstrap_url first (the fix that needs no install), not the tool, no line, no root" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--set bootstrap_url sets bootstrap_url, the bootstrap route'"'"'s setting"* && "$2" == *"NEXT=drop --set bootstrap_url"* && "$2" != *"the manifest tool is not installed"* ]] && ! grep -q "^gitform " "$3" 2>/dev/null && [ ! -e "$4" ]' \
+        _ "$rc" "$out" "$WSN/.agent/projects.local" "$MG"
 done
 
 echo "TEST: --manifest on a registered name or path is refused (adoption keeps the line)"
