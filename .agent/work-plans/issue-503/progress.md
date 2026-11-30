@@ -2541,3 +2541,15 @@ Part 3b is the right size and reuses the tool's `add-distro` without rebuilding 
 - [ ] No roadmap edit (finding 4).
 - [ ] Trim the end-to-end test (finding 5); add `setup --distro` to the unusable-root loops and set `_RC_TOOL_DISTRO` in `_rc_tool_sync <x>` (finding 6).
 - [ ] Registration refusal wording (finding 7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 14:49 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: one plan review; its findings are concrete directions for the implementer, none an owner question)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at `cb744842` says needs-work for part 3b, with seven findings that each give the change to make and no owner question. The host answers `proceed` rather than `revise`: the approach stands, every finding is a direction the implementer can follow as written, and a revised plan would not be reviewed again under the manifest-work rule. Where the plan and a finding differ, the finding wins; the implement handoff quotes all seven.
+
+Host's choices where a finding leaves one. Finding 2: the design's rule stands (owner, 2026-11-18: the calling directory decides the distro); `setup --distro <x>` given from inside another distro's directory, or from a worktree recorded for another distro, is refused with exit 2, and is accepted from the root, the workspace or outside the root; the explicit argument never overrides the calling directory, so there is no owner question. Finding 4: no new Direction line is added to `docs/manifest/roadmap.md`; the owner's line "Jazzy is set up from the manifest too, as a second distro of the same root or by moving today's Jazzy instance" already states the goal and is left unmarked and unworded. Finding 5: the two-distro test is cut to `validate` covering both distros and `session_distro` from the second distro's directory.
