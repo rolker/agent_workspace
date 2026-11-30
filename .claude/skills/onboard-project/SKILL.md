@@ -76,7 +76,9 @@ says so, and changes nothing without a yes.
   workspace's registry and its settings file (through
   `$WS_ROOT/.agent/scripts/register_session_root.sh`, step 1; the yes is
   asked in text after its dry run is shown, and the real call's permission
-  prompt is a second gate);
+  prompt is a second gate); for an empty folder, on the same yes, the
+  folder set up from a manifest kept in a git repo by the manifest
+  tool's `init`, which fetches the repos into it;
 - a setting in the project's settings file (through
   `$WS_ROOT/.agent/scripts/project_setting.sh set`);
 - a line in the clone's `.git/info/exclude`;
@@ -132,11 +134,13 @@ the rest of the run.
   owner sees each registration call in full.
 
   The script also takes `--manifest <file> --distro <distro> [--role
-  <role>] [--with <group>]... [--fetch-from <prefix>]`: an empty folder
-  (or one holding only `.claude/`) is then set up from that manifest file
-  by the manifest tool's `init` and registered in the same call. This
-  skill does not offer it yet: finding the manifest and asking before the
-  repos are fetched are a later step (issue 473).
+  <role>] [--with <group>]... [--fetch-from <prefix>]`, and for a manifest
+  kept as a file in a git repo `--manifest <repo url> --manifest-path
+  <file> [--manifest-ref <branch or tag>]` with the same options: an empty
+  folder (or one holding only `.claude/`) is then set up from that
+  manifest by the manifest tool's `init` and registered in the same call.
+  This skill offers the git repo form for an empty folder (**Setting an
+  empty folder up from a manifest**, below).
 
   - **It refuses** (exit 1, nothing handed over: the folder is already
     registered, lies inside or over a registered root or the workspace, is
@@ -156,6 +160,11 @@ the rest of the run.
     per-machine registry and the folder's settings file in the workspace
     checkout, nothing written into the folder. Under this skill's
     `--dry-run`, stop here.
+
+    When `ls -A` shows the folder empty or holding only `.claude/`, ask
+    first whether it is to be set up from a manifest kept in a git repo;
+    on a yes, follow **Setting an empty folder up from a manifest**
+    (below) instead of the rest of this bullet.
 
     Then make the `--set` list the real call will pass: at most one
     `--set 'build=<command>'` and one `--set 'test=<command>'`, each one
@@ -254,6 +263,70 @@ the rest of the run.
     and rolled back, although its dry run looked clean: for such a folder
     registration needs a git repository today, a known gap, so say it cannot
     be registered yet (a root the manifest tool set up registers outside git).
+  - **Setting an empty folder up from a manifest**: the folder is empty
+    or holds only `.claude/`, and the user wants it set up from a manifest
+    kept as a file in a git repo. Ask, in one message, and wait for the
+    answers:
+
+    - which repo holds the manifest: its URL or git location
+      (`https://...`, `git@host:org/repo.git`, an ssh host alias). Say
+      that the permission prompt shows the full command and that the
+      manifest tool keeps the location as given in
+      `<folder>/.repos-manifest/config.yaml`, so a user name and password
+      in it would be kept there: an ssh location or a git credential
+      helper keeps them out;
+    - the path of the manifest file in that repo;
+    - a branch or tag, if not the repo's default branch;
+    - the distro to set up, in the manifest's own words;
+    - the role, if the manifest has roles.
+
+    Do not read the manifest or fetch anything before the yes below: the
+    tool's `init` refuses a distro or role the manifest does not have,
+    and that refusal is the check. `--with` and `--fetch-from` are not
+    asked; pass them only when the user names them. Then run the dry run
+    with those answers, each one argument in single quotes (as for
+    `--set`), leaving out `--manifest-ref` and `--role` when not given:
+
+    ```bash
+    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+    "$WS_ROOT/.agent/scripts/register_session_root.sh" --dry-run --manifest '<repo url>' --manifest-path '<file>' --manifest-ref '<branch or tag>' --distro '<distro>' --role '<role>' 2>&1
+    ```
+
+    When it refuses (exit 1 or 2), show the refusal as printed and ask
+    for the answer it names, or stop; no yes is asked on a refusal.
+    Otherwise show its output as printed: the registry line, the full
+    `init` command it would run in the folder (a user name and password
+    in the URL shown masked), and its note that the tool keeps the
+    location as given in `.repos-manifest/config.yaml`. Say what the
+    call does: the manifest tool's `init` sets the folder up and fetches
+    every repo the distro needs into it, then the folder is registered
+    (one line in the workspace's per-machine registry; no settings file).
+    Ask one yes in text, for this alone. A no stops the run. On the yes,
+    run the same command without `--dry-run`, with the same arguments and
+    no others. Its permission prompt, when it appears, is a second gate,
+    as for the plain registration.
+
+    - **`STATUS=registered`**: run `session_root.sh` again, as above.
+      Say that the folder was set up from the manifest and registered,
+      that the repos were fetched, and that this session started before
+      the folder was registered, so it lacks the workspace layer: start a
+      new session in the folder that was set up (the root, not a
+      directory in it: a session in a subdirectory of a root in no git
+      repository is refused by `session_root.sh`, since the root's
+      `.claude/` settings do not reach it). Then list the folder's
+      `.claude/` (`ls -A <root>/.claude`): when it is there, say that it
+      holds Claude Code's settings for sessions at the root (answering
+      "don't ask again" on the registration's permission prompt writes
+      `<root>/.claude/settings.local.json`), that it is not part of the
+      project, and that it stays; the skill removes nothing in it.
+    - **`STATUS=refused` or `STATUS=NOT READY`**: show it as printed and
+      stop. A refusal by `init` (a distro or role the manifest does not
+      have, a repo that cannot be reached, a file not in the repo at that
+      ref) leaves nothing registered. When `init` set the folder up and
+      its first fetch did not finish, the folder is kept and `NEXT=` names
+      the tool's `sync`: once that has run, run this skill again in the
+      same folder, which then registers it with no manifest options (a
+      folder the tool set up is registered outside git).
 - **`type=workspace`**: stop. Onboarding runs in a session started at the
   project's root, not in the workspace; start a session there and run this
   skill, which offers to register the folder when it is not registered.
