@@ -206,3 +206,38 @@ Serves the README goal "Easy to use" (`README.md#easy-to-use`: a refusal names a
 Departures from the plan, per the findings and the source: no edit to issue 503's progress.md (finding 9); item 5's line is printed on any failed add-distro and worded conditionally (finding 4); the TOOL_ADD_FAIL stub line now prints on stdout naming the sync, as the real tool's does.
 
 Suites run (each on its own): `test_ros2_colcon.sh` "=== Results: 1521 passed, 0 failed, 0 skipped ==="; `test_adapter.sh` "=== Results: 267 passed, 0 failed ==="; `test_project_registry.sh` "=== Results: 423 passed, 0 failed ==="; `test_project_file.sh` "=== Results: 701 passed, 0 failed ==="; `test_register_project.sh` "419 passed, 0 failed"; `test_worktree_create.sh` "PASS: 113 FAIL: 0"; `test_script_tests_hook_scope.sh` "383 passed, 0 failed"; `check_design_anchors.sh` exit 0. The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-11-30 16:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-629 at `a986d62a`
+**Base**: origin/main
+**Depth**: Standard (reason: manifest work, adapter in use on the owner's machines; host asked for cross-model)
+**Must-fix**: 1 | **Suggestions**: 10
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix (mechanical wording); under the host's manifest-work rule the one fix pass is not re-reviewed
+
+Checked: `test_ros2_colcon.sh` on this branch, 1521 passed, 0 failed, 0 skipped (89 s); the new 1000-name test alone 1.1 s wall, 21 MB; shellcheck --severity=warning clean on both shell files; main's `| grep -qxF` pipeline with the test's 1000 names of 250 characters, standalone: match lost 20 of 20 runs, the branch's form found 20 of 20 (the adversarial reviewer's "test would pass on main" is not reproduced here and is dismissed).
+
+The six item-1 sentences (header rule 2 at adapter.sh:96, header setup --distro at :132, the hint at :1104, design.md:185 rule-2 list, :200 the dispatcher sentence, :228 setup --distro) are true against `.agent/scripts/adapter:175-180`, `registry_require_root` (`_project_registry.sh:727`) and `_rc_tool_distro_select`; design.md:445 too.
+
+Dismissed: Codex's race (a first resolve of `<y>` finishing during `setup --distro <x>` from `<root>/<y>/`): accepting a call from an unresolved `<y>` is item 2's intended change (Plan Review finding 5). Gemini's newline-in-a-directory-name, hand-edited `distro=worktrees`, `_rc_root` failing inside a message, custom in-root `worktrees=` name collision (pre-existing): not reachable by ordinary state or outside this diff.
+
+### Findings
+- [ ] (must-fix) The reserved-name wording says more than is true: `<root>/worktrees` "holds the root's package worktrees" / "is where they are made" is false when the registry's `worktrees=` names another directory (`registry_worktree_dir`), and the header's "a name the adapter refuses for a distro" is false on the tool route (rule 2 and 1a accept a `resolved/worktrees/` or `distro=worktrees`); say `<root>/worktrees` is the default worktrees directory and one rule 1 never takes for a distro's, and that the three named places refuse it — `.agent/project_types/ros2_colcon/adapter.sh:424-427`, `:68-70`, `docs/manifest/design.md:238`
+- [ ] (suggestion) The new test was inserted between the "Round 2 ... suggestion 1" comment and the test it describes; move the comment down to `test_tool_distros_counts_each_name_globbed` — `.agent/scripts/tests/test_ros2_colcon.sh:4101-4109`
+- [ ] (suggestion) Item 7's refusal (`setup --distro x --role r` on a set-up root) prints `sync --distro <x>` for a distro that is usually not added yet (or a bad or reserved name), a step that fails; give the bare sync step there, or check the name first — `.agent/project_types/ros2_colcon/adapter.sh:1559-1561`
+- [ ] (suggestion) On a set-up root `setup --manifest m --distro worktrees` gets the reserved-name refusal (exit 2) before the more useful "set up already" (exit 1); put the reserved check after the route check — `.agent/project_types/ros2_colcon/adapter.sh:1566`
+- [ ] (suggestion) "which `setup --manifest` and the bootstrap route's distro refuse too; exit 2" reads as if the bootstrap route exits 2; it exits 1 (`_rc_distro`) — `docs/manifest/design.md:238-240`
+- [ ] (suggestion) The another-registered-root case forces the tool to fail and discards the adapter's status; add the successful path (exit 0, add-distro logged) — `.agent/scripts/tests/test_ros2_colcon.sh:3242`
+- [ ] (suggestion) One `mkdir` with ~1000 long paths (~350 KB of arguments; ARG_MAX here 2 MB) can hit E2BIG on a small stack; create in batches — `.agent/scripts/tests/test_ros2_colcon.sh:4124`
+- [ ] (suggestion) The second unreadable-file case guards on `id -u` rather than `[ -r ]`, prints no SKIPPED line, and asserts no message — `.agent/scripts/tests/test_ros2_colcon.sh:4513-4518`
+- [ ] (suggestion) The unreadable refusal runs before the `project=` check, so another project's unreadable worktree in a shared `worktrees=` directory now refuses this project's call; say so in the comment (the project is read from the file) — `.agent/project_types/ros2_colcon/adapter.sh:854`
+- [ ] (suggestion) A comment line of ~130 characters left unwrapped — `.agent/project_types/ros2_colcon/adapter.sh:886`
+- [ ] (suggestion) Outside the diff: `_rc_is_optional_layer` / `_rc_is_optional_repo` still end a pipeline in `grep -q` under pipefail, the hazard item 6 fixed (small files, unlikely) — `.agent/project_types/ros2_colcon/adapter.sh:331-343`
+
+### Cross-model
+- Gemini: ran, complete; one must-fix claimed (item 7 path, downgraded to suggestion: the set-up refusal is right, only its sync step is weak), six suggestions, two kept.
+- Codex: ran, complete; one must-fix claimed (race, dismissed as item 2's intended behaviour), two test suggestions kept.
