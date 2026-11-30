@@ -2432,3 +2432,27 @@ Codex ran once (about 53 s, EXIT=0) on the PR title, URL and final diff (23 file
 ### Findings
 - [ ] (suggestion) A caller in distro A's directory whose resolve is missing (mid-sync) skips the mismatch check with only a note; the directory names A without the resolve, so the names could be compared and a B worktree refused — `.agent/scripts/worktree_enter.sh:323`
 - [ ] (suggestion) The `.mcp.json` check uses `-e`, so a directory or FIFO named `.mcp.json` refuses a subdirectory session; ADR-0023 scopes it to a file or a link (use `-f || -L`, or align the ADR) — `.agent/scripts/session_root.sh:235`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-11-30 12:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae53288d4a38ee42d, resume 2 of 3)
+**Reviews-read**: 6116881149
+
+**PR**: #614 at `b7c023ef`
+**Sources**: 3 (Local Review @ `b7c023ef`, the cold read, cross-model only: Codex; Copilot @ `b7c023ef`, review 6116881149, a could-not-review notice; CI rollup). No human reviews or conversation comments.
+**Cross-source confirmations**: 0
+**CI**: all-pass
+
+Copilot review 6116881149 (COMMENTED, on b7c023ef) reads in full: "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota." By its own words it holds no findings and no inline comments. The three findings of the Integrated Review at c6813ec2 were ticked as deferred by the owner's merge answer (Checkpoint 12:12); `sources` reports that entry superseded and lists only the cold read's two findings. CI: `gh pr checks 614` on b7c023ef gives all ten checks passing, with repos-manifest tests (Python 3.14) in run 46459017672 at 16m46s on its re-run. The check-runs API still lists the first attempt's failure alongside the passing re-run; that test failure is tracked as issue 616.
+
+On the cold read's first suggestion, I checked Codex's claim in the code. In distro A's directory, rule 1 of `_rc_tool_distro_select` picks A by its directory name. `adapter_session_distro` then calls `_rc_tool_read_layers`, which fails when A's resolve is missing, so the verb exits 1 without printing A. `worktree_enter.sh` (lines 321-327) then enters a worktree recorded for B, with a stderr note that the distro was not compared. /start-task step 5 repeats that note because step 3 discards stderr. Codex is right that the names could be compared: A is known before the resolve is read. The downgrade from must-fix holds, though. The entry is not silent; inside the worktree every call reads B consistently; and from A's directory every distro-reading verb refuses until A is synced, so nothing is built against the wrong distro. Fixing it needs the adapter to give the chosen name apart from the resolve check (a new verb option or exit status), so it is a contract change, not a one-line edit.
+
+### Findings
+- [ ] (suggestion, Local Review @ b7c023ef via Codex, downgraded from must-fix; downgrade confirmed) A session in distro A's directory with A's resolve missing gets a refusal from `session_distro`, so a worktree recorded for B is entered with only a note, though rule 1 already names A and the two could be compared and B refused — `.agent/scripts/worktree_enter.sh:323`
+- [ ] (suggestion, Local Review @ b7c023ef) The `.mcp.json` test is `-e || -L`, so a directory or FIFO named `.mcp.json` refuses a subdirectory session. ADR-0023 decision 1 says "a file or a link"; use `-f || -L`, or align the ADR — `.agent/scripts/session_root.sh:235`
+
+### False positives
+- (Codex, via Local Review @ b7c023ef) Entering a worktree whose recorded distro is unresolved must be refused — every distro-reading verb inside it already refuses loudly (ADR-0024: never replaced by another), and refusing entry would block only committing in or removing the worktree (lead's ruling, carried) — `.agent/scripts/worktree_enter.sh:331`
+- (Copilot 6116881149) No findings: a could-not-review notice (quota), per its own text
