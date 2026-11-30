@@ -816,7 +816,7 @@ mkdir -p "$HOMESB/.claude" "$SB/notes"
 printf '%s' "$WS" > "$HOMESB/.claude/agent-workspace-root"
 cp "$SCRIPT_DIR/../_settings.sh" "$WS/.agent/scripts/"
 # The root helper and what it needs, in every sandbox workspace (issue #418).
-ROOT_HELPERS="sitrep_root.sh session_root.sh _project_registry.sh _worktree_helpers.sh _issue_helpers.sh"
+ROOT_HELPERS="sitrep_root.sh session_root.sh _project_registry.sh _worktree_helpers.sh _issue_helpers.sh sitrep_ci_main.sh"
 add_helpers() { local f; for f in $ROOT_HELPERS; do cp "$SCRIPT_DIR/../$f" "$1/.agent/scripts/"; done; }
 add_helpers "$WS"
 cp -r "$SCRIPT_DIR/../../project_types" "$WS/.agent/project_types"
@@ -1599,6 +1599,8 @@ run_step 6
     && pass "(skill 6) audit: newest Re-examined date on main, commits since without merge or work-plan-only commits" || fail "(skill 6) audit rc=$RC '$OUT'"
 [[ "$OUT" == *"last_full_refresh=$D100"* && "$OUT" == *"digest_entries=2 past_30_days=1 past_90_days=1 oldest_days=100 undated=0"* ]] \
     && pass "(skill 6) research: Last verified, else Added, against 30 and 90 days" || fail "(skill 6) research '$OUT'"
+[[ "$OUT" == *"ci_main=skipped (no GitHub repository for this root)"* && ! -s "$MARK/gh" ]] \
+    && pass "(skill 6) main's CI: a root with no GitHub repository is skipped, no gh call" || fail "(skill 6) CI '$OUT' gh: $(cat "$MARK/gh" 2>/dev/null)"
 [[ "$OUT" == *"design_doc_changed=$D40 days=40 commits_since_touching_agent_claude_docs=1"* ]] \
     && pass "(skill 6) documentation: commits since design.md changed, under .agent/.claude/docs only" || fail "(skill 6) docs '$OUT'"
 [[ "$OUT" != *design_anchors* && "$OUT" == *"session_type=workspace"* && "$OUT" == *"default_branch=main"* ]] \
@@ -1773,6 +1775,28 @@ run_step 6
     && "$OUT" == *"design_doc=skipped (docs/design.md not in this root)"* \
     && "$OUT" == *"design_anchors=skipped (docs/design.md not in this root)"* ]] \
     && pass "(project 6) every workspace-shaped check is skipped, naming the file; nothing read from the workspace" || fail "(project 6) rc=$RC '$OUT'"
+# Main's CI for the project's own repository, through a gh stub that
+# answers the CI reader's calls: one workflow, its last run failed.
+cp "$SB/bin/gh" "$SB/gh.ci.saved"
+cat > "$SB/bin/gh" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$MARK/gh"
+case "\$1 \$2" in
+    "repo view") echo main ;;
+    "workflow list") echo '[{"id":1,"name":"Validate","path":".github/workflows/v.yml","state":"active"}]' ;;
+    "run list") echo '[{"databaseId":7,"attempt":1,"status":"completed","conclusion":"failure","event":"push","headSha":"$(printf 'a%.0s' {1..40})","createdAt":"2026-11-20T12:00:00Z","url":"https://github.com/acme/proj/actions/runs/7"}]' ;;
+    "api --hostname") printf 'a%.0s' {1..40}; echo ;;
+    *) exit 1 ;;
+esac
+EOF
+reset_marks
+run_step 6
+[[ $RC -eq 0 && "$OUT" == *$'ci_main=red (1 of 1 active workflows)\nci_main_branch=main\nci_main_red=Validate: failure;'* \
+    && "$(grep -c 'acme/proj' "$MARK/gh")" -eq "$(grep -c . "$MARK/gh")" \
+    && "$(head -n1 "$MARK/gh")" == "repo view github.com/acme/proj "* ]] \
+    && pass "(project 6) main's CI is read from the project's own repository, a failing workflow its line" \
+    || fail "(project 6) CI rc=$RC '$OUT' gh: $(cat "$MARK/gh" 2>/dev/null)"
+mv "$SB/gh.ci.saved" "$SB/bin/gh"
 gp branch -q -m main trunk
 gp update-ref refs/remotes/origin/trunk "$(gp commit-tree 'trunk^{tree}' -p trunk -m ahead)"
 gp symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
