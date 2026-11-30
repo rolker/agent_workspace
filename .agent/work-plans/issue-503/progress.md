@@ -2316,3 +2316,13 @@ Rounds 1 to 3 of this part's pre-push reviews closed all their findings (fixes r
 - [ ] (suggestion, Local Review (Pre-Push) @ d4fba227) When the first `session_distro` call fails and the second prints nothing on stderr, the note ends "The adapter said:" followed by an empty indented line (`printf '%s\n' ""`); print a fallback such as "(no message on a second run)" — `.agent/scripts/worktree_enter.sh:325`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 11:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one open suggestion with a few-line fix; fixed rather than deferred)
+**After**: findings
+**Decision**: address
+
+The Integrated Review at `1468767e` for pull request 614: CI all-pass on `6d91f981` (both workflow runs; the Lint job's script-suites hook passed, which includes `test_review_viewer.sh`, the suite that failed in the host's local pass for want of a display), no must-fix, no false positives, one open suggestion: when the first `session_distro` call fails and the second prints nothing on stderr, the note in `worktree_enter.sh` ends with "The adapter said:" and an empty line; print a fallback such as "(no message on a second run)" (`.agent/scripts/worktree_enter.sh:325`). The fix is a few lines and the workspace's quality standard says not to defer a fix that small, so the host answers `address`; the merge question goes to the owner after the fix's re-review and the one outside read of the final diff (run-issue step 9a).
