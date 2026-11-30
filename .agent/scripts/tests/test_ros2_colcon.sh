@@ -3292,6 +3292,42 @@ test_tool_setup_distro_adds_a_distro() {
     assert_contains "bootstrap route: needs --manifest" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
 }
 
+test_tool_setup_distro_from_a_plain_directory() {
+    echo "TEST: tool route: setup --distro <x> from an unresolved <root>/<y>/ (<root>/docs) adds or syncs <x>; every other verb from there still refuses it as a distro (issue 629)"
+    local sb root out rc=0
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    mkdir -p "$root/docs/sub"
+    # What stays: the other verbs take <root>/docs as a distro and refuse it.
+    rc=0; out="$(run_tool "$sb" "$root/docs" validate 2>&1)" || rc=$?
+    assert_eq "validate from <root>/docs: refused as on main" "1" "$rc"
+    assert_contains "validate from <root>/docs: not a distro the tool resolved" "docs is not a distro the manifest tool has resolved" "$out"
+    rc=0; out="$(run_tool "$sb" "$root/docs" session_distro 2>&1)" || rc=$?
+    assert_eq "session_distro from <root>/docs: refused as on main" "1" "$rc"
+    assert_contains "session_distro from <root>/docs: not a distro the tool resolved" "docs is not a distro the manifest tool has resolved" "$out"
+    rc=0; out="$(run_tool "$sb" "$root/docs/sub" env 2>&1)" || rc=$?
+    assert_eq "env from <root>/docs/sub: refused as on main" "1" "$rc"
+    assert_contains "env from <root>/docs/sub: not a distro the tool resolved" "docs is not a distro the manifest tool has resolved" "$out"
+    assert_eq "the other verbs: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # setup --distro fakefox2 from there: the distro it names, added.
+    rc=0; out="$(run_tool "$sb" "$root/docs/sub" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "setup --distro fakefox2 from <root>/docs/sub: exit 0" "0" "$rc"
+    assert_not_contains "setup --distro from <root>/docs: never 'distro docs's'" "distro docs's" "$out"
+    assert_eq "setup --distro fakefox2 from <root>/docs/sub: add-distro fakefox2 in the root" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:0" "$(cat "$sb/tool.log")"
+    rm -f "$sb/tool.log"
+    # And for a distro resolved already, its sync.
+    rc=0; out="$(run_tool "$sb" "$root/docs" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "setup --distro fakefox from <root>/docs: its sync" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox EXIT:0" "$rc $(cat "$sb/tool.log")"
+    rm -f "$sb/tool.log"
+    # A resolved distro's own directory still chooses it.
+    rc=0; out="$(run_tool "$sb" "$root/fakefox2" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "from inside <root>/fakefox2 (resolved), --distro fakefox: refused" "2" "$rc"
+    assert_contains "from inside <root>/fakefox2: names it" "which is distro fakefox2's" "$out"
+}
+
 test_tool_build_runs_the_tool() {
     echo "TEST: tool route: build runs the manifest tool's build in the root, the distro's environment sourced first, its status passed through"
     local sb root out rc=0 flags
@@ -5023,6 +5059,7 @@ mr_test test_tool_nested_key_refused_by_name
 mr_test test_tool_distro_rule
 mr_test test_tool_setup_and_sync_run_the_tool
 mr_test test_tool_setup_distro_adds_a_distro
+mr_test test_tool_setup_distro_from_a_plain_directory
 mr_test test_tool_build_runs_the_tool
 mr_test test_tool_test_over_the_resolved_layers
 mr_test test_tool_validate

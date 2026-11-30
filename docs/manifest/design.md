@@ -179,7 +179,10 @@ lacks is the check.
   sync without needing the resolve. The adapter does not read the tool's settings, so it
   cannot tell a distro's directory from another directory there: a directory under the root
   that is not a distro is taken as one and refused (as not a distro the tool resolved), since
-  a wrong distro chosen without a word is worse than a refusal. A call from anywhere else (the
+  a wrong distro chosen without a word is worse than a refusal; except by `setup --distro
+  <x>`, which takes only a directory the tool resolved, so from inside an unresolved
+  `<root>/<y>/` (`<root>/docs`, or a distro recorded but not resolved) it adds or syncs
+  exactly the distro `<x>` it names. A call from anywhere else (the
   root itself or a directory in it that this rule does not take, the registered worktrees
   directory outside a worktree that records a distro, or, with `--project <name>`, the
   workspace checkout or a directory inside another registered root; the dispatcher refuses a

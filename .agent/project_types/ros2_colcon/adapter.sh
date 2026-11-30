@@ -73,6 +73,10 @@
 #      that is not a distro is taken as one and refused below: a wrong
 #      distro chosen silently is worse than a refusal (one with nothing
 #      under resolved/ is refused as not a distro the tool resolved).
+#      Except for `setup --distro <x>`, which takes only a directory the
+#      tool resolved (one _rc_tool_distros lists): from inside an
+#      unresolved <root>/<y>/ (<root>/docs, or a distro recorded but not
+#      resolved) it adds or syncs exactly the distro <x> it names.
 #   1a. otherwise, inside a package worktree (issue 503 part 3): when the
 #      calling directory is <wt>/<w> or below it, <wt> the project's
 #      registered worktrees directory (physical), the .worktree-repos
@@ -853,12 +857,12 @@ _rc_tool_worktree_distro() {
 # with --sync (setup and sync), nothing under resolved/ chooses none (the
 # tool's sync then syncs every distro it recorded); otherwise
 # _RC_TOOL_DISTROS is the one chosen; with --dir (setup --distro <x>), only
-# steps 1 and 1a run, and _RC_TOOL_DISTRO is the calling directory's distro
-# or empty. Nothing here reads a layers.txt (_rc_check_manifest does,
+# steps 1 and 1a run, step 1 taking only a directory _rc_tool_distros
+# lists, and _RC_TOOL_DISTRO is the calling directory's distro or empty. Nothing here reads a layers.txt (_rc_check_manifest does,
 # through _rc_tool_read_layers); the root's usability (_rc_tool_usable) is
 # checked first.
 _rc_tool_distro_select() {
-    local root resolved d x real from list wtdir mode="${1:-}"
+    local root resolved d x real from list wtdir known="" mode="${1:-}"
     local -a distros=()
     _RC_TOOL_DISTRO=""
     _RC_TOOL_DISTROS=()
@@ -880,11 +884,15 @@ _rc_tool_distro_select() {
     if [ -n "$from" ] && [ -n "$wtdir" ] && { [ "$from" = "$wtdir" ] || [[ "$from" == "$wtdir"/* ]]; }; then
         :
     elif [ -n "$from" ] && [ -n "$real" ]; then
+        # --dir: only a directory the tool resolved is a distro's (read once).
+        [ "$mode" = --dir ] && known="$(_rc_tool_distros)"
         for x in "$real"/*/; do
             x="${x%/}"
             [ "${x##*/}" = worktrees ] || [ -L "$x" ] && continue
             if [ "$from" = "$x" ] || [[ "$from" == "$x"/* ]]; then
-                _RC_TOOL_DISTRO="${x##*/}"
+                if [ "$mode" != --dir ] || grep -qxF -- "${x##*/}" <<< "$known"; then
+                    _RC_TOOL_DISTRO="${x##*/}"
+                fi
                 break
             fi
         done
