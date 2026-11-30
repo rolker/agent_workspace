@@ -65,7 +65,9 @@
 #      the cwd, taken as a physical path) is <root>/<x> or below it, where
 #      <x> is a real directory (not a link) directly under the physical
 #      root, other than
-#      worktrees and names starting with a dot: x, and only x. A call from
+#      worktrees (a name the adapter refuses for a distro: setup --distro,
+#      setup --manifest and the bootstrap route's distro refuse it) and
+#      names starting with a dot: x, and only x. A call from
 #      inside the project's registered worktrees directory (worktrees=,
 #      wherever it is, or <root>/worktrees) never matches here, so a
 #      worktree is never taken for a distro whatever the override. The
@@ -411,7 +413,18 @@ _rc_distro() {
         echo "ERROR: invalid ROS distro name '$distro'" >&2
         return 1
     fi
+    if [ "$distro" = worktrees ]; then
+        _rc_reserved_distro_refusal "the distro"
+        return 1
+    fi
     echo "$distro"
+}
+
+# The distro name `worktrees` refused, in one place: <root>/worktrees is
+# where the root's package worktrees are made, and rule 1 of the header
+# never takes it for a distro's directory. $1 says what named it.
+_rc_reserved_distro_refusal() {
+    echo "ERROR: $1: 'worktrees' is reserved: $(_rc_root)/worktrees holds the root's package worktrees, so a distro cannot have that name" >&2
 }
 
 # Root under which distro underlays live: ROS_ROOT_DIR from the process
@@ -1074,6 +1087,10 @@ _rc_tool_setup_distro() {
         return 2
     fi
     root="$(_rc_root)" || return 1
+    if [ "$x" = worktrees ]; then
+        _rc_reserved_distro_refusal "setup --distro"
+        return 2
+    fi
     bin="$(_rc_resolver_bin)"
     if [ ! -x "$bin" ]; then
         echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
@@ -1541,6 +1558,10 @@ _rc_setup_from_manifest() {
             return 1
         fi
         echo "ERROR: setup from a manifest needs --manifest <file> and --distro <distro>" >&2
+        return 2
+    fi
+    if [ "$distro" = worktrees ]; then
+        _rc_reserved_distro_refusal "setup --distro"
         return 2
     fi
     if [ -n "$mref" ] && [ -z "$mpath" ]; then

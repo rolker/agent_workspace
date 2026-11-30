@@ -1014,6 +1014,15 @@ test_distro_from_registry() {
     assert_eq "mismatch exits nonzero" "1" "$rc"
     assert_contains "names both values" "registry says distro 'regfox'" "$out"
     assert_contains "names the manifest value" "says 'fakefox'" "$out"
+    # The reserved name worktrees on the registry line: refused (issue 629).
+    printf 'git_url: file:///nonexistent/manifest.git\nbranch: fakefox\n' \
+        > "$proj/configs/manifest/bootstrap.yaml"
+    make_underlay "$sb" worktrees
+    sed -i'' -e "s|^tiered ros2_colcon.*|tiered ros2_colcon $proj distro=worktrees|" "$sb/.agent/projects.local"
+    rc=0; out="$(run_adapter "$sb" env 2>&1)" || rc=$?
+    assert_eq "registry distro=worktrees: refused" "1" "$rc"
+    assert_contains "registry distro=worktrees: reserved, said why" "the distro: 'worktrees' is reserved" "$out"
+    assert_not_contains "registry distro=worktrees: no underlay sourced" "rosroot/worktrees/setup.bash" "$out"
 }
 
 test_distro_unresolvable_fails() {
@@ -3163,7 +3172,7 @@ test_tool_setup_distro_adds_a_distro() {
     make_toolchain_stubs "$sb"
     root="$(make_tool_root "$sb" fakefox)"
     # A bad name, a second --distro, an extra argument: exit 2, the tool not run.
-    for bad in -x A "" "fakefox2 --distro fakefox" "fakefox2 extra"; do
+    for bad in -x A "" "fakefox2 --distro fakefox" "fakefox2 extra" worktrees; do
         rc=0
         # shellcheck disable=SC2086  # the extra arguments, split on purpose
         out="$(run_tool "$sb" "$root" setup --distro ${bad:-""} 2>&1)" || rc=$?
@@ -3174,6 +3183,9 @@ test_tool_setup_distro_adds_a_distro() {
     assert_contains "a bad name: said to be the adapter's rule" "is not a distro name the adapter reads (the adapter's rule: lowercase letters, digits and '_')" "$out"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro "" 2>&1)" || rc=$?
     assert_contains "an empty name: refused as a name" "'' is not a distro name the adapter reads" "$out"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro worktrees 2>&1)" || rc=$?
+    assert_contains "worktrees: reserved, said why" \
+        "ERROR: setup --distro: 'worktrees' is reserved: $root/worktrees holds the root's package worktrees, so a distro cannot have that name" "$out"
     # A distro that is set up: the tool's sync for it, as setup does today.
     rc=0; out="$(run_tool "$sb" "$sb" setup --distro fakefox 2>&1)" || rc=$?
     assert_eq "set up: exit 0" "0" "$rc"
@@ -4648,6 +4660,12 @@ test_setup_from_manifest() {
     root="$sb/roots/deep/fresh"
     echo "fresh ros2_colcon $root" >> "$sb/.agent/projects.local"
     run_fresh() { (cd "$sb" && PATH="$sb/bin:$PATH" "$sb/.agent/scripts/adapter" --project fresh "$@"); }
+    # The reserved name worktrees: refused (exit 2) before anything is made.
+    rc=0; out="$(run_fresh setup --manifest m/m.yaml --distro worktrees 2>&1)" || rc=$?
+    assert_eq "--distro worktrees: exit 2" "2" "$rc"
+    assert_contains "--distro worktrees: reserved, said why" "setup --distro: 'worktrees' is reserved: $root/worktrees holds the root's package worktrees" "$out"
+    assert_eq "--distro worktrees: init not run, the root not made" "false false" \
+        "$([ -e "$sb/tool.log" ] && echo true || echo false) $([ -e "$sb/roots/deep" ] && echo true || echo false)"
     # init refuses: the root and the directory above it, both made here, are removed.
     rc=0; out="$(STUB_INIT=early run_fresh setup --manifest m/m.yaml --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ 2>&1)" || rc=$?
     assert_eq "init refused: exit 1, passed through" "1" "$rc"

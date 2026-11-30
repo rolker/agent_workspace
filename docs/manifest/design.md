@@ -234,8 +234,9 @@ lacks is the check.
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
   no `--distro` only from outside every distro's directory when nothing is resolved yet.
   `setup --distro <x>` (issue 503 part 3b) adds a distro: the adapter checks `<x>` against
-  its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's;
-  exit 2 before anything runs), then, with `resolved/<x>/` there, runs `repos-manifest sync
+  its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's, and
+  not `worktrees`, the root's package worktrees' directory, which `setup --manifest` and the
+  bootstrap route's distro refuse too; exit 2 before anything runs), then, with `resolved/<x>/` there, runs `repos-manifest sync
   --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
   records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
   before any clone, so the same command after a first sync that did not finish runs `sync`;
