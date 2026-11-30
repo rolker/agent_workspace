@@ -63,8 +63,8 @@ superseded."
    session started in `<root>/<x>/` has its own, separate from a session
    at the root and from one in another `<root>/<y>/`.
 4. Still refused under such a root: a directory that is a git repository
-   of its own (a package repository, or one of a package worktree's
-   repositories), with the nested-repository message; the root's
+   of its own (a package repository under a distro's directory), with
+   the nested-repository message; the root's
    registered worktrees directory and everything in it, a repository
    there included, with the worktrees-directory message (a worktree is
    entered from a session at the root); and a dot-directory of the root
