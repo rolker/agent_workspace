@@ -512,7 +512,7 @@ The settings keys map onto the manifest's location in its git form, as given to 
 
 | Settings key | Target, as given to `init` |
 |---|---|
-| `source` (a URL) with `source_ref` and `source_path` | The target: the manifest as a file in a git repo, its URL, `--manifest-ref` (a branch or a tag; see "What the tool has to give" for a commit) and `--manifest-path`. The path is always passed, `manifest.yaml` when none was given, because the tool takes a URL with no path as the file itself. The tool reads the file from the repo afresh at every `sync` (under "A root that sets `source`") |
+| `source` (a URL) with `source_ref` and `source_path` | The target: the manifest as a file in a git repo, its URL, `--manifest-ref` (a branch or a tag; see "What the tool has to give" for a commit) and `--manifest-path`. The path is always passed, `manifest.yaml` when none was given, because `init` refuses a URL given without `--manifest-path`. The tool reads the file from the repo afresh at every `sync` (under "A root that sets `source`") |
 | `source` (a path) | The manifest as a path on the local disk |
 | `role=` and `distro=` on the registry line | `--role` and `--distro` |
 | nothing | `--with`, `--fetch-from`, `--remote` |
