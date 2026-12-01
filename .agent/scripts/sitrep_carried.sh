@@ -371,6 +371,9 @@ def main():
                 if isinstance(rn, bool) or not isinstance(rn, int):
                     continue
                 url = r.get("url") or ""
+                # A url that is not a string is malformed too: no issue named.
+                if not isinstance(url, str):
+                    continue
                 # Another repository's issue with the same number is not this one.
                 if url and ("github.com/%s/issues/" % REPO).lower() not in url.lower():
                     continue

@@ -316,6 +316,16 @@ clean bad-number && grep -qF '"closingIssuesReferences": [{}, {"number": null}, 
     && grep -qx 'part_merged=1' <<< "$OUT" && grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
     && pass "{}, a null, a bool and a string number beside a real reference: carried=ok, #21 still closed" || fail "bad-number: $OUT"
 
+echo "TEST: an entry in closingIssuesReferences whose url is not a string is passed over"
+reset
+prs "$(pr 101 01 'Part of #20.')" \
+    "$(pr 103 02 'Part of #21; closes it' 21 | sed 's/"closingIssuesReferences": \[/&{"number": 20, "url": 5}, {"number": 20, "url": ["x"]}, /')"
+go --repo "$SLUG"
+clean bad-url && grep -qF '"closingIssuesReferences": [{"number": 20, "url": 5}, {"number": 20, "url": ["x"]}, {' "$STUB/prs.json" \
+    && head -n1 <<< "$OUT" | grep -qx 'carried=ok' \
+    && grep -qx 'part_merged=1' <<< "$OUT" && grep -q "^part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
+    && pass "a number and a list as url: carried=ok, the entry names no issue, #21 still closed" || fail "bad-url: $OUT"
+
 echo "TEST: \"Part of\" is matched in the title and the body apart, not across them"
 reset
 prs "$(pr 101 01 '#20 gets its docs here.' | sed 's/"title": "PR 101"/"title": "Groundwork, part of"/')" \
