@@ -939,10 +939,11 @@ has "$RI" "run-issue step 9: the Full pass line always records the main SHA, in 
     'Full pass: passed on <head sha>, trial-merged with main <main sha>' \
     'Full pass: passed on <head sha>, contains main <main sha>' \
     'Full pass: passed on <head sha>, main <main sha> not merged in' \
-    'one line into the body of the `## Checkpoint` that ends it (`publish`, `rounds`, `merge` or `findings`)'
+    'one line into the body of the `## Checkpoint` that ends it (`publish`, `rounds`, `merge`, `findings` or `merge-refused`)'
 has "$RI" "run-issue step 9: origin/main is read once per pass, and that one SHA is merged, diffed and recorded" \
     '`origin/main` tip read once, right after `git fetch origin main`' \
-    'and the trial merge, the pass'"'"'s file list and this line all use that one SHA, never `origin/main` again' \
+    'and in step 9 the trial merge, the pass'"'"'s file list and this line all use that one SHA, never `origin/main` again' \
+    'Step 7'"'"'s pass lists its files against `origin/main`, as its command shows; its line names the SHA read just before that pass.' \
     '`git diff --name-only <main sha>...HEAD`'
 has "$RI" "run-issue step 9: a recorded pass stands only for the same head (records aside) and the current main" \
     '_bookkeeping.sh --review <worktree> <its head sha> $(git -C <worktree> rev-parse HEAD) <N>` exits 0' \
@@ -954,14 +955,17 @@ has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, n
     'git worktree remove --force <scratchpad>/trial-merge-issue-<N>' \
     '`git worktree prune` drops one whose folder is already gone' \
     '**Non-zero, with unmerged files: a conflict.** No pass runs: the conflict is the failure'
-# The trial merge's three outcomes: only exit 0 runs the pass and records
-# `trial-merged with`; a non-zero exit with no unmerged files (a signing
+# The trial merge's three outcomes: only exit 0 runs the pass and lets a passed
+# line say `trial-merged with`; a non-zero exit with no unmerged files (a signing
 # failure) is operational, handled as the identity script's failure
 # (issue 550 part 2a, Codex cold read at 11b20205).
 has "$RI" "run-issue step 9: the trial merge's three outcomes, and only exit 0 runs the pass" \
     'The `git merge` itself has three outcomes, told apart by its exit status and, when that is not 0, by whether `git diff --name-only --diff-filter=U` in the trial worktree lists unmerged files' \
-    '**Exit 0.** The merge is committed and the pass (below) runs on the merged tree. Only this outcome lets the record say `trial-merged with`.' \
+    '**Exit 0.** The merge is committed and the pass (below) runs on the merged tree. Only this outcome lets a `Full pass: passed on` line say `trial-merged with`.' \
+    'A failure of the pass itself (a hook or suite) on the trial merge'"'"'s tree goes back the same way as a conflict.' \
     '**Non-zero, with no unmerged files** (a commit-signing failure, for one): an operational failure, not a result of the branch. No pass ran, so nothing passed and no failure of the branch is recorded: no `Full pass:` line, `trial-merged with` or otherwise. Handle it as the identity script'"'"'s failure above: remove the trial worktree (below)' \
+    'say so to the owner at the checkpoint instead of answering it, or, at `action=merge`, where he has already answered and no dialog is up, do not merge: stop and report it to him.' \
+    'say so to the owner at the checkpoint instead of answering it, or, at `action=merge`, do not merge: stop and report it to him.' \
     'After the pass, the conflict or the operational failure, whatever the result, remove the trial worktree'
 # The trial merge is committed, so a suite that reads HEAD tests the merged
 # tree, not the branch tip (issue 550 part 2a, pre-push review M1).
@@ -1031,9 +1035,9 @@ has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is
     'An empty list is never a pass' \
     'It is never written as `all-pass`' \
     'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
-has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint" \
+has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint, and a fetch warning is pending on every re-fetch" \
     'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
-    'a `Warning: Failed to fetch CI check-runs` means CI is not known and is treated as `pending`, never as no CI' \
+    'On every re-fetch, whatever triage recorded, a `Warning: Failed to fetch CI check-runs` on its stderr means CI is not known and is treated as `pending`, never as no CI and never as CI finished.' \
     'only a head on which still no check ran, read without that warning, is said in the dialog as no CI, never as CI passed.'
 # A host-written publish after a fix of the pass before the merge question
 # does not reset that pass's failure (issue 550 part 2a, pre-push review M2).

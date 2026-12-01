@@ -1047,15 +1047,16 @@ Two checks on its output:
   triage keeps its `review_id` and is not read again (GitHub gives no
   edit time). That triage lists it, so the next fetch finds it read:
   each review sends the host back to triage at most once.
-- **CI.** After an `## Integrated Review` that recorded `**CI**:
+- **CI.** On every re-fetch, whatever triage recorded, a
+  `Warning: Failed to fetch CI check-runs` on its stderr means CI is not
+  known and is treated as `pending`, never as no CI and never as CI
+  finished. After an `## Integrated Review` that recorded `**CI**:
   pending`, do not present the checkpoint while CI is still running.
   After one that recorded `**CI**: none`, read `ci_checks` in this
   re-fetch's output (a review check-run left out, as triage leaves it
-  out) and its stderr: a `Warning: Failed to fetch CI check-runs` means
-  CI is not known and is treated as `pending`, never as no CI; a check
-  that has started since triage is waited for like `pending`; and only a
-  head on which still no check ran, read without that warning, is said
-  in the dialog as no CI, never as CI passed.
+  out): a check that has started since triage is waited for like
+  `pending`; and only a head on which still no check ran, read without
+  that warning, is said in the dialog as no CI, never as CI passed.
 
 After publish, CI on each push is the check on
 a fix pass's commits: under the Hook rule (step 4) the pass ran only the
@@ -1123,7 +1124,7 @@ again when it does not. It never waits on GitHub.
   head that merges.
 - **The record.** Every full pass that passes, step 7's included, writes
   one line into the body of the `## Checkpoint` that ends it (`publish`,
-  `rounds`, `merge` or `findings`):
+  `rounds`, `merge`, `findings` or `merge-refused`):
 
   ```text
   Full pass: passed on <head sha>, trial-merged with main <main sha>
@@ -1134,10 +1135,12 @@ again when it does not. It never waits on GitHub.
   One of the three, with both SHAs in full: `<main sha>` is the
   `origin/main` tip read once, right after `git fetch origin main`
   (`cd <worktree> && git fetch origin main && git rev-parse origin/main`),
-  and the trial merge, the pass's file list and this line all use that
-  one SHA, never `origin/main` again: a parallel host's fetch can move
-  `origin/main` while the pass runs, and the line would then name a main
-  that was never tested. `contains` when
+  and in step 9 the trial merge, the pass's file list and this line all
+  use that one SHA, never `origin/main` again: a parallel host's fetch
+  can move `origin/main` while the pass runs, and the line would then
+  name a main that was never tested. Step 7's pass lists its files
+  against `origin/main`, as its command shows; its line names the SHA
+  read just before that pass. `contains` when
   `git merge-base --is-ancestor <main sha> HEAD` exits 0 in the issue's
   worktree, `trial-merged with` when the pass ran on a trial merge
   (below), and `not merged in` for step 7's pass on a branch behind main
@@ -1202,15 +1205,17 @@ again when it does not. It never waits on GitHub.
   so nothing passed and no failure of the branch is recorded. Remove the
   trial worktree (below), fix what the script names, and make the trial
   merge again; when that cannot be fixed, say so to the owner at the
-  checkpoint instead of answering it.
+  checkpoint instead of answering it, or, at `action=merge`, where he
+  has already answered and no dialog is up, do not merge: stop and
+  report it to him.
 
   The `git merge` itself has three outcomes, told apart by its exit
   status and, when that is not 0, by whether `git diff --name-only
   --diff-filter=U` in the trial worktree lists unmerged files:
 
   - **Exit 0.** The merge is committed and the pass (below) runs on the
-    merged tree. Only this outcome lets the record say `trial-merged
-    with`.
+    merged tree. Only this outcome lets a `Full pass: passed on` line
+    say `trial-merged with`.
   - **Non-zero, with unmerged files: a conflict.** No pass runs: the
     conflict is the failure (below), quoted with the files that command
     lists, and the fix pass merges the recorded `<main sha>` into the
@@ -1225,10 +1230,10 @@ again when it does not. It never waits on GitHub.
     identity script's failure above: remove the trial worktree (below),
     fix what git names, and make the trial merge again; when that cannot
     be fixed, say so to the owner at the checkpoint instead of answering
-    it.
+    it, or, at `action=merge`, do not merge: stop and report it to him.
 
-  A failure that is not a conflict but was seen on the trial merge goes
-  back the same way. The issue's worktree is not merged with main, so
+  A failure of the pass itself (a hook or suite) on the trial merge's
+  tree goes back the same way as a conflict. The issue's worktree is not merged with main, so
   the fix pass could not reproduce it there: the failure entry carries
   `Full pass: failed on <head sha>, trial-merged with main <main sha>`
   beside the quote, and the `address-findings` handoff tells the fix
