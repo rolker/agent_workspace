@@ -3160,6 +3160,28 @@ test_tool_flat_root() {
     rc=0; out="$(run_tool "$sb" "$root" env 2>&1)" || rc=$?
     assert_eq "flat: a layer named worktrees: refused" "1" "$rc"
     assert_contains "flat: the layer named, and why" "lists a layer named worktrees: on a root with no directory per distro its directory would be $root/worktrees" "$out"
+    assert_contains "flat: a layer named worktrees: rename it, then the tool's sync" \
+        "Give the layer another name in the manifest, then run: cd $root && $sb/.venv/bin/repos-manifest sync (it writes the file again)" "$out"
+    # The way out is not a dead end: the manifest changed (a stand-in for
+    # the rename; the stub reads no manifest and does not rewrite
+    # layers.txt, so the check would refuse these if it ran), the adapter's
+    # sync and setup reach the tool.
+    sed -i 's/^layers: \[core, extra\]$/layers: [core, extra, wt_renamed]/' "$(dirname "$root")/m.manifest.yaml"
+    for verb in sync setup; do
+        rm -f "$sb/tool.log"
+        rc=0; out="$(run_tool "$sb" "$root" $verb 2>&1)" || rc=$?
+        assert_eq "flat: a layer named worktrees: $verb reaches the tool's sync" \
+            "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox EXIT:0" "$rc $(cat "$sb/tool.log" 2>/dev/null)"
+    done
+    # The printed command, run as printed, reaches the tool too.
+    rm -f "$sb/tool.log"
+    rc=0; out="$(run_tool "$sb" "$root" env 2>&1)" || rc=$?
+    local printed="${out##*then run: }"
+    printed="${printed% (it writes the file again)}"
+    rc=0; (cd "$sb" && eval "$printed") >/dev/null 2>&1 || rc=$?
+    assert_eq "flat: a layer named worktrees: the printed sync runs as printed" \
+        "0 TOOL_RAN_IN:$root ARGS:sync EXIT:0" "$rc $(cat "$sb/tool.log" 2>/dev/null)"
+    sed -i 's/^layers: \[core, extra, wt_renamed\]$/layers: [core, extra]/' "$(dirname "$root")/m.manifest.yaml"
     cp "$sb/layers.aside" "$file"
     # The resolve set aside by a sync (no resolved/): a call is refused,
     # saying a sync runs or was stopped; sync runs the tool's sync with no

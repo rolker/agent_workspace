@@ -1085,8 +1085,9 @@ _rc_tool_distro_select() {
 # is read only to refuse a package worktree whose distro= names another
 # distro ($2 the calling directory, $3 the registered worktrees
 # directory, physical). Refused, naming the file: no `# distro:` line,
-# `(none)`, a name the adapter does not read, and a layer named worktrees
-# (its directory would be <root>/worktrees, the default worktrees
+# `(none)`, a name the adapter does not read, and, but for --sync (the
+# way out once the manifest renames it), a layer named worktrees (its
+# directory would be <root>/worktrees, the default worktrees
 # directory). With the resolve set aside (flat-aside) the distro is not
 # known: --sync chooses none (the tool's sync then runs with no
 # --distro), and any other call is refused.
@@ -1115,10 +1116,13 @@ _rc_tool_flat_select() {
         echo "ERROR: invalid ROS distro name '$d' (the '# distro:' line of $file)" >&2
         return 1
     fi
-    # grep reads to the end (no -q), as in _rc_tool_read_layers.
-    if _rc_layer_lines "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -x worktrees >/dev/null; then
+    # grep reads to the end (no -q), as in _rc_tool_read_layers. Not for
+    # --sync: the sync is the way out (it writes the file again from the
+    # manifest once the layer is renamed there).
+    if [ "$mode" != --sync ] \
+        && _rc_layer_lines "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -x worktrees >/dev/null; then
         echo "ERROR: $file lists a layer named worktrees: on a root with no directory per distro its directory would be $root/worktrees, the default worktrees directory, so the adapter does not use this root" >&2
-        echo "Give the layer another name in the manifest, or set the root up with a directory per distro (the manifest tool's init with --distro-dirs, in an empty directory)" >&2
+        echo "Give the layer another name in the manifest, then run: $(_rc_tool_sync_step) (it writes the file again)" >&2
         return 1
     fi
     if [ -n "$from" ]; then
