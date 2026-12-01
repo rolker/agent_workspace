@@ -20,7 +20,7 @@
 #                       [--no-setup] [--skip-run] [--install-user-tier]
 #                       [--dry-run]
 #   register_project.sh <path> [<type>] --manifest <file> --distro D
-#                       [--role R] [--with <group>]...
+#                       [--distro-dirs] [--role R] [--with <group>]...
 #                       [--fetch-from <prefix>] [other options as above]
 #   register_project.sh <path> [<type>] --manifest <repo url>
 #                       --manifest-path <file> [--manifest-ref <ref>]
@@ -47,12 +47,16 @@
 #   --manifest F   set a new root up from the manifest file F on the local
 #                  disk, then register it (issue 503 part 2): the
 #                  directory is made when missing, and `adapter setup
-#                  --manifest <F made absolute> --distro D [--role R]
-#                  [--with G]... [--fetch-from P]` runs the manifest tool's
-#                  init --distro-dirs --yes in it. --distro is required;
+#                  --manifest <F made absolute> --distro D [--distro-dirs]
+#                  [--role R] [--with G]... [--fetch-from P]` runs the
+#                  manifest tool's init --yes in it. --distro is required;
 #                  --distro and --role go to init, not to the registry
-#                  line; --with (repeatable) and --fetch-from go to init
-#                  and need --manifest. Nothing about the manifest is
+#                  line; --with (repeatable), --fetch-from and --distro-dirs
+#                  go to init and need --manifest. Without --distro-dirs
+#                  the root is flat, with no directory per distro (issue
+#                  625: the workspace's default for one distro); with it,
+#                  a directory per distro, to which further distros are
+#                  added later. Nothing about the manifest is
 #                  recorded in the workspace: the tool's .repos-manifest/
 #                  is the one record. Refused before anything is written
 #                  (a dry run too): with --no-setup (usage), a registered
@@ -240,6 +244,9 @@ M_PATH=""
 M_REF=""
 M_WITH=()
 M_FETCH=""
+# --distro-dirs, passed to the adapter's setup (and so to init) only when
+# given (issue 625).
+M_DIRS=0
 # Trailing registry fields given on the command line, in this order; each
 # is read indirectly through its F_<key> variable.
 FIELD_KEYS="parent distro role worktrees default_instance"
@@ -281,6 +288,9 @@ while [ $# -gt 0 ]; do
         --fetch-from)
             need_plain_value "$@"; [ -z "$M_FETCH" ] || die_usage "--fetch-from given twice"
             M_FETCH="$2"; shift 2 ;;
+        --distro-dirs)
+            [ "$M_DIRS" -eq 0 ] || die_usage "--distro-dirs given twice"
+            M_DIRS=1; shift ;;
         --parent|--worktrees|--default-instance)
             need_value "$@"; _k="${1#--}"; printf -v "F_${_k//-/_}" '%s' "$2"; shift 2 ;;
         --distro|--role)
@@ -312,7 +322,7 @@ for _f in $FIELD_KEYS; do
 done
 if [ -n "$NAME_ARG" ] || [ "${#SETS[@]}" -gt 0 ] || [ "$NO_SETUP" -eq 1 ] || [ "$SKIP_RUN" -eq 1 ] \
    || [ "$INSTALL_UT" -eq 1 ] || [ -n "$TYPE_ARG" ] || [ -n "$MANIFEST" ] || [ "${#M_WITH[@]}" -gt 0 ] \
-   || [ -n "$M_FETCH" ] || [ -n "$M_PATH" ] || [ -n "$M_REF" ]; then
+   || [ -n "$M_FETCH" ] || [ -n "$M_PATH" ] || [ -n "$M_REF" ] || [ "$M_DIRS" -eq 1 ]; then
     REGISTER_ONLY_GIVEN=1
 fi
 case "$MODE" in
@@ -326,8 +336,8 @@ case "$MODE" in
     register)
         [ "$KEEP_SETTINGS" -eq 0 ] || die_usage "--keep-settings goes with --remove"
         if [ -z "$MANIFEST" ]; then
-            { [ "${#M_WITH[@]}" -eq 0 ] && [ -z "$M_FETCH" ]; } \
-                || die_usage "--with and --fetch-from go to the manifest tool's init, with --manifest"
+            { [ "${#M_WITH[@]}" -eq 0 ] && [ -z "$M_FETCH" ] && [ "$M_DIRS" -eq 0 ]; } \
+                || die_usage "--with, --fetch-from and --distro-dirs go to the manifest tool's init, with --manifest"
             { [ -z "$M_PATH" ] && [ -z "$M_REF" ]; } \
                 || die_usage "--manifest-path and --manifest-ref go with --manifest <repo url>: the manifest file in that git repo, and a branch or tag"
         else
@@ -335,7 +345,8 @@ case "$MODE" in
                 || die_usage "--manifest-ref needs --manifest-path (the manifest file in the repo)"
             [ -z "$M_PATH" ] || [[ "$MANIFEST" != -* ]] \
                 || die_usage "--manifest needs a value that does not start with '-'; got '$(mask_url_userinfo "$MANIFEST")'"
-            [ -n "$F_distro" ] || die_usage "--manifest needs --distro: the manifest tool's init --distro-dirs sets the root up for one distro"
+            [ -n "$F_distro" ] || die_usage "--manifest needs --distro: the manifest tool's init sets the root up for one distro"
+            [ "$DUP_FIELD" != --distro ] || die_usage "--distro given twice: registration sets the root up for one distro; for several distros, register with --distro-dirs and add the rest with adapter setup --distro <distro> once it is registered"
             [ -z "$DUP_FIELD" ] || die_usage "$DUP_FIELD given twice: registration sets the root up for one distro, with one role"
             [ "$NO_SETUP" -eq 0 ] || die_usage "--manifest sets the root up, so it cannot go with --no-setup"
         fi
@@ -367,7 +378,7 @@ conf_lists_form() {
 }
 # The next step that registers a root the manifest tool has set up: the
 # command as given, keeping its other options (--name, --set and the rest).
-M_OPTS="--manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from"
+M_OPTS="--manifest, --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from"
 M_RERUN="re-run the same register_project.sh command without $M_OPTS"
 
 # ------------------------------------------------------------ detection ---
@@ -913,7 +924,7 @@ if [ -n "$MANIFEST" ]; then
     fi
     if [ -e "$PROJECT_ROOT/.repos-manifest" ] || [ -L "$PROJECT_ROOT/.repos-manifest" ]; then
         echo "ERROR: $PROJECT_ROOT is set up already (it holds .repos-manifest/), so the manifest tool's init is not run there again; when its first sync did not finish, the tool's sync finishes it: $(manifest_sync_cmd)" >&2
-        echo "To add a distro it does not have yet: once it is registered, .agent/scripts/adapter --project $NAME setup --distro <distro> adds it (the manifest tool's add-distro)" >&2
+        echo "To add a distro it does not have yet: once it is registered, .agent/scripts/adapter --project $NAME setup --distro <distro> adds it (the manifest tool's add-distro) to a root with a directory per distro; a root with none holds one distro and cannot gain another yet" >&2
         final refused "register it: $M_RERUN" 1
     fi
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
@@ -1150,6 +1161,7 @@ if [ -n "$MANIFEST" ]; then
     [ -n "$M_PATH" ] && SETUP_ARGS+=(--manifest-path "$M_PATH")
     [ -n "$M_REF" ] && SETUP_ARGS+=(--manifest-ref "$M_REF")
     SETUP_ARGS+=(--distro "$M_DISTRO")
+    [ "$M_DIRS" -eq 1 ] && SETUP_ARGS+=(--distro-dirs)
     [ -n "$M_ROLE" ] && SETUP_ARGS+=(--role "$M_ROLE")
     for _g in ${M_WITH[@]+"${M_WITH[@]}"}; do SETUP_ARGS+=(--with "$_g"); done
     SETUP_SHOWN=("${SETUP_ARGS[@]}")
@@ -1164,7 +1176,8 @@ if [ -n "$MANIFEST" ]; then
     INIT_LINE="cd $(printf '%q' "$PROJECT_ROOT") && $(printf '%q' "$TOOL_BIN") init $_ml"
     [ -n "$M_PATH" ] && INIT_LINE="$INIT_LINE --manifest-path $(printf '%q' "$M_PATH")"
     [ -n "$M_REF" ] && INIT_LINE="$INIT_LINE --manifest-ref $(printf '%q' "$M_REF")"
-    INIT_LINE="$INIT_LINE --distro-dirs --distro $(printf '%q' "$M_DISTRO")"
+    [ "$M_DIRS" -eq 1 ] && INIT_LINE="$INIT_LINE --distro-dirs"
+    INIT_LINE="$INIT_LINE --distro $(printf '%q' "$M_DISTRO")"
     [ -n "$M_ROLE" ] && INIT_LINE="$INIT_LINE --role $(printf '%q' "$M_ROLE")"
     for _g in ${M_WITH[@]+"${M_WITH[@]}"}; do INIT_LINE="$INIT_LINE --with $(printf '%q' "$_g")"; done
     if [ -n "$M_FETCH" ]; then
