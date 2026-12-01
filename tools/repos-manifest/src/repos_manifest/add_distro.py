@@ -607,6 +607,12 @@ def plan_move(system: Path, config: Config, name: str, env: Env, check_lock: boo
                 " rename"
             )
             continue
+        if entry not in RESERVED_LAYERS and not stat.S_ISDIR(info.st_mode):
+            problems.append(
+                f"{path}: is not a directory; the move takes a layer's path as a directory and"
+                " removes build/, install/ and log/ in it"
+            )
+            continue
         if stat.S_ISDIR(info.st_mode) and not os.access(path, os.W_OK):
             problems.append(
                 f"{path}: is not writable, so it cannot be renamed into another directory"
@@ -682,12 +688,16 @@ class _Run:
 def _make_dir(path: Path) -> None:
     """A directory the move puts entries in: made, or one there already, never a link."""
     if os.path.islink(path):
-        raise ManifestError(f"{path}: is a link; the move puts nothing through a link")
+        raise ManifestError(
+            f"{path}: is a link; the move puts nothing through a link. Move it out of the way"
+        )
     try:
         os.mkdir(path)
     except FileExistsError:
         if not path.is_dir():
-            raise ManifestError(f"{path}: is there and is not a directory") from None
+            raise ManifestError(
+                f"{path}: is there and is not a directory. Move it out of the way"
+            ) from None
 
 
 def _rename(source: Path, destination: Path) -> None:
@@ -761,13 +771,21 @@ def _remove_output(system: Path, move: Move) -> None:
     layers' first, then the unnamed layer's; each path is built from the names recorded."""
     target = system / move.distro
     if os.path.islink(target):
-        raise ManifestError(f"{target}: is a link; the move removes nothing through a link")
+        raise ManifestError(
+            f"{target}: is a link; the move removes nothing through a link. Move it out of the way"
+        )
     places = []
     for entry in move.move:
         if entry not in RESERVED_LAYERS:
             if os.path.islink(target / entry):
                 raise ManifestError(
-                    f"{target / entry}: is a link; the move removes nothing through a link"
+                    f"{target / entry}: is a link; the move removes nothing through a link."
+                    " Move it out of the way"
+                )
+            if os.path.lexists(target / entry) and not (target / entry).is_dir():
+                raise ManifestError(
+                    f"{target / entry}: is not a directory, so the move cannot remove build/,"
+                    " install/ and log/ in it. Move it out of the way"
                 )
             places.extend(target / entry / output for output in OUTPUT_DIRS)
     places.extend(target / entry for entry in move.move if entry in OUTPUT_DIRS)

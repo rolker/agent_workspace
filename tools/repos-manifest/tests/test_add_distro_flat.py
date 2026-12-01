@@ -699,3 +699,39 @@ def test_a_manifest_below_output_the_move_removes_is_refused(flat, capsys, where
         "--yes",
         expect=f"the manifest {where}/m.yaml is below {system}/{removed}, which the move removes",
     )
+
+
+def test_a_layer_that_is_not_a_directory_is_refused(flat, capsys, tmp_path):
+    system = flat
+    (system / "core").rename(tmp_path / "core-away")
+    (system / "core").write_text("a file at a layer's place\n")
+    refused(system, capsys, "rolling", "--yes", expect=f"{system}/core: is not a directory")
+
+
+@pytest.mark.parametrize(
+    "step, where, expect",
+    [
+        ("_move_resolved", "jazzy/core", "is not a directory, so the move cannot remove"),
+        ("_write_marker", "jazzy", "is there and is not a directory"),
+    ],
+)
+def test_a_file_at_a_place_the_resume_needs_is_named_and_then_finished(
+    flat, capsys, monkeypatch, step, where, expect
+):
+    # A stop the rerun alone cannot finish says what to do first; done, the rerun finishes.
+    system = flat
+    stop = _stop_after(monkeypatch, step)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    if os.path.isdir(system / where):
+        shutil.rmtree(system / where)
+    (system / where).write_text("in the way\n")
+    capsys.readouterr()
+    for _ in range(2):
+        assert run(system, "add-distro", "rolling", "--yes") == 1
+        err = capsys.readouterr().err
+        assert f"{system}/{where}: {expect}" in err, err
+        assert "Move it out of the way; a move of this system" in err, err
+        assert "run `repos-manifest add-distro rolling` to finish it" in err, err
+    (system / where).unlink()
+    assert run(system, "add-distro", "rolling", "--yes") == 0

@@ -325,7 +325,8 @@ every case it finds, with the next step of dealing with each and running it agai
   will be after the move, so the name of a layer, or `src`, is free.
 - An entry that moves is a link, is on another filesystem than the system directory (a rename
   cannot move it), or is a directory that is not writable; or the system directory is not
-  writable. A link at the place of a named layer's `build/`, `install/` or `log/`.
+  writable. A named layer's entry that is not a directory. A link at the place of a named
+  layer's `build/`, `install/` or `log/`.
 - For every `.git`, a directory or a file, found below an entry that moves (the repos the
   manifest names and any other, nested ones included; no link is followed): changes to tracked
   files; commits on any local branch, or on `HEAD`, that are not on `origin`, a repo with no
