@@ -297,3 +297,27 @@ All nine round 1 findings are addressed by the fix pass at e4e5a9b1..4959fc65 (c
 
 ### Checks
 Suites run, each on its own: test_roadmap_issue_rows: 7 passed, 0 failed; test_update_roadmap: 22 passed, 0 failed; test_sitrep_carried: 30 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed. No skill or knowledge text changed in this round, so test_skill_paths was not run. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 08:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent abdcb173da5fbf0ca, resume 2 of 3)
+
+**Branch**: feature/issue-632 at `d95f9299`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff of over 1400 changed lines across 14 files, including the sit-rep skill; the handoff did not carry the round-3 "no cross-model reviewers" words, so the full fix-round dispatch ran)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 1), not rising — fix and ship rather than another full round
+
+All six round 2 findings are addressed in 03b38b3e..61ea437f (the 40-line guard deferred to the pull request text). Specialists: static analysis (shellcheck --severity=warning on the changed shell files: clean), governance, plan drift, Claude adversarial (fresh; ran all five suites, each on its own: 7, 30, 22, 90, 305 passed; put all 270 merged pull request bodies through PART and NEGATED with no false match), cross-model gemini and codex (both completed). Live run: carried=ok, roadmap_rows=79, 7 stale rows, 19 part-merged issues.
+
+### Findings
+- [ ] (must-fix) what_is_left still picks sentences that are not about what is left, on this repository's own bodies (issues closed today, so not in the live output): PR 293 "Open boxes remain the key only for `## Integrated Review` and `## Issue Review`." (the bare "issue" in a heading name), PR 409 "**Review rounds (pre-push, this branch).** Four … part 1's entries remain on the issue's timeline" (possessive "the issue's", and no split after `.**`), PR 542 "`plan.md` is left as reviewed so part 2 can go on from it". Don't take "the issue's" as the issue, don't count "issue" in `Issue Review` or a heading, split after `.**` and `.)`, take bare remain/is left only when #N or the issue is named, and add the three bodies as fixtures (Claude adversarial) — `.agent/scripts/sitrep_carried.sh:186`, `:191`, `:196`
+- [ ] (suggestion) LEFT misses clear sentences on live open issues: #436 / PR 480 "Still to come under #436: …", #473 / PR 617 "Left to issue 473.", PR 491 "Open, carried to issue #295."; add "still to come", "left to", "carried to" (Claude adversarial) — `.agent/scripts/sitrep_carried.sh:186`
+- [ ] (suggestion) the 300-character cut is in neither the header nor SKILL.md and cuts mid-word with no mark (live: #444 ends "…`test_merge_pr_gate.sh` car"); cut at a word boundary with "…" and document it (Claude adversarial) — `.agent/scripts/sitrep_carried.sh:208`
+- [ ] (suggestion) the test "a sentence not about the issue passed over" passes only through the weak part(s) fallback; rename it or add a case where an off-subject sentence with "part" is rejected (Claude adversarial) — `.agent/scripts/tests/test_sitrep_carried.sh:230`
+- [ ] (suggestion) update_roadmap.sh treats `**done**` / `✅ Done` as not done and rewrites it, while sitrep_carried.sh reads it as finished; use the same finished test (Claude adversarial) — `.agent/scripts/update_roadmap.sh:167`
+- [ ] (suggestion) `git show "$REF:$rel"` takes a `--ref` value starting with `-` as an option (e.g. `--output=<path>`, which writes a file); resolve it with `git rev-parse --verify --end-of-options` first (the sit-rep passes the default branch name, so not reachable today; codex) — `.agent/scripts/sitrep_carried.sh:155`
+- [ ] (suggestion) UNSAFE holds literal U+2028/U+2029 characters in the source; write them as `  ` so an editor or normaliser cannot turn them into line breaks (gemini, raised in rounds 1 and 3) — `.agent/scripts/sitrep_carried.sh:215`
