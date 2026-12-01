@@ -680,3 +680,39 @@ Tests: `pytest test_add_distro_flat.py test_add_distro.py test_url_messages.py`:
 **Decided-by**: host (manifest-work rule: fix pass, no second round)
 
 The fix pass for the integrated review's two must-fix items (9bc0a773, acb79fbb: mount points read from /proc/self/mountinfo, the false sentence rewritten) is not sent to a PR-mode re-review. Its tests were seen to fail with the fix taken out; it was not run against a real mount (unshare was denied in the sandbox). The fourteen suggestions in the integrated review stay deferred for the owner at the merge question. Triage reads the two commits and the pull request then goes to the owner.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `c7b42c5`
+**Sources**: 2 (integrator read of 9bc0a773 and acb79fbb at `c7b42c5`; CI rollup); no PR reviews or comments; the previous Integrated Review's deferred suggestions carried forward
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` at the head: 62 passed. The parser was run on this machine's real `/proc/self/mountinfo` (36 mount points, identical to a reference parser splitting on `\n`) and on hand-written lines: no optional fields, three optional fields, `\012` (newline) and `\040` decoded; `_mounts_below("/s/build")` does not take `/s/build2/x`, `/s/build` or `/s`. A real mount was not tried: `unshare -Urm` was denied (uid_map write not permitted).
+
+Checked and sound: field 5 is read by position before the optional fields, so the ` - ` separator does not matter; mount points and the compared paths are both real paths (realpath of the output), so a root under a symlinked home matches; the prefix test adds a separator, so `build2` is not below `build`; only `build/`, `install/`, `log/` and what is below them are checked, so the system directory or a parent being a mount point refuses nothing; a mount of a file below an output is found by `_mounts_below` before the removal starts (`_remove_output_dir`), and `_remove_tree` checks each directory again. The rewritten design sentence (`tools/repos-manifest/docs/design.md:314-318`) and the `output_device_problems` docstring (`add_distro.py:629-634`) say what the code does, the fallback's limit included.
+
+### Findings
+- [ ] (must-fix, integrator) `mount_points` splits the file with `bytes.splitlines()`, which also breaks at `\r`; the kernel escapes only space, tab, newline and backslash in a mount point (`fs/proc_namespace.c` show_mountinfo, `seq_path_root(..., " \t\n\\")`, from the kernel source, not seen live), so a mount whose path holds a `\r` above the output (for example `/home/me\r/sys/core/build/c`) is read as `/home/me` and missed: the pre-walk passes and the removal empties it. Shown with the hand-written line `b"22 1 8:1 / /s/build/x\ry rw - ext4 /dev/x rw\n"` → `{'/s/build/x', '/dev/x'}`. Unlikely, but a path to data loss with a one-token fix: `text.split(b"\n")`, and a test with that line — `tools/repos-manifest/src/repos_manifest/add_distro.py:256`
+- [ ] (suggestion, integrator, carried) `chmod u+rwx` advice does not help a directory the user does not own or one marked immutable; name the owner — `tools/repos-manifest/src/repos_manifest/add_distro.py:615-624,902-915`
+- [ ] (suggestion, Pre-Push S1, carried) git checks walk into `build/`, `install/`, `log/` (removed anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:399-412`
+- [ ] (suggestion, Pre-Push S2, carried) `.repos-manifest/resolved` as a link or non-directory not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:704` (plan_move)
+- [ ] (suggestion, Pre-Push S3, carried) a signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:918,987`
+- [ ] (suggestion, Pre-Push S4, carried) sync and build compare the whole config after the lock; another distro's add-distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292`
+- [ ] (suggestion, Pre-Push S5, carried) adapter `setup --manifest/--distro` with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709`
+- [ ] (suggestion, Pre-Push S6, carried) a distro named like a YAML word shows as `<distro>` in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163`
+- [ ] (suggestion, Pre-Push S7, carried) run from inside a layer's `build/`, the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py:952`
+- [ ] (suggestion, Pre-Push S8, carried) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627`
+- [ ] (suggestion, Local Review C1, carried) a directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900`
+- [ ] (suggestion, Local Review C2, carried) the plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py:1159`
+- [ ] (suggestion, Local Review C3, carried) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:1019`
+- [ ] (suggestion, Local Review C4, carried) a file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900`
+- [ ] (suggestion, Local Review C5, carried) adapter: during a stopped move the set-up refusal names `add-distro <distro>`, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707`
+
+### False positives
+- (host question) The new check refuses a healthy root when the system directory, a parent, or a prefix-sharing path such as `build2` is a mount point — `_is_mount` is asked only of each output and the directories below it, and `_mounts_below` matches `realpath(output) + "/"`; tested with `{"/s/build2/x", "/s/build", "/s"}` → nothing below `/s/build`.
+- (host question) The check misses a mount at or below an output through a symlinked root — both sides are real paths: mountinfo is written by the kernel without links and the output is passed through `os.path.realpath`.
