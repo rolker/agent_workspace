@@ -208,3 +208,20 @@ Suggestions, deferred by the fix pass, for the owner at the merge question:
 - **S2** Use a Barrier(2) instead of an Event set before the spawned workers have started — tools/repos-manifest/tests/test_system.py:288.
 - **S3** After the workers end, assert that state.yaml holds each distro's last entry — tools/repos-manifest/tests/test_system.py:301.
 - **S4** In the in-process test, change the other distro's entry while the writer is blocked, so the test shows the read happens under the lock — tools/repos-manifest/tests/test_system.py:257.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 08:33 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: approved
+
+**PR**: #633 at `6799b165`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Codex ran (EXIT=0) on the final diff alone. It rated one finding must-fix; checked against the source and downgraded to a suggestion: a `state.lock` that cannot be opened makes `put_distro_state` fail after a clone is renamed into place, but that is the same failure class as a `state.yaml` write failing there before this change, the sync reports it ("the clone is in place but was not recorded", `sync.py:246-257`), and in Codex's own scenario (a lock made under a restrictive umask by another user) the sync's earlier read of `state.yaml` and its `build-<distro>.lock` open (same 0o666 open, `system.py:539`) fail first. Lead checks: `put_distro_state` is the only writer of `state.yaml` (`system.py:513`); all three callers in `sync.py` (247, 366, 483) run it inside `signals_held()`, so the design and docstring claim about held signals holds; `test_system.py -k state`: 26 passed.
+
+### Findings
+- [ ] (suggestion) A `state.lock` that cannot be opened is found only after the clone rename or remote change; opening it (or checking it) before those changes would fail earlier, with nothing changed — `tools/repos-manifest/src/repos_manifest/system.py:507`
+- [ ] (suggestion) The two-process test leaves live non-daemon workers if the queue get or join fails; terminate and join survivors in a `finally` so a deadlock regression fails instead of hanging pytest — `tools/repos-manifest/tests/test_system.py:297`
+- [ ] (suggestion) The no-lost-update guarantee holds only when every writer is this version; an older `repos-manifest` running at the same time can still drop an entry (one line in the design) — `tools/repos-manifest/docs/design.md:350`
