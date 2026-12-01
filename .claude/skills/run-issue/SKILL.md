@@ -858,13 +858,26 @@ not passed.
   merge` or `findings` that carries a `Full pass: passed` line or quotes
   a full-pass failure. The
   previous result was a failure when the newest such entry before this
-  pass quotes a full-pass failure and its `**Decision**` is neither
-  `publish` nor `merge`. A failure followed by a `## Checkpoint` with `**Decision**:
+  pass quotes a full-pass failure and is not one of the two answers that
+  reset it. A failure followed by a `## Checkpoint` with `**Decision**:
   publish` is not the previous result: that decision is reached only
   after a pass that passed, or on the owner's own say after a failure,
   and the push ended that run, so a failure from an earlier pull request
-  of the same issue does not count. A `merge` answer is the same: only
-  the owner gives it, and the merge ends that pull request. A `restart` does not reset it: the
+  of the same issue does not count. A `merge` answer resets it once that
+  merge landed: only the owner gives it, and the merge ends that pull
+  request. While the same pull request is still open, his `merge` did
+  not land (step 11's failures come back to the merge checkpoint), and a
+  `merge` answer that quotes a full-pass failure leaves that failure the
+  previous result. For the pass before the merge question (step 9) the
+  previous result is read from the newest entry with `**After**: merge`
+  or `findings` that ends a pass, and a `publish` or `rounds` entry
+  after it does not reset it: the pass behind such an entry is step 7's,
+  which makes no trial merge and runs no manifest suite, so it can pass
+  while that failure stands (the host's own `publish` after a "full-pass
+  fix" under the manifest-work rule in `host_standing_rules.md` is one).
+  So a failure there that lasts reaches the owner at its second showing
+  before the merge question, whatever checkpoints lie between. A
+  `restart` does not reset it: the
   previous result is still the last pass's. When this pass fails and the
   previous result was a failure too, the host does not answer: it shows
   the checkpoint dialog with the failure quoted, and the answer is the
@@ -1192,8 +1205,9 @@ again when it does not. It never waits on GitHub.
   `address-findings` handoff quotes the same. `next` routes `address` at
   `merge` to `address-findings` (row 22), and the loop comes back here
   with a fresh pass on the new head. A second failure in a row is the
-  owner's, by step 7's "It fails again": the host shows the merge dialog
-  with the failure quoted.
+  owner's, by step 7's "It fails again", read from the `merge` and
+  `findings` entries alone, so a `publish` checkpoint between does not
+  reset it: the host shows the merge dialog with the failure quoted.
 - **A failure after his merge answer** (at `action=merge`): no merge. The
   host shows the checkpoint he answered (`merge`, or `findings`) again,
   with the failure quoted, as for a CI failure (above), and records his
