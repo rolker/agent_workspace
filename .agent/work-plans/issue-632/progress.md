@@ -129,3 +129,13 @@ A thorough plan: it traces why six rows were missed, takes the Issue Review's ac
 - [ ] Widen step 4's status test beyond `planned`/`deferred` (at least `in progress`), state how terminal statuses (`subsumed by …`, `declined`) are treated, and test it.
 - [ ] Make `_roadmap_issue_rows.sh` skip or tag `owner/repo#N` references, and keep `update_roadmap.sh`'s single-exact-issue rule; test a cross-repo cell and a multi-issue cell in both suites.
 - [ ] State that parts' `| Line | Check |` tables are not touched by the header-driven `update_roadmap.sh`, with one test.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 07:50 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+
+Q1 "Send the plan back to be revised for F1 to F3 before any code is written?": the owner chose "Revise (Recommended)": the planner rewrites the plan with the reviewer's resolutions (rows not done count as stale, declined and subsumed do not; only a bare #N is this repository's issue; a multi-issue row is never marked done automatically), then the plan is reviewed again. F1 to F3 are the three findings of the Plan Review at 56872c82.
