@@ -982,3 +982,19 @@ The fix pass's own choices:
 - [ ] (suggestion) Under the manifest rule, the host's `publish` that carries a passed line from the pass before the merge question does not reset an earlier failure, so a later first failure at `checkpoint:merge` goes to the owner. This is conservative, and the fix pass listed it for veto (Claude adversarial) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:884-890`
 - [ ] (suggestion) A conflict entry now also carries `failed on …, trial-merged with main <main sha>`, so address-findings step 2 gives a conflict two rules (merge `origin/main`, or merge the recorded SHA). Make the conflict case use the recorded SHA too (Claude adversarial) — `.claude/skills/address-findings/SKILL.md:108-123`
 - [ ] (suggestion) The orchestrator's `findings` row "`address`, but for a full pass that failed only before the dialog was shown" can be read as restricting the host's `address` for review findings. Also, no pass runs before a `findings` dialog (step 9 "When" names only `checkpoint:merge`), so that clause never applies (lead) — `.claude/skills/orchestrator/SKILL.md:78`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left one must-fix open, and a must-fix is not published past; first host address at rounds for this pull request)
+**After**: rounds
+**Decision**: address
+
+Host answer under /orchestrator's checkpoint table. Read: the round 3 Local Review (Pre-Push) at 1c216c70 (narrow convergence check, no cross-model reviewers; ship line "round 3: 1 mechanical must-fix (prev 2), not rising"). Must-fix counts by round: 4, 2, 1.
+
+Open: F1 (must-fix), the owner's waiver of a failed pass only holds while the `Full pass: failed on` line passes the stands test, which on a manifest branch needs a suite count a failed line can lack, so each of his merge answers would rerun the pass and ask him again without end (run-issue/SKILL.md 1094-1100, 1133-1145). Suggestions F2 (step 7's "in a row" not scoped before a pull request exists), F3 (under the manifest rule a host publish with a passed line does not reset an earlier failure; conservative), F4 (a conflict entry matches two address-findings rules), F5 (the orchestrator's findings-row exception is ambiguous).
+
+The fix pass fixes F1, F2, F4 and F5. F3 is left as it is and deferred: it only sends a failure to the owner one round early, and is listed for his veto.
+
+The full pre-commit pass is not run now: it runs once publish is the chosen answer.
