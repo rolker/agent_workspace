@@ -392,3 +392,28 @@ All seven round 3 findings are addressed in 2d71c42a..699713c7, and the "what is
 **Decision**: address
 
 Q1 "What next?": the owner chose "Fix, then publish (Recommended)": a fix pass does F1 and the suggestions; the loop then runs one more review round, and the publish question comes back to him with whatever that round says. Nothing is pushed meanwhile. The remaining edge cases after that are handled in the pull request's own review. F1 is the round 4 must-fix ("is not closed", "stay open", "stayed open", "still open" added to the left-over words, with tests); F2 to F9 are the eight round 4 suggestions of the Local Review at 86d00699.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 09:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-632 at `63e286e7`
+**Addressed**: Local Review (Pre-Push) at `ee52cabb` (2026-12-01 09:37 -05:00), with the owner's decision at the rounds Checkpoint (2026-12-01 09:41 -05:00)
+**Commits**: 2c3de026, 9af1ab2a, 486d0828, 80045b36, 5cf49d6f, fcc2cefa, b97ae0bb, db512a7c, 63e286e7
+
+### Actions
+- [x] (must-fix) LEFT takes "is not closed", "stay open", "stayed open" and "still open" (with "stays open"); header updated; four new taken cases, among them "The issue is not closed; part 2 adds the CLI." (2c3de026) — `.agent/scripts/sitrep_carried.sh:193`
+- [x] (suggestion) NOTHING_LEFT replaced by NEGATES, scoped to each left-over word: nothing, none or no up to three words before it (no comma, and/but/or/so/while/yet/until between) passes over only that word; "No regressions remain, and issue #20 stays open…" and "#20 stays open until no reviewer finding remains." are taken, "There is no remaining work for issue #20.", "Part of #20 and none of it remains." and "None of #20 is left." give an empty field; the strict rule is not widened (9af1ab2a) — `.agent/scripts/sitrep_carried.sh:196`
+- [x] (suggestion) the body is unwrapped first: a line break inside a paragraph is a space; a blank line, a list item, heading (`#` plus a space), table row, quote or fence starts a block, and the line after a heading, table row or fence is not joined; CRLF normalised; the title is a sentence of its own; tests for a wrapped sentence, a wrapped list item in a CRLF body, and a heading (486d0828) — `.agent/scripts/sitrep_carried.sh:199`
+- [x] (suggestion) `(?!['’]s)` in THIS_ISSUE and `n['’]t` in NEGATED; tests "This issue’s docs part remains." (empty) and "It isn’t part of #38" (not counted), the apostrophe written as bytes in the suite for shellcheck (80045b36) — `.agent/scripts/sitrep_carried.sh:205`
+- [x] (suggestion) FINISHED ends with `(?![^\W_])`, update_roadmap.sh with `([^[:alnum:]]|$)`: `_done_` and `__done__` are finished in both, `doneness` still is not; tests in both suites (5cf49d6f) — `.agent/scripts/sitrep_carried.sh:223`, `.agent/scripts/update_roadmap.sh:171`
+- [x] (suggestion) a new `file_on_default` in sitrep_root.sh requires `git cat-file -t` = blob for the candidate loop and check(); sitrep_carried.sh checks blob and reads with `git cat-file blob`; tests: a directory at docs/roadmap.md on main gives ROADMAP.md, and a directory at --roadmap gives unknown with no GitHub call (fcc2cefa) — `.agent/scripts/sitrep_root.sh:411`, `.agent/scripts/sitrep_carried.sh:162`
+- [x] (suggestion) the sit-rep's stale-row line says " as <reason>" for any reason other than COMPLETED (lower case, spaces: "as duplicate", "as completed, not planned") and " with no reason given" for unstated; it notes the rows come from local main, which the Local main line already flags when behind; docs/design.md's Direction row says "its close reason" (b97ae0bb) — `.claude/skills/sitrep/SKILL.md:1091`
+- [x] (suggestion) the rows are split with `.split("\n")`; test with U+2028 and a form feed in Item cells (db512a7c) — `.agent/scripts/sitrep_carried.sh:338`
+- [x] (suggestion) a closingIssuesReferences entry that is not an object is passed over; test with null and a string beside a real reference (63e286e7) — `.agent/scripts/sitrep_carried.sh:316`
+
+### Checks
+Suites run, each on its own: test_sitrep_carried: 59 passed, 0 failed; test_sitrep_root: 91 passed, 0 failed; test_update_roadmap: 23 passed, 0 failed; test_roadmap_issue_rows: 7 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed; test_issue_helpers: 130 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_skill_paths: 266 passed, 0 failed. The full pre-commit pass is left to the host.
+
+Live run against this repository (`--roadmap docs/roadmap.md --root <main checkout> --ref main`): carried=ok, roadmap_rows=79, stale_rows=7, part_merged=21, 12 with a sentence (#295, #436, #444, #473, #477, #498, #499, #500, #501, #503, #519, #582, the same 12 as round 4's run), each naming its own issue or saying "the issue stays open".
