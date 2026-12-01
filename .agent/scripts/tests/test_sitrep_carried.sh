@@ -166,6 +166,13 @@ go --repo "$SLUG" --roadmap "$SB/notable.md"
 clean notable && grep -qx 'roadmap_rows=0' <<< "$OUT" && grep -qx 'stale_rows=0' <<< "$OUT" \
     && pass "no status table: roadmap_rows=0 beside stale_rows=0" || fail "notable: $OUT"
 
+echo "TEST: a finished status with markup or a symbol before the word is finished"
+reset
+printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #11 | **done** |\n| Tick | #11 | ✅ Done |\n| Struck | #11 | ~~declined~~ |\n| Open | #11 | **planned** |\n' > "$SB/marked.md"
+go --repo "$SLUG" --roadmap "$SB/marked.md"
+clean marked && [[ "$(grep -c '^stale_row=' <<< "$OUT")" -eq 1 ]] && grep -q "^stale_row=6${T}Open${T}\*\*planned\*\*${T}" <<< "$OUT" \
+    && pass "**done**, ✅ Done and ~~declined~~ finished; **planned** still stale" || fail "marked: $OUT"
+
 echo "TEST: part merged"
 reset
 go --repo "$SLUG" --roadmap none

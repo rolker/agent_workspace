@@ -48,7 +48,8 @@
 # (owner/repo#N is another's, and a row with only those is not checked). A
 # row is stale when its status is not finished and every one of its issues
 # is CLOSED in the issue list; finished is a status starting with `done`,
-# `declined` or `subsumed` (a word, any case). A reopened issue is OPEN, so
+# `declined` or `subsumed` (a word, any case, after any leading markup or
+# symbols: `**done**` and `✅ Done` are finished). A reopened issue is OPEN, so
 # its row is not stale. <closed date> is the latest close among the row's
 # issues, a local date; <reason> is GitHub's stateReason (COMPLETED,
 # NOT_PLANNED; `unstated` when GitHub gives none), the distinct ones joined
@@ -201,7 +202,8 @@ def what_is_left(text, n):
             weak = t
     return weak[:300]
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
-FINISHED = re.compile(r"(?i)^(done|declined|subsumed)\b")
+# Leading markup and symbols (`**done**`, `✅ Done`, `~~x~~`) are not the word.
+FINISHED = re.compile(r"(?i)^[\W_]*(done|declined|subsumed)\b")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
 
 
