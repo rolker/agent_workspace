@@ -201,6 +201,20 @@ else
     fail "phrasings: $got"
 fi
 
+echo "TEST: Oxford-comma lists and negated mentions"
+reset
+issues "$(issue 30 OPEN)" "$(issue 31 OPEN)" "$(issue 32 OPEN)" "$(issue 33 OPEN)" "$(issue 34 OPEN)" \
+    "$(issue 35 OPEN)" "$(issue 36 OPEN)" "$(issue 37 OPEN)"
+prs "$(pr 120 01 'Part of #30, #31, and #32')" "$(pr 121 01 'Part of #33, #34, & #35')" \
+    "$(pr 122 01 'This is not part of #36.')" "$(pr 123 01 "It isn't part of #37 either.")"
+go --repo "$SLUG"
+got="$(grep '^part_merged_issue' <<< "$OUT" | cut -f1 | sed 's/ Issue.*//' | tr '\n' ' ')"
+if clean oxford && [[ "$got" == "part_merged_issue=#30 part_merged_issue=#31 part_merged_issue=#32 part_merged_issue=#33 part_merged_issue=#34 part_merged_issue=#35 " ]]; then
+    pass "the last issue of a list after ', and' or ', &' counted; 'not part of' and 'isn't part of' not"
+else
+    fail "oxford: $got"
+fi
+
 echo "TEST: what is left: a whole sentence, and only one about the issue"
 reset
 prs "$(pr 101 05 $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.')"

@@ -59,8 +59,10 @@
 # Part merged: over each merged pull request's title and body (the AI
 # signature block cut off), every "part of #N", "part <word> of #N",
 # "part <word> of <n> of #N", or any of these with "for" in place of the
-# last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K")
-# names those issues, except an issue the same pull request closes
+# last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K",
+# "#N, #M, and #K" or with "&") names those issues, unless "not" or "n't"
+# stands right before it ("not part of #N", "isn't part of #N"), and except
+# an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
 # left> is a sentence of the latest of them that says something remains,
@@ -169,7 +171,9 @@ DEADLINE = time.monotonic() + LIMIT
 WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
 LIST_LIMIT = 2000
 PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:issues?\s+)?"
-                  r"(#\d+(?:\s*(?:,|and|&)\s*#\d+)*)")
+                  r"(#\d+(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+)*)")
+# "not part of", "isn't part of", "not yet part of": a negated mention names nothing.
+NEGATED = re.compile(r"(?i)(?:\bnot|n't)\s+(?:yet\s+|a\s+)?$")
 LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 # Whether a sentence is about the issue (see the header): the issues it
@@ -337,7 +341,9 @@ def main():
 
     part_of = {}
     for p in prs:
-        named = {int(x) for m in PART.findall(p["text"]) for x in re.findall(r"#(\d+)", m)}
+        named = {int(x) for m in PART.finditer(p["text"])
+                 if not NEGATED.search(p["text"][max(0, m.start() - 16):m.start()])
+                 for x in re.findall(r"#(\d+)", m.group(1))}
         for n in named - p["closes"]:
             part_of.setdefault(n, []).append(p)
     found = []
