@@ -655,8 +655,8 @@ def hold_state_lock(system: Path):
     held only for that read, change and rename, and no other lock is taken while it is held;
     it is taken inside a distro's lock, never the other way round. The wait is blocking, and
     every caller of `put_distro_state` runs it inside `signals_held()`, so the wait happens with
-    SIGINT, SIGTERM and SIGHUP blocked: a sync waiting on a holder that is stopped (Ctrl-Z,
-    `kill -STOP`) can be ended only by SIGKILL until the holder goes on."""
+    SIGINT, SIGTERM and SIGHUP held: Ctrl-C does not end a waiting sync until the lock is
+    free."""
     with _hold_flock(system / SYSTEM_DIR / STATE_LOCK_FILE):
         yield
 

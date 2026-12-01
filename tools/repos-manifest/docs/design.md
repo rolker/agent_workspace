@@ -349,9 +349,8 @@ distro do not meet. Each write of `state.yaml` is made under a lock on
 under it and written back with only that distro's entry changed, so two runs on different
 distros never lose each other's entry. It is held only for that one read and one rename, and no
 other lock is taken while it is held. The wait for it is blocking and happens with SIGINT,
-SIGTERM and SIGHUP blocked (each write is made with the stop signals held), so a `sync` waiting
-on a holder that is stopped (Ctrl-Z, `kill -STOP`) can be ended only by SIGKILL until the holder
-goes on.
+SIGTERM and SIGHUP held (each write is made with the stop signals held), so Ctrl-C does not end
+a waiting `sync` until the lock is free.
 
 #### Which distro a command uses
 
