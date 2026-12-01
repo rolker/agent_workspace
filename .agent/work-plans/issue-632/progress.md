@@ -442,3 +442,17 @@ All nine round 4 findings are addressed in 2c3de026..63e286e7. The merge of main
 - [ ] (suggestion) PART runs over title + "\n" + body, so a title ending "Part of" and a body starting "#20" count; match title and body apart (codex) — `.agent/scripts/sitrep_carried.sh:405`
 - [ ] (suggestion) `+ 0` turns a very long `#<digits>` into an awk float, printed in exponent form, which makes int() fail and the check unknown; keep the number as a string with leading zeros stripped (gemini) — `.agent/scripts/_roadmap_issue_rows.sh:40`
 - [ ] (suggestion) a number repeated in one Issue cell (`#12, #12`) is listed twice in stale_row=; list each once (gemini) — `.agent/scripts/_roadmap_issue_rows.sh:36`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+Q1 "Publish the pull request?": the owner chose "Publish, file the two (Recommended)": push the branch and open the pull request; CI on GitHub runs every suite on a clean machine and is the check before any merge; one issue is opened for the two suites that fail on pickerel.
+
+The host's full pass (every hook over the branch's changed files, at b545966a plus record commits) failed on 2 of 61 suites; the other 59 suites, shellcheck and the remaining hooks passed. Both failures were reproduced on the main checkout with the same runner ("2 of 55 suites failed": the same two), and this branch changes neither suite nor the scripts they test, so the host put the question to the owner rather than answer address itself:
+- test_review_viewer.sh: "AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display \":0\"); review in chat instead (see --help)" in test_unsearchable_notes_folder_exits_1_one_line (1 of 90 tests; this session has no display at :0).
+- test_plugin_manifest.sh: marked "leak" by run_script_tests.sh; its own result line is "test_plugin_manifest: 12 passed, 0 failed".
