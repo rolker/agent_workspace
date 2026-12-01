@@ -793,3 +793,19 @@ Q1 "How should this be finished?": the owner chose "Fix the word, merge if no mu
 F1: docs/design.md's Change log merge row says main was merged "twice (merge commits b545966a and 22202012, pull request 636)"; the branch has three merges of main. The row's start becomes "Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged):", the rest as it is, no line count changes.
 
 This answer carries the owner's merge decision for this pull request on its stated condition: the next review has no must-fix and CI is green on the head. Further suggestions from that review are recorded as deferred, not sent back. A must-fix, a CI failure in the code, or a conflict goes back to him.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 13:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac662bb883b549142, resume 1 of 3)
+
+**PR**: #636 at `8439ca8e`
+**Addressed**: Integrated Review at `e2013c6e` (2026-12-01 12:59 -05:00)
+**Commits**: 8439ca8e
+
+### Actions
+- [x] The merge row now starts "Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged):". `git log --merges --first-parent HEAD ^origin/main` lists the three merges, and `git diff ee52cabb^1 ee52cabb -- docs/design.md` is empty. The rest of the row is unchanged and no line was added or removed, so the row's count and `wc -l docs/design.md` are both still 1347. `check_design_anchors.sh` passes — `docs/design.md:1293`
+
+### Checks
+Documentation-only change. Commits made with `SKIP=validate-script-tests`; every other hook ran. No suites and no full pre-commit pass were run: the full pass is the host's before the push, and CI checks the push.
