@@ -538,11 +538,11 @@ def test_a_stop_partway_through_the_removal(flat, tmp_path, capsys, monkeypatch)
     system = flat
     original = add_distro._remove_output_dir
 
-    def partly(path):
+    def partly(path, mounts):
         # One file of the first directory there is removed, then the run is stopped.
         files = sorted(p for p in Path(path).rglob("*") if p.is_file())
         if not files:
-            return original(path)
+            return original(path, mounts)
         files[0].unlink()
         raise Stopped(signal.SIGINT)
 
@@ -835,9 +835,114 @@ def test_a_layers_build_on_another_filesystem_is_refused(flat, capsys, monkeypat
     )
 
 
+def test_mount_points_are_field_5_of_mountinfo_with_escapes_decoded():
+    text = (
+        b"22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
+        b"97 22 8:1 /home/me/data /home/me/sys/core/build/my\\040data rw,relatime shared:1"
+        b" - ext4 /dev/sda1 rw\n"
+        b"98 22 0:50 / /home/me/tab\\011and\\134back rw - tmpfs tmpfs rw\n"
+    )
+    assert add_distro.mount_points(text) == {
+        "/",
+        "/home/me/sys/core/build/my data",
+        "/home/me/tab\tand\\back",
+    }
+
+
+def test_mount_points_of_this_process_include_the_root():
+    found = add_distro.mount_points()
+    if found is None:
+        pytest.skip("/proc/self/mountinfo cannot be read here")
+    assert "/" in found
+
+
+def _bind_mounts_below_build(monkeypatch, system, *below):
+    """`mount_points` names `<layer>/build/<below>` of each layer, at its place now and after
+    the move: a bind mount of a directory of the system's own filesystem, which neither the
+    device comparison nor `os.path.ismount` sees."""
+    real = add_distro.mount_points()
+    if real is None:
+        pytest.skip("/proc/self/mountinfo cannot be read here")
+    points = set(real)
+    for top in (system, system / "jazzy"):
+        for layer in (top, top / "core"):
+            for each in below:
+                points.add(os.path.realpath(layer / "build" / each))
+    monkeypatch.setattr(add_distro, "mount_points", lambda: frozenset(points))
+
+
+@pytest.mark.parametrize("below", ["c", "c/file.txt"])
+def test_a_bind_mount_below_output_is_refused(flat, capsys, monkeypatch, below):
+    # c/file.txt: a mount of a file, which no walk of the directories below build/ meets.
+    system = flat
+    _bind_mounts_below_build(monkeypatch, system, below)
+    real = os.path.realpath(system)
+    err = refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{real}/core/build/{below}: is a mount point, below {system}/core/build, which"
+        " the move removes",
+    )
+    assert f"{real}/build/{below}: is a mount point" in err
+
+
+def test_the_pre_walk_reads_the_mount_points_it_is_given(flat):
+    system = flat
+    mounts = frozenset({os.path.realpath(system / "core/build/c/file.txt")})
+    problems = add_distro.output_device_problems(
+        system, ["core", "build"], os.lstat(system).st_dev, mounts
+    )
+    assert problems == [
+        f"{os.path.realpath(system)}/core/build/c/file.txt: is a mount point, below"
+        f" {system}/core/build, which the move removes; it does not remove a mount point or what"
+        " is in it"
+    ]
+    mounts = frozenset({os.path.realpath(system / "build")})
+    problems = add_distro.output_device_problems(
+        system, ["core", "build"], os.lstat(system).st_dev, mounts
+    )
+    assert problems == [
+        f"{system}/build: is a mount point, and the move removes it; it does not remove a mount"
+        " point or what is in it"
+    ]
+
+
+@pytest.mark.parametrize("below", ["c", "c/file.txt"])
+def test_the_removal_reads_the_mount_points_it_is_given(flat, below):
+    system = flat
+    top = system / "core/build"
+    mounts = frozenset({os.path.realpath(top / below)})
+    with pytest.raises(add_distro.ManifestError, match="is a mount point"):
+        add_distro._remove_output_dir(top, mounts)
+    assert (top / "c/file.txt").is_file()
+
+
+def test_the_removal_does_not_descend_into_a_bind_mount(flat, capsys, monkeypatch):
+    # A bind mount that appears below build/ while the move is stopped is not emptied.
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_resolved")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    real = add_distro.mount_points
+    _bind_mounts_below_build(monkeypatch, system, "c")
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    err = capsys.readouterr().err
+    assert f"{os.path.realpath(system)}/jazzy/core/build/c: is a mount point" in err, err
+    assert "Unmount it; a move of this system" in err, err
+    assert "run `repos-manifest add-distro rolling` to finish it" in err, err
+    assert (system / "jazzy/core/build/c/file.txt").is_file()
+    monkeypatch.setattr(add_distro, "mount_points", real)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert not os.path.lexists(system / "jazzy/core/build")
+
+
 def _mount_point_below_build(monkeypatch):
-    """`os.path.ismount` says each `build/c` is a mount point: a bind mount of the system's own
-    filesystem, which the device comparison alone does not see."""
+    """Where the mount points cannot be read, `os.path.ismount` says each `build/c` is a mount
+    point."""
+    monkeypatch.setattr(add_distro, "mount_points", lambda: None)
     real = os.path.ismount
 
     def ismount(path):
@@ -847,7 +952,7 @@ def _mount_point_below_build(monkeypatch):
     monkeypatch.setattr(os.path, "ismount", ismount)
 
 
-def test_a_mount_point_below_output_on_the_same_filesystem_is_refused(flat, capsys, monkeypatch):
+def test_without_mountinfo_a_mount_point_below_output_is_refused(flat, capsys, monkeypatch):
     system = flat
     _mount_point_below_build(monkeypatch)
     err = refused(
@@ -861,8 +966,9 @@ def test_a_mount_point_below_output_on_the_same_filesystem_is_refused(flat, caps
     assert f"{system}/build/c: is a mount point" in err
 
 
-def test_the_removal_does_not_descend_into_a_mount_point(flat, capsys, monkeypatch):
-    # A mount point that appears below build/ while the move is stopped is not emptied.
+def test_without_mountinfo_the_removal_does_not_descend_into_a_mount_point(
+    flat, capsys, monkeypatch
+):
     system = flat
     stop = _stop_after(monkeypatch, "_move_resolved")
     assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
@@ -873,8 +979,6 @@ def test_the_removal_does_not_descend_into_a_mount_point(flat, capsys, monkeypat
     assert run(system, "add-distro", "rolling", "--yes") == 1
     err = capsys.readouterr().err
     assert f"{system}/jazzy/core/build/c: is a mount point" in err, err
-    assert "Unmount it; a move of this system" in err, err
-    assert "run `repos-manifest add-distro rolling` to finish it" in err, err
     assert (system / "jazzy/core/build/c/file.txt").is_file()
     monkeypatch.setattr(os.path, "ismount", real)
     assert run(system, "add-distro", "rolling", "--yes") == 0

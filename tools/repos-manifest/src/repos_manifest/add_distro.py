@@ -22,11 +22,12 @@ from __future__ import annotations
 
 import fcntl
 import os
+import re
 import stat
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import FrozenSet, List, Optional, Tuple
 
 import yaml
 
@@ -236,6 +237,44 @@ def recorded_layers(system: Path, distro: str, moved: bool = False) -> List[str]
 def _device(path: Path) -> int:
     """The filesystem `path` itself is on (not what a link leads to)."""
     return os.lstat(path).st_dev
+
+
+MOUNTINFO = "/proc/self/mountinfo"
+
+
+def mount_points(text: Optional[bytes] = None) -> Optional[FrozenSet[str]]:
+    """The mount points of this process: field 5 of each line of `/proc/self/mountinfo` (or of
+    `text`), its octal escapes such as `\\040` decoded; None when that file cannot be read (not
+    Linux). The kernel writes each as a path without links, so it is compared with a real path."""
+    if text is None:
+        try:
+            with open(MOUNTINFO, "rb") as found:
+                text = found.read()
+        except OSError:
+            return None
+    points = set()
+    for line in text.splitlines():
+        fields = line.split(b" ")
+        if len(fields) > 4:
+            point = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m.group(1), 8)]), fields[4])
+            points.add(os.path.normpath(os.fsdecode(point)))
+    return frozenset(points)
+
+
+def _is_mount(path: Path, mounts: Optional[FrozenSet[str]]) -> bool:
+    """`path` is a mount point: by `mounts` (real paths), or by `os.path.ismount` when there are
+    none, which does not see a bind mount of a directory of the same filesystem."""
+    if mounts is None:
+        return os.path.ismount(path)
+    return os.path.realpath(path) in mounts
+
+
+def _mounts_below(path: Path, mounts: Optional[FrozenSet[str]]) -> List[str]:
+    """Every one of `mounts` strictly below the real path of `path`, sorted."""
+    if mounts is None:
+        return []
+    top = os.path.realpath(path).rstrip(os.sep) + os.sep
+    return sorted(point for point in mounts if point.startswith(top))
 
 
 def _within(path: str, roots: List[Path]) -> bool:
@@ -584,12 +623,15 @@ def _permission_problem(directory: Path) -> Optional[str]:
     )
 
 
-def output_device_problems(system: Path, entries: List[str], root_device: int) -> List[str]:
-    """Every directory below a `build/`, `install/` or `log/` the move removes that is on
-    another filesystem than the system directory, such as a mount, or is a mount point (a bind
-    mount of the same filesystem among them), and such a `build/`, `install/` or `log/` that is
-    a mount point itself; and every directory there to be removed that the user cannot read,
-    write and search, so cannot empty. No link is followed."""
+def output_device_problems(
+    system: Path, entries: List[str], root_device: int, mounts: Optional[FrozenSet[str]]
+) -> List[str]:
+    """Every `build/`, `install/` or `log/` the move removes that is a mount point or has one
+    below it, by `mounts` (the mount points, or None where they cannot be read: then each
+    directory is checked with `os.path.ismount`, which does not see a bind mount of a directory
+    of the same filesystem); every directory there on another filesystem than the system
+    directory; and every directory there to be removed that the user cannot read, write and
+    search, so cannot empty. No link is followed."""
     tops: List[Path] = []
     problems: List[str] = []
     for entry in entries:
@@ -610,11 +652,19 @@ def output_device_problems(system: Path, entries: List[str], root_device: int) -
     for top in tops:
         if os.path.islink(top) or not top.is_dir():
             continue  # a link is refused by the checks above; a file is not walked
-        if os.path.ismount(top):
+        if _is_mount(top, mounts):
             problems.append(
                 f"{top}: is a mount point, and the move removes it; it does not remove a mount"
                 " point or what is in it"
             )
+            continue
+        below_top = _mounts_below(top, mounts)
+        for point in below_top:
+            problems.append(
+                f"{point}: is a mount point, below {top}, which the move removes; it does not"
+                " remove a mount point or what is in it"
+            )
+        if below_top:
             continue
         problem = _permission_problem(top)
         if problem is not None:
@@ -637,7 +687,7 @@ def output_device_problems(system: Path, entries: List[str], root_device: int) -
                         " the move removes; it does not remove across filesystems"
                     )
                     dirs.remove(name)
-                elif os.path.ismount(below):
+                elif _is_mount(below, mounts):
                     problems.append(
                         f"{below}: is a mount point, below {top}, which the move removes; it"
                         " does not remove a mount point or what is in it"
@@ -709,7 +759,7 @@ def plan_move(system: Path, config: Config, name: str, env: Env, check_lock: boo
                         f"{path / output}: is a link; the move removes build/, install/ and log/"
                         " and does not remove through a link"
                     )
-    problems.extend(output_device_problems(system, entries, root_device))
+    problems.extend(output_device_problems(system, entries, root_device, mount_points()))
     problems.extend(git_problems(system, entries, env))
     location, path_problems = recorded_paths(system, config, distro, moving)
     problems.extend(path_problems)
@@ -800,9 +850,11 @@ def _rename(source: Path, destination: Path) -> None:
         os.rename(source, destination)
 
 
-def _remove_output_dir(path: Path) -> None:
+def _remove_output_dir(path: Path, mounts: Optional[FrozenSet[str]]) -> None:
     """Remove one `build/`, `install/` or `log/` the move named by its layer: a directory whole,
-    without following a link inside it; a link at its place is not followed and stops the move."""
+    without following a link inside it; a link at its place is not followed and stops the move,
+    and so does a mount point at or below it, by `mounts` (see `_remove_tree`), before anything
+    is removed."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
@@ -813,21 +865,28 @@ def _remove_output_dir(path: Path) -> None:
             " through a link. Remove the link"
         )
     if stat.S_ISDIR(info.st_mode):
-        _remove_tree(path, _device(path.parent))
+        below = _mounts_below(path, mounts)
+        if below:
+            raise ManifestError(
+                f"{below[0]}: is a mount point, below {path}, and the move does not remove a"
+                " mount point or what is in it. Unmount it"
+            )
+        _remove_tree(path, _device(path.parent), mounts)
     else:
         os.unlink(path)
 
 
-def _remove_tree(path: Path, device: int) -> None:
+def _remove_tree(path: Path, device: int, mounts: Optional[FrozenSet[str]]) -> None:
     """The directory `path` and all below it, removed without following a link and without
-    crossing into another filesystem or a mount point: a directory on another, or a mount point,
-    stops the move before anything in it is removed."""
+    crossing into another filesystem or a mount point: a directory on another, or a mount point
+    by `mounts` (by `os.path.ismount` when they are None), stops the move before anything in it
+    is removed."""
     if _device(path) != device:
         raise ManifestError(
             f"{path}: is on another filesystem than {path.parent}, and the move does not remove"
             " across filesystems. Unmount it or move it out of the way"
         )
-    if os.path.ismount(path):
+    if _is_mount(path, mounts):
         raise ManifestError(
             f"{path}: is a mount point, and the move does not remove a mount point or what is in"
             " it. Unmount it"
@@ -837,7 +896,7 @@ def _remove_tree(path: Path, device: int) -> None:
             entries = list(found)
         for entry in entries:
             if entry.is_dir(follow_symlinks=False):
-                _remove_tree(Path(entry.path), device)
+                _remove_tree(Path(entry.path), device, mounts)
             else:
                 os.unlink(entry.path)
     except PermissionError:
@@ -913,8 +972,9 @@ def _remove_output(system: Path, move: Move) -> None:
                 )
             places.extend(target / entry / output for output in OUTPUT_DIRS)
     places.extend(target / entry for entry in move.move if entry in OUTPUT_DIRS)
+    mounts = mount_points()
     for place in places:
-        _remove_output_dir(place)
+        _remove_output_dir(place, mounts)
 
 
 def _write_config(system: Path, move: Move) -> None:
