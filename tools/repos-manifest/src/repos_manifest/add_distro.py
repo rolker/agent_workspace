@@ -829,12 +829,33 @@ def start_move(system: Path, config: Config, name: str, env: Env, move: Move, ru
         os.close(lock)
 
 
-def resume_move(system: Path, move: Move, run: _Run) -> None:
+def _another_move(system: Path, adding: str) -> Refusal:
+    return Refusal(
+        f"{moving_file(system)}: a move of this system into a directory per distro was stopped,"
+        f" begun to add distro {adding}",
+        f"Run `repos-manifest add-distro {adding}` to finish it",
+    )
+
+
+def resume_move(system: Path, stopped: Move, name: str, run: _Run) -> None:
     """A stopped move finished from `moving.yaml` alone: no manifest read, no check of the
-    tools, no question; the distro's lock is taken (a `Refusal` when held)."""
-    run.moving = move.adding
-    lock = hold_build_lock(system, move.distro, holder="add-distro")
+    tools, no question. `stopped` is the marker as read before the distro's lock; under the
+    lock (a `Refusal` when held) it is read again and only that is acted on: none there (a run
+    that held the lock finished the move) is nothing to do."""
+    lock = hold_build_lock(system, stopped.distro, holder="add-distro")
     try:
+        move = read_marker(system)
+        if move is None:
+            return
+        if move.adding != name:
+            raise _another_move(system, move.adding)
+        if move.distro != stopped.distro:
+            raise Refusal(
+                f"{moving_file(system)}: changed while this command was waiting; nothing was"
+                " changed",
+                f"Run `repos-manifest add-distro {name}` again",
+            )
+        run.moving = move.adding
         _steps(system, move, run)
     finally:
         os.close(lock)
@@ -924,12 +945,8 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
         stopped = read_marker(system)
         if stopped is not None:
             if name != stopped.adding:
-                raise Refusal(
-                    f"{moving_file(system)}: a move of this system into a directory per distro"
-                    f" was stopped, begun to add distro {stopped.adding}",
-                    f"Run `repos-manifest add-distro {stopped.adding}` to finish it",
-                )
-            resume_move(system, stopped, run)
+                raise _another_move(system, stopped.adding)
+            resume_move(system, stopped, name, run)
         config = read_config(system)
         check_system(system, config, name)
         env = None

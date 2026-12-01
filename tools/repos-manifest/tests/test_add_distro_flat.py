@@ -636,3 +636,31 @@ def test_a_resume_then_no_says_the_move_was_done(flat, capsys, monkeypatch):
     )
     assert not os.path.lexists(system / ".repos-manifest/moving.yaml")
     assert _config(system)["distros"] == {"jazzy": {}}
+
+
+def test_a_marker_read_before_another_run_finished_the_move_is_not_replayed(
+    flat, capsys, monkeypatch
+):
+    # Two runs ordered by hand: the second reads moving.yaml, the first then finishes the move
+    # and adds the distro, then the second takes the lock. It acts on the disk as it is then.
+    system = flat
+    stop = _stop_after(monkeypatch, "_write_marker")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    real_lock = add_distro.hold_build_lock
+    finished = []
+
+    def first_finishes_then_lock(*args, **kwargs):
+        if not finished:
+            finished.append(True)
+            assert run(system, "add-distro", "rolling", "--yes") == 0
+            finished.append(_unlocked(snapshot(system.parent)))
+        return real_lock(*args, **kwargs)
+
+    monkeypatch.setattr(add_distro, "hold_build_lock", first_finishes_then_lock)
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    assert _unlocked(snapshot(system.parent)) == finished[1]
+    err = capsys.readouterr().err
+    assert "distro rolling is already recorded in this system" in err
+    assert sorted(os.listdir(system / ".repos-manifest/resolved")) == ["jazzy", "rolling"]
