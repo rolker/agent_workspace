@@ -339,12 +339,15 @@ top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)" || top=""
 
 has_branch() { git -C "$ROOT" rev-parse -q --verify "refs/heads/$1" >/dev/null 2>&1; }
 # file_on_default <path>: <path> is a file on the default branch: its tree
-# entry's mode is 100644 or 100755, so not a directory and not a committed
-# symlink (a blob too, holding its target's path).
+# entry names <path> itself (not a child of `docs/`) and its mode is 100644
+# or 100755, so not a directory and not a committed symlink (a blob too,
+# holding its target's path).
 file_on_default() {
-    local entry=""
+    local entry="" path="$1"
     [[ -n "$DEFAULT_BRANCH" ]] || return 1
-    IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree -z --full-tree "$DEFAULT_BRANCH" -- "$1" 2>/dev/null)
+    while [[ "$path" == ./* ]]; do path="${path#./}"; done
+    IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree -z --full-tree "$DEFAULT_BRANCH" -- "$path" 2>/dev/null)
+    [[ "$entry" == *$'\t'* && "${entry#*$'\t'}" == "$path" ]] || return 1
     [[ "$entry" == 100644\ blob\ * || "$entry" == 100755\ blob\ * ]]
 }
 DEFAULT_BRANCH=""

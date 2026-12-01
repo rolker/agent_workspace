@@ -739,6 +739,22 @@ g -C "$R/noroad" add -A && g -C "$R/noroad" commit -q -m symlink
 root_of "$R/noroad"
 [[ "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" && "$(val check_roadmap_rows)" == run ]] \
     && pass "a committed symlink at docs/roadmap.md on the default branch: ROADMAP.md, the file, is taken" || fail "noroad symlink: '$OUT'"
+# file_on_default on its own (no caller passes these paths today: the
+# candidates are fixed and a setting names an existing file): the entry
+# must name the path itself, so `docs/`, whose first child is a file, is
+# not a file; a leading ./ names the same path.
+fod_repo="$SB/fod"
+mkdir -p "$fod_repo/docs" && printf 'r\n' > "$fod_repo/docs/a.md"
+g -C "$fod_repo" init -q && g -C "$fod_repo" add -A && g -C "$fod_repo" commit -q -m one
+fod="$(sed -n '/^file_on_default() {/,/^}/p' "$SRC/sitrep_root.sh")"
+# shellcheck disable=SC2034  # ROOT and DEFAULT_BRANCH are read by the eval'd function
+if [[ -n "$fod" ]] && (eval "$fod"; ROOT="$fod_repo" DEFAULT_BRANCH=main
+        file_on_default docs/a.md && file_on_default ./docs/a.md \
+        && ! file_on_default docs/ && ! file_on_default docs && ! file_on_default docs/b.md); then
+    pass "file_on_default: docs/a.md and ./docs/a.md are files; docs/, docs and a missing path are not"
+else
+    fail "file_on_default: '$fod'"
+fi
 root_of "$R/nonedoc"
 [[ "$(val roadmap_default)" == "" && "$(val check_roadmap_rows)" == "skipped (this project keeps no roadmap document (roadmap=none in its settings))" \
     && "$(val check_part_merged)" == run ]] \
