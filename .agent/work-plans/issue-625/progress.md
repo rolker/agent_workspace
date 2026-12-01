@@ -782,3 +782,12 @@ Scope: the owner answered "Fix F1, then merge", so this entry checks only the F1
 
 ### False positives
 - None this round.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:31 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's answer at the findings checkpoint was "Fix F1, then merge (Recommended)": merge once the F1 fix is in and the host has checked it is that one change and its test, with no further question. The fix is ece6ad6b, checked by the host and confirmed by the integrated review at the head (0 must-fix). The fourteen deferred suggestions are recorded as a comment on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7319438469). The merge is run without relaxing flags, so merge_pr.sh waits for CI.
