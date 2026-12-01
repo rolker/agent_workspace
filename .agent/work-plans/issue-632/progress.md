@@ -779,3 +779,17 @@ Fourth triage, after the docs-only Change log fix (db805ceb). No review and no c
 - [ ] (suggestion, Local Review @ 37bec57d) the merge row says main was merged "twice (merge commits b545966a and 22202012)", but the branch has three merges of main: ee52cabb too, which left docs/design.md unchanged (1337 before and after; confirmed). Fix here: a factual error in the design document's record, one line, no count change (the row stays 1347, the file stays 1347 lines). Recommended wording for the start of the row at docs/design.md:1293, replacing "Main merged into issue 632's branch twice (merge commits b545966a and 22202012, pull request 636):" with "Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged):", the rest of the row as it is — `docs/design.md:1293`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 13:00 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Q1 "How should this be finished?": the owner chose "Fix the word, merge if no must-fix (Recommended)": "A fix pass corrects the one line; the loop re-reviews and triages it. If that review has no must-fix and CI is green (after the rerun), I merge without asking again, recording any further suggestions as deferred. Only a must-fix, a CI failure in the code, or a conflict comes back to you. A merge is undone only by a revert."
+
+F1: docs/design.md's Change log merge row says main was merged "twice (merge commits b545966a and 22202012, pull request 636)"; the branch has three merges of main. The row's start becomes "Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged):", the rest as it is, no line count changes.
+
+This answer carries the owner's merge decision for this pull request on its stated condition: the next review has no must-fix and CI is green on the head. Further suggestions from that review are recorded as deferred, not sent back. A must-fix, a CI failure in the code, or a conflict goes back to him.
