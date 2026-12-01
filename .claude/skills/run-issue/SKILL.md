@@ -1187,9 +1187,13 @@ again when it does not. It never waits on GitHub.
   the fix pass could not reproduce it there: the failure entry carries
   `Full pass: failed on <head sha>, trial-merged with main <main sha>`
   beside the quote, and the `address-findings` handoff tells the fix
-  pass to merge `origin/main` into the branch first (a commit of its
-  own), reproduce the failure on that tree with the quoted suite or hook,
-  then fix it. That merge makes the review stale, as a conflict's does:
+  pass to merge that line's `<main sha>` into the branch first, after
+  `git fetch origin main` (a commit of its own; never the moving
+  `origin/main`, so the tree is the one that failed), reproduce the
+  failure on that tree with the quoted suite or hook, then fix it. A
+  failure of the manifest suite is reproduced with the guarded command
+  under "The manifest suite" (below), run in the issue's worktree, never
+  a plain `pytest`, which imports the main checkout's code and passes. That merge makes the review stale, as a conflict's does:
   the cost of a failure the branch alone cannot show. After the pass, or
   the conflict, whatever the result, remove the trial worktree, alone in
   its command (the owner's rule on deletes):
@@ -1249,7 +1253,7 @@ again when it does not. It never waits on GitHub.
   with the failure quoted, as for a CI failure (above), and records his
   new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
   the failure; on `address` the handoff quotes it too, with the merge of
-  `origin/main` first when the pass ran on a trial merge (above). A `merge` answer
+  the recorded `<main sha>` first when the pass ran on a trial merge (above). A `merge` answer
   to that dialog stands as given, like one to the second-failure dialog
   before the question: the pass does not run again for it (its entry
   quotes the failure, which is what a resumed host reads, "When" above).

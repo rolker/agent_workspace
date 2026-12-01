@@ -111,10 +111,15 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   full pre-commit pass (`run-issue` step 7, or step 9's pass before the
   merge question, a conflict of its trial merge with main included: the
   fix then merges `origin/main` into the branch and resolves it; and a
-  failure the entry says was seen `trial-merged with main`: the fix
-  first merges `origin/main` into the branch, a commit of its own, so it
-  can reproduce the failure on that tree with the quoted suite or hook,
-  then fixes it; that merge makes the review stale, as a conflict's
+  failure the entry says was seen `trial-merged with main <main sha>`:
+  the fix first merges that `<main sha>` into the branch, after `git
+  fetch origin main` (a commit of its own, never the moving
+  `origin/main`), so it can reproduce the failure on that tree with the
+  quoted suite or hook, then fixes it; a failure of the manifest tool's
+  suite is reproduced with run-issue step 9's guarded command
+  (`PYTHONPATH` set to the worktree's `tools/repos-manifest/src` and the
+  import guard before `pytest`), never a plain `pytest`, which imports
+  the main checkout's code and passes; that merge makes the review stale, as a conflict's
   does), that failure is an open finding only while no
   `## Implementation` entry with `**Status**: complete` follows the
   checkpoint that quotes it. Once one does, a fix pass has answered it: a
