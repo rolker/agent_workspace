@@ -264,3 +264,22 @@ Suggestions, deferred by the fix pass, for the owner at the merge question:
 - **S6** A user naming several distros should get --distro-dirs; the skill passes it only on an explicit ask — .claude/skills/onboard-project/SKILL.md:286
 - **S7** The "What it reads" bullet still names only the per-distro paths, and a list line lost its indent — docs/manifest/design.md:170,656
 - **S8** The "--manifest takes only a local file" sentence is out of date since issue 615 (older than this branch) — .agent/projects.local.example:55
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 09:25 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: approved
+
+**PR**: #634 at `276af67e`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 5
+
+Cross-model: codex complete (EXIT=0; title, URL and diff only). Lead checked each Codex must-fix against the source and rated both suggestions (below). Lead also read the unreviewed fix pass (40568a27, dda924a4, b690126b): no must-fix. Ran: `test_ros2_colcon.sh` at 276af67e, 1617 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) The flat collision check covers only a layer named `worktrees`, not a registered `--worktrees` path that is a layer's directory (`--worktrees <root>/core`). Codex rated it must-fix; downgraded: register_project.sh has no overlap check for either layout (`--worktrees <root>/<distro>` on a root with a directory per distro is the same case), so it is not a regression, and the default path is guarded. Fixing it means checking the registered path against every layer directory — `.agent/project_types/ros2_colcon/adapter.sh:1122`
+- [ ] (suggestion) Swap race in `_rc_tool_layout`: when `layers.txt` is missing mid-swap and `resolved/` is back by the next test, a flat root reads as `dirs` (code read at 867-879; not reproduced, the window is two renames). Codex rated it must-fix; downgraded: the call then fails loud (a layer taken as a distro, refused by the tool or by `_rc_tool_read_layers`), with no write, and a rerun works. Re-check `layers.txt` before printing `dirs` — `.agent/project_types/ros2_colcon/adapter.sh:867`
+- [ ] (suggestion) The worktrees-layer refusal says rename then sync; if init already cloned into `<root>/worktrees`, the tool will not move those checkouts by itself, so say to follow the tool's move instructions (codex) — `.agent/project_types/ros2_colcon/adapter.sh:1125`
+- [ ] (suggestion) Fix pass 40568a27: `--sync` now skips the worktrees-layer check even before the manifest is renamed, so the adapter's sync runs the tool, which writes that layer into `<root>/worktrees`; the same as running the tool by hand, but the adapter no longer stops it (lead) — `.agent/project_types/ros2_colcon/adapter.sh:1122`
+- [ ] (suggestion) Fix pass b690126b: a flat root whose first resolve never finished reads as `dirs`, so the set-up refusal prints `setup --distro <distro>`, which that root then cannot use for another distro (lead) — `.agent/project_types/ros2_colcon/adapter.sh:1684`
