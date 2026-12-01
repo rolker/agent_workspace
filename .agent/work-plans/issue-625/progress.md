@@ -330,3 +330,11 @@ Told that triage found no must-fix and ten open suggestions on pull request 634 
 **Decided-by**: host (part 1 merged as pull request 634; the plan names part 2 in one line only, so it is not a reviewed plan to implement)
 
 The owner started this part: "start part 2 of 625". Part 2: a flat system is moved into a directory for its distro without cloning again, in the manifest tool, so that a flat root can gain a second distro. Host directions for the plan: the tool's add-distro does the move when run on a flat system (it shows what will move and asks, with --yes as today), then adds the distro; it refuses first, with nothing changed, when a clone has uncommitted or unpushed work or when the workspace's package worktrees exist under the root; no rollback, merge or partial-move handling beyond leaving a stopped move resumable or plainly reported; build, install and log directories and setup.bash are not moved but made again; the adapter's flat-root refusal for setup --distro <other> is replaced by calling the tool; the texts that say a flat root cannot gain a distro are corrected.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 10:15 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `bcf9ca99`
+
+Revision for part 2 (part 1 marked delivered, pull request 634). The tool's add-distro, run on a flat system with one distro, refuses first (tracked changes, unpushed commits, linked work trees in a clone, a held distro lock, an existing target), then under the distro's lock moves each layer directory and the resolved files into <root>/<distro>/, removes build/install/log and the build record, flips config.yaml's layout, and adds the distro; a marker file (.repos-manifest/moving.yaml) makes a stopped move resumable by running add-distro again and makes every other command refuse meanwhile. sync and build re-read config.yaml under their lock. The adapter calls add-distro instead of refusing; every "cannot gain a distro" text is corrected. One PR.
