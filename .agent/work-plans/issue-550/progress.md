@@ -1047,3 +1047,29 @@ Narrow convergence check of round 3's F1 to F5 and the fix diff `2e9f326e..94ff4
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the full pass failed; the owner's 2026-11-13 rule sends a failure back as findings)
+**After**: publish
+**Decision**: address
+
+The round 4 pre-push review approved with nothing open (9834095f). The host's full pre-commit pass on that head, main at cf023119 already contained, failed in one hook; every other hook passed and no hook rewrote a file.
+
+Failing hook: validate-script-tests (exit code 2). 53 of 54 suites passed. The failing lines:
+
+```
+--- run_script_tests: test_plugin_manifest.sh FAILED, left files in its TMPDIR, in 1s (50 of 54 done)
+test_plugin_manifest: 12 passed, 0 failed
+run_script_tests: FAILED at test_plugin_manifest.sh (suite 23 of 54) after 1s — it left 1 entry behind in TMPDIR (/tmp/run-script-tests.TQ0az8/tmp/test_plugin_manifest.sh):
+/tmp/run-script-tests.TQ0az8/tmp/test_plugin_manifest.sh/claude-1000
+run_script_tests: 1 of 54 suites failed in 316s: test_plugin_manifest.sh
+```
+
+Not caused by this branch: the same runner on the main checkout at 3638065d, unchanged, fails the same way ("run_script_tests: 1 of 54 suites failed in 318s: test_plugin_manifest.sh"). The suite's twelve assertions pass; its last one runs `claude plugin validate .` (claude 2.1.333 on this machine), and the entry left behind is named `claude-<uid>`. This branch changes neither the suite nor the plugin files; the suite is in scope because skill text changed. CI has no claude CLI, so it skips that assertion and does not see this.
+
+The fix goes through the loop on this branch, since every full pass on a machine with the claude CLI fails until it is fixed: the suite must not leave that entry behind; the runner's leak check is not weakened.
+
+The previous full-pass result was a pass (the publish checkpoint of 2026-11-30 13:54), so this is not a second failure in a row.
