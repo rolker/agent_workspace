@@ -918,3 +918,35 @@ Cross-model and fresh adversarial reviewers:
 - [x] (suggestion) Only the non-conflict trial failure writes a greppable `Full pass: failed on` line. Writing it on every failure record, the owner's included, would let a resumed host read "in a row" without parsing prose (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1110-1116`
 - [x] (suggestion) Under the manifest rule, a step-7 pass run after a pre-merge fix could be read as seeing only `publish`/`rounds` entries. Say that merge and findings entries count for every pass. That pass is also spent again at `checkpoint:merge`, where step 7's line never stands for a manifest branch (Gemini) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:853-863`
 - [x] (suggestion) The orchestrator's `findings` row lets the host answer `address` unconditionally, while run-issue gives the owner a findings dialog re-shown after his merge answer failed the pass. Add the same exception the `merge` row has (Gemini) — `.claude/skills/orchestrator/SKILL.md:78`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 1 of 3)
+
+**Branch**: feature/issue-550 at `306fed53`
+**Addressed**: Local Review (Pre-Push) at `96e42740` (2026-12-01 10:43 -05:00)
+**Commits**: 64c3d713, 7f98f0e1, 017cf1c0, e904a3ca, 61c45a28, ba7ae20a, 306fed53
+
+Part 2a round-2 fixes; text only. `merge_pr.sh`, its tests, the ADRs and `.github/workflows` untouched; nothing states or presumes the CI wait is removed for any kind of pull request.
+
+### Actions
+- [x] MF1 the `**CI**: none` re-check reads the fetch's stderr too: `Warning: Failed to fetch CI check-runs` is CI not known, treated as `pending`, never no CI; pinned (64c3d713) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] MF2 a manifest suite failure is reproduced with step 9's guarded command (`PYTHONPATH` and import guard), never a plain `pytest`; pinned in both skills (7f98f0e1) — run-issue step 9, `address-findings/SKILL.md` step 2
+- [x] S2 the fix pass merges the failure line's `<main sha>` after `git fetch origin main`, never the moving `origin/main` (7f98f0e1, same sentences as MF2)
+- [x] S6 every failure record carries `Full pass: failed on <head sha>, <form>`, owner's answers and conflicts included (017cf1c0) — run-issue step 9
+- [x] S1 a merge answer over a quoted failure stands only while that line's head and main pass the stands test; otherwise the pass runs again (017cf1c0) — run-issue steps 9 and 11
+- [x] S3 a failed identity script: no pass ran, nothing passed, no branch failure recorded; trial worktree removed, merge made again, else told to the owner (e904a3ca) — run-issue step 9
+- [x] S4 "still open" is `gh pr view <M> --json state,mergedAt` reading `OPEN`; `merge-refused` carries the `Full pass:` line and counts as a pass end (61c45a28) — run-issue steps 7 and 9
+- [x] S5 the pre-merge "in a row" reads only this pull request's entries (`**When**` not before `gh pr view <M> --json createdAt`), so an earlier pull request's failure, merged or closed unmerged, does not count; orchestrator sentence aligned (61c45a28) — run-issue step 7, `orchestrator/SKILL.md`
+- [x] S7 every pass reads the merge/findings entries (61c45a28); under the manifest rule the fix for a failed pre-merge pass is checked by that pass (trial merge, manifest suite), which then stands at `checkpoint:merge`; manifest bullet only, no rule row or quoted words changed (ba7ae20a) — `host_standing_rules.md:56`, run-issue step 7
+- [x] S8 orchestrator `findings` row: host `address` for a failed pass only before the dialog; every answer to a dialog quoting a full-pass failure is the owner's (306fed53) — `orchestrator/SKILL.md:78`
+
+### Mechanism choices (for the owner's veto)
+- S5: "this pull request" is judged by the entry's `**When**` against the pull request's `createdAt`, not by `pr_start.py` (which draws no boundary at a pull request closed unmerged).
+- S7: after a pre-merge fix under the manifest rule, a later pre-merge failure still goes to the owner even when that re-run passed in between (only `merge`/`findings`/`merge-refused` entries reset it): conservative, may reach him once early.
+- S3: an identity failure is a host setup problem, not answered `address`.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
