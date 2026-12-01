@@ -274,6 +274,16 @@ go --repo "$SLUG" --roadmap "$SB/crlf.md"
 clean crlf && grep -qxF "stale_row=3${T}Crlf row${T}planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
     && pass "CRLF row read" || fail "crlf: $OUT"
 
+echo "TEST: the deadline counts the roadmap read too"
+reset
+slow="$SB/slowbin"
+mkdir -p "$slow"
+printf '#!/usr/bin/env bash\nsleep 2\nexec %q "$@"\n' "$(command -v git)" > "$slow/git"
+chmod +x "$slow/git"
+PATH="$slow:$PATH" SITREP_CARRIED_DEADLINE=1 go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref main
+clean slow-read && [[ "$OUT" == "carried=unknown (gh could not list acme/ws's issues: the check's limit of 1 seconds ran out)" ]] \
+    && [[ ! -s "$SB/calls" ]] && pass "a 2 s roadmap read uses up a 1 s deadline: unknown, no GitHub call" || fail "slow-read: $OUT"
+
 echo "TEST: GitHub unreadable gives unknown, never a count"
 for how in fail junk sleep; do
     reset

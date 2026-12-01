@@ -83,7 +83,7 @@
 #   gh pr list --state merged --limit 2000 --json number,title,body,closingIssuesReferences,mergedAt,url
 # Each is bounded at 30 seconds (SITREP_CARRIED_GH_TIMEOUT overrides) and the
 # whole check at 60 (SITREP_CARRIED_DEADLINE overrides), whole seconds above
-# 0. Every value from GitHub is printed with newlines and other control
+# 0; the 60 run from the script's start, so the roadmap read counts too. Every value from GitHub is printed with newlines and other control
 # characters replaced by a space, so it cannot split a line or add a record.
 #
 # Exit: 0 whenever a carried= line is printed; 2 on usage.
@@ -93,6 +93,10 @@
 
 set -uo pipefail
 
+# The check's deadline counts from here (EPOCHREALTIME is bash 5's; an
+# older bash gives whole seconds).
+STARTED="${EPOCHREALTIME:-$(date +%s)}"
+STARTED="${STARTED/,/.}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
@@ -168,7 +172,11 @@ REPO = os.environ["CARRIED_REPO"]
 FULL = "github.com/" + REPO
 TIMEOUT = int(os.environ["CARRIED_TIMEOUT"])
 LIMIT = int(os.environ["CARRIED_DEADLINE"])
-DEADLINE = time.monotonic() + LIMIT
+try:
+    SPENT = max(0.0, time.time() - float(os.environ.get("CARRIED_STARTED", "")))
+except ValueError:
+    SPENT = 0.0
+DEADLINE = time.monotonic() + LIMIT - SPENT
 WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
 LIST_LIMIT = 2000
 PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:issues?\s+)?"
@@ -370,7 +378,7 @@ except Exception as e:
 PY
 
 if out="$(printf '%s\n' "$ROWS" | CARRIED_REPO="$REPO" CARRIED_ROADMAP="$([[ -n "$ROADMAP" ]] && echo 1 || echo 0)" \
-    CARRIED_TIMEOUT="${SITREP_CARRIED_GH_TIMEOUT:-30}" CARRIED_DEADLINE="${SITREP_CARRIED_DEADLINE:-60}" \
+    CARRIED_TIMEOUT="${SITREP_CARRIED_GH_TIMEOUT:-30}" CARRIED_DEADLINE="${SITREP_CARRIED_DEADLINE:-60}" CARRIED_STARTED="$STARTED" \
     python3 -I -c "$CARRIED_PY")" && [[ "$out" == carried=* ]]; then
     printf '%s\n' "$out"
 else
