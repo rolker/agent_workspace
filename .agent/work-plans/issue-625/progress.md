@@ -132,3 +132,12 @@ Sound split and approach. The layout reader contradicts the adapter's stated bou
 - [ ] Handle flat set-aside directories (finding 2)
 - [ ] Add the missed files and messages (finding 3) and the `worktrees` layer refusal (finding 4)
 - [ ] Use layout-neutral wording at `register_project.sh:916` (finding 5); decide the onboarding question (finding 6)
+
+## Checkpoint
+
+**When**: 2026-12-01 08:21 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (the plan review's five must-change items and two decisions are mechanism)
+
+Host directions for the revision: (1) the adapter reads the layout from the resolved files it already reads (resolved/layers.txt present means flat; the distro from that file's "# distro:" head comment, "(none)" refused), not from config.yaml and not through the tool's Python; this replaces the host's earlier "reads the layout from config.yaml / status --json", because docs/design.md and the adapter's header say the tool is called by CLI only and the adapter does not read config.yaml. (2) The set-aside resolve directories of a flat system are recognised during a sync. (3) Every place the review lists that states <root>/<distro>/ or init --distro-dirs is corrected. (4) A flat root with a layer named "worktrees" is refused. (5) The note at register_project.sh:916 is worded to hold for both layouts. Scope: the config.yaml refusal tests and the stub tool's flat add-distro are cut. Onboarding asks no new question: its dry run states the layout the root will get and names --distro-dirs as the way to get a directory per distro.
