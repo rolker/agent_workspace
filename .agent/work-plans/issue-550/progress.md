@@ -1023,3 +1023,27 @@ Part 2a round-3 fixes; text only. `merge_pr.sh`, its tests, the ADRs, workflows 
 
 ### Suites
 Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3487873bd11d85d0, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `9a85037a`
+**Base**: origin/main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 4 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Narrow convergence check of round 3's F1 to F5 and the fix diff `2e9f326e..94ff400e`. Cross-model: skipped (round-4 convergence check, per handoff). The adversarial read was done by the lead, on the 27 changed lines only. test_skill_paths.sh: 287 passed, 0 failed. Untouched: `merge_pr.sh`, its tests, `docs/decisions`, `.github/workflows`. No sentence presumes the CI wait is removed.
+
+- F1 is closed. The waiver reads `^Full pass: failed on ` and tests only the head and main parts, with no manifest-count condition, so on a manifest branch too his merge answer stands while the head and main are unchanged (records-only moves pass `_bookkeeping.sh --review`). The new fragments sit in an existing `has` call, which fails when any fragment is missing (checked from `has()` in the test's source; no copy made).
+- F2 is closed. It is true of `pr_start.py`: only a `**Decision**: merge` at `merge` or `findings` arms the boundary, so a pull request closed unmerged draws none. The new text says so, and step 13's "Where a pull request ends" exists.
+- F3 was deferred by the host (conservative, listed for the owner's veto). It is not counted.
+- F4 is closed. Address-findings and run-issue step 9 now give one rule: merge the recorded `<main sha>`, a conflict included. Neither file still says to merge `origin/main` into the branch.
+- F5 is closed. The `findings` row gives the host `address` and the owner every answer to a findings dialog shown again after a failed pass on his merge answer. That matches run-issue step 9, where no pass runs before a `findings` dialog.
+
+### Findings
+- [ ] No issues found. LGTM.
