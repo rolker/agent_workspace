@@ -187,9 +187,12 @@ lacks is the check.
   (`.repos-manifest/.resolved.new-*` or `.resolved.old-*`, no `resolved/`), the distro is not
   known: `setup` and `sync` run the tool's `sync` with no `--distro`, and every other call is
   refused, naming that `sync`. `setup --distro <x>` runs the tool's `sync --distro <x>` when
-  `<x>` is the root's distro, and otherwise refuses before calling the tool: a flat root cannot
-  gain a distro until it can be moved into a directory per distro, which is not built yet (see
-  "A project instance is a system directory"). A session may be started at the root or in a
+  `<x>` is the root's distro, and otherwise refuses before calling the tool, exit 1, printing
+  `cd <root> && <tool> add-distro <x>` for the user to run: the tool's `add-distro` moves the
+  root's distro into a directory of its own first (see "A project instance is a system
+  directory"), with its own question, and the adapter never runs that move. While the tool's
+  `.repos-manifest/moving.yaml` is there (a move that was stopped), every verb that reads the
+  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it. A session may be started at the root or in a
   layer's directory (ADR-0023's rule for a plain subdirectory; `session_root.sh` prints
   `subdir=<layer>`).
 - **The distro.** The directory the call comes from decides (the owner, 2026-11-18). A call
@@ -471,17 +474,23 @@ later moves nothing:
     ...
 ```
 
-A flat directory cannot gain a second distro yet: the tool's `add-distro` refuses a flat
-system, and the adapter's `setup --distro <other>` refuses before calling it. Moving a flat
-directory into a directory per distro without cloning again is the second part of issue 625
-and is not built. Until it is, a second distro needs a directory set up with `--distro-dirs`.
+A flat directory gains a second distro by the tool's `add-distro`, run in the directory
+(issue 625 part 2): it moves the directory's one distro into `<root>/<distro>/` without cloning
+again, removes that distro's `build/`, `install/` and `log/` (they hold the old paths; the
+owner's "Remove them (Recommended)", 2026-12-01), so its next build is a full one, and then adds
+the new distro; after it the directory has a directory per distro. Uncommitted and unpushed
+work moves with its clone. It asks first, and refuses with nothing changed when a clone has
+linked work trees (a package worktree among them). The adapter does not run it: its
+`setup --distro <other>` on a flat root refuses and prints the tool's command. How the move
+goes, and what a stop leaves, is in the tool's design ("On a flat system" under "Adding a
+distro").
 
 The adapter becomes thin: each of its verbs calls one of the tool's commands in the
 instance's directory, for one distro.
 
 | Adapter verb | Today | Target |
 |---|---|---|
-| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init` for a directory that is not set up yet, with `--distro-dirs` when it is asked for (flat otherwise); `repos-manifest add-distro` for a distro an instance with a directory per distro does not have yet (built: the adapter's `setup --distro <x>`, without `--manifest-ref`), with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
+| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init` for a directory that is not set up yet, with `--distro-dirs` when it is asked for (flat otherwise); `repos-manifest add-distro` for a distro an instance with a directory per distro does not have yet (built: the adapter's `setup --distro <x>`, without `--manifest-ref`; on a flat instance the person runs the tool's `add-distro <x>` in the directory, which moves its distro first and which that `setup --distro <x>` prints), with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
 | `sync` | On the bootstrap route: update each repo with git | `repos-manifest sync` |
 | `build` | `colcon build` per layer | `repos-manifest build`, with that distro's environment sourced first |
 | `test` | `colcon test` per layer | Stays in the adapter: `colcon test` per layer, over the layers the tool resolved. The tool has no test command |

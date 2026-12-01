@@ -56,8 +56,9 @@ from .system import (
 )
 
 FLAT_LAYOUT_LINE = (
-    "Layout: one directory for the system, with no directory per distro. A distro cannot be"
-    " added to this system later. To be able to add one, set up with --distro-dirs."
+    "Layout: one directory for the system, with no directory per distro. Adding a distro later"
+    " with add-distro moves this one into a directory of its own; to have one from the start,"
+    " set up with --distro-dirs."
 )
 
 
@@ -324,12 +325,16 @@ def _init(
     with reporting_oserror():
         found = find_system(system)
         if found is not None:
-            # One that cannot be read is that error, not the refusal.
-            dirs = read_config(found).layout == LAYOUT_DISTRO_DIRS
+            # One that cannot be read is that error, not the refusal; so is a stopped move into
+            # a directory per distro, which names the command that finishes it.
+            # A system with distros can gain one: a flat one by moving into a directory per
+            # distro first, which add-distro does.
+            found_config = read_config(found)
+            can_add = found_config.distros is not None
             raise Refusal(
                 f"a system is already set up in {found}",
                 "Run `repos-manifest sync` there to bring it in line with its manifest"
-                + (", or `repos-manifest add-distro <name>` to add a distro" if dirs else ""),
+                + (", or `repos-manifest add-distro <name>` to add a distro" if can_add else ""),
             )
         if len(distros) > 1 and not distro_dirs:
             raise Refusal(

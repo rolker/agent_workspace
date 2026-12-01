@@ -321,3 +321,541 @@ Verdict: approved, 0 must-fix. Ran `test_ros2_colcon.sh` at 4a11663f: 1617 passe
 **Decided-by**: owner
 
 Told that triage found no must-fix and ten open suggestions on pull request 634 and that the host was waiting for CI before the merge question, the owner said: "CI has been flakey so merge without ci". The merge is run with merge_pr.sh --no-wait on his word for this merge; at that moment 6 of 10 checks had passed and 4 were pending (Lint in one run, the tool's tests on Python 3.10 and 3.14). The ten suggestions were not listed to him one by one before his answer; they are deferred and recorded as a comment on issue 625 itself (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572), which stays open for part 2, and are listed in the hand-back.
+
+## Checkpoint
+
+**When**: 2026-12-01 10:02 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (part 1 merged as pull request 634; the plan names part 2 in one line only, so it is not a reviewed plan to implement)
+
+The owner started this part: "start part 2 of 625". Part 2: a flat system is moved into a directory for its distro without cloning again, in the manifest tool, so that a flat root can gain a second distro. Host directions for the plan: the tool's add-distro does the move when run on a flat system (it shows what will move and asks, with --yes as today), then adds the distro; it refuses first, with nothing changed, when a clone has uncommitted or unpushed work or when the workspace's package worktrees exist under the root; no rollback, merge or partial-move handling beyond leaving a stopped move resumable or plainly reported; build, install and log directories and setup.bash are not moved but made again; the adapter's flat-root refusal for setup --distro <other> is replaced by calling the tool; the texts that say a flat root cannot gain a distro are corrected.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 10:15 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `bcf9ca99`
+
+Revision for part 2 (part 1 marked delivered, pull request 634). The tool's add-distro, run on a flat system with one distro, refuses first (tracked changes, unpushed commits, linked work trees in a clone, a held distro lock, an existing target), then under the distro's lock moves each layer directory and the resolved files into <root>/<distro>/, removes build/install/log and the build record, flips config.yaml's layout, and adds the distro; a marker file (.repos-manifest/moving.yaml) makes a stopped move resumable by running add-distro again and makes every other command refuse meanwhile. sync and build re-read config.yaml under their lock. The adapter calls add-distro instead of refusing; every "cannot gain a distro" text is corrected. One PR.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 10:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: needs-work
+
+**Issue**: #625 — ros2_colcon: support a root without a directory per distro, and moving it to several distros later
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `bcf9ca99`
+**Branch**: `feature/issue-625`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Wanted 2 only; one PR is right (the end-to-end test needs tool and adapter). The adapter's marker routing to add-distro goes with finding 1. |
+| Issue alignment | Needs work | Serves: "manifest-driven project setup (README, Workspace goals); `docs/manifest/design.md#a-project-instance-is-a-system-directory`; `tools/repos-manifest/docs/design.md#more-than-one-distro`". Adapter step 7 contradicts the host's decision (finding 1). |
+| File targeting | Good | Every "cannot gain" text listed. |
+| Consequences | Needs work | Manifest path inside a moved layer missed (finding 2). |
+| Principle alignment | Needs work | Resume depends on the manifest (finding 3); removal order makes resume look in two places (finding 5). |
+| ADR compliance | Good | 0017, 0022, 0023 handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** plan.md:32, :71, :120 — the host decided that on a flat root `setup --distro <other>` refuses and prints `cd <root> && <tool> add-distro <other>`, never `--yes`. Replace step 7: refuse exit 1 with that command; with `moving.yaml`, `_rc_tool_usable` refuses every verb naming the same command (no routing of `setup --distro` to the tool). `_rc_setup_already_refusal` on flat names the tool command. Adapter tests: refusal text; the real-tool test runs the tool's `add-distro` directly, then adapter `sync`/`repos`/`build` in each distro. Drop open question :120.
+2. **[Consequences]** `config.manifest` is a path relative to `<root>` or absolute (`cli.py:126`, `init.py:147`); a manifest inside a layer's clone (likely for project11) is unreadable after the move. Refuse before the question when the recorded path resolves inside a moving entry (or rewrite it in step 6; refusing is simpler).
+3. **[Principle]** plan.md:29 — resume must finish the move from the marker alone, before any manifest read, tool check, resolve or question; otherwise an offline git manifest leaves the system refused by every command with no way forward. Record the new name in the marker (`adding: <name>`) so every refusal names the exact command.
+4. **[Safety]** Rename fails on a mount point (EBUSY) or across devices; a stop there is permanent. Before the question, refuse an entry whose `st_dev` differs from `<root>`'s or that cannot be renamed (parent not writable).
+5. **[Order]** Rename first, then remove `build/ install/ log/` at the new place: removal then looks in one place on resume, and nothing is deleted before the renames are known to work. Keep `built-<d>.yaml` removed first.
+6. **[Checks]** Check every `.git` found under each moving entry, not only manifest/state repos (covers user-added and nested repos, :122). Say in the design: untracked files and submodules (relative gitdir) move fine; `--remotes=origin` with no origin counts every commit as unpushed, so name "no origin" in the refusal. Name what happens when `<name>` equals a layer name or `src` (free after the move; check against the post-move tree).
+7. **[Tests]** Add a stop between two layer renames and a stop mid-removal; the target-and-source-both-exist report; the manifest-inside-layer refusal; resume with the manifest unreachable.
+
+### Summary
+
+The marker is the least correct machinery: without it a pre-move flat `sync` would re-clone into half-moved paths; the re-read of config under the distro lock in sync/build is required too. Locks are sound (lock of `d` taken non-blocking first, config lock inside, nothing takes them the other way; `state.lock` untouched). Revise for findings 1-5 before implementing.
+
+### Recommended Actions
+
+- [ ] Rewrite step 7 and its tests per the host's decision (finding 1).
+- [ ] Add the manifest-path and same-device refusals (2, 4).
+- [ ] Resume from the marker alone; record `adding:` (3).
+- [ ] Reorder: renames, then output removal (5); update the stop table.
+- [ ] Checks and tests of findings 6-7.
+
+## Checkpoint
+
+**When**: 2026-12-01 10:12 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (the plan review's items are mechanism; the one question about deleting data was the owner's and is answered below)
+
+Owner's answer. Asked what the move should do with the existing build/, install/ and log/ directories (options: remove them; move them along; refuse if they exist; not now), told that they hold absolute paths to the old location and that a full rebuild follows either way, the owner answered: "Remove them (Recommended)": the move deletes them after its checks pass and after its question, which says so plainly and says a full rebuild follows.
+
+Host directions for the revision. (1) Adapter: on a flat root, setup --distro <other> does not run the move; it exits 1 and prints the tool command for the user to run (cd <root> && <tool> add-distro <other>); while the marker exists the adapter refuses every verb and names the same command. (2) The manifest's recorded path: when it lies inside a directory that moves, the same config rewrite records its new location; when it cannot be mapped, the move refuses before the question. This replaces the review's "refuse", which would block a root whose manifest file is kept in one of its own repos. (3) A rerun finishes the move from the marker alone, before any manifest read, resolve or question; the marker records the distro being added so every refusal names the exact command. (4) Before the question, refuse any entry to be moved that is on another filesystem than the root. (5) Renames first, then build/, install/ and log/ are removed at their new place; the built record is removed first. (6) Every .git under each moving directory is checked, not only the repos the manifest or state names; the design states that untracked files and submodules move, that a clone with no origin counts as unpushed and the refusal says "no origin", and that the new distro's name is checked against the tree after the move. (7) The tests the review lists are added.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 10:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `034e4228`
+
+Part 2 revised to the plan review and the checkpoint's seven directions. The adapter never runs the move: on a flat root `setup --distro <other>` exits 1 naming `cd <root> && <tool> add-distro <other>`, and every verb refuses so while `moving.yaml` exists. The tool's add-distro refuses before the question for an existing target, a name taken in the post-move tree, an entry on another device, any `.git` under a moving entry with tracked changes, unpushed commits ("no origin" named), linked work trees or absolute paths inside a moving entry, and paths recorded under the root that cannot be mapped; a local `config.manifest` inside a moving entry is rewritten. The question says build/install/log are removed and a full rebuild follows. Order: marker (holds distro, adding, move list, the config to write), built record and setup.bash, renames, output removed at its new place, config, setup. A rerun finishes from the marker alone before any manifest read. Tests added for each stop, both-paths, manifest in a layer, resume with the manifest unreachable; other filesystem only by monkeypatch.
+
+## Checkpoint
+
+**When**: 2026-12-01 10:16 -05:00
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (manifest-work rule: one plan review)
+
+The revised part 2 plan (034e4228) takes the plan review's items as the host directed and the owner's "Remove them (Recommended)"; it is not sent to a second plan review. On the planner's open question (a registered worktrees path inside a layer would move with that layer): not handled in this part; existing package worktrees are git worktrees of the clones and are refused by the linked-worktree check.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Branch**: feature/issue-625 at `0480ae9f`
+
+Part 2 of the plan at `034e4228`.
+
+- `b7af7418` repos-manifest: `add-distro <name>` on a flat system with one distro moves it into `<system>/<distro>/` by renames, then adds `<name>`; refusals before the one question list every case found (targets, the name in the tree after the move, links, other filesystem, not writable, every `.git` below a moving entry: tracked changes, commits not on origin or "no origin", linked work trees, a linked work tree itself, git paths and remote urls that would name another place, unmappable recorded paths, the distro's lock). The manifest's path is rewritten when it moves. Order: lock, checks again, `moving.yaml`, record and tool `setup.bash`, renames, resolved, output removal, `config.yaml`, `setup.bash`, marker removed; then today's add. A rerun finishes from the marker alone; `read_config` refuses every other command (init included), naming `add-distro <adding>`. `sync` and `build` read `config.yaml` again under the distro's lock. `FLAT_LAYOUT_LINE`, init's set-up refusal, tool design ("On a flat system", refusals, commands, config table, tree) and README.
+- `0480ae9f` repos-manifest: the move's refusals mask urls (found by `test_url_messages.py` in the full run).
+- `b9d89a1c` ros2_colcon: flat `setup --distro <other>` exits 1 and prints `cd <root> && <tool> add-distro <other>`, never running it; `moving.yaml` makes every verb that reads the root refuse naming `add-distro <adding>`; flat set-up refusal names `add-distro <distro>`; header, registration text, onboard-project, `docs/manifest/design.md`, `docs/design.md` (+ changelog row).
+
+### Stop points and their tests (`test_add_distro_flat.py`)
+Each stops, checks `sync`, `build`, `status`, `show`, `init` and `add-distro humble` refuse naming `add-distro rolling` with nothing changed, reruns, and compares the end state with an uninterrupted run:
+- after steps 2-7: `test_a_stop_after_a_step_is_finished_by_add_distro[_write_marker|_remove_record_and_setup|_move_entries|_move_resolved|_remove_output|_write_config]`
+- after step 8: `test_a_stop_after_the_last_step_leaves_a_system_add_distro_adds_to` (marker gone: no refusal; rerun adds)
+- between two renames: `test_a_stop_between_two_renames`
+- partway through a removal: `test_a_stop_partway_through_the_removal`
+- source and target both there: `test_both_a_source_and_its_target_stop_the_resume`
+- resume with the manifest unreachable: `test_a_resume_reads_no_manifest_before_the_move_is_finished`
+- before the marker (steps 0-1): the refusal tests and `test_the_question_names_the_move_and_no_changes_nothing`.
+
+A link named `build` (in a layer and at the root) pointing outside: refused before the question, target untouched (`test_a_link_named_build_is_refused_and_not_followed`); one that appears during a stopped move stops the resume without following it (`test_a_link_that_appears_at_build_during_a_stopped_move_is_not_followed`). Chosen: refuse-first.
+
+### Checks
+Tool tests ran the branch's code (`repos_manifest.__file__` is this worktree's `src/`); pytest-xdist is not installed, so the whole suite ran once without `-n`.
+- `PYTHONPATH=tools/repos-manifest/src pytest tools/repos-manifest/tests` (whole suite): 2205 passed, 1 failed (`test_url_messages.py` on `add_distro.py`), fixed in `0480ae9f`; then `test_url_messages.py` + `test_add_distro_flat.py` + `test_add_distro.py`: 126 passed, and `test_url_messages.py` + `test_add_distro_flat.py` again after the line wrap: 94 passed. The other files were not rerun after that commit (message text only).
+- `test_add_distro_flat.py` (new): 34 tests in that count, all passed.
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: 1689 passed, 0 failed, 0 skipped (before `0480ae9f`, which changes only tool message text), `test_tool_real_flat_root_add_distro` among them.
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 383 passed, 0 failed.
+- `test_register_project.sh`: 426 passed, 0 failed; `test_skill_paths.sh`: 266 passed, 0 failed.
+- `pre-commit run --files <changed files>` (SKIP=validate-script-tests): passed. Full pre-commit pass left to the host.
+
+### Deviations
+- `add-distro` of a name other than the marker's is refused (naming the marker's), per the host's brief; the plan's step 6 had it add the name given.
+- `init` with a marker refuses naming `add-distro <adding>` (the plan said its check reads past the marker).
+- `install`, `scope_for_pr` and `project_root` are not refused while `moving.yaml` is there: they do not go through `_rc_tool_usable` and read nothing of the tool's (`project_root` keeps a session startable at the root). Documented in the adapter header and both design docs.
+- Added refusals not in the plan's list: an entry that is a link, a directory that is not writable (renaming a directory into another needs it), the system directory not writable.
+
+### Places corrected beyond the plan's list
+init's set-up refusal now names `add-distro <name>` for a flat system with a distro; `docs/manifest/design.md`'s verb table `setup` cell; tool design "More than one distro" advice, `Adding a distro` first sentence, the lock sentence, the `sync` and `build` lock paragraphs, "What is built".
+
+### Wanted points
+Both delivered: Wanted 1 by pull request 634; Wanted 2 by these commits. The pull request can say "Closes #625".
+
+### Open
+- A layer named as the distro (`<root>/<d>` is then a layer directory) is refused as "exists"; renaming through a temporary name would allow it.
+- A registered `worktrees=` inside a layer directory moves with it (host: not handled in this part).
+- `sync` now refuses a distro when any change was made to `config.yaml` between its read and the lock, such as another distro added by `add-distro` meanwhile (the plan's step 7 as written).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-625 at `0e93bc55`
+**Base**: origin/main
+**Depth**: Deep (reason: moves a user's source trees and deletes directories; 21 files, +2269 -196; host asked for the deepest level)
+**Must-fix**: 5 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+Specialists: static (pre-commit ran on the changed files by the implementer; not rerun), governance, plan drift, Claude adversarial (fresh subagent, ran probes), cross-model gemini (completed, EXIT=0) and codex (completed, EXIT=0). Tests at the head: `test_add_distro_flat.py`, `test_add_distro.py`, `test_url_messages.py`, `test_sync.py`, `test_build.py`, `test_init.py`, `test_init_refusals.py`: 505 passed; `test_ros2_colcon.sh`: 1689 passed, 0 failed, 0 skipped. Probes (scratch tests, not committed) confirmed findings 1, 3 and 4 by running them.
+
+### Findings
+- [x] (must-fix) False "Nothing was changed." after this run moved the system: declining the question after a resume (ran it: "Moved distro jazzy ..." then "Nothing was changed."), `_planned`'s resolve failure after a resume or after the move, and `_record_and_sync`'s refusals after the move; word them from `run.moved`, set it on resume too, and test resume-then-decline — `tools/repos-manifest/src/repos_manifest/add_distro.py:956`, `:903`, `:979`
+- [x] (must-fix) The resume replays a marker read before the distro's lock: a second run that read `moving.yaml` while the first was finishing takes the lock after it and replays the steps on the finished system (renames `resolved/<added>` into `resolved/<distro>/`, deletes build output made since, rewrites `config.yaml` without the added distro, then fails unlinking the marker); read and compare the marker again under the lock (codex; confirmed by reading) — `tools/repos-manifest/src/repos_manifest/add_distro.py:832-840`, `:917-925`
+- [x] (must-fix) The manifest's path is mapped when the move breaks it: an absolute link inside a moving layer to a file inside it (ran it: the move completes, config.yaml names `jazzy/core/m.yaml`, a dangling link, and `sync` of jazzy then fails "not found"; the design says a manifest reached through a link is refused), and a manifest below a layer's `build/`, `install/` or `log/` (mapped, then deleted at step 6; codex, by reading); refuse both before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:401-418`, `:476-483`
+- [x] (must-fix) A non-directory at a named layer's path passes the checks, is moved, and step 6 stops with "Not a directory" on every rerun, while the message says the rerun finishes it (ran it: two runs, same stop; gemini); refuse a non-directory layer entry before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:578-608`, `:695-710`
+- [x] (must-fix) The other-filesystem check covers only the top entries: a mount below a layer's `build/`, `install/` or `log/` is emptied by `shutil.rmtree` across the mount, then the rmdir fails EBUSY on every rerun; refuse an output directory with a mount below it (codex; by reading) — `tools/repos-manifest/src/repos_manifest/add_distro.py:592`, `:707-708`
+- [x] (suggestion) The resume trusts `moving.yaml`'s `move` list: a hand-added name (adversary ran it) is renamed into `<distro>/` and its `build/` deleted; keep only recorded layers and reserved names — `add_distro.py:196-207`, `:747-763`
+- [x] (suggestion) `git_problems` walks into `build/`, `install/`, `log/` (removed anyway), so a `.git` in colcon output (FetchContent) can refuse the move — `add_distro.py:384-392` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) `.repos-manifest/resolved` as a link or non-directory is not checked before the question; the move stops at step 5 — `add_distro.py:570`, `:736-744` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Stop line: `run.moving` is set before the marker is written and cleared after it is removed, so a signal there reports a stopped move that is not — `add_distro.py:825`, `:795` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) `unchanged_under_lock` compares the whole config: a concurrent `add-distro` of another distro makes the later distros of a plain `sync` report ERROR; compare layout, manifest and the run's own distro, and "while this command started" is not true mid-run — `system.py:281-292` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Adapter: `setup --manifest ...` and `setup --distro <x>` with other options reach `_rc_setup_already_refusal` without the marker check, printing a generic `add-distro <distro>` — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Adapter: `sed 's/^adding: *//'` keeps YAML quotes (`'yes'`, `'on'`), so the command shows `<distro>` — `.agent/project_types/ros2_colcon/adapter.sh:1163` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Run from inside a layer's `build/`: step 6 removes the current directory before the add's sync — `add_distro.py:747-763` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) "a add-distro of distro ..." in the lock refusal; `lock_problem`'s "Nothing is written" is false when the lock frees between the probe and `hold_build_lock` — `system.py:627`, `add_distro.py:514-536` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+
+**Branch**: feature/issue-625 at `4d5c9936`
+**Addressed**: Local Review (Pre-Push) at `0e93bc55` (2026-12-01 10:58 -05:00)
+**Commits**: db66fc3c, ab0cac5b, da0d60a1, 2c17ed8d, 9c43e267, 4d5c9936, 6d19b480
+
+### Actions
+- [x] False "Nothing was changed." after this run moved the system: the decline, `_planned`'s resolve failure and `_record_and_sync`'s config refusal now word it from `run.moved` (set by `_steps`, a resume's too); test `test_a_resume_then_no_says_the_move_was_done` — `add_distro.py` `_unchanged` (db66fc3c). Reproduction (stop after `_move_entries`, rerun, answer n), last line before: `Add distro rolling to the system in <tmp>/sys? [y/N] Nothing was changed.`; after: `Add distro rolling to the system in <tmp>/sys? [y/N] Distro jazzy is moved into <tmp>/sys/jazzy/, and nothing more was changed.` (both preceded by `Moved distro jazzy into <tmp>/sys/jazzy/. ...`)
+- [x] Stale marker replayed: `resume_move` reads `moving.yaml` again under the distro's lock, does nothing when it is gone, refuses another `adding` or `distro`; test `test_a_marker_read_before_another_run_finished_the_move_is_not_replayed` (before the fix: `resolved/rolling` renamed into `resolved/jazzy/`, config.yaml rewritten) — `add_distro.py` `resume_move` (ab0cac5b)
+- [x] Manifest mapped when the move breaks it: refused when reached through a link below the system directory, or below a `build/`, `install/` or `log/` the move removes; design list updated; tests `test_a_manifest_reached_through_a_link_inside_a_moved_directory_is_refused`, `test_a_manifest_below_output_the_move_removes_is_refused` (3 cases) — `add_distro.py` `_map_path` (da0d60a1)
+- [x] Non-directory layer refused before the question; step 6 and `_make_dir` stops that a rerun alone cannot finish now say "Move it out of the way"; tests `test_a_layer_that_is_not_a_directory_is_refused`, `test_a_file_at_a_place_the_resume_needs_is_named_and_then_finished` (2 cases) — `add_distro.py` `plan_move`, `_remove_output`, `_make_dir` (2c17ed8d)
+- [x] Other-filesystem check below output: a directory on another device below (or at) a `build/`, `install/` or `log/` the move removes is refused before the question; the removal (`_remove_tree`, replacing `shutil.rmtree`) follows no link and stops before removing anything in a directory on another device; tests `test_a_mount_below_output_the_move_removes_is_refused`, `test_the_removal_does_not_cross_into_another_filesystem`, `test_a_layers_build_on_another_filesystem_is_refused`, `test_a_link_inside_build_is_removed_not_followed` (the last passes without the fix too: rmtree did not follow links either) — `add_distro.py` `output_device_problems`, `_remove_tree` (9c43e267, 4d5c9936)
+- [x] (host-raised suggestion) Resume trusts `move`: a name that is neither a recorded layer of the distro nor src/build/install/log is refused with nothing changed; test `test_a_resume_moves_only_recorded_layers_and_reserved_entries` (2 cases) — `add_distro.py` `resume_move`, `recorded_layers(moved=True)` (6d19b480)
+- [x] `git_problems` walks into output — `add_distro.py:384-392` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] `resolved` as a link or non-directory — `add_distro.py:570` (deferred: same rule)
+- [x] Stop line around marker write/removal — `add_distro.py:825` (deferred: same rule)
+- [x] `unchanged_under_lock` compares the whole config — `system.py:281-292` (deferred: same rule)
+- [x] Adapter `setup --manifest` marker check — `adapter.sh:1701-1709` (deferred: same rule)
+- [x] Adapter `sed` keeps YAML quotes — `adapter.sh:1163` (deferred: same rule)
+- [x] Run from inside a layer's `build/` — `add_distro.py:747-763` (deferred: same rule)
+- [x] "a add-distro" wording; `lock_problem`'s "Nothing is written" — `system.py:627` (deferred: same rule)
+
+### Checks
+- Each new test was run against the source with its fix stashed and failed, then passed with it (except the link-inside-build test noted above).
+- Whole tool suite, `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest` (one job) at `4d5c9936`: `2221 passed in 814.06s`.
+- `test_ros2_colcon.sh` not run: the adapter and the messages it matches were not touched.
+
+### Noticed, not fixed
+- A relative `base` from a moved manifest into a `build/`, `install/` or `log/` the move removes is not refused (same class as finding 3b, not in this pass's list).
+
+## Checkpoint
+
+**When**: 2026-12-01 11:28 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The full pre-commit pass (no SKIP) at a139ccf3 passed every hook but the script suites, where 53 of 54 passed; the one failure is test_plugin_manifest.sh leaving an entry in TMPDIR (issue 635, fails on main too). The owner said on 2026-12-01 ("Publish, and open an issue (Recommended)") that a full pass whose only failure is that test counts as passed for this session. The fix pass (db66fc3c, ab0cac5b, da0d60a1, 2c17ed8d, 9c43e267, 4d5c9936, 6d19b480) fixed the review's five must-fix items and a sixth the host raised from a suggestion (a resume trusted the marker's list of names); the whole tool suite passed at 4d5c9936 (2221). It is not sent to a second review round; the host told the owner he could ask for one on this pull request and he did not. Outside reviewers in the round: Gemini ran, Codex ran, both with must-fix findings. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions, deferred by the fix pass, for the owner at the merge question:
+
+- **S1** The git checks walk into build/, install/ and log/ (removed anyway), so a .git in colcon output can refuse the move — tools/repos-manifest/src/repos_manifest/add_distro.py:384-392
+- **S2** .repos-manifest/resolved as a link or non-directory is not checked before the question; the move stops at step 5 — tools/repos-manifest/src/repos_manifest/add_distro.py:570
+- **S3** A signal just before the marker is written or just after it is removed reports a stopped move that is not one — tools/repos-manifest/src/repos_manifest/add_distro.py:825
+- **S4** sync and build compare the whole config after taking the lock, so an add-distro of another distro meanwhile makes a plain sync report ERROR for its later distros; and "while this command started" is not true mid-run — tools/repos-manifest/src/repos_manifest/system.py:281-292
+- **S5** Adapter: setup --manifest and setup --distro with other options reach the set-up refusal without the marker check — .agent/project_types/ros2_colcon/adapter.sh:1701-1709
+- **S6** Adapter: a distro named like a YAML word (yes, on) shows as <distro> in the printed command — .agent/project_types/ros2_colcon/adapter.sh:1163
+- **S7** Run from inside a layer's build/: the move removes the current directory before the add's sync — tools/repos-manifest/src/repos_manifest/add_distro.py:747-763
+- **S8** "a add-distro of distro ..." in the lock refusal, and a docstring's "Nothing is written" is not always true — tools/repos-manifest/src/repos_manifest/system.py:627
+- **S9** (noticed by the fix pass) A relative base from a moved manifest into a build/, install/ or log/ the move removes is not refused — tools/repos-manifest/src/repos_manifest/add_distro.py
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #640 at `cb21a7d0`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 4 | **Suggestions**: 5
+
+Codex ran (EXIT=0) on the final diff cold; the lead also read the seven unreviewed fix commits and ran `test_add_distro_flat.py` (49 passed) plus scratch runs: a flat system, `add-distro rolling`, then `sync` and `status` in both distros (all exit 0), and the edge cases below.
+
+### Findings
+- [x] (must-fix) A bind mount of the same filesystem below a layer's build/, install/ or log/ passes both the refuse-first walk and `_remove_tree`, which compare `st_dev` only, so its contents are deleted; check `os.path.ismount` too (Codex 1; confirmed by source, not run: unshare denied here) — `tools/repos-manifest/src/repos_manifest/add_distro.py:599`, `:784`
+- [x] (must-fix) A read-only directory below build/ (mode 555) passes every check, the move stops mid-way at `Permission denied`, and the printed `run repos-manifest add-distro rolling to finish it` fails identically until the user chmods it (run: rerun exit 1, same error; after chmod exit 0); check writability in the pre-walk or make directories writable before unlinking — `tools/repos-manifest/src/repos_manifest/add_distro.py:596`, `:795`
+- [x] (must-fix) A relative manifest `base` inside a moved layer's build/ (e.g. `../../../build/base.yaml` from `core/src/c/pkg/`) passes `base_problems`; the move deletes it, finishes, and add-distro then fails with "base ... not found", leaving a moved system whose manifest no longer reads (Codex 3; run) — `tools/repos-manifest/src/repos_manifest/add_distro.py:461`
+- [x] (must-fix) False refusal of a healthy flat root: a clone pinned to a tag whose commit is on no origin branch is refused as "has 1 commit on its branches or HEAD not on origin", though origin holds it via the tag (run) — `tools/repos-manifest/src/repos_manifest/add_distro.py:348`
+- [x] (suggestion) `_remove_tree` checks a directory by path, then `scandir`s it: a same-user swap to a link in between is followed; directory fds with O_NOFOLLOW would close it (Codex 2, downgraded: no privilege boundary, build lock held) — `tools/repos-manifest/src/repos_manifest/add_distro.py:789` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion) The distro's plan is resolved again after the move and may differ from the one confirmed (Codex 4, downgraded: sync applies the current manifest anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:1092` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion) `start_move` does not re-read `moving.yaml` under the lock; another run's marker with nothing renamed yet is overwritten with this run's `adding` — `tools/repos-manifest/src/repos_manifest/add_distro.py:903` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion) A file that vanishes between `scandir` and `unlink` stops the move (resumable); ignore ENOENT there — `tools/repos-manifest/src/repos_manifest/add_distro.py:795` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion) The adapter's set-up refusal during a stopped move says `add-distro <distro>` instead of naming the pending distro (Codex 5) — `.agent/project_types/ros2_colcon/adapter.sh:1701` (deferred: manifest-work rule: suggestions are collected for follow-up)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #640 at `746e376a`
+**Addressed**: Local Review at `cb21a7d0` (2026-12-01 11:31 -05:00)
+**Commits**: b2122f36, bc6fffbd, fff446d0, 746e376a
+
+### Actions
+- [x] A mount point (a same-filesystem bind mount too) below a layer's build/, install/ or log/ is refused before the question, and `_remove_tree` stops at one with nothing in it removed (`test_a_mount_point_below_output_on_the_same_filesystem_is_refused`, `test_the_removal_does_not_descend_into_a_mount_point`; both fail without the fix) — `tools/repos-manifest/src/repos_manifest/add_distro.py` `output_device_problems`, `_remove_tree`
+- [x] A directory to be removed that the user cannot read, write and search is refused before the question with `chmod u+rwx` as the step; a permission error during the removal names the directory and the chmod, then the resume command (`test_a_directory_below_output_the_user_cannot_empty_is_refused`, `test_a_permission_denied_during_the_removal_names_the_directory`; both fail without the fix; skipped as root) — `add_distro.py` `_permission_problem`, `_remove_tree`
+- [x] A manifest `base` at or below a build/, install/ or log/ the move removes is refused before the question (`test_a_base_below_output_the_move_removes_is_refused`, 2 cases; fail without the fix) — `add_distro.py` `_removed_output`, `base_problems`
+- [x] Host decision: the tracked-change and not-on-origin / no-origin refusals removed; linked work trees still refused. `test_local_work_moves_with_its_clone` (modified tracked file, local commit, tag-pinned HEAD on no origin branch; fails without the fix); the two refusal tests removed; the nested-repo test now uses a linked work tree. Texts corrected: `tools/repos-manifest/docs/design.md`, `tools/repos-manifest/README.md`, `docs/manifest/design.md`; `.agent/work-plans/issue-625/plan.md` left as the plan's record — `add_distro.py` `repo_problems`
+- [x] `_remove_tree` checks a path then scandirs it — `add_distro.py:789` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] The plan is resolved again after the move — `add_distro.py:1092` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] `start_move` does not re-read `moving.yaml` under the lock — `add_distro.py:903` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] ENOENT between scandir and unlink — `add_distro.py:795` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] The adapter's refusal during a stopped move names `<distro>` — `adapter.sh:1701` (deferred: manifest-work rule: suggestions are collected for follow-up)
+
+### Checks
+- `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests` at `746e376a`, one job: 2226 passed in 849 s.
+- `test_ros2_colcon.sh` not run: the adapter was not touched.
+- End-to-end at `746e376a` (scratch): flat jazzy system, clone with a modified BRANCH and a commit on branch `local`; `init`=0, `add-distro rolling --yes`=0, `sync --distro jazzy`=0 (clone left alone for its change), `sync --distro rolling`=0, `status --distro jazzy`=0, `status --distro rolling`=0; after: ` M BRANCH`, `local` at the same commit.
+- The full pre-commit pass is left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 11:52 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The cold read of pull request 640 (Codex ran) found four must-fix items; the fix pass (b2122f36, bc6fffbd, fff446d0, 746e376a) fixed them and is not sent to the PR-mode re-review. For the fourth (a healthy root refused for a tag-pinned clone) the host decided to remove the two refusals for tracked changes and for commits not on origin, since a rename carries a clone's work along unchanged; the linked-work-trees refusal stays. The owner was told of the change and may veto it. The whole tool suite passed at 746e376a (2226), and one end-to-end run on a fixture with a locally modified and locally committed clone exited 0 at every step. The full pre-commit pass was not run again; only files under tools/repos-manifest/ and two design texts changed, and CI runs on the push. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions open for the owner at the merge question (the pre-push round's S1-S9 in the earlier publish checkpoint still stand, except S9, fixed here as the cold read's third must-fix; and S1's git checks now look for linked work trees only):
+
+- **C1** A directory swapped for a link between the check and the removal's scan, by the same user while the build lock is held — tools/repos-manifest/src/repos_manifest/add_distro.py:789
+- **C2** The plan is resolved again after the move and can differ from the one confirmed — tools/repos-manifest/src/repos_manifest/add_distro.py:1092
+- **C3** start_move does not read moving.yaml again under the lock, so a marker of a run that stopped before renaming anything can be overwritten — tools/repos-manifest/src/repos_manifest/add_distro.py:903
+- **C4** A file that disappears during the removal stops the move (resumable); ENOENT could be ignored — tools/repos-manifest/src/repos_manifest/add_distro.py:795
+- **C5** Adapter: during a stopped move the set-up refusal says add-distro <distro>, not the distro in progress — .agent/project_types/ros2_colcon/adapter.sh:1701
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `5c144f1`
+**Sources**: 3 (integrator read of b2122f36, bc6fffbd, fff446d0, 746e376a at `5c144f1`; the timeline's Local Review / Pre-Push suggestions S1-S8 and C1-C5 carried in the checkpoints; CI rollup); no PR reviews or comments
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` and `test_add_distro.py` at the head: 86 passed (run as a non-root user, so the permission tests ran).
+
+### Findings
+- [x] (must-fix, integrator) `os.path.ismount` does not see a bind mount of the same filesystem: it compares `st_dev` with `path/..` and the inode with the parent's, and a bind of a directory of the same filesystem has the same `st_dev` and its own inode, so it returns False (CPython's posixpath.ismount source; Python's docs say it cannot reliably detect bind mounts on the same filesystem). The case b2122f36 names (a bind mount of the system's own filesystem below `build/`) still passes the pre-walk and `_remove_tree` still empties it: data loss outside the system. The tests monkeypatch `os.path.ismount`, so they cannot see this. Fix: read the mount points from `/proc/self/mountinfo` (field 5, octal escapes decoded), refuse any at or below a removed `build/`, `install/` or `log/` before the question and check the set again in `_remove_tree`; one test that feeds a mountinfo line instead of patching ismount — `tools/repos-manifest/src/repos_manifest/add_distro.py:613,640,830`
+- [x] (must-fix, integrator) False statement from the same cause: "(a bind mount of the same filesystem among them)" — `tools/repos-manifest/docs/design.md:313-315` and the docstring at `tools/repos-manifest/src/repos_manifest/add_distro.py:587-592`; true once the fix above lands
+- [x] (suggestion, integrator) The permission refusal and stop advise `chmod u+rwx`, which does not work for a directory the user does not own (a `sudo colcon build` leaves root-owned output) or one marked immutable (EPERM also reaches the PermissionError branch); name the owner when it is not the user — `tools/repos-manifest/src/repos_manifest/add_distro.py:576-585,848-853` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S1, adjusted) The git checks still walk into `build/`, `install/` and `log/` (removed anyway), so a `.git` with linked work trees (or a `.git` file naming a moved path) in colcon output refuses the move; only the work-tree and path checks remain to trip it — `tools/repos-manifest/src/repos_manifest/add_distro.py:360-369` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S2) `.repos-manifest/resolved` as a link or non-directory is not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py` (start_move path) (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S3) A signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:859` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S4) sync and build compare the whole config after the lock; an add-distro of another distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S5) Adapter: setup --manifest / --distro with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S6) Adapter: a distro named like a YAML word shows as <distro> in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S7) Run from inside a layer's build/: the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py` (the move's removal step) (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Pre-Push S8) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Local Review C1) A directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:836` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Local Review C2) The plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py` (after the move) (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Local Review C3) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:959` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Local Review C4) A file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:836-842` (deferred: manifest-work rule: suggestions are collected for follow-up)
+- [x] (suggestion, Local Review C5) Adapter: during a stopped move the set-up refusal names add-distro <distro>, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707` (deferred: manifest-work rule: suggestions are collected for follow-up)
+
+### False positives
+- (host question) The writability pre-walk refuses a healthy root — it checks directories only (`os.access` R|W|X), so read-only files in `install/` (unlink needs only the parent's write bit) pass; a directory the user cannot write would stop `rmdir`/`unlink` anyway, so refusing it before the question changes no healthy outcome. The walk does not follow links (`os.walk` default, links skipped before the check) and does not descend across a device change (`dirs.remove`).
+- (host question) Removing the tracked-change and not-on-origin refusals broke something — no code, message or doc depended on them: `count`, `counted`, `tracked_changes` imports removed, the "Deal with each" message is generic, the remaining "commits not on origin" text in README/design.md is about `sync`/`status`; the two renamed tests test what their names say (local work moves; nested repo checked via a linked work tree).
+- (host question) The `base` refusal misses a case — `_removed_output` checks the joined path as written and after links, for the unnamed layer's and named layers' outputs; a URL base cannot land below an output unless the manifest is there, which is refused separately.
+
+## Checkpoint
+
+**When**: 2026-12-01 11:55 -05:00
+**After**: findings
+**Decision**: address
+**Decided-by**: host (two must-fix from one cause: os.path.ismount does not see a bind mount of the same filesystem, so the case b2122f36 claims to fix still deletes the mount's contents, and the design text and a docstring say otherwise)
+
+Direction: mount points are read from /proc/self/mountinfo (falling back to os.path.ismount where that file cannot be read); any at or below output to be removed is refused before the question, and the removal checks again; the test feeds mountinfo text. The false sentence is corrected to what the code does. Nothing else is changed in this pass; the suggestions stay deferred. After this pass the pull request goes to the owner with the merge question whatever a further read finds.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 12:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #640 at `acb79fbb`
+**Addressed**: Integrated Review at `5c144f1` (2026-12-01 11:55 -05:00)
+**Commits**: 9bc0a773, acb79fbb, b864e416
+
+### Actions
+- [x] Mount points are read from /proc/self/mountinfo (field 5, octal escapes decoded; `mount_points`); the pre-walk refuses an output to be removed that is a mount point or has one below it, naming it, and the removal checks the same set before descending into or removing any directory; os.path.ismount and the st_dev checks stay, ismount as the fallback where the file cannot be read. Tests feed mountinfo text, and a mount set to the pre-walk and the removal; each failed with the fix taken out (6 set tests with the set checks replaced by ismount; the parse test with the escape decoding removed). Not run against a real mount: `unshare -rm` denied (uid_map write not permitted) — `tools/repos-manifest/src/repos_manifest/add_distro.py` `mount_points`, `output_device_problems`, `_remove_output_dir`, `_remove_tree` (9bc0a773)
+- [x] The false sentence rewritten to what the code does, with the fallback's limit — `tools/repos-manifest/docs/design.md` (acb79fbb), docstring of `output_device_problems` (9bc0a773)
+- [x] Indices 2-15 (suggestions) — (deferred: manifest-work rule: suggestions are collected for follow-up)
+
+Tests: `pytest test_add_distro_flat.py test_add_distro.py test_url_messages.py`: 154 passed. pre-commit on the changed files with SKIP=validate-script-tests: passed. The full pass is left to the host and CI.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:00 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The fix pass for the integrated review's two must-fix items (9bc0a773, acb79fbb: mount points read from /proc/self/mountinfo, the false sentence rewritten) is not sent to a PR-mode re-review. Its tests were seen to fail with the fix taken out; it was not run against a real mount (unshare was denied in the sandbox). The fourteen suggestions in the integrated review stay deferred for the owner at the merge question. Triage reads the two commits and the pull request then goes to the owner.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `c7b42c5`
+**Sources**: 2 (integrator read of 9bc0a773 and acb79fbb at `c7b42c5`; CI rollup); no PR reviews or comments; the previous Integrated Review's deferred suggestions carried forward
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` at the head: 62 passed. The parser was run on this machine's real `/proc/self/mountinfo` (36 mount points, identical to a reference parser splitting on `\n`) and on hand-written lines: no optional fields, three optional fields, `\012` (newline) and `\040` decoded; `_mounts_below("/s/build")` does not take `/s/build2/x`, `/s/build` or `/s`. A real mount was not tried: `unshare -Urm` was denied (uid_map write not permitted).
+
+Checked and sound: field 5 is read by position before the optional fields, so the ` - ` separator does not matter; mount points and the compared paths are both real paths (realpath of the output), so a root under a symlinked home matches; the prefix test adds a separator, so `build2` is not below `build`; only `build/`, `install/`, `log/` and what is below them are checked, so the system directory or a parent being a mount point refuses nothing; a mount of a file below an output is found by `_mounts_below` before the removal starts (`_remove_output_dir`), and `_remove_tree` checks each directory again. The rewritten design sentence (`tools/repos-manifest/docs/design.md:314-318`) and the `output_device_problems` docstring (`add_distro.py:629-634`) say what the code does, the fallback's limit included.
+
+### Findings
+- [x] (must-fix, integrator) `mount_points` splits the file with `bytes.splitlines()`, which also breaks at `\r`; the kernel escapes only space, tab, newline and backslash in a mount point (`fs/proc_namespace.c` show_mountinfo, `seq_path_root(..., " \t\n\\")`, from the kernel source, not seen live), so a mount whose path holds a `\r` above the output (for example `/home/me\r/sys/core/build/c`) is read as `/home/me` and missed: the pre-walk passes and the removal empties it. Shown with the hand-written line `b"22 1 8:1 / /s/build/x\ry rw - ext4 /dev/x rw\n"` → `{'/s/build/x', '/dev/x'}`. Unlikely, but a path to data loss with a one-token fix: `text.split(b"\n")`, and a test with that line — `tools/repos-manifest/src/repos_manifest/add_distro.py:256`
+- [x] (suggestion, integrator, carried) `chmod u+rwx` advice does not help a directory the user does not own or one marked immutable; name the owner — `tools/repos-manifest/src/repos_manifest/add_distro.py:615-624,902-915` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S1, carried) git checks walk into `build/`, `install/`, `log/` (removed anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:399-412` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S2, carried) `.repos-manifest/resolved` as a link or non-directory not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:704` (plan_move) (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S3, carried) a signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:918,987` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S4, carried) sync and build compare the whole config after the lock; another distro's add-distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S5, carried) adapter `setup --manifest/--distro` with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S6, carried) a distro named like a YAML word shows as `<distro>` in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S7, carried) run from inside a layer's `build/`, the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py:952` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S8, carried) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C1, carried) a directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C2, carried) the plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py:1159` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C3, carried) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:1019` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C4, carried) a file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C5, carried) adapter: during a stopped move the set-up refusal names `add-distro <distro>`, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+
+### False positives
+- (host question) The new check refuses a healthy root when the system directory, a parent, or a prefix-sharing path such as `build2` is a mount point — `_is_mount` is asked only of each output and the directories below it, and `_mounts_below` matches `realpath(output) + "/"`; tested with `{"/s/build2/x", "/s/build", "/s"}` → nothing below `/s/build`.
+- (host question) The check misses a mount at or below an output through a symlinked root — both sides are real paths: mountinfo is written by the kernel without links and the output is passed through `os.path.realpath`.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:27 -05:00
+**After**: findings
+**Decision**: address
+**Decided-by**: owner
+
+Shown the one open must-fix (F1: the mount-table reader's line split mis-reads a mount whose path contains a carriage return, so such a mount above build output could be missed and emptied), the review history (four passes, each finding something further into corner cases) and the count of fourteen open suggestions, and asked "What now?" (options: fix F1, then merge; fix F1, second cold read; merge as is; hold), the owner answered: "Fix F1, then merge (Recommended)": one small fix pass for F1, the host checks the diff is that one change and its test, then merges without another review round or another question. The suggestions are deferred to a comment on issue 625.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 12:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #640 at `ece6ad6b`
+**Addressed**: Integrated Review at `c7b42c5` (2026-12-01 12:20 -05:00)
+**Commits**: ece6ad6b
+
+### Actions
+- [x] F1: `mount_points` splits mountinfo on `b"\n"` only, so a `\r` in a mount point is kept; new test `test_mount_points_keep_a_carriage_return_in_a_mount_point` (failed without the fix) — `tools/repos-manifest/src/repos_manifest/add_distro.py:256`
+- [x] Findings 1-14 (suggestions, carried) — (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+
+Checks: `pytest tools/repos-manifest/tests/test_add_distro_flat.py -q` 63 passed; pre-commit on the two changed files passed. No script suite touched; the full pass is left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:29 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round; the owner's "Fix F1, then merge (Recommended)")
+
+The F1 fix (ece6ad6b) was checked by the host as the owner's answer asked: it changes one line of tools/repos-manifest/src/repos_manifest/add_distro.py (text.splitlines() to text.split(b"\n") in mount_points) and adds one five-line test to tests/test_add_distro_flat.py, and nothing else outside progress.md. It is not sent to a re-review. Triage runs once more only to record an integrated review at the head, which the merge gate needs; the fourteen suggestions stay deferred.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `3db18e9`
+**Sources**: 2 (integrator check of the F1 fix ece6ad6b at `3db18e9`; CI rollup); no PR reviews or comments; the previous Integrated Review's deferred suggestions carried forward
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Scope: the owner answered "Fix F1, then merge", so this entry checks only the F1 fix and does not re-review the rest of the pull request. `git show ece6ad6b -- tools/` changes one line, `text.splitlines()` to `text.split(b"\n")` in `mount_points` (`tools/repos-manifest/src/repos_manifest/add_distro.py:256`), and adds `test_mount_points_keep_a_carriage_return_in_a_mount_point`. The fix is correct. The kernel escapes a newline in a mount point as `\012`, so a literal `\n` always ends a record. The empty piece after the last newline splits into one field and is skipped by the existing `len(fields) > 4` check. Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` at the head: 63 passed. CI: all five checks were still pending when this was written. Nobody waited for them.
+
+### Findings
+- [x] (must-fix, integrator, prior entry) F1 `mount_points` split on `\r` — fixed in ece6ad6b; verified correct and tested — `tools/repos-manifest/src/repos_manifest/add_distro.py:256`
+- [x] (suggestion, integrator, carried) `chmod u+rwx` advice does not help a directory the user does not own or one marked immutable; name the owner — `tools/repos-manifest/src/repos_manifest/add_distro.py:615-624,902-915` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S1, carried) git checks walk into `build/`, `install/`, `log/` (removed anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:399-412` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S2, carried) `.repos-manifest/resolved` as a link or non-directory not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:704` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S3, carried) a signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:918,987` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S4, carried) sync and build compare the whole config after the lock; another distro's add-distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S5, carried) adapter `setup --manifest/--distro` with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S6, carried) a distro named like a YAML word shows as `<distro>` in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S7, carried) run from inside a layer's `build/`, the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py:952` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S8, carried) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C1, carried) a directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C2, carried) the plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py:1159` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C3, carried) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:1019` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C4, carried) a file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C5, carried) adapter: during a stopped move the set-up refusal names `add-distro <distro>`, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+
+### False positives
+- None this round.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:31 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's answer at the findings checkpoint was "Fix F1, then merge (Recommended)": merge once the F1 fix is in and the host has checked it is that one change and its test, with no further question. The fix is ece6ad6b, checked by the host and confirmed by the integrated review at the head (0 must-fix). The fourteen deferred suggestions are recorded as a comment on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7319438469). The merge is run without relaxing flags, so merge_pr.sh waits for CI.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:06 -05:00
+**After**: merge-refused
+**Decision**: address
+**Decided-by**: host (the refusal is a merge conflict, not a gate or CI refusal; the owner's "Fix F1, then merge (Recommended)" stands and the host does not ask him again for a mechanical step; he is told, and may veto)
+
+merge_pr.sh passed the review gate and the CI wait at 57524403 (all five checks passed) and then refused: the pull request conflicts with main. Pull request 639 (issue 550, changes to run-issue) merged from another session while CI ran; the one conflicting file is docs/design.md. Main is merged into the branch by a dispatched agent, which resolves that file keeping both sides; the host then runs the full pre-commit pass on the merged tree, pushes, waits for CI and merges with no relaxing flag.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:11 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's "Fix F1, then merge (Recommended)" stands. Main (9defef4f, pull request 639) was merged into the branch in da5c4844; the one conflict, a change-log row in docs/design.md, was resolved keeping both rows. The full pre-commit pass (no SKIP) on the merged tree at da5c4844 passed (exit 0). The merge is run with no relaxing flag after CI on the new head.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:31 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (the merge gate refused: its newest review entry is at 3db18e9 and the head now holds the merge of main, da5c4844; the remedy is the loop's own, a triage entry at the head, not a relaxing flag)
+
+merge_pr.sh refused at its review gate after CI passed on the merged head (all checks pass at 43c9b0bc). No relaxing flag is passed. Triage runs once more to read the merge commit (the docs/design.md resolution) and record an integrated review at the head; the owner's "Fix F1, then merge (Recommended)" then applies.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `de915f1`
+**Sources**: 2 (integrator check of the merge of main da5c4844 at `de915f1`; CI rollup); no PR reviews or conversation comments; the previous Integrated Review's deferred suggestions carried forward
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Scope: the owner's "Fix F1, then merge (Recommended)" stands; this entry reads only what changed since the Integrated Review at `3db18e9`, the merge of main (9defef4f, pull request 639) in da5c4844, and does not re-review the pull request. Commits after it (43c9b0bc, de915f1c) touch only `.agent/work-plans/issue-625/progress.md`. The `docs/design.md` resolution keeps both change-log rows whole (main's issue 550 row, then this pull request's issue 625 part 2 row), with no conflict markers in the file. `git diff origin/main...HEAD --stat` lists only this pull request's 21 files. Main's side touched nothing under `tools/` or `.agent/project_types/` (`git diff 57524403..da5c4844 --stat -- tools/ .agent/project_types/` is empty). It changed `.claude/skills/onboard-project/SKILL.md` in a hunk near line 91 (the Copilot sentence), disjoint from this pull request's hunk near line 307. Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` at the head: 63 passed. CI: all checks passed at 43c9b0bc, the merged code; at de915f1 (a progress-only commit) Validate Documentation passed and the other checks were still pending when this was written.
+
+### Findings
+- [x] (suggestion, integrator, carried) `chmod u+rwx` advice does not help a directory the user does not own or one marked immutable; name the owner — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S1, carried) git checks walk into `build/`, `install/`, `log/` (removed anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S2, carried) `.repos-manifest/resolved` as a link or non-directory not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S3, carried) a signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S4, carried) sync and build compare the whole config after the lock; another distro's add-distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S5, carried) adapter `setup --manifest/--distro` with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S6, carried) a distro named like a YAML word shows as `<distro>` in the printed command — `.agent/project_types/ros2_colcon/adapter.sh` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S7, carried) run from inside a layer's `build/`, the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Pre-Push S8, carried) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Local Review C1, carried) a directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Local Review C2, carried) the plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Local Review C3, carried) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Local Review C4, carried) a file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+- [x] (suggestion, Local Review C5, carried) adapter: during a stopped move the set-up refusal names `add-distro <distro>`, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh` (deferred: owner answered: fix F1, then merge; recorded on issue 625)
+
+### False positives
+- None this round.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:33 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's "Fix F1, then merge (Recommended)" stands. The integrated review at de915f1 (0 must-fix; the merge of main read, both change-log rows whole) is the record the gate asked for. All checks passed at 43c9b0bc; the commits since change progress.md only. The merge is run with no relaxing flag.

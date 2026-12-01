@@ -30,7 +30,7 @@ from .fetch import read_git_file
 from .fetch_from import FetchFrom, check_prefix, manifest_location
 from .gitenv import Env
 from .location import GitLocation, Location, check_git_location
-from .manifest import UNNAMED_LAYER, Manifest
+from .manifest import NAME, UNNAMED_LAYER, Manifest
 from .yamlload import ManifestError, Refusal  # noqa: F401  (Refusal: imported from here too)
 
 SYSTEM_DIR = ".repos-manifest"
@@ -38,6 +38,9 @@ CONFIG_FILE = "config.yaml"
 STATE_FILE = "state.yaml"
 RESOLVED_DIR = "resolved"
 SETUP_FILE = "setup.bash"
+# Written by `add-distro` while it moves a flat system into a directory per distro, removed when
+# the move is finished; while it is there every other command refuses.
+MOVING_FILE = "moving.yaml"
 LAYOUT_FLAT = "flat"
 LAYOUT_DISTRO_DIRS = "distro-dirs"
 NO_DISTRO = "_unnamed"  # the state's key for a system whose manifest has no distros
@@ -184,9 +187,36 @@ ONLY_A_PATH = (
 )
 
 
+def moving_command(system: Path) -> str:
+    """The command that finishes a stopped move of a flat system into a directory per distro:
+    `repos-manifest add-distro <adding>`, with the name `moving.yaml` records, or `<name>` when
+    the file cannot be read or holds no name that passes the name rule."""
+    adding = "<name>"
+    try:
+        data = yaml.safe_load((system / SYSTEM_DIR / MOVING_FILE).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError, UnicodeDecodeError):
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("adding"), str):
+        if NAME.fullmatch(data["adding"]):
+            adding = data["adding"]
+    return f"repos-manifest add-distro {adding}"
+
+
+def refuse_while_moving(system: Path) -> None:
+    """The refusal of every command but `add-distro` while `moving.yaml` is there."""
+    path = system / SYSTEM_DIR / MOVING_FILE
+    if os.path.lexists(path):
+        raise Refusal(
+            f"{path}: a move of this system into a directory per distro was stopped",
+            f"Run `{moving_command(system)}` to finish it",
+        )
+
+
 def read_config(system: Path) -> Config:
     """`config.yaml`, read and checked whole: it has exactly the shape `config_text` writes, and
-    each error names the file and what is wrong."""
+    each error names the file and what is wrong. While `moving.yaml` is there it is a refusal
+    that names the command that finishes the move (`refuse_while_moving`)."""
+    refuse_while_moving(system)
     path = system / SYSTEM_DIR / CONFIG_FILE
 
     def bad(why: str) -> ManifestError:
@@ -246,6 +276,20 @@ def read_config(system: Path) -> Config:
         distros=list(distros) if distros is not None else None,
         fetch_from=_read_fetch_from(data, bad),
     )
+
+
+def unchanged_under_lock(system: Path, config: Config, then: str) -> None:
+    """The check `sync` and `build` make right after they take a distro's lock: `config.yaml`
+    read again is `config`, the one they planned from, and no `moving.yaml` is there (which
+    `read_config` refuses, naming the command that finishes the move). `add-distro` moves a
+    flat system under the distro's lock, so a run that read `config.yaml` before such a move
+    and took the lock after it finds the change here. `then` says what was not done."""
+    if read_config(system) != config:
+        raise Refusal(
+            f"{system / SYSTEM_DIR / CONFIG_FILE}: the system changed while this command"
+            f" started; {then}",
+            "Run it again",
+        )
 
 
 def _read_git_manifest(value: dict, bad) -> GitLocation:
@@ -531,8 +575,9 @@ def hold_build_lock(system: Path, distro: Optional[str], holder: str = "build") 
     open in this process or in a colcon or git it was passed to, and gone when they have all
     ended, however they end. A second `build` of the same distro is refused; one of another
     distro takes another lock and reads and writes another record. `sync` takes the same lock
-    for a distro (`holder` "sync"), so a build and a sync of one distro never run at once; the
-    refusal names which of the two holds it, from the lock file."""
+    for a distro (`holder` "sync"), so a build and a sync of one distro never run at once, and
+    `add-distro` takes it (`holder` "add-distro") while it moves a flat system's distro into a
+    directory of its own; the refusal names which holds it, from the lock file."""
     path = build_lock_file(system, distro)
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
@@ -549,7 +594,8 @@ def hold_build_lock(system: Path, distro: Optional[str], holder: str = "build") 
         os.close(fd)
         of = f"of distro {distro} " if distro is not None else ""
         fuser = f"fuser -v {shlex.quote(str(path))}"  # quoted for the shell, as it is shown
-        held_by = holders[0] if holders and holders[0] in ("build", "sync") else "build"
+        known = ("build", "sync", "add-distro")
+        held_by = holders[0] if holders and holders[0] in known else "build"
         pids = [int(each) for each in holders if each.isdigit()]
         tool, colcon = (pids + [None, None])[:2]
         tool_holds = _holds(tool, path)
@@ -641,8 +687,10 @@ def hold_config_lock(system: Path):
     """Hold the lock on `config.yaml`'s changes (`flock` on `.repos-manifest/config.lock`) for
     the block: a command that replaces `config.yaml` re-reads it inside the block and writes
     what it read plus its change, so two runs never lose each other's change. The wait is
-    blocking: the lock is held only for the read and the rename. It is never held together with
-    a distro's lock."""
+    blocking: the lock is held only for the read and the rename. One holder takes it inside a
+    distro's lock: `add-distro`, when it writes the `config.yaml` of a flat system it has moved
+    into a directory per distro, holds that distro's lock. No holder of this lock takes another
+    lock while holding it, so the two are never waited for the other way round."""
     with _hold_flock(system / SYSTEM_DIR / CONFIG_LOCK_FILE):
         yield
 

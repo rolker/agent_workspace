@@ -55,6 +55,7 @@ from .system import (
     reporting_oserror,
     resolved_parts,
     setup_parts,
+    unchanged_under_lock,
     warn,
 )
 from .yamlload import ManifestError, has_unsafe_char
@@ -1457,6 +1458,9 @@ def _build(
         progress = Progress(system, config, distro, layers, selection=selection)
         holder.append(progress)  # from here run_build releases the lock however the run ends
         progress.lock = hold_build_lock(system, distro)
+        # The layers were read from `config.yaml` as it was before the lock: a change meanwhile,
+        # such as a flat system moved into a directory per distro, is refused, nothing run.
+        unchanged_under_lock(system, config, "nothing was run")
         records = read_built(system, distro)
         refusal(layers, chosen, built_run(layers, records))
         if selection:
