@@ -192,3 +192,19 @@ Cross-model: gemini ran (EXIT=0), codex ran (EXIT=0). Claude adversarial: no fin
 ### Checks
 - `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests/test_system.py -q`: 102 passed in 2.01s
 - No script in `.agent/scripts/` changed, so no script suite ran; the full pre-commit pass is left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:31 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The full pre-commit pass on the branch's changed files passed (exit 0, no SKIP) at 678b3a79. The one must-fix (the false "can be ended only by SIGKILL" in the design text and the hold_state_lock docstring) was fixed in adb3346c and is not sent to a second review round. Outside reviewers in the round: Gemini ran, Codex ran, both with findings of substance. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions, deferred by the fix pass, for the owner at the merge question:
+
+- **S1** In the two-process test, terminate and join any worker still running in a finally, so a deadlocked worker fails the test instead of hanging it — tools/repos-manifest/tests/test_system.py:297.
+- **S2** Use a Barrier(2) instead of an Event set before the spawned workers have started — tools/repos-manifest/tests/test_system.py:288.
+- **S3** After the workers end, assert that state.yaml holds each distro's last entry — tools/repos-manifest/tests/test_system.py:301.
+- **S4** In the in-process test, change the other distro's entry while the writer is blocked, so the test shows the read happens under the lock — tools/repos-manifest/tests/test_system.py:257.
