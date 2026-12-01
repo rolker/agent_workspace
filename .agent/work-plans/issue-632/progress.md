@@ -473,14 +473,14 @@ No review and no conversation comment is on the pull request (no hosted review w
 ### Findings
 - [x] (suggestion, Local Review @ b545966a) a closingIssuesReferences dict without a usable number (`{}`, `{"number": null}`) raises at `int(r["number"])` (KeyError / TypeError, caught) and voids the whole read as carried=unknown, against the comment one line above it that says a malformed entry does not; confirmed in the code. Fix here: skip an entry whose number is not an int (not a bool), with a test beside the existing null/string one; small, and the code currently breaks its own comment — `.agent/scripts/sitrep_carried.sh:359`
 - [x] (suggestion, Local Review @ b545966a) a committed symlink passes the `cat-file -t` = blob check, so its target path is read as the roadmap (roadmap_rows=0) and it blocks a later candidate. Fix here: check the mode from `git ls-tree` (100644/100755) in both places, with a test; a symlinked docs file is an ordinary layout, and roadmap_rows=0 reads as "nothing stale", not as unknown — `.agent/scripts/sitrep_carried.sh:173`, `.agent/scripts/sitrep_root.sh:343`
-- [ ] (suggestion, Local Review @ b545966a) the default branch is passed as a short name, so a tag of the same name is read instead. Defer to a follow-up issue: the existing design checks in the sit-rep share the pattern, so a fix in this pull request alone would leave the sit-rep inconsistent; one issue should move every default-branch read to refs/heads/<branch> — `.agent/scripts/sitrep_root.sh:343`, `.claude/skills/sitrep/SKILL.md:1011`
-- [ ] (suggestion, Local Review @ b545966a) the separator row's cell count is not checked against the header, so a table GitHub renders as text still yields rows. Drop: not a regression (main read no header at all), the rows read are the ones the author wrote, and the author sees the broken table on GitHub; reading them is the more useful outcome — `.agent/scripts/_roadmap_issue_rows.sh:68`
+- [x] (suggestion, Local Review @ b545966a) the default branch is passed as a short name, so a tag of the same name is read instead. Defer to a follow-up issue: the existing design checks in the sit-rep share the pattern, so a fix in this pull request alone would leave the sit-rep inconsistent; one issue should move every default-branch read to refs/heads/<branch> — `.agent/scripts/sitrep_root.sh:343`, `.claude/skills/sitrep/SKILL.md:1011` (deferred: now issue 638 (sitrep: read the default branch as refs/heads/<branch>): the sit-rep's existing checks share the pattern and should change together)
+- [x] (suggestion, Local Review @ b545966a) the separator row's cell count is not checked against the header, so a table GitHub renders as text still yields rows. Drop: not a regression (main read no header at all), the rows read are the ones the author wrote, and the author sees the broken table on GitHub; reading them is the more useful outcome — `.agent/scripts/_roadmap_issue_rows.sh:68` (deferred: dropped by the owner's answer at the findings checkpoint: not a regression (main read no header at all), the rows read are the ones the author wrote, and the author sees the broken table on GitHub)
 - [x] (suggestion, Local Review @ b545966a) update_roadmap.sh no longer marks a `#N` row in a table without Issue and Status headers (main marked it by position), and says nothing. Fix here: a one-line warning when `#N` appears on a table row that no readable table claims; it is a silent behaviour change against main, and the warning is cheap — `.agent/scripts/_roadmap_issue_rows.sh:72`
-- [ ] (suggestion, Local Review @ b545966a) what is left: NAMED takes "colcon #632" or "rolker/other issue 632" as this issue, "Part of #632 and #633; #633 remains open." is printed for #632, and NEGATES' three-word window misses "No part of issue 632 remains open.". Drop: each meets the letter of the owner's strict rule, which he chose in place of further tuning; the round 4 and 5 live runs printed 12 fields, all correct; widening the window or the names changes cases he already settled — `.agent/scripts/sitrep_carried.sh:212`, `:217`
+- [x] (suggestion, Local Review @ b545966a) what is left: NAMED takes "colcon #632" or "rolker/other issue 632" as this issue, "Part of #632 and #633; #633 remains open." is printed for #632, and NEGATES' three-word window misses "No part of issue 632 remains open.". Drop: each meets the letter of the owner's strict rule, which he chose in place of further tuning; the round 4 and 5 live runs printed 12 fields, all correct; widening the window or the names changes cases he already settled — `.agent/scripts/sitrep_carried.sh:212`, `:217` (deferred: dropped by the owner's answer at the findings checkpoint: each meets the letter of the owner's strict rule (a sentence is printed only when it names the issue's own number or says this issue / the issue stays open), which is not widened or changed)
 - [x] (suggestion, Local Review @ b545966a) PART runs over title + "\n" + body, so a title ending "Part of" and a body starting "#20" count. Fix here: run PART over the title and the body apart (the `text` key is only used here); a few lines and a test — `.agent/scripts/sitrep_carried.sh:405`
-- [ ] (suggestion, Local Review @ b545966a) `+ 0` turns a very long `#<digits>` into an awk float in exponent form, making the check unknown. Drop: it fails safe (carried=unknown, which the sit-rep reports), and only an Issue cell holding a number beyond 2^53 reaches it, which no GitHub issue number is — `.agent/scripts/_roadmap_issue_rows.sh:40`
+- [x] (suggestion, Local Review @ b545966a) `+ 0` turns a very long `#<digits>` into an awk float in exponent form, making the check unknown. Drop: it fails safe (carried=unknown, which the sit-rep reports), and only an Issue cell holding a number beyond 2^53 reaches it, which no GitHub issue number is — `.agent/scripts/_roadmap_issue_rows.sh:40` (deferred: dropped by the owner's answer at the findings checkpoint: it fails safe (carried=unknown, which the sit-rep reports), and only an Issue cell holding a number beyond 2^53 reaches it, which no GitHub issue number is)
 - [x] (suggestion, Local Review @ b545966a) a number repeated in one Issue cell (`#12, #12`) is listed twice in stale_row=. Fix here: list each number once in bare(); wrong output, a two-line change with a test — `.agent/scripts/_roadmap_issue_rows.sh:36`
-- [ ] (ci, CI rollup) Lint (pre-commit) failed in run 46679268754 (job 142755760623) while installing hooks, not on the code: shellcheck_py's wheel build got "HTTP Error 618: jwt:expired" downloading the shellcheck binary; main's run at 14:47 UTC passed, and the second run's Lint job was still pending. Rerun that job once the run finishes; re-check CI before the merge checkpoint — https://github.com/rolker/agent_workspace/actions/runs/46679268754/job/142755760623
+- [x] (ci, CI rollup) Lint (pre-commit) failed in run 46679268754 (job 142755760623) while installing hooks, not on the code: shellcheck_py's wheel build got "HTTP Error 618: jwt:expired" downloading the shellcheck binary; main's run at 14:47 UTC passed, and the second run's Lint job was still pending. Rerun that job once the run finishes; re-check CI before the merge checkpoint — https://github.com/rolker/agent_workspace/actions/runs/46679268754/job/142755760623 (deferred: the host reruns the job and re-checks CI before the merge checkpoint)
 
 ### False positives
 
@@ -495,3 +495,43 @@ No review and no conversation comment is on the pull request (no hosted review w
 Q1 "How should the findings be handled?": the owner chose "Fix five, defer one (Recommended)": a fix pass does F1 to F5 on the pull request, an issue is opened for F6, and F7 to F9 are recorded as dropped; then one re-review and triage, CI confirmed, and the merge question goes to him.
 
 In the Integrated Review's order: fix here are the malformed closingIssuesReferences entry (F1), the committed symlink read as the roadmap (F2), the missing warning when update_roadmap.sh meets a #N row in a table with no Issue and Status headers (F3), "Part of" matched across the join of title and body (F4), and a number repeated in one Issue cell listed twice (F5). Deferred: the default branch read by its short name (F6), now issue 638 (sitrep: read the default branch as refs/heads/<branch>). Dropped: the separator row's cell count (F7, not a regression), further "what is left" phrasings (F8, each meets the owner's strict rule), an issue number beyond 2^53 (F9, fails safe). The CI finding (Lint failed installing hooks, "HTTP Error 618: jwt:expired") is the host's to rerun and re-check before the merge checkpoint.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #636 at `fb00a834`
+**Addressed**: Integrated Review at `8841e190` (2026-12-01 10:29 -05:00)
+**Commits**: b597dce1, c6ad0ddb, 5c0c892a, fcdd3fac, fb00a834
+
+### Actions
+- [x] F1: a closingIssuesReferences entry with no whole number (`{}`, `{"number": null}`, a bool, a string) is skipped and no longer voids the read; test beside the null/string one (b597dce1) — `.agent/scripts/sitrep_carried.sh:359`
+- [x] F2: a committed symlink at the roadmap path is not read as the roadmap: the `git ls-tree` mode must be 100644 or 100755, in sitrep_carried.sh and sitrep_root.sh's file_on_default; tests for a symlink (unknown; passed over for the next candidate) and a 100755 file (still read) (c6ad0ddb) — `.agent/scripts/sitrep_carried.sh:173`, `.agent/scripts/sitrep_root.sh:343`
+- [x] F6: default branch read by its short name (deferred: now issue 638 (sitrep: read the default branch as refs/heads/<branch>): the sit-rep's existing checks share the pattern and should change together) — `.agent/scripts/sitrep_root.sh:343`
+- [x] F7: separator row's cell count (deferred: dropped by the owner's answer at the findings checkpoint; not a regression, the rows read are the ones the author wrote) — `.agent/scripts/_roadmap_issue_rows.sh:68`
+- [x] F3: update_roadmap.sh prints one warning line per row of a table with no Issue and Status header whose cell is exactly #N (the row main marked by position); #N in prose, such as a Direction Line row's `(#7)`, stays silent; new reader roadmap_unread_table_lines in the shared helper; tests in both suites (fcdd3fac) — `.agent/scripts/update_roadmap.sh`, `.agent/scripts/_roadmap_issue_rows.sh`
+- [x] F8: further "what is left" phrasings (deferred: dropped by the owner's answer at the findings checkpoint; each meets the owner's strict rule, which is not widened or changed) — `.agent/scripts/sitrep_carried.sh:212`
+- [x] F4: PART runs over the title and the body apart, not their join; test with a title ending "part of" and a body starting #20 (fb00a834) — `.agent/scripts/sitrep_carried.sh:405`
+- [x] F9: an issue number beyond 2^53 (deferred: dropped by the owner's answer at the findings checkpoint; it fails safe as carried=unknown) — `.agent/scripts/_roadmap_issue_rows.sh:40`
+- [x] F5: a number repeated in one Issue cell is listed once; test (5c0c892a) — `.agent/scripts/_roadmap_issue_rows.sh:36`
+- [x] CI rollup: Lint failed installing hooks ("HTTP Error 618: jwt:expired"), not on the code (deferred: the host reruns the job and re-checks CI before the merge checkpoint)
+
+### Notes
+- F3 judgement: the warning fires on a cell that is exactly `#N`, not on any bare `#N` on the row. A literal "any #N" would warn on every Direction `| Line | Check |` row naming an issue in prose on each merge (those rows are kept out of update_roadmap.sh's reach by design, #386), so the warning matches the rows main would have marked. If the owner wants any bare #N, it is a one-line change in `_try_table_format`.
+- Each new test was run against the pre-fix script and failed, then passed with the fix.
+
+### Suites run (full pre-commit pass left to the host)
+- test_sitrep_carried.sh: `test_sitrep_carried:63 passed, 0 failed`
+- test_sitrep_root.sh: `test_sitrep_root: 92 passed, 0 failed`
+- test_roadmap_issue_rows.sh: `test_roadmap_issue_rows:10 passed, 0 failed`
+- test_update_roadmap.sh: `test_update_roadmap:24 passed, 0 failed`
+- test_issue_helpers.sh: `test_issue_helpers: 130 passed, 0 failed`
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 213 passed, 0 failed`
+- test_merge_pr_skill.sh: `test_merge_pr_skill: 132 passed, 0 failed`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 305 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 266 passed, 0 failed`
+
+### Live run
+`sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md --root . --ref main`: `carried=ok`, `roadmap_rows=79`, `stale_rows=7`, `part_merged=21`.
