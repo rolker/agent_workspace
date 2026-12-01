@@ -1222,3 +1222,27 @@ The cold read's second suggestion (the leftover cleanup removing another session
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
 - Full pre-commit pass and the other suites left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #639 at `4850dbdf`
+**Depth**: Deep (reason: fix-round re-review, round 2 of this pull request; whole diff 2190 lines across 20 files, skill files included)
+**Must-fix**: 1 | **Suggestions**: 5
+
+Scope: the fix `git diff 11b20205 ce454843` against the cold read's open suggestion (trial merge exit status), within the whole pull request at the Deep tier. Specialists: static (`test_skill_paths.sh`: 288 passed, 0 failed; shellcheck not installed, so not run), governance and plan drift (the fix stays in step 9's planned text, with its pin added; no consequence missing), Claude adversarial (fresh sub-agent), cross-model: Gemini ran (EXIT=0, 13 findings), Codex ran (EXIT=0, 1 finding).
+
+The cold read's finding is closed in substance: the three outcomes are stated, the `&&` chain matches them, an operational failure writes no `Full pass:` line, so it never reaches `address-findings` and step 11 merges nothing on it, and the new pin matches the new sentences (each pinned string appears once). One sentence of the fix contradicts the record rule, below.
+
+Judged and dropped: Gemini's worktree-cleanup order (probe: `git worktree remove --force` on a registered worktree whose folder is gone exits 0 and unregisters it); Gemini's `grep | tail -n 1` scope, the import-guard symlink and `None` cases (they fail closed), the `createdAt` minute precision, the EXIT trap in `test_plugin_manifest.sh` (round 5 checked that the suite has no other trap), "reads all of these" against step 9's narrower rule (the general rule followed by an explicit exception), and its follow-on items 12 and 13 (13 is the deferred round 3 F3). Codex's and the adversarial reviewer's leftover-cleanup concurrency point: already a triaged false positive (Integrated Review 2026-12-01 11:25).
+
+### Findings
+- [ ] (must-fix) "Only this outcome lets the record say `trial-merged with`" contradicts the record rule ("a trial merge that conflicts included (as `trial-merged with`)", line 1148-1149), the failure paragraph's `Full pass: failed on ..., trial-merged with main` (line 1233) and `address-findings` (line 113-114), which rely on a conflict's failed line carrying the `<main sha>`; say a passed line instead, e.g. "Only this outcome lets a `Full pass: passed on` line say `trial-merged with`", and update the pin — `.claude/skills/run-issue/SKILL.md:1212-1213`
+- [ ] (suggestion) "A failure that is not a conflict but was seen on the trial merge goes back the same way" now follows a third outcome that is also not a conflict yet must not go back; name it a failure of the pass (a hook or suite) — `.claude/skills/run-issue/SKILL.md:1230`
+- [ ] (suggestion) The record bullet lists the checkpoints that hold a pass's line as `publish`, `rounds`, `merge` or `findings`, leaving out `merge-refused`, which lines 861 and 1154 include (Gemini) — `.claude/skills/run-issue/SKILL.md:1124-1126`
+- [ ] (suggestion) The operational failure (and the identity-script failure it copies) says "say so to the owner at the checkpoint instead of answering it", but at `action=merge` the owner has already answered and no dialog is up; say: no merge, stop and report to him (adversarial) — `.claude/skills/run-issue/SKILL.md:1203-1205,1226-1228`
+- [ ] (suggestion) Step 7's pass lists files with the moving `origin/main` while the record rule says the pass's file list uses the one `<main sha>` read, "never `origin/main` again"; scope that claim to step 9 or give step 7 the same SHA (adversarial, Gemini) — `.claude/skills/run-issue/SKILL.md:803,1134-1140`
+- [ ] (suggestion) A `Warning: Failed to fetch CI check-runs` on the re-fetch is treated as `pending` only after `**CI**: none`; after `**CI**: pending` an empty `ci_checks` with that warning could read as CI finished; apply the warning rule to every re-fetch (Gemini) — `.claude/skills/run-issue/SKILL.md:1050-1058`
