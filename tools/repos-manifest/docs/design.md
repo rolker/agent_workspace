@@ -29,6 +29,7 @@ my_system/
     resolved/        the .repos files from the last resolve, and the layer order
     built-<distro>.yaml  the layers build built for the distro, and each one's chain
     build-<distro>.lock  held by a build or a sync of the distro while it runs
+    state.lock       held while state.yaml is read, changed and replaced
   underlay/
     src/             the repos of the layer
     build/ install/ log/
@@ -343,8 +344,14 @@ exactly this shape (`format: 1`, each repo with `layer`, `version` and `commit`,
 `url` and `moving` with `from` and `to`, and no other key) is an error that names it and says
 what is wrong. A `sync` holds the distro's lock (the one `build` holds, see "build") while it
 writes the distro's resolved files and updates and records its repos, so two runs on the same
-distro do not meet; two runs on different distros can still each lose the other's update to
-`state.yaml`.
+distro do not meet. Each write of `state.yaml` is made under a lock on
+`.repos-manifest/state.lock` (`flock`), taken inside the distro's lock: the file is read again
+under it and written back with only that distro's entry changed, so two runs on different
+distros never lose each other's entry. It is held only for that one read and one rename, and no
+other lock is taken while it is held. The wait for it is blocking and happens with SIGINT,
+SIGTERM and SIGHUP blocked (each write is made with the stop signals held), so a `sync` waiting
+on a holder that is stopped (Ctrl-Z, `kill -STOP`) can be ended only by SIGKILL until the holder
+goes on.
 
 #### Which distro a command uses
 
