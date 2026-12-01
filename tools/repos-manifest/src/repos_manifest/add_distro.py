@@ -78,7 +78,7 @@ from .system import (
     resolved_parts,
     warn,
 )
-from .update import Git, count, counted, tracked_changes, work_trees
+from .update import Git, work_trees
 from .yamlload import ManifestError
 
 # What the move removes of each moved layer, at its new place: colcon's output, which holds
@@ -294,10 +294,10 @@ def _path_problem(value: str, base: Path, moving: List[Path]) -> Optional[str]:
 
 
 def repo_problems(top: Path, moving: List[Path], env: Env) -> List[str]:
-    """What stops the repo at `top` (it holds `.git`) from being moved by a rename: changes to
-    tracked files, commits not on origin (or no origin at all), linked work trees, being a
-    linked work tree itself, and paths in its git files or remotes that the move would make
-    name another place. Untracked files move with it."""
+    """What stops the repo at `top` (it holds `.git`) from being moved by a rename: linked work
+    trees, being a linked work tree itself, and paths in its git files or remotes that the move
+    would make name another place. Its work tree, index, branches and commits move with it
+    unchanged, so changed files and commits not on origin do not stop it."""
     git = Git(top, env, None)
     found: List[str] = []
     dotgit = top / ".git"
@@ -331,28 +331,6 @@ def repo_problems(top: Path, moving: List[Path], env: Env) -> List[str]:
         problem = _path_problem(value, Path(real_git_dir), moving)
         if problem is not None:
             found.append(f"its core.worktree {value} {problem}")
-    changed = tracked_changes(git)
-    if changed is None:
-        found.append("git cannot say whether its tracked files have changed")
-    elif changed:
-        found.append(f"has {counted(changed, 'tracked file')} changed")
-    remotes = git.out("remote")
-    if remotes is None:
-        found.append("git cannot list its remotes")
-    elif "origin" not in remotes.split():
-        found.append(
-            "has no remote named origin (no origin), so none of its commits is known to be"
-            " pushed"
-        )
-    else:
-        refs = ["--branches"]
-        if git.ok("rev-parse", "--verify", "-q", "HEAD"):
-            refs.insert(0, "HEAD")
-        ahead = count(git, *refs, "--not", "--remotes=origin")
-        if ahead is None:
-            found.append("git cannot count its commits not on origin")
-        elif ahead:
-            found.append(f"has {counted(ahead, 'commit')} on its branches or HEAD not on origin")
     trees = work_trees(git)
     if trees is None:
         found.append("git cannot list its work trees")

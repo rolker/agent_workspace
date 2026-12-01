@@ -297,6 +297,8 @@ records (in its resolved files' `layers.txt` and in its repos' records in `state
 there, then the unnamed layer's `src/`, `build/`, `install/` and `log/` that are there; and every
 entry of `.repos-manifest/resolved/` into `.repos-manifest/resolved/<d>/`. What is inside a
 moved directory moves with it: the clones, with their untracked and ignored files, their
+work tree, index, branches and commits unchanged (so uncommitted and unpushed work moves with
+the clone and does not stop the move), their
 submodules (whose `.git` file names its git directory by a relative path) and any repo a person
 added below them. Nothing else at the top of the system directory moves: `worktrees/`, a
 person's own files, and a `setup.bash` this tool did not write stay where they are.
@@ -336,10 +338,9 @@ every case it finds, with the next step of dealing with each and running it agai
   the next step; one the disk still refuses during the move stops it, naming the directory and
   the same next step.
 - For every `.git`, a directory or a file, found below an entry that moves (the repos the
-  manifest names and any other, nested ones included; no link is followed): changes to tracked
-  files; commits on any local branch, or on `HEAD`, that are not on `origin`, a repo with no
-  remote named `origin` counting as unpushed and named "no origin"; linked work trees, each by its
-  path (a package worktree is one); being a linked work tree itself; a `.git` file, a
+  manifest names and any other, nested ones included; no link is followed): linked work trees,
+  each by its path (a package worktree is one), whose absolute paths would break when the clone
+  moves; being a linked work tree itself; a `.git` file, a
   `core.worktree` or a remote's url that names a place by an absolute path inside an entry that
   moves, or by a relative path that leads out of them; and git not able to answer any of these.
 - A recorded path that cannot be mapped: the manifest reached through a link, from outside a

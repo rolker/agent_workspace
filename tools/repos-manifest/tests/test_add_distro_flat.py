@@ -288,29 +288,26 @@ def test_a_local_fetch_from_inside_a_moved_directory_is_refused(flat, capsys):
 # --- Refusals ------------------------------------------------------------------------------
 
 
-def test_a_tracked_change_and_an_unpushed_commit_are_both_named(flat, capsys):
+def test_local_work_moves_with_its_clone(flat, capsys):
+    # A changed tracked file, a commit on a local branch and a checkout of a tag whose commit is
+    # on no branch of origin: the move renames the clone, and all three are there after it.
     system = flat
-    (system / "src/u/README").write_text("changed\n")
     clone = system / "core/src/c"
-    git("checkout", "-q", "-b", "other", cwd=clone)
-    commit_file(clone, "new.txt", "not pushed\n")
-    git("checkout", "-q", "jazzy", cwd=clone)
-    err = refused(system, capsys, "rolling", "--yes", expect="nothing was changed")
-    assert f"{system}/src/u: has 1 tracked file changed" in err
-    assert f"{system}/core/src/c: has 1 commit on its branches or HEAD not on origin" in err
-    assert "Deal with each of these, then run `repos-manifest add-distro rolling` again" in err
-
-
-def test_a_clone_with_no_origin(flat, capsys):
-    system = flat
-    git("remote", "rename", "origin", "upstream", cwd=system / "src/u")
-    refused(
-        system,
-        capsys,
-        "rolling",
-        "--yes",
-        expect=f"{system}/src/u: has no remote named origin (no origin)",
-    )
+    git("checkout", "-q", "-b", "local", cwd=clone)
+    local = commit_file(clone, "local.txt", "not pushed\n")
+    git("checkout", "-q", "--detach", "jazzy", cwd=clone)
+    tagged = commit_file(clone, "tagged.txt", "on a tag only\n")
+    git("tag", "v1", cwd=clone)
+    git("push", "-q", "origin", "v1", cwd=clone)
+    git("checkout", "-q", "v1", cwd=clone)
+    (clone / "BRANCH").write_text("changed here\n")
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    moved = system / "jazzy/core/src/c"
+    assert git("status", "--porcelain", cwd=moved) == "M BRANCH"
+    assert git("rev-parse", "local", cwd=moved) == local
+    assert git("rev-parse", "HEAD", cwd=moved) == tagged
+    assert git("describe", "--tags", "--exact-match", cwd=moved) == "v1"
+    assert (moved / "BRANCH").read_text() == "changed here\n"
 
 
 def test_a_clone_with_a_linked_work_tree(flat, capsys, tmp_path):
@@ -334,11 +331,8 @@ def test_a_nested_repo_no_manifest_names_is_checked(flat, capsys):
     nested.mkdir(parents=True)
     git("init", "-q", "-b", "main", cwd=nested)
     commit_file(nested, "f.txt", "one\n")
-    (nested / "f.txt").write_text("two\n")
-    err = refused(
-        system, capsys, "rolling", "--yes", expect=f"{nested}: has 1 tracked file changed"
-    )
-    assert f"{nested}: has no remote named origin (no origin)" in err
+    git("worktree", "add", "-q", str(system.parent / "nested-wt"), "-b", "wt", cwd=nested)
+    refused(system, capsys, "rolling", "--yes", expect=f"{nested}: has linked work trees")
 
 
 @pytest.mark.parametrize("holder", ["sync", "build"])

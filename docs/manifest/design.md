@@ -478,8 +478,8 @@ A flat directory gains a second distro by the tool's `add-distro`, run in the di
 (issue 625 part 2): it moves the directory's one distro into `<root>/<distro>/` without cloning
 again, removes that distro's `build/`, `install/` and `log/` (they hold the old paths; the
 owner's "Remove them (Recommended)", 2026-12-01), so its next build is a full one, and then adds
-the new distro; after it the directory has a directory per distro. It asks first, and refuses
-with nothing changed when a clone has changes to tracked files, commits not on `origin` or
+the new distro; after it the directory has a directory per distro. Uncommitted and unpushed
+work moves with its clone. It asks first, and refuses with nothing changed when a clone has
 linked work trees (a package worktree among them). The adapter does not run it: its
 `setup --distro <other>` on a flat root refuses and prints the tool's command. How the move
 goes, and what a stop leaves, is in the tool's design ("On a flat system" under "Adding a

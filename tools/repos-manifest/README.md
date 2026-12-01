@@ -158,9 +158,9 @@ records the distro in `config.yaml`, and syncs that distro only. The distros alr
 not touched. A sync of the new distro that fails part way leaves it recorded, and
 `sync --distro <name>` finishes it. On a flat system (set up without `--distro-dirs`) it first
 moves the system's one distro into a directory of its own, without cloning again, and removes
-that distro's `build/`, `install/` and `log/`, so its next build is a full one; it refuses
-first, with nothing changed, when a clone has changes to tracked files, commits not on
-`origin` or linked work trees, and a move that is stopped is finished by running the same
+that distro's `build/`, `install/` and `log/`, so its next build is a full one; uncommitted
+and unpushed work moves with its clone. It refuses first, with nothing changed, when a clone
+has linked work trees, and a move that is stopped is finished by running the same
 `add-distro` again. `--manifest-ref`, for a manifest kept on a
 branch per distro, is not built yet. [docs/design.md](docs/design.md#adding-a-distro) gives the
 refusals.
