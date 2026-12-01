@@ -16,10 +16,11 @@
 #         `unknown`, never skipped: the caller lost the name.
 #       --roadmap: the roadmap to check for stale rows; `none` or left out
 #         checks only part merged. With --root and --ref, the file is read
-#         as committed on <ref> in <root> (`git cat-file blob <ref>:<path>`,
-#         a file only, never a directory or a symlink; the path is absolute under
-#         <root>, or relative to it), so a worktree's own edits are not
-#         what is reported; without them, the file itself.
+#         as committed on <ref> in <root> (the blob of its `git ls-tree`
+#         entry, a file only, never a directory or a symlink; the path is
+#         absolute under <root>, or relative to it, also when <root> is a
+#         subdirectory of its repository), so a worktree's own edits are
+#         not what is reported; without them, the file itself.
 #
 # Prints, first, `carried=<state>`:
 #   carried=ok                    both GitHub lists were read whole
@@ -169,14 +170,22 @@ if [[ -n "$ROADMAP" ]]; then
         # `-` is never read by git as an option.
         commit="$(git -C "$root_abs" rev-parse --verify --quiet --end-of-options "$REF^{commit}" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
-        # Only a file: a directory at that path is not a roadmap, nor is a
-        # committed symlink (a blob too, holding its target's path). The
-        # tree entry's mode tells: 100644 or 100755 is a file.
+        # One tree entry decides both whether the path is a file and what
+        # is read: ls-tree (without --full-tree) takes the path relative to
+        # <root>, also when <root> is a subdirectory of its repository, and
+        # prints it relative to <root> too, so the entry must name the path
+        # itself (not a child of `docs/`); its mode must be 100644 or
+        # 100755, so a directory is not a roadmap, nor is a committed
+        # symlink (a blob too, holding its target's path); and the blob read
+        # is that entry's object.
+        while [[ "$rel" == ./* ]]; do rel="${rel#./}"; done
         entry=""
-        IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$root_abs" ls-tree -z --full-tree "$commit" -- "$rel" 2>/dev/null)
-        [[ "$entry" == 100644\ blob\ * || "$entry" == 100755\ blob\ * ]] \
+        IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$root_abs" ls-tree -z "$commit" -- "$rel" 2>/dev/null)
+        meta="${entry%%$'\t'*}"
+        [[ "$entry" == *$'\t'* && "${entry#*$'\t'}" == "$rel" \
+            && ( "$meta" == 100644\ blob\ * || "$meta" == 100755\ blob\ * ) ]] \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
-        text="$(git -C "$root_abs" cat-file blob "$commit:$rel" 2>/dev/null)" \
+        text="$(git -C "$root_abs" cat-file blob "${meta##* }" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
     else
         [[ -f "$ROADMAP" && -r "$ROADMAP" ]] || { echo "carried=unknown (the roadmap $ROADMAP cannot be read)"; exit 0; }

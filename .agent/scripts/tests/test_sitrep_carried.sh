@@ -360,6 +360,32 @@ go --repo "$SLUG" --roadmap docs/link.md --root "$repo" --ref feature
 clean ref-link && [[ "$(g -C "$repo" ls-tree feature -- docs/link.md)" == 120000\ blob\ * ]] \
     && [[ "$OUT" == "carried=unknown (the roadmap docs/link.md cannot be read on feature)" ]] \
     && [[ ! -s "$SB/calls" ]] && pass "a committed symlink at the roadmap path: unknown, not its target's path read as 0 rows" || fail "ref-link: $OUT"
+echo "TEST: one tree entry decides the check and the read, also for a root below the repository top"
+# A file at the top's docs/roadmap.md and a symlink at sub/docs/roadmap.md:
+# with --root sub, the path is sub's, for the mode check and the read alike.
+repo2="$SB/repo2"
+mkdir -p "$repo2/docs" "$repo2/sub/docs"
+g -C "$repo2" init -q
+printf '| Item | Issue | Status |\n|---|---|---|\n| Top row | #14 | planned |\n' > "$repo2/docs/roadmap.md"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Sub row | #16 | planned |\n' > "$repo2/sub/docs/real.md"
+ln -s ../../docs/roadmap.md "$repo2/sub/docs/roadmap.md"
+g -C "$repo2" add -A && g -C "$repo2" commit -qm sub
+for p in ./docs/real.md docs/real.md "$repo2/sub/docs/real.md" ././docs/real.md; do
+    go --repo "$SLUG" --roadmap "$p" --root "$repo2/sub" --ref main
+    clean "sub-read $p" && grep -q "^stale_row=3${T}Sub row${T}" <<< "$OUT" && ! grep -q 'Top row' <<< "$OUT" \
+        && pass "--root sub --roadmap $p: sub's file read" || fail "sub-read $p: $OUT"
+done
+for p in ./docs/roadmap.md docs/roadmap.md; do
+    rm -f "$SB/calls"
+    go --repo "$SLUG" --roadmap "$p" --root "$repo2/sub" --ref main
+    clean "sub-link $p" && [[ "$OUT" == "carried=unknown (the roadmap docs/roadmap.md cannot be read on main)" ]] \
+        && [[ ! -s "$SB/calls" ]] && pass "--root sub --roadmap $p: sub's symlink is not read, nor the top's file" || fail "sub-link $p: $OUT"
+done
+rm -f "$SB/calls"
+go --repo "$SLUG" --roadmap docs/ --root "$repo2" --ref main
+clean trailing-slash && [[ "$OUT" == "carried=unknown (the roadmap docs/ cannot be read on main)" ]] \
+    && [[ ! -s "$SB/calls" ]] && pass "docs/ (its first child a file) is not a roadmap: the entry must name the path itself" || fail "trailing-slash: $OUT"
+
 g -C "$repo" update-index --chmod=+x docs/roadmap.md && g -C "$repo" commit -qm exec
 go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref feature
 clean ref-exec && [[ "$(g -C "$repo" ls-tree feature -- docs/roadmap.md)" == 100755\ blob\ * ]] \
