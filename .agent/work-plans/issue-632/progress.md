@@ -91,3 +91,41 @@ Q2 "Where should the put-off look at why update_roadmap.sh missed six rows be ke
 **Plan**: `.agent/work-plans/issue-632/plan.md` at `7556e25d`
 
 One read-only script, sitrep_carried.sh, reads issues and merged pull requests from GitHub (bounded gh, a full list reported as incomplete) and prints stale roadmap rows and part-merged issues; skip rules go through two new check lines in sitrep_root.sh. Missed rows traced to update_roadmap.sh reading fixed columns (two rows) plus issues closed before the script or as not planned (three rows); the plan fixes the first through a shared header-driven row reader.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-11-30 20:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #632 — sitrep: report roadmap rows whose issue is closed, and open issues with a part merged
+**Plan**: `.agent/work-plans/issue-632/plan.md` at `7556e25d`
+**Branch**: `feature/issue-632`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two new scripts, one fix, one skill, docs and tests: about 10 files, one pull request. The 40-line split-out rule for the `update_roadmap.sh` fix is a sensible guard. |
+| Issue alignment | Needs work | Every "Done when" item and every Issue Review action is covered; the Checkpoint's Q2 (find why `update_roadmap.sh` missed rows) is done in Context with evidence. Serves: "Trust, control and information (carried work that went stale becomes visible); `docs/design.md#documentation-layers`" — the goal is a README section (`### Trust, control and information`) and the anchor exists. Gaps in the stale-row rule (findings 1 and 2). |
+| File targeting | Good | Files match the work; tests live in `.agent/scripts/tests/` beside `test_sitrep_ci_main.sh`, as planned. |
+| Consequences | Needs work | The shared reader changes what `update_roadmap.sh` may mark done, in every roadmap it touches (root and parts); the plan's tests do not guard cross-repo or multi-issue cells (finding 2). |
+| Principle alignment | Good | Prior art named with what was taken and rejected (git-bug lookup rejected with a reason); design row and Change log in the same change; "Test what breaks" cases cover unreadable GitHub and list limits. |
+| ADR compliance | Good | ADR-0010 (gh needed for pull requests, skip without it), ADR-0017 (step 9), ADR-0022 (root's roadmap only, stated). ADR-0016: `.agent/user_tier_scripts.txt` lists no sit-rep script today (grep finds none), so nothing to add. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** (Medium) — Step 4 counts a row as stale only when its status is `planned` or `deferred`. `docs/roadmap.md` line 277, "Port `ros2_colcon` adapter", is `in progress` with issues #235, #237, #248, #252, all four CLOSED (latest 2026-09-15): carried work gone stale that this rule misses. Resolution: count any status that is not `done` (and decide how `subsumed by #88` and `declined` read: they are terminal and not stale), or list `in progress` explicitly, and add a test row for it.
+2. **[Consequences]** (High) — Step 1 says "The Issue cell may hold several `#N`; each is listed." `docs/roadmap.md` line 302 has `rolker/unh_marine_autonomy#396` in its Issue cell. A reader that lists every `#N` reads that as this repository's issue 396: the sit-rep would report it against the wrong issue, and once `update_roadmap.sh` uses the same reader, merging agent_workspace #396 would mark the acceptance-case row done. Today's exact `#N` match never does this. Resolution: the reader takes only bare `#N` tokens (a `#N` preceded by `owner/repo` is another repository's and is skipped or carried as such), and `update_roadmap.sh` keeps its current rule that the cell must be exactly the one issue, so a multi-issue row such as line 277 is not marked done by its first merge. Add both cases to `test_update_roadmap.sh` and `test_sitrep_carried.sh`.
+3. **[Consequences]** (Low) — `update_roadmap.sh` also edits parts' roadmaps (`docs/manifest/roadmap.md`, `tools/repos-manifest/docs/roadmap.md`), whose tables are `| Line | Check |` with no Issue column. Header-driven reading makes those rows untouchable, which is the right outcome; say so in the plan and keep one test that a `| Line | Check |` row naming `(#N)` in prose is left alone.
+
+### Summary
+
+A thorough plan: it traces why six rows were missed, takes the Issue Review's actions, and bounds and tests the GitHub reads (both reads measured here at about 2 seconds, 270 merged pull requests and 361 issues, well under the 2000 limit and 30-second bound). Two parsing rules need tightening before implementation: the status filter misses a stale `in progress` row, and the shared Issue-cell reader must not read another repository's `#N`, which would let `update_roadmap.sh` mark the acceptance-case row done.
+
+### Recommended Actions
+
+- [ ] Widen step 4's status test beyond `planned`/`deferred` (at least `in progress`), state how terminal statuses (`subsumed by …`, `declined`) are treated, and test it.
+- [ ] Make `_roadmap_issue_rows.sh` skip or tag `owner/repo#N` references, and keep `update_roadmap.sh`'s single-exact-issue rule; test a cross-repo cell and a multi-issue cell in both suites.
+- [ ] State that parts' `| Line | Check |` tables are not touched by the header-driven `update_roadmap.sh`, with one test.
