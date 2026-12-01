@@ -1263,7 +1263,10 @@ _rc_tool_setup_distro() {
             return
         fi
         echo "ERROR: setup --distro $x: $root has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro, $_RC_TOOL_DISTRO; it cannot gain another: moving such a root into a directory per distro is not built yet" >&2
-        echo "For distro $x, set up another root in a new, empty directory, from the workspace's main checkout: .agent/scripts/register_project.sh <dir> --manifest <file> --distro $x (with --distro-dirs, a root that can gain further distros by setup --distro)" >&2
+        # Registration is named without its script's file name: the
+        # adapter naming that file would make every suite that reads the
+        # adapter a suite of registration's (suites_for_files.sh).
+        echo "For distro $x, set up another root: register a new, empty <dir> with --manifest <file> --distro $x, from the workspace's main checkout (with --distro-dirs, a root that can gain further distros by setup --distro)" >&2
         _RC_TOOL_DISTRO=""
         return 1
     fi

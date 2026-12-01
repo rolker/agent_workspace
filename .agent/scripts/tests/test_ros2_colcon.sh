@@ -3132,7 +3132,7 @@ test_tool_flat_root() {
     assert_contains "flat: setup --distro fakefox2: says moving is not built yet" \
         "moving such a root into a directory per distro is not built yet" "$out"
     assert_contains "flat: setup --distro fakefox2: names registering another root" \
-        ".agent/scripts/register_project.sh <dir> --manifest <file> --distro fakefox2 (with --distro-dirs" "$out"
+        "register a new, empty <dir> with --manifest <file> --distro fakefox2, from the workspace's main checkout (with --distro-dirs" "$out"
     assert_eq "flat: setup --distro fakefox2: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     # The set-up refusal names both layouts.
     rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 --role dev 2>&1)" || rc=$?
