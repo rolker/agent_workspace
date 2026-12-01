@@ -1206,3 +1206,19 @@ Host answer under /orchestrator's checkpoint table. Read: the Integrated Review 
 Open: one suggestion from Codex's cold read, judged valid by triage: the trial-merge text should say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (a signing failure, for one) is an operational failure: the trial worktree is removed and it is reported, as for the identity script (`.claude/skills/run-issue/SKILL.md:1188`). Codex called it must-fix; the lead reviewer and triage lowered it to a suggestion.
 
 The cold read's second suggestion (the leftover cleanup removing another session's trial worktree) was judged a false positive by triage: two live drivers of one issue are against ADR-0014, and a cut-off run's leftover has no result anyone reads.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #639 at `ce454843`
+**Addressed**: Integrated Review at `11b20205` (2026-12-01 11:25 -05:00)
+**Commits**: ce454843
+
+### Actions
+- [x] Trial merge: the `git merge` now has three stated outcomes. Exit 0: the pass runs on the merged tree, and only then may the record say `trial-merged with`. Non-zero with unmerged files: a conflict, as before. Non-zero with no unmerged files (a signing failure, for one): an operational failure, no pass, no `Full pass:` line, trial worktree removed, handled as the identity script's failure. The command block already joins with `&&`, so no block change. The removal sentence now names the operational failure too. New pin in `test_skill_paths.sh`, the conflict pin updated to the new wording — `.claude/skills/run-issue/SKILL.md:1207-1229`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
+- Full pre-commit pass and the other suites left to the host.
