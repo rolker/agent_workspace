@@ -1125,7 +1125,8 @@ again when it does not. It never waits on GitHub.
   ```
 
   ```bash
-  cd <scratchpad>/trial-merge-issue-<N> && source .agent/scripts/set_git_identity_env.sh --agent claude-code "<your model id>" && git merge --no-ff --no-edit origin/main
+  WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+  cd <scratchpad>/trial-merge-issue-<N> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent claude-code "<your model id>" && git merge --no-ff --no-edit origin/main
   ```
 
   The merge is committed, so `HEAD` in the trial worktree is the merged
