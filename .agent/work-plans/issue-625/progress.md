@@ -809,3 +809,12 @@ merge_pr.sh passed the review gate and the CI wait at 57524403 (all five checks 
 **Decided-by**: owner
 
 The owner's "Fix F1, then merge (Recommended)" stands. Main (9defef4f, pull request 639) was merged into the branch in da5c4844; the one conflict, a change-log row in docs/design.md, was resolved keeping both rows. The full pre-commit pass (no SKIP) on the merged tree at da5c4844 passed (exit 0). The merge is run with no relaxing flag after CI on the new head.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:31 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (the merge gate refused: its newest review entry is at 3db18e9 and the head now holds the merge of main, da5c4844; the remedy is the loop's own, a triage entry at the head, not a relaxing flag)
+
+merge_pr.sh refused at its review gate after CI passed on the merged head (all checks pass at 43c9b0bc). No relaxing flag is passed. Triage runs once more to read the merge commit (the docs/design.md resolution) and record an integrated review at the head; the owner's "Fix F1, then merge (Recommended)" then applies.
