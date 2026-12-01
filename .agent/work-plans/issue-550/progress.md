@@ -1294,3 +1294,25 @@ No new contradiction found with the passages the changes cite.
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3285ad3ab30d0c1a, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #639 at `69f3b074`
+**Sources**: 2 (Local Review round 3 @ `69f3b074`, convergence check, approved, nothing open; CI rollup). Earlier rounds: the Codex cold read @ `11b20205` (stale: `test_skill_paths.sh` changed since) had 2 open boxes, the trial-merge exit status closed by `ce454843` and the leftover cleanup ruled a false positive in the Integrated Review of 2026-12-01 11:25; PR-mode round 2 @ `4850dbdf` (Gemini and Codex; 1 must-fix, 5 suggestions), every one ticked and closed by `dbb7ccc5` and confirmed closed by round 3. No pull-request review and no conversation comment at this fetch; no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `69f3b074`: no open local finding, no GitHub comment, no candidate; one dropped entry, the cold read (stale), ruled on as above.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Third triage, after two fix rounds. CI at the fetch (11:38): 10 check-runs on `69f3b074`, 0 concluded, 10 not concluded (Lint (pre-commit), Validate Documentation, Validate Adapter Contract, repos-manifest tests on Python 3.10 and 3.14, each twice); none failed. The head contains `origin/main` `cf023119`. The local commit after `69f3b074` adds only this issue's `progress.md` (round 3's record).
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### False positives
