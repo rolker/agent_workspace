@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_sitrep_carried.sh
+# Tests for .agent/scripts/sitrep_carried.sh (issue #632): roadmap rows
+# whose issues are all closed, and open issues with a part merged, for the
+# sit-rep's Problems step. Stale rows: open, unnamed, partly open,
+# several-closed, finished statuses, another repository's issue, a
+# Line | Check row, the close reason, a reopened issue, both table shapes,
+# the roadmap read from the default branch. Part merged: a closing pull
+# request, no sentence about what is left, "Part of" in an issue body only,
+# two pull requests on one issue. GitHub unreadable (fails, times out,
+# junk), a list at its limit, and the skips.
+#
+# Hermetic: gh is a stub on PATH that answers from files in the sandbox
+# and logs every call; all under one `mktemp -d` sandbox (honours TMPDIR).
+# TZ=UTC so close dates are the dates written below. No network.
+#
+# Run: bash .agent/scripts/tests/test_sitrep_carried.sh
+
+set -uo pipefail
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SUT="$(cd "$SCRIPT_DIR/.." && pwd)/sitrep_carried.sh"
+
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+[[ -f "$SUT" ]] || { echo "FATAL: script under test missing: $SUT" >&2; exit 1; }
+
+SB="$(mktemp -d)"
+SB="$(cd "$SB" && pwd -P)"
+trap 'rm -rf "$SB"' EXIT
+GIT_CEILING_DIRECTORIES="$(dirname "$SB")"
+export GIT_CEILING_DIRECTORIES
+export HOME="$SB/home" TZ=UTC
+mkdir -p "$HOME"
+g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
+
+# --- the gh stub ------------------------------------------------------------
+# Answers `issue list` from issues.json and `pr list` from prs.json, each
+# cut to --limit. fail_issue / fail_pr make that call fail with the file's
+# content on stderr; sleep_issue makes the issue list sleep 10 s. A file
+# that is not JSON is printed as it is. Every call is logged to $SB/calls.
+STUB="$SB/stub"
+BIN="$SB/bin"
+mkdir -p "$STUB" "$BIN"
+cat > "$BIN/gh" <<'GH'
+#!/usr/bin/env python3
+import json, os, sys, time
+a = sys.argv[1:]
+d = os.environ["GH_STUB"]
+with open(os.environ["GH_STUB_CALLS"], "a") as f:
+    f.write(" ".join(a) + "\n")
+def opt(name):
+    return a[a.index(name) + 1] if name in a else None
+key = {"issue": "issue", "pr": "pr"}.get(a[0])
+if key is None or a[1] != "list":
+    sys.stderr.write("stub: unexpected gh %s\n" % " ".join(a)); sys.exit(99)
+p = os.path.join(d, "fail_" + key)
+if os.path.exists(p):
+    sys.stderr.write(open(p).read()); sys.exit(1)
+if os.path.exists(os.path.join(d, "sleep_" + key)):
+    time.sleep(10)
+text = open(os.path.join(d, key + "s.json")).read()
+try:
+    print(json.dumps(json.loads(text)[:int(opt("--limit"))]))
+except ValueError:
+    sys.stdout.write(text)
+GH
+chmod +x "$BIN/gh"
+export GH_STUB="$STUB" GH_STUB_CALLS="$SB/calls"
+export PATH="$BIN:$PATH"
+
+SLUG=acme/ws
+
+# issue <n> <OPEN|CLOSED> [reason] [day]
+issue() {
+    local closed=null
+    [[ "$2" == CLOSED ]] && closed="\"2026-10-${4:-05}T12:00:00Z\""
+    printf '{"number":%s,"title":"Issue %s","state":"%s","stateReason":"%s","closedAt":%s,"url":"https://github.com/%s/issues/%s"}' \
+        "$1" "$1" "$2" "${3:-}" "$closed" "$SLUG" "$1"
+}
+# pr <n> <day> <body> [closes...]
+pr() {
+    local n="$1" d="$2" body="$3" refs="" c; shift 3
+    for c in "$@"; do
+        refs="$refs${refs:+,}{\"number\":$c,\"url\":\"https://github.com/$SLUG/issues/$c\"}"
+    done
+    python3 -c 'import json,sys; print(json.dumps({"number":int(sys.argv[1]),"title":"PR "+sys.argv[1],"body":sys.argv[3],"closingIssuesReferences":json.loads("["+sys.argv[4]+"]"),"mergedAt":"2026-11-%sT12:00:00Z"%sys.argv[2],"url":"u"}))' \
+        "$n" "$d" "$body" "$refs"
+}
+issues() { local IFS=,; printf '[%s]\n' "$*" > "$STUB/issues.json"; }
+prs() { local IFS=,; printf '[%s]\n' "$*" > "$STUB/prs.json"; }
+
+ROADMAP="$SB/roadmap.md"
+cat > "$ROADMAP" <<'EOF'
+# Roadmap
+
+| Line | Check |
+|------|-------|
+| The thing works (#11) | `gh-issue 11 closed` |
+
+| Step | Item | Issue | Status | Notes |
+|------|------|-------|--------|-------|
+| 1 | Still open | #10 | planned | |
+| 2 | No issue | — | planned | |
+| 3 | One of two open | #11, #10 | planned | |
+| 4 | All closed in progress | #11, #12 | in progress | |
+| 5 | Declined | #11 | declined | |
+| 6 | Subsumed | #11 | subsumed by #88 | |
+| 7 | Done | #11 | done | |
+| 8 | Elsewhere | rolker/other#13 | planned | |
+| 9 | Not planned | #14 | deferred | |
+| 10 | Reopened | #15 | planned | |
+
+| Item | Issue | Status | Source |
+|------|-------|--------|--------|
+| Plain table | #16 | planned | s |
+EOF
+
+reset() {
+    rm -f "$STUB"/fail_* "$STUB"/sleep_* "$SB/calls"
+    issues "$(issue 10 OPEN)" "$(issue 11 CLOSED COMPLETED 03)" "$(issue 12 CLOSED COMPLETED 07)" \
+        "$(issue 13 CLOSED COMPLETED)" "$(issue 14 CLOSED NOT_PLANNED 09)" "$(issue 15 OPEN REOPENED)" \
+        "$(issue 16 CLOSED "" 01)" "$(issue 20 OPEN)" "$(issue 21 OPEN)" "$(issue 22 OPEN)" "$(issue 23 CLOSED COMPLETED)"
+    prs "$(pr 101 01 'Part of #20. The rest remains for part 2.')" \
+        "$(pr 102 03 'Part 2 of #20, nothing more to say')" \
+        "$(pr 103 02 'Part of #21; closes it' 21)" \
+        "$(pr 104 02 'Implements part of #23. The rest is left for later.')" \
+        "$(pr 105 04 $'Fixes a thing.\n\n---\n**Authored-By**: Part of #22')"
+}
+
+OUT="" ERR="" RC=0
+go() {
+    RC=0; OUT="$(bash "$SUT" "$@" 2> "$SB/err")" || RC=$?
+    ERR="$(cat "$SB/err")"
+}
+clean() {
+    if [[ "$RC" -ne 0 || -n "$ERR" ]]; then fail "$1: exit $RC, stderr '$ERR'"; return 1; fi
+}
+T=$'\t'
+
+echo "TEST: stale rows"
+reset
+go --repo "$SLUG" --roadmap "$ROADMAP"
+if clean stale; then
+    rows="$(grep '^stale_row' <<< "$OUT")"
+    expected="stale_rows=3
+stale_row=12${T}All closed in progress${T}#11 Issue 11; #12 Issue 12${T}2026-10-07${T}COMPLETED
+stale_row=17${T}Not planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED
+stale_row=22${T}Plain table${T}#16 Issue 16${T}2026-10-01${T}unstated"
+    [[ "$(head -n1 <<< "$OUT")" == carried=ok ]] && pass "carried=ok first" || fail "first line: $OUT"
+    [[ "$rows" == "$expected" ]] \
+        && pass "only rows not finished whose own issues are all closed; latest close date; reason; both table shapes" \
+        || fail "rows:"$'\n'"$rows"
+fi
+
+echo "TEST: part merged"
+reset
+go --repo "$SLUG" --roadmap none
+if clean part; then
+    expected="part_merged=1
+part_merged_issue=#20 Issue 20${T}#101 #102${T}"
+    got="$(grep '^part_merged' <<< "$OUT")"
+    [[ "$got" == "$expected" ]] \
+        && pass "two pull requests oldest first; latest says nothing left (empty); closing PR, closed issue and signature-only mention not counted" \
+        || fail "part:"$'\n'"$got"
+    grep -q '^stale_rows' <<< "$OUT" && fail "stale_rows printed with --roadmap none" || pass "no stale_rows without a roadmap"
+fi
+
+echo "TEST: the latest pull request gives the sentence about what is left"
+reset
+prs "$(pr 101 05 'Part of #20. The rest remains for part 2.')" "$(pr 102 03 'Part 2 of #20')"
+go --repo "$SLUG"
+clean left && grep -qxF "part_merged_issue=#20 Issue 20${T}#102 #101${T}The rest remains for part 2." <<< "$OUT" \
+    && pass "sentence from #101 (merged last)" || fail "left: $OUT"
+
+echo "TEST: the roadmap is read as committed on the default branch"
+reset
+repo="$SB/repo"
+mkdir -p "$repo/docs"
+g -C "$repo" init -q
+printf '| Item | Issue | Status |\n|---|---|---|\n| Committed | #14 | planned |\n' > "$repo/docs/roadmap.md"
+g -C "$repo" add -A && g -C "$repo" commit -qm one
+g -C "$repo" checkout -qb feature
+printf '| Item | Issue | Status |\n|---|---|---|\n| Branch edit | #16 | planned |\n' > "$repo/docs/roadmap.md"
+go --repo "$SLUG" --roadmap "$repo/docs/roadmap.md" --root "$repo" --ref main
+clean ref && grep -qxF "stale_row=3${T}Committed${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
+    && ! grep -q 'Branch edit' <<< "$OUT" && pass "main's copy read, not the working tree's" || fail "ref: $OUT"
+go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref main
+clean ref-rel && grep -q "Committed" <<< "$OUT" && pass "a root-relative path reads the same" || fail "ref-rel: $OUT"
+printf 'x\n' > "$repo/docs/new.md"
+rm -f "$SB/calls"
+go --repo "$SLUG" --roadmap docs/new.md --root "$repo" --ref main
+clean ref-missing && [[ "$OUT" == "carried=unknown (the roadmap docs/new.md cannot be read on main)" ]] \
+    && [[ ! -s "$SB/calls" ]] && pass "a roadmap not on the default branch: unknown, no GitHub call" || fail "ref-missing: $OUT"
+
+echo "TEST: GitHub unreadable gives unknown, never a count"
+for how in fail junk sleep; do
+    reset
+    case "$how" in
+        fail) echo "HTTP 502: bad gateway" > "$STUB/fail_pr" ;;
+        junk) echo "not json" > "$STUB/issues.json" ;;
+        sleep) touch "$STUB/sleep_issue" ;;
+    esac
+    SITREP_CARRIED_GH_TIMEOUT=1 go --repo "$SLUG" --roadmap "$ROADMAP"
+    if clean "$how" && [[ "$(wc -l <<< "$OUT")" -eq 1 && "$OUT" == "carried=unknown ("* ]]; then
+        pass "($how) $OUT"
+    else
+        fail "($how) $OUT"
+    fi
+done
+reset
+echo '[{"number":"x"}]' > "$STUB/issues.json"
+go --repo "$SLUG"
+clean shape && [[ "$OUT" == "carried=unknown (GitHub's answer for acme/ws did not parse)" ]] \
+    && pass "a list of the wrong shape: unknown" || fail "shape: $OUT"
+
+echo "TEST: a list at its limit is incomplete"
+reset
+python3 -c 'import json; print(json.dumps([{"number":n,"title":"t","state":"OPEN","stateReason":"","closedAt":None,"url":"u"} for n in range(1, 2001)]))' > "$STUB/issues.json"
+go --repo "$SLUG" --roadmap "$ROADMAP"
+clean limit && [[ "$(head -n1 <<< "$OUT")" == "carried=incomplete (read 2000 issues, there may be more)" ]] \
+    && grep -qx 'stale_rows=0' <<< "$OUT" && pass "incomplete, findings still given" || fail "limit: $OUT"
+
+echo "TEST: skips and usage"
+reset
+go --repo none --roadmap "$ROADMAP"
+clean none && [[ "$OUT" == "carried=skipped (no GitHub repository for this root)" ]] && [[ ! -s "$SB/calls" ]] \
+    && pass "--repo none skipped, no call" || fail "none: $OUT"
+go --repo ""
+clean empty && [[ "$OUT" == "carried=unknown (no repository was named)" ]] && pass "empty --repo unknown" || fail "empty: $OUT"
+go --repo "$SLUG" --roadmap "$SB/missing.md"
+clean missing && [[ "$OUT" == "carried=unknown (the roadmap $SB/missing.md cannot be read)" ]] \
+    && pass "a missing roadmap: unknown" || fail "missing: $OUT"
+go --repo "$SLUG" --ref main
+[[ "$RC" -eq 2 ]] && pass "--ref without --root: usage" || fail "usage rc=$RC"
+
+echo "TEST: every call names the repository on github.com"
+reset
+go --repo "$SLUG" --roadmap "$ROADMAP"
+if [[ "$(grep -c -- '-R github.com/acme/ws' "$SB/calls")" -eq 2 && "$(wc -l < "$SB/calls")" -eq 2 ]]; then
+    pass "two calls, both -R github.com/acme/ws"
+else
+    fail "calls: $(cat "$SB/calls")"
+fi
+
+echo "TEST: values from GitHub cannot add a record"
+reset
+issues "$(issue 20 OPEN | sed 's/"Issue 20"/"Issue\\nstale_row=fake"/')"
+prs "$(pr 101 01 'Part of #20')"
+go --repo "$SLUG"
+clean unsafe && ! grep -q '^stale_row=fake' <<< "$OUT" && grep -q '^part_merged_issue=#20 Issue stale_row=fake' <<< "$OUT" \
+    && pass "newline in a title replaced" || fail "unsafe: $OUT"
+
+echo ""
+echo "test_sitrep_carried:${PASS} passed, ${FAIL} failed"
+[[ $FAIL -eq 0 ]]

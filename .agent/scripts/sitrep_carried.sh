@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+# .agent/scripts/sitrep_carried.sh
+# Carried work gone stale, for the sit-rep's Problems step (issue #632).
+# Read-only. Two findings, from GitHub and the root's roadmap:
+#   - stale rows: a roadmap status-table row that is not finished whose
+#     issues are all closed (the roadmap was not updated when they closed:
+#     closed before update_roadmap.sh existed, closed as not planned, or a
+#     table it could not read);
+#   - part merged: an open issue that merged pull requests call "Part of
+#     #N", with what the latest of them says is left.
+#
+#   sitrep_carried.sh --repo <owner/repo|none> [--roadmap <path|none>
+#                     [--root <dir> --ref <branch>]]
+#       --repo: the repository the caller decided (the sit-rep passes
+#         sitrep_root.sh's pr_source). `none` is skipped; an empty value is
+#         `unknown`, never skipped: the caller lost the name.
+#       --roadmap: the roadmap to check for stale rows; `none` or left out
+#         checks only part merged. With --root and --ref, the file is read
+#         as committed on <ref> in <root> (`git show <ref>:<path>`; the path
+#         is absolute under <root>, or relative to it), so a worktree's own
+#         edits are not what is reported; without them, the file itself.
+#
+# Prints, first, `carried=<state>`:
+#   carried=ok                    both GitHub lists were read whole
+#   carried=incomplete (<why>)    a list came back as long as its limit
+#                                 (2000): there may be more; the findings
+#                                 below are from what was read, and an
+#                                 issue missing from a list is not told,
+#                                 never taken as closed or open
+#   carried=unknown (<why>)       gh missing, failing or timing out, an
+#                                 answer that does not parse, a roadmap
+#                                 that cannot be read: no findings follow
+#                                 and no count is printed
+#   carried=skipped (<why>)       no GitHub repository for this root
+# then, unless unknown or skipped:
+#   stale_rows=<n>                (only when a roadmap was given)
+#   stale_row=<line>\t<item>\t#<N> <title>[; #<M> <title>...]\t<closed date>\t<reason>
+#   part_merged=<n>
+#   part_merged_issue=#<N> <title>\t#<pr> #<pr>...\t<what is left, or empty>
+#
+# Stale rows: the rows come from roadmap_issue_rows (_roadmap_issue_rows.sh):
+# tables whose header has an Issue and a Status column, wherever they
+# stand; only a bare #N in the Issue cell is this repository's issue
+# (owner/repo#N is another's, and a row with only those is not checked). A
+# row is stale when its status is not finished and every one of its issues
+# is CLOSED in the issue list; finished is a status starting with `done`,
+# `declined` or `subsumed` (a word, any case). A reopened issue is OPEN, so
+# its row is not stale. <closed date> is the latest close among the row's
+# issues, a local date; <reason> is GitHub's stateReason (COMPLETED,
+# NOT_PLANNED; `unstated` when GitHub gives none), the distinct ones joined
+# by commas, so a row closed as not planned is not read as done. Rows are
+# printed in file order. Only the given roadmap is read; parts'
+# sub-roadmaps are not followed (ADR-0022: a part owns its inside).
+#
+# Part merged: over each merged pull request's title and body (the AI
+# signature block cut off), every "part of #N" or "part <word> of #N" (any
+# case) names issue N, except an issue the same pull request closes
+# (closingIssuesReferences in this repository). Issues OPEN in the list are
+# printed by number, with their pull requests oldest merge first. <what is
+# left> is the first sentence of the latest of them that says something
+# remains, stays open, still waits, does not close, is left, left for, not
+# built or not yet; empty when none does, never a guess. "Part of #N" in an
+# issue's own body is not read.
+#
+# Two gh calls, both on github.com (`-R github.com/<repo>`):
+#   gh issue list --state all --limit 2000 --json number,title,state,stateReason,closedAt,url
+#   gh pr list --state merged --limit 2000 --json number,title,body,closingIssuesReferences,mergedAt,url
+# Each is bounded at 30 seconds (SITREP_CARRIED_GH_TIMEOUT overrides) and the
+# whole check at 60 (SITREP_CARRIED_DEADLINE overrides), whole seconds above
+# 0. Every value from GitHub is printed with newlines and other control
+# characters replaced by a space, so it cannot split a line or add a record.
+#
+# Exit: 0 whenever a carried= line is printed; 2 on usage.
+#
+# user-tier: inert -- read-only: prints on stdout and writes nothing, no
+# temporary file either; its gh calls only list issues and pull requests.
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+    echo "usage: sitrep_carried.sh --repo <owner/repo|none> [--roadmap <path|none> [--root <dir> --ref <branch>]]" >&2
+    [[ -n "${1:-}" ]] && echo "  $1" >&2
+    exit 2
+}
+
+REPO="" REPO_SET=0 ROADMAP="" ROOT="" REF=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --repo) [[ $# -ge 2 ]] || usage "--repo needs a value"; REPO="$2"; REPO_SET=1; shift 2 ;;
+        --roadmap) [[ $# -ge 2 ]] || usage "--roadmap needs a value"; ROADMAP="$2"; shift 2 ;;
+        --root) [[ $# -ge 2 ]] || usage "--root needs a value"; ROOT="$2"; shift 2 ;;
+        --ref) [[ $# -ge 2 ]] || usage "--ref needs a value"; REF="$2"; shift 2 ;;
+        -h|--help) usage ;;
+        *) usage "unknown argument: $1" ;;
+    esac
+done
+[[ "$REPO_SET" -eq 1 ]] || usage "--repo is required"
+[[ -z "$ROOT" && -z "$REF" ]] || [[ -n "$ROOT" && -n "$REF" ]] || usage "--root and --ref go together"
+[[ -z "$REF" || ( -n "$ROADMAP" && "$ROADMAP" != none ) ]] || usage "--root and --ref need a --roadmap"
+[[ "$ROADMAP" == none ]] && ROADMAP=""
+
+SLUG_RE='^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9_.][A-Za-z0-9_.-]*$'
+if [[ "$REPO" == none ]]; then
+    echo "carried=skipped (no GitHub repository for this root)"; exit 0
+fi
+if [[ -z "$REPO" ]]; then
+    echo "carried=unknown (no repository was named)"; exit 0
+fi
+[[ "$REPO" =~ $SLUG_RE && "${REPO#*/}" != . && "${REPO#*/}" != .. ]] \
+    || usage "--repo takes owner/repo or none (got '$REPO')"
+
+for knob in SITREP_CARRIED_GH_TIMEOUT SITREP_CARRIED_DEADLINE; do
+    [[ -z "${!knob:-}" || "${!knob}" =~ ^[1-9][0-9]{0,3}$ ]] \
+        || usage "$knob takes a whole number of seconds above 0 (got '${!knob}')"
+done
+
+# The roadmap's rows, read before any GitHub call: a roadmap that cannot be
+# read gives unknown, not a count of 0.
+ROWS=""
+if [[ -n "$ROADMAP" ]]; then
+    # shellcheck source=_roadmap_issue_rows.sh
+    if ! source "$SCRIPT_DIR/_roadmap_issue_rows.sh" 2>/dev/null || ! declare -F roadmap_issue_rows >/dev/null; then
+        echo "carried=unknown (_roadmap_issue_rows.sh could not be loaded)"; exit 0
+    fi
+    if [[ -n "$REF" ]]; then
+        root_abs="$(cd "$ROOT" 2>/dev/null && pwd -P)" || { echo "carried=unknown (the root $ROOT cannot be read)"; exit 0; }
+        rel="$ROADMAP"
+        case "$rel" in
+            "$ROOT"/*) rel="${rel#"$ROOT"/}" ;;
+            "$root_abs"/*) rel="${rel#"$root_abs"/}" ;;
+            /*) echo "carried=unknown (the roadmap $ROADMAP is not under $ROOT)"; exit 0 ;;
+        esac
+        text="$(git -C "$root_abs" show "$REF:$rel" 2>/dev/null)" \
+            || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
+    else
+        [[ -f "$ROADMAP" && -r "$ROADMAP" ]] || { echo "carried=unknown (the roadmap $ROADMAP cannot be read)"; exit 0; }
+        text="$(cat -- "$ROADMAP")"
+    fi
+    ROWS="$(printf '%s\n' "$text" | roadmap_issue_rows -)" \
+        || { echo "carried=unknown (the roadmap's tables could not be read)"; exit 0; }
+fi
+
+command -v gh >/dev/null 2>&1 || { echo "carried=unknown (gh is not installed)"; exit 0; }
+command -v python3 >/dev/null 2>&1 || { echo "carried=unknown (python3 is not installed)"; exit 0; }
+
+read -r -d '' CARRIED_PY <<'PY'
+import datetime, json, os, re, subprocess, sys, time
+
+REPO = os.environ["CARRIED_REPO"]
+FULL = "github.com/" + REPO
+TIMEOUT = int(os.environ["CARRIED_TIMEOUT"])
+LIMIT = int(os.environ["CARRIED_DEADLINE"])
+DEADLINE = time.monotonic() + LIMIT
+WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
+LIST_LIMIT = 2000
+PART = re.compile(r"(?i)\bpart(?:\s+[\w.]+)?\s+of\s+#(\d+)")
+LEFT = re.compile(r"(?i)[^.\n]*\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b[^.\n]*\.?")
+SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
+FINISHED = re.compile(r"(?i)^(done|declined|subsumed)\b")
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
+
+
+class GhError(Exception):
+    pass
+
+
+def safe(v):
+    return UNSAFE.sub(" ", str(v)).strip()
+
+
+def finish(first, rest=()):
+    print(safe(first))
+    for line in rest:
+        # Fields are joined by TAB after each is made safe.
+        print(line)
+    sys.exit(0)
+
+
+def gh(*args):
+    left = DEADLINE - time.monotonic()
+    out_of_time = "the check's limit of %d seconds ran out" % LIMIT
+    if left <= 0:
+        raise GhError(out_of_time)
+    try:
+        p = subprocess.run(["gh", *args], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=min(TIMEOUT, left))
+    except subprocess.TimeoutExpired:
+        raise GhError("timed out after %d seconds" % TIMEOUT if TIMEOUT <= left else out_of_time)
+    except OSError as e:
+        raise GhError("could not run gh: %s" % (e.strerror or e))
+    if p.returncode != 0:
+        why = next((l.strip() for l in p.stderr.splitlines() if l.strip()), "")
+        raise GhError(why or "exit %d" % p.returncode)
+    return p.stdout
+
+
+def day(v):
+    t = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError("closedAt")
+    return t.astimezone().date().isoformat()
+
+
+def stamp(v):
+    t = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError("mergedAt")
+    return t
+
+
+def read_list(what, args):
+    try:
+        got = json.loads(gh(*args))
+    except GhError as e:
+        finish("carried=unknown (gh could not list %s's %s: %s)" % (REPO, what, e))
+    except ValueError:
+        finish("carried=unknown (GitHub's answer for %s's %s did not parse)" % (REPO, what))
+    if not isinstance(got, list):
+        finish("carried=unknown (GitHub's answer for %s's %s did not parse)" % (REPO, what))
+    return got
+
+
+def main():
+    issues_raw = read_list("issues", ["issue", "list", "-R", FULL, "--state", "all",
+                                      "--limit", str(LIST_LIMIT), "--json",
+                                      "number,title,state,stateReason,closedAt,url"])
+    prs_raw = read_list("merged pull requests", ["pr", "list", "-R", FULL, "--state", "merged",
+                                                 "--limit", str(LIST_LIMIT), "--json",
+                                                 "number,title,body,closingIssuesReferences,mergedAt,url"])
+    issues = {}
+    try:
+        for i in issues_raw:
+            n = i["number"]
+            if isinstance(n, bool) or not isinstance(n, int) or not isinstance(i["state"], str) \
+                    or not isinstance(i["title"], str):
+                raise ValueError("issue")
+            closed = day(i["closedAt"]) if i["state"] == "CLOSED" else ""
+            reason = i.get("stateReason") or ""
+            if not isinstance(reason, str):
+                raise ValueError("stateReason")
+            issues[n] = {"title": i["title"], "state": i["state"], "closed": closed, "reason": reason}
+        prs = []
+        for p in prs_raw:
+            n = p["number"]
+            if isinstance(n, bool) or not isinstance(n, int) or not isinstance(p["title"], str):
+                raise ValueError("pr")
+            body = p.get("body") or ""
+            if not isinstance(body, str):
+                raise ValueError("body")
+            closes = set()
+            for r in p.get("closingIssuesReferences") or []:
+                url = r.get("url") or ""
+                # Another repository's issue with the same number is not this one.
+                if url and ("github.com/%s/issues/" % REPO).lower() not in url.lower():
+                    continue
+                closes.add(int(r["number"]))
+            prs.append({"number": n, "text": p["title"] + "\n" + SIGNATURE.split(body)[0],
+                        "closes": closes, "merged": stamp(p["mergedAt"])})
+    except (KeyError, TypeError, ValueError, AttributeError):
+        finish("carried=unknown (GitHub's answer for %s did not parse)" % REPO)
+
+    full = []
+    if len(issues_raw) >= LIST_LIMIT:
+        full.append("read %d issues, there may be more" % len(issues_raw))
+    if len(prs_raw) >= LIST_LIMIT:
+        full.append("read %d merged pull requests, there may be more" % len(prs_raw))
+    state = "carried=incomplete (%s)" % "; ".join(full) if full else "carried=ok"
+
+    lines = []
+    if WITH_ROADMAP:
+        stale = []
+        for raw in sys.stdin.read().splitlines():
+            f = raw.split("\t")
+            if len(f) != 7:
+                continue
+            line, _, _, item, _, status, nums = f
+            if FINISHED.match(status.strip()):
+                continue
+            own = [int(n) for n in nums.split()]
+            if not own or any(issues.get(n, {}).get("state") != "CLOSED" for n in own):
+                continue
+            named = "; ".join("#%d %s" % (n, safe(issues[n]["title"])) for n in own)
+            closed = max(issues[n]["closed"] for n in own)
+            reasons = []
+            for n in own:
+                r = issues[n]["reason"] or "unstated"
+                if r not in reasons:
+                    reasons.append(r)
+            stale.append("stale_row=" + "\t".join(safe(x) for x in (line, item)) + "\t" + named
+                         + "\t" + closed + "\t" + safe(",".join(reasons)))
+        lines.append("stale_rows=%d" % len(stale))
+        lines += stale
+
+    part_of = {}
+    for p in prs:
+        for n in {int(x) for x in PART.findall(p["text"])} - p["closes"]:
+            part_of.setdefault(n, []).append(p)
+    found = []
+    for n in sorted(part_of):
+        if issues.get(n, {}).get("state") != "OPEN":
+            continue
+        ps = sorted(part_of[n], key=lambda p: (p["merged"], p["number"]))
+        m = LEFT.search(ps[-1]["text"])
+        left = " ".join(m.group(0).split())[:300] if m else ""
+        found.append("part_merged_issue=#%d %s\t%s\t%s" % (
+            n, safe(issues[n]["title"]), " ".join("#%d" % p["number"] for p in ps), safe(left)))
+    lines.append("part_merged=%d" % len(found))
+    lines += found
+    finish(state, lines)
+
+
+try:
+    main()
+except SystemExit:
+    raise
+except Exception as e:
+    print("carried=unknown (the findings could not be computed: %s)" % type(e).__name__)
+PY
+
+if out="$(printf '%s\n' "$ROWS" | CARRIED_REPO="$REPO" CARRIED_ROADMAP="$([[ -n "$ROADMAP" ]] && echo 1 || echo 0)" \
+    CARRIED_TIMEOUT="${SITREP_CARRIED_GH_TIMEOUT:-30}" CARRIED_DEADLINE="${SITREP_CARRIED_DEADLINE:-60}" \
+    python3 -I -c "$CARRIED_PY")" && [[ "$out" == carried=* ]]; then
+    printf '%s\n' "$out"
+else
+    echo "carried=unknown (the findings could not be computed)"
+fi
