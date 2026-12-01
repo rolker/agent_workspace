@@ -1246,3 +1246,25 @@ Judged and dropped: Gemini's worktree-cleanup order (probe: `git worktree remove
 - [x] (suggestion) The operational failure (and the identity-script failure it copies) says "say so to the owner at the checkpoint instead of answering it", but at `action=merge` the owner has already answered and no dialog is up; say: no merge, stop and report to him (adversarial) — `.claude/skills/run-issue/SKILL.md:1203-1205,1226-1228`
 - [x] (suggestion) Step 7's pass lists files with the moving `origin/main` while the record rule says the pass's file list uses the one `<main sha>` read, "never `origin/main` again"; scope that claim to step 9 or give step 7 the same SHA (adversarial, Gemini) — `.claude/skills/run-issue/SKILL.md:803,1134-1140`
 - [x] (suggestion) A `Warning: Failed to fetch CI check-runs` on the re-fetch is treated as `pending` only after `**CI**: none`; after `**CI**: pending` an empty `ci_checks` with that warning could read as CI finished; apply the warning rule to every re-fetch (Gemini) — `.claude/skills/run-issue/SKILL.md:1050-1058`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9d565629f5c4ec61, resume 1 of 3)
+
+**PR**: #639 at `dbb7ccc5`
+**Addressed**: Local Review at `4850dbdf` (2026-12-01 11:36 -05:00)
+**Commits**: dbb7ccc5
+
+### Actions
+- [x] (must-fix) Exit 0 now "lets a `Full pass: passed on` line say `trial-merged with`", so a conflict's failed `trial-merged with` line (record rule, `address-findings` step 2) stands; pin updated — `.claude/skills/run-issue/SKILL.md:1217-1218`
+- [x] The paragraph after the three outcomes now opens "A failure of the pass itself (a hook or suite) on the trial merge's tree goes back the same way as a conflict"; pinned — `.claude/skills/run-issue/SKILL.md:1236-1237`
+- [x] The record bullet lists `merge-refused` beside `publish`, `rounds`, `merge`, `findings`; pin updated — `.claude/skills/run-issue/SKILL.md:1126-1127`
+- [x] Identity-script and operational failures: at `action=merge`, do not merge, stop and report to him; both pinned — `.claude/skills/run-issue/SKILL.md:1207-1210,1232-1234`
+- [x] The one-SHA rule is scoped to step 9; step 7's pass lists files against `origin/main` and its line names the SHA read just before it (the smaller edit: changing step 7's command would ripple into `script_reference.md`); pinned — `.claude/skills/run-issue/SKILL.md:1136-1143`
+- [x] The CI fetch warning is treated as `pending` on every re-fetch, whatever triage recorded; pin updated — `.claude/skills/run-issue/SKILL.md:1050-1058`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
+- Full pre-commit pass and the other suites left to the host.
