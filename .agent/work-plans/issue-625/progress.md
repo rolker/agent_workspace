@@ -655,3 +655,19 @@ Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` and `test_add_distro
 **Decided-by**: host (two must-fix from one cause: os.path.ismount does not see a bind mount of the same filesystem, so the case b2122f36 claims to fix still deletes the mount's contents, and the design text and a docstring say otherwise)
 
 Direction: mount points are read from /proc/self/mountinfo (falling back to os.path.ismount where that file cannot be read); any at or below output to be removed is refused before the question, and the removal checks again; the test feeds mountinfo text. The false sentence is corrected to what the code does. Nothing else is changed in this pass; the suggestions stay deferred. After this pass the pull request goes to the owner with the merge question whatever a further read finds.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 12:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #640 at `acb79fbb`
+**Addressed**: Integrated Review at `5c144f1` (2026-12-01 11:55 -05:00)
+**Commits**: 9bc0a773, acb79fbb, b864e416
+
+### Actions
+- [x] Mount points are read from /proc/self/mountinfo (field 5, octal escapes decoded; `mount_points`); the pre-walk refuses an output to be removed that is a mount point or has one below it, naming it, and the removal checks the same set before descending into or removing any directory; os.path.ismount and the st_dev checks stay, ismount as the fallback where the file cannot be read. Tests feed mountinfo text, and a mount set to the pre-walk and the removal; each failed with the fix taken out (6 set tests with the set checks replaced by ismount; the parse test with the escape decoding removed). Not run against a real mount: `unshare -rm` denied (uid_map write not permitted) — `tools/repos-manifest/src/repos_manifest/add_distro.py` `mount_points`, `output_device_problems`, `_remove_output_dir`, `_remove_tree` (9bc0a773)
+- [x] The false sentence rewritten to what the code does, with the fallback's limit — `tools/repos-manifest/docs/design.md` (acb79fbb), docstring of `output_device_problems` (9bc0a773)
+- [x] Indices 2-15 (suggestions) — (deferred: manifest-work rule: suggestions are collected for follow-up)
+
+Tests: `pytest test_add_distro_flat.py test_add_distro.py test_url_messages.py`: 154 passed. pre-commit on the changed files with SKIP=validate-script-tests: passed. The full pass is left to the host and CI.
