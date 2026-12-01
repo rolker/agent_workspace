@@ -885,8 +885,9 @@ has "$RI" "run-issue steps 11 and 13: a landed merge ends the run; the next part
 
 # --- The hook rule (issue #465, owner-decided 2026-11-13): dispatched
 # implement and fix passes skip the script-test hook on every commit and
-# run only their own suites; the host runs the full pass once, at the
-# publish checkpoint, and a failure goes back as a finding that
+# run only their own suites; the host runs the full pass at the publish
+# checkpoint and again before the merge question when code changed or main
+# moved (issue 550), and a failure goes back as a finding that
 # address-findings acts on; record-only commits wait for a code push, the
 # push before merge_pr.sh, or a parked drive. test_dispatch_phase.sh pins
 # the handoff text itself.
