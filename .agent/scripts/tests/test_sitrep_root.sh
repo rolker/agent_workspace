@@ -715,6 +715,15 @@ root_of "$R/noroad"
 [[ "$(val roadmap)" == "" && "$(val roadmap_default)" == "$R/noroad/docs/roadmap.md" && "$(val check_roadmap_rows)" == run ]] \
     && pass "a roadmap only on the default branch (the branch checked out dropped it): runs on main's copy" || fail "noroad on branch: '$OUT'"
 g -C "$R/noroad" checkout -q main
+# With no setting, the default branch's own candidate: main holds only
+# ROADMAP.md, the working tree also has an untracked docs/roadmap.md.
+g -C "$R/noroad" mv docs/roadmap.md ROADMAP.md && g -C "$R/noroad" commit -q -m move
+printf 'r\n' > "$R/noroad/docs/roadmap.md"
+root_of "$R/noroad"
+[[ "$(val roadmap)" == "$R/noroad/docs/roadmap.md" && "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" \
+    && "$(val check_roadmap_rows)" == run ]] \
+    && pass "no setting: the candidate the default branch holds, not the working tree's first" || fail "noroad candidate: '$OUT'"
+rm -f "$R/noroad/docs/roadmap.md"
 root_of "$R/nonedoc"
 [[ "$(val roadmap_default)" == "" && "$(val check_roadmap_rows)" == "skipped (this project keeps no roadmap document (roadmap=none in its settings))" \
     && "$(val check_part_merged)" == run ]] \

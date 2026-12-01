@@ -31,8 +31,9 @@
 #         roadmap_why=<why>                empty with a roadmap, else why not
 #         roadmap_default=<path>           the roadmap the stale-row check
 #                                          reads on the default branch:
-#                                          roadmap= when set, else the file
-#                                          it would be (the setting's, else
+#                                          the setting's file when set, else
+#                                          the first candidate the default
+#                                          branch holds (else roadmap=, else
 #                                          the first candidate), printed even
 #                                          when the working tree lacks it;
 #                                          empty for a setting of `none` or
@@ -401,6 +402,17 @@ if [[ "$WORKTREES" != true ]]; then
     # takes the file even when only the default branch has it, as the
     # design checks do.
     roadmap_rel="${DOC_REL:-$DOC_MISSING}"
+    # With no roadmap setting, the file is the first candidate the default
+    # branch holds, which may not be the working tree's (a default branch
+    # with only ROADMAP.md, a working tree with docs/roadmap.md too).
+    if [[ -n "$DEFAULT_BRANCH" && ( "$PROJECT_DOC_LINE" == "fallback "* \
+            || ( $PROJECT_DOC_RC -eq 1 && "$PROJECT_DOC_LINE" != "set "* ) ) ]]; then
+        while IFS= read -r cand; do
+            if git -C "$ROOT" cat-file -e "$DEFAULT_BRANCH:$cand" 2>/dev/null; then
+                roadmap_rel="$cand"; break
+            fi
+        done < <(project_document_candidates roadmap)
+    fi
     roadmap_default=""; [[ -n "$roadmap_rel" ]] && roadmap_default="$ROOT/$roadmap_rel"
     doc_lookup design
     # The design checks take the file even when only the default branch
