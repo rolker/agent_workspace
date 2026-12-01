@@ -149,6 +149,19 @@ root "at the root of a root in no git repository: no subdir= line" "$R/nogit" "$
 rootsub "a plain subdirectory of such a root is accepted, with subdir=" "$R/nogit/d1" "$R/nogit" nogit d1
 rootsub "...and below it, subdir= is the first component" "$R/nogit/d1/deep" "$R/nogit" nogit d1
 rootsub "the other root's former refusal: a subdirectory of a root holding neither file" "$R/other/sub" "$R/other" other sub
+# A flat ros2_colcon root (issue 625: the manifest tool's init without
+# --distro-dirs): no directory per distro, its resolve in
+# .repos-manifest/resolved/, a layer's directory <root>/<layer> with its
+# clones in src/. A session starts at the root or in a layer's directory.
+mkdir -p "$R/flat/.repos-manifest/resolved" "$R/flat/core/src/pkg_a"
+printf '# distro: fakefox\ncore\n' > "$R/flat/.repos-manifest/resolved/layers.txt"
+g -C "$R/flat/core/src/pkg_a" init -q
+echo "flat     ros2_colcon     $R/flat" >> "$REGFILE"
+root "a flat root, at the root: no subdir= line" "$R/flat" "$R/flat" project flat
+rootsub "a flat root's layer directory: accepted, subdir=<layer>" "$R/flat/core" "$R/flat" flat core
+rootsub "...and its src/: subdir= is still the layer" "$R/flat/core/src" "$R/flat" flat core
+check "a clone in a flat root's layer is refused as a nested repo, naming the root" "$R/flat/core/src/pkg_a" refuse \
+    "lies under the root $R/flat, but it is a git repository of its own ($R/flat/core/src/pkg_a)" --
 check "a git repository nested under a subdirectory of such a root is refused with the nested-repo message" "$R/nogit/d2/src/pkg" refuse \
     "lies under the root $R/nogit, but it is a git repository of its own ($R/nogit/d2/src/pkg), and a multi-repo project's root is its registered hosting directory, never a package repository nested in it -- start the session at $R/nogit" --
 check "the root's worktrees directory is refused" "$R/nogit/worktrees" refuse \
