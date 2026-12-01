@@ -349,6 +349,9 @@ def main():
                 raise ValueError("body")
             closes = set()
             for r in p.get("closingIssuesReferences") or []:
+                # A null or malformed entry names no issue; it does not void the read.
+                if not isinstance(r, dict):
+                    continue
                 url = r.get("url") or ""
                 # Another repository's issue with the same number is not this one.
                 if url and ("github.com/%s/issues/" % REPO).lower() not in url.lower():

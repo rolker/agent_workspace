@@ -298,6 +298,14 @@ else
     fail "cut: (${#cut_to}) '$got'"
 fi
 
+echo "TEST: a null entry in closingIssuesReferences is passed over"
+reset
+prs "$(pr 101 01 'Part of #20.')" "$(pr 103 02 'Part of #21; closes it' 21 | sed 's/"closingIssuesReferences": \[/&null, "x", /')"
+go --repo "$SLUG"
+clean null-ref && grep -q '"closingIssuesReferences": \[null, "x", {' "$STUB/prs.json" && head -n1 <<< "$OUT" | grep -qx 'carried=ok' \
+    && grep -qx 'part_merged=1' <<< "$OUT" && grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
+    && pass "null and a string beside a real reference: carried=ok, #21 still closed by its pull request" || fail "null-ref: $OUT"
+
 echo "TEST: the roadmap is read as committed on the default branch"
 reset
 repo="$SB/repo"
