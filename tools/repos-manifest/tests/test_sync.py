@@ -480,3 +480,55 @@ def test_init_names_a_directory_made_at_setup_bash_while_it_runs(
     out = capsys.readouterr().out
     assert f"WARNING: {system / 'setup.bash'}: is there and is not a file; left as it is\n" in out
     assert (system / "setup.bash").is_dir()
+
+
+def _change_before_the_lock(monkeypatch, module, change):
+    """`change(system)` runs right before `module` takes a distro's lock, after the command
+    read config.yaml: what a move of the system, or another edit, made meanwhile does."""
+    take = module.hold_build_lock
+
+    def changing(system, *args, **kwargs):
+        change(system)
+        return take(system, *args, **kwargs)
+
+    monkeypatch.setattr(module, "hold_build_lock", changing)
+
+
+def _add_group(system):
+    path = system / ".repos-manifest/config.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["groups"] = ["extra"]
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def _stopped_move(system):
+    (system / ".repos-manifest/moving.yaml").write_text("adding: humble\n")
+
+
+@pytest.mark.parametrize(
+    "change, expect",
+    [
+        (_add_group, "the system changed while this command started; nothing of it was changed"),
+        (_stopped_move, "Run `repos-manifest add-distro humble` to finish it"),
+    ],
+)
+def test_a_config_changed_before_the_lock_is_refused_under_it(
+    two_distros, capsys, monkeypatch, change, expect
+):
+    system, _, _ = two_distros
+    shutil.rmtree(system / "jazzy/core/src/b")  # a clone the sync would make again
+    resolved = snapshot(system / ".repos-manifest/resolved")
+    capsys.readouterr()
+    changed = []
+
+    def once(where):
+        if not changed:
+            change(where)
+            changed.append(True)
+
+    _change_before_the_lock(monkeypatch, sync, once)
+    assert run(system, "sync", "--distro", "jazzy") == 1
+    out = capsys.readouterr().out
+    assert expect in out, out
+    assert not os.path.lexists(system / "jazzy/core/src/b")
+    assert snapshot(system / ".repos-manifest/resolved") == resolved

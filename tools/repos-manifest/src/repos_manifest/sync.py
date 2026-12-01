@@ -58,6 +58,7 @@ from .system import (
     reporting_oserror,
     resolved_parts,
     setup_parts,
+    unchanged_under_lock,
     warn,
 )
 
@@ -403,10 +404,13 @@ def sync_distro(system: Path, config: Config, planned: Planned, env: Env) -> Dis
     """Bring one distro in line with what it resolved to, holding its lock throughout: write
     the resolved files built for it, clone what is missing, update what is there, record each
     repo. A lock held by a build or another sync of the distro is a `Refusal`, raised before
-    anything is changed."""
+    anything is changed. `config.yaml` is read again under the lock: one that differs from
+    `config`, the one the distro was resolved from, or a move of the system into a directory
+    per distro begun or stopped meanwhile (`moving.yaml`), is a `Refusal` too."""
     distro = planned.resolved.distro
     lock = hold_build_lock(system, distro, holder="sync")
     try:
+        unchanged_under_lock(system, config, "nothing of it was changed")
         return _sync_distro(system, config, planned, env, lock)
     finally:
         os.close(lock)

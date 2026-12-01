@@ -77,7 +77,40 @@ def test_1_a_system_set_up_here(tmp, capsys):
         "--distro",
         "jazzy",
         "--yes",
+        expect="Run `repos-manifest sync` there to bring it in line with its manifest, or"
+        " `repos-manifest add-distro <name>` to add a distro\n",
+    )
+
+
+def test_1_a_system_with_no_distros_names_no_add_distro(tmp, capsys):
+    # A flat system whose manifest has no distros cannot gain one: no add-distro is named.
+    manifest(tmp, distros=())
+    system = _system(tmp)
+    assert run(system, "init", "../m.manifest.yaml", "--yes") == 0
+    capsys.readouterr()
+    refused(
+        system,
+        capsys,
+        "../m.manifest.yaml",
+        "--yes",
         expect="Run `repos-manifest sync` there to bring it in line with its manifest\n",
+    )
+
+
+def test_1_a_stopped_move_names_the_command_that_finishes_it(tmp, capsys):
+    manifest(tmp)
+    system = _system(tmp)
+    assert run(system, "init", "../m.manifest.yaml", "--distro", "jazzy", "--yes") == 0
+    capsys.readouterr()
+    (system / ".repos-manifest/moving.yaml").write_text("adding: rolling\n")
+    refused(
+        system,
+        capsys,
+        "../m.manifest.yaml",
+        "--distro",
+        "jazzy",
+        "--yes",
+        expect="was stopped. Run `repos-manifest add-distro rolling` to finish it",
     )
 
 
@@ -98,8 +131,8 @@ def test_1_a_system_set_up_above(tmp, capsys, dirs):
         "--yes",
         expect=f"a system is already set up in {system}",
     )
-    add = ", or `repos-manifest add-distro <name>` to add a distro"
-    assert (add in err) == dirs, err
+    # Flat or not, a system with a distro can gain another (a flat one is moved first).
+    assert ", or `repos-manifest add-distro <name>` to add a distro" in err, err
 
 
 def test_1b_a_system_dir_with_no_readable_config_is_that_error(tmp, capsys):

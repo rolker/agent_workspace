@@ -134,17 +134,21 @@ def test_a_name_that_differs_only_in_case_from_a_recorded_distro(one, capsys):
     assert "'Jazzy' differs only in case from the recorded distro 'jazzy'" in err
 
 
-def test_a_flat_system(vcs, tmp_path, capsys):
-    _manifest(tmp_path)
-    system = _system(tmp_path, "init", "../m.manifest.yaml", "--distro", "jazzy", "--yes")
+def test_a_flat_system_with_no_distro(vcs, tmp_path, capsys):
+    # A flat system with a distro is moved into a directory per distro first
+    # (test_add_distro_flat.py); one whose manifest had no distros records none to move.
+    remote = make_remote(tmp_path / "remotes", "a")
+    write_manifest(tmp_path / "m.manifest.yaml", {"format": 1, "repositories": {"a": repo(remote)}})
+    system = _system(tmp_path, "init", "../m.manifest.yaml", "--yes")
     capsys.readouterr()
-    refused(
+    err = refused(
         system,
         capsys,
         "rolling",
         "--yes",
         expect="set up a new directory with `init --distro-dirs`",
     )
+    assert "is flat and records no distro" in err
 
 
 def test_a_distro_already_recorded(one, capsys):

@@ -3127,7 +3127,8 @@ test_tool_flat_root() {
         "is empty; recreate the worktree from inside $root" "$out"
     rm -f "$wt/.worktree-repos"
     # setup --distro: the root's distro is its sync; another is refused
-    # before the tool runs.
+    # before the tool runs, printing the tool's add-distro, which moves the
+    # root's distro first (the adapter never runs the move).
     rm -f "$sb/tool.log"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox 2>&1)" || rc=$?
     assert_eq "flat: setup --distro fakefox: the tool's sync" \
@@ -3137,13 +3138,16 @@ test_tool_flat_root() {
     assert_eq "flat: setup --distro fakefox2: exit 1" "1" "$rc"
     assert_contains "flat: setup --distro fakefox2: says the root holds one distro" \
         "has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro, fakefox" "$out"
-    assert_contains "flat: setup --distro fakefox2: says moving is not built yet" \
-        "moving such a root into a directory per distro is not built yet" "$out"
-    assert_contains "flat: setup --distro fakefox2: names registering another root" \
-        "register a new, empty <dir> with --manifest <file> --distro fakefox2, from the workspace's main checkout (with --distro-dirs" "$out"
+    assert_contains "flat: setup --distro fakefox2: says the move asks and removes build output" \
+        "which the adapter does not run for you: it asks its own question and removes build/, install/ and log/, so a full rebuild of fakefox follows" "$out"
+    assert_contains "flat: setup --distro fakefox2: prints the tool's add-distro, in the root" \
+        "To move it and add distro fakefox2, run: cd $root && " "$out"
+    assert_contains "flat: setup --distro fakefox2: the tool's add-distro of fakefox2" \
+        "/repos-manifest add-distro fakefox2" "$out"
+    assert_not_contains "flat: setup --distro fakefox2: no --yes" "--yes" "$out"
     assert_eq "flat: setup --distro fakefox2: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     # The set-up refusal on a flat root prints no setup --distro command
-    # (refused here, above): it says the root holds one distro. Both
+    # (refused here, above): it names the tool's add-distro <distro>. Both
     # forms that reach it (--distro with other arguments, and --manifest).
     local mfile extra
     mfile="$(dirname "$root")/m.manifest.yaml"
@@ -3153,11 +3157,41 @@ test_tool_flat_root() {
         rc=0; out="$(run_tool "$sb" "$root" setup $extra 2>&1)" || rc=$?
         assert_eq "flat: setup $extra: exit 1" "1" "$rc"
         assert_contains "flat: setup $extra: the set-up refusal says the root holds one distro" \
-            "is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro; it cannot gain another." "$out"
+            "is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro." "$out"
+        assert_contains "flat: setup $extra: names the tool's add-distro <distro> in the root" \
+            "the manifest tool moves that one into a directory of its own first, asking its own question: cd $root && " "$out"
+        assert_contains "flat: setup $extra: add-distro with the placeholder" "/repos-manifest add-distro <distro>" "$out"
         assert_not_contains "flat: setup $extra: no setup --distro command printed" "setup --distro" "$out"
-        assert_not_contains "flat: setup $extra: no 'To add a distro'" "To add a distro" "$out"
         assert_eq "flat: setup $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     done
+    # A move the tool began and that was stopped (its moving.yaml): every
+    # verb that reads the root refuses, naming the tool's add-distro that
+    # finishes it; install, scope_for_pr and project_root read nothing of
+    # the tool's and go on (project_root keeps a session startable there).
+    printf 'distro: fakefox\nadding: fakefox2\nmove: [core]\nconfig: x\n' > "$root/.repos-manifest/moving.yaml"
+    for verb in "${verbs[@]}"; do
+        case "$verb" in
+            install|scope_for_pr*|project_root)
+                rc=0
+                # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+                out="$(run_tool "$sb" "$root" $verb 2>&1)" || rc=$?
+                assert_eq "moving.yaml: ${verb%% *} reads nothing of the tool's: exit 0" "0" "$rc"
+                continue ;;
+        esac
+        rm -f "$sb/tool.log"
+        rc=0
+        # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+        out="$(run_tool "$sb" "$root" $verb 2>&1)" || rc=$?
+        assert_eq "moving.yaml: ${verb%% *} exits 1" "1" "$rc"
+        assert_contains "moving.yaml: ${verb%% *} names the tool's add-distro that finishes the move" \
+            "To finish it, run: cd $root && " "$out"
+        assert_contains "moving.yaml: ${verb%% *}: add-distro fakefox2" "/repos-manifest add-distro fakefox2" "$out"
+        assert_eq "moving.yaml: ${verb%% *}: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
+    printf 'adding: [not a name]\n' > "$root/.repos-manifest/moving.yaml"
+    rc=0; out="$(run_tool "$sb" "$root" sync 2>&1)" || rc=$?
+    assert_contains "moving.yaml with no readable name: the placeholder" "/repos-manifest add-distro <distro>" "$out"
+    rm -f "$root/.repos-manifest/moving.yaml"
     local file="$root/.repos-manifest/resolved/layers.txt"
     cp "$file" "$sb/layers.aside"
     # The head comment: (none) refused; no "# distro:" line refused.
@@ -5320,6 +5354,104 @@ EOF
     assert_eq "flat: setup --distro fakefox2: nothing made for it" "false" "$([ -e "$root/fakefox2" ] && echo true || echo false)"
 }
 
+# A flat root gains a second distro by the real tool's add-distro, run in
+# the root by the test (the adapter never runs the move): the root's distro
+# is moved into <root>/<distro>/ without cloning again (an untracked file
+# in a clone survives), its build output removed, and then the adapter's
+# sync, repos and build work in each distro. The same vcs rule as
+# test_tool_real_flat_root; a stub colcon first on PATH.
+test_tool_real_flat_root_add_distro() {
+    echo "TEST: tool route with the real tool and vcs: a flat root moved into a directory per distro by the tool's add-distro"
+    local vcs_bin sb outer root out rc=0 name adapter d
+    vcs_bin="$(command -v vcs 2>/dev/null || true)"
+    if [ -z "$vcs_bin" ] && [ -n "${ROS2_COLCON_TESTS_REQUIRE_VCS:-}" ]; then
+        echo "  FAIL: vcs is not on PATH, though ROS2_COLCON_TESTS_REQUIRE_VCS says it is meant to be present"
+        FAIL=$((FAIL + 1))
+        return 0
+    fi
+    if [ -z "$vcs_bin" ]; then
+        echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
+        TOOL_SKIPPED=$((TOOL_SKIPPED + 1))
+        return 0
+    fi
+    sb="$(make_sandbox)"
+    outer="$(mktemp -d -p "$SANDBOX")"
+    root="$outer/toolsys"
+    adapter="$sb/.agent/scripts/adapter"
+    for name in pkg_u pkg_a; do
+        mkdir -p "$outer/remotes/$name"
+        git -C "$outer/remotes/$name" init --quiet -b main
+        echo "$name" > "$outer/remotes/$name/README"
+        git -C "$outer/remotes/$name" add README
+        git -C "$outer/remotes/$name" -c user.name=t -c user.email=t@t commit --quiet -m first
+        git -C "$outer/remotes/$name" branch fakefox
+    done
+    cat > "$outer/m.manifest.yaml" <<EOF
+format: 1
+distros: [fakefox, fakefox2]
+layers: [core]
+repositories:
+  pkg_u:
+    type: git
+    url: file://$outer/remotes/pkg_u
+    version: main
+  pkg_a:
+    type: git
+    url: file://$outer/remotes/pkg_a
+    version: fakefox
+    layer: core
+EOF
+    mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
+    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    chmod +x "$sb/.venv/bin/repos-manifest"
+    ln -s "$MR_PY" "$sb/.venv/bin/python3"
+    cat > "$sb/stubbin/colcon" <<EOF
+#!/usr/bin/env bash
+echo "\$(pwd -P) \$*" >> "$sb/colcon.log"
+mkdir -p install build log
+echo '# stub' > install/setup.bash
+echo '# stub' > install/local_setup.bash
+exit 0
+EOF
+    chmod +x "$sb/stubbin/colcon"
+    out="$(cd "$root" && "$sb/.venv/bin/repos-manifest" init ../m.manifest.yaml --distro fakefox --yes 2>&1)" || rc=$?
+    assert_eq "flat init: exit 0" "0" "$rc"
+    echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
+    make_underlay "$sb" fakefox
+    make_underlay "$sb" fakefox2
+    rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" PATH="$sb/stubbin:$PATH" "$adapter" --project toolsys build 2>&1)" || rc=$?
+    assert_eq "flat: build: exit 0" "0" "$rc"
+    assert_eq "flat: build: output in <root>/core" "true" "$([ -d "$root/core/install" ] && echo true || echo false)"
+    echo "left by a person" > "$root/core/src/pkg_a/marker.txt"
+    rc=0; out="$(cd "$root" && "$sb/.venv/bin/repos-manifest" add-distro fakefox2 --yes 2>&1)" || rc=$?
+    assert_eq "add-distro fakefox2 on the flat root: exit 0" "0" "$rc"
+    assert_contains "add-distro: the move named" "Moved distro fakefox into $root/fakefox/." "$out"
+    assert_eq "add-distro: the root holds a directory per distro" ".repos-manifest fakefox fakefox2" \
+        "$(cd "$root" && ls -A | tr '\n' ' ' | sed 's/ $//')"
+    assert_eq "add-distro: fakefox's clone is the one moved (the untracked file survives)" "left by a person" \
+        "$(cat "$root/fakefox/core/src/pkg_a/marker.txt" 2>/dev/null)"
+    assert_eq "add-distro: fakefox's build output removed" "false false" \
+        "$([ -e "$root/fakefox/core/install" ] && echo true || echo false) $([ -e "$root/fakefox/install" ] && echo true || echo false)"
+    : > "$sb/colcon.log"
+    for d in fakefox fakefox2; do
+        rc=0; out="$(cd "$root/$d" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys sync 2>&1)" || rc=$?
+        assert_eq "$d: adapter sync: exit 0" "0" "$rc"
+        assert_contains "$d: adapter sync ran the tool's sync for the distro" "sync --distro $d" "$out"
+        out="$(cd "$root/$d" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys repos 2>/dev/null)"
+        assert_eq "$d: repos: the clones at <root>/$d/src and <root>/$d/core/src" \
+            "pkg_u:$root/$d/src/pkg_u|pkg_a:$root/$d/core/src/pkg_a" "$(tr '\n' '|' <<< "$out" | sed 's/|$//')"
+        rc=0; out="$(cd "$root/$d" && ROS_ROOT_DIR="$sb/rosroot" PATH="$sb/stubbin:$PATH" "$adapter" --project toolsys build 2>&1)" || rc=$?
+        assert_eq "$d: build: exit 0" "0" "$rc"
+        assert_eq "$d: build: the tool wrote <root>/$d/setup.bash, sourcing a layer" "true" \
+            "$(grep -q '^source ' "$root/$d/setup.bash" 2>/dev/null && echo true || echo false)"
+    done
+    assert_eq "both: colcon ran in each distro's layers" \
+        "$root/fakefox|$root/fakefox/core|$root/fakefox2|$root/fakefox2/core" \
+        "$(cut -d' ' -f1 "$sb/colcon.log" 2>/dev/null | tr '\n' '|' | sed 's/|$//')"
+    assert_eq "fakefox: the moved clone still holds the untracked file" "left by a person" \
+        "$(cat "$root/fakefox/core/src/pkg_a/marker.txt" 2>/dev/null)"
+}
+
 # The real tool's status and build through the adapter: init and sync a
 # system from local repositories, then validate (read by the real status)
 # and build (the real build, with a stub colcon first on PATH: CI's
@@ -5567,6 +5699,7 @@ mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
 mr_test test_tool_real_status_and_build
 mr_test test_tool_real_flat_root
+mr_test test_tool_real_flat_root_add_distro
 if [ "$TOOL_SKIPPED" -gt 0 ]; then
     echo "=== SKIPPED: the real-tool test (vcs is not on PATH) ==="
 fi

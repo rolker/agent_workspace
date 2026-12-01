@@ -68,7 +68,15 @@
 # adapter takes the ROS underlay from the distro. A layer's directory is
 # <root>/<layer>, the unnamed layer's <root>; the distro rule below
 # chooses that one distro for every call (_rc_tool_flat_select). A flat
-# root cannot gain a second distro yet (setup --distro refuses another).
+# root gains a second distro by the tool's own add-distro run in the root,
+# which first moves the root's distro into <root>/<distro>/ (asking its
+# own question, and removing build/, install/ and log/, so a full rebuild
+# follows); the adapter never runs that move: setup --distro <other>
+# refuses and prints the tool's command. While the tool's
+# .repos-manifest/moving.yaml is there (a move that was stopped) every
+# verb that reads the root refuses and names the tool's add-distro that
+# finishes it (_rc_tool_usable); install, scope_for_pr and project_root
+# read nothing of the tool's and are not refused.
 #
 # The distro on the tool route (owner, 2026-11-18: "the directory the
 # session is started in decides"), chosen by _rc_tool_distro_select alone:
@@ -167,7 +175,9 @@
 # directory, `cd <root> && <tool> sync --distro <x>`. On a flat root,
 # `setup --distro <x>` runs the tool's sync --distro <x> when <x> is the
 # root's one distro, and otherwise refuses before calling the tool, exit
-# 1: moving a flat root into a directory per distro is not built yet.
+# 1, printing `cd <root> && <tool> add-distro <x>` for the user to run:
+# the tool's add-distro moves the root's distro into a directory of its
+# own, after its own question, and then adds and syncs <x>.
 # `build` runs the tool's build (<tool> build --distro <d> -- <the
 # adapter's colcon flags> <the caller's arguments>) in the root, with the
 # distro's environment sourced first (_rc_tool_build); the tool builds the
@@ -1139,12 +1149,23 @@ _rc_tool_flat_select() {
 # Whether the root's .repos-manifest/ is one the adapter can read: not a
 # link to nothing, a directory, readable with a readable resolved/ (when
 # there is one); either layout (_rc_tool_layout). Refuses through
-# _rc_tool_unusable (returns 1) otherwise. The first step of
+# _rc_tool_unusable (returns 1) otherwise, and refuses while the tool's
+# moving.yaml is there (a stopped move into a directory per distro),
+# naming the tool's add-distro that finishes it. The first step of
 # _rc_tool_distro_select, and so of every verb on the tool route.
 _rc_tool_usable() {
-    local root resolved
+    local root resolved adding
     root="$(_rc_root)" || return 1
     resolved="$root/.repos-manifest/resolved"
+    if [ -e "$root/.repos-manifest/moving.yaml" ] || [ -L "$root/.repos-manifest/moving.yaml" ]; then
+        # The tool's record of a move into a directory per distro that
+        # was stopped: its `adding:` line names the distro being added.
+        adding="$(sed -n 's/^adding: *//p' "$root/.repos-manifest/moving.yaml" 2>/dev/null | head -n 1)"
+        [[ "$adding" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]] || adding="<distro>"
+        echo "ERROR: $root/.repos-manifest/moving.yaml: the manifest tool's move of this root into a directory per distro was stopped, and the adapter reads nothing of the root until it is finished" >&2
+        printf 'To finish it, run: cd %q && %q add-distro %s\n' "$root" "$(_rc_resolver_bin)" "$adding" >&2
+        return 1
+    fi
     if [ -L "$root/.repos-manifest" ] && [ ! -e "$root/.repos-manifest" ]; then
         _rc_tool_unusable "is a link to nothing"
         return 1
@@ -1243,7 +1264,8 @@ _rc_tool_sync() {
 # in the form that works from any directory, for when its output names it.
 # On a flat root (its one distro chosen by the rule): the tool's sync
 # --distro <x> when <x> is that distro; any other <x> is refused before
-# the tool is called, exit 1 (a flat root cannot gain a distro yet).
+# the tool is called, exit 1, with the tool's add-distro <x> to run in the
+# root (it moves the root's distro first; the adapter never runs it).
 _rc_tool_setup_distro() {
     local x="$1" root bin rc=0
     if ! [[ "$x" =~ ^[a-z0-9_]+$ ]]; then
@@ -1266,11 +1288,8 @@ _rc_tool_setup_distro() {
             _rc_tool_sync "$x"
             return
         fi
-        echo "ERROR: setup --distro $x: $root has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro, $_RC_TOOL_DISTRO; it cannot gain another: moving such a root into a directory per distro is not built yet" >&2
-        # Registration is named without its script's file name: the
-        # adapter naming that file would make every suite that reads the
-        # adapter a suite of registration's (suites_for_files.sh).
-        echo "For distro $x, set up another root: register a new, empty <dir> with --manifest <file> --distro $x, from the workspace's main checkout (with --distro-dirs, a root that can gain further distros by setup --distro)" >&2
+        echo "ERROR: setup --distro $x: $root has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro, $_RC_TOOL_DISTRO; to gain another, the manifest tool's add-distro first moves $_RC_TOOL_DISTRO into $root/$_RC_TOOL_DISTRO/, which the adapter does not run for you: it asks its own question and removes build/, install/ and log/, so a full rebuild of $_RC_TOOL_DISTRO follows" >&2
+        printf 'To move it and add distro %s, run: cd %q && %q add-distro %s\n' "$x" "$root" "$bin" "$x" >&2
         _RC_TOOL_DISTRO=""
         return 1
     fi
@@ -1674,17 +1693,18 @@ _rc_setup_distro_cmd() {
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
 # _rc_setup_from_manifest's two checks. One way on only: adding a distro,
-# with <distro> as a placeholder, never the --distro the call gave, on a
-# root with a directory per distro; on a flat root (_rc_tool_layout not
-# dirs), which refuses setup --distro <other>, no command: it holds one
-# distro and cannot gain another.
+# with <distro> as a placeholder, never the --distro the call gave: on a
+# root with a directory per distro, setup --distro <distro>; on a flat
+# root (_rc_tool_layout not dirs), which refuses setup --distro <other>,
+# the manifest tool's add-distro <distro> in the root, which moves the
+# root's one distro into a directory of its own first.
 _rc_setup_already_refusal() {
     local head
     head="ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet."
     if [ "$(_rc_tool_layout)" = dirs ]; then
         echo "$head To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
     else
-        echo "$head It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro; it cannot gain another." >&2
+        echo "$head It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro. To add a distro it does not have yet, the manifest tool moves that one into a directory of its own first, asking its own question: $(printf 'cd %q && %q add-distro <distro>' "$(_rc_root)" "$(_rc_resolver_bin)")" >&2
     fi
 }
 
