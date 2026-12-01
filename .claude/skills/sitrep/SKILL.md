@@ -1091,7 +1091,11 @@ due", "recent" or "cannot tell" (a date or count is missing).
   (<title>) closed on <date>", with "as not planned" for `NOT_PLANNED`,
   so a dropped issue is not read as done work; a row naming several
   issues names each. The rows are only reported: marking them is the
-  owner's. `part_merged=<n>` above 0 is one Problems line, "<n> open
+  owner's. `roadmap_rows=0` means no table with an Issue and a Status
+  column was read, so `stale_rows=0` checked nothing: one Problems line,
+  "Roadmap: no status rows read (no table with Issue and Status
+  columns), so none were checked against closed issues".
+  `part_merged=<n>` above 0 is one Problems line, "<n> open
   issues have a part merged", and the issues are listed lower down,
   beside the deferrals (see step 8): each `part_merged_issue=` line as
   the issue, its pull requests, and what the latest says is left (none
@@ -1249,6 +1253,9 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   not name)
 - Roadmap: <item> (line <n>) is still <status>, but issue <N> (<title>)
   closed on <date>[ as not planned]. (one per stale row)
+- Roadmap: no status rows read (no table with Issue and Status
+  columns), so none were checked against closed issues. (only when
+  roadmap_rows=0)
 - <n> open issues have a part merged (listed below). (only when above 0)
 - Carried work: could not be read (<why>). (only when unknown)
 - <only when present: local main behind GitHub, a failed anchor check,

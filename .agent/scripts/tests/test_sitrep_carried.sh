@@ -157,6 +157,15 @@ stale_row=22${T}Plain table${T}planned${T}#16 Issue 16${T}2026-10-01${T}unstated
         || fail "rows:"$'\n'"$rows"
 fi
 
+echo "TEST: the rows read are counted, so no table is not a clean read"
+reset
+go --repo "$SLUG" --roadmap "$ROADMAP"
+clean counted && grep -qx 'roadmap_rows=11' <<< "$OUT" && pass "11 status-table rows read" || fail "counted: $OUT"
+printf '# Roadmap\n\n| Line | Check |\n|---|---|\n| A (#14) | x |\n' > "$SB/notable.md"
+go --repo "$SLUG" --roadmap "$SB/notable.md"
+clean notable && grep -qx 'roadmap_rows=0' <<< "$OUT" && grep -qx 'stale_rows=0' <<< "$OUT" \
+    && pass "no status table: roadmap_rows=0 beside stale_rows=0" || fail "notable: $OUT"
+
 echo "TEST: part merged"
 reset
 go --repo "$SLUG" --roadmap none

@@ -7,8 +7,8 @@
 #
 #   roadmap_issue_rows <file|->
 #       One TAB-separated line per data row of every table whose header
-#       row has an `Issue` cell and a `Status` cell (any order, any other
-#       columns; case does not matter):
+#       row has an `Issue` (or `Issues`) cell and a `Status` cell (any
+#       order, any other columns; case does not matter):
 #         <line>  <issue field>  <status field>  <item>  <issue cell>  <status>  <issues>
 #       <line> is the row's line number in the file. The two field numbers
 #       are awk -F'|' field numbers (the first cell is field 2), counted
@@ -66,7 +66,7 @@ roadmap_issue_rows() {
                 n = split(head, h, "|")
                 for (i = 2; i <= n; i++) {
                     c = tolower(trim(h[i]))
-                    if (c == "issue" && !ic) ic = i
+                    if ((c == "issue" || c == "issues") && !ic) ic = i
                     else if (c == "status" && !sc) sc = i
                     else if (c == "item" && !tc) tc = i
                 }

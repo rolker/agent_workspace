@@ -33,6 +33,10 @@
 #                                 and no count is printed
 #   carried=skipped (<why>)       no GitHub repository for this root
 # then, unless unknown or skipped:
+#   roadmap_rows=<n>              (only when a roadmap was given) the
+#                                 status-table rows read; 0 is no table
+#                                 with an Issue and a Status column, so
+#                                 stale_rows=0 then checked nothing
 #   stale_rows=<n>                (only when a roadmap was given)
 #   stale_row=<line>\t<item>\t<status>\t#<N> <title>[; #<M> <title>...]\t<closed date>\t<reason>
 #   part_merged=<n>
@@ -280,10 +284,12 @@ def main():
     lines = []
     if WITH_ROADMAP:
         stale = []
+        read = 0
         for raw in sys.stdin.read().splitlines():
             f = raw.split("\t")
             if len(f) != 7:
                 continue
+            read += 1
             line, _, _, item, _, status, nums = f
             if FINISHED.match(status.strip()):
                 continue
@@ -299,6 +305,7 @@ def main():
                     reasons.append(r)
             stale.append("stale_row=" + "\t".join(safe(x) for x in (line, item, status)) + "\t" + named
                          + "\t" + closed + "\t" + safe(",".join(reasons)))
+        lines.append("roadmap_rows=%d" % read)
         lines.append("stale_rows=%d" % len(stale))
         lines += stale
 
