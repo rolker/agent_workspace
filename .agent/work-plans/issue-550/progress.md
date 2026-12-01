@@ -950,3 +950,35 @@ Part 2a round-2 fixes; text only. `merge_pr.sh`, its tests, the ADRs and `.githu
 
 ### Suites
 Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3487873bd11d85d0, resume 2 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `2e9f326e`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+A narrow convergence check of the round-2 findings and the fix diff `96e42740..306fed53`. Cross-model: skipped (round-3 convergence check, per handoff). A fresh Claude adversarial read ran on the fix diff: F1 kept as the must-fix, F2 to F4 as suggestions. test_skill_paths.sh: 287 passed, 0 failed. Untouched, as required: `merge_pr.sh`, its tests, `docs/decisions` and `.github/workflows`. No sentence presumes the CI wait is removed.
+
+Round-2 findings:
+- MF1 and MF2 are closed.
+- S1 to S8 are addressed. On S1: the waiver uses the stands test, which passes a record-only head move (`_bookkeeping.sh --review` exits 0), so a progress entry does not void his answer; only a change to code or main reruns the pass. But see the must-fix below.
+- On the pins: the count is unchanged because the fix added fragments to existing `has` calls, and each `has` passes or fails as one check. Checked by mutation: in a copy under the session scratchpad, removing the MF1 sentence from run-issue and the MF2 wording from address-findings made those two checks fail (284 passed, 3 failed; the third failure was the copy not being a git repository).
+
+The fix pass's own choices:
+- S5: the `createdAt` scope covers only the pass before the merge question, which always has a pull request. Step 7's pass is not scoped (see the F2 suggestion).
+- S7: conservative. At worst the owner is asked once early; there is no loop.
+- S3: sound.
+
+### Findings
+- [ ] (must-fix) The owner's waiver of a failed pass "stands" only when its `Full pass: failed on` line passes the stands test, and that test requires the manifest suite's count on a manifest branch. A failed line has no count when the guard failed or the suite never ran, so on such a branch every `merge` answer reruns the pass, fails, and asks him again: a loop. Say that the count condition does not apply to a failed line, and give its own grep (`^Full pass: failed on `) (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1094-1100,1133-1145`
+- [ ] (suggestion) "Every pass, step 7's included, reads all of these", but the `createdAt` scope is written only for the pass before the merge question. A failure from a pull request of this issue that was closed unmerged therefore makes step 7's first failure on a new pull request look like a second one. With no pull request, no merge or findings entry should count (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:858-867`
+- [ ] (suggestion) Under the manifest rule, the host's `publish` that carries a passed line from the pass before the merge question does not reset an earlier failure, so a later first failure at `checkpoint:merge` goes to the owner. This is conservative, and the fix pass listed it for veto (Claude adversarial) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:884-890`
+- [ ] (suggestion) A conflict entry now also carries `failed on …, trial-merged with main <main sha>`, so address-findings step 2 gives a conflict two rules (merge `origin/main`, or merge the recorded SHA). Make the conflict case use the recorded SHA too (Claude adversarial) — `.claude/skills/address-findings/SKILL.md:108-123`
+- [ ] (suggestion) The orchestrator's `findings` row "`address`, but for a full pass that failed only before the dialog was shown" can be read as restricting the host's `address` for review findings. Also, no pass runs before a `findings` dialog (step 9 "When" names only `checkpoint:merge`), so that clause never applies (lead) — `.claude/skills/orchestrator/SKILL.md:78`
