@@ -1354,3 +1354,85 @@ After part 2a merged (pull request 639), asked whether to start the merge-script
 This replaces his answer O2 of 2026-11-30 ("no, workspace only. A project keeps its own CI and may require a check before merging; the workspace should not decide that for it"). His other answers of 2026-11-30 (A, O1, O3, O4, Q2, P1, P2, P3) are not restated here. Parts 1 and 2a are merged and stay as they are.
 
 What the host found when asked, for the review and the plan: the README goal "The workspace is improved with the same process and standards used on projects" (Modular) and the principle "Put each thing at the level it applies to"; no sentence in the design, the principles or the decision records says in so many words that common parts behave the same in the workspace and in a project. Today the merge gate enforces on workspace pull requests and is report-only for project ones, and only workspace issues have the host's full local pass.
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-01 13:02 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #550
+
+Restart review against the restated goal (merges behave the same in workspace and project; CI wait chosen per root). Posted: https://github.com/rolker/agent_workspace/issues/550#issuecomment-7320312837
+
+### Scope Assessment
+
+**Well-scoped?** No, not as one pull request. The restated goal adds a new piece (a per-root setting and what a project does without a local full pass) to part 2b (script default and tests) and part 3 (workflow triggers).
+**Right repo?** Yes for the workspace side (`merge_pr.sh`, `validate.yml`, settings, docs). A project's own CI stays in the project.
+**Serves**: Light touch / Easy to use, and "A safeguard has to earn its cost" (README goals) — `docs/design.md#rules` (CI row); the same-level question is "Put each thing at the level it applies to" (`docs/principles.md:50`).
+**Design picture?** Changes `docs/design.md#rules` and the merge-script section: the merge gate row (design.md:202) says "refuses by default on workspace PRs and is report-only for project PRs", and a root-chosen CI wait is new to the design.
+**Dependencies**: #428 (CI wait with no CI), #539, issue 265 follow-ups on project timelines (the gate's workspace-only enforcement waits on them).
+
+### What "the same" meets in the code today (facts, file:line)
+
+- The CI wait itself is already the same for every PR: one poll, one `--no-wait` flag, no `--type` branch (`merge_pr.sh` header 43-57, `NO_WAIT` at 135, 174-175). "No CI configured" ends the wait at once for any repository with no active workflow (merge_pr.sh 87-105). So the wait is not workspace-only today; only the proposed default would be.
+- The gate differs by kind: enforced on workspace PRs only; project, package and skill PRs report-only (merge_pr.sh 137-143, 1635, 1652 "gate enforcement applies to workspace PRs only until #265 settles project timelines"; design.md:202). The CI wait sits in the same script but is not part of that gate.
+- The host's full local pass is workspace-only: run-issue step 9 says "a workspace issue ... a project issue has no host pass" (run-issue/SKILL.md:1094-1095); step 7 the same (790). A project's local check is only its own `build=`/`test=` keys (project_setting.sh; `_project_registry.sh` header 44-46).
+- Package PRs: roadmap update skipped (merge_pr.sh 745-747); `REPO_KIND` workspace|project|package from `--repo` (131, 467-471); cleanup differs.
+- Principle "Put each thing at the level it applies to" is in `principles.md:50` and design.md:205/211 name it for adapter verbs and project names. Nothing in design.md states "behave the same for workspace and project" as a rule, and the merge row at 202 states the opposite for the gate. So the owner's reading (in the principle, not implemented) is half true: the principle is there, its application to merging is not built or written.
+
+### What "each root chooses" needs and does not exist (facts)
+
+- Project settings: `.agent/projects.d/<name>`, flat key=value, read/written by `project_setting.sh`; keys are build, test, install, bootstrap_url, instructions, doc keys goals/design/roadmap, records keys (`project_setting.sh` 1-66; `_project_registry.sh` 16-54). There is no CI or merge key, and an unknown key is an error.
+- The workspace's own equivalent: none. `.agent/settings.local` holds only `inbox` and `run_record` (settings.local.example). The workspace is not a registry line, so it has no `projects.d` file.
+- No setting names whether a merge waits for CI, and `merge_pr.sh` reads none; only the flag and the "no workflows" detection.
+- What replaces the wait in a project with no local full pass: nothing recorded. The project's own `test=` is not run by the loop or the script before merge (run-issue 1095), and project timelines are unsettled (#265).
+- The sit-rep's red-main read (`sitrep_ci_main.sh`, design.md:105) already works for any root with a GitHub repository, so "CI after the merge" has a visible signal for a project too.
+- Recorded decisions that bear: README goals ("Light touch", "A safeguard has to earn its cost"); principles `Put each thing at the level it applies to` ("placed too wide, it breaks what it wasn't built for"); `Ask about what matters`; "Name the rule before bending it" (CI is Ask First, AGENTS.md); owner's 2026-11-30 answer A and O2 (now replaced).
+
+### Tension for the owner (named, not resolved)
+
+- Answer A: "a workspace merge never waits on CI, CI runs after the merge and on a schedule". Goal: merges behave the same in both, the wait chosen per root. Both hold only if A is read as the workspace's choice of its own root's setting. Goal-level sides: (1) one rule everywhere, so a project merges without waiting too, though it has no host full pass and the workspace "should not decide that for it" (O2, now replaced); (2) per-root choice, so the workspace default is its own setting and a project's default is something else. The owner decides which, and what a project does by default.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Put each thing at the level it applies to | Action needed | The wait default and the setting belong where the same code serves both kinds; the host full pass (workspace only) is the part that does not generalize, and the plan must say which part sits at which level. |
+| Ask about what matters, and show how much | Action needed | Ask the tension above on its own: what a project's default is, and whether the workspace default is a setting like a project's. Easy to undo (one default), but it sets what a project is told. |
+| Name the rule before bending it | Action needed | A new setting key and a changed default touch CI/merge behavior (Ask First); the plan checkpoint asks by name. |
+| A change includes its consequences | Action needed | Design merge row, enforcement table CI rows, `merge_pr.sh` header, `test_merge_pr*.sh`, `project_setting.sh` key list and tests, `_project_registry.sh` header, `.agent/projects.local.example`, onboarding text, run-issue wait wording, roadmap Path 3 line. |
+| Know whether it works | Watch | Catch rate (defects CI found that local missed) before/after; a project without a host pass loses a layer. |
+| Only what's needed | Watch | Do not add a key a project would not set; consider whether one default plus `--no-wait` suffices. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0011 (adapter contract) | Watch | A per-type or per-root setting should go through the registry, not an adapter verb. |
+| ADR-0017 | Yes | design.md changes in the same PR. |
+| ADR-0013 | Yes | Timeline. |
+| ADR-0004/0005 | Yes | CI layer moves after the merge. |
+| ADR-0022 | No | No part-level design involved. |
+
+### Consequences
+
+- As listed in the Principle Alignment row; plus the replaced O2 wording wherever it was recorded (checkpoints of 2026-11-30 are history, not rewritten).
+
+### Recommendations
+
+- Owner question **Q-A**: when a project and the workspace both choose per root, what is a project's default (waits, or does not) given it has no host full pass?
+- Owner question **Q-B**: is "the workspace never waits" (answer A) the workspace's own setting, or a rule for all roots?
+- Smallest first step true on its own, as input: part 3 (workflow triggers: drop the duplicate push-plus-pull-request runs, `concurrency`, path filters) changes no merge behavior, serves both kinds of root, and needs no answer to Q-A/Q-B; the per-root setting follows as its own issue once answered.
+- Treat the per-root CI setting plus the project's replacement for a local pass as a new issue (or a design-discussion item), not part of #550's remaining parts.
+- Change "Done when": add the per-root setting and a project path (what a project without a host pass does), tests for both kinds, and the design merge row; keep the red-main surfacing (already merged in part 1).
+
+### Actions
+- [ ] The wait default and the setting belong where the same code serves both kinds; the host full pass (workspace only) is the part that does not generalize, and the plan must say which part sits at which level.
+- [ ] Ask the tension above on its own: what a project's default is, and whether the workspace default is a setting like a project's. Easy to undo (one default), but it sets what a project is told.
+- [ ] A new setting key and a changed default touch CI/merge behavior (Ask First); the plan checkpoint asks by name.
+- [ ] Design merge row, enforcement table CI rows, `merge_pr.sh` header, `test_merge_pr*.sh`, `project_setting.sh` key list and tests, `_project_registry.sh` header, `.agent/projects.local.example`, onboarding text, run-issue wait wording, roadmap Path 3 line.
+- [ ] Owner question **Q-A**: when a project and the workspace both choose per root, what is a project's default (waits, or does not) given it has no host full pass?
+- [ ] Owner question **Q-B**: is "the workspace never waits" (answer A) the workspace's own setting, or a rule for all roots?
+- [ ] Smallest first step true on its own, as input: part 3 (workflow triggers: drop duplicate runs, concurrency, path filters) changes no merge behavior and needs no answer to Q-A/Q-B; the per-root setting follows as its own issue once answered.
+- [ ] Treat the per-root CI setting plus the project's replacement for a local pass as a new issue (or a design-discussion item), not part of #550's remaining parts.
+- [ ] Change "Done when": add the per-root setting and a project path, tests for both kinds, and the design merge row; keep the red-main surfacing (already merged in part 1).
