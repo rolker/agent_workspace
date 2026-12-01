@@ -839,3 +839,49 @@ def test_a_layers_build_on_another_filesystem_is_refused(flat, capsys, monkeypat
         expect=f"{system}/core/build: is on another filesystem than {system}, and the move"
         " removes it",
     )
+
+
+def _mount_point_below_build(monkeypatch):
+    """`os.path.ismount` says each `build/c` is a mount point: a bind mount of the system's own
+    filesystem, which the device comparison alone does not see."""
+    real = os.path.ismount
+
+    def ismount(path):
+        path = Path(path)
+        return (path.name == "c" and path.parent.name == "build") or real(path)
+
+    monkeypatch.setattr(os.path, "ismount", ismount)
+
+
+def test_a_mount_point_below_output_on_the_same_filesystem_is_refused(flat, capsys, monkeypatch):
+    system = flat
+    _mount_point_below_build(monkeypatch)
+    err = refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{system}/core/build/c: is a mount point, below {system}/core/build, which the"
+        " move removes",
+    )
+    assert f"{system}/build/c: is a mount point" in err
+
+
+def test_the_removal_does_not_descend_into_a_mount_point(flat, capsys, monkeypatch):
+    # A mount point that appears below build/ while the move is stopped is not emptied.
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_resolved")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    real = os.path.ismount
+    _mount_point_below_build(monkeypatch)
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    err = capsys.readouterr().err
+    assert f"{system}/jazzy/core/build/c: is a mount point" in err, err
+    assert "Unmount it; a move of this system" in err, err
+    assert "run `repos-manifest add-distro rolling` to finish it" in err, err
+    assert (system / "jazzy/core/build/c/file.txt").is_file()
+    monkeypatch.setattr(os.path, "ismount", real)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert not os.path.lexists(system / "jazzy/core/build")

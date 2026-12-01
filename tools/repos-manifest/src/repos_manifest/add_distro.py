@@ -571,7 +571,9 @@ class ListedRefusal(Refusal):
 
 def output_device_problems(system: Path, entries: List[str], root_device: int) -> List[str]:
     """Every directory below a `build/`, `install/` or `log/` the move removes that is on
-    another filesystem than the system directory, such as a mount; no link is followed."""
+    another filesystem than the system directory, such as a mount, or is a mount point (a bind
+    mount of the same filesystem among them), and such a `build/`, `install/` or `log/` that is
+    a mount point itself; no link is followed."""
     tops: List[Path] = []
     problems: List[str] = []
     for entry in entries:
@@ -592,14 +594,28 @@ def output_device_problems(system: Path, entries: List[str], root_device: int) -
     for top in tops:
         if os.path.islink(top) or not top.is_dir():
             continue  # a link is refused by the checks above; a file is not walked
+        if os.path.ismount(top):
+            problems.append(
+                f"{top}: is a mount point, and the move removes it; it does not remove a mount"
+                " point or what is in it"
+            )
+            continue
         errors: List[OSError] = []
         for where, dirs, _ in os.walk(top, onerror=errors.append):
             for name in list(dirs):
                 below = Path(where) / name
-                if not os.path.islink(below) and _device(below) != root_device:
+                if os.path.islink(below):
+                    continue
+                if _device(below) != root_device:
                     problems.append(
                         f"{below}: is on another filesystem than {system}, below {top}, which"
                         " the move removes; it does not remove across filesystems"
+                    )
+                    dirs.remove(name)
+                elif os.path.ismount(below):
+                    problems.append(
+                        f"{below}: is a mount point, below {top}, which the move removes; it"
+                        " does not remove a mount point or what is in it"
                     )
                     dirs.remove(name)
         for exc in errors:
@@ -779,12 +795,17 @@ def _remove_output_dir(path: Path) -> None:
 
 def _remove_tree(path: Path, device: int) -> None:
     """The directory `path` and all below it, removed without following a link and without
-    crossing into another filesystem: a directory on another stops the move before anything in
-    it is removed."""
+    crossing into another filesystem or a mount point: a directory on another, or a mount point,
+    stops the move before anything in it is removed."""
     if _device(path) != device:
         raise ManifestError(
             f"{path}: is on another filesystem than {path.parent}, and the move does not remove"
             " across filesystems. Unmount it or move it out of the way"
+        )
+    if os.path.ismount(path):
+        raise ManifestError(
+            f"{path}: is a mount point, and the move does not remove a mount point or what is in"
+            " it. Unmount it"
         )
     with os.scandir(path) as found:
         entries = list(found)
