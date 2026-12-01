@@ -1088,10 +1088,16 @@ due", "recent" or "cannot tell" (a date or count is missing).
   are the line, the item, the status as written, the issues with their
   titles, the latest close date and the close reason. One Problems line each:
   "Roadmap: <item> (line <n>) is still <status>, but issue <N>
-  (<title>) closed on <date>", with "as not planned" for `NOT_PLANNED`,
-  so a dropped issue is not read as done work; a row naming several
-  issues names each. The rows are only reported: marking them is the
-  owner's. `roadmap_rows=0` means no table with an Issue and a Status
+  (<title>) closed on <date>", with " as <reason>" for any reason other
+  than `COMPLETED`, written in lower case with spaces (`NOT_PLANNED` "as
+  not planned", `DUPLICATE` "as duplicate", a mixed
+  `COMPLETED,NOT_PLANNED` "as completed, not planned"), and " with no
+  reason given" for `unstated`, so an issue dropped or closed as a
+  duplicate is not read as done work; a row naming several issues names
+  each. The rows are read from the local default branch, like the other
+  facts, so a local main behind GitHub can report a row GitHub's main
+  already marks done; the Local main line above says when it is behind.
+  The rows are only reported: marking them is the owner's. `roadmap_rows=0` means no table with an Issue and a Status
   column was read, so `stale_rows=0` checked nothing: one Problems line,
   "Roadmap: no status rows read (no table with Issue and Status
   columns), so none were checked against closed issues".
@@ -1260,7 +1266,8 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   no workflow, the check did not run, or the state is one step 6 does
   not name)
 - Roadmap: <item> (line <n>) is still <status>, but issue <N> (<title>)
-  closed on <date>[ as not planned]. (one per stale row)
+  closed on <date>[ as <reason> | with no reason given]. (one per stale
+  row)
 - Roadmap: no status rows read (no table with Issue and Status
   columns), so none were checked against closed issues. (only when
   roadmap_rows=0)
