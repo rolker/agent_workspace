@@ -172,3 +172,23 @@ Cross-model: gemini ran (EXIT=0), codex ran (EXIT=0). Claude adversarial: no fin
 - [x] (suggestion) Two-process test: `start` is set before the spawned workers boot, so contention is weaker than it looks; a `context.Barrier(2)` makes both enter the loop together (gemini) — `tools/repos-manifest/tests/test_system.py:288` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
 - [x] (suggestion) After the workers end, also assert state.yaml holds each distro's last entry (a final-write overwrite escapes the per-put read-back) (gemini, codex) — `tools/repos-manifest/tests/test_system.py:301` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
 - [x] (suggestion) In-process test would still pass if `put_distro_state` read before taking the lock; change jazzy's entry while the writer is blocked to test read-under-lock directly (gemini) — `tools/repos-manifest/tests/test_system.py:257` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:31 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+
+**Branch**: feature/issue-624 at `adb3346c`
+**Addressed**: Local Review (Pre-Push) at `3d1de15e` (2026-12-01 08:29 -05:00)
+**Commits**: adb3346c
+
+### Actions
+- [x] (must-fix) false "can be ended only by SIGKILL" replaced with fewer claims: the wait happens with SIGINT, SIGTERM and SIGHUP held, so Ctrl-C does not end a waiting sync until the lock is free (verified against `_SWAP_SIGNALS` / `signals_held` in `output.py`) — `tools/repos-manifest/docs/design.md:351`, `tools/repos-manifest/src/repos_manifest/system.py:657`
+- [x] (suggestion) two-process test: terminate and join surviving workers — `tools/repos-manifest/tests/test_system.py:297` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) two-process test: Barrier(2) for real contention — `tools/repos-manifest/tests/test_system.py:288` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) assert each distro's last entry in state.yaml after the workers end — `tools/repos-manifest/tests/test_system.py:301` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) in-process test: change jazzy's entry while the writer is blocked — `tools/repos-manifest/tests/test_system.py:257` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+### Checks
+- `PYTHONPATH=tools/repos-manifest/src .venv/bin/pytest tools/repos-manifest/tests/test_system.py -q`: 102 passed in 2.01s
+- No script in `.agent/scripts/` changed, so no script suite ran; the full pre-commit pass is left to the host.
