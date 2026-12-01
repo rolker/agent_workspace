@@ -980,6 +980,14 @@ fi
 has "$AF" "address-findings: a host full-pass failure at merge or findings (the pass before the merge question) is an open finding" \
     '`## Checkpoint` entry (`**After**: publish`, `rounds`, `merge` or `findings`, `**Decision**: address`)' \
     'step 9'"'"'s pass before the merge question, a conflict of its trial merge with main included'
+# A failure seen only on the trial merge is reproduced by the fix pass on
+# the branch merged with main (issue 550 part 2a, pre-push review M3).
+has "$RI" "run-issue step 9: a non-conflict failure on the trial merge is handed over with the merge of main first" \
+    'Full pass: failed on <head sha>, trial-merged with main <main sha>' \
+    'the `address-findings` handoff tells the fix pass to merge `origin/main` into the branch first (a commit of its own), reproduce the failure on that tree with the quoted suite or hook, then fix it.' \
+    'with the merge of `origin/main` first when the pass ran on a trial merge (above)'
+has "$AF" "address-findings step 2: a failure seen trial-merged with main is reproduced after merging main into the branch" \
+    'failure the entry says was seen `trial-merged with main`: the fix first merges `origin/main` into the branch, a commit of its own, so it can reproduce the failure on that tree with the quoted suite or hook, then fixes it'
 TR="$SKILLS/triage-reviews/SKILL.md"
 has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \
     '**CI**: <all-pass | failures-noted | pending | none>' \

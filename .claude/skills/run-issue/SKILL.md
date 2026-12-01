@@ -1159,7 +1159,17 @@ again when it does not. It never waits on GitHub.
   `origin/main` into the branch and resolves it. That merge makes the
   review stale (step 8), so the loop reviews it like any other change:
   the one case where the trial merge costs a review round, and the case
-  where the pull request could not merge as it stood. After the pass, or
+  where the pull request could not merge as it stood.
+
+  A failure that is not a conflict but was seen on the trial merge goes
+  back the same way. The issue's worktree is not merged with main, so
+  the fix pass could not reproduce it there: the failure entry carries
+  `Full pass: failed on <head sha>, trial-merged with main <main sha>`
+  beside the quote, and the `address-findings` handoff tells the fix
+  pass to merge `origin/main` into the branch first (a commit of its
+  own), reproduce the failure on that tree with the quoted suite or hook,
+  then fix it. That merge makes the review stale, as a conflict's does:
+  the cost of a failure the branch alone cannot show. After the pass, or
   the conflict, whatever the result, remove the trial worktree, alone in
   its command (the owner's rule on deletes):
 
@@ -1212,7 +1222,8 @@ again when it does not. It never waits on GitHub.
   host shows the checkpoint he answered (`merge`, or `findings`) again,
   with the failure quoted, as for a CI failure (above), and records his
   new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
-  the failure; on `address` the handoff quotes it too. A `merge` answer
+  the failure; on `address` the handoff quotes it too, with the merge of
+  `origin/main` first when the pass ran on a trial merge (above). A `merge` answer
   to that dialog stands as given: the pass does not run again for it
   (its entry quotes the failure, which is what a resumed host reads).
 - **What remains.** Main can still move between the pass and the merge
