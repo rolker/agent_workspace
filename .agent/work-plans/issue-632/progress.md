@@ -274,5 +274,26 @@ All nine round 1 findings are addressed by the fix pass at e4e5a9b1..4959fc65 (c
 - [x] (suggestion) a line starting with inline code such as ```` ```x``` ```` opens a fence that never closes and hides every later table (a backtick fence's info string cannot contain a backtick); do not open a backtick fence when the rest of the line has a backtick (Claude adversarial, gemini) — `.agent/scripts/_roadmap_issue_rows.sh:50`
 - [x] (suggestion) PART drops the last issue of an Oxford-comma list ("Part of #20, #21, and #22", "#10, #11, & #12") and counts negated mentions ("This is not part of #20.") (gemini, codex) — `.agent/scripts/sitrep_carried.sh:167`
 - [x] (suggestion) FINISHED matches only a bare word at the start, so `**done**` or `✅ Done` rows are reported stale once their issues close; strip leading markup and symbols before the match (Claude adversarial) — `.agent/scripts/sitrep_carried.sh:174`
-- [ ] (suggestion) the plan's guard said the update_roadmap.sh change splits out if the shared reader grows past about 40 lines; its awk is now about 50 lines and the change stays in; say in the pull request why the guard was passed (codex, plan drift) — `.agent/scripts/_roadmap_issue_rows.sh:30`
+- [x] (suggestion) the plan's guard said the update_roadmap.sh change splits out if the shared reader grows past about 40 lines; its awk is now about 50 lines and the change stays in; say in the pull request why the guard was passed (codex, plan drift) — `.agent/scripts/_roadmap_issue_rows.sh:30` (deferred: the reader stays in this change: the shared reader is what fixes update_roadmap.sh's fixed-column bug, and splitting it out would leave two readers; the pull request text, which the host writes, says why the plan's 40-line guard was passed)
 - [x] (suggestion) a decorated or long separator nit aside, the roadmap is read before the 60 s deadline starts, which then covers only the gh calls; start the clock at entry or say in the header that it bounds the GitHub reads (codex) — `.agent/scripts/sitrep_carried.sh:164`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a5a73e1c129352eea, resume 1 of 3)
+
+**Branch**: feature/issue-632 at `61ea437f`
+**Addressed**: Local Review (Pre-Push) at `5d49203d` (2026-12-01 08:41 -05:00)
+**Commits**: 03b38b3e, 905ab5e9, 27a065c5, 68909544, 61ea437f
+
+### Actions
+- [x] (must-fix) what is left: a sentence naming another #M and neither #N nor "this issue"/"the issue" is passed over; one naming #N or the issue is taken over one with only part(s)/rest/later; fixtures shaped like pull request 479 and the "Issue #21 remains open" case; live, issue 477 now gets "**Later pull requests under this issue** … (the issue stays open) …" (03b38b3e) — `.agent/scripts/sitrep_carried.sh:183`
+- [x] (suggestion) a backtick run with another backtick later on its line opens no fence; test with ```` ```x``` ```` before a table (905ab5e9) — `.agent/scripts/_roadmap_issue_rows.sh:52`
+- [x] (suggestion) PART takes ", and" and ", &" in a list; a match with "not" or "n't" right before it names nothing; test (27a065c5) — `.agent/scripts/sitrep_carried.sh:171`
+- [x] (suggestion) FINISHED passes over leading markup and symbols (`**done**`, `✅ Done`, `~~declined~~`); test (68909544) — `.agent/scripts/sitrep_carried.sh:208`
+- [x] (suggestion) the plan's 40-line guard — `.agent/scripts/_roadmap_issue_rows.sh:30` (deferred: the reader stays in this change: the shared reader is what fixes update_roadmap.sh's fixed-column bug, and splitting it out would leave two readers; the pull request text, which the host writes, says why the guard was passed)
+- [x] (suggestion) the 60 s deadline runs from the script's start (EPOCHREALTIME, else whole seconds), so the roadmap read counts; header says so; test with a git that sleeps 2 s under a 1 s deadline (61ea437f) — `.agent/scripts/sitrep_carried.sh:164`
+
+### Checks
+Suites run, each on its own: test_roadmap_issue_rows: 7 passed, 0 failed; test_update_roadmap: 22 passed, 0 failed; test_sitrep_carried: 30 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed. No skill or knowledge text changed in this round, so test_skill_paths was not run. The full pre-commit pass is left to the host.
