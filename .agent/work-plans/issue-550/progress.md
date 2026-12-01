@@ -1165,3 +1165,30 @@ Codex ran (EXIT=0, about 1 minute, 11-line findings file, 2 findings). Lead judg
 ### Findings
 - [ ] (suggestion) Trial merge: say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (e.g. a signing failure) is an operational failure: remove the trial worktree and report it, as for the identity script (Codex) — `.claude/skills/run-issue/SKILL.md:1188`
 - [ ] (suggestion) Leftover cleanup force-removes every registered worktree ending `/trial-merge-issue-<N>`, including one in another session's scratchpad that may still be running a background suite; limit it to this session's path, or check the earlier runner has stopped (Codex) — `.claude/skills/run-issue/SKILL.md:1175`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3285ad3ab30d0c1a, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #639 at `11b20205`
+**Sources**: 3 (Local Review (Pre-Push) round 5 @ `cb0f9f5c`, approved, nothing open, covering `11b20205` via bookkeeping; Local Review (Codex cold read) @ `11b20205`, approved, 2 suggestions; CI rollup). No pull-request review and no conversation comment at the second fetch; no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `11b20205`: the cold read's 2 open boxes, no dropped entry, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Second triage, after the cold read. CI at the fetch (11:25): 10 check-runs on the head; 4 concluded success (Validate Documentation and Validate Adapter Contract, each twice), 6 not concluded (Lint (pre-commit), repos-manifest tests on Python 3.10 and 3.14, each twice). None failed.
+
+Cold read, judged against `.claude/skills/run-issue/SKILL.md` at `11b20205`:
+- Trial merge exit status (Codex: must-fix; lead: suggestion): valid, kept as a suggestion. The text handles the conflict ("no pass runs") and a failed identity script, but not a `git merge` that exits non-zero without unmerged files; a host that went on would run the pass on the unmerged tip and record `trial-merged with main <sha>`, a line the stands check then accepts. Not must-fix: on this machine no such cause is in reach (`commit.gpgsign` unset; the worktree is fresh, so no untracked file blocks the merge; `<main sha>` was just fetched), git prints its error and exits non-zero in the host's own command, and `merge_pr.sh` still gates the merge on CI.
+- Leftover cleanup removes any `/trial-merge-issue-<N>`: false positive, below.
+
+### Findings
+- [ ] (suggestion, Local Review (Codex cold read) @ `11b20205`) Trial merge: say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; a non-zero exit with no unmerged files is an operational failure handled as the identity script's is (remove the trial worktree, no pass, nothing recorded as passed or as a branch failure; say so to the owner when it cannot be fixed) — `.claude/skills/run-issue/SKILL.md:1188-1205`
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+- [x] (suggestion, Local Review (Codex cold read) @ `11b20205`) Leftover cleanup force-removes every registered worktree ending `/trial-merge-issue-<N>`, another session's included — `.claude/skills/run-issue/SKILL.md:1175-1179` (false positive: see the False positives section; ticked so the loop does not raise it)
+
+### False positives
+- (Local Review (Codex cold read)) The leftover cleanup can force-remove another session's live trial worktree for the same issue — a trial worktree is registered in this checkout's git directory, so only a session on this machine driving issue `<N>` makes one, and only the host makes one, at step 9's pass. A live second driver of the same issue is out of contract ("One driver per issue", ADR-0014 and run-issue's section of that name). The remaining case is a leftover whose run was cut off: its pass result has no reader, since the loop records a pass only in the run that made it, so removing it, even with an orphaned suite still running in it, discards nothing the loop would use; that is the cleanup's purpose. A workspace issue and a project issue with the same number live in different repositories' worktree lists and cannot collide.
