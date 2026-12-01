@@ -79,3 +79,11 @@ Owner-only: question 1's default. Everything else is a mechanism question.
 Asked which layout the workspace uses when it sets up a ros2_colcon root for one distro and nothing is said (options: keep distro directories; flat by default; flat default after part 2; not now), the owner answered: "Flat by default". He was told that until part 2 (the move) is merged, a flat root cannot gain a distro.
 
 Host decisions, listed for his veto: the issue is delivered in two parts (part 1: the workspace supports a flat root and uses it by default for one distro; part 2: moving a flat system into distro directories without cloning again); the move lives in the manifest tool; the adapter reads the layout from the tool (config.yaml / status --json), not from the registry; part 2 refuses first (dirty or ahead clones, package worktrees) and builds no merge, rollback or partial-move handling.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 13:10 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `221d2163`
+
+Two parts. Part 1 (this PR, 12 files, no tool change): the adapter reads the layout from config.yaml and makes its four path helpers layout-aware, drops the flat refusal, refuses `setup --distro <other>` on a flat root until part 2; `--distro-dirs` becomes an explicit flag on register_project/register_session_root/adapter setup and one onboard-project question; session_root.sh unchanged; design text updated in the same change. Part 2 (later): `add-distro` moves a flat system, refuse-first.
