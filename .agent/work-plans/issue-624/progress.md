@@ -225,3 +225,27 @@ Codex ran (EXIT=0) on the final diff alone. It rated one finding must-fix; check
 - [ ] (suggestion) A `state.lock` that cannot be opened is found only after the clone rename or remote change; opening it (or checking it) before those changes would fail earlier, with nothing changed — `tools/repos-manifest/src/repos_manifest/system.py:507`
 - [ ] (suggestion) The two-process test leaves live non-daemon workers if the queue get or join fails; terminate and join survivors in a `finally` so a deadlock regression fails instead of hanging pytest — `tools/repos-manifest/tests/test_system.py:297`
 - [ ] (suggestion) The no-lost-update guarantee holds only when every writer is this version; an older `repos-manifest` running at the same time can still drop an entry (one line in the design) — `tools/repos-manifest/docs/design.md:350`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 08:35 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Reviews-read**: none
+
+**PR**: #633 at `0c5973d`
+**Sources**: 3 (Local Review (Pre-Push) @ `3d1de15` (fix pass adb3346c), Local Review @ `6799b16` (covers 0c5973d via bookkeeping), CI rollup); no PR reviews or comments; Copilot not requested (owner, 2026-11-30)
+**Cross-source confirmations**: 1 (terminate-in-finally: pre-push gemini+codex and the cold read)
+**CI**: pending
+
+Pre-push must-fix (false "only SIGKILL" claim) is fixed in adb3346c: design.md:351-353 and the hold_state_lock docstring now say only that SIGINT, SIGTERM and SIGHUP are held. The cold read's downgrade of Codex's must-fix holds, checked independently: an unopenable `state.lock` raises ManifestError from `_hold_flock` (system.py:626-628), caught in the clone path (sync.py:254-257, "the clone is in place but was not recorded: ...state.lock: cannot be opened: ...") and the update path (sync.py:390-393), so it is reported, never silent, and nothing is lost. One route is new and not covered by the cold read's "same failure class" argument: after a sync run as root under umask 022, `state.yaml` is 0644 (readable, and still replaceable by rename in the user's directory) but `state.lock` is 0644 root-owned, so the O_RDWR open fails where the old code succeeded. That route is reported loudly, the same root run already leaves its distro's build lock and clones root-owned, and failing early is the open suggestion below; it stays a suggestion.
+
+### Findings
+- [ ] (cross-confirmed) Two-process test: terminate and join surviving workers in a `finally`, so a deadlock regression fails instead of hanging pytest — `tools/repos-manifest/tests/test_system.py:297`
+- [ ] (suggestion, Local Review) Open or check `state.lock` before the clone rename or remote change, so an unopenable lock (e.g. root-owned after a `sudo` sync) fails with nothing changed — `tools/repos-manifest/src/repos_manifest/system.py:507`
+- [ ] (suggestion, Local Review (Pre-Push)) Use a `Barrier(2)` instead of an Event set before the spawned workers boot — `tools/repos-manifest/tests/test_system.py:287`
+- [ ] (suggestion, Local Review (Pre-Push)) After the workers end, assert state.yaml holds each distro's last entry — `tools/repos-manifest/tests/test_system.py:300`
+- [ ] (suggestion, Local Review (Pre-Push)) In-process test: change jazzy's entry while the writer is blocked, so it shows the read happens under the lock — `tools/repos-manifest/tests/test_system.py:259`
+- [ ] (suggestion, Local Review) Design: the no-lost-update guarantee holds only when every writer is this version — `tools/repos-manifest/docs/design.md:347`
+
+### False positives
+- (Codex, via Local Review @ `6799b16`) unopenable `state.lock` after the clone rename as must-fix — downgraded, not dismissed: the failure is reported (sync.py:254-257, 390-393) and loses no data; kept as the suggestion above.
