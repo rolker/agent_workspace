@@ -988,6 +988,15 @@ has "$RI" "run-issue step 9: a non-conflict failure on the trial merge is handed
     'with the merge of `origin/main` first when the pass ran on a trial merge (above)'
 has "$AF" "address-findings step 2: a failure seen trial-merged with main is reproduced after merging main into the branch" \
     'failure the entry says was seen `trial-merged with main`: the fix first merges `origin/main` into the branch, a commit of its own, so it can reproduce the failure on that tree with the quoted suite or hook, then fixes it'
+# The script reference names both host passes, not one per pull request
+# (issue 550 part 2a, pre-push review M4).
+has "$WS_ROOT/.agent/knowledge/script_reference.md" "script reference: the run_script_tests.sh row names the host's pass before the merge question too" \
+    'and again before the merge question and on the owner'"'"'s merge answer when code changed or main moved since the last pass, on the branch trial-merged with main (owner, 2026-11-30, issue #550; `run-issue` step 9)'
+if grep -qF 'once per pull request, with no SKIP' "$WS_ROOT/.agent/knowledge/script_reference.md"; then
+    fail "script reference: the run_script_tests.sh row still says the host runs the full pass once per pull request"
+else
+    pass "script reference: the run_script_tests.sh row no longer says once per pull request"
+fi
 TR="$SKILLS/triage-reviews/SKILL.md"
 has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \
     '**CI**: <all-pass | failures-noted | pending | none>' \
