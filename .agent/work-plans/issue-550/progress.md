@@ -1268,3 +1268,29 @@ Judged and dropped: Gemini's worktree-cleanup order (probe: `git worktree remove
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
 - Full pre-commit pass and the other suites left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a094f2b09c5733a93, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #639 at `69f3b074`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the round 2 Local Review's six findings (at `4850dbdf`, recorded at `69510446`) and `git diff 4850dbdf dbb7ccc5` (`run-issue/SKILL.md`, its pins in `test_skill_paths.sh`); `69f3b074` adds only this issue's `progress.md`. Cross-model: skipped (round-3 convergence check, per handoff). `test_skill_paths.sh`: 288 passed, 0 failed. Each changed or new sentence is pinned verbatim.
+
+Round 2's findings, all closed:
+- F1 (must-fix) closed: "Only this outcome lets a `Full pass: passed on` line say `trial-merged with`" now agrees with the record rule's conflict case (line 1149), the failure paragraph's `failed on ..., trial-merged with` line (1238) and `address-findings` (113-114).
+- F2 closed: the paragraph now names "a failure of the pass itself (a hook or suite)", so the operational outcome no longer reads as going back as a finding; the manifest guard's failure is a failed pass, covered as a suite's.
+- F3 closed: `merge-refused` added to the record bullet's list, matching lines 861 and 1154.
+- F4 closed: both the identity-script failure and the operational outcome now say, at `action=merge`, do not merge, stop and report to him; consistent with step 11, whose return to the answered checkpoint is for a recorded pass failure.
+- F5 closed: the one-SHA claim is scoped to step 9, and step 7's file list against `origin/main` is stated. True and sufficient: `<main sha>` is still read once right after the fetch, and a fast-forward of `origin/main` during step 7's pass leaves the merge base of `origin/main...HEAD` unchanged for a head that contains or is behind the SHA read, so the file list is the one that SHA gives; step 7 runs on the head itself, so its `contains` or `not merged in` line is true of that SHA, and only a `contains` line equal to the current tip can stand later.
+- F6 closed: the fetch warning is now `pending` on every re-fetch, "never as no CI and never as CI finished", ahead of the `pending` and `none` cases.
+
+No new contradiction found with the passages the changes cite.
+
+### Findings
+- [ ] No issues found. LGTM.
