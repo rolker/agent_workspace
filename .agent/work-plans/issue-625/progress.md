@@ -850,3 +850,12 @@ Scope: the owner's "Fix F1, then merge (Recommended)" stands; this entry reads o
 
 ### False positives
 - None this round.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:33 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's "Fix F1, then merge (Recommended)" stands. The integrated review at de915f1 (0 must-fix; the merge of main read, both change-log rows whole) is the record the gate asked for. All checks passed at 43c9b0bc; the commits since change progress.md only. The merge is run with no relaxing flag.
