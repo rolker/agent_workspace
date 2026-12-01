@@ -71,3 +71,15 @@ issue: 632
 - [ ] Bound the `gh` reads (timeout, list limit) as `sitrep_ci_main.sh` does, and report a list that hit its limit as incomplete rather than complete.
 - [ ] State that only the session root's own roadmap is checked for stale rows (parts' sub-roadmaps are not followed), or follow them; decide in the plan.
 - [ ] Record where the deferred "why did `update_roadmap.sh` miss these rows" look is tracked (open issue or roadmap deferral with a revisit date).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 20:41 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+Q1 "Go on to the plan with F1 to F7 handed to it as requirements?": the owner chose "Proceed (Recommended)". F1 to F7 are the seven distinct actions of the Issue Review (design document row and change log; skip rules through sitrep_root.sh's check lines; reuse of update_roadmap.sh, sitrep_ci_main.sh and the git-bug-first lookup; a new sit-rep test file with the GitHub-unreadable case; bounded gh reads with a limit reported as incomplete; root's own roadmap only, or follow sub-roadmaps, decided in the plan; where the look at why update_roadmap.sh missed six rows is tracked).
+
+Q2 "Where should the put-off look at why update_roadmap.sh missed six rows be kept?": the owner chose "In this issue's plan (Recommended)": the plan includes finding out why; a fix to update_roadmap.sh goes in the same pull request if it is small, else a new issue.
