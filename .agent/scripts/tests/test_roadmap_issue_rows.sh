@@ -88,6 +88,14 @@ else
     fail "got: $out"
 fi
 
+echo "TEST: CRLF line ends read as LF"
+out="$(printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #6 | planned |\r\n' | roadmap_issue_rows -)"
+if [[ "$out" == "3${T}3${T}4${T}Row${T}#6${T}planned${T}6" ]]; then
+    pass "separator row recognised; no CR in any field"
+else
+    fail "got: $(od -c <<< "$out" | head -n 4)"
+fi
+
 echo ""
 echo "test_roadmap_issue_rows:${PASS} passed, ${FAIL} failed"
 [[ $FAIL -eq 0 ]]

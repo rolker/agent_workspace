@@ -307,6 +307,18 @@ else
     fail "(empty-item) stdout='$stdout' file=$(tr '\n' '|' < "$root/docs/roadmap.md")"
 fi
 
+echo "TEST: a CRLF roadmap is read and keeps its line ends (issue #632)"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '# R\r\n\r\n| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #7 | planned |\r\n| Other | #8 | planned |\r\n' > "$root/docs/roadmap.md"
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>"$TMP_ROOT/crlf.err")"
+expected=$'# R\r\n\r\n| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #7 | done |\r\n| Other | #8 | planned |\r\n'
+if [[ "$(cat "$root/docs/roadmap.md"; echo .)" == "${expected}." && "$stdout" == "$root/docs/roadmap.md" ]]; then
+    pass "(crlf) row marked done; every line still ends in CRLF"
+else
+    fail "(crlf) stdout='$stdout' stderr=$(cat "$TMP_ROOT/crlf.err") file=$(od -c "$root/docs/roadmap.md" | head -n 8)"
+fi
+
 echo "TEST: without _roadmap_issue_rows.sh the tables are not read, with a warning; checklists still are"
 noreader="$(mktemp -d "$TMP_ROOT/noreader.XXXXXX")"
 cp "$UPDATE" "$noreader/update_roadmap.sh"

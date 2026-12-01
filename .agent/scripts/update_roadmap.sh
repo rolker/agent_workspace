@@ -113,11 +113,14 @@ FOUND_MATCH=false
 # Rebuild a table row with its status field (an awk -F'|' field number,
 # from roadmap_issue_rows) replaced by "done", keeping the cell's spacing.
 # An escaped pipe (\|) inside a cell is not a column break, as in the
-# reader. Uses awk for precise column replacement — avoids sed regex injection.
+# reader, and a CRLF line keeps its CR. Uses awk for precise column
+# replacement — avoids sed regex injection.
 _replace_status_col() {
     local file="$1" line_num="$2" col="$3"
     awk -F'|' -v OFS='|' -v ln="$line_num" -v col="$col" '
         NR == ln {
+            # A CRLF line keeps its CR, after the last cell as before.
+            cr = sub(/\r$/, "")
             gsub(/\\[|]/, "\001"); $0 = $0
             s = $col
             if (s ~ /^[ \t]*$/) {
@@ -130,7 +133,7 @@ _replace_status_col() {
             n = split($0, part, "\001")
             row = part[1]
             for (i = 2; i <= n; i++) row = row "\\|" part[i]
-            print row
+            print row (cr ? "\r" : "")
             next
         }
         { print }

@@ -25,8 +25,9 @@
 #   line when the second is a separator row (`|---|:-:|`). A table with no
 #   Issue or no Status column gives no rows (the `| Line | Check |` and
 #   `| Item | Source | Status |` tables, for instance), nor does a table
-#   inside a fenced code block. Reads only; prints nothing for a file with
-#   no such table.
+#   inside a fenced code block. A line's trailing CR is dropped, so a file
+#   with CRLF line ends reads as one with LF. Reads only; prints nothing
+#   for a file with no such table.
 
 roadmap_issue_rows() {
     awk '
@@ -42,6 +43,8 @@ roadmap_issue_rows() {
             }
             return o
         }
+        # A CRLF file reads as an LF one (the line numbers are the same).
+        { sub(/\r$/, "") }
         /^[ \t]*(```|~~~)/ { fence = !fence; table = 0; next }
         fence { next }
         {

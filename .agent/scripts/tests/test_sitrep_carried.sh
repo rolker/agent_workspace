@@ -197,6 +197,13 @@ go --repo "$SLUG" --roadmap docs/new.md --root "$repo" --ref main
 clean ref-missing && [[ "$OUT" == "carried=unknown (the roadmap docs/new.md cannot be read on main)" ]] \
     && [[ ! -s "$SB/calls" ]] && pass "a roadmap not on the default branch: unknown, no GitHub call" || fail "ref-missing: $OUT"
 
+echo "TEST: a CRLF roadmap gives its rows, not a confident 0"
+reset
+printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Crlf row | #14 | planned |\r\n' > "$SB/crlf.md"
+go --repo "$SLUG" --roadmap "$SB/crlf.md"
+clean crlf && grep -qxF "stale_row=3${T}Crlf row${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
+    && pass "CRLF row read" || fail "crlf: $OUT"
+
 echo "TEST: GitHub unreadable gives unknown, never a count"
 for how in fail junk sleep; do
     reset
