@@ -1013,7 +1013,8 @@ has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is
     'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
 has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint" \
     'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
-    'a head on which still no check ran is said in the dialog as no CI, never as CI passed.'
+    'a `Warning: Failed to fetch CI check-runs` means CI is not known and is treated as `pending`, never as no CI' \
+    'only a head on which still no check ran, read without that warning, is said in the dialog as no CI, never as CI passed.'
 # A host-written publish after a fix of the pass before the merge question
 # does not reset that pass's failure (issue 550 part 2a, pre-push review M2).
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest full-pass-fix publish does not reset a failure of the pass before the merge question" \

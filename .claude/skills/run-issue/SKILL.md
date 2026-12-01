@@ -1039,9 +1039,11 @@ Two checks on its output:
   pending`, do not present the checkpoint while CI is still running.
   After one that recorded `**CI**: none`, read `ci_checks` in this
   re-fetch's output (a review check-run left out, as triage leaves it
-  out): a check that has started since triage is waited for like
-  `pending`, and a head on which still no check ran is said in the
-  dialog as no CI, never as CI passed.
+  out) and its stderr: a `Warning: Failed to fetch CI check-runs` means
+  CI is not known and is treated as `pending`, never as no CI; a check
+  that has started since triage is waited for like `pending`; and only a
+  head on which still no check ran, read without that warning, is said
+  in the dialog as no CI, never as CI passed.
 
 After publish, CI on each push is the check on
 a fix pass's commits: under the Hook rule (step 4) the pass ran only the
