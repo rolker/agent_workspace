@@ -936,13 +936,17 @@ has "$RI" "run-issue step 9: the Full pass line always records the main SHA, in 
     'Full pass: passed on <head sha>, contains main <main sha>' \
     'Full pass: passed on <head sha>, main <main sha> not merged in' \
     'one line into the body of the `## Checkpoint` that ends it (`publish`, `rounds`, `merge` or `findings`)'
+has "$RI" "run-issue step 9: origin/main is read once per pass, and that one SHA is merged, diffed and recorded" \
+    '`origin/main` tip read once, right after `git fetch origin main`' \
+    'and the trial merge, the pass'"'"'s file list and this line all use that one SHA, never `origin/main` again' \
+    '`git diff --name-only <main sha>...HEAD`'
 has "$RI" "run-issue step 9: a recorded pass stands only for the same head (records aside) and the current main" \
     '_bookkeeping.sh --review <worktree> <its head sha> $(git rev-parse HEAD) <N>` exits 0' \
     '`trial-merged with` or `contains` with a main SHA equal to the current `origin/main` tip after `git fetch origin main`' \
     'No line, or one that does not stand: the pass runs.'
 has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, never the issue's, and a leftover is cleaned up" \
     'git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD' \
-    'git merge --no-ff --no-edit origin/main' \
+    'git merge --no-ff --no-edit <main sha>' \
     'git worktree remove --force <scratchpad>/trial-merge-issue-<N>' \
     '`git worktree prune` drops one whose folder is already gone' \
     'When the merge conflicts, no pass runs: the conflict is the failure'

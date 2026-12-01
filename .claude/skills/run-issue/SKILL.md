@@ -1097,8 +1097,13 @@ again when it does not. It never waits on GitHub.
   ```
 
   One of the three, with both SHAs in full: `<main sha>` is the
-  `origin/main` tip right after `git fetch origin main`, `contains` when
-  `git merge-base --is-ancestor origin/main HEAD` exits 0 in the issue's
+  `origin/main` tip read once, right after `git fetch origin main`
+  (`cd <worktree> && git fetch origin main && git rev-parse origin/main`),
+  and the trial merge, the pass's file list and this line all use that
+  one SHA, never `origin/main` again: a parallel host's fetch can move
+  `origin/main` while the pass runs, and the line would then name a main
+  that was never tested. `contains` when
+  `git merge-base --is-ancestor <main sha> HEAD` exits 0 in the issue's
   worktree, `trial-merged with` when the pass ran on a trial merge
   (below), and `not merged in` for step 7's pass on a branch behind main
   (it makes no trial merge). With the manifest suite (below) the line
@@ -1131,15 +1136,16 @@ again when it does not. It never waits on GitHub.
   each path `git worktree list --porcelain` names that ends in
   `/trial-merge-issue-<N>` is removed with the remove command below, each
   alone in its command, and `git worktree prune` drops one whose folder
-  is already gone (a scratchpad cleared by a reboot). Then:
+  is already gone (a scratchpad cleared by a reboot). Then, with the
+  `<main sha>` read above:
 
   ```bash
-  cd <worktree> && git fetch origin main && git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD
+  cd <worktree> && git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD
   ```
 
   ```bash
   WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-  cd <scratchpad>/trial-merge-issue-<N> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent claude-code "<your model id>" && git merge --no-ff --no-edit origin/main
+  cd <scratchpad>/trial-merge-issue-<N> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent claude-code "<your model id>" && git merge --no-ff --no-edit <main sha>
   ```
 
   The merge is committed, so `HEAD` in the trial worktree is the merged
@@ -1179,8 +1185,9 @@ again when it does not. It never waits on GitHub.
 
 - **The pass.** Step 7's command, run in the trial worktree when one was
   made, else in the issue's worktree, with step 7's timing (in the
-  background, or with a 600000 ms timeout). In the trial worktree
-  `git diff --name-only origin/main...HEAD` lists the branch's own files,
+  background, or with a 600000 ms timeout), with `<main sha>` in place
+  of `origin/main`. In the trial worktree
+  `git diff --name-only <main sha>...HEAD` lists the branch's own files,
   and the hooks read them as they would merge.
 - **The manifest suite.** When that file list holds a file under
   `tools/repos-manifest/`, the pass also runs the manifest tool's `pytest`
