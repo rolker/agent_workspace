@@ -63,13 +63,17 @@
 # names those issues, except an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
-# left> is the first sentence of the latest of them that says something
-# remains, stays open, still waits, does not close, is left, left for, not
-# built or not yet, and is about the issue: it names #N, or says issue,
-# part, parts, rest or later, or starts with "Left". A sentence ends at a
-# line end or at `.`, `!` or `?` followed by a space, so a file name such
-# as `dispatch_phase.sh` does not cut one. Empty when none is, never a
-# guess. "Part of #N" in an issue's own body is not read.
+# left> is a sentence of the latest of them that says something remains,
+# stays open, still waits, does not close, is left, left for, not built or
+# not yet, and is about the issue. A sentence that names another issue
+# (#M) and neither #N nor "this issue" or "the issue" is about that one and
+# is passed over. The first sentence that names #N, says "this issue" or
+# "the issue", or says "issue" naming no other is taken; failing one, the
+# first that says part, parts, rest or later, or starts with "Left", naming
+# no other issue. A sentence ends at a line end or at `.`, `!` or `?`
+# followed by a space, so a file name such as `dispatch_phase.sh` does not
+# cut one. Empty when none is, never a guess. "Part of #N" in an issue's
+# own body is not read.
 #
 # Two gh calls, both on github.com (`-R github.com/<repo>`):
 #   gh issue list --state all --limit 2000 --json number,title,state,stateReason,closedAt,url
@@ -168,8 +172,30 @@ PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:
                   r"(#\d+(?:\s*(?:,|and|&)\s*#\d+)*)")
 LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
-# A sentence about the issue (%d is its number), not any sentence with the words.
-ABOUT = r"(?i)#%d\b|\bissue\b|\bparts?\b|\brest\b|\blater\b|^\W*left\b"
+# Whether a sentence is about the issue (see the header): the issues it
+# names (a bare #M), a reference to the issue at hand, and weaker words.
+NAMED = re.compile(r"(?<![\w/.-])#(\d+)")
+THE_ISSUE = re.compile(r"(?i)\b(?:this|the) issue\b")
+AN_ISSUE = re.compile(r"(?i)\bissue\b")
+WEAK = re.compile(r"(?i)\bparts?\b|\brest\b|\blater\b|^\W*left\b")
+
+
+def what_is_left(text, n):
+    """The sentence of text that says what is left of issue n, or ''."""
+    weak = ""
+    for t in (" ".join(x.split()) for x in SENTENCE_END.split(text)):
+        if not LEFT.search(t):
+            continue
+        named = {int(x) for x in NAMED.findall(t)}
+        own = n in named or bool(THE_ISSUE.search(t))
+        other = bool(named - {n})
+        if other and not own:
+            continue
+        if own or AN_ISSUE.search(t):
+            return t[:300]
+        if not weak and WEAK.search(t):
+            weak = t
+    return weak[:300]
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
 FINISHED = re.compile(r"(?i)^(done|declined|subsumed)\b")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
@@ -319,9 +345,7 @@ def main():
         if issues.get(n, {}).get("state") != "OPEN":
             continue
         ps = sorted(part_of[n], key=lambda p: (p["merged"], p["number"]))
-        about = re.compile(ABOUT % n)
-        left = next((t for t in (" ".join(x.split()) for x in SENTENCE_END.split(ps[-1]["text"]))
-                     if LEFT.search(t) and about.search(t)), "")[:300]
+        left = what_is_left(ps[-1]["text"], n)
         found.append("part_merged_issue=#%d %s\t%s\t%s" % (
             n, safe(issues[n]["title"]), " ".join("#%d" % p["number"] for p in ps), safe(left)))
     lines.append("part_merged=%d" % len(found))

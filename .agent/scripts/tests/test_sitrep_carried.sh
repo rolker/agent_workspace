@@ -212,6 +212,20 @@ go --repo "$SLUG"
 clean left-none && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
     && pass "no sentence about the issue: empty, never a guess" || fail "left-none: $OUT"
 
+echo "TEST: what is left: the sentence about this issue, not another subject's or another issue's"
+reset
+# Shaped like pull request 479: a "left for a later pull request" sentence
+# about a file comes first; the one about the issue, which names another
+# issue in passing, comes later.
+prs "$(pr 101 05 $'**Known limits.**\n- `docs/design.md` still says two. It is left for a later pull request that changes that file anyway.\n\n**Later pull requests under this issue** (the issue stays open): records pushed once (in #22\'s pull request).\n\nPart of #20')"
+go --repo "$SLUG"
+clean left-479 && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}**Later pull requests under this issue** (the issue stays open): records pushed once (in #22's pull request)." <<< "$OUT" \
+    && pass "a sentence on the issue is taken over an earlier one with only 'later'" || fail "left-479: $OUT"
+prs "$(pr 101 05 'Part of #20. Issue #21 remains open.')"
+go --repo "$SLUG"
+clean left-other && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
+    && pass "a sentence about another issue is passed over" || fail "left-other: $OUT"
+
 echo "TEST: the roadmap is read as committed on the default branch"
 reset
 repo="$SB/repo"
