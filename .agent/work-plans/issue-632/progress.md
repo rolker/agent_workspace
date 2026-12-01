@@ -744,3 +744,19 @@ This answer also carries the owner's merge decision for this pull request, on it
 
 ### Checks
 Documentation-only change. Commits made with `SKIP=validate-script-tests`; every other hook ran. No suites and no full pre-commit pass were run: the full pass is the host's before the push, and CI checks the push.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 13:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6031924c2d44471f, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #636 at `37bec57d`
+**Depth**: Deep (reason: 15 files, +2553 -41 on the whole diff; fix-round re-review keeps the whole-diff tier, fourth PR-mode review)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Fourth PR-mode review, after the docs-only fix pass db805ceb (two Change log rows; nothing else changed since 22202012 but progress.md). Checked: the issue 632 row's count 1337 is its own file's (`git show ec7e07f4:docs/design.md | wc -l` = 1337, and b545966a^1 is 1337 too; 1344 and 1346 were merged counts); the merge row's 1347 equals `wc -l` at 37bec57d; b545966a brought the #625 part 1 row (1343) and 22202012 the #550 part 2a row (1345), both above #632's with main's own counts; the wording follows the earlier "Main merged" rows. Pre-commit on docs/design.md passes (design anchors hook included). Claude adversarial ran (findings below). Cross-model: codex and gemini complete (EXIT=0 both); every point they raised is a repeat of one addressed or dropped earlier (NAMED boundary, separator cell count, the 60 s deadline, the 40-line plan guard, `cat` after the -r check, awk `=` paths, cut at 300, the 16-character negation window, roadmap=none, a non-list closingIssuesReferences, a trailing slash on a symlinked root), and gemini's mawk scientific-notation claim does not reproduce (mawk concatenates 2147483648 and 20261201000 as integers; CI and this machine's `awk` are gawk). CI at 37bec57d: Validate Documentation pass (2), Validate Adapter Contract pass (1, 1 pending), repos-manifest tests pending, Lint (pre-commit) 1 pending and 1 failed, where the failure is infrastructure: pre-commit could not install shellcheck_py (`HTTP Error 618: jwt:expired` downloading shellcheck), before any hook ran; a re-run of that job is needed, not a code change.
+
+### Findings
+- [ ] (suggestion) the merge row says main was merged "twice (merge commits b545966a and 22202012)", but `git log --merges --first-parent origin/feature/issue-632 ^origin/main` lists three: ee52cabb too, which left docs/design.md unchanged (1337 before and after); the row's account of this file is right, the merge count is not; say "three times; the two that changed this file are b545966a and 22202012", or drop the count (Claude adversarial) — `docs/design.md:1293`
