@@ -800,3 +800,12 @@ The owner's answer at the findings checkpoint was "Fix F1, then merge (Recommend
 **Decided-by**: host (the refusal is a merge conflict, not a gate or CI refusal; the owner's "Fix F1, then merge (Recommended)" stands and the host does not ask him again for a mechanical step; he is told, and may veto)
 
 merge_pr.sh passed the review gate and the CI wait at 57524403 (all five checks passed) and then refused: the pull request conflicts with main. Pull request 639 (issue 550, changes to run-issue) merged from another session while CI ran; the one conflicting file is docs/design.md. Main is merged into the branch by a dispatched agent, which resolves that file keeping both sides; the host then runs the full pre-commit pass on the merged tree, pushes, waits for CI and merges with no relaxing flag.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:11 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+The owner's "Fix F1, then merge (Recommended)" stands. Main (9defef4f, pull request 639) was merged into the branch in da5c4844; the one conflict, a change-log row in docs/design.md, was resolved keeping both rows. The full pre-commit pass (no SKIP) on the merged tree at da5c4844 passed (exit 0). The merge is run with no relaxing flag after CI on the new head.
