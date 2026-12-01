@@ -288,7 +288,7 @@ def test_two_processes_writing_their_distros_state_never_lose_each_others_entry(
     start = context.Event()
     mismatches = context.Queue()
     workers = [
-        context.Process(target=_put_and_read_back, args=(str(tmp_path), d, 200, start, mismatches))
+        context.Process(target=_put_and_read_back, args=(str(tmp_path), d, 1000, start, mismatches))
         for d in ("jazzy", "rolling")
     ]
     for worker in workers:
