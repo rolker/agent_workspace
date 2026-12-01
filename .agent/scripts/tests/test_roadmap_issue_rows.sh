@@ -114,6 +114,15 @@ else
     fail "got:"$'\n'"$out"
 fi
 
+echo "TEST: a line starting with inline code is not a fence"
+printf '```x``` is inline code\n\n| Item | Issue | Status |\n|---|---|---|\n| After | #94 | planned |\n' > "$f"
+out="$(roadmap_issue_rows "$f")"
+if [[ "$out" == "5${T}3${T}4${T}After${T}#94${T}planned${T}94" ]]; then
+    pass "the table after it is read"
+else
+    fail "got: $out"
+fi
+
 echo "TEST: an Issues header is read as Issue"
 out="$(printf '| Item | Issues | Status |\n|---|---|---|\n| Row | #8, #9 | planned |\n' | roadmap_issue_rows -)"
 if [[ "$out" == "3${T}3${T}4${T}Row${T}#8, #9${T}planned${T}8 9" ]]; then

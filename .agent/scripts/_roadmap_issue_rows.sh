@@ -46,11 +46,16 @@ roadmap_issue_rows() {
         # A CRLF file reads as an LF one (the line numbers are the same).
         { sub(/\r$/, "") }
         # A fence closes only on a line of its own character, at least as
-        # long as the one that opened it, with nothing after but spaces.
+        # long as the one that opened it, with nothing after but spaces. A
+        # backtick run with another backtick later on its line is inline
+        # code (```x```), not a fence: the info string of a fence holds none.
         match($0, /^[ \t]*(```+|~~~+)/) {
             mark = substr($0, RSTART, RLENGTH); sub(/^[ \t]*/, "", mark)
-            if (!fence) { fence = 1; fch = substr(mark, 1, 1); flen = length(mark); table = 0; next }
-            if (substr(mark, 1, 1) == fch && length(mark) >= flen && substr($0, RSTART + RLENGTH) ~ /^[ \t]*$/) {
+            rest = substr($0, RSTART + RLENGTH)
+            if (!fence && !(substr(mark, 1, 1) == "`" && rest ~ /`/)) {
+                fence = 1; fch = substr(mark, 1, 1); flen = length(mark); table = 0; next
+            }
+            if (fence && substr(mark, 1, 1) == fch && length(mark) >= flen && rest ~ /^[ \t]*$/) {
                 fence = 0; table = 0; next
             }
         }
