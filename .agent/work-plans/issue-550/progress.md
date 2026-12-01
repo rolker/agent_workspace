@@ -1332,3 +1332,25 @@ The owner's answer in the dialog, to "Merge pull request 639?": "Merge (Recommen
 The dialog showed: what part 2a does (skill and rules text plus one test fix; the merge script untouched, so merges still wait on CI); W1 the host's full local pass on a trial merge with main before every merge question and again at the merge answer if anything moved; W2 no Copilot request, one cross-model cold read; W3 a failed pass sent back once, a second in a row to the owner; W4 the plugin manifest suite's leftover fixed; R1 five rounds before publishing (7 must-fix found and fixed), Codex's cold read and two more rounds (1 must-fix, fixed), last round approved, triage with nothing open (Integrated Review at c23eacc4, Reviews-read none); R2 CI passed all 10 jobs on the pushed head 69f3b074, the host's full pre-commit pass passed on the same code (head c23eacc4, records only above dbb7ccc5), main not moved, GitHub reporting mergeable and clean; R3 Gemini ran three times and Codex four, Copilot not requested on his word of 2026-11-30; D1 the stale comment in merge_pr.sh left for the next part; D2 the conservative manifest-rule behaviour left as is; D3 the host's narrow `address` at a merge checkpoint for a failed pass. The cold read ran for this pull request, so step 9a has nothing to route. The re-fetch on his answer: 0 reviews, 0 comments; main still cf023119.
 
 Part 2a of the issue: the pull request says Part of #550, so the issue stays open. Before Part 2b is planned, the owner's answer of 2026-12-01 is recorded as a restart: asked "Is the goal that merges behave the same in the workspace and in a project, with the CI wait something each root chooses?", he answered "q1 yes". It replaces O2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 12:35 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: restart
+
+The owner restated the goal for what remains of this issue (the merge script's part and the CI triggers) on 2026-12-01, while part 2a was being built. His words, in order:
+
+"Is the ci wait stop only for workspace merges? That goes against one of the principles."
+
+"The principle about how parts that can apply to both the workspace and projects are common and behave the same. Is that a principle that still in the design but not implemented?"
+
+Asked by the host "Is the goal that merges behave the same in the workspace and in a project, with the CI wait something each root chooses?", he answered: "q1 yes".
+
+After part 2a merged (pull request 639), asked whether to start the merge-script part now, restarted at issue review with this goal, he answered: "Start it".
+
+This replaces his answer O2 of 2026-11-30 ("no, workspace only. A project keeps its own CI and may require a check before merging; the workspace should not decide that for it"). His other answers of 2026-11-30 (A, O1, O3, O4, Q2, P1, P2, P3) are not restated here. Parts 1 and 2a are merged and stay as they are.
+
+What the host found when asked, for the review and the plan: the README goal "The workspace is improved with the same process and standards used on projects" (Modular) and the principle "Put each thing at the level it applies to"; no sentence in the design, the principles or the decision records says in so many words that common parts behave the same in the workspace and in a project. Today the merge gate enforces on workspace pull requests and is report-only for project ones, and only workspace issues have the host's full local pass.
