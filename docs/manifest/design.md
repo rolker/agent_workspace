@@ -49,10 +49,11 @@ This section describes the code as it is. It was checked against
   [roadmap.md](roadmap.md).
 - `register_project.sh` writes both. A root in the new format is set up and registered in one
   step, from a manifest file on the local disk: `register_project.sh <dir> --manifest <file>
-  --distro <distro> [--role <role>] [--with <group>]... [--fetch-from <prefix>]` writes the
-  registry line (name, type and path only) and runs the adapter's `setup` with those options,
-  which runs `repos-manifest init <file> --distro-dirs ... --yes` in the directory (under "The
-  tool route"). Nothing about the manifest is written to the registry or the settings file.
+  --distro <distro> [--distro-dirs] [--role <role>] [--with <group>]... [--fetch-from
+  <prefix>]` writes the registry line (name, type and path only) and runs the adapter's
+  `setup` with those options, which runs `repos-manifest init <file> ... --yes` in the
+  directory, with `--distro-dirs` only when it is given (under "The tool route" and "A project
+  instance is a system directory"). Nothing about the manifest is written to the registry or the settings file.
   A root set up with `init` by hand is registered with `register_project.sh <dir>`. A manifest
   kept as a file in a git repo is given as `--manifest <repo url> --manifest-path <file>
   [--manifest-ref <ref>]` (issue 615).
@@ -82,10 +83,10 @@ refused by the adapter, by every verb that reads the manifest and by `setup` and
 manifest route that `source` selected is removed (issue 569). It is set up again with the
 manifest tool, in its own directory:
 
-1. Run `repos-manifest init <manifest> --distro-dirs --distro <distro> [--role <role>]` in
-   the root. The manifest has to list its distros (a `distros:` key): `init --distro-dirs`
-   refuses one that does not, and the adapter refuses a root set up without `--distro-dirs`.
-   The refusal fills in the distro and the role from the registry line when it has them.
+1. Run `repos-manifest init <manifest> --distro <distro> [--role <role>]` in the root, with
+   `--distro-dirs` for a directory per distro. The manifest has to list its distros (a
+   `distros:` key): `init --distro` refuses one that does not. The refusal fills in the distro
+   and the role from the registry line when it has them.
 2. Remove the old keys with `project_setting.sh unset <name> source source_ref source_path`,
    and `role=` and `distro=` from the registry line, which the tool route refuses as a second
    record.
@@ -108,7 +109,8 @@ says so, and a branch or tag that holds it is given instead.
 
 A root the removed route set up holds its checkouts under `layers/main/<layer>_ws/src`, which
 may hold local work, and its generated directories `configs/manifest-resolved*`. `init` in
-that root reads neither: it clones every repo again under `<root>/<distro>/`. Work in the old
+that root reads neither: it clones every repo again, under `<root>/<layer>/` (under
+`<root>/<distro>/` with `--distro-dirs`). Work in the old
 checkouts is pushed first, and they are removed by hand once the new ones are in use. Package
 worktrees made on the old layout keep the environment script written when they were made,
 with the old `layers/main/<layer>_ws` paths, each behind a guard that passes over a missing
@@ -129,20 +131,22 @@ refused before anything is written (under "The tool route").
 ### The tool route
 
 The first cut of the design below (issue 503 part 1): a directory set up by hand with
-`repos-manifest init <manifest> --distro-dirs --distro <distro> [--role <role>]` is registered
+`repos-manifest init <manifest> --distro <distro> [--distro-dirs] [--role <role>]` is registered
 as one `ros2_colcon` project, from the workspace (`register_project.sh <root>`, the type
 detected from `.repos-manifest/`) or from a session at the root (`register_session_root.sh`).
 The root need not be a git repository. The registry line holds its name, type and path only.
 
 Registration also sets such a root up itself (issue 503 part 2): `register_project.sh <dir>
---manifest <file> --distro <distro> [--role <role>] [--with <group>]... [--fetch-from
-<prefix>]`, or `register_session_root.sh` with the same options from a session in the folder.
+--manifest <file> --distro <distro> [--distro-dirs] [--role <role>] [--with <group>]...
+[--fetch-from <prefix>]`, or `register_session_root.sh` with the same options from a session
+in the folder.
 The directory is new, or empty but for a `.claude/` a session may have written there; one that
 holds anything else, or is set up already, is refused. The type is the one whose
 `registration.conf`'s `manifest=` lists the form given (`local-file`, or `git-repo` with
 `--manifest-path`). The adapter's `setup` with those options runs
-`cd <dir> && repos-manifest init <file> --distro-dirs --distro <distro> [--role <role>]
-[--with <group>]... [--fetch-from <prefix>] --yes`: `--yes` because the question before
+`cd <dir> && repos-manifest init <file> [--distro-dirs] --distro <distro> [--role <role>]
+[--with <group>]... [--fetch-from <prefix>] --yes`, `--distro-dirs` only when it was given
+(without it, a flat root, issue 625): `--yes` because the question before
 fetching is the session's, asked with `repos-manifest show` first. Then the usual gate runs
 the adapter's `validate`. When `init` makes nothing, the directories made for it are removed;
 when it made the system and a clone or a later check failed, nothing in the directory is
@@ -152,7 +156,7 @@ A manifest kept as a file in a git repo is given with `--manifest <repo url> --m
 <file> [--manifest-ref <branch or tag>]` (issue 615): the repo's location, by the tool's own
 rule a text with a `:` before its first `/` (`scheme://...`, `[user@]host:path`, an ssh host
 alias), is handed to `init` as given, the path and the ref straight after it (`init <repo url>
---manifest-path <file> [--manifest-ref <ref>] --distro-dirs ...`), and `init` reads the file
+--manifest-path <file> [--manifest-ref <ref>] --distro ...`), and `init` reads the file
 from the repo afresh at every `sync`. A location is printed with its user name and password
 masked; the tool keeps it as given in `.repos-manifest/config.yaml`, which the dry run says.
 A value of `--manifest-path` or `--manifest-ref` that starts with `-` is refused, and so is a
@@ -169,6 +173,25 @@ lacks is the check.
   read `config.yaml` or `state.yaml`. A layer is built in `<root>/<distro>/<layer>`, the
   unnamed layer in `<root>/<distro>`, its repos in `src/` below it. A repo's pin, and so the
   base of a package worktree's branch, is the `version` of its entry in `<layer>.repos`.
+- **A flat root** (issue 625; `init` without `--distro-dirs`). The tool writes its resolved
+  files in `.repos-manifest/resolved/` itself, and the adapter takes
+  `.repos-manifest/resolved/layers.txt` there as the sign of this layout, still reading no
+  `config.yaml`. The root holds one distro, the one the `# distro:` line of that file's head
+  comment names (the tool writes it at the head of every resolved file); `(none)`, a file with
+  no such line and a layer named `worktrees` (its directory would be the default worktrees
+  directory) are refused, naming the file. A layer is built in `<root>/<layer>`, the unnamed
+  layer in the root, and the tool's build writes `<root>/setup.bash`. Every call, from any
+  directory, is for that one distro: the distro-directory rule below is not applied (a
+  directory under the root is a layer's), and a package worktree whose `distro=` names another
+  distro is refused. While a `sync` has the whole resolve set aside
+  (`.repos-manifest/.resolved.new-*` or `.resolved.old-*`, no `resolved/`), the distro is not
+  known: `setup` and `sync` run the tool's `sync` with no `--distro`, and every other call is
+  refused, naming that `sync`. `setup --distro <x>` runs the tool's `sync --distro <x>` when
+  `<x>` is the root's distro, and otherwise refuses before calling the tool: a flat root cannot
+  gain a distro until it can be moved into a directory per distro, which is not built yet (see
+  "A project instance is a system directory"). A session may be started at the root or in a
+  layer's directory (ADR-0023's rule for a plain subdirectory; `session_root.sh` prints
+  `subdir=<layer>`).
 - **The distro.** The directory the call comes from decides (the owner, 2026-11-18). A call
   from inside `<root>/<x>/` (the calling directory taken as a physical path), where `<x>` is a
   real directory (not a link) directly under the physical root, other than `worktrees` and names starting with a dot, is for distro `<x>`,
@@ -264,7 +287,8 @@ lacks is the check.
   `cd <root> && repos-manifest build --distro <distro> -- --symlink-install --cmake-args
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON <the caller's arguments>` and passes its output and exit
   status through. The tool builds the layers in order, gives colcon the repos on disk as
-  `--base-paths`, keeps its record of what it built and writes `<root>/<distro>/setup.bash`.
+  `--base-paths`, keeps its record of what it built and writes `<root>/<distro>/setup.bash`
+  (`<root>/setup.bash` on a flat root).
   The adapter's `build` takes no layer argument; one layer is built with the tool itself.
   The caller's arguments reach every layer, so package selection works through the adapter
   only as far as the tool allows it on every layer: the tool refuses `--packages-select` and
@@ -328,10 +352,9 @@ lacks is the check.
 - **A `.repos-manifest/` the adapter cannot use** is an error, never another route, so a root
   the tool set up never reaches the bootstrap route's fetch. One message says what is wrong as
   far as the adapter can tell (it is not a directory, or a link to nothing; it cannot be read;
-  nothing is resolved yet; the layout is flat, set up without `--distro-dirs`) and names the
-  way out: the tool's `sync` in the root when nothing is resolved; otherwise fixing or
-  removing that path and setting up again with the tool's `init --distro-dirs` in an empty
-  directory (the tool's `sync` would refuse such a path too).
+  nothing is resolved yet) and names the way out: the tool's `sync` in the root when nothing
+  is resolved; otherwise fixing or removing that path and setting up again with the tool's
+  `init` in an empty directory (the tool's `sync` would refuse such a path too).
 - **Every next step that is the tool's `sync`**, on this route, is written by one helper as
   `cd <root> && <tool> sync`, with `--distro <d>` when the distro is known, the tool by the
   workspace's installed path: never an adapter verb, because registration refuses such a root
@@ -358,7 +381,8 @@ For issue work in a package repo, the adapter makes a worktree of that repo and 
 environment script for it. The script sources the ROS distro, then each lower layer of the
 main checkout, then the main checkout's copy of the same layer, then the worktree's own
 build. `layers/main` holds the default checkouts on the bootstrap route, and
-`<root>/<distro>/<layer>` on the tool route; no issue work is done there. A lower layer with no
+`<root>/<distro>/<layer>` on the tool route (`<root>/<layer>` on a flat root); no issue work is
+done there. A lower layer with no
 `install/local_setup.bash` when the worktree is made is named in a note on its creation. On the
 tool route the worktree's `.worktree-repos` header records the distro its creation chose
 (`distro=`), and the adapter reads it from inside the worktree (under "The tool route").
@@ -408,7 +432,8 @@ What has to happen behind that request:
    (`repos-manifest show`) and asks before fetching the project's repos. Reading the
    manifest and its parents, which `show` needs, happens before the question.
 4. `repos-manifest init --distro-dirs` sets the directory up with one directory per distro,
-   holding the first distro only.
+   holding the first distro only, as the request asks for several distros. Asked for one
+   distro and nothing more, the workspace sets the directory up flat instead (below).
 5. The distro is built, and the project is onboarded as any other.
 6. Later, `repos-manifest add-distro` adds another distro to the same directory, without
    moving the first.
@@ -417,10 +442,24 @@ What has to happen behind that request:
 
 The tool sets a system up in one directory, with a `.repos-manifest/` folder that records
 the manifest, the role, the distros and where repos are fetched from. A project instance of
-type `ros2_colcon` is such a directory, and it is the root a session is started in. It holds
-every distro of the project the machine has, each in its own directory from the first distro
-on. `setup` passes `--distro-dirs` to `init` whenever the project has a distro, even for the
-first one alone, so that adding a distro later moves nothing:
+type `ros2_colcon` is such a directory, and it is the root a session is started in.
+
+Set up for one distro with nothing else said, the directory is flat, with no directory per
+distro: the owner's decision (2026-12-01) was "Flat by default" (issue 625). Registration
+and the adapter's `setup --manifest` pass `--distro-dirs` to `init` only when it is given to
+them (`register_project.sh`, `register_session_root.sh` and `setup` each take it). A flat
+directory holds that one distro, each layer in a directory of its own at the top:
+
+```
+~/project11/
+  .repos-manifest/
+  src/                 (the unnamed layer's repos)
+  underlay/  core/  ...
+  setup.bash
+```
+
+With `--distro-dirs`, each distro has its own directory from the first on, so adding a distro
+later moves nothing:
 
 ```
 ~/project11/
@@ -432,12 +471,17 @@ first one alone, so that adding a distro later moves nothing:
     ...
 ```
 
+A flat directory cannot gain a second distro yet: the tool's `add-distro` refuses a flat
+system, and the adapter's `setup --distro <other>` refuses before calling it. Moving a flat
+directory into a directory per distro without cloning again is the second part of issue 625
+and is not built. Until it is, a second distro needs a directory set up with `--distro-dirs`.
+
 The adapter becomes thin: each of its verbs calls one of the tool's commands in the
 instance's directory, for one distro.
 
 | Adapter verb | Today | Target |
 |---|---|---|
-| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init`, with `--distro-dirs` when the project has a distro, for a directory that is not set up yet; `repos-manifest add-distro` for a distro the instance does not have yet (built: the adapter's `setup --distro <x>`, without `--manifest-ref`), with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
+| `setup` | On the bootstrap route: fetch `bootstrap.yaml`, clone the repo it names, `vcs import` per layer; run again, it imports what is missing | `repos-manifest init` for a directory that is not set up yet, with `--distro-dirs` when it is asked for (flat otherwise); `repos-manifest add-distro` for a distro an instance with a directory per distro does not have yet (built: the adapter's `setup --distro <x>`, without `--manifest-ref`), with `--manifest-ref` when that distro's manifest is on a branch of its own (how that version is given is part of how a session names its distro, under "Not decided"); `repos-manifest sync` for a distro that is set up, which clones what is missing |
 | `sync` | On the bootstrap route: update each repo with git | `repos-manifest sync` |
 | `build` | `colcon build` per layer | `repos-manifest build`, with that distro's environment sourced first |
 | `test` | `colcon test` per layer | Stays in the adapter: `colcon test` per layer, over the layers the tool resolved. The tool has no test command |
@@ -448,7 +492,9 @@ the adapter's commands, the one the directory the call comes from chooses, excep
 `validate` from outside every distro's directory checks each distro in turn, and `setup
 --distro <x>` from outside every distro's directory names the distro it adds, and from inside
 `<x>`'s own directory or a worktree recorded for `<x>` it is that same distro (under "The tool
-route"). A session may be started inside a distro's directory (ADR-0023).
+route"). A session may be started inside a distro's directory (ADR-0023). On a flat instance
+every call is for its one distro, and a session may be started at the root or inside a
+layer's directory.
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:
 
@@ -467,7 +513,8 @@ either nothing, and registration is run again, or a system whose first sync is f
 with `sync`.
 
 An existing instance is not converted in place. Its layout is `layers/main/<layer>_ws`, the
-tool's, with a directory per distro, is `<distro>/<layer>/`, and its checkouts may hold work.
+tool's is `<layer>/` (flat) or `<distro>/<layer>/` (with a directory per distro), and its
+checkouts may hold work.
 It is moved by setting up a new directory with the tool, after work in the old checkouts has
 been pushed, and it keeps working on its current route until then.
 
@@ -571,8 +618,8 @@ checkout, in the way the tool's design gives for changing them after `init`.
   where each came from (done, with the manifest route). The tool's `.repos-manifest/` folder
   takes their place.
 - Reading `.repos` files with its own parser to update repos one at a time.
-- The `layers/main/<layer>_ws` layout. The tool's layout, with a directory per distro, is
-  `<distro>/<layer>/` in the instance's directory.
+- The `layers/main/<layer>_ws` layout. The tool's layout is `<layer>/` in the instance's
+  directory (flat), or `<distro>/<layer>/` with a directory per distro.
 
 ### What stays in the workspace
 
@@ -605,7 +652,8 @@ no user and is removed, with `bootstrap_url` and `configs/manifest`.
   a branch of its own (`add-distro --manifest-ref`; the tool's `add-distro` is built without
   `--manifest-ref`, issue 509). Which
   distro the adapter's commands act on is decided: the directory the call comes from (under
-  "The tool route"), and a session may start inside a distro's directory (ADR-0023). A
+  "The tool route"), and a session may start inside a distro's directory (ADR-0023), or a
+layer's directory on a flat root. A
   worktree's environment script is written for one distro, the one its creation chose.
 - Which distro runs on the host and which in a container. That is a fact about a machine. It
   would be recorded with the instance, and the adapter would use it to decide where `build`

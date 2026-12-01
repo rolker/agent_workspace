@@ -1,0 +1,323 @@
+---
+issue: 625
+---
+
+# Issue #625 — ros2_colcon: support a root without a directory per distro, and moving it to several distros later
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-01 12:00 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+
+**Issue**: #625
+
+### Scope Assessment
+
+**Well-scoped?** No, as one pull request. Wanted 1 (the workspace supports a flat root) stands alone and is what a Jazzy system on one distro needs. Wanted 2 (move a flat system into a distro directory without re-cloning) is a different mechanism and carries open questions 2 and 3. Deliver in two parts: part 1 flat root support, part 2 the move. A first test on a 24.04 machine exercises part 1 only; it could already be run today with `--distro-dirs`, so part 1 is a preference for fewer directory levels, not a blocker.
+**Right repo?** Yes for the workspace side (`register_project.sh`, `ros2_colcon/adapter.sh`, `onboard-project`). The move itself, if built as a tool command, belongs to `tools/repos-manifest` (ADR-0022: the part owns its inside); that is part 2.
+**Serves**: Workspace goals: the manifest-driven setup of a project root (design section "A project instance is a system directory" in `docs/manifest/design.md`); `docs/design.md#the-design` ros2_colcon route text (docs/design.md:520-535); part's own design `tools/repos-manifest/docs/design.md#more-than-one-distro`.
+**Design picture?** Changes `docs/manifest/design.md` "A project instance is a system directory" (:422, "`setup` passes `--distro-dirs` ... so that adding a distro later moves nothing"), `docs/design.md:520` ("a system directory the manifest tool set up with `--distro-dirs`") and, for part 2, `tools/repos-manifest/docs/design.md:100-111` ("The layout is chosen at `init` and cannot be changed afterwards"). The owner's 2026-11-30 request reverses a reasoned choice; the issue records the request, not the new design.
+**Dependencies**: none open. Related and not blocking: #631 (setup --distro suggestions), #624 (add-distro suggestions).
+
+Claims in the issue body, checked against source: all three "stands in the way" points hold. `register_project.sh:1167` appends `--distro-dirs --distro` unconditionally; `adapter.sh:1644` does the same for `setup`; `adapter.sh:1005` refuses a root with `resolved/layers.txt`; `add_distro.py:72-76` refuses a flat system; the tool design says the layout cannot change (line 100).
+
+### Open questions: what the docs already answer
+
+1. **Default layout and how it is asked.** Docs answer the current state: `docs/manifest/design.md:422` fixes distro directories for any project with a distro; the tool's default is flat (`tools/repos-manifest/docs/design.md:100`). Left: which default for the workspace (owner, goal: one less directory level against cheap later growth). How it is asked (one layout option on `register_project.sh`, one question in `onboard-project`): host.
+2. **Move as tool command or workspace step.** Not answered; the tool design says "cannot be changed afterwards". Wanted 2 already says the move must exist. Host decides: the tool owns the layout and the config's `layout` key, so a tool command (conversion, or `add-distro` doing it on a flat system) is the natural place.
+3. **What the move does with old paths.** Not answered for this case. Precedent for worktrees on an old layout: `docs/manifest/design.md:113-117` (worktrees keep the old env script; unpushed work is pushed first, then they are made again). Host: refuse while any clone is dirty or ahead, or while package worktrees exist; regenerate build/install/log and `setup.bash`. Refuse-first is the smallest answer and avoids data-loss cases.
+4. **Where a session starts.** Largely answered. ADR-0023 (line 21) concerns "one directory per ROS distro, `<root>/<distro>/`"; a flat root has no subdirectory, so the session starts at the root and ADR-0023 is not triggered. ADR-0024 (line 17): a call on a root with one distro chooses that distro, which covers flat. Left (host): after a part-2 move, a session started at the root keeps working; one started in the old place needs restarting.
+5. **Does the registry need the layout.** Answered by the tool design: `status --json` carries `"layout": "flat|distro-dirs"` (`tools/repos-manifest/docs/design.md:1765`) and `config.yaml` records it. Host: the adapter reads it from `.repos-manifest/`; no registry field. (The adapter today infers flat from `layers.txt`, `adapter.sh:1005`; read the config instead.)
+
+Owner-only: question 1's default. Everything else is a mechanism question.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | The change reverses "distro directories always" in `docs/manifest/design.md:422`, `docs/design.md:520` and the tool design's layout rule; the owner's decision on the default (question 1) is to be recorded and the three design sections updated in the same change (ADR-0017). |
+| Only what's needed | Watch | Open questions 3 and 5 invite more than the two Wanted points; keep part 1 to flat support, and part 2 to refuse-first with no merge, rollback or partial-move handling unless he asks. |
+| Put each thing at the level it applies to | Watch | The move belongs inside the tool (ADR-0022), not in `register_project.sh`. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0011 / 0012 (adapter contract, worktree composition) | Yes | Adapter verbs and package worktrees must work on a flat root; `env.sh` paths differ. |
+| ADR-0022 (a part owns its inside) | Yes | The move command and its design text live in `tools/repos-manifest`. |
+| ADR-0023 | Watch | Not triggered by a flat root; part 2 should state that a converted root's session start changes. |
+| ADR-0024 | Watch | `session_distro` must answer on a flat root (the one-distro case); needs a test. |
+| ADR-0017 | Yes | Design updates listed above. |
+
+### Consequences
+
+- Update `docs/manifest/design.md` (instance section, `setup` row), `docs/design.md:520-535`, the adapter header (`adapter.sh:27-37`), the refusal text at `adapter.sh:578, 725, 802`, and the `register_project.sh:338` message ("--manifest needs --distro").
+- Tests for the adapter on a flat root (every verb, package worktrees) and for `register_project.sh` and `onboard-project` with the layout option.
+- The tool's flat `Layout:` line (`init.py:58-60`: "A distro cannot be added to this system later") becomes false once part 2 lands.
+
+### Recommendations
+
+- Split into two parts: part 1 flat root support (Wanted 1), part 2 moving a flat system (Wanted 2); a Jazzy test on one machine needs part 1 only.
+- Put one question to the owner: the default layout for a one-distro setup (question 1); decide questions 2 to 5 as mechanism, listed for his veto.
+- Build part 2 refuse-first (refuse when a clone is dirty or ahead, or a package worktree exists) and nothing more, in line with his direction not to build beyond what he asked.
+- Have the adapter read the layout from `.repos-manifest/config.yaml` (or `status --json`), not from `layers.txt` and not from the registry.
+
+### Actions
+- [ ] The change reverses "distro directories always" in `docs/manifest/design.md:422`, `docs/design.md:520` and the tool design's layout rule; the owner's decision on the default (question 1) is to be recorded and the three design sections updated in the same change (ADR-0017).
+- [ ] Split into two parts: part 1 flat root support (Wanted 1), part 2 moving a flat system (Wanted 2); a Jazzy test on one machine needs part 1 only.
+- [ ] Put one question to the owner: the default layout for a one-distro setup (question 1); decide questions 2 to 5 as mechanism, listed for his veto.
+- [ ] Build part 2 refuse-first (refuse when a clone is dirty or ahead, or a package worktree exists) and nothing more, in line with his direction not to build beyond what he asked.
+- [ ] Have the adapter read the layout from `.repos-manifest/config.yaml` (or `status --json`), not from `layers.txt` and not from the registry.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:15 -05:00
+**After**: issue-actions
+**Decision**: proceed
+**Decided-by**: owner
+
+Asked which layout the workspace uses when it sets up a ros2_colcon root for one distro and nothing is said (options: keep distro directories; flat by default; flat default after part 2; not now), the owner answered: "Flat by default". He was told that until part 2 (the move) is merged, a flat root cannot gain a distro.
+
+Host decisions, listed for his veto: the issue is delivered in two parts (part 1: the workspace supports a flat root and uses it by default for one distro; part 2: moving a flat system into distro directories without cloning again); the move lives in the manifest tool; the adapter reads the layout from the tool (config.yaml / status --json), not from the registry; part 2 refuses first (dirty or ahead clones, package worktrees) and builds no merge, rollback or partial-move handling.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 13:10 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `221d2163`
+
+Two parts. Part 1 (this PR, 12 files, no tool change): the adapter reads the layout from config.yaml and makes its four path helpers layout-aware, drops the flat refusal, refuses `setup --distro <other>` on a flat root until part 2; `--distro-dirs` becomes an explicit flag on register_project/register_session_root/adapter setup and one onboard-project question; session_root.sh unchanged; design text updated in the same change. Part 2 (later): `add-distro` moves a flat system, refuse-first.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 08:21 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: needs-work
+
+**Issue**: #625 — ros2_colcon: support a root without a directory per distro, and moving it to several distros later
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `221d2163`
+**Branch**: `feature/issue-625`
+
+Repository: rolker/agent_workspace. Part 1 reviewed as the pull request; part 2 read only for whether part 1 blocks it (it does not: a flat root's worktrees record `distro=<its one distro>`, which stays true after a move).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, part 2 deferred. Cut: the `config.yaml` refusal tests (go with finding 1), the stub tool's flat `add-distro` (the adapter refuses before calling it). |
+| Issue alignment | Good | Wanted 1 and the owner's "Flat by default" covered. Serves: manifest-driven setup; `docs/design.md#the-design`, `docs/manifest/design.md#a-project-instance-is-a-system-directory` (checked). |
+| File targeting | Needs work | Missed files and messages, findings 3-4. |
+| Consequences | Needs work | Findings 2-4. |
+| Principle alignment | Concern | The config read breaks a written boundary rule (finding 1). |
+| ADR compliance | Good | 0023/0024 hold for flat: sessions at the root or `<root>/<layer>` (subdir=<layer>), `session_distro` answers the one distro; `worktree_enter.sh` exit 3 cannot fire on a flat root. 0022: finding 1. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle/ADR-0022]** Step 1 imports the tool's `read_config` through its venv. `docs/design.md:532` and `adapter.sh:21-22` say the tool is "called by CLI only"; `docs/manifest/design.md:169` and `adapter.sh:54` say the adapter "does not read `config.yaml` or `state.yaml`". Nothing in `.agent/` imports the tool's Python today; the status reader (`adapter.sh:1143`) uses the venv's python3 only for stdlib JSON. No CLI is cheap: `status --json` runs git on every repo and reads a git manifest over the network (`status.py:5`), and `show` resolves. Recommendation: read the layout from the resolved files the adapter already reads, the tool's stated output. Flat means `resolved/layers.txt` exists (`tools/repos-manifest/docs/design.md:315`). The distro comes from its `# distro:` head comment (`design.md:640`, `output.py:68`); `(none)` is refused. This needs no Python and no design change. Nothing resolved means the layout is unknown, and that path already exists (`--sync` runs the tool's sync with no `--distro`).
+2. **[Consequences]** In a flat system the tool sets resolved/ aside as `.repos-manifest/.resolved.new-*`/`.old-*` (`output.py` docstring). `_rc_tool_distros` (`adapter.sh:760-779`) sees only `resolved/.<d>.*`. The flat case must count these, or a call during a sync sees no layout.
+3. **[File targeting]** Messages that state `<root>/<distro>/` and that a flat root can still reach: `adapter.sh:737, 827-830, 861, 872, 876, 968-970, 578` and the header `:25-60, 349-352`. `.agent/WORKTREE_GUIDE.md:289, 326-339`; `.agent/projects.local.example:51, 56`; `.agent/knowledge/script_reference.md:28` (`init --distro-dirs`); `onboard-project/SKILL.md:302-327` (not only 316); `docs/manifest/roadmap.md:29` ("with a directory per distro").
+4. **[Consequences]** Flat puts layer `L` at `<root>/L`, and the default worktrees directory is `<root>/worktrees`. Refuse a flat root that has a layer named `worktrees` (rule 1 already reserves the name for distros).
+5. **[Consequences]** `register_project.sh:916` runs before registration and cannot know the layout without a second reader. Word it for both layouts, not "when flat".
+6. **[Scope]** The onboarding question (step 6) asks every user about an option the owner did not ask to be offered. Alternative: the dry run states the layout and the `--distro-dirs` way to ask for distro directories. Host's call.
+7. **[Tests]** Add flat cases only where the code differs: the four helpers, distro selection, `setup --distro` same/other, the unnamed layer at `<root>`, the set-aside case and finding 4. Run them in one loop over the 14 verbs with one fixture; do not duplicate the distro-dirs suite.
+
+### Summary
+
+Sound split and approach. The layout reader contradicts the adapter's stated boundary, and an easier, conforming source exists. Fix findings 1-4 in the plan, then implement.
+
+### Recommended Actions
+
+- [ ] Read the layout and distro from `resolved/layers.txt` and its `# distro:` head, not `config.yaml` (finding 1)
+- [ ] Handle flat set-aside directories (finding 2)
+- [ ] Add the missed files and messages (finding 3) and the `worktrees` layer refusal (finding 4)
+- [ ] Use layout-neutral wording at `register_project.sh:916` (finding 5); decide the onboarding question (finding 6)
+
+## Checkpoint
+
+**When**: 2026-12-01 08:21 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (the plan review's five must-change items and two decisions are mechanism)
+
+Host directions for the revision: (1) the adapter reads the layout from the resolved files it already reads (resolved/layers.txt present means flat; the distro from that file's "# distro:" head comment, "(none)" refused), not from config.yaml and not through the tool's Python; this replaces the host's earlier "reads the layout from config.yaml / status --json", because docs/design.md and the adapter's header say the tool is called by CLI only and the adapter does not read config.yaml. (2) The set-aside resolve directories of a flat system are recognised during a sync. (3) Every place the review lists that states <root>/<distro>/ or init --distro-dirs is corrected. (4) A flat root with a layer named "worktrees" is refused. (5) The note at register_project.sh:916 is worded to hold for both layouts. Scope: the config.yaml refusal tests and the stub tool's flat add-distro are cut. Onboarding asks no new question: its dry run states the layout the root will get and names --distro-dirs as the way to get a directory per distro.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 13:55 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `b85582b5`
+
+Revision after the plan review and checkpoint. The adapter reads the layout from `resolved/layers.txt` and its `# distro:` head comment (no config.yaml, no tool Python); flat set-aside `.repos-manifest/.resolved.new-*`/`.old-*` recognised in `_rc_tool_distros`; every `<root>/<distro>/` and `init --distro-dirs` text listed in Files to Change (15 files); a flat layer named `worktrees` refused; `register_project.sh:916` worded for both layouts; onboarding asks nothing new (dry run states layout, names `--distro-dirs`); tests trimmed to one fixture and one 14-verb loop. Part 2 unchanged.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:22 -05:00
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (manifest-work rule: one plan review)
+
+The revised plan (b85582b5) takes the plan review's must-change items as the host directed; it is not sent to a second plan review.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-625 at `c92bae61`
+
+Part 1 of the plan at `b85582b5` (the pull request will say "Part of #625"). Commits: `0401109e` adapter, `bc4093df` registration, `f2cdcc2e` session-root test, `611351a7` docs, `c92bae61` adapter message fix.
+
+- `adapter.sh`: `_rc_tool_layout` (`resolved/layers.txt` means flat; no `resolved/` with `.resolved.new|old-<pid>-<8>` means flat-aside; otherwise distro directories), `_rc_tool_flat_distro` (the `# distro:` line of the head comment), `_rc_tool_flat_select` (one distro for every call; `(none)`, no such line, an invalid name and a layer named `worktrees` refused naming the file; a worktree `distro=` naming another distro refused; flat-aside: `--sync` runs a bare sync, anything else refused). `_rc_manifest_dir`, `_rc_layer_dir` and `_rc_tool_distros` read the layout. `_rc_tool_distro_select` hands a flat root to that function. The flat refusal and `_rc_tool_unusable`'s `init` case are removed. `setup --distro <other>` on a flat root exits 1 before the tool runs. `setup --manifest ... [--distro-dirs]` is passed to `init` only when given. The header and the messages that named `init --distro-dirs` or `<root>/<distro>/` are updated. No config.yaml read, no tool Python, no change under `tools/repos-manifest/`.
+- `register_project.sh` and `register_session_root.sh` take `--distro-dirs` (it needs `--manifest`). The dry-run init line has no `--distro-dirs` by default. The repeated-`--distro` message and the set-up note cover both layouts. `registration.conf` comment updated.
+- Docs (ADR-0017): `docs/manifest/design.md` (instance section with the owner's "Flat by default", 2026-12-01, both trees and what waits for part 2; a flat-root bullet; setup row; tool-route text), `docs/design.md` (tool-route bullet and a change-log row), `roadmap.md:29`, `WORKTREE_GUIDE.md`, `projects.local.example`, `script_reference.md` rows 28 and 29, and `onboard-project` (asks nothing new; it states the layout and names `--distro-dirs`; a session at a flat root starts at the root or in a layer directory).
+- Tests: `test_tool_flat_root` (a flat fixture in `make_tool_root --flat`; a loop over the 14 verbs; the helpers, distro selection, `setup --distro` for the same and another distro, the unnamed layer at the root, set-aside, `worktrees`), `test_tool_real_flat_root` (the real tool), and `--distro-dirs` cases in the register suites. A flat root and its layer directory are tested in `test_session_root.sh`. The old flat-refusal test is removed. The only existing assertions changed are those that stated the old default or the old message text.
+
+Suites, each run with bash:
+- `test_ros2_colcon.sh`: 1601 passed, 0 failed, 0 skipped (vcs present, so the real-tool tests ran)
+- `test_register_project.sh`: 426 passed, 0 failed. `test_register_session_root.sh`: 100 passed, 0 failed. `test_session_root.sh`: 105 passed, 0 failed. `test_adapter.sh`: 267 passed, 0 failed. `test_skill_paths.sh`: 266 passed, 0 failed.
+- Suites that name the changed scripts:
+  - `test_script_tests_hook_scope.sh`: 383 passed, 0 failed after `c92bae61`. Before it, 3 failed on the hub guard, because `adapter.sh` named `register_project.sh`.
+  - Run before `c92bae61`, which changed only a message: `test_project_registry` 423/0, `test_worktree_create` 113/0, `test_fresh_clone_no_project` 26/0, `test_project_integration_audit` 286/0 and `test_validate_workspace_stale` 126/0.
+  - `test_project_file`: one run had 1 failure ("interrupt: temporary file removed"). A second run passed 701/0, as the base commit does. This change does not touch it.
+- `pre-commit run --files` on every changed file, with `SKIP=validate-script-tests`: passed (adapter contract, design anchors, shellcheck). The full pass is left to the host.
+
+Found beyond the plan: `docs/manifest/design.md` :111, :169, :267, :361, :410, :448-451, :470, :574 and :608. In `adapter.sh`: `_rc_refuse_removed_source` (where `init` clones), and the comments on `_rc_tool_sync`, `_rc_tool_build` and `adapter_test`. Also `register_project.sh`'s `M_OPTS` list, `register_session_root.sh`'s "go with --manifest" message, and the `script_reference.md` row 29. Left as they are: ADR-0023 and ADR-0024 (records); `worktree_enter.sh:340` (exit 3 cannot fire on a flat root); `WORKTREE_GUIDE.md:289` and the adapter's several-distro messages (only distro-directory roots reach them); `projects.local.example`'s sentence that `--manifest` takes only a local file, out of date since issue 615 and not this issue's.
+
+Deviations: the refusal says "register a new, empty <dir> with --manifest <file> --distro <x>" and does not give the script's name (see the hook-scope result above). The set-up refusal puts its layout sentence before "To add a distro...: <cmd>", so the command stays last on its line, where a test runs it. The real-tool flat test was added beyond the plan. Identity: my runtime model ID instead of the one in the handoff.
+
+### Open
+- Only the layer name `worktrees` is checked for a clash at a flat root's top level, as planned.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 09:00 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-625 at `b2408ac9`
+**Base**: main
+**Depth**: Standard (reason: manifest-work lighter level, one review round; 17 files, ~1050 lines, skill and design docs touched)
+**Must-fix**: 2 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix (both mechanical); first round always re-reviews after fixes
+
+Cross-model: codex complete; gemini complete. Claude adversarial: complete (read-only, ran nothing). Static: shellcheck --severity=warning clean on the 7 changed shell files. Confirmed by running fixtures built from test_ros2_colcon.sh (scratchpad driver); the full suite was not run.
+
+### Findings
+- [x] (must-fix) The flat `worktrees`-layer refusal also fires in `--sync` mode and names no sync step: after the layer is renamed in the manifest, `adapter sync` and `setup` still refuse (ran: tool not called). Skip the check for `--sync`, or name `_rc_tool_sync_step` in the message (codex, gemini, confirmed) — `.agent/project_types/ros2_colcon/adapter.sh:1119-1122`
+- [x] (must-fix) The `--flat` fixture writes `layout: flat1` (`${flat:+flat}${flat:-distro-dirs}`; ran: grep shows flat1) — `.agent/scripts/tests/test_ros2_colcon.sh:2602`
+- [x] (suggestion) `_rc_setup_already_refusal` on a flat root still prints `setup --distro <distro>` as the way to add a distro, which that root refuses; the adapter can read the layout here — `.agent/project_types/ros2_colcon/adapter.sh:1675`
+- [x] (suggestion) `resolved/layers.txt` beside `resolved/<d>/` is silently read as flat (ran: `repos` says "no package repos found (run: adapter setup)"); refuse both together — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Swap race in `_rc_tool_layout`: re-check `resolved/layers.txt` before falling back to `dirs` (codex, gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) A flat root whose first resolve never finished reads as `dirs`: refusal says "no directory under resolved/", and `setup --distro <its distro>` goes to add-distro, which gives the wrong advice — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) The `worktrees` collision check uses the literal name, not the registered worktrees directory — `.agent/project_types/ros2_colcon/adapter.sh:1119` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) An unreadable `layers.txt` is reported as having no `# distro:` line (gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) A user naming several distros should get `--distro-dirs` (docs/manifest/design.md step 4 says so); the skill passes it only on an explicit ask — `.claude/skills/onboard-project/SKILL.md:286` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) "What it reads" bullet still names only `resolved/<distro>/` and `<root>/<distro>/<layer>`; and a list continuation line lost its indent — `docs/manifest/design.md:170,656` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) The `--manifest` takes only a local file sentence is out of date since issue 615 (left on purpose, pre-existing) — `.agent/projects.local.example:55` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 09:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+
+**Branch**: feature/issue-625 at `b690126b`
+**Addressed**: Local Review (Pre-Push) at `b2408ac9` (2026-12-01 09:00 -05:00)
+**Commits**: 40568a27, dda924a4, b690126b
+
+### Actions
+- [x] (must-fix) The flat `worktrees`-layer refusal no longer runs for `--sync` (adapter `sync` and `setup` reach the tool's sync), and it now says: rename the layer in the manifest, then run `cd <root> && <tool> sync`. Test: worktrees layer in layers.txt, manifest changed, `sync` and `setup` reach the stub tool; the printed command run as printed reaches it too — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_select`
+- [x] (must-fix) The tool-root fixture writes `layout: flat` or `layout: distro-dirs` and a `distros:` mapping, matching `repos_manifest.system.config_text` (checked by calling it for both layouts) — `.agent/scripts/tests/test_ros2_colcon.sh:make_tool_root`
+- [x] (suggestion, raised to must-fix by the host) `_rc_setup_already_refusal` prints `setup --distro <distro>` only on a root with a directory per distro (the existing test runs that printed command: sync --distro fakefox2, and add-distro fakefox2 on a one-distro root); on a flat root it prints no command and says the root holds one distro and cannot gain another (tested for `setup --distro fakefox2 --role dev` and `setup --manifest ... --distro fakefox2`; `setup --distro fakefox2` on that root is refused, tested above it) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_setup_already_refusal`
+- [x] `resolved/layers.txt` beside `resolved/<d>/` — `adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Swap race in `_rc_tool_layout` — `adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Flat root whose first resolve never finished reads as `dirs` — `adapter.sh:_rc_tool_setup_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] `worktrees` collision check uses the literal name — `adapter.sh:1119` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Unreadable `layers.txt` reported as no `# distro:` line — `adapter.sh:_rc_tool_flat_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Several distros should get `--distro-dirs` — `.claude/skills/onboard-project/SKILL.md:286` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] "What it reads" bullet and a lost indent — `docs/manifest/design.md:170,656` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] `--manifest` local-file sentence out of date — `.agent/projects.local.example:55` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: Results: 1617 passed, 0 failed, 0 skipped (run once, on the final content before it was split into the three commits)
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 383 passed, 0 failed
+- `pre-commit run --files adapter.sh test_ros2_colcon.sh` (SKIP=validate-script-tests): all passed
+- Full pre-commit pass over the branch left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 09:22 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: owner
+
+The full pre-commit pass (no SKIP) at b9abb470 passed 53 of 54 script suites; the one failure is test_plugin_manifest.sh, marked as leaving an entry behind in TMPDIR (its "claude plugin validate" step leaves a claude-1000 folder). It fails the same way on main and the branch does not touch it. Asked "Publish issue 625 part 1 with this one unrelated failure?", the owner answered: "Publish, and open an issue (Recommended)" (publish; the host opens an issue for the leftover folder; a full pass whose only failure is that test counts as passed for the rest of this session). After the pass, main (pull request 633, files under tools/repos-manifest and issue 624's records only) was merged into the branch; the pass was not run again.
+
+The fix pass (40568a27, dda924a4, b690126b) fixed the review's two must-fix items and a third the host raised from suggestion (the set-up refusal printed a command a flat root refuses). It is not sent to a second review round (manifest-work rule: fix pass, no second round). Outside reviewers in the round: Gemini ran, Codex ran, both with findings of substance. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions, deferred by the fix pass, for the owner at the merge question:
+
+- **S1** resolved/layers.txt beside resolved/<d>/ is read as flat without a word; refuse both together — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout
+- **S2** Swap race in _rc_tool_layout: check resolved/layers.txt again before falling back to distro directories — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout
+- **S3** A flat root whose first resolve never finished reads as distro directories, and setup --distro <its distro> then gives the wrong advice — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro
+- **S4** The worktrees collision check uses the literal name, not the registered worktrees directory — .agent/project_types/ros2_colcon/adapter.sh:1119
+- **S5** An unreadable layers.txt is reported as having no "# distro:" line — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro
+- **S6** A user naming several distros should get --distro-dirs; the skill passes it only on an explicit ask — .claude/skills/onboard-project/SKILL.md:286
+- **S7** The "What it reads" bullet still names only the per-distro paths, and a list line lost its indent — docs/manifest/design.md:170,656
+- **S8** The "--manifest takes only a local file" sentence is out of date since issue 615 (older than this branch) — .agent/projects.local.example:55
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 09:25 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: approved
+
+**PR**: #634 at `276af67e`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 5
+
+Cross-model: codex complete (EXIT=0; title, URL and diff only). Lead checked each Codex must-fix against the source and rated both suggestions (below). Lead also read the unreviewed fix pass (40568a27, dda924a4, b690126b): no must-fix. Ran: `test_ros2_colcon.sh` at 276af67e, 1617 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) The flat collision check covers only a layer named `worktrees`, not a registered `--worktrees` path that is a layer's directory (`--worktrees <root>/core`). Codex rated it must-fix; downgraded: register_project.sh has no overlap check for either layout (`--worktrees <root>/<distro>` on a root with a directory per distro is the same case), so it is not a regression, and the default path is guarded. Fixing it means checking the registered path against every layer directory — `.agent/project_types/ros2_colcon/adapter.sh:1122`
+- [ ] (suggestion) Swap race in `_rc_tool_layout`: when `layers.txt` is missing mid-swap and `resolved/` is back by the next test, a flat root reads as `dirs` (code read at 867-879; not reproduced, the window is two renames). Codex rated it must-fix; downgraded: the call then fails loud (a layer taken as a distro, refused by the tool or by `_rc_tool_read_layers`), with no write, and a rerun works. Re-check `layers.txt` before printing `dirs` — `.agent/project_types/ros2_colcon/adapter.sh:867`
+- [ ] (suggestion) The worktrees-layer refusal says rename then sync; if init already cloned into `<root>/worktrees`, the tool will not move those checkouts by itself, so say to follow the tool's move instructions (codex) — `.agent/project_types/ros2_colcon/adapter.sh:1125`
+- [ ] (suggestion) Fix pass 40568a27: `--sync` now skips the worktrees-layer check even before the manifest is renamed, so the adapter's sync runs the tool, which writes that layer into `<root>/worktrees`; the same as running the tool by hand, but the adapter no longer stops it (lead) — `.agent/project_types/ros2_colcon/adapter.sh:1122`
+- [ ] (suggestion) Fix pass b690126b: a flat root whose first resolve never finished reads as `dirs`, so the set-up refusal prints `setup --distro <distro>`, which that root then cannot use for another distro (lead) — `.agent/project_types/ros2_colcon/adapter.sh:1684`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 09:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Reviews-read**: none
+
+**PR**: #634 at `4a11663f`
+**Sources**: 3 (Local Review @ `276af67e` (covers 4a11663f via bookkeeping), Local Review (Pre-Push) @ `b2408ac9` deferred suggestions S1-S8 via the Checkpoint, CI rollup); no PR reviews or comments
+**Cross-source confirmations**: 3 (pre-push and cold read raise the same swap race, unfinished first resolve, and worktrees collision check)
+**CI**: pending
+
+Verdict: approved, 0 must-fix. Ran `test_ros2_colcon.sh` at 4a11663f: 1617 passed, 0 failed. Checked: first setup from a manifest with a layer named `worktrees` is the tool's init, which the adapter never gated before or after 40568a27, so init clones into `<root>/worktrees/src` either way; the check reads resolved/layers.txt, so before the fix it stopped only a sync of a root already holding that layer. Package worktrees (`issue-*`, `skill-*` globs in worktree_list/remove/_worktree_helpers) and colcon (explicit --base-paths) do not collide with the layer's src/build/install, and every verb but sync/setup still refuses. Not worse than before; suggestion. Unfinished first resolve: reachable only when init is stopped between writing config.yaml and resolved/; the printed `setup --distro` goes to add-distro, which the tool refuses for a flat config (add_distro.py:73), no write; wrong advice, harmless; suggestion. Codex downgrades upheld.
+
+### Findings
+- [x] (cross-confirmed, suggestion) Swap race: re-check resolved/layers.txt before printing `dirs` — `.agent/project_types/ros2_colcon/adapter.sh:867` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (cross-confirmed, suggestion) Flat root whose first resolve never finished reads as `dirs`; set-up refusal prints `setup --distro <distro>` (tool refuses it); the way out is `setup`/sync — `.agent/project_types/ros2_colcon/adapter.sh:1684` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (cross-confirmed, suggestion) Worktrees collision check uses the literal name, not the registered worktrees path (`--worktrees <root>/core`); pre-existing for distro dirs too — `.agent/project_types/ros2_colcon/adapter.sh:1122` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Local Review) `--sync` skips the worktrees-layer check before rename too; adapter no longer stops the tool writing `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1122` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Local Review) Worktrees-layer refusal should say the tool will not move checkouts already in `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1125` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S1) resolved/layers.txt beside resolved/<d>/ read as flat silently — `.agent/project_types/ros2_colcon/adapter.sh:867` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S5) Unreadable layers.txt reported as no '# distro:' line — `.agent/project_types/ros2_colcon/adapter.sh:886` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S6) Several distros should get --distro-dirs — `.claude/skills/onboard-project/SKILL.md:286` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S7) "What it reads" bullet and a lost indent — `docs/manifest/design.md:170` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S8) --manifest local-file sentence out of date — `.agent/projects.local.example:55` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+
+### False positives
+- (Codex) Worktrees path vs layer directory is must-fix — not a regression: register_project.sh has no overlap check for either layout, the default path is guarded; kept as a suggestion above
+- (Codex) Swap race is must-fix — the misread fails loud (a layer taken as a distro is refused by the tool or _rc_tool_read_layers), writes nothing, and a rerun works; kept as a suggestion above
+
+## Checkpoint
+
+**When**: 2026-12-01 09:47 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+Told that triage found no must-fix and ten open suggestions on pull request 634 and that the host was waiting for CI before the merge question, the owner said: "CI has been flakey so merge without ci". The merge is run with merge_pr.sh --no-wait on his word for this merge; at that moment 6 of 10 checks had passed and 4 were pending (Lint in one run, the tool's tests on Python 3.10 and 3.14). The ten suggestions were not listed to him one by one before his answer; they are deferred and recorded as a comment on issue 625 itself (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572), which stays open for part 2, and are listed in the hand-back.
