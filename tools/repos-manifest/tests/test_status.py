@@ -370,7 +370,7 @@ def test_status_writes_no_lock_record_or_resolved_file(vcs, tmp_path, capsys):
     shutil.rmtree(case.system / ".repos-manifest/resolved")
     (case.system / "setup.bash").unlink()
     for lock in (case.system / ".repos-manifest").glob("*.lock"):
-        lock.unlink()  # the one `init`'s sync left
+        lock.unlink()  # the ones `init`'s sync left
     status(case.system, capsys, expect=0)
     assert not os.path.lexists(case.system / ".repos-manifest/resolved")
     assert not os.path.lexists(case.system / "setup.bash")
