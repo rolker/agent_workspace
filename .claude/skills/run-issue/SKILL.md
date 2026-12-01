@@ -1116,7 +1116,7 @@ again when it does not. It never waits on GitHub.
 - **Whether the last pass stands.** Read the newest such line
   (`grep '^Full pass: passed on ' <progress.md> | tail -n 1`). It stands
   only when `bash $WS_ROOT/.agent/scripts/_bookkeeping.sh --review
-  <worktree> <its head sha> $(git rev-parse HEAD) <N>` exits 0 (its head is
+  <worktree> <its head sha> $(git -C <worktree> rev-parse HEAD) <N>` exits 0 (its head is
   an ancestor of the current head, and only this issue's records and the
   roadmap changed since; 1, anything else changed, a merge of main
   included, and 3, cannot tell, mean it does not), and its form is
