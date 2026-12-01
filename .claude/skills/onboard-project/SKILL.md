@@ -282,8 +282,10 @@ the rest of the run.
 
     Do not read the manifest or fetch anything before the yes below: the
     tool's `init` refuses a distro or role the manifest does not have,
-    and that refusal is the check. `--with` and `--fetch-from` are not
-    asked; pass them only when the user names them. Then run the dry run
+    and that refusal is the check. `--with`, `--fetch-from` and
+    `--distro-dirs` are not asked; pass them only when the user names
+    them (`--distro-dirs` when the user asks for a directory per distro).
+    Then run the dry run
     with those answers, each one argument in single quotes (as for
     `--set`), leaving out `--manifest-ref` and `--role` when not given:
 
@@ -301,6 +303,13 @@ the rest of the run.
     call does: the manifest tool's `init` sets the folder up and fetches
     every repo the distro needs into it, then the folder is registered
     (one line in the workspace's per-machine registry; no settings file).
+    Say the layout the `init` command gives: without `--distro-dirs`, the
+    workspace's default for one distro, a flat root with no directory per
+    distro (each layer in a directory at the top), which holds that one
+    distro and cannot gain another yet; with `--distro-dirs`, a directory
+    per distro, to which more distros are added later. When the user
+    wants a directory per distro, run the dry run again with
+    `--distro-dirs` added.
     Ask one yes in text, for this alone. A no stops the run. On the yes,
     run the same command without `--dry-run`, with the same arguments and
     no others. Its permission prompt, when it appears, is a second gate,
@@ -313,6 +322,9 @@ the rest of the run.
       new session in the folder that was set up, the root. Then list the
       root's `.claude/` and `.mcp.json` (`ls -A <root>/.claude
       <root>/.mcp.json`). A session started at the root always works.
+      A flat root (set up without `--distro-dirs`) has no distro's
+      directory: its session starts at the root, or in a layer's
+      directory (`<root>/<layer>/`) under the rule that follows.
       One started inside a distro's directory (`<root>/<distro>/`) works
       only while the root holds no `.claude` and no `.mcp.json`
       (ADR-0023): `session_root.sh` refuses it otherwise, since a session
@@ -322,9 +334,10 @@ the rest of the run.
       (which writes `<root>/.claude/settings.local.json`), can leave it
       there; it holds Claude Code's settings for sessions at the root, it
       is not part of the project, and while it is there a session inside
-      a distro's directory is refused. The skill removes nothing in it
-      without a yes. When the root holds neither, add that a session
-      started in a distro's directory works too.
+      a distro's directory (or a flat root's layer directory) is refused.
+      The skill removes nothing in it without a yes. When the root holds
+      neither, add that a session started in a distro's directory (a
+      layer's directory on a flat root) works too.
     - **`STATUS=refused` or `STATUS=NOT READY`**: show it as printed and
       stop. A refusal by `init` (a distro or role the manifest does not
       have, a repo that cannot be reached, a file not in the repo at that
