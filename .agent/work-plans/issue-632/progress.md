@@ -760,3 +760,22 @@ Fourth PR-mode review, after the docs-only fix pass db805ceb (two Change log row
 
 ### Findings
 - [ ] (suggestion) the merge row says main was merged "twice (merge commits b545966a and 22202012)", but `git log --merges --first-parent origin/feature/issue-632 ^origin/main` lists three: ee52cabb too, which left docs/design.md unchanged (1337 before and after); the row's account of this file is right, the merge count is not; say "three times; the two that changed this file are b545966a and 22202012", or drop the count (Claude adversarial) — `docs/design.md:1293`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac08aadb913c16e19, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #636 at `e2013c6e`
+**Sources**: 2 (Local Review @ `37bec57d` (covers e2013c6e via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Fourth triage, after the docs-only Change log fix (db805ceb). No review and no conversation comment is on the pull request (none requested). CI at 37bec57d had not settled: Validate Documentation and Validate Adapter Contract passed in both runs, the four repos-manifest test jobs and one Lint job were pending, and one Lint job (run 46707718347, job 142858383139) failed while installing hooks ("HTTP Error 618: jwt:expired" downloading shellcheck), before any check ran on the code; the host reruns that job. The one suggestion is confirmed: `git log --merges --first-parent HEAD ^origin/main` lists three merges of main (ee52cabb, b545966a, 22202012), and docs/design.md was 1337 lines on both sides of ee52cabb's first parent and the merge (main's side 1336), 1337 to 1344 at b545966a and 1344 to 1346 at 22202012.
+
+### Findings
+- [ ] (suggestion, Local Review @ 37bec57d) the merge row says main was merged "twice (merge commits b545966a and 22202012)", but the branch has three merges of main: ee52cabb too, which left docs/design.md unchanged (1337 before and after; confirmed). Fix here: a factual error in the design document's record, one line, no count change (the row stays 1347, the file stays 1347 lines). Recommended wording for the start of the row at docs/design.md:1293, replacing "Main merged into issue 632's branch twice (merge commits b545966a and 22202012, pull request 636):" with "Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged):", the rest of the row as it is — `docs/design.md:1293`
+
+### False positives
