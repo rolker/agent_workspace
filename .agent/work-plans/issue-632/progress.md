@@ -230,3 +230,26 @@ Specialists: static analysis (shellcheck --severity=warning on the 9 changed she
 - [x] (suggestion) with no roadmap setting the default-branch path is the working tree's first match, else the first candidate, so a default branch holding only `ROADMAP.md` is skipped or read under the wrong name (same rule as the existing design checks; codex, gemini) — `.agent/scripts/sitrep_root.sh:403`
 - [x] (suggestion) only a header cell exactly `Issue` is read; a roadmap with no readable status table prints `stale_rows=0`, indistinguishable from a read with nothing stale; say when no table was found — `.agent/scripts/_roadmap_issue_rows.sh:57`
 - [x] (suggestion) `carried=incomplete` has no line in the report template when both counts are 0, so a truncated read is hidden (gemini) — `.claude/skills/sitrep/SKILL.md:1096`, `:1248`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-632 at `4959fc65`
+**Addressed**: Local Review (Pre-Push) at `262e9a23` (2026-12-01 08:17 -05:00)
+**Commits**: e4e5a9b1, fc290f8b, 15980289, dfc3dc96, 1ad9b1d2, 05632c0a, 00061ed5, 7ade3343, 0d9ef8db, ed5ec897, 4959fc65
+
+### Actions
+- [x] (must-fix) `stale_row=` now carries the row's status as its third field; header, skill text, script reference and tests updated (15980289) — `.agent/scripts/sitrep_carried.sh:291`, `.claude/skills/sitrep/SKILL.md:1085`
+- [x] (must-fix) rows read with `\037` as the separator, so an empty Item cell no longer shifts the fields; the reader turns a `\037` in a cell into a space; empty-Item test (e4e5a9b1) — `.agent/scripts/update_roadmap.sh:155`
+- [x] (must-fix) the reader drops a trailing CR per line and the row rewrite puts it back; CRLF tests in the reader, update_roadmap and sitrep_carried suites (fc290f8b) — `.agent/scripts/_roadmap_issue_rows.sh:46`, `.agent/scripts/update_roadmap.sh:117`
+- [x] (suggestion) what is left: sentences end at a line end or at `.`/`!`/`?` before whitespace, and count only when they name #N or say issue, part(s), rest or later, or start with "Left"; the live run no longer reports 465, 560 or the cut sentence for 550 (dfc3dc96) — `.agent/scripts/sitrep_carried.sh:159`
+- [x] (suggestion) PART reads "part 2b-1 of", "part 1 of 3 of", "Part 2 of 4 for", "part of issue #N" and each number of a list; test per phrasing (1ad9b1d2) — `.agent/scripts/sitrep_carried.sh:158`
+- [x] (suggestion) a fence closes only on a run of its own character at least as long as the opener, with nothing after it; test with ``` inside ~~~ and ``` inside ```` (05632c0a) — `.agent/scripts/_roadmap_issue_rows.sh:44`
+- [x] (suggestion) with no roadmap setting, `roadmap_default` is the first candidate the default branch holds; test with main holding only ROADMAP.md (00061ed5) — `.agent/scripts/sitrep_root.sh:403`
+- [x] (suggestion) `roadmap_rows=<n>` precedes `stale_rows=`, and the sit-rep says when it is 0; the reader also takes an `Issues` header; test_sitrep_checks fixture updated (7ade3343, 0d9ef8db) — `.agent/scripts/_roadmap_issue_rows.sh:57`
+- [x] (suggestion) `carried=incomplete` with nothing found has a template line of its own (ed5ec897, 4959fc65) — `.claude/skills/sitrep/SKILL.md:1096`
+
+### Checks
+Suites run, each on its own: test_roadmap_issue_rows: 6 passed, 0 failed; test_update_roadmap: 22 passed, 0 failed; test_sitrep_carried: 25 passed, 0 failed; test_sitrep_root: 90 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed (2 failures on the first run, both from this pass's changes, fixed in 0d9ef8db and 4959fc65); test_project_documents: 204 passed, 0 failed; test_issue_helpers: 130 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_skill_paths: 266 passed, 0 failed. The full pre-commit pass is left to the host.
