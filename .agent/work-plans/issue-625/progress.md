@@ -68,3 +68,14 @@ Owner-only: question 1's default. Everything else is a mechanism question.
 - [ ] Put one question to the owner: the default layout for a one-distro setup (question 1); decide questions 2 to 5 as mechanism, listed for his veto.
 - [ ] Build part 2 refuse-first (refuse when a clone is dirty or ahead, or a package worktree exists) and nothing more, in line with his direction not to build beyond what he asked.
 - [ ] Have the adapter read the layout from `.repos-manifest/config.yaml` (or `status --json`), not from `layers.txt` and not from the registry.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:15 -05:00
+**After**: issue-actions
+**Decision**: proceed
+**Decided-by**: owner
+
+Asked which layout the workspace uses when it sets up a ros2_colcon root for one distro and nothing is said (options: keep distro directories; flat by default; flat default after part 2; not now), the owner answered: "Flat by default". He was told that until part 2 (the move) is merged, a flat root cannot gain a distro.
+
+Host decisions, listed for his veto: the issue is delivered in two parts (part 1: the workspace supports a flat root and uses it by default for one distro; part 2: moving a flat system into distro directories without cloning again); the move lives in the manifest tool; the adapter reads the layout from the tool (config.yaml / status --json), not from the registry; part 2 refuses first (dirty or ahead clones, package worktrees) and builds no merge, rollback or partial-move handling.
