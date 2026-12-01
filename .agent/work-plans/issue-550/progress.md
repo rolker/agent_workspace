@@ -1108,3 +1108,23 @@ Scope: commit `a201a31a` only (test_plugin_manifest.sh gives `claude plugin vali
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:20 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the round 5 pre-push review approved with nothing open, and the full pre-commit pass passed on the head to be pushed)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on ed5b0adf, contains main cf023119
+
+Host answer under /orchestrator's checkpoint table. Read: the round 5 Local Review (Pre-Push) at ed5b0adf (approved, no findings; it reviewed the one commit a201a31a that fixes the suite the earlier full pass failed on). The full pre-commit pass, every hook with no SKIP, over the branch's changed files: every hook passed, exit 0, no file rewritten. origin/main was fetched after the pass and is still cf023119, which the branch contains.
+
+Rounds of this pull request: round 1 (Gemini and Codex) 4 must-fix; round 2 (Gemini and Codex) 2 must-fix; round 3 (convergence) 1 must-fix; round 4 (convergence) approved; a failed full pass (a suite that fails on unchanged main too); round 5 (convergence, the suite fix only) approved.
+
+Deferred, not fixed in this pull request: round 1's S8 (a comment in merge_pr.sh still says the loop requests Copilot; merge_pr.sh is Part 2b's file) and round 3's F3 (under the manifest rule a host publish with a passed line does not reset an earlier failure; conservative, listed for the owner's veto).
+
+Correction: the checkpoint above stamped 2026-12-01 11:16 was written at about 11:08; the stamp was the host's mistake. The order of entries in this file is the true order.
+
+This pull request is Part 2a only (the loop text) and says Part of #550. Part 2b is not planned: the owner's answer of 2026-12-01 replaces O2 and is recorded as a restart before 2b.
