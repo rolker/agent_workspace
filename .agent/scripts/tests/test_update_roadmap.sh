@@ -337,7 +337,8 @@ fi
 echo "TEST: #N in a table with no Issue and Status header: not marked, one warning per row (issue #632)"
 # The fixed-column reader marked such a row by position; the header reader
 # does not, and says so. #N in prose (a Direction Line row) is no warning,
-# nor is another repository's or a readable table's row.
+# nor is another repository's, a cell holding `\| #7`, or a readable
+# table's row.
 root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
 mkdir -p "$root/docs"
 cat > "$root/docs/roadmap.md" <<'EOF'
@@ -351,6 +352,7 @@ cat > "$root/docs/roadmap.md" <<'EOF'
 | Twice | #7 | #7 |
 | Elsewhere | acme/x#7 | planned |
 | Other | #70 | planned |
+| \| #7 | planned |
 
 | No separator | #7 | planned |
 
@@ -363,10 +365,10 @@ f="$root/docs/roadmap.md"
 warns="$(grep -F 'no Issue and Status header' "$TMP_ROOT/unread.err")"
 expected="  ⚠️  docs/roadmap.md:7: #7 is on a row of a table with no Issue and Status header; not marked
   ⚠️  docs/roadmap.md:8: #7 is on a row of a table with no Issue and Status header; not marked
-  ⚠️  docs/roadmap.md:12: #7 is on a row of a table with no Issue and Status header; not marked"
+  ⚠️  docs/roadmap.md:13: #7 is on a row of a table with no Issue and Status header; not marked"
 if [[ "$warns" == "$expected" ]] && grep -qxF '| Old shape | #7 | planned |' "$f" \
     && grep -qxF '| Readable | #7 | done |' "$f"; then
-    pass "(unread) lines 7, 8 and 12 warned once each, left as written; prose, other repository, #70 silent; readable row marked"
+    pass "(unread) lines 7, 8 and 13 warned once each, left as written; prose, other repository, #70 and an escaped pipe before #7 silent; readable row marked"
 else
     fail "(unread) stderr=$(cat "$TMP_ROOT/unread.err") file=$(tr '\n' '|' < "$f")"
 fi

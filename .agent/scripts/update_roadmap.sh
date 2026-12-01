@@ -197,7 +197,9 @@ _try_table_format() {
     local text cell
     local -a cells
     while IFS=$'\t' read -r line_num text; do
-        IFS='|' read -ra cells <<< "${text//\\|/}"
+        # An escaped pipe is part of its cell, not a break: a placeholder
+        # keeps `\| #7` from trimming to `#7`.
+        IFS='|' read -ra cells <<< "${text//\\|/$'\001'}"
         for cell in "${cells[@]}"; do
             cell="${cell#"${cell%%[![:space:]]*}"}"; cell="${cell%"${cell##*[![:space:]]}"}"
             [[ "$cell" == "#${ISSUE_NUM}" ]] || continue
