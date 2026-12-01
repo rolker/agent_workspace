@@ -205,3 +205,28 @@ Q1 "Start implementation with F1 handed to the implementer as a requirement, or 
 - Sit-rep skill step 6 block, Problems text, Skipped paragraph and report layout; `docs/design.md` Direction row and Change log; `script_reference.md` rows.
 - Suites run, each on its own: `test_roadmap_issue_rows.sh` (new) "test_roadmap_issue_rows:3 passed, 0 failed"; `test_update_roadmap.sh` "test_update_roadmap:20 passed, 0 failed"; `test_sitrep_carried.sh` (new) "test_sitrep_carried:19 passed, 0 failed"; `test_sitrep_root.sh` "test_sitrep_root: 89 passed, 0 failed"; `test_sitrep_checks.sh` "test_sitrep_checks: 305 passed, 0 failed"; `test_skill_paths.sh` "test_skill_paths: 266 passed, 0 failed"; `test_issue_helpers.sh` "test_issue_helpers: 130 passed, 0 failed"; `test_project_documents.sh` "test_project_documents: 204 passed, 0 failed"; `test_merge_pr_skill.sh` "test_merge_pr_skill: 132 passed, 0 failed"; `test_merge_pr_gate.sh` "test_merge_pr_gate: 213 passed, 0 failed". The full pre-commit pass is left to the host.
 - Run for real against this repository: `carried=ok`, 7 stale rows (the six named in the issue plus line 277, `in progress` with four closed issues), 19 open issues with a part merged.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 08:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-632 at `262e9a23`
+**Base**: main
+**Depth**: Deep (reason: 1312 changed lines across 14 files, including the sit-rep skill)
+**Must-fix**: 3 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Specialists: static analysis (shellcheck --severity=warning on the 9 changed shell files: clean), governance, plan drift, Claude adversarial, cross-model gemini and codex (both completed). Suites rerun by the lead: test_roadmap_issue_rows 3/3, test_update_roadmap 20/20, test_sitrep_carried 19/19, test_sitrep_root 89/89.
+
+### Findings
+- [ ] (must-fix) `stale_row=` prints no status, but the sit-rep skill's Problems line says "is still <status>"; add the status field (the reader already has it), update the header, script_reference.md and tests (Claude adversarial, gemini, codex) — `.agent/scripts/sitrep_carried.sh:291`, `.claude/skills/sitrep/SKILL.md:1088`, `:1248`
+- [ ] (must-fix) `IFS=$'\t' read` collapses adjacent tabs, so an empty Item cell shifts the fields and the row for #N is silently not marked done (reproduced: empty Item gives issue_cell=planned); read with a non-whitespace separator or split without collapsing, and add a test (lead, Claude adversarial, gemini, codex) — `.agent/scripts/update_roadmap.sh:155`
+- [ ] (must-fix) the separator-row regex rejects a trailing `\r`, so a CRLF roadmap gives no rows: `update_roadmap.sh` regresses ("No roadmap entries found", main marked it done) and `sitrep_carried.sh` prints a confident `stale_rows=0`; strip `\r` per line, keep it when rewriting the row, add a CRLF test (Claude adversarial, gemini, codex) — `.agent/scripts/_roadmap_issue_rows.sh:52`
+- [ ] (suggestion) the LEFT pattern cuts sentences at any `.` (inside `dispatch_phase.sh`) and matches phrases not about the issue ("not yet due", "Nothing remains"), seen on issues 465, 550, 560 and 582 in the live run, against the header's "never a guess"; split on `.` followed by whitespace and tie the sentence to the issue — `.agent/scripts/sitrep_carried.sh:159`
+- [ ] (suggestion) the PART pattern misses phrasings used in this repository's merged pull requests: "part 2b-1 of #498" (PR 611), "part 1 of 3 of #550" (PR 619), "Part 2 of 4 for #332" (PR 409), "part of issue #265" (PR 491), and later numbers in "Part of #5, #6" — `.agent/scripts/sitrep_carried.sh:158`
+- [ ] (suggestion) a fence toggles on any ``` or ~~~ line without matching the opening fence's character and length, so a ~~~ block holding ``` exposes example rows to the reader and to update_roadmap.sh (codex) — `.agent/scripts/_roadmap_issue_rows.sh:44`
+- [ ] (suggestion) with no roadmap setting the default-branch path is the working tree's first match, else the first candidate, so a default branch holding only `ROADMAP.md` is skipped or read under the wrong name (same rule as the existing design checks; codex, gemini) — `.agent/scripts/sitrep_root.sh:403`
+- [ ] (suggestion) only a header cell exactly `Issue` is read; a roadmap with no readable status table prints `stale_rows=0`, indistinguishable from a read with nothing stale; say when no table was found — `.agent/scripts/_roadmap_issue_rows.sh:57`
+- [ ] (suggestion) `carried=incomplete` has no line in the report template when both counts are 0, so a truncated read is hidden (gemini) — `.claude/skills/sitrep/SKILL.md:1096`, `:1248`
