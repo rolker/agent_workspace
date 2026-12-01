@@ -953,7 +953,16 @@ has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, n
     'git merge --no-ff --no-edit <main sha>' \
     'git worktree remove --force <scratchpad>/trial-merge-issue-<N>' \
     '`git worktree prune` drops one whose folder is already gone' \
-    'When the merge conflicts, no pass runs: the conflict is the failure'
+    '**Non-zero, with unmerged files: a conflict.** No pass runs: the conflict is the failure'
+# The trial merge's three outcomes: only exit 0 runs the pass and records
+# `trial-merged with`; a non-zero exit with no unmerged files (a signing
+# failure) is operational, handled as the identity script's failure
+# (issue 550 part 2a, Codex cold read at 11b20205).
+has "$RI" "run-issue step 9: the trial merge's three outcomes, and only exit 0 runs the pass" \
+    'The `git merge` itself has three outcomes, told apart by its exit status and, when that is not 0, by whether `git diff --name-only --diff-filter=U` in the trial worktree lists unmerged files' \
+    '**Exit 0.** The merge is committed and the pass (below) runs on the merged tree. Only this outcome lets the record say `trial-merged with`.' \
+    '**Non-zero, with no unmerged files** (a commit-signing failure, for one): an operational failure, not a result of the branch. No pass ran, so nothing passed and no failure of the branch is recorded: no `Full pass:` line, `trial-merged with` or otherwise. Handle it as the identity script'"'"'s failure above: remove the trial worktree (below)' \
+    'After the pass, the conflict or the operational failure, whatever the result, remove the trial worktree'
 # The trial merge is committed, so a suite that reads HEAD tests the merged
 # tree, not the branch tip (issue 550 part 2a, pre-push review M1).
 has "$RI" "run-issue step 9: the trial merge is committed, so HEAD in the trial worktree is the merged tree" \

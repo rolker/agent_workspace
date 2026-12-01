@@ -1204,13 +1204,28 @@ again when it does not. It never waits on GitHub.
   merge again; when that cannot be fixed, say so to the owner at the
   checkpoint instead of answering it.
 
-  When the merge conflicts, no pass runs: the conflict is the failure
-  (below), quoted with the conflicting files (`git diff --name-only
-  --diff-filter=U` in that worktree), and the fix pass merges
-  the recorded `<main sha>` into the branch and resolves it. That merge makes the
-  review stale (step 8), so the loop reviews it like any other change:
-  the one case where the trial merge costs a review round, and the case
-  where the pull request could not merge as it stood.
+  The `git merge` itself has three outcomes, told apart by its exit
+  status and, when that is not 0, by whether `git diff --name-only
+  --diff-filter=U` in the trial worktree lists unmerged files:
+
+  - **Exit 0.** The merge is committed and the pass (below) runs on the
+    merged tree. Only this outcome lets the record say `trial-merged
+    with`.
+  - **Non-zero, with unmerged files: a conflict.** No pass runs: the
+    conflict is the failure (below), quoted with the files that command
+    lists, and the fix pass merges the recorded `<main sha>` into the
+    branch and resolves it. That merge makes the review stale (step 8),
+    so the loop reviews it like any other change: the one case where the
+    trial merge costs a review round, and the case where the pull request
+    could not merge as it stood.
+  - **Non-zero, with no unmerged files** (a commit-signing failure, for
+    one): an operational failure, not a result of the branch. No pass
+    ran, so nothing passed and no failure of the branch is recorded: no
+    `Full pass:` line, `trial-merged with` or otherwise. Handle it as the
+    identity script's failure above: remove the trial worktree (below),
+    fix what git names, and make the trial merge again; when that cannot
+    be fixed, say so to the owner at the checkpoint instead of answering
+    it.
 
   A failure that is not a conflict but was seen on the trial merge goes
   back the same way. The issue's worktree is not merged with main, so
@@ -1224,8 +1239,9 @@ again when it does not. It never waits on GitHub.
   failure of the manifest suite is reproduced with the guarded command
   under "The manifest suite" (below), run in the issue's worktree, never
   a plain `pytest`, which imports the main checkout's code and passes. That merge makes the review stale, as a conflict's does:
-  the cost of a failure the branch alone cannot show. After the pass, or
-  the conflict, whatever the result, remove the trial worktree, alone in
+  the cost of a failure the branch alone cannot show. After the pass, the
+  conflict or the operational failure, whatever the result, remove the
+  trial worktree, alone in
   its command (the owner's rule on deletes):
 
   ```bash
