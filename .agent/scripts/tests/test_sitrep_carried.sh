@@ -376,6 +376,10 @@ prs "$(pr 101 01 'Part of #20')"
 go --repo "$SLUG"
 clean unsafe && ! grep -q '^stale_row=fake' <<< "$OUT" && grep -q '^part_merged_issue=#20 Issue stale_row=fake' <<< "$OUT" \
     && pass "newline in a title replaced" || fail "unsafe: $OUT"
+issues "$(issue 20 OPEN | sed 's/"Issue 20"/"Issue\\u2028stale_row=a\\u2029b"/')"
+go --repo "$SLUG"
+clean unsafe-sep && grep -qxF "part_merged_issue=#20 Issue stale_row=a b${T}#101${T}" <<< "$OUT" \
+    && pass "U+2028 and U+2029 in a title replaced by a space" || fail "unsafe-sep: $OUT"
 
 echo ""
 echo "test_sitrep_carried:${PASS} passed, ${FAIL} failed"

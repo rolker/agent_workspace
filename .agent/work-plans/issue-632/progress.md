@@ -320,7 +320,7 @@ All six round 2 findings are addressed in 03b38b3e..61ea437f (the 40-line guard 
 - [x] (suggestion) the test "a sentence not about the issue passed over" passes only through the weak part(s) fallback; rename it or add a case where an off-subject sentence with "part" is rejected (Claude adversarial) — `.agent/scripts/tests/test_sitrep_carried.sh:230`
 - [x] (suggestion) update_roadmap.sh treats `**done**` / `✅ Done` as not done and rewrites it, while sitrep_carried.sh reads it as finished; use the same finished test (Claude adversarial) — `.agent/scripts/update_roadmap.sh:167`
 - [x] (suggestion) `git show "$REF:$rel"` takes a `--ref` value starting with `-` as an option (e.g. `--output=<path>`, which writes a file); resolve it with `git rev-parse --verify --end-of-options` first (the sit-rep passes the default branch name, so not reachable today; codex) — `.agent/scripts/sitrep_carried.sh:155`
-- [ ] (suggestion) UNSAFE holds literal U+2028/U+2029 characters in the source; write them as `  ` so an editor or normaliser cannot turn them into line breaks (gemini, raised in rounds 1 and 3) — `.agent/scripts/sitrep_carried.sh:215`
+- [x] (suggestion) UNSAFE holds literal U+2028/U+2029 characters in the source; write them as `  ` so an editor or normaliser cannot turn them into line breaks (gemini, raised in rounds 1 and 3) — `.agent/scripts/sitrep_carried.sh:215`
 
 ## Checkpoint
 **Status**: complete
