@@ -69,9 +69,9 @@
 # left> follows the owner's strict rule (2026-12-01): the first sentence of
 # the latest of them that names the issue itself, as #N, "issue N" or
 # "issue #N", or says "this issue" or "the issue stays open" (remains open,
-# is not closed), and says something remains, stays open, still waits, is
-# still to come, does not close, is left, left for, left to, carried to,
-# not built or not yet. "The issue's", the word issue in a heading such as
+# is not closed), and says something remains, stays (stay, stayed) open,
+# is still open, is not closed, still waits, is still to come, does not
+# close, is left, left for, left to, carried to, not built or not yet. "The issue's", the word issue in a heading such as
 # `Issue Review`, another issue's number, and part, rest or later alone
 # are not enough, and a sentence saying nothing or no work remains is
 # passed over. Empty otherwise: the common case, never a guess. A sentence
@@ -190,8 +190,8 @@ PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:
                   r"(#\d+(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+)*)")
 # "not part of", "isn't part of", "not yet part of": a negated mention names nothing.
 NEGATED = re.compile(r"(?i)(?:\bnot|n't)\s+(?:yet\s+|a\s+)?$")
-LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|still to come|does not close|is left|"
-                  r"left (?:for|to)|carried to|not built|not yet)\b")
+LEFT = re.compile(r"(?i)\b(remain\w*|stay(?:s|ed)? open|still open|is not closed|still waits?|still to come|"
+                  r"does not close|is left|left (?:for|to)|carried to|not built|not yet)\b")
 # "Nothing remains", "no work is left": a negated sentence says nothing is left.
 NOTHING_LEFT = re.compile(r"(?i)\b(?:nothing|none|no\s+\w+)\s+(?:\w+\s+)?(?:remain\w*|is left|left)\b")
 # A sentence ends at a line end or at . ! ? followed by space, also after

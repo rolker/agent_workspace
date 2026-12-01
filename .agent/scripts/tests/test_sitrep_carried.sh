@@ -240,7 +240,11 @@ for body in 'Part of #20. Issue #20 stays open for part 2.' \
     'Part of #20. Left to issue 20.' \
     'Part of #20. Open, carried to issue #20.' \
     $'Part of #20\n\n**Later pull requests under this issue** (the issue stays open): records pushed once (in #22\'s pull request).' \
-    'Part of #20. It does not close it; the issue remains open for the docs.'; do
+    'Part of #20. It does not close it; the issue remains open for the docs.' \
+    'Part of #20. The issue is not closed; part 2 adds the CLI.' \
+    'Part of #20. Issue #20 is still open for the docs.' \
+    'Part of #20. This issue stayed open for part 2.' \
+    'Part of #20. The docs of #20 stay open for a follow-up.'; do
     got="$(left_for "$body")"
     want="${body##*$'\n'}"; want="${want#Part of #20. }"
     [[ "$got" == "$want" ]] && pass "taken: $want" || fail "strict-yes: body '$body' gave '$got'"
