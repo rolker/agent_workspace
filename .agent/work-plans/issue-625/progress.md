@@ -338,3 +338,47 @@ The owner started this part: "start part 2 of 625". Part 2: a flat system is mov
 **Plan**: `.agent/work-plans/issue-625/plan.md` at `bcf9ca99`
 
 Revision for part 2 (part 1 marked delivered, pull request 634). The tool's add-distro, run on a flat system with one distro, refuses first (tracked changes, unpushed commits, linked work trees in a clone, a held distro lock, an existing target), then under the distro's lock moves each layer directory and the resolved files into <root>/<distro>/, removes build/install/log and the build record, flips config.yaml's layout, and adds the distro; a marker file (.repos-manifest/moving.yaml) makes a stopped move resumable by running add-distro again and makes every other command refuse meanwhile. sync and build re-read config.yaml under their lock. The adapter calls add-distro instead of refusing; every "cannot gain a distro" text is corrected. One PR.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 10:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: needs-work
+
+**Issue**: #625 — ros2_colcon: support a root without a directory per distro, and moving it to several distros later
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `bcf9ca99`
+**Branch**: `feature/issue-625`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Wanted 2 only; one PR is right (the end-to-end test needs tool and adapter). The adapter's marker routing to add-distro goes with finding 1. |
+| Issue alignment | Needs work | Serves: "manifest-driven project setup (README, Workspace goals); `docs/manifest/design.md#a-project-instance-is-a-system-directory`; `tools/repos-manifest/docs/design.md#more-than-one-distro`". Adapter step 7 contradicts the host's decision (finding 1). |
+| File targeting | Good | Every "cannot gain" text listed. |
+| Consequences | Needs work | Manifest path inside a moved layer missed (finding 2). |
+| Principle alignment | Needs work | Resume depends on the manifest (finding 3); removal order makes resume look in two places (finding 5). |
+| ADR compliance | Good | 0017, 0022, 0023 handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** plan.md:32, :71, :120 — the host decided that on a flat root `setup --distro <other>` refuses and prints `cd <root> && <tool> add-distro <other>`, never `--yes`. Replace step 7: refuse exit 1 with that command; with `moving.yaml`, `_rc_tool_usable` refuses every verb naming the same command (no routing of `setup --distro` to the tool). `_rc_setup_already_refusal` on flat names the tool command. Adapter tests: refusal text; the real-tool test runs the tool's `add-distro` directly, then adapter `sync`/`repos`/`build` in each distro. Drop open question :120.
+2. **[Consequences]** `config.manifest` is a path relative to `<root>` or absolute (`cli.py:126`, `init.py:147`); a manifest inside a layer's clone (likely for project11) is unreadable after the move. Refuse before the question when the recorded path resolves inside a moving entry (or rewrite it in step 6; refusing is simpler).
+3. **[Principle]** plan.md:29 — resume must finish the move from the marker alone, before any manifest read, tool check, resolve or question; otherwise an offline git manifest leaves the system refused by every command with no way forward. Record the new name in the marker (`adding: <name>`) so every refusal names the exact command.
+4. **[Safety]** Rename fails on a mount point (EBUSY) or across devices; a stop there is permanent. Before the question, refuse an entry whose `st_dev` differs from `<root>`'s or that cannot be renamed (parent not writable).
+5. **[Order]** Rename first, then remove `build/ install/ log/` at the new place: removal then looks in one place on resume, and nothing is deleted before the renames are known to work. Keep `built-<d>.yaml` removed first.
+6. **[Checks]** Check every `.git` found under each moving entry, not only manifest/state repos (covers user-added and nested repos, :122). Say in the design: untracked files and submodules (relative gitdir) move fine; `--remotes=origin` with no origin counts every commit as unpushed, so name "no origin" in the refusal. Name what happens when `<name>` equals a layer name or `src` (free after the move; check against the post-move tree).
+7. **[Tests]** Add a stop between two layer renames and a stop mid-removal; the target-and-source-both-exist report; the manifest-inside-layer refusal; resume with the manifest unreachable.
+
+### Summary
+
+The marker is the least correct machinery: without it a pre-move flat `sync` would re-clone into half-moved paths; the re-read of config under the distro lock in sync/build is required too. Locks are sound (lock of `d` taken non-blocking first, config lock inside, nothing takes them the other way; `state.lock` untouched). Revise for findings 1-5 before implementing.
+
+### Recommended Actions
+
+- [ ] Rewrite step 7 and its tests per the host's decision (finding 1).
+- [ ] Add the manifest-path and same-device refusals (2, 4).
+- [ ] Resume from the marker alone; record `adding:` (3).
+- [ ] Reorder: renames, then output removal (5); update the stop table.
+- [ ] Checks and tests of findings 6-7.
