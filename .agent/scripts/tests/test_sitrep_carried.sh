@@ -188,9 +188,9 @@ fi
 
 echo "TEST: the latest pull request gives the sentence about what is left"
 reset
-prs "$(pr 101 05 'Part of #20. The rest remains for part 2.')" "$(pr 102 03 'Part 2 of #20')"
+prs "$(pr 101 05 'Part of #20. Issue #20 stays open for part 2.')" "$(pr 102 03 'Part 2 of #20')"
 go --repo "$SLUG"
-clean left && grep -qxF "part_merged_issue=#20 Issue 20${T}#102 #101${T}The rest remains for part 2." <<< "$OUT" \
+clean left && grep -qxF "part_merged_issue=#20 Issue 20${T}#102 #101${T}Issue #20 stays open for part 2." <<< "$OUT" \
     && pass "sentence from #101 (merged last)" || fail "left: $OUT"
 
 echo "TEST: the phrasings of \"part of\" in merged pull requests"
@@ -222,30 +222,60 @@ else
     fail "oxford: $got"
 fi
 
-echo "TEST: what is left: a whole sentence, and only one about the issue"
-reset
-prs "$(pr 101 05 $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.')"
-go --repo "$SLUG"
-clean left-split && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}- \`dispatch_phase.sh\` still waits on CI: parts 2 and 3." <<< "$OUT" \
-    && pass "a sentence not about the issue passed over; a file name's dot does not cut the sentence" || fail "left-split: $OUT"
-prs "$(pr 101 05 'Part of #20. Nothing remains to say here.')"
-go --repo "$SLUG"
-clean left-none && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
-    && pass "no sentence about the issue: empty, never a guess" || fail "left-none: $OUT"
+# left_for <body>: what sitrep_carried.sh gives as left for #20 from one
+# pull request with that body (the third field), or "FAILED".
+left_for() {
+    prs "$(pr 101 05 "$1")"
+    go --repo "$SLUG"
+    if [[ "$RC" -ne 0 || -n "$ERR" ]] || ! grep -q "^part_merged_issue=#20 " <<< "$OUT"; then
+        echo FAILED; return
+    fi
+    grep "^part_merged_issue=#20 " <<< "$OUT" | cut -f3
+}
 
-echo "TEST: what is left: the sentence about this issue, not another subject's or another issue's"
+echo "TEST: what is left, the owner's strict rule: a sentence naming the issue itself"
 reset
-# Shaped like pull request 479: a "left for a later pull request" sentence
-# about a file comes first; the one about the issue, which names another
-# issue in passing, comes later.
-prs "$(pr 101 05 $'**Known limits.**\n- `docs/design.md` still says two. It is left for a later pull request that changes that file anyway.\n\n**Later pull requests under this issue** (the issue stays open): records pushed once (in #22\'s pull request).\n\nPart of #20')"
-go --repo "$SLUG"
-clean left-479 && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}**Later pull requests under this issue** (the issue stays open): records pushed once (in #22's pull request)." <<< "$OUT" \
-    && pass "a sentence on the issue is taken over an earlier one with only 'later'" || fail "left-479: $OUT"
-prs "$(pr 101 05 'Part of #20. Issue #21 remains open.')"
-go --repo "$SLUG"
-clean left-other && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
-    && pass "a sentence about another issue is passed over" || fail "left-other: $OUT"
+for body in 'Part of #20. Issue #20 stays open for part 2.' \
+    $'Part of #20\n\nStill to come under #20: the second half.' \
+    'Part of #20. Left to issue 20.' \
+    'Part of #20. Open, carried to issue #20.' \
+    $'Part of #20\n\n**Later pull requests under this issue** (the issue stays open): records pushed once (in #22\'s pull request).' \
+    'Part of #20. It does not close it; the issue remains open for the docs.'; do
+    got="$(left_for "$body")"
+    want="${body##*$'\n'}"; want="${want#Part of #20. }"
+    [[ "$got" == "$want" ]] && pass "taken: $want" || fail "strict-yes: body '$body' gave '$got'"
+done
+
+echo "TEST: what is left, the owner's strict rule: everything else gives an empty field"
+reset
+# Shaped like pull requests 293, 409 and 542 (a heading name with Issue,
+# the possessive "the issue's" after `.**`, and a file left as reviewed),
+# then an off-subject sentence with "parts", one with only "rest" and
+# "later", another issue's sentence, and a negated one.
+for body in 'Part of #20. Open boxes remain the key only for `## Integrated Review` and `## Issue Review`.' \
+    $'**Review rounds (pre-push, this branch).** Four, taken as rounds 1 to 4; the counter reports 8 to 11 because part 1\'s entries remain on the issue\'s timeline (#384).\n\nPart of #20.' \
+    $'Part of #20.\n\n`plan.md` is left as reviewed so part 2 can go on from it.' \
+    $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.' \
+    'Part of #20. The rest is left for a later pull request.' \
+    'Part of #20. Issue #21 remains open.' \
+    'Part of #20. Nothing remains of #20.'; do
+    got="$(left_for "$body")"
+    [[ -z "$got" ]] && pass "empty: ${body:0:60}" || fail "strict-no: body '$body' gave '$got'"
+done
+
+echo "TEST: what is left: sentence ends after markup, not at a file name's dot; a long one cut at a word"
+reset
+got="$(left_for $'Part of #20. **Done here.** The `dispatch_phase.sh` text for #20 remains to write.')"
+[[ "$got" == 'The `dispatch_phase.sh` text for #20 remains to write.' ]] \
+    && pass "split after .** ; not at dispatch_phase.sh" || fail "split: '$got'"
+long="Issue #20 stays open for $(printf 'word%.0s ' {1..70})end."
+got="$(left_for "Part of #20. $long")"
+cut_to="${got%…}"
+if [[ "$got" == *"…" && ${#cut_to} -le 300 && ${#cut_to} -gt 280 && "$cut_to" == "${long:0:${#cut_to}}" && "${long:${#cut_to}:1}" == " " ]]; then
+    pass "cut at the last space before 300, with …"
+else
+    fail "cut: (${#cut_to}) '$got'"
+fi
 
 echo "TEST: the roadmap is read as committed on the default branch"
 reset

@@ -66,17 +66,20 @@
 # an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
-# left> is a sentence of the latest of them that says something remains,
-# stays open, still waits, does not close, is left, left for, not built or
-# not yet, and is about the issue. A sentence that names another issue
-# (#M) and neither #N nor "this issue" or "the issue" is about that one and
-# is passed over. The first sentence that names #N, says "this issue" or
-# "the issue", or says "issue" naming no other is taken; failing one, the
-# first that says part, parts, rest or later, or starts with "Left", naming
-# no other issue. A sentence ends at a line end or at `.`, `!` or `?`
-# followed by a space, so a file name such as `dispatch_phase.sh` does not
-# cut one. Empty when none is, never a guess. "Part of #N" in an issue's
-# own body is not read.
+# left> follows the owner's strict rule (2026-12-01): the first sentence of
+# the latest of them that names the issue itself, as #N, "issue N" or
+# "issue #N", or says "this issue" or "the issue stays open" (remains open,
+# is not closed), and says something remains, stays open, still waits, is
+# still to come, does not close, is left, left for, left to, carried to,
+# not built or not yet. "The issue's", the word issue in a heading such as
+# `Issue Review`, another issue's number, and part, rest or later alone
+# are not enough, and a sentence saying nothing or no work remains is
+# passed over. Empty otherwise: the common case, never a guess. A sentence
+# ends at a line end or at `.`, `!` or `?` followed by a space (also after
+# closing markup such as `.**` or `.)`), so a file name such as
+# `dispatch_phase.sh` does not cut one. A sentence over 300 characters is
+# cut at the last space before 300 and ends with "…". "Part of #N" in an
+# issue's own body is not read.
 #
 # Two gh calls, both on github.com (`-R github.com/<repo>`):
 #   gh issue list --state all --limit 2000 --json number,title,state,stateReason,closedAt,url
@@ -183,32 +186,33 @@ PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:
                   r"(#\d+(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+)*)")
 # "not part of", "isn't part of", "not yet part of": a negated mention names nothing.
 NEGATED = re.compile(r"(?i)(?:\bnot|n't)\s+(?:yet\s+|a\s+)?$")
-LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b")
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
-# Whether a sentence is about the issue (see the header): the issues it
-# names (a bare #M), a reference to the issue at hand, and weaker words.
-NAMED = re.compile(r"(?<![\w/.-])#(\d+)")
-THE_ISSUE = re.compile(r"(?i)\b(?:this|the) issue\b")
-AN_ISSUE = re.compile(r"(?i)\bissue\b")
-WEAK = re.compile(r"(?i)\bparts?\b|\brest\b|\blater\b|^\W*left\b")
+LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|still to come|does not close|is left|"
+                  r"left (?:for|to)|carried to|not built|not yet)\b")
+# "Nothing remains", "no work is left": a negated sentence says nothing is left.
+NOTHING_LEFT = re.compile(r"(?i)\b(?:nothing|none|no\s+\w+)\s+(?:\w+\s+)?(?:remain\w*|is left|left)\b")
+# A sentence ends at a line end or at . ! ? followed by space, also after
+# closing markup (`.**`, `.)`, `."`), never at a dot inside a word.
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][*_)\]\"'`])\s+|(?<=[.!?][*_)\]\"'`]{2})\s+|\n+")
+# The issues a sentence names: a bare #M, or "issue M" / "issue #M".
+NAMED = re.compile(r"(?i)(?<![\w/.-])#(\d+)|\bissue\s+#?(\d+)\b")
+# The owner's rule (2026-12-01): only these say the sentence is about the
+# issue itself; "the issue's", a heading such as `Issue Review`, and the
+# bare words part, rest, later, remain or left are not enough.
+THIS_ISSUE = re.compile(r"(?i)\bthis issue\b(?!'s)|\bthe issue (?:stays|remains) open\b|\bthe issue is not closed\b")
+CUT = 300
 
 
 def what_is_left(text, n):
     """The sentence of text that says what is left of issue n, or ''."""
-    weak = ""
     for t in (" ".join(x.split()) for x in SENTENCE_END.split(text)):
-        if not LEFT.search(t):
+        if not LEFT.search(t) or NOTHING_LEFT.search(t):
             continue
-        named = {int(x) for x in NAMED.findall(t)}
-        own = n in named or bool(THE_ISSUE.search(t))
-        other = bool(named - {n})
-        if other and not own:
-            continue
-        if own or AN_ISSUE.search(t):
-            return t[:300]
-        if not weak and WEAK.search(t):
-            weak = t
-    return weak[:300]
+        named = {int(a or b) for a, b in NAMED.findall(t)}
+        if n in named or THIS_ISSUE.search(t):
+            if len(t) > CUT:
+                t = t[:CUT].rsplit(" ", 1)[0] + "\u2026"
+            return t
+    return ""
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
 # Leading markup and symbols (`**done**`, `✅ Done`, `~~x~~`) are not the word.
 FINISHED = re.compile(r"(?i)^[\W_]*(done|declined|subsumed)\b")

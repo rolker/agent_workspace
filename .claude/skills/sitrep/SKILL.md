@@ -1099,7 +1099,12 @@ due", "recent" or "cannot tell" (a date or count is missing).
   issues have a part merged", and the issues are listed lower down,
   beside the deferrals (see step 8): each `part_merged_issue=` line as
   the issue, its pull requests, and what the latest says is left (none
-  said, when that field is empty). `carried=incomplete (<why>)` is said
+  said, when that field is empty). That field holds a sentence only when
+  it names the issue itself (#N, "issue N") or says "this issue" or "the
+  issue stays open", and says what is left (the owner's rule,
+  2026-12-01); otherwise it is empty, the common case and no fault. A
+  sentence over 300 characters is cut at a word and ends with "…".
+  `carried=incomplete (<why>)` is said
   beside those lines ("as far as read: <why>"), and when there are none
   (no stale row and `part_merged=0`) it is a line of its own, "Carried
   work: read in part (<why>), and nothing found in what was read", so a
