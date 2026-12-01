@@ -130,7 +130,12 @@ done
 
 # -------------------------------------------- claude plugin validate ---
 if command -v claude >/dev/null 2>&1; then
-    if vout="$(cd "$WS_ROOT" && claude plugin validate . 2>&1)"; then
+    # The CLI makes a claude-<uid> directory under $TMPDIR and leaves it
+    # (claude 2.1.333); give it a temporary directory of this suite's own,
+    # removed on exit, so the runner's leak check sees nothing left behind.
+    CLAUDE_TMP="$(mktemp -d)"
+    trap 'rm -rf "$CLAUDE_TMP"' EXIT
+    if vout="$(cd "$WS_ROOT" && TMPDIR="$CLAUDE_TMP" claude plugin validate . 2>&1)"; then
         pass "claude plugin validate passes"
     else
         fail "claude plugin validate failed:"
