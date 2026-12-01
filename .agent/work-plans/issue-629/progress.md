@@ -477,3 +477,21 @@ Noted, not this pull request (from the first publish Checkpoint): the dispatcher
 
 ### False positives
 - None this round. (Closed by `89dfef67`: the previous entry's must-fix, the set-up refusal's step that failed as printed on a root with several distros.)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-11-30 19:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the findings checkpoint for pull request 630, together with the merge question as the manifest-work rule says, after the Integrated Review at `2fb3b61e` (no must-fix, ten suggestions; its CI field says pending) and after the host confirmed CI itself: all ten checks passed on the final head `9adcd465` (`gh pr checks 630`, polled once a minute until settled, about 16 minutes after the push). The dialog said that three times in this pull request a correction was itself found to overstate (caught by the code review, the Codex cold read, and triage's run of a printed command), that the host then changed the direction from rewording to making fewer claims, and that triage ran the final message's command as printed for both callers on a one-distro and a two-distro root; it listed the ten suggestions and offered fixing the one remaining not-exactly-true sentence first. The option he chose read: "I open one follow-up issue holding F1 to F10, tick them as deferred, and merge through the merge script. Issue 629 closes; the false \"outside the root\" statement is off main."
+
+In the same dialog, asked which of three things noticed during the drive should get an issue (the dispatcher against the documents on a worktrees directory outside the root; the manifest tool accepting a distro named `worktrees`; the tool's "already recorded" message naming a root-only command), he answered: "None". They are recorded in the follow-up issue's body, not as work.
+
+The follow-up issue for this pull request's deferred suggestions is #631 (one issue, its body naming pull request 630), opened on this answer under the standing authorization of the manifest-work rule.
+
+Outside reviewers for this pull request: Gemini and Codex ran in the one pre-push round; the cold read's agent was Codex, with substance (a must-fix); Copilot was not requested (owner, 2026-11-30: "Stop asking and waiting for copilot").
