@@ -33,12 +33,13 @@ roadmap_issue_rows() {
     awk '
         function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
         function out(s) { gsub(/\001/, "\\|", s); gsub(/[\t\037]/, " ", s); return s }
-        function bare(s,    o, pre, n) {
-            o = ""
+        function bare(s,    o, pre, n, seen) {
+            o = ""; split("", seen)
             while (match(s, /#[0-9]+/)) {
                 pre = RSTART > 1 ? substr(s, RSTART - 1, 1) : ""
                 n = substr(s, RSTART + 1, RLENGTH - 1) + 0
-                if (pre !~ /[A-Za-z0-9_.\/-]/) o = o (o == "" ? "" : " ") n
+                # A number written twice (#12, #12) is listed once.
+                if (pre !~ /[A-Za-z0-9_.\/-]/ && !(n in seen)) { seen[n] = 1; o = o (o == "" ? "" : " ") n }
                 s = substr(s, RSTART + RLENGTH)
             }
             return o
