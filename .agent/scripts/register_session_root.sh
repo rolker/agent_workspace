@@ -12,7 +12,7 @@
 #   register_session_root.sh [--dry-run] [--set build=<command>]
 #                            [--set test=<command>]
 #   register_session_root.sh [--dry-run] --manifest <file> --distro <d>
-#                            [--role <r>] [--with <group>]...
+#                            [--distro-dirs] [--role <r>] [--with <group>]...
 #                            [--fetch-from <prefix>]
 #   register_session_root.sh [--dry-run] --manifest <repo url>
 #                            --manifest-path <file> [--manifest-ref <ref>]
@@ -20,9 +20,11 @@
 #
 #   The folder is the current directory (its pwd -P form): there is no
 #   path argument, and no other option. --manifest, --manifest-path,
-#   --manifest-ref, --distro, --role, --with and --fetch-from are passed
-#   to register_project.sh as given (issue 503 part 2; --manifest-path and
-#   --manifest-ref, a manifest file in a git repo, issue 615): the folder,
+#   --manifest-ref, --distro, --distro-dirs, --role, --with and
+#   --fetch-from are passed to register_project.sh as given (issue 503
+#   part 2; --manifest-path and --manifest-ref, a manifest file in a git
+#   repo, issue 615; --distro-dirs, a directory per distro rather than
+#   the flat root set up without it, issue 625): the folder,
 #   empty or holding only .claude/, is set
 #   up from the manifest by the manifest tool's init and registered
 #   in one call; register_project.sh checks them and refuses what it
@@ -96,8 +98,8 @@ source "$SCRIPT_DIR/_project_registry.sh"
 
 usage() {
     echo "usage: register_session_root.sh [--dry-run] [--set build=<command>] [--set test=<command>]" >&2
-    echo "       register_session_root.sh [--dry-run] --manifest <file> --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
-    echo "       register_session_root.sh [--dry-run] --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
+    echo "       register_session_root.sh [--dry-run] --manifest <file> --distro <d> [--distro-dirs] [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
+    echo "       register_session_root.sh [--dry-run] --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] --distro <d> [--distro-dirs] [--role <r>] [--with <group>]... [--fetch-from <prefix>]" >&2
     exit 2
 }
 
@@ -114,6 +116,9 @@ while [[ $# -gt 0 ]]; do
             [[ "$1" == --manifest ]] && HAVE_MANIFEST=1
             MANIFEST_ARGS+=("$1" "$2")
             shift 2 ;;
+        --distro-dirs)
+            MANIFEST_ARGS+=("$1")
+            shift ;;
         --set)
             [[ $# -ge 2 ]] || usage
             case "$2" in
@@ -136,7 +141,7 @@ done
 # Read from the options as parsed, so a value that is or holds the word
 # --manifest does not count as one.
 if [[ ${#MANIFEST_ARGS[@]} -gt 0 && $HAVE_MANIFEST -eq 0 ]]; then
-    echo "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest" >&2
+    echo "register_session_root: --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from go with --manifest" >&2
     exit 2
 fi
 

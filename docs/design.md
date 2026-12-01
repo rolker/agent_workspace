@@ -514,15 +514,21 @@ Status: `decided`
   dispatcher name a default type), which issue #295's workspace adapter type replaces (2026-11-17).
 - Two types exist. `single_project` is one repository at the hosting directory. `ros2_colcon` is ordered
   colcon layers driven by a manifest directory, `configs/manifest` or the manifest tool's
-  `.repos-manifest/resolved/<distro>/`, and its
+  `.repos-manifest/resolved/<distro>/` (`.repos-manifest/resolved/` on a flat root), and its
   `adapter.sh` header holds the layers, the routes, the bootstrap URL order and the distro rules.
 - `ros2_colcon` has two routes to that directory. The tool route is checked first (issue 503 part 1):
-  a root holding `.repos-manifest/`, a system directory the manifest tool set up with `--distro-dirs`,
+  a root holding `.repos-manifest/`, a system directory the manifest tool set up,
   is read from the tool's resolved files for one distro, chosen by the directory the call comes from
   (the dispatcher's `ACTIVE_PROJECT_FROM`), else the one distro resolved, else refused (`validate`
   then checks every distro); its `setup` and
   `sync` run the tool's `sync`, and `setup --distro <x>` from outside every other distro's directory
-  runs the tool's `add-distro <x> --yes` for a distro not resolved yet (part 3b), `build` runs the tool's `build` with the distro's environment sourced
+  runs the tool's `add-distro <x> --yes` for a distro not resolved yet (part 3b). A flat root (issue
+  625: `init` without `--distro-dirs`, the workspace's default for one distro, by the owner's "Flat by
+  default", 2026-12-01) holds one distro, read from the `# distro:` head comment of
+  `.repos-manifest/resolved/layers.txt`, its layers at `<root>/<layer>`; it cannot gain a second
+  distro until moving it into a directory per distro is built (issue 625 part 2), and `setup --distro`
+  for another distro refuses. Registration and `setup --manifest` pass `--distro-dirs` to `init`
+  only when given it. `build` runs the tool's `build` with the distro's environment sourced
   first (part 4), `test` is the colcon loop over its layers given the resolved repos on disk, and
   `validate` reads the tool's `status --json` (failing as its exit status does) and refuses a `role=`,
   `distro=` or manifest source recorded beside the tool's. A `.repos-manifest/` the adapter cannot use is an error naming the way out with the tool's own
@@ -532,7 +538,7 @@ Status: `decided`
   `make install-repos-manifest`, called by CLI only. The manifest route that the settings file's
   `source` once selected is removed (issue 569): a root without `.repos-manifest/` whose settings file
   sets `source` is refused by every verb that reads the manifest and by `setup` and `sync`, before
-  anything is fetched, and the message names `repos-manifest init --distro-dirs` in the root (for a
+  anything is fetched, and the message names `repos-manifest init` in the root (for a
   manifest that lists its distros; for a URL `source`, in the git form: the URL, `--manifest-ref
   <source_ref>` and `--manifest-path <source_path>`) and
   `project_setting.sh unset <name> source source_ref source_path`. The tool reads that manifest from its
@@ -1280,7 +1286,8 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Change log | Main merged into issue 585's branch (pull request 609): the rows of both sides are kept, the rows main gained since (#498, #503, already on main) before #585's, and their line counts are each side's own file at the time; the Table 1 citations #585 refreshed (enter 146-180, list 182) still hold in the merged scripts; this row's count is the merged file's | #585 | 1333 |
 | 2026-11-30 | Documentation layers | The Direction row: the sit-rep's problems include a failing CI run on the default branch, read from GitHub per workflow by `sitrep_ci_main.sh` (issue 550 part 1), so a red main shows once a merge no longer waits for CI; read only, no gate and no notice | #550 | 1334 |
 | 2026-11-30 | Registry and adapters | `ros2_colcon`'s `setup --distro <x>` adds a distro to a root the manifest tool set up (issue 503 part 3b): the tool-route bullet says it runs the tool's `add-distro <x> --yes` for a distro not resolved yet, from outside every other distro's directory; the rule and its refusals live in the `ros2_colcon/adapter.sh` header and `docs/manifest/design.md`. The section grows by 1 line | #503 | 1336 |
-| 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1337 |
+| 2026-12-01 | Registry and adapters | `ros2_colcon` reads a flat root, the workspace's default for one distro by the owner's "Flat by default" (issue 625 part 1): the tool-route bullet says such a root holds one distro, read from the `# distro:` head comment of `.repos-manifest/resolved/layers.txt`, cannot gain another until part 2, and that registration and `setup --manifest` pass `--distro-dirs` to `init` only when given; the detail lives in the `ros2_colcon/adapter.sh` header and `docs/manifest/design.md`. The section grows by 6 lines | #625 | 1343 |
+| 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1344 |
 
 ## Glossary
 

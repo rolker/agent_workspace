@@ -24,17 +24,16 @@
 #
 # The tool route (issue 503 part 1), checked first: a root that holds
 # .repos-manifest/ is a system directory the manifest tool set up
-# (`repos-manifest init --distro-dirs`), and every verb takes this route,
-# whatever the settings file sets. The order is _rc_route's: the tool route,
-# else the bootstrap route. A
+# (`repos-manifest init`, with or without --distro-dirs), and every verb
+# takes this route, whatever the settings file sets. The order is
+# _rc_route's: the tool route, else the bootstrap route. A
 # .repos-manifest/ the adapter cannot use is an error, never another route
 # (the bootstrap route would curl a URL). One helper, _rc_tool_unusable,
 # says what is wrong as far as the adapter can tell (it is not a
 # directory, or a link to nothing; it cannot be read; nothing is resolved
-# yet, no directory under .repos-manifest/resolved/; the layout is flat,
-# resolved/layers.txt from a set-up without --distro-dirs) and names the
+# yet, no directory under .repos-manifest/resolved/) and names the
 # way out: the tool's sync for nothing resolved; fixing or removing the
-# path, then the tool's init --distro-dirs in an empty directory,
+# path, then the tool's init in an empty directory,
 # otherwise. Every next step on this route that is the tool's sync is
 # written by one helper, _rc_tool_sync_step (`cd <root> && <tool> sync
 # [--distro <d>]`), never an adapter verb: registration refuses such a
@@ -58,6 +57,18 @@
 # are in its src/. A repo's pin is the version of its entry in
 # <layer>.repos. No layer is optional; an optional repo is status's to
 # report (validate does not fail on it).
+#
+# A flat root (issue 625; the tool's init without --distro-dirs, the
+# workspace's default for one distro): the tool writes its resolved files
+# in .repos-manifest/resolved/ itself, with no directory per distro, and
+# the adapter takes resolved/layers.txt there as the sign of this layout
+# (_rc_tool_layout), still reading no config.yaml. Such a root holds one
+# distro, the one the `# distro:` line of that file's head comment names
+# (the tool writes it in every resolved file); `(none)` is refused, as the
+# adapter takes the ROS underlay from the distro. A layer's directory is
+# <root>/<layer>, the unnamed layer's <root>; the distro rule below
+# chooses that one distro for every call (_rc_tool_flat_select). A flat
+# root cannot gain a second distro yet (setup --distro refuses another).
 #
 # The distro on the tool route (owner, 2026-11-18: "the directory the
 # session is started in decides"), chosen by _rc_tool_distro_select alone:
@@ -121,6 +132,10 @@
 # settings file holds the distro, and validate refuses a role=, distro=, source, source_ref,
 # source_path or bootstrap_url there (a second record beside the tool's).
 # The distro's name is the ROS distribution's (/opt/ros/<distro>).
+# On a flat root the steps above are not applied: the root's one distro
+# is chosen from any calling directory (a directory under the root is a
+# layer's, not a distro's), and a package worktree whose distro= names
+# another is refused; its layers.txt is resolved/layers.txt.
 #
 # On the tool route `setup` and `sync` run the tool's sync in the root
 # (<main checkout>/.venv/bin/repos-manifest sync --distro <d>: --distro <x>
@@ -149,22 +164,26 @@
 # add-distro the adapter adds one line: if the output names `repos-manifest
 # sync --distro <x>` (a distro recorded already, a first sync that did not
 # finish, a stop after recording), that step as it works from any
-# directory, `cd <root> && <tool> sync --distro <x>`.
+# directory, `cd <root> && <tool> sync --distro <x>`. On a flat root,
+# `setup --distro <x>` runs the tool's sync --distro <x> when <x> is the
+# root's one distro, and otherwise refuses before calling the tool, exit
+# 1: moving a flat root into a directory per distro is not built yet.
 # `build` runs the tool's build (<tool> build --distro <d> -- <the
 # adapter's colcon flags> <the caller's arguments>) in the root, with the
 # distro's environment sourced first (_rc_tool_build); the tool builds the
 # layers in order over the repos on disk and writes
-# <root>/<distro>/setup.bash. It takes no layer argument: one layer is
-# built with the tool directly. `test` stays the adapter's colcon loop
+# <root>/<distro>/setup.bash (<root>/setup.bash on a flat root). It
+# takes no layer argument: one layer is built with the tool directly. `test` stays the adapter's colcon loop
 # (the tool has no test), each layer given the resolved repos on disk as
 # --base-paths, as the tool's build gives them. `validate` reads the
 # tool's `status --json` (_rc_tool_status). `env` sources each built
 # layer's install/local_setup.bash, which the tool's colcon writes there.
 #
 # A new root from a manifest (issue 503 part 2): `setup --manifest <file>
-# --distro <d> [--role <r>] [--with <group>]... [--fetch-from <prefix>]`
-# runs the tool's init --distro-dirs --yes in a root that is not set up
-# yet, making the root when missing (_rc_setup_from_manifest); with
+# --distro <d> [--distro-dirs] [--role <r>] [--with <group>]...
+# [--fetch-from <prefix>]` runs the tool's init --yes in a root that is
+# not set up yet, with --distro-dirs only when given (without it, a flat
+# root), making the root when missing (_rc_setup_from_manifest); with
 # --manifest-path <file> [--manifest-ref <ref>] (issue 615), --manifest is
 # the git repo that holds the manifest file;
 # registration with --manifest calls it. Nothing about the manifest is
@@ -223,14 +242,18 @@ _rc_root() {
 # The manifest directory every verb reads: configs/manifest on the
 # bootstrap route; on the tool route .repos-manifest/resolved/<distro>,
 # for the distro _rc_tool_distro_select chose (_rc_require_manifest runs
-# it).
+# it), or .repos-manifest/resolved on a flat root.
 _rc_manifest_dir() {
     if [ "$(_rc_route)" = tool ]; then
         if [ -z "${_RC_TOOL_DISTRO:-}" ]; then
             echo "ERROR: internal: the tool route's distro was not chosen before its resolved files were read" >&2
             return 1
         fi
-        echo "$(_rc_root)/.repos-manifest/resolved/$_RC_TOOL_DISTRO"
+        if [ "$(_rc_tool_layout)" = dirs ]; then
+            echo "$(_rc_root)/.repos-manifest/resolved/$_RC_TOOL_DISTRO"
+        else
+            echo "$(_rc_root)/.repos-manifest/resolved"
+        fi
         return 0
     fi
     echo "$(_rc_root)/configs/manifest"
@@ -349,13 +372,17 @@ _rc_is_optional_repo() {
 # The directory a layer is built in, its repos in src/ below it:
 # layers/main/<layer>_ws on the bootstrap route;
 # <root>/<distro>/<layer> on the tool route, and <root>/<distro> for the
-# unnamed layer, "_unnamed" in the tool's layers.txt.
+# unnamed layer, "_unnamed" in the tool's layers.txt; on a flat root
+# <root>/<layer>, and <root> for the unnamed layer.
 _rc_layer_dir() {
     if [ "$(_rc_route)" = tool ]; then
+        local base
+        base="$(_rc_root)/${_RC_TOOL_DISTRO:?}"
+        [ "$(_rc_tool_layout)" = dirs ] || base="$(_rc_root)"
         if [ "$1" = _unnamed ]; then
-            echo "$(_rc_root)/${_RC_TOOL_DISTRO:?}"
+            echo "$base"
         else
-            echo "$(_rc_root)/${_RC_TOOL_DISTRO:?}/$1"
+            echo "$base/$1"
         fi
         return 0
     fi
@@ -575,7 +602,7 @@ _rc_bootstrap_manifest() {
             echo "  .agent/scripts/project_setting.sh set $ACTIVE_PROJECT_NAME bootstrap_url=<url>" >&2
         fi
         echo "  $root/configs/project_bootstrap.url" >&2
-        echo "Or set the root up with the manifest tool: in $root, run $(_rc_resolver_bin) init <manifest> --distro-dirs --distro <distro> [--role <role>]; the adapter then takes it as a root the tool set up" >&2
+        echo "Or set the root up with the manifest tool: in $root, run $(_rc_resolver_bin) init <manifest> --distro <distro> [--role <role>] (with --distro-dirs for a directory per distro); the adapter then takes it as a root the tool set up" >&2
         return 1
     fi
     if ! command -v curl >/dev/null 2>&1; then
@@ -690,7 +717,7 @@ _rc_route() {
 # refused, never taken down the bootstrap route: the route `source`
 # selected (a manifest resolved from it by the adapter) is removed (issue
 # #569). The message names the way on: the manifest tool's
-# init --distro-dirs in the root (it needs a manifest that lists distros:;
+# init in the root (it needs a manifest that lists distros:;
 # a URL source is given in the git form, the URL with --manifest-ref
 # source_ref and --manifest-path source_path, manifest.yaml when unset,
 # which the tool reads from the repo at every sync), that init leaves the
@@ -713,7 +740,7 @@ _rc_refuse_removed_source() {
     root="$(_rc_root)" || return 1
     # The registry line's distro and role, when it has them, else
     # placeholders; the line's fields are then a second record to remove.
-    init="$(_rc_resolver_bin) init <manifest> --distro-dirs --distro ${ACTIVE_PROJECT_DISTRO:-<distro>}"
+    init="$(_rc_resolver_bin) init <manifest> --distro ${ACTIVE_PROJECT_DISTRO:-<distro>}"
     if [ -n "${ACTIVE_PROJECT_ROLE:-}" ]; then
         init="$init --role $ACTIVE_PROJECT_ROLE"
     else
@@ -722,7 +749,7 @@ _rc_refuse_removed_source() {
     [ -n "${ACTIVE_PROJECT_ROLE:-}" ] && line="role="
     [ -n "${ACTIVE_PROJECT_DISTRO:-}" ] && line="${line:+$line and }distro="
     echo "ERROR: project '$name' sets source in ${ACTIVE_PROJECT_FILE:-its settings file}, and $root holds no .repos-manifest/: source no longer selects a route (the route it selected is removed); a manifest in the new format is read only from a root the manifest tool set up" >&2
-    echo "Set the root up with the manifest tool, from a manifest that lists its distros (the adapter refuses a root set up without --distro-dirs): in $root, run $init" >&2
+    echo "Set the root up with the manifest tool, from a manifest that lists its distros (add --distro-dirs for a directory per distro): in $root, run $init" >&2
     if [[ "$ACTIVE_PROJECT_SOURCE" =~ ^(https?|file):// ]]; then
         # The git form: the tool reads the file from its repo at every sync.
         local git_form="$ACTIVE_PROJECT_SOURCE"
@@ -734,7 +761,7 @@ _rc_refuse_removed_source() {
         fi
     fi
     if [ -d "$root/layers/main" ] || [ -e "$root/configs/manifest-resolved" ] || [ -L "$root/configs/manifest-resolved" ]; then
-        echo "init does not read the old checkouts under $root/layers/main/<layer>_ws/src or $root/configs/manifest-resolved*: it clones again under $root/<distro>/, so push work in them first" >&2
+        echo "init does not read the old checkouts under $root/layers/main/<layer>_ws/src or $root/configs/manifest-resolved*: it clones again under $root (under $root/<distro>/ with --distro-dirs), so push work in them first" >&2
     fi
     echo "Then remove the old keys: .agent/scripts/project_setting.sh unset $name source source_ref source_path${line:+, and $line from its line in .agent/projects.local}" >&2
     # Or a new, empty directory: registration with --manifest takes a file
@@ -756,10 +783,21 @@ _rc_refuse_removed_source() {
 # output.py names them (_TEMP_NAME: .<d>.new-<pid>-<8 of [a-z0-9_]> or
 # .<d>.old-...), counted as d; other dot names left out. In name order,
 # one per line. Whether one is usable is _rc_tool_read_layers's question,
-# not this list's (a set-aside one with no resolved/<d>/ is not).
+# not this list's (a set-aside one with no resolved/<d>/ is not). On a
+# flat root: its one distro, from the head comment of resolved/layers.txt
+# when it is a name the adapter reads, else nothing (the distro rule
+# refuses such a root, naming the file); nothing while the whole resolve
+# is set aside (_rc_tool_layout's flat-aside).
 _rc_tool_distros() {
     local d res restore
     local -a names
+    case "$(_rc_tool_layout)" in
+        flat)
+            d="$(_rc_tool_flat_distro)"
+            [[ "$d" =~ ^[a-z0-9_]+$ ]] && echo "$d"
+            return 0 ;;
+        flat-aside) return 0 ;;
+    esac
     res="$(_rc_root)/.repos-manifest/resolved"
     # Set-aside names first, and every name a glob returned counts even if gone since: a sync's
     # swap of <d> during the call lists <d>, unless the first glob ran before the sync wrote its new copy.
@@ -790,23 +828,74 @@ _rc_tool_sync_step() {
 
 # A .repos-manifest/ the adapter cannot use (see the header), refused in
 # one place: what is wrong ($1), and the way out ($2): sync, the tool's
-# sync (nothing resolved yet); init, a new set-up with the tool's init
-# --distro-dirs in an empty directory (a flat layout); repair, the
-# default, fixing the path or removing it and setting up again so (it is
-# not a directory, a link to nothing, or cannot be read: the tool's sync
-# would refuse it too). Returns 1.
+# sync (nothing resolved yet); repair, the default, fixing the path or
+# removing it and setting up again with the tool's init in an empty
+# directory (it is not a directory, a link to nothing, or cannot be read:
+# the tool's sync would refuse it too). Returns 1.
 _rc_tool_unusable() {
     local root bin what="$1" step="${2:-repair}" init
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
-    init="set it up again in an empty directory: cd <dir> && $bin init <manifest> --distro-dirs --distro <distro> [--role <role>]; then register that directory"
+    init="set it up again in an empty directory: cd <dir> && $bin init <manifest> --distro <distro> [--distro-dirs] [--role <role>]; then register that directory"
     echo "ERROR: $root/.repos-manifest $what, so the adapter cannot read what the manifest tool set up there" >&2
     case "$step" in
         sync) echo "Run the manifest tool in the root: $(_rc_tool_sync_step) (then register it, or run the call again)" >&2 ;;
-        init) echo "Move $root aside and $init" >&2 ;;
         *) echo "Fix $root/.repos-manifest, the directory the manifest tool made there; or remove it, move $root aside and $init" >&2 ;;
     esac
     return 1
+}
+
+# The layout of the root's system, read from the tool's resolved files
+# alone (the adapter reads no config.yaml): "flat" when
+# .repos-manifest/resolved/layers.txt is there (the tool writes a flat
+# system's resolve in resolved/ itself); "flat-aside" when there is no
+# resolved/ and the tool has set a flat resolve aside while replacing it,
+# named as its output.py names them (.resolved.new-<pid>-<8 of [a-z0-9_]>
+# or .resolved.old-..., in .repos-manifest/): a sync running, or one that
+# was stopped; otherwise "dirs", a directory per distro, or nothing
+# resolved yet (the distro rule's refusal and --sync's bare sync hold for
+# either). Once the distro rule has read it (_RC_TOOL_LAYOUT), that
+# reading holds for the rest of the call. Prints the word and nothing
+# else, as it is called inside $(...).
+_rc_tool_layout() {
+    local sys n
+    if [ -n "${_RC_TOOL_LAYOUT:-}" ]; then
+        echo "$_RC_TOOL_LAYOUT"
+        return 0
+    fi
+    sys="$(_rc_root)/.repos-manifest"
+    if [ -f "$sys/resolved/layers.txt" ]; then
+        echo flat
+        return 0
+    fi
+    if [ ! -e "$sys/resolved" ] && [ ! -L "$sys/resolved" ]; then
+        for n in "$sys"/.resolved.new-* "$sys"/.resolved.old-*; do
+            if [[ "${n##*/}" =~ ^\.resolved\.(new|old)-[0-9]+-[a-z0-9_]{8}$ ]]; then
+                echo flat-aside
+                return 0
+            fi
+        done
+    fi
+    echo dirs
+}
+
+# A flat root's distro: the value of the `# distro:` line in the head
+# comment (the '#' lines it starts with) of .repos-manifest/resolved/
+# layers.txt, as the tool writes it (`# distro: <name>`, or `(none)` for a
+# system set up with no distro); nothing when there is no such line.
+_rc_tool_flat_distro() {
+    awk '!/^#/ { exit } sub(/^# distro: /, "") { print; exit }' \
+        "$(_rc_root)/.repos-manifest/resolved/layers.txt" 2>/dev/null || true
+}
+
+# Where a package worktree is recreated from, for messages: inside
+# <root>/<distro>/ with a directory per distro, the root on a flat root.
+_rc_tool_recreate_from() {
+    if [ "$(_rc_tool_layout)" = dirs ]; then
+        echo "$(_rc_root)/<distro>/"
+    else
+        _rc_root
+    fi
 }
 
 # The chosen distro's layers.txt, read once for the call into
@@ -858,7 +947,7 @@ _rc_tool_worktree_distro() {
     dir="$wtdir/${rel%%/*}"
     [ -f "$dir/.worktree-repos" ] || return 0
     if ! header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)"; then
-        echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
         return 1
     fi
     proj="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$header")"
@@ -869,11 +958,11 @@ _rc_tool_worktree_distro() {
     fi
     d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
     if [ -z "$d" ]; then
-        echo "ERROR: the distro= field of $dir/.worktree-repos is empty; recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        echo "ERROR: the distro= field of $dir/.worktree-repos is empty; recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
         return 1
     fi
     if ! [[ "$d" =~ ^[a-z0-9_]+$ ]]; then
-        echo "ERROR: invalid ROS distro name '$d' (the distro= field of $dir/.worktree-repos); recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        echo "ERROR: invalid ROS distro name '$d' (the distro= field of $dir/.worktree-repos); recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
         return 1
     fi
     _RC_WT_DISTRO="$d"
@@ -891,16 +980,20 @@ _rc_tool_worktree_distro() {
 # steps 1 and 1a run, step 1 taking only a directory _rc_tool_distros
 # lists, and _RC_TOOL_DISTRO is the calling directory's distro or empty. Nothing here reads a layers.txt (_rc_check_manifest does,
 # through _rc_tool_read_layers); the root's usability (_rc_tool_usable) is
-# checked first.
+# checked first, then the layout is read (_RC_TOOL_LAYOUT), and a flat
+# root's distro is _rc_tool_flat_select's.
 _rc_tool_distro_select() {
     local root resolved d x real from list wtdir known="" mode="${1:-}"
     local -a distros=()
     _RC_TOOL_DISTRO=""
     _RC_TOOL_DISTROS=()
     _RC_WT_NODISTRO=""
+    _RC_TOOL_LAYOUT=""
     root="$(_rc_root)" || return 1
     resolved="$root/.repos-manifest/resolved"
     _rc_tool_usable || return 1
+    # The layout, read once here for the rest of the call.
+    _RC_TOOL_LAYOUT="$(_rc_tool_layout)"
     # 1. The calling directory, both sides physical, inside a real
     # directory <root>/<x>/ (not a link): x and only x.
     from="${ACTIVE_PROJECT_FROM:-}"
@@ -911,6 +1004,11 @@ _rc_tool_distro_select() {
     if [ -n "${ACTIVE_PROJECT_NAME:-}" ]; then
         wtdir="$(registry_worktree_dir "$WORKSPACE_ROOT" "$ACTIVE_PROJECT_NAME" 2>/dev/null)" || wtdir=""
         [ -n "$wtdir" ] && { wtdir="$(cd "$wtdir" 2>/dev/null && pwd -P)" || wtdir=""; }
+    fi
+    # A flat root: its one distro, by its own rule.
+    if [ "$_RC_TOOL_LAYOUT" != dirs ]; then
+        _rc_tool_flat_select "$mode" "$from" "$wtdir"
+        return
     fi
     if [ -n "$from" ] && [ -n "$wtdir" ] && { [ "$from" = "$wtdir" ] || [[ "$from" == "$wtdir"/* ]]; }; then
         :
@@ -979,9 +1077,68 @@ _rc_tool_distro_select() {
     _RC_TOOL_DISTROS=("$_RC_TOOL_DISTRO")
 }
 
+# The distro rule on a flat root (see the header): the root holds one
+# distro, the one the `# distro:` line of resolved/layers.txt's head
+# comment names (_rc_tool_flat_distro), and it is chosen for a call from
+# any directory, in every mode ($1, as _rc_tool_distro_select's): rule 1
+# is not applied (a directory under the root is a layer's), and rule 1a
+# is read only to refuse a package worktree whose distro= names another
+# distro ($2 the calling directory, $3 the registered worktrees
+# directory, physical). Refused, naming the file: no `# distro:` line,
+# `(none)`, a name the adapter does not read, and, but for --sync (the
+# way out once the manifest renames it), a layer named worktrees (its
+# directory would be <root>/worktrees, the default worktrees
+# directory). With the resolve set aside (flat-aside) the distro is not
+# known: --sync chooses none (the tool's sync then runs with no
+# --distro), and any other call is refused.
+_rc_tool_flat_select() {
+    local mode="$1" from="$2" wtdir="$3" root file d
+    root="$(_rc_root)" || return 1
+    file="$root/.repos-manifest/resolved/layers.txt"
+    if [ "$_RC_TOOL_LAYOUT" = flat-aside ]; then
+        [ "$mode" = --sync ] && return 0
+        echo "ERROR: $root/.repos-manifest has no resolved/, only what the manifest tool set aside while replacing it (.resolved.new-* or .resolved.old-*): a sync is running, or one was stopped before it finished" >&2
+        echo "Once no sync is running, run: $(_rc_tool_sync_step) (it writes resolved/ again), then the call again" >&2
+        return 1
+    fi
+    d="$(_rc_tool_flat_distro)"
+    if [ -z "$d" ]; then
+        echo "ERROR: $file has no '# distro:' line in its head comment, where the manifest tool names the distro; the adapter reads the distro of a root with no directory per distro from there" >&2
+        echo "Run: $(_rc_tool_sync_step) (it writes the file again)" >&2
+        return 1
+    fi
+    if [ "$d" = "(none)" ]; then
+        echo "ERROR: $file says '# distro: (none)': the manifest tool set $root up with no distro, and the adapter takes the ROS underlay (/opt/ros/<distro>) from the distro, so it cannot use this root" >&2
+        echo "Set it up again in an empty directory with a distro: cd <dir> && $(_rc_resolver_bin) init <manifest> --distro <distro> [--role <role>]; then register that directory" >&2
+        return 1
+    fi
+    if ! [[ "$d" =~ ^[a-z0-9_]+$ ]]; then
+        echo "ERROR: invalid ROS distro name '$d' (the '# distro:' line of $file)" >&2
+        return 1
+    fi
+    # grep reads to the end (no -q), as in _rc_tool_read_layers. Not for
+    # --sync: the sync is the way out (it writes the file again from the
+    # manifest once the layer is renamed there).
+    if [ "$mode" != --sync ] \
+        && _rc_layer_lines "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -x worktrees >/dev/null; then
+        echo "ERROR: $file lists a layer named worktrees: on a root with no directory per distro its directory would be $root/worktrees, the default worktrees directory, so the adapter does not use this root" >&2
+        echo "Give the layer another name in the manifest, then run: $(_rc_tool_sync_step) (it writes the file again)" >&2
+        return 1
+    fi
+    if [ -n "$from" ]; then
+        _rc_tool_worktree_distro "$from" "$wtdir" || return 1
+        if [ -n "$_RC_WT_DISTRO" ] && [ "$_RC_WT_DISTRO" != "$d" ]; then
+            echo "ERROR: the package worktree the call comes from records distro=$_RC_WT_DISTRO in its .worktree-repos, and $root, with no directory per distro, holds distro $d only; recreate the worktree from inside $root" >&2
+            return 1
+        fi
+    fi
+    _RC_TOOL_DISTRO="$d"
+    _RC_TOOL_DISTROS=("$d")
+}
+
 # Whether the root's .repos-manifest/ is one the adapter can read: not a
 # link to nothing, a directory, readable with a readable resolved/ (when
-# there is one), and a layout with a directory per distro. Refuses through
+# there is one); either layout (_rc_tool_layout). Refuses through
 # _rc_tool_unusable (returns 1) otherwise. The first step of
 # _rc_tool_distro_select, and so of every verb on the tool route.
 _rc_tool_usable() {
@@ -999,10 +1156,6 @@ _rc_tool_usable() {
     if [ ! -r "$root/.repos-manifest" ] || [ ! -x "$root/.repos-manifest" ] \
         || { [ -e "$resolved" ] && { [ ! -d "$resolved" ] || [ ! -r "$resolved" ] || [ ! -x "$resolved" ]; }; }; then
         _rc_tool_unusable "cannot be read (it or its resolved/ is not a readable directory)"
-        return 1
-    fi
-    if [ -f "$resolved/layers.txt" ]; then
-        _rc_tool_unusable "has a flat layout (it was set up without --distro-dirs: $resolved/layers.txt); the adapter reads a system with a directory per distro only" init
         return 1
     fi
 }
@@ -1043,9 +1196,9 @@ _rc_tool_refuse_unread_keys() {
 # optional failed, or on a refusal; 128+n on a signal). Nothing else: no
 # pull, fetch or vcs of the adapter's own. The distro is the rule's (its
 # --sync: no resolve needed); with nothing resolved (a resolve the tool set
-# aside counts as resolved) and the call from no distro's directory (an
-# init cut short), sync runs with no --distro and
-# the tool syncs every distro it recorded. With an argument <x> (setup
+# aside counts as resolved, but not a flat root's whole resolve set aside)
+# and the call from no distro's directory (an init cut short), sync runs
+# with no --distro and the tool syncs every distro it recorded. With an argument <x> (setup
 # --distro <x>, which has checked the root and the calling directory), the
 # distro is <x> and the rule is not run.
 _rc_tool_sync() {
@@ -1088,6 +1241,9 @@ _rc_tool_sync() {
 # add-distro <x> --yes in the root. Output and exit status passed through;
 # after a failed add-distro, one line more: the tool's sync step for <x>
 # in the form that works from any directory, for when its output names it.
+# On a flat root (its one distro chosen by the rule): the tool's sync
+# --distro <x> when <x> is that distro; any other <x> is refused before
+# the tool is called, exit 1 (a flat root cannot gain a distro yet).
 _rc_tool_setup_distro() {
     local x="$1" root bin rc=0
     if ! [[ "$x" =~ ^[a-z0-9_]+$ ]]; then
@@ -1105,6 +1261,19 @@ _rc_tool_setup_distro() {
         return 1
     fi
     _rc_tool_distro_select --dir || return 1
+    if [ "$_RC_TOOL_LAYOUT" != dirs ]; then
+        if [ "$x" = "$_RC_TOOL_DISTRO" ]; then
+            _rc_tool_sync "$x"
+            return
+        fi
+        echo "ERROR: setup --distro $x: $root has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro, $_RC_TOOL_DISTRO; it cannot gain another: moving such a root into a directory per distro is not built yet" >&2
+        # Registration is named without its script's file name: the
+        # adapter naming that file would make every suite that reads the
+        # adapter a suite of registration's (suites_for_files.sh).
+        echo "For distro $x, set up another root: register a new, empty <dir> with --manifest <file> --distro $x, from the workspace's main checkout (with --distro-dirs, a root that can gain further distros by setup --distro)" >&2
+        _RC_TOOL_DISTRO=""
+        return 1
+    fi
     if [ -n "$_RC_TOOL_DISTRO" ] && [ "$_RC_TOOL_DISTRO" != "$x" ]; then
         echo "ERROR: setup --distro $x: the call comes from ${ACTIVE_PROJECT_FROM:-an unknown directory}, which is distro $_RC_TOOL_DISTRO's (inside $root/$_RC_TOOL_DISTRO/, or a package worktree recorded for $_RC_TOOL_DISTRO); the directory a call comes from chooses the distro, and --distro does not override it" >&2
         echo "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project $(_rc_name): $(_rc_setup_distro_cmd "$x")" >&2
@@ -1505,16 +1674,26 @@ _rc_setup_distro_cmd() {
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
 # _rc_setup_from_manifest's two checks. One way on only: adding a distro,
-# with <distro> as a placeholder, never the --distro the call gave.
+# with <distro> as a placeholder, never the --distro the call gave, on a
+# root with a directory per distro; on a flat root (_rc_tool_layout not
+# dirs), which refuses setup --distro <other>, no command: it holds one
+# distro and cannot gain another.
 _rc_setup_already_refusal() {
-    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
+    local head
+    head="ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet."
+    if [ "$(_rc_tool_layout)" = dirs ]; then
+        echo "$head To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
+    else
+        echo "$head It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro; it cannot gain another." >&2
+    fi
 }
 
-# `setup --manifest <file> --distro <d> [--role <r>] [--with <group>]...
-# [--fetch-from <prefix>]` (issue 503 part 2): a new root set up from a
-# manifest file by the manifest tool's init, run in the root as
-# `<tool> init <file> --distro-dirs --distro <d> [--role <r>] [--with
-# <group>]... [--fetch-from <prefix>] --yes`. With `--manifest-path <file>
+# `setup --manifest <file> --distro <d> [--distro-dirs] [--role <r>]
+# [--with <group>]... [--fetch-from <prefix>]` (issue 503 part 2): a new
+# root set up from a manifest file by the manifest tool's init, run in the
+# root as `<tool> init <file> [--distro-dirs] --distro <d> [--role <r>]
+# [--with <group>]... [--fetch-from <prefix>] --yes`, --distro-dirs only
+# when given (without it the tool sets up a flat root, issue 625). With `--manifest-path <file>
 # [--manifest-ref <ref>]` (issue 615), --manifest is the git repo holding
 # the manifest file, and both go to init straight after it (the tool's git
 # form); they are refused without --manifest. A value that starts with '-'
@@ -1537,10 +1716,14 @@ _rc_setup_already_refusal() {
 # has no signal trap: a signal ends it before that removal, and
 # registration's rollback removes the empty directories then.
 _rc_setup_from_manifest() {
-    local manifest="" mpath="" mref="" distro="" role="" fetch="" root bin d rc=0 rec="" second=""
+    local manifest="" mpath="" mref="" distro="" role="" fetch="" dirs="" root bin d rc=0 rec="" second=""
     local -a with=() args=() made=() shown=()
     while [ $# -gt 0 ]; do
         case "$1" in
+            --distro-dirs)
+                [ -z "$dirs" ] || { echo "ERROR: setup: --distro-dirs given twice" >&2; return 2; }
+                dirs=1
+                shift ;;
             --manifest|--manifest-path|--manifest-ref|--distro|--role|--with|--fetch-from)
                 if [ $# -lt 2 ] || [ -z "$2" ]; then
                     echo "ERROR: setup: $1 needs a value" >&2
@@ -1557,14 +1740,14 @@ _rc_setup_from_manifest() {
                     --manifest) [ -z "$manifest" ] || { echo "ERROR: setup: --manifest given twice" >&2; return 2; }; manifest="$2" ;;
                     --manifest-path) [ -z "$mpath" ] || { echo "ERROR: setup: --manifest-path given twice" >&2; return 2; }; mpath="$2" ;;
                     --manifest-ref) [ -z "$mref" ] || { echo "ERROR: setup: --manifest-ref given twice" >&2; return 2; }; mref="$2" ;;
-                    --distro) [ -z "$distro" ] || { echo "ERROR: setup: one --distro only (a distro is added to a root that is set up by setup --distro <distro> alone)" >&2; return 2; }; distro="$2" ;;
+                    --distro) [ -z "$distro" ] || { echo "ERROR: setup: one --distro only; for several distros, set up with --distro-dirs and add the rest by setup --distro <distro> alone once the root is set up" >&2; return 2; }; distro="$2" ;;
                     --role) [ -z "$role" ] || { echo "ERROR: setup: --role given twice" >&2; return 2; }; role="$2" ;;
                     --with) with+=(--with "$2") ;;
                     --fetch-from) [ -z "$fetch" ] || { echo "ERROR: setup: --fetch-from given twice" >&2; return 2; }; fetch="$2" ;;
                 esac
                 shift 2 ;;
             *)
-                echo "ERROR: setup takes no arguments, or --manifest <file> --distro <distro> [--role <role>] [--with <group>]... [--fetch-from <prefix>], or --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] with the same; got '$1'" >&2
+                echo "ERROR: setup takes no arguments, or --manifest <file> --distro <distro> [--distro-dirs] [--role <role>] [--with <group>]... [--fetch-from <prefix>], or --manifest <repo url> --manifest-path <file> [--manifest-ref <ref>] with the same; got '$1'" >&2
                 return 2 ;;
         esac
     done
@@ -1641,7 +1824,8 @@ _rc_setup_from_manifest() {
     args=(init "$manifest")
     [ -n "$mpath" ] && args+=(--manifest-path "$mpath")
     [ -n "$mref" ] && args+=(--manifest-ref "$mref")
-    args+=(--distro-dirs --distro "$distro")
+    [ -n "$dirs" ] && args+=(--distro-dirs)
+    args+=(--distro "$distro")
     [ -n "$role" ] && args+=(--role "$role")
     args+=(${with[@]+"${with[@]}"})
     [ -n "$fetch" ] && args+=(--fetch-from "$fetch")
@@ -1732,7 +1916,7 @@ adapter_setup() {
 # is run in. The adapter's colcon flags go after `--`, the caller's
 # arguments after them, so they reach every layer; the tool gives colcon
 # the repos on disk as --base-paths, keeps its record and writes
-# <root>/<distro>/setup.bash. Its output and exit status are passed
+# <root>/<distro>/setup.bash (<root>/setup.bash on a flat root). Its output and exit status are passed
 # through. No layer argument: one layer is built with the tool directly.
 # The distro rule and the one read of layers.txt run first (a resolve
 # that cannot be used is refused naming the tool's sync); the key check of
@@ -1865,7 +2049,8 @@ adapter_test() {
     # directories of the repos the layer's resolved .repos file lists that
     # are on disk, as the tool's build gives them (so a clone left on disk
     # that the role or the groups no longer keep is not tested, and the
-    # unnamed layer's run in <root>/<distro> does not take in the named
+    # unnamed layer's run in <root>/<distro>, or <root> on a flat root,
+    # does not take in the named
     # layers below it). They are read before the underlay is sourced, with
     # the call's one read of the layers. The tool's build rule holds: a
     # listed repo missing from disk that the resolved optional.txt does not

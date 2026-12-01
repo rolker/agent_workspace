@@ -321,16 +321,20 @@ echo '{}' > "$EMPTY/.claude/settings.local.json"
 snap="$(reg_snapshot)"
 out="$(rsr "$EMPTY" --dry-run --manifest "$MDIR/m.yaml" --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/)"; rc=$?
 check "dry run: exit 0, the line without role= or distro=, the init it would run" \
-    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"would add the registry line: kappa  ros2_colcon  $3"$'"'"'\n'"'"'* && "$2" == *"init $4 --distro-dirs --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --yes"* ]]' \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"would add the registry line: kappa  ros2_colcon  $3"$'"'"'\n'"'"'* && "$2" == *"init $4 --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --yes"* ]]' \
     _ "$rc" "$out" "$EMPTY" "$MDIR/m.yaml"
 check "dry run: nothing written, the tool not run" [ "$(reg_snapshot)" = "$snap" -a ! -e "$MSTUB_LOG" ]
+out="$(rsr "$EMPTY" --dry-run --manifest "$MDIR/m.yaml" --distro fakefox --distro-dirs)"; rc=$?
+check "dry run with --distro-dirs (issue 625): passed through, the init it would run has it" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init $3 --distro-dirs --distro fakefox --yes"* ]]' _ "$rc" "$out" "$MDIR/m.yaml"
+check "dry run with --distro-dirs: nothing written, the tool not run" [ "$(reg_snapshot)" = "$snap" -a ! -e "$MSTUB_LOG" ]
 out="$(rsr "$EMPTY" --manifest "$MDIR/m.yaml" --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/)"; rc=$?
 check "the real call: the folder holding only .claude/ is set up, init run in it with every option" \
-    [ "$(cat "$MSTUB_LOG" 2>/dev/null)" = "INIT_IN:$EMPTY ARGS:init $MDIR/m.yaml --distro-dirs --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --yes" ]
+    [ "$(cat "$MSTUB_LOG" 2>/dev/null)" = "INIT_IN:$EMPTY ARGS:init $MDIR/m.yaml --distro fakefox --role dev --with g1 --with g2 --fetch-from git@example.invalid:field/ --yes" ]
 check "the stub's root fails the gate: refused and rolled back, the folder (which existed) not on KEPT=" \
     bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [[ "$3" != *KEPT=* ]] && [ "$4" = "$5" ]' _ "$rc" "$(status_of "$out")" "$out" "$(reg_snapshot)" "$snap"
 check "the next step is the tool's sync, then the same register_project.sh command without the manifest's options" \
-    has "$out" "cd $EMPTY && $WS/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then re-run the same register_project.sh command without --manifest, --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from"
+    has "$out" "cd $EMPTY && $WS/.venv/bin/repos-manifest sync --distro fakefox when the sync did not finish, then re-run the same register_project.sh command without --manifest, --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from"
 rm -f "$MSTUB_LOG"
 OTHER="$SANDBOX/fresh/lambda"
 mkdir -p "$OTHER/.claude"
@@ -339,7 +343,7 @@ out="$(rsr "$OTHER" --manifest "$MDIR/m.yaml" --distro fakefox)"; rc=$?
 check "a folder holding anything but .claude/: refused, nothing written, the tool not run" \
     bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"holds files already"* ]] && [ "$6" = "$3" ] && [ ! -e "$4" ] && [ "$(ls -A "$5" | tr "\n" " ")" = ".claude notes.txt " ]' \
     _ "$rc" "$out" "$snap" "$MSTUB_LOG" "$OTHER" "$(reg_snapshot)"
-for args in "--distro fakefox" "--role dev" "--with g" "--fetch-from p" "--manifest" "--manifest $MDIR/m.yaml" \
+for args in "--distro fakefox" "--distro-dirs" "--role dev" "--with g" "--fetch-from p" "--manifest" "--manifest $MDIR/m.yaml" \
             "--manifest-path m.yaml --distro fakefox" "--manifest-ref main --distro fakefox" "--manifest-path"; do
     # shellcheck disable=SC2086  # each case is a word list
     out="$(rsr "$OTHER" $args)"; rc=$?
@@ -347,17 +351,17 @@ for args in "--distro fakefox" "--role dev" "--with g" "--fetch-from p" "--manif
 done
 out="$(rsr "$OTHER" --manifest-path m.yaml --manifest-ref main --distro fakefox)"
 check "--manifest-path and --manifest-ref without --manifest: the error names them" \
-    has "$out" "register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"
+    has "$out" "register_session_root: --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from go with --manifest"
 # A value that is or holds the word --manifest is no --manifest option
 # (issue 618 item 5, 613 item 1): the check reads the options, not the
 # flattened list of options and values.
 out="$(rsr "$OTHER" --distro --manifest)"; rc=$?
 check "--distro --manifest (the word as --distro's value): exit 2, the error names the pairing, nothing written" \
-    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
+    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
     _ "$rc" "$out" "$(reg_snapshot)" "$snap"
 out="$(rsr "$OTHER" --fetch-from "x --manifest y")"; rc=$?
 check "--fetch-from 'x --manifest y' (the word inside a value): exit 2, the error names the pairing, nothing written" \
-    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
+    bash -c '[ "$1" -eq 2 ] && [[ "$2" == *"register_session_root: --manifest-path, --manifest-ref, --distro, --distro-dirs, --role, --with and --fetch-from go with --manifest"* ]] && [ "$3" = "$4" ]' \
     _ "$rc" "$out" "$(reg_snapshot)" "$snap"
 
 echo "TEST: --manifest-path and --manifest-ref are passed to register_project.sh as given (issue 615)"
@@ -366,12 +370,12 @@ mkdir -p "$GROOT/.claude"
 rm -f "$MSTUB_LOG"
 out="$(rsr "$GROOT" --dry-run --manifest "https://user:secret@example.invalid/sys.git" --manifest-path sys/m.yaml --manifest-ref field --distro fakefox)"; rc=$?
 check "dry run: exit 0, the git-form init with the URL masked, the password nowhere, the tool not run" \
-    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --yes"* && "$2" != *secret* ]] && [ ! -e "$3" ]' \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init https://***@example.invalid/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox --yes"* && "$2" != *secret* ]] && [ ! -e "$3" ]' \
     _ "$rc" "$out" "$MSTUB_LOG"
 check "dry run: nothing written" [ "$(reg_snapshot)" = "$snap" ]
 out="$(rsr "$GROOT" --manifest gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox)"; rc=$?
 check "the real call: init run in the folder holding only .claude/, with the location, the path and the ref as given" \
-    [ "$(cat "$MSTUB_LOG" 2>/dev/null)" = "INIT_IN:$GROOT ARGS:init gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro-dirs --distro fakefox --yes" ]
+    [ "$(cat "$MSTUB_LOG" 2>/dev/null)" = "INIT_IN:$GROOT ARGS:init gh:org/sys.git --manifest-path sys/m.yaml --manifest-ref field --distro fakefox --yes" ]
 check "the stub's root fails the gate: refused and rolled back" \
     bash -c '[ "$1" -eq 1 ] && [ "$2" = refused ] && [ "$3" = "$4" ]' _ "$rc" "$(status_of "$out")" "$(reg_snapshot)" "$snap"
 rm -f "$MSTUB_LOG"
@@ -445,8 +449,8 @@ if [ -n "$MR_PY" ]; then
         check "STATUS=registered, the gate's validate passed" \
             bash -c '[ "$1" -eq 0 ] && [ "$2" = registered ] && [[ "$3" == *"OK: adapter validate passed"* ]]' _ "$rc" "$(status_of "$out")" "$out"
         check "the line holds the name, the type and the path only" [ "$(line_of mu)" = "mu  ros2_colcon  $MROOT" ]
-        check "the tool set the folder up: its record and the repo, beside .claude/" \
-            [ -d "$MROOT/.repos-manifest" -a -d "$MROOT/fakefox/core/src/pkg_a/.git" -a -f "$MROOT/.claude/settings.local.json" ]
+        check "the tool set the folder up flat (the default): its record and the repo at <root>/core/src, beside .claude/" \
+            [ -d "$MROOT/.repos-manifest" -a -d "$MROOT/core/src/pkg_a/.git" -a ! -e "$MROOT/fakefox" -a -f "$MROOT/.claude/settings.local.json" ]
     else
         echo "  SKIPPED: vcs is not on PATH; the real tool's init needs it"
     fi
