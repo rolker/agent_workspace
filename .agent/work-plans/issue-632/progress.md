@@ -557,3 +557,43 @@ First PR-mode review, after the fix pass for F1 to F5 (8841e190..2519e791). F1, 
 - [x] (suggestion) markdown between the negation and the phrase hides it: `Not **part of #20**` counts #20 as part merged, since NEGATED needs `not` right before `part`; allow `*`/`_` between them (codex) — `.agent/scripts/sitrep_carried.sh:209`
 - [x] (suggestion) with pipefail, a roadmap larger than the pipe buffer and Python exiting before it reads stdin (an early finish() on a gh failure) makes printf fail with SIGPIPE, so Python's specific `carried=unknown (<why>)` is replaced by the generic one; it still fails safe (gemini) — `.agent/scripts/sitrep_carried.sh:442`
 - [x] (suggestion) script_reference.md's rows were not updated for the fix pass: the `_roadmap_issue_rows.sh` row names only `roadmap_issue_rows`, not the new `roadmap_unread_table_lines`, and the `update_roadmap.sh` row does not mention the warning on an exact `#N` cell in a table with no Issue and Status header (lead, governance consequence check) — `.agent/knowledge/script_reference.md:16`, `:42`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a77a145a978c62ed4, resume 1 of 3)
+
+**PR**: #636 at `5f987c4f`
+**Addressed**: Local Review at `2519e791` (2026-12-01 10:55 -05:00)
+**Commits**: 405142d3, d0402af6, 77f37537, 3d57793a, 28b8c78b, de789ea9, 5f987c4f
+
+### Actions
+- [x] must-fix: the mode check and the blob read looked at different entries for a --root below the repository top. One `git ls-tree` entry now decides both: the path is taken relative to --root, as the header documents (leading `./` dropped); the entry must name that path; its mode must be 100644/100755; the blob read is that entry's oid. Tested with a subdirectory root, reading `./docs/real.md`, `docs/real.md`, the absolute path and `././docs/real.md`. With a file at the top's docs/roadmap.md and a symlink at sub/docs/roadmap.md, `./docs/roadmap.md` and `docs/roadmap.md` give unknown. (405142d3) — `.agent/scripts/sitrep_carried.sh:176`
+- [x] the ls-tree entry's path is compared with the requested one: in sitrep_carried.sh within 405142d3 (tested with `docs/`), and in file_on_default in sitrep_root.sh. The sitrep_root.sh test calls file_on_default directly: `docs/` and `docs` are not files, `./docs/a.md` is. (28b8c78b) — `.agent/scripts/sitrep_root.sh:347`
+- [x] a closingIssuesReferences entry whose url is not a string is skipped; test with a number and a list as url (d0402af6) — `.agent/scripts/sitrep_carried.sh:366`
+- [x] the unread-table warning puts a \001 placeholder in place of `\|`, so a cell `\| #7` is not taken as `#7`; test row added (77f37537) — `.agent/scripts/update_roadmap.sh:200`
+- [x] `bare()` reads both neighbours from the original cell, and both `bare()` and PART refuse a #N run into a letter, digit, `_` or `#` (`#15abc`, `#14#15`, `#37x`); tests in both suites (3d57793a) — `.agent/scripts/_roadmap_issue_rows.sh:52`, `.agent/scripts/sitrep_carried.sh:206`
+- [x] NEGATED allows emphasis markup between the negation and "part" (`Not **part of #30**`, `_Not_ part of #31`, `Isn't *part of #32*`); "Notably, **part of #38**" still counts (3d57793a, same commit as the line above, since the tests share one fixture) — `.agent/scripts/sitrep_carried.sh:209`
+- [x] SIGPIPE: two lines. Python's own status (`PIPESTATUS[1]`) decides, and printf's broken-pipe message is silenced. Test: rows over 256 KiB with gh failing first keep "HTTP 502: bad gateway" (de789ea9) — `.agent/scripts/sitrep_carried.sh:442`
+- [x] script_reference.md: the `_roadmap_issue_rows.sh` row names `roadmap_unread_table_lines`; the `update_roadmap.sh` row names the warning (5f987c4f) — `.agent/knowledge/script_reference.md:16`, `:42`
+
+### Notes
+- The must-fix's path rule: the read now resolves every path relative to --root (the documented contract: "absolute under <root>, or relative to it"). Before, a path without `./` was read from the repository top even when --root was a subdirectory, which disagreed with that header. For a top-level root (the sit-rep's only use) nothing changes.
+- Each new test was run against the script before its fix and failed, then passed with it. The exception is `docs/` in sitrep_carried.sh: the old read already failed on it as a tree, so it passed before as well.
+- The owner's strict rule for the "what is left" sentence is unchanged. The dropped findings and the one deferred to issue 638 were not reopened.
+
+### Suites run (full pre-commit pass left to the host)
+- test_sitrep_carried.sh: `test_sitrep_carried:73 passed, 0 failed`
+- test_sitrep_root.sh: `test_sitrep_root: 93 passed, 0 failed`
+- test_roadmap_issue_rows.sh: `test_roadmap_issue_rows:11 passed, 0 failed`
+- test_update_roadmap.sh: `test_update_roadmap:24 passed, 0 failed`
+- test_issue_helpers.sh: `test_issue_helpers: 130 passed, 0 failed`
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 213 passed, 0 failed`
+- test_merge_pr_skill.sh: `test_merge_pr_skill: 132 passed, 0 failed`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 305 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 266 passed, 0 failed`
+
+### Live run
+`sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md --root . --ref main`: `carried=ok`, `roadmap_rows=79`, `stale_rows=7`, `part_merged=21`.
