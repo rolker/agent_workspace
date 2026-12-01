@@ -1796,7 +1796,7 @@ case "\$1 \$2" in
     esac ;;
     "api --hostname") printf 'a%.0s' {1..40}; echo ;;
     "issue list") echo '[{"number":4,"title":"Fix the parser","state":"OPEN","stateReason":"","closedAt":null,"url":"u"},{"number":5,"title":"Five","state":"CLOSED","stateReason":"COMPLETED","closedAt":"2026-11-02T12:00:00Z","url":"u"}]' ;;
-    "pr list") echo '[{"number":9,"title":"Parser, part 1","body":"Part of #4. The rest remains.","closingIssuesReferences":[],"mergedAt":"2026-11-20T12:00:00Z","url":"u"}]' ;;
+    "pr list") echo '[{"number":9,"title":"Parser, part 1","body":"Part of #4. The issue stays open for the rest.","closingIssuesReferences":[],"mergedAt":"2026-11-20T12:00:00Z","url":"u"}]' ;;
     *) exit 1 ;;
 esac
 EOF
@@ -1807,7 +1807,7 @@ cp "$P/docs/roadmap.md" "$SB/proj-roadmap.wt"
 printf '\n| Item | Issue | Status |\n|---|---|---|\n| Five | #5 | planned |\n' >> "$P/docs/roadmap.md"
 reset_marks
 run_step 6
-[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe rest remains.'* ]] \
+[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe issue stays open for the rest.'* ]] \
     && pass "(project 6) carried work: read for the project's own repository, the roadmap from main (a working-tree row not reported)" \
     || fail "(project 6) carried rc=$RC '$OUT'"
 cp "$SB/proj-roadmap.wt" "$P/docs/roadmap.md"; rm -f "$SB/proj-roadmap.wt"
