@@ -240,12 +240,21 @@ Codex ran (EXIT=0) on the final diff alone. It rated one finding must-fix; check
 Pre-push must-fix (false "only SIGKILL" claim) is fixed in adb3346c: design.md:351-353 and the hold_state_lock docstring now say only that SIGINT, SIGTERM and SIGHUP are held. The cold read's downgrade of Codex's must-fix holds, checked independently: an unopenable `state.lock` raises ManifestError from `_hold_flock` (system.py:626-628), caught in the clone path (sync.py:254-257, "the clone is in place but was not recorded: ...state.lock: cannot be opened: ...") and the update path (sync.py:390-393), so it is reported, never silent, and nothing is lost. One route is new and not covered by the cold read's "same failure class" argument: after a sync run as root under umask 022, `state.yaml` is 0644 (readable, and still replaceable by rename in the user's directory) but `state.lock` is 0644 root-owned, so the O_RDWR open fails where the old code succeeded. That route is reported loudly, the same root run already leaves its distro's build lock and clones root-owned, and failing early is the open suggestion below; it stays a suggestion.
 
 ### Findings
-- [ ] (cross-confirmed) Two-process test: terminate and join surviving workers in a `finally`, so a deadlock regression fails instead of hanging pytest — `tools/repos-manifest/tests/test_system.py:297`
-- [ ] (suggestion, Local Review) Open or check `state.lock` before the clone rename or remote change, so an unopenable lock (e.g. root-owned after a `sudo` sync) fails with nothing changed — `tools/repos-manifest/src/repos_manifest/system.py:507`
-- [ ] (suggestion, Local Review (Pre-Push)) Use a `Barrier(2)` instead of an Event set before the spawned workers boot — `tools/repos-manifest/tests/test_system.py:287`
-- [ ] (suggestion, Local Review (Pre-Push)) After the workers end, assert state.yaml holds each distro's last entry — `tools/repos-manifest/tests/test_system.py:300`
-- [ ] (suggestion, Local Review (Pre-Push)) In-process test: change jazzy's entry while the writer is blocked, so it shows the read happens under the lock — `tools/repos-manifest/tests/test_system.py:259`
-- [ ] (suggestion, Local Review) Design: the no-lost-update guarantee holds only when every writer is this version — `tools/repos-manifest/docs/design.md:347`
+- [x] (cross-confirmed) Two-process test: terminate and join surviving workers in a `finally`, so a deadlock regression fails instead of hanging pytest — `tools/repos-manifest/tests/test_system.py:297` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
+- [x] (suggestion, Local Review) Open or check `state.lock` before the clone rename or remote change, so an unopenable lock (e.g. root-owned after a `sudo` sync) fails with nothing changed — `tools/repos-manifest/src/repos_manifest/system.py:507` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
+- [x] (suggestion, Local Review (Pre-Push)) Use a `Barrier(2)` instead of an Event set before the spawned workers boot — `tools/repos-manifest/tests/test_system.py:287` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
+- [x] (suggestion, Local Review (Pre-Push)) After the workers end, assert state.yaml holds each distro's last entry — `tools/repos-manifest/tests/test_system.py:300` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
+- [x] (suggestion, Local Review (Pre-Push)) In-process test: change jazzy's entry while the writer is blocked, so it shows the read happens under the lock — `tools/repos-manifest/tests/test_system.py:259` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
+- [x] (suggestion, Local Review) Design: the no-lost-update guarantee holds only when every writer is this version — `tools/repos-manifest/docs/design.md:347` (deferred: owner answered merge; recorded on issue 624 (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478))
 
 ### False positives
 - (Codex, via Local Review @ `6799b16`) unopenable `state.lock` after the clone rename as must-fix — downgraded, not dismissed: the failure is reported (sync.py:254-257, 390-393) and loses no data; kept as the suggestion above.
+
+## Checkpoint
+
+**When**: 2026-12-01 09:17 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+Asked "Merge pull request 633?" with the six open suggestions listed (F1-F6), CI at 10 of 10 passing and the cold read approved, the owner answered: "Merge (Recommended)". This answers the findings checkpoint as well: the six suggestions are deferred. They are recorded as a comment on issue 624 itself (https://github.com/rolker/agent_workspace/issues/624#issuecomment-7314009478), which stays open, instead of in a new follow-up issue; the owner was told so in the question.
