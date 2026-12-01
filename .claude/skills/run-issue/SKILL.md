@@ -1083,7 +1083,11 @@ again when it does not. It never waits on GitHub.
   again at every `action=merge` (step 11: the owner's merge answer at
   `merge` or `findings`, a resumed run included), after step 11's
   re-fetch and step 9a, before the record push and `merge_pr.sh`: he may
-  answer hours later, and main moves meanwhile. A fix round the cold read
+  answer hours later, and main moves meanwhile. Not when the
+  `## Checkpoint` that holds his merge answer quotes a full-pass failure:
+  he answered a dialog that showed it (the second failure in a row
+  before the question, or a failure after his earlier merge answer), so
+  that answer stands as given and the pass does not run again for it. A fix round the cold read
   causes comes back to the first point, so the pass always reads the
   head that merges.
 - **The record.** Every full pass that passes, step 7's included, writes
@@ -1231,8 +1235,9 @@ again when it does not. It never waits on GitHub.
   new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
   the failure; on `address` the handoff quotes it too, with the merge of
   `origin/main` first when the pass ran on a trial merge (above). A `merge` answer
-  to that dialog stands as given: the pass does not run again for it
-  (its entry quotes the failure, which is what a resumed host reads).
+  to that dialog stands as given, like one to the second-failure dialog
+  before the question: the pass does not run again for it (its entry
+  quotes the failure, which is what a resumed host reads, "When" above).
 - **What remains.** Main can still move between the pass and the merge
   itself (the pass's own minutes and `merge_pr.sh`'s run). A clash then
   shows on main and in the sit-rep's line for a failing CI run on main.
@@ -1432,7 +1437,9 @@ full pass still stands for the head and the current `origin/main`, and
 runs it again, on a trial merge when main moved, when it does not. A
 failure there does not merge: it goes back to him at the checkpoint he
 answered, with the failure quoted (step 9). A merge answer he gives to
-that dialog stands as given, and the pass does not run again for it. Before
+a dialog that quoted a full-pass failure (that one, or the second failure
+in a row before the question) stands as given, and the pass does not run
+again for it. Before
 `action=merge` (row 21), still in the worktree, push the outstanding
 record commits and check that nothing is left unpushed or uncommitted
 (step 10). Then `cd` to this session's root: the `root=`

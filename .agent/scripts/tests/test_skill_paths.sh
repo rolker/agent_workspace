@@ -969,7 +969,9 @@ has "$RI" "run-issue step 9: the manifest suite imports the tested tree's code, 
 has "$RI" "run-issue steps 9 and 11: a failure before the question is the host's address; after his merge answer it goes back to him" \
     '`**Decided-by**: host (the full pass failed before the merge question; the owner'"'"'s 2026-11-13 rule sends a failure back as findings)`' \
     '**A failure after his merge answer** (at `action=merge`): no merge.' \
-    'A failure there does not merge: it goes back to him at the checkpoint he answered, with the failure quoted (step 9).'
+    'A failure there does not merge: it goes back to him at the checkpoint he answered, with the failure quoted (step 9).' \
+    'Not when the `## Checkpoint` that holds his merge answer quotes a full-pass failure' \
+    'A merge answer he gives to a dialog that quoted a full-pass failure (that one, or the second failure in a row before the question) stands as given, and the pass does not run again for it.'
 # Q2 (owner, 2026-11-30): the loop makes no Copilot request; step 9a is the
 # cold read alone.
 has "$RI" "run-issue steps 9 and 9a: no Copilot request, straight to the cold read, with his words" \
