@@ -1091,3 +1091,20 @@ Cause confirmed: `claude plugin validate .` (claude 2.1.333) creates a `claude-1
 
 ### Suites
 Through the runner, `bash .agent/scripts/tests/run_script_tests.sh -j 1 --files .agent/scripts/tests/test_plugin_manifest.sh` (before the fix: "FAILED at test_plugin_manifest.sh ... it left 1 entry behind in TMPDIR"): after it, test_plugin_manifest: 12 passed, 0 failed; "run_script_tests: all 5 suites passed in 65s (scoped run, 5 of 59)". The runner itself was not touched, so test_run_script_tests.sh was not run. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 11:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `cb0f9f5c`
+**Base**: origin/main
+**Depth**: Standard (reason: round 5 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 5 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: commit `a201a31a` only (test_plugin_manifest.sh gives `claude plugin validate` its own `mktemp -d` TMPDIR, removed by an EXIT trap). Cross-model: skipped (round-5 convergence check, per handoff). Checked: the trap removes only the quoted `mktemp -d` path, set before the trap under `set -u`; the suite has no other trap and sources nothing; exit status is unchanged (probe: EXIT trap after a failing last command keeps rc=1); with claude hidden from PATH the assertion is skipped, 11 passed, rc 0, nothing left in TMPDIR; the assertion and the runner's leak check are unchanged (runner not in the diff). Runner run `-j 1 --files test_plugin_manifest.sh`: all 5 scoped suites passed, no leak.
+
+### Findings
+- [ ] No issues found. LGTM.
