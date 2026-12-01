@@ -357,3 +357,28 @@ The test_sitrep_checks project fixture's sentence ("The rest remains.") gives an
 
 ### Checks
 Suites run, each on its own: test_sitrep_carried: 43 passed, 0 failed; test_update_roadmap: 23 passed, 0 failed; test_roadmap_issue_rows: 7 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed (1 failure on the first run, the fixture above, fixed in 699713c7); test_project_documents: 204 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_skill_paths: 266 passed, 0 failed. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 09:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-632 at `ee52cabb`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff of over 1360 changed lines across 12 files outside the work plans, including the sit-rep skill; the handoff did not carry the round-3 "no cross-model reviewers" words, so the full fix-round dispatch ran)
+**Must-fix**: 1 | **Suggestions**: 8
+**Round**: 4 | **Ship**: recommended — round 4: 1 mechanical must-fix (prev 1), not rising — fix and ship rather than another full round
+
+All seven round 3 findings are addressed in 2d71c42a..699713c7, and the "what is left" field follows the owner's strict rule (2026-12-01 Checkpoint): the adversarial reviewer's live run printed 12 non-empty fields (#295, #436, #444, #473, #477, #498, #499, #500, #501, #503, #519, #582), each naming its own issue or saying "the issue stays open"; none breaks the rule. Specialists: static analysis (shellcheck 0.9 --severity=warning from the workspace .venv on the 9 changed shell files: clean), governance, plan drift (the 40-line guard stays deferred to the pull request text), Claude adversarial (fresh; ran test_roadmap_issue_rows 7/7, test_sitrep_carried 43/43, test_update_roadmap 23/23, test_sitrep_root 90/90, test_sitrep_checks 305/305), cross-model gemini and codex (both completed). Lead reran test_sitrep_carried 43/43, test_update_roadmap 23/23, test_roadmap_issue_rows 7/7, test_sitrep_root 90/90, and reproduced each kept finding with the script's own regexes. Dropped: codex's "#21 remains open" case (the sentence names #20, so the strict rule prints it), codex's deadline point (a local committed-blob read; the clock runs from the start since 61ea437f), pipe-less tables (reported as roadmap_rows=0), gemini's roadmap=none fallback (project_document_path returns 0 with "none", so the loop is not entered), and gemini's minor parsing items.
+
+### Findings
+- [ ] (must-fix) "the issue is not closed" is in THIS_ISSUE and the header but unreachable: LEFT has no "is not closed", so "The issue is not closed; part 2 adds the CLI." gives an empty field; add "is not closed" to LEFT (and "stay open", "stayed open", "still open"), with tests (gemini; lead reproduced; adversarial) — `.agent/scripts/sitrep_carried.sh:193`, `:205`, `:72`
+- [ ] (suggestion) NOTHING_LEFT vetoes the whole sentence on any clause ("No regressions remain, and issue #632 stays open for the docs." and "#12 stays open until no reviewer finding remains." give ''), yet misses "There is no remaining work for issue #12." and "part of #632 and none of it remains.", which are printed; scope it to the LEFT word it negates (lead, adversarial, gemini, codex) — `.agent/scripts/sitrep_carried.sh:196`
+- [ ] (suggestion) SENTENCE_END splits at every newline, so a soft-wrapped body drops ("The rest of issue #12 is\nleft for a follow-up." gives '') or prints a fragment; join single newlines inside a paragraph, keeping blank lines, list items and headings as breaks, and test a wrapped body (adversarial) — `.agent/scripts/sitrep_carried.sh:199`
+- [ ] (suggestion) `(?!'s)` and NEGATED's `n't` match only an ASCII apostrophe: "This issue’s docs part remains." is printed; use `['’]` (adversarial, gemini; lead reproduced) — `.agent/scripts/sitrep_carried.sh:205`
+- [ ] (suggestion) `_done_` / `__done__` are not finished: the trailing `\b` (bash `[^[:alnum:]_]`) fails before the closing `_`, so sitrep_carried.sh reports the row stale and update_roadmap.sh rewrites it; use `(?![^\W_])` and `([^[:alnum:]]|$)` (gemini; lead reproduced both) — `.agent/scripts/sitrep_carried.sh:223`, `.agent/scripts/update_roadmap.sh:171`
+- [ ] (suggestion) a roadmap path that is a directory on the default branch passes `git cat-file -e` and `git show` prints the tree listing, giving carried=ok with roadmap_rows=0 instead of unknown, and can win over a real later candidate; require a blob (`git cat-file -t` = blob, `git cat-file blob`) (codex, gemini) — `.agent/scripts/sitrep_root.sh:411`, `.agent/scripts/sitrep_carried.sh:162`
+- [ ] (suggestion) the stale-row wording covers only NOT_PLANNED: a DUPLICATE or mixed "COMPLETED,NOT_PLANNED" reason reads as done work; say "closed as <reason>" for any reason other than COMPLETED; and the rows are read from the local default branch, so a main behind origin can report a row origin already marked done (adversarial) — `.claude/skills/sitrep/SKILL.md:1091`
+- [ ] (suggestion) `splitlines()` also splits on U+2028/U+2029, \x0b, \x0c, \x1c-\x1e and \x85, so such a character in a roadmap cell silently drops the row; use `.split("\n")` (gemini) — `.agent/scripts/sitrep_carried.sh:338`
+- [ ] (suggestion) a null node in closingIssuesReferences raises AttributeError and turns the whole check into carried=unknown; skip entries that are not objects (gemini) — `.agent/scripts/sitrep_carried.sh:316`
