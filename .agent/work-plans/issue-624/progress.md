@@ -136,3 +136,18 @@ Revised after the plan review: the two-process test reads state.yaml back after 
 **Decided-by**: host (manifest-work rule: one plan review)
 
 The revised plan (d0fa8178) takes the plan review's three must-change items as the host directed; it is not sent to a second plan review.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:25 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Branch**: feature/issue-624 at `f3506cfc`
+
+First box of #624 only; the other seven are not touched.
+
+- `system.py`: `_hold_flock` extracted from `hold_config_lock` (which now calls it); `STATE_LOCK_FILE = "state.lock"` and `hold_state_lock`, whose docstring states the lock order and that the wait happens with SIGINT/SIGTERM/SIGHUP blocked (all three `put_distro_state` call sites in `sync.py` run inside `signals_held()`, checked); `put_distro_state` reads, changes and replaces `state.yaml` inside it. Callers not restructured; no timeout or options.
+- `test_system.py`: in-process test (a write waits while the lock is held, both entries kept); two-process test (spawn, 1000 writes each, read-back after every write, zero mismatches asserted); the directory-listing assert now expects `state.lock` and `state.yaml`. `test_status.py:373` comment made plural.
+- `docs/design.md`: `state.lock` in the layout; the `state.yaml` paragraph drops the lost-update caveat and states the lock, its order, its hold, and the signals-blocked wait. Line 251 (about `config.lock`) left as is.
+- On unfixed code (lock removed in the working tree only): the in-process test failed every run ("the write did not wait"); the two-process test failed 39/40 at 200 writes, 40/40 at 1000 (mismatches 1 to 21 per worker), so 1000 is kept (about 1.4 s with the lock; 0/20 failures with the lock).
+- Tests run from the worktree with `PYTHONPATH=tools/repos-manifest/src` (confirmed `repos_manifest.__file__` is the worktree's): test_system 102, test_status 164, test_sync 36, test_sync_distros 27, test_add_distro 32, test_update_safety 69, test_clone 29: 459 passed. The rest of the repos-manifest suite was not run (CI's).
+- The plan's Serves anchor `README.md#quality-of-the-work` exists (heading "### Quality of the work"); plan not edited.
