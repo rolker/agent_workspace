@@ -809,3 +809,19 @@ This answer carries the owner's merge decision for this pull request on its stat
 
 ### Checks
 Documentation-only change. Commits made with `SKIP=validate-script-tests`; every other hook ran. No suites and no full pre-commit pass were run: the full pass is the host's before the push, and CI checks the push.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 13:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6031924c2d44471f, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #636 at `3a9d40a3`
+**Depth**: Deep (reason: 15 files, +2553 -41 on the whole diff; fix-round re-review keeps the whole-diff tier, fifth PR-mode review)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Fifth PR-mode review, after the one-line docs fix 8439ca8e. The Change log row at docs/design.md:1293 now says main was merged three times (ee52cabb, b545966a, 22202012; ee52cabb left this file unchanged): `git log --merges --first-parent HEAD ^origin/main` lists exactly those three, `git diff ee52cabb^1 ee52cabb -- docs/design.md` is empty, the row's 1347 equals `wc -l`, the edit adds or removes no line, and the row keeps the table's cell count (Claude adversarial, no findings). Pre-commit on docs/design.md passes (design anchors hook included). Cross-model: codex and gemini complete (EXIT=0 both); every point repeats one addressed, dropped or deferred earlier (separator cell count, HTML comments, NAMED boundary, the 60 s deadline, the 40-line plan guard, large issue numbers, `cat` after -r, non-list closingIssuesReferences, cut at 300, awk `=` paths, roadmap=none, a trailing slash on a symlinked root), codex's roadmap-eligibility "divergence" is the owner's Plan Review F1 decision, and gemini's new point on a linked cross-repo `[#396](...)` cell names a form no roadmap here uses (0 matches in docs/roadmap.md), so it is dropped. CI at 3a9d40a3: Validate Documentation pass (2), Validate Adapter Contract pass (2), Lint (pre-commit) and repos-manifest tests pending; the earlier shellcheck_py install failure was on 37bec57d's pull_request run, whose push run since completed with success.
+
+### Findings
+- [ ] No issues found. LGTM.
