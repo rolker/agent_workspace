@@ -253,3 +253,26 @@ Specialists: static analysis (shellcheck --severity=warning on the 9 changed she
 
 ### Checks
 Suites run, each on its own: test_roadmap_issue_rows: 6 passed, 0 failed; test_update_roadmap: 22 passed, 0 failed; test_sitrep_carried: 25 passed, 0 failed; test_sitrep_root: 90 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed (2 failures on the first run, both from this pass's changes, fixed in 0d9ef8db and 4959fc65); test_project_documents: 204 passed, 0 failed; test_issue_helpers: 130 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_skill_paths: 266 passed, 0 failed. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 08:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent abdcb173da5fbf0ca, resume 1 of 3)
+
+**Branch**: feature/issue-632 at `5d49203d`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff of over 1300 changed lines across 14 files, including the sit-rep skill; fix-round classified on the whole diff)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 3), not rising — fix and ship rather than another full round
+
+All nine round 1 findings are addressed by the fix pass at e4e5a9b1..4959fc65 (checked in the fix diff). Specialists: static analysis (shellcheck --severity=warning on the changed shell files: clean), governance, plan drift, Claude adversarial (fresh), cross-model gemini and codex (both completed). Suites rerun by the lead: test_sitrep_root 90/90, test_sitrep_checks 305/305; the adversarial reviewer ran test_roadmap_issue_rows 6/6, test_sitrep_carried 25/25, test_update_roadmap 22/22.
+
+### Findings
+- [ ] (must-fix) the "what is left" pick takes the first sentence with a LEFT word and any of issue/part/rest/later, so it can name another subject or another issue: live, issue 477 gets PR 479's "It is left for a later pull request that changes that file anyway…" (about `docs/design.md` line 105) while the sentence about the issue ("Later pull requests under this issue … (the issue stays open)") comes later; and "Part of #20. Issue #21 remains open." gives #21's sentence for #20. Skip a sentence that names other #M but not #N, prefer one naming #N or "issue" over one with only rest/later/part(s), and add fixtures shaped like PR 479's body and the #21 case (Claude adversarial, codex) — `.agent/scripts/sitrep_carried.sh:172`, `:323`
+- [ ] (suggestion) a line starting with inline code such as ```` ```x``` ```` opens a fence that never closes and hides every later table (a backtick fence's info string cannot contain a backtick); do not open a backtick fence when the rest of the line has a backtick (Claude adversarial, gemini) — `.agent/scripts/_roadmap_issue_rows.sh:50`
+- [ ] (suggestion) PART drops the last issue of an Oxford-comma list ("Part of #20, #21, and #22", "#10, #11, & #12") and counts negated mentions ("This is not part of #20.") (gemini, codex) — `.agent/scripts/sitrep_carried.sh:167`
+- [ ] (suggestion) FINISHED matches only a bare word at the start, so `**done**` or `✅ Done` rows are reported stale once their issues close; strip leading markup and symbols before the match (Claude adversarial) — `.agent/scripts/sitrep_carried.sh:174`
+- [ ] (suggestion) the plan's guard said the update_roadmap.sh change splits out if the shared reader grows past about 40 lines; its awk is now about 50 lines and the change stays in; say in the pull request why the guard was passed (codex, plan drift) — `.agent/scripts/_roadmap_issue_rows.sh:30`
+- [ ] (suggestion) a decorated or long separator nit aside, the roadmap is read before the 60 s deadline starts, which then covers only the gh calls; start the clock at entry or say in the header that it bounds the GitHub reads (codex) — `.agent/scripts/sitrep_carried.sh:164`
