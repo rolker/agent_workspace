@@ -311,10 +311,11 @@ not built, and its next `build` builds every layer. A `setup.bash` that says not
 yet is created in `<system>/<d>/`. Each path removed is built from the names the move recorded,
 the distro's directory and a layer's name below it, never from a pattern. A link at the place of
 a `build/`, `install/` or `log/` is not followed: it is refused before the question, and one
-found during the move stops it. A link below one is removed, not followed, and a directory
-below one on another filesystem than the system directory (a mount), or that is a mount point
-(a bind mount of the same filesystem among them), is refused before the question; one found
-during the move stops it with nothing in it removed.
+found during the move stops it. A link below one is removed, not followed. A directory below
+one on another filesystem than the system directory, and a mount point at or below one, named
+in `/proc/self/mountinfo`, are refused before the question; one found during the move stops it
+with nothing in it removed. Where that file cannot be read (not Linux), a mount point is found
+with `os.path.ismount`, which does not see a bind mount of a directory of the same filesystem.
 
 Recorded paths: `state.yaml`, the lock files and the text of the resolved files hold no path of
 the system and are not changed. `manifest` in `config.yaml`, when it is a path inside a
