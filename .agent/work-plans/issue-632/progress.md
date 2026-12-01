@@ -894,3 +894,19 @@ Commits made with `SKIP=validate-script-tests`; every other hook ran. Suites run
 - `test_sitrep_carried.sh` (it uses the reader): `test_sitrep_carried:78 passed, 0 failed`
 
 The full pre-commit pass and the other suites are left to the host's full pass and to CI.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 14:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #636 at `0ef78232`
+**Depth**: Deep (reason: 15 files, +2861 -41 on the whole diff; fix-round re-review keeps the whole-diff tier, after the cold read's F1 fix and a fourth merge of main)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Review of the F1 fix e189d3fb and the merge 0ef78232. F1: pipes() keeps an even run of backslashes and turns an odd run's last backslash and the pipe into \001, which out() and _replace_status_col turn back into \|, so \|, \\| and \\\| round-trip byte for byte; the reader, the row rewrite and the warning path share it; the helper-not-loaded case is still guarded by `declare -F roadmap_issue_rows` before either use; sitrep_carried.sh has no pipe splitting of its own. Claude adversarial (fresh) ran both suites under gawk, mawk and nawk (12/12, 26/26 each) and found no must-fix. Merge: main brought 21 files, none of this branch's but docs/design.md, and there only the ros2_colcon bullet (line 525) and one Change log row; the resolution follows the log's convention for merges (the earlier merge rows put main's new rows before #632's, each count its own side's file at the time, the merge row's count the merged file's): main's #625 part 2 row (1346, as on main) is first, this branch's two rows keep 1337 and 1347 (the branch file at 7084acf1 is 1347 lines), and the new row's 1351 equals `wc -l docs/design.md`. Lead checks at 0ef78232: pre-commit on docs/design.md, _roadmap_issue_rows.sh and update_roadmap.sh passes (SKIP=validate-script-tests); suites, each on its own: test_roadmap_issue_rows 12/12, test_update_roadmap 26/26, test_script_tests_hook_scope 387/387, test_sitrep_carried 78/78. Cross-model gemini and codex both completed (EXIT=0). Dropped as settled by the owner or earlier rounds: codex's deadline over the reads, separator cell count, NAMED's boundary and the what-is-left wording, the 40-line guard, the roadmap source (Plan Review F1); gemini's empty check value in SKILL.md (round 5), the non-string url test placement (the url family the owner dropped; the test catches the raise it was written for), trailing-slash root and `cat`, NAMED, THIS_ISSUE's "still open" (what-is-left phrasing), numbers beyond 2^53, roadmap=none. CI at 0ef78232: Validate Documentation pass (2), Validate Adapter Contract pass (2), Lint (pre-commit) and repos-manifest tests pending (4); none failed.
+
+### Findings
+- [ ] (suggestion) busybox awk writes gsub's "\\|" replacement as a bare pipe, so out() drops the backslash of an escaped pipe and the new and older escaped-pipe tests fail under busybox (10/12, 24/26); not introduced by e189d3fb (its parent fails the same way); rebuild with split and concatenation as _replace_status_col does, if busybox matters (Claude adversarial) — `.agent/scripts/_roadmap_issue_rows.sh:75`
+- [ ] (suggestion) NEGATED is matched against a 16-character slice before "part of", so a negation hidden behind more than 16 characters of markup or spaces ("Not **               part of #20**") is missed, and a word ending in "not" cut at the slice start reads as "not"; search the full text with pos/endpos bounds instead (codex, gemini) — `.agent/scripts/sitrep_carried.sh:440`
