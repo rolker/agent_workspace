@@ -791,3 +791,12 @@ Scope: the owner answered "Fix F1, then merge", so this entry checks only the F1
 **Decided-by**: owner
 
 The owner's answer at the findings checkpoint was "Fix F1, then merge (Recommended)": merge once the F1 fix is in and the host has checked it is that one change and its test, with no further question. The fix is ece6ad6b, checked by the host and confirmed by the integrated review at the head (0 must-fix). The fourteen deferred suggestions are recorded as a comment on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7319438469). The merge is run without relaxing flags, so merge_pr.sh waits for CI.
+
+## Checkpoint
+
+**When**: 2026-12-01 13:06 -05:00
+**After**: merge-refused
+**Decision**: address
+**Decided-by**: host (the refusal is a merge conflict, not a gate or CI refusal; the owner's "Fix F1, then merge (Recommended)" stands and the host does not ask him again for a mechanical step; he is told, and may veto)
+
+merge_pr.sh passed the review gate and the CI wait at 57524403 (all five checks passed) and then refused: the pull request conflicts with main. Pull request 639 (issue 550, changes to run-issue) merged from another session while CI ran; the one conflicting file is docs/design.md. Main is merged into the branch by a dispatched agent, which resolves that file keeping both sides; the host then runs the full pre-commit pass on the merged tree, pushes, waits for CI and merges with no relaxing flag.
