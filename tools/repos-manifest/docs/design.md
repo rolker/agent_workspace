@@ -309,7 +309,9 @@ not built, and its next `build` builds every layer. A `setup.bash` that says not
 yet is created in `<system>/<d>/`. Each path removed is built from the names the move recorded,
 the distro's directory and a layer's name below it, never from a pattern. A link at the place of
 a `build/`, `install/` or `log/` is not followed: it is refused before the question, and one
-found during the move stops it.
+found during the move stops it. A link below one is removed, not followed, and a directory
+below one on another filesystem than the system directory (a mount) is refused before the
+question; one found during the move stops it with nothing in it removed.
 
 Recorded paths: `state.yaml`, the lock files and the text of the resolved files hold no path of
 the system and are not changed. `manifest` in `config.yaml`, when it is a path inside a
@@ -326,7 +328,8 @@ every case it finds, with the next step of dealing with each and running it agai
 - An entry that moves is a link, is on another filesystem than the system directory (a rename
   cannot move it), or is a directory that is not writable; or the system directory is not
   writable. A named layer's entry that is not a directory. A link at the place of a named
-  layer's `build/`, `install/` or `log/`.
+  layer's `build/`, `install/` or `log/`. A directory below a `build/`, `install/` or `log/` the
+  move removes that is on another filesystem than the system directory (no link is followed).
 - For every `.git`, a directory or a file, found below an entry that moves (the repos the
   manifest names and any other, nested ones included; no link is followed): changes to tracked
   files; commits on any local branch, or on `HEAD`, that are not on `origin`, a repo with no

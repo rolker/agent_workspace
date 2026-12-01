@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import fcntl
 import os
-import shutil
 import stat
 import sys
 from dataclasses import dataclass, field, replace
@@ -566,6 +565,38 @@ class ListedRefusal(Refusal):
         ManifestError.__init__(self, text)
 
 
+def output_device_problems(system: Path, entries: List[str], root_device: int) -> List[str]:
+    """Every directory below a `build/`, `install/` or `log/` the move removes that is on
+    another filesystem than the system directory, such as a mount; no link is followed."""
+    tops: List[Path] = []
+    for entry in entries:
+        path = system / entry
+        if entry in OUTPUT_DIRS:
+            tops.append(path)
+        elif entry not in RESERVED_LAYERS:
+            tops.extend(path / output for output in OUTPUT_DIRS)
+    problems: List[str] = []
+    for top in tops:
+        if os.path.islink(top) or not top.is_dir():
+            continue  # a link is refused by the checks above; a file is not walked
+        errors: List[OSError] = []
+        for where, dirs, _ in os.walk(top, onerror=errors.append):
+            for name in list(dirs):
+                below = Path(where) / name
+                if not os.path.islink(below) and _device(below) != root_device:
+                    problems.append(
+                        f"{below}: is on another filesystem than {system}, below {top}, which"
+                        " the move removes; it does not remove across filesystems"
+                    )
+                    dirs.remove(name)
+        for exc in errors:
+            problems.append(
+                f"{exc.filename}: cannot be read ({exc.strerror or type(exc).__name__}), so what"
+                " is below it cannot be checked before the move removes it"
+            )
+    return problems
+
+
 def plan_move(system: Path, config: Config, name: str, env: Env, check_lock: bool = True) -> Move:
     """What the move of the flat system's one distro into `<system>/<distro>/` does, or a
     `Refusal` that lists every reason it cannot be done, with nothing changed."""
@@ -624,6 +655,7 @@ def plan_move(system: Path, config: Config, name: str, env: Env, check_lock: boo
                         f"{path / output}: is a link; the move removes build/, install/ and log/"
                         " and does not remove through a link"
                     )
+    problems.extend(output_device_problems(system, entries, root_device))
     problems.extend(git_problems(system, entries, env))
     location, path_problems = recorded_paths(system, config, distro, moving)
     problems.extend(path_problems)
@@ -727,9 +759,28 @@ def _remove_output_dir(path: Path) -> None:
             " through a link. Remove the link"
         )
     if stat.S_ISDIR(info.st_mode):
-        shutil.rmtree(path)
+        _remove_tree(path, _device(path.parent))
     else:
         os.unlink(path)
+
+
+def _remove_tree(path: Path, device: int) -> None:
+    """The directory `path` and all below it, removed without following a link and without
+    crossing into another filesystem: a directory on another stops the move before anything in
+    it is removed."""
+    if _device(path) != device:
+        raise ManifestError(
+            f"{path}: is on another filesystem than {path.parent}, and the move does not remove"
+            " across filesystems. Unmount it or move it out of the way"
+        )
+    with os.scandir(path) as found:
+        entries = list(found)
+    for entry in entries:
+        if entry.is_dir(follow_symlinks=False):
+            _remove_tree(Path(entry.path), device)
+        else:
+            os.unlink(entry.path)
+    os.rmdir(path)
 
 
 def _write_marker(system: Path, move: Move) -> None:

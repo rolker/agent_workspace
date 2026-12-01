@@ -735,3 +735,58 @@ def test_a_file_at_a_place_the_resume_needs_is_named_and_then_finished(
         assert "run `repos-manifest add-distro rolling` to finish it" in err, err
     (system / where).unlink()
     assert run(system, "add-distro", "rolling", "--yes") == 0
+
+
+def _other_device_below_build(monkeypatch):
+    """`_device` says each `build/c` is on another filesystem (a mount, say)."""
+    device = add_distro._device
+
+    def other(path):
+        path = Path(path)
+        moved = path.name == "c" and path.parent.name == "build"
+        return device(path) + 1 if moved else device(path)
+
+    monkeypatch.setattr(add_distro, "_device", other)
+
+
+def test_a_mount_below_output_the_move_removes_is_refused(flat, capsys, monkeypatch):
+    system = flat
+    _other_device_below_build(monkeypatch)
+    err = refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{system}/core/build/c: is on another filesystem than {system}, below"
+        f" {system}/core/build, which the move removes",
+    )
+    assert f"{system}/build/c: is on another filesystem" in err
+
+
+def test_the_removal_does_not_cross_into_another_filesystem(flat, capsys, monkeypatch):
+    # A mount that appears below build/ while the move is stopped is not emptied.
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_resolved")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    _other_device_below_build(monkeypatch)
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    err = capsys.readouterr().err
+    assert f"{system}/jazzy/core/build/c: is on another filesystem" in err, err
+    assert "run `repos-manifest add-distro rolling` to finish it" in err, err
+    assert (system / "jazzy/core/build/c/file.txt").is_file()
+    monkeypatch.setattr(add_distro, "_device", lambda path: os.lstat(path).st_dev)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert not os.path.lexists(system / "jazzy/core/build")
+
+
+def test_a_link_inside_build_is_removed_not_followed(flat, capsys, tmp_path):
+    system = flat
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("not the system's\n")
+    (system / "core/build/c/out").symlink_to(outside)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert (outside / "keep.txt").is_file()
+    assert not os.path.lexists(system / "jazzy/core/build")
