@@ -966,6 +966,11 @@ fi
 has "$AF" "address-findings: a host full-pass failure at merge or findings (the pass before the merge question) is an open finding" \
     '`## Checkpoint` entry (`**After**: publish`, `rounds`, `merge` or `findings`, `**Decision**: address`)' \
     'step 9'"'"'s pass before the merge question, a conflict of its trial merge with main included'
+TR="$SKILLS/triage-reviews/SKILL.md"
+has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \
+    '**CI**: <all-pass | failures-noted | pending | none>' \
+    'An empty list is never a pass' \
+    'It is never written as `all-pass`'
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
     '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \

@@ -991,7 +991,8 @@ is caught by the re-fetch before every merge checkpoint (below).
 
 When CI has not settled, say so in the dispatch: the `## Integrated
 Review` records `**CI**: pending` (a value in `triage-reviews`' own `**CI**`
-vocabulary) instead of `all-pass` / `failures-noted`. `merge_pr.sh` still
+vocabulary) instead of `all-pass` / `failures-noted`; a head on which no
+check ran is `**CI**: none`, never `all-pass`. `merge_pr.sh` still
 gates the merge on CI regardless — triaging early never merges anything
 early.
 

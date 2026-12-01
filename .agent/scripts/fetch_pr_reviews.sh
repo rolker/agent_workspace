@@ -3,6 +3,10 @@
 # Retrieves all reviews, conversation comments, and CI check status for a PR.
 # Outputs structured JSON to stdout.
 #
+# ci_checks is an empty list when no check-run exists on the head, and also
+# when the check-runs could not be fetched (a warning on stderr says so).
+# An empty list is never a pass (triage-reviews' **CI**: none or pending).
+#
 # Usage: fetch_pr_reviews.sh --pr <number>
 #
 # Designed to consolidate multiple gh api calls into a single script invocation,
