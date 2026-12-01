@@ -865,13 +865,19 @@ def run_add_distro(name: str, yes: bool) -> int:
         return stop_exit(exc, f"stopped by {signal_name(exc)}; {then}")
 
 
-def _manifest_for(system: Path, config: Config, env: Optional[Env], run: _Run):
-    unchanged = "nothing was changed"
+def _unchanged(system: Path, run: _Run) -> str:
+    """What this run changed when it ends before recording the distro: nothing, or the move it
+    finished (a resume's too)."""
     if run.moved is not None:
-        unchanged = (
+        return (
             f"distro {run.moved} is moved into {system / run.moved}/, and nothing more was"
             " changed"
         )
+    return "nothing was changed"
+
+
+def _manifest_for(system: Path, config: Config, env: Optional[Env], run: _Run):
+    unchanged = _unchanged(system, run)
     try:
         return read_recorded_manifest(system, config, env)
     except ManifestError as exc:
@@ -879,9 +885,9 @@ def _manifest_for(system: Path, config: Config, env: Optional[Env], run: _Run):
         raise ManifestError(f"the manifest is what failed; {unchanged}: {exc} {said}") from None
 
 
-def _planned(system: Path, config: Config, layout_config: Config, manifest, name: str):
+def _planned(system: Path, config: Config, layout_config: Config, manifest, name: str, run: _Run):
     """The new distro resolved from `manifest`: the config to record (`layout_config` plus the
-    distro) and its plan, or a refusal with nothing changed."""
+    distro) and its plan, or a refusal with nothing more changed."""
     label = location_label(config.manifest)
     if manifest.distros is None:
         raise Refusal(
@@ -900,7 +906,8 @@ def _planned(system: Path, config: Config, layout_config: Config, manifest, name
         plan = plan_distros([resolved])
     except (FetchFromError, ManifestError) as exc:
         raise ManifestError(
-            f"distro {name}: {exc}; nothing was changed {recorded_manifest(system, config)}"
+            f"distro {name}: {exc}; {_unchanged(system, run)}"
+            f" {recorded_manifest(system, config)}"
         ) from None
     return wanted, plan
 
@@ -936,7 +943,7 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
             env = require_tools()
         manifest = _manifest_for(system, config, env, run)
         layout_config = move.config if move is not None else config
-        wanted, plan = _planned(system, config, layout_config, manifest, name)
+        wanted, plan = _planned(system, config, layout_config, manifest, name, run)
         if env is None:
             env = require_tools()
         if not yes and not sys.stdin.isatty():
@@ -953,7 +960,8 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
                 f" distro {name} to the system in {shown_path(str(system))}? [y/N] "
             )
         if not yes and not ask(question):
-            print("Nothing was changed.")
+            unchanged = _unchanged(system, run)
+            print(unchanged[0].upper() + unchanged[1:] + ".")
             return 1
         if move is not None:
             start_move(system, config, name, env, move, run)
@@ -961,7 +969,7 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
             # manifest read again where config.yaml now records it; the question was asked.
             config = read_config(system)
             manifest = _manifest_for(system, config, env, run)
-            wanted, plan = _planned(system, config, config, manifest, name)
+            wanted, plan = _planned(system, config, config, manifest, name, run)
         return _record_and_sync(system, config, wanted, plan, name, env, run)
 
 
@@ -978,7 +986,7 @@ def _record_and_sync(
             if now != config:
                 raise Refusal(
                     f"{system / SYSTEM_DIR / CONFIG_FILE}: the system's configuration changed"
-                    " while this command was waiting; nothing was changed",
+                    f" while this command was waiting; {_unchanged(system, run)}",
                     f"Run `repos-manifest add-distro {name}` again",
                 )
             config = wanted

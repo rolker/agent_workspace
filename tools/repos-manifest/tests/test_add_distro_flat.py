@@ -611,3 +611,28 @@ def test_a_resume_of_another_name_is_refused(flat, capsys, monkeypatch):
     assert run(system, "add-distro", "humble", "--yes") == 1
     assert _unlocked(snapshot(system.parent)) == before
     assert "Run `repos-manifest add-distro rolling` to finish it" in capsys.readouterr().err
+
+
+class _Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def test_a_resume_then_no_says_the_move_was_done(flat, capsys, monkeypatch):
+    # The resume finished the move in this run, so declining the add does not say that
+    # nothing was changed.
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_entries")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    capsys.readouterr()
+    monkeypatch.setattr("sys.stdin", _Terminal("n\n"))
+    assert run(system, "add-distro", "rolling") == 1
+    out = capsys.readouterr().out
+    assert f"Moved distro jazzy into {system}/jazzy/." in out
+    assert "Nothing was changed." not in out
+    assert out.endswith(
+        f"Distro jazzy is moved into {system}/jazzy/, and nothing more was changed.\n"
+    )
+    assert not os.path.lexists(system / ".repos-manifest/moving.yaml")
+    assert _config(system)["distros"] == {"jazzy": {}}

@@ -260,7 +260,9 @@ never waited for the other way round.
 
 On success the summary and the sync's lines go to stdout, then `Distro <name> is added.`, and
 the exit status is 0. A refusal is one `ERROR:` line on stderr with its next step, exit status
-1. Answered no at the question, it prints `Nothing was changed.` and exits with 1. Once the
+1. Answered no at the question, it prints `Nothing was changed.` and exits with 1 (after a
+resume that finished a stopped move, `Distro <d> is moved into <system>/<d>/, and nothing more
+was changed.`). Once the
 distro is recorded it stays recorded: a sync that fails part way, such as a repo that cannot
 be cloned or a distro lock another run holds, gives exit status 1 and a closing line that names
 `sync --distro <name>`, which finishes it, and a stop signal ends the run with one line that
