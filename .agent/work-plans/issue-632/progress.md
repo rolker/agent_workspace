@@ -855,7 +855,42 @@ Fifth triage, after the one-line Change log fix 8439ca8e and its Local Review at
 
 ### Findings
 - [x] (must-fix) Escaped-pipe substitution treats `\\|` (escaped backslash then a delimiter) as an escaped pipe, so a row's column split is wrong and its issue is missed; the updater repeats the same substitution (Codex) — `.agent/scripts/_roadmap_issue_rows.sh:94`
-- [ ] (must-fix) Part matcher scans raw PR title and body, so "Part of #N" inside an HTML comment or fenced code block reports open issue #N as having a part merged; strip comments and code blocks first (Codex) — `.agent/scripts/sitrep_carried.sh:439`
-- [ ] (must-fix) The 60-second whole-check deadline bounds only the gh calls; the git/awk roadmap read is unbounded (the slow-read test shows it runs to completion past the limit), so a stalled read can hang the sit-rep despite the header comment's claim (Codex) — `.agent/scripts/sitrep_carried.sh:179`
-- [ ] (suggestion) NAMED's bare `#(\d+)` has no trailing boundary, so `#20abc` counts as naming #20 in the what-is-left excerpt; apply the part matcher's boundary rule (Codex; lead downgraded from must-fix: needs an unlikely token) — `.agent/scripts/sitrep_carried.sh:241`
-- [ ] (suggestion) Plan step 2 said the update_roadmap.sh fix splits to a new issue if the shared reader grows past about 40 lines; the helper is 123 lines and the fix stayed in this PR: record the owner's approval of the scope or split it (Codex) — `.agent/scripts/update_roadmap.sh:121`
+- [x] (must-fix) Part matcher scans raw PR title and body, so "Part of #N" inside an HTML comment or fenced code block reports open issue #N as having a part merged; strip comments and code blocks first (Codex) — `.agent/scripts/sitrep_carried.sh:439` (deferred: dropped by the owner's answer after the cold read; he dropped it at the second findings checkpoint, and no template here writes a Part of line inside an HTML comment or code fence)
+- [x] (must-fix) The 60-second whole-check deadline bounds only the gh calls; the git/awk roadmap read is unbounded (the slow-read test shows it runs to completion past the limit), so a stalled read can hang the sit-rep despite the header comment's claim (Codex) — `.agent/scripts/sitrep_carried.sh:179` (deferred: dropped by the owner's answer after the cold read; dropped in earlier rounds: the roadmap read is a local git object and the clock already counts it)
+- [x] (suggestion) NAMED's bare `#(\d+)` has no trailing boundary, so `#20abc` counts as naming #20 in the what-is-left excerpt; apply the part matcher's boundary rule (Codex; lead downgraded from must-fix: needs an unlikely token) — `.agent/scripts/sitrep_carried.sh:241` (deferred: dropped by the owner's answer after the cold read; he dropped it before, as part of the what-is-left rule he settled (#20abc needs a malformed token))
+- [x] (suggestion) Plan step 2 said the update_roadmap.sh fix splits to a new issue if the shared reader grows past about 40 lines; the helper is 123 lines and the fix stayed in this PR: record the owner's approval of the scope or split it (Codex) — `.agent/scripts/update_roadmap.sh:121` (deferred: dropped by the owner's answer after the cold read; answered in the pull request's Decision summary: the shared reader is itself the fix for update_roadmap.sh's fixed-column bug)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 14:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac662bb883b549142, resume 2 of 3)
+
+**PR**: #636 at `e189d3fb`
+**Addressed**: Local Review at `3a9d40a` (2026-12-01 13:12 -05:00)
+**Commits**: e189d3fb
+
+### Actions
+- [x] F1, a pipe after an escaped backslash (`\\|`) was read as an escaped pipe. Fixed: `_roadmap_issue_rows.sh` defines one awk function, `pipes()`, that counts the backslashes before each pipe (an odd number escapes it, an even number leaves it a column break). The reader, `update_roadmap.sh`'s row rewrite (`_replace_status_col`) and its warning path (through `roadmap_mark_pipes`) all use it, so a row is read the same way everywhere. Checked with gawk, mawk and busybox awk. New tests: in `test_roadmap_issue_rows.sh`, `\\|` before the Issue cell reads issue 5, while `\|` and `\\\|` stay in the item; in `test_update_roadmap.sh`, all three rows are marked done with their backslashes kept, and in the warning path only the `\\|` row warns — `.agent/scripts/_roadmap_issue_rows.sh:94`, `.agent/scripts/update_roadmap.sh:127,202`
+- [x] F2, "Part of" inside an HTML comment or code fence — `.agent/scripts/sitrep_carried.sh:439` (deferred: dropped by the owner's answer after the cold read; he dropped it at the second findings checkpoint, and no template here writes one)
+- [x] F3, the deadline does not interrupt a stalled local roadmap read — `.agent/scripts/sitrep_carried.sh:179` (deferred: dropped by the owner's answer after the cold read; dropped in earlier rounds: the read is a local git object and the clock already counts it)
+- [x] F4, NAMED's trailing boundary (`#20abc`) — `.agent/scripts/sitrep_carried.sh:241` (deferred: dropped by the owner's answer after the cold read; part of the "what is left" rule he settled)
+- [x] F5, the plan's 40-line guard — `.agent/scripts/update_roadmap.sh:121` (deferred: dropped by the owner's answer after the cold read; answered in the pull request's Decision summary: the shared reader is itself the fix for update_roadmap.sh's fixed-column bug)
+
+### Notes
+No `## Checkpoint` entry records the owner's answer, so it is quoted here. The host asked "How should the cold read be answered?" and the owner chose (2026-12-01) "Fix F1, drop the rest, then merge (Recommended)": "A fix pass makes the reader count backslashes before a pipe, with a test, and records F2 to F5 as dropped for the reasons already given."
+
+Live run, `sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md --root . --ref main`: `carried=ok`, `roadmap_rows=79`, `stale_rows=7`, `part_merged=20`.
+
+### Checks
+Commits made with `SKIP=validate-script-tests`; every other hook ran. Suites run, each on its own:
+- `test_roadmap_issue_rows.sh`: `test_roadmap_issue_rows:12 passed, 0 failed`
+- `test_update_roadmap.sh`: `test_update_roadmap:26 passed, 0 failed`
+- `test_sitrep_checks.sh`: `test_sitrep_checks: 305 passed, 0 failed`
+- `test_merge_pr_skill.sh`: `test_merge_pr_skill: 132 passed, 0 failed`
+- `test_project_documents.sh`: `test_project_documents: 204 passed, 0 failed`
+- `test_merge_pr_gate.sh`: `test_merge_pr_gate: 213 passed, 0 failed`
+- `test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 387 passed, 0 failed`
+- `test_sitrep_carried.sh` (it uses the reader): `test_sitrep_carried:78 passed, 0 failed`
+
+The full pre-commit pass and the other suites are left to the host's full pass and to CI.
