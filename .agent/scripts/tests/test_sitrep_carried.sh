@@ -297,6 +297,11 @@ go --repo "$SLUG" --roadmap docs/new.md --root "$repo" --ref main
 clean ref-missing && [[ "$OUT" == "carried=unknown (the roadmap docs/new.md cannot be read on main)" ]] \
     && [[ ! -s "$SB/calls" ]] && pass "a roadmap not on the default branch: unknown, no GitHub call" || fail "ref-missing: $OUT"
 
+rm -f "$SB/calls"
+go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref "--output=$SB/written"
+clean ref-option && [[ "$OUT" == "carried=unknown (the roadmap docs/roadmap.md cannot be read on --output=$SB/written)" ]] \
+    && [[ ! -e "$SB/written" && ! -s "$SB/calls" ]] && pass "a --ref starting with - is not an option to git: unknown, nothing written" || fail "ref-option: $OUT"
+
 echo "TEST: a CRLF roadmap gives its rows, not a confident 0"
 reset
 printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Crlf row | #14 | planned |\r\n' > "$SB/crlf.md"

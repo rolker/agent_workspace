@@ -155,7 +155,11 @@ if [[ -n "$ROADMAP" ]]; then
             "$root_abs"/*) rel="${rel#"$root_abs"/}" ;;
             /*) echo "carried=unknown (the roadmap $ROADMAP is not under $ROOT)"; exit 0 ;;
         esac
-        text="$(git -C "$root_abs" show "$REF:$rel" 2>/dev/null)" \
+        # The ref is resolved to a commit first, so a value starting with
+        # `-` is never read by git show as an option.
+        commit="$(git -C "$root_abs" rev-parse --verify --quiet --end-of-options "$REF^{commit}" 2>/dev/null)" \
+            || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
+        text="$(git -C "$root_abs" show "$commit:$rel" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
     else
         [[ -f "$ROADMAP" && -r "$ROADMAP" ]] || { echo "carried=unknown (the roadmap $ROADMAP cannot be read)"; exit 0; }
