@@ -52,3 +52,12 @@ Existing lock fit: `hold_config_lock` (`system.py:616`) is a blocking flock on `
 - [ ] Fix shape: add `STATE_LOCK_FILE = "state.lock"` and a `hold_state_lock(system)` context manager, sharing one small `_hold_flock(path)` helper with `hold_config_lock` (blocking `LOCK_EX`, same open flags and error text); wrap the read, change and `replace_file` inside `put_distro_state` in it. Taking the lock inside the function covers all three callers. No other lock is taken while it is held, so no ordering cycle with the distro or config locks.
 - [ ] Test that fails without the fix: in `tools/repos-manifest/tests`, hold `hold_state_lock` in the test, start `put_distro_state` for distro B in a thread, assert it has not finished, put distro A's entry first, release, join, and assert both entries are in `state.yaml`. Add a two-process test that runs many alternating puts of different distros and checks all entries survive.
 - [ ] Keep the other seven boxes untouched; the pull request says "Part of #624".
+
+## Checkpoint
+
+**When**: 2026-12-01 08:10 -05:00
+**After**: issue-actions
+**Decision**: proceed
+**Decided-by**: host (the four actions are directions for the plan and none changes scope; the drive covers the first box only, on the owner's "/orchestrator 625 and item 2")
+
+The issue review's actions go into the plan-task handoff as directions.
