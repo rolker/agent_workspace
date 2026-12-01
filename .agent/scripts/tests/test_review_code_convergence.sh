@@ -281,7 +281,7 @@ else
 fi
 
 # ======================================================== cold-read =====
-# run-issue step 9a (issue 452): "the fallback already ran" is a complete
+# run-issue step 9a (issue 452): "the cold read already ran" is a complete
 # PR-mode `## Local Review` whose **Depth** carries "cold read, cross-model
 # only", from the current pull request's start; never a whole-file match.
 cold_entry() {  # <heading> <status> <depth>

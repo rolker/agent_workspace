@@ -55,8 +55,8 @@ false positive, presents a structured plan, and writes one unified
 **No Copilot review is the ordinary case** (issue 452). Automatic Copilot
 review is off on every repository (owner, 2026-11-23), so a pull request
 usually has no Copilot review and no `copilot-pull-request-reviewer`
-check-run; Copilot reviews only when `run-issue` step 9a asked it, once
-per pull request, before the merge checkpoint. Triage the sources that
+check-run; Copilot reviews only when someone asked it by hand (the
+review loop makes no Copilot request, owner, 2026-11-30). Triage the sources that
 exist (the local reviews, any human review, the CI rollup) and write
 the entry as usual; an absent Copilot review is not a gap, a pending
 source or a reason to wait, and is not listed as one. A Copilot

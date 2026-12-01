@@ -915,6 +915,19 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
 has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint" \
     'After publish, CI on each push is the check on a fix pass'"'"'s commits' \
     'confirmed before the merge checkpoint, never assumed'
+# Q2 (owner, 2026-11-30): the loop makes no Copilot request; step 9a is the
+# cold read alone.
+has "$RI" "run-issue steps 9 and 9a: no Copilot request, straight to the cold read, with his words" \
+    '**No Copilot review is waited for.**' \
+    '"Drop the one Copilot review request the loop makes before each merge, going straight to the cross-model read."' \
+    '### 9a. The cold read'
+if grep -qF -- '--add-reviewer "@copilot"' "$RI"; then
+    fail "run-issue still has the loop's Copilot request (gh pr edit --add-reviewer \"@copilot\")"
+else
+    pass "run-issue makes no Copilot request of its own"
+fi
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
+    '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \
     '**Record-only commits are not pushed after each phase**' \
     '`git rev-list origin/<branch>..HEAD` prints nothing' \
