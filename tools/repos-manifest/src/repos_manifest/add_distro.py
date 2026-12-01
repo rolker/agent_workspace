@@ -433,11 +433,32 @@ def _map_path(path: str, system: Path, distro: str, moving: List[Path]):
     return None, None
 
 
-def base_problems(start: str, moving: List[Path]) -> List[str]:
+def _removed_output(path: str, system: Path, moving: List[Path]) -> Optional[Path]:
+    """The `build/`, `install/` or `log/` the move removes that `path` is or is below, as
+    written or with its links resolved; None when there is none."""
+    entries = {each.name for each in moving}
+    for candidate, top in (
+        (os.path.normpath(path), os.path.normpath(str(system))),
+        (os.path.realpath(path), os.path.realpath(system)),
+    ):
+        if not candidate.startswith(top + os.sep):
+            continue
+        parts = os.path.relpath(candidate, top).split(os.sep)
+        if parts[0] not in entries:
+            continue
+        if parts[0] in OUTPUT_DIRS:
+            return system / parts[0]
+        if parts[0] not in RESERVED_LAYERS and len(parts) > 1 and parts[1] in OUTPUT_DIRS:
+            return system / parts[0] / parts[1]
+    return None
+
+
+def base_problems(start: str, system: Path, moving: List[Path]) -> List[str]:
     """Every `base` the manifest at `start` (a real path) builds on, directly or through others,
     that would name another file after the move: an absolute path inside a directory that
-    moves, or a relative path between a directory that moves and one that does not. A relative
-    `base` is taken from the directory of the manifest naming it, after links."""
+    moves, a relative path between a directory that moves and one that does not, or a path
+    below a `build/`, `install/` or `log/` the move removes. A relative `base` is taken from the
+    directory of the manifest naming it, after links."""
     problems: List[str] = []
     seen: set = set()
     todo = [start]
@@ -452,7 +473,12 @@ def base_problems(start: str, moving: List[Path]) -> List[str]:
             continue  # the manifest read reports it
         directory = os.path.dirname(real)
         for where, written in part.base:
-            if os.path.isabs(written):
+            removed = _removed_output(os.path.join(directory, written), system, moving)
+            if removed is not None:
+                problems.append(
+                    f"{real}: {where}: {written} is below {removed}, which the move removes"
+                )
+            elif os.path.isabs(written):
                 if _within(written, moving):
                     problems.append(
                         f"{real}: {where}: {written} is an absolute path inside a directory"
@@ -495,7 +521,7 @@ def recorded_paths(
         elif mapped is not None:
             location = mapped if os.path.isabs(given) else os.path.relpath(mapped, str(system))
         if problem is None:
-            problems.extend(base_problems(os.path.realpath(absolute), moving))
+            problems.extend(base_problems(os.path.realpath(absolute), system, moving))
     if config.fetch_from is not None:
         path = local_path(config.fetch_from.prefix)
         if path is not None and _within(path, moving):

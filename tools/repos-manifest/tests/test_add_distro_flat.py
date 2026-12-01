@@ -934,3 +934,27 @@ def test_a_permission_denied_during_the_removal_names_the_directory(flat, capsys
         below.chmod(0o755)
     assert run(system, "add-distro", "rolling", "--yes") == 0
     assert not os.path.lexists(system / "jazzy/core/build")
+
+
+@pytest.mark.parametrize(
+    "base, removed",
+    [("../../build/base.yaml", "core/build"), ("../../../build/base.yaml", "build")],
+)
+def test_a_base_below_output_the_move_removes_is_refused(flat, capsys, base, removed):
+    # Both places move together, so the relative path still leads there; but the move removes
+    # the file, and the manifest would no longer read.
+    system = flat
+    inside = _manifest_in_clone(system, False)
+    (system / removed / "base.yaml").write_text("format: 1\nrepositories: {}\n")
+    data = yaml.safe_load(inside.read_text())
+    data["base"] = base
+    inside.write_text(yaml.safe_dump(data, sort_keys=False))
+    assert run(system, "show") == 0  # the base is read before the move
+    capsys.readouterr()
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{base} is below {system}/{removed}, which the move removes",
+    )

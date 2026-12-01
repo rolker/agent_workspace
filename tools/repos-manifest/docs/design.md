@@ -347,7 +347,8 @@ every case it finds, with the next step of dealing with each and running it agai
   system directory on its way); the manifest below a `build/`, `install/` or `log/` the move
   removes; a `base` the manifest builds on,
   directly or through others, given as an absolute path inside a directory that moves, or as a
-  relative path between a directory that moves and one that does not; a `fetch_from.prefix`
+  relative path between a directory that moves and one that does not, or below a `build/`,
+  `install/` or `log/` the move removes; a `fetch_from.prefix`
   that is a local path inside one (the clones' remotes name it); a repo's url in `<d>`'s resolved
   files that is a local path inside one.
 - `<d>`'s lock is held, by a `build` or a `sync` of it.
