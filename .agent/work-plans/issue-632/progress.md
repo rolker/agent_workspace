@@ -910,3 +910,22 @@ Review of the F1 fix e189d3fb and the merge 0ef78232. F1: pipes() keeps an even 
 ### Findings
 - [ ] (suggestion) busybox awk writes gsub's "\\|" replacement as a bare pipe, so out() drops the backslash of an escaped pipe and the new and older escaped-pipe tests fail under busybox (10/12, 24/26); not introduced by e189d3fb (its parent fails the same way); rebuild with split and concatenation as _replace_status_col does, if busybox matters (Claude adversarial) — `.agent/scripts/_roadmap_issue_rows.sh:75`
 - [ ] (suggestion) NEGATED is matched against a 16-character slice before "part of", so a negation hidden behind more than 16 characters of markup or spaces ("Not **               part of #20**") is missed, and a word ending in "not" cut at the slice start reads as "not"; search the full text with pos/endpos bounds instead (codex, gemini) — `.agent/scripts/sitrep_carried.sh:440`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 14:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #636 at `0ef78232`
+**Sources**: 2 (Local Review @ `0ef7823`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The pull request has no reviews and no conversation comments; no hosted review was requested. The cold read and earlier sources were answered by the fix pass before this (the owner's "Fix F1, drop the rest, then merge"), and the four older Local Review entries are stale (code changed since); nothing from them is reopened. The Local Review at 0ef78232 is approved with no must-fix. Both of its suggestions are deferred, per the owner's answer that further suggestions are recorded as deferred and the pull request merges with no must-fix and CI green. CI at 0ef78232 (two runs, 46722374393 and 46722391006): Validate Documentation pass (2), Validate Adapter Contract pass (2), Lint (pre-commit) pending (2), repos-manifest tests Python 3.10 pending (2), Python 3.14 pending (2); none failed.
+
+### Findings
+- [x] (suggestion, Local Review @ `0ef7823`) busybox awk writes gsub's "\\|" replacement as a bare pipe, so out() drops the backslash of an escaped pipe; confirmed here: test_roadmap_issue_rows.sh with busybox as awk gives 10 passed, 2 failed (gawk 12/12). Not introduced by the last fix, and this machine and CI run gawk. Note the newest Implementation entry says the fix was "checked with gawk, mawk and busybox awk", which this run contradicts for out(). — `.agent/scripts/_roadmap_issue_rows.sh:75` (deferred: owner's answer records further suggestions as deferred; no supported runner uses busybox awk; the fix is to rebuild out() with split and concatenation as _replace_status_col does)
+- [x] (suggestion, Local Review @ `0ef7823`) NEGATED is matched against a 16-character slice before "part of", so a negation behind more than 16 characters of markup or spaces is missed, and a word ending in "not" cut at the slice start reads as "not" — `.agent/scripts/sitrep_carried.sh:440` (deferred: owner's answer records further suggestions as deferred; the miss needs unusual padding in a PR title or body and only changes which open issues sitrep lists as part-merged, a read-only report)
+
+### False positives
