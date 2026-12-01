@@ -1807,7 +1807,7 @@ cp "$P/docs/roadmap.md" "$SB/proj-roadmap.wt"
 printf '\n| Item | Issue | Status |\n|---|---|---|\n| Five | #5 | planned |\n' >> "$P/docs/roadmap.md"
 reset_marks
 run_step 6
-[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe rest remains.'* ]] \
+[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe rest remains.'* ]] \
     && pass "(project 6) carried work: read for the project's own repository, the roadmap from main (a working-tree row not reported)" \
     || fail "(project 6) carried rc=$RC '$OUT'"
 cp "$SB/proj-roadmap.wt" "$P/docs/roadmap.md"; rm -f "$SB/proj-roadmap.wt"
