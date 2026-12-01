@@ -187,3 +187,30 @@ Deviations: the refusal says "register a new, empty <dir> with --manifest <file>
 
 ### Open
 - Only the layer name `worktrees` is checked for a clash at a flat root's top level, as planned.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 09:00 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-625 at `b2408ac9`
+**Base**: main
+**Depth**: Standard (reason: manifest-work lighter level, one review round; 17 files, ~1050 lines, skill and design docs touched)
+**Must-fix**: 2 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix (both mechanical); first round always re-reviews after fixes
+
+Cross-model: codex complete; gemini complete. Claude adversarial: complete (read-only, ran nothing). Static: shellcheck --severity=warning clean on the 7 changed shell files. Confirmed by running fixtures built from test_ros2_colcon.sh (scratchpad driver); the full suite was not run.
+
+### Findings
+- [ ] (must-fix) The flat `worktrees`-layer refusal also fires in `--sync` mode and names no sync step: after the layer is renamed in the manifest, `adapter sync` and `setup` still refuse (ran: tool not called). Skip the check for `--sync`, or name `_rc_tool_sync_step` in the message (codex, gemini, confirmed) — `.agent/project_types/ros2_colcon/adapter.sh:1119-1122`
+- [ ] (must-fix) The `--flat` fixture writes `layout: flat1` (`${flat:+flat}${flat:-distro-dirs}`; ran: grep shows flat1) — `.agent/scripts/tests/test_ros2_colcon.sh:2602`
+- [ ] (suggestion) `_rc_setup_already_refusal` on a flat root still prints `setup --distro <distro>` as the way to add a distro, which that root refuses; the adapter can read the layout here — `.agent/project_types/ros2_colcon/adapter.sh:1675`
+- [ ] (suggestion) `resolved/layers.txt` beside `resolved/<d>/` is silently read as flat (ran: `repos` says "no package repos found (run: adapter setup)"); refuse both together — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`
+- [ ] (suggestion) Swap race in `_rc_tool_layout`: re-check `resolved/layers.txt` before falling back to `dirs` (codex, gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`
+- [ ] (suggestion) A flat root whose first resolve never finished reads as `dirs`: refusal says "no directory under resolved/", and `setup --distro <its distro>` goes to add-distro, which gives the wrong advice — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro`
+- [ ] (suggestion) The `worktrees` collision check uses the literal name, not the registered worktrees directory — `.agent/project_types/ros2_colcon/adapter.sh:1119`
+- [ ] (suggestion) An unreadable `layers.txt` is reported as having no `# distro:` line (gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro`
+- [ ] (suggestion) A user naming several distros should get `--distro-dirs` (docs/manifest/design.md step 4 says so); the skill passes it only on an explicit ask — `.claude/skills/onboard-project/SKILL.md:286`
+- [ ] (suggestion) "What it reads" bullet still names only `resolved/<distro>/` and `<root>/<distro>/<layer>`; and a list continuation line lost its indent — `docs/manifest/design.md:170,656`
+- [ ] (suggestion) The `--manifest` takes only a local file sentence is out of date since issue 615 (left on purpose, pre-existing) — `.agent/projects.local.example:55`
