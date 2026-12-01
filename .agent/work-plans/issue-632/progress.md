@@ -333,3 +333,27 @@ All six round 2 findings are addressed in 03b38b3e..61ea437f (the 40-line guard 
 Q1 "How should the 'what is left' sentence be handled?": the owner chose "Strict rule (Recommended)": print a sentence only when it names the issue's own number or says "this issue" / "the issue stays open"; otherwise print none. This replaces further tuning of the wider pattern and answers the round 3 must-fix (the sentences picked from pull requests 293, 409 and 542) and the reviewer's open human call. The round 3 suggestion to add "still to come", "left to" and "carried to" to the pattern is moot under the strict rule unless the sentence names the issue.
 
 Q2 "What happens after the Q1 change?": the owner chose "Fix, then one more review (Recommended)": a fix pass does the Q1 change and the small suggestions, one more review round runs, and the publish question comes back to him. Nothing is pushed meanwhile.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 09:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a5a73e1c129352eea, resume 2 of 3)
+
+**Branch**: feature/issue-632 at `699713c7`
+**Addressed**: Local Review (Pre-Push) at `d95f9299` (2026-12-01 08:59 -05:00), with the owner's decision at the rounds Checkpoint (2026-12-01 09:17 -05:00)
+**Commits**: 2d71c42a, e0bc2d2a, 17b38129, 1931a8c7, 699713c7
+
+### Actions
+- [x] (must-fix) what is left follows the owner's strict rule: a sentence only when it names #N, "issue N" or "issue #N", or says "this issue" or "the issue stays open / remains open / is not closed", and has a LEFT word; "the issue's", `Issue Review`, another issue's number and part/rest/later alone are not enough; a "nothing remains" sentence is passed over; sentences also end after `.**` and `.)`; fixtures shaped like pull requests 293, 409 and 542 give an empty field, six that name the issue give their sentence; header, sit-rep skill, script_reference.md and the docs/design.md Direction row describe the field (2d71c42a) — `.agent/scripts/sitrep_carried.sh:186`
+- [x] (suggestion) LEFT adds "still to come", "left to" and "carried to", which count only in a sentence that names the issue under the strict rule (live: 436, 473 and 295 now get their sentence) (2d71c42a) — `.agent/scripts/sitrep_carried.sh:186`
+- [x] (suggestion) a sentence over 300 characters is cut at the last space with "…"; the header and the skill say so; test (2d71c42a) — `.agent/scripts/sitrep_carried.sh:208`
+- [x] (suggestion) the what-is-left tests are rewritten around the strict rule, with an off-subject "parts" sentence that now gives an empty field (2d71c42a) — `.agent/scripts/tests/test_sitrep_carried.sh:230`
+- [x] (suggestion) update_roadmap.sh takes finished as sitrep_carried.sh does (done, declined or subsumed after any leading markup) and leaves such a row alone; test (e0bc2d2a) — `.agent/scripts/update_roadmap.sh:167`
+- [x] (suggestion) `--ref` is resolved with `git rev-parse --verify --quiet --end-of-options "$REF^{commit}"` before `git show`; test with `--output=<path>` (nothing written, unknown) (17b38129) — `.agent/scripts/sitrep_carried.sh:155`
+- [x] (suggestion) U+2028/U+2029 written as `  ` in UNSAFE; test with a title holding them (1931a8c7) — `.agent/scripts/sitrep_carried.sh:225`
+
+The test_sitrep_checks project fixture's sentence ("The rest remains.") gives an empty field under the strict rule; it now says "The issue stays open for the rest." (699713c7).
+
+### Checks
+Suites run, each on its own: test_sitrep_carried: 43 passed, 0 failed; test_update_roadmap: 23 passed, 0 failed; test_roadmap_issue_rows: 7 passed, 0 failed; test_sitrep_checks: 305 passed, 0 failed (1 failure on the first run, the fixture above, fixed in 699713c7); test_project_documents: 204 passed, 0 failed; test_merge_pr_gate: 213 passed, 0 failed; test_merge_pr_skill: 132 passed, 0 failed; test_skill_paths: 266 passed, 0 failed. The full pre-commit pass is left to the host.
