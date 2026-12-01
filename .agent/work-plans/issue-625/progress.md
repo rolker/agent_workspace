@@ -242,3 +242,25 @@ Cross-model: codex complete; gemini complete. Claude adversarial: complete (read
 - `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 383 passed, 0 failed
 - `pre-commit run --files adapter.sh test_ros2_colcon.sh` (SKIP=validate-script-tests): all passed
 - Full pre-commit pass over the branch left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 09:22 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: owner
+
+The full pre-commit pass (no SKIP) at b9abb470 passed 53 of 54 script suites; the one failure is test_plugin_manifest.sh, marked as leaving an entry behind in TMPDIR (its "claude plugin validate" step leaves a claude-1000 folder). It fails the same way on main and the branch does not touch it. Asked "Publish issue 625 part 1 with this one unrelated failure?", the owner answered: "Publish, and open an issue (Recommended)" (publish; the host opens an issue for the leftover folder; a full pass whose only failure is that test counts as passed for the rest of this session). After the pass, main (pull request 633, files under tools/repos-manifest and issue 624's records only) was merged into the branch; the pass was not run again.
+
+The fix pass (40568a27, dda924a4, b690126b) fixed the review's two must-fix items and a third the host raised from suggestion (the set-up refusal printed a command a flat root refuses). It is not sent to a second review round (manifest-work rule: fix pass, no second round). Outside reviewers in the round: Gemini ran, Codex ran, both with findings of substance. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions, deferred by the fix pass, for the owner at the merge question:
+
+- **S1** resolved/layers.txt beside resolved/<d>/ is read as flat without a word; refuse both together — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout
+- **S2** Swap race in _rc_tool_layout: check resolved/layers.txt again before falling back to distro directories — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout
+- **S3** A flat root whose first resolve never finished reads as distro directories, and setup --distro <its distro> then gives the wrong advice — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro
+- **S4** The worktrees collision check uses the literal name, not the registered worktrees directory — .agent/project_types/ros2_colcon/adapter.sh:1119
+- **S5** An unreadable layers.txt is reported as having no "# distro:" line — .agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro
+- **S6** A user naming several distros should get --distro-dirs; the skill passes it only on an explicit ask — .claude/skills/onboard-project/SKILL.md:286
+- **S7** The "What it reads" bullet still names only the per-distro paths, and a list line lost its indent — docs/manifest/design.md:170,656
+- **S8** The "--manifest takes only a local file" sentence is out of date since issue 615 (older than this branch) — .agent/projects.local.example:55
