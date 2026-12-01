@@ -87,3 +87,48 @@ Host decisions, listed for his veto: the issue is delivered in two parts (part 1
 **Plan**: `.agent/work-plans/issue-625/plan.md` at `221d2163`
 
 Two parts. Part 1 (this PR, 12 files, no tool change): the adapter reads the layout from config.yaml and makes its four path helpers layout-aware, drops the flat refusal, refuses `setup --distro <other>` on a flat root until part 2; `--distro-dirs` becomes an explicit flag on register_project/register_session_root/adapter setup and one onboard-project question; session_root.sh unchanged; design text updated in the same change. Part 2 (later): `add-distro` moves a flat system, refuse-first.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 08:21 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: needs-work
+
+**Issue**: #625 — ros2_colcon: support a root without a directory per distro, and moving it to several distros later
+**Plan**: `.agent/work-plans/issue-625/plan.md` at `221d2163`
+**Branch**: `feature/issue-625`
+
+Repository: rolker/agent_workspace. Part 1 reviewed as the pull request; part 2 read only for whether part 1 blocks it (it does not: a flat root's worktrees record `distro=<its one distro>`, which stays true after a move).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, part 2 deferred. Cut: the `config.yaml` refusal tests (go with finding 1), the stub tool's flat `add-distro` (the adapter refuses before calling it). |
+| Issue alignment | Good | Wanted 1 and the owner's "Flat by default" covered. Serves: manifest-driven setup; `docs/design.md#the-design`, `docs/manifest/design.md#a-project-instance-is-a-system-directory` (checked). |
+| File targeting | Needs work | Missed files and messages, findings 3-4. |
+| Consequences | Needs work | Findings 2-4. |
+| Principle alignment | Concern | The config read breaks a written boundary rule (finding 1). |
+| ADR compliance | Good | 0023/0024 hold for flat: sessions at the root or `<root>/<layer>` (subdir=<layer>), `session_distro` answers the one distro; `worktree_enter.sh` exit 3 cannot fire on a flat root. 0022: finding 1. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle/ADR-0022]** Step 1 imports the tool's `read_config` through its venv. `docs/design.md:532` and `adapter.sh:21-22` say the tool is "called by CLI only"; `docs/manifest/design.md:169` and `adapter.sh:54` say the adapter "does not read `config.yaml` or `state.yaml`". Nothing in `.agent/` imports the tool's Python today; the status reader (`adapter.sh:1143`) uses the venv's python3 only for stdlib JSON. No CLI is cheap: `status --json` runs git on every repo and reads a git manifest over the network (`status.py:5`), and `show` resolves. Recommendation: read the layout from the resolved files the adapter already reads, the tool's stated output. Flat means `resolved/layers.txt` exists (`tools/repos-manifest/docs/design.md:315`). The distro comes from its `# distro:` head comment (`design.md:640`, `output.py:68`); `(none)` is refused. This needs no Python and no design change. Nothing resolved means the layout is unknown, and that path already exists (`--sync` runs the tool's sync with no `--distro`).
+2. **[Consequences]** In a flat system the tool sets resolved/ aside as `.repos-manifest/.resolved.new-*`/`.old-*` (`output.py` docstring). `_rc_tool_distros` (`adapter.sh:760-779`) sees only `resolved/.<d>.*`. The flat case must count these, or a call during a sync sees no layout.
+3. **[File targeting]** Messages that state `<root>/<distro>/` and that a flat root can still reach: `adapter.sh:737, 827-830, 861, 872, 876, 968-970, 578` and the header `:25-60, 349-352`. `.agent/WORKTREE_GUIDE.md:289, 326-339`; `.agent/projects.local.example:51, 56`; `.agent/knowledge/script_reference.md:28` (`init --distro-dirs`); `onboard-project/SKILL.md:302-327` (not only 316); `docs/manifest/roadmap.md:29` ("with a directory per distro").
+4. **[Consequences]** Flat puts layer `L` at `<root>/L`, and the default worktrees directory is `<root>/worktrees`. Refuse a flat root that has a layer named `worktrees` (rule 1 already reserves the name for distros).
+5. **[Consequences]** `register_project.sh:916` runs before registration and cannot know the layout without a second reader. Word it for both layouts, not "when flat".
+6. **[Scope]** The onboarding question (step 6) asks every user about an option the owner did not ask to be offered. Alternative: the dry run states the layout and the `--distro-dirs` way to ask for distro directories. Host's call.
+7. **[Tests]** Add flat cases only where the code differs: the four helpers, distro selection, `setup --distro` same/other, the unnamed layer at `<root>`, the set-aside case and finding 4. Run them in one loop over the 14 verbs with one fixture; do not duplicate the distro-dirs suite.
+
+### Summary
+
+Sound split and approach. The layout reader contradicts the adapter's stated boundary, and an easier, conforming source exists. Fix findings 1-4 in the plan, then implement.
+
+### Recommended Actions
+
+- [ ] Read the layout and distro from `resolved/layers.txt` and its `# distro:` head, not `config.yaml` (finding 1)
+- [ ] Handle flat set-aside directories (finding 2)
+- [ ] Add the missed files and messages (finding 3) and the `worktrees` layer refusal (finding 4)
+- [ ] Use layout-neutral wording at `register_project.sh:916` (finding 5); decide the onboarding question (finding 6)
