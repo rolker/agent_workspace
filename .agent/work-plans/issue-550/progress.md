@@ -1537,3 +1537,11 @@ The plan review (entry f1e222ba, plan 2b78a7d3) found one must-fix, M1: the work
 The review's item O-1 is the owner's and is not decided here: the ADR-0005 amendment changes that record's core claim for every root that chooses `never`, which is wider than his answer O4 of 2026-11-30 approved. It is asked by name, as a yes or no, at the plan checkpoint that follows the revised plan's review.
 
 This is the first host `revise` at `plan` since the restart.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 15:17 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `c7baaaa4`
+
+Fourth revision, taking plan review M1 and S1 to S9. M1: the workspace's `ci_wait` is read from the main checkout (`$ROOT_DIR`), with a test where a branch says `never` and main says `wait`. S1: the ADR note is split; part 3 carries "CI after the merge and on a schedule". S2: one `ci_wait.sh` command prints a root's value for the loop. S3: missed text places and wrong citations fixed. S4: `docs/design.md#registry-and-adapters` added. S5: the three sandbox copy lists named. S6: per-machine project versus tracked workspace asymmetry stated. S7: Modular goal named; the gate difference stays out. S8: project-name resolution, four extra tests, value and source printed every run. S9: the registration.conf reader, the `--allow-pending-review` skip and exit 2 in the header are taken. O-1 (ADR-0005/0004 amendment, wider than O4) is asked by name as a yes/no with exact text and alternatives; not decided here.
