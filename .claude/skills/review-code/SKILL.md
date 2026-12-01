@@ -221,8 +221,8 @@ converse of the round-3 check. Look in your task text for the words "cold
 read, cross-model only", which a run-issue host writes into a PR-mode
 handoff with the one agent to use, e.g. `/review-code <M> (cold
 read, cross-model only: codex; the final diff only, no earlier review
-entries or findings)`. It is the pull request's one independent read when
-Copilot is not available. When the words are there: skip 5a-5d, the
+entries or findings)`. It is the pull request's one independent read
+after publishing. When the words are there: skip 5a-5d, the
 Claude adversarial pass included, and run 5e with only the one agent the
 handoff names (`--agents codex`, or `--agents gemini`); do not read
 earlier review entries or findings from `progress.md`, the issue's

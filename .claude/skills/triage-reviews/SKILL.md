@@ -55,8 +55,8 @@ false positive, presents a structured plan, and writes one unified
 **No Copilot review is the ordinary case** (issue 452). Automatic Copilot
 review is off on every repository (owner, 2026-11-23), so a pull request
 usually has no Copilot review and no `copilot-pull-request-reviewer`
-check-run; Copilot reviews only when `run-issue` step 9a asked it, once
-per pull request, before the merge checkpoint. Triage the sources that
+check-run; Copilot reviews only when someone asked it by hand (the
+review loop makes no Copilot request, owner, 2026-11-30). Triage the sources that
 exist (the local reviews, any human review, the CI rollup) and write
 the entry as usual; an absent Copilot review is not a gap, a pending
 source or a reason to wait, and is not listed as one. A Copilot
@@ -128,6 +128,12 @@ The script:
 - Fetches PR conversation comments (issue-level comments, not code review threads)
 - Fetches CI check-runs for the PR head SHA
 - Outputs structured JSON with `head_sha`, `reviews`, `conversation_comments`, and `ci_checks`
+
+`ci_checks` is an empty list when no check has run on the head, and also
+when the check-runs could not be fetched (the script then prints
+`Warning: Failed to fetch CI check-runs` on stderr). An empty list is
+never a pass: record `**CI**: none` for the first and `**CI**: pending`
+for the second (step 7).
 
 When the hosted reviewer cannot review (its quota is exhausted, or it hit
 an error), it still posts a **review** by its own account saying so. Read
@@ -425,7 +431,7 @@ never written again):
 **PR**: #<N> at `<short-sha>`
 **Sources**: <count> (e.g., Local Review @ `<sha>`, CI rollup; Copilot @ `<sha>` only when it was requested and reviewed)
 **Cross-source confirmations**: <count>
-**CI**: <all-pass | failures-noted | pending>
+**CI**: <all-pass | failures-noted | pending | none>
 
 ### Findings
 - [ ] (cross-confirmed) <finding raised by 2+ sources> — `<file>`
@@ -435,7 +441,17 @@ never written again):
 - (<source>) <what was claimed> — <specific reason the failure mode cannot occur>
 ```
 
-`**CI**: pending` is for a triage that ran before CI settled — `/run-issue`
+`**CI**: none` means no check ran on the head: `ci_checks` is empty and
+the fetch printed no warning about check-runs. It is never written as
+`all-pass`, which needs at least one check, every one concluded and none
+failed. A review check-run (`copilot-pull-request-reviewer`, there only
+when someone requested a Copilot review by hand) is a review, not CI:
+leave it out of `ci_checks` before choosing the value, so a head where
+it is the only check-run is `none`, and its state goes on the Copilot
+source instead.
+
+`**CI**: pending` is for a triage that ran before CI settled, or that
+could not read the check-runs — `/run-issue`
 step 9 dispatches this skill once the *review sources* are in, without
 waiting for CI (issue #314). Record `pending` rather than guessing at a
 verdict; the caller re-checks CI before the merge checkpoint, and

@@ -91,9 +91,10 @@ repository itself (branch protection, labels, a git-bug bridge) belong to
 the hygiene checklist, which `audit-project` holds (#332 D4); onboarding
 ends by offering it (step 10). Onboarding never turns on automatic Copilot
 review (it is off on every repository, owner, 2026-11-23: the quota lasts
-a few days a month); Copilot reviews a pull request only when asked, by
-the review loop once per pull request (`run-issue` step 9a) or by hand
-with `gh pr edit <N> --add-reviewer "@copilot"`.
+a few days a month); Copilot reviews a pull request only when asked by
+hand, with `gh pr edit <N> --add-reviewer "@copilot"`: the review loop
+makes no Copilot request (its one read after publishing is the cold read,
+`run-issue` step 9a).
 
 The settings file `.agent/projects.d/<name>` (at a parent root, the
 chosen instance's) lives in the workspace checkout, outside this session's

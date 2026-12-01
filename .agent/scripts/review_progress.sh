@@ -773,9 +773,9 @@ cmd_plan_sha() {
 
 # ------------------------------------------------------------ cold-read ---
 # cold-read --progress <file>
-# run-issue step 9a's durable "the fallback already ran" record (issue 452):
-# the host requests Copilot, or dispatches the cold read, at most once per
-# pull request, and nothing new is stored for it. Prints "cold_read=yes"
+# run-issue step 9a's durable "the cold read already ran" record (issue
+# 452): the host dispatches the cold read at most once per pull request,
+# and nothing new is stored for it. Prints "cold_read=yes"
 # when the timeline holds, from the current pull request's start
 # (pr_start.py pr_start; a restart does not move it), a "## Local Review"
 # entry (base_type exactly that: a pre-push review is never the cold read)
