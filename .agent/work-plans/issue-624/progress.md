@@ -69,3 +69,44 @@ The issue review's actions go into the plan-task handoff as directions.
 **Plan**: `.agent/work-plans/issue-624/plan.md` at `bff7f620`
 
 Add `state.lock` and `hold_state_lock` (sharing `_hold_flock` with `hold_config_lock`) around the read, change and replace in `put_distro_state`; an in-process blocking test and a two-process alternating-puts test; the lock and its order added to the tool design. First box of #624 only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 08:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: needs-work
+
+**Issue**: #624 — repos-manifest add-distro: suggestions deferred from pull request #623
+**Plan**: `.agent/work-plans/issue-624/plan.md` at `bff7f620`
+**Branch**: `feature/issue-624`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One lock, its tests, the design lines; first box only. The `_hold_flock` extraction is the issue review's own recommendation and avoids a copy; nothing to cut. |
+| Issue alignment | Good | Covers box 1 and all four issue-review actions. Serves as written: "Goal 'Keep one current design' / data not lost; `tools/repos-manifest/docs/design.md` (layout and `state.yaml` sections)" — names a principle, not a goal, and cites no anchors (finding 3). |
+| File targeting | Good | `put_distro_state` (`system.py:503-510`) is the only writer of `state.yaml` (grep of `STATE_FILE`/`replace_file` in `src/`: `build.py:295` and `system.py:803` write other files; `add_distro.py:170` writes `config.yaml`). Readers (`read_state`, `sync.py:420`, `status.py:191`) do no read-modify-write outside it; the in-memory `state` is per distro under the distro lock. |
+| Consequences | Good | Directory-listing tests checked: only `test_system.py:244` breaks. `test_status.py:372-377` globs and unlinks every `*.lock` before `status`, so still passes (comment "the one `init`'s sync left" becomes plural). `test_interrupted.py:84` stops before any sync, so no `state.lock`. `init`'s "already set up" check (`init.py:324-333`) is `find_system`, and `sweep_asides` (`init.py:213`) only looks at `.repos-manifest-tmp-*` in the system root; neither lists `.repos-manifest/`. |
+| Principle alignment | Needs work | "Test what breaks": the two-process test as described likely passes on unfixed code (finding 1). |
+| ADR compliance | Good | ADR-0017 and ADR-0022 handled: the part's design changes in the same PR. |
+| ROS conventions | N/A | Workspace tool. |
+
+Lock order checked: the only nesting is build lock (`sync.py:408`) then state lock inside `put_distro_state`; `config.lock` is taken only in `add_distro.py:156` and released before `sync_distros` (`add_distro.py:179`); nothing takes another lock while holding the state lock. No cycle. Design line 251 is about `config.lock` and stays true.
+
+### Findings
+
+1. **[Principle alignment]** — Two-process test does not reliably fail without the fix. A lost update heals itself: each `put_distro_state` writes the worker's whole in-memory entry, so a stale overwrite of A's entry is undone by A's next put; only the very last writes racing would leave the final file wrong. Checking "both distros' last entries" at the end will mostly pass on unfixed code. Make each worker read `state.yaml` back right after every put and record a failure when its own entry is not what it just wrote (with the lock, any later writer read the file after that replace, so this holds; without it, it breaks often), then assert zero failures. Confirm the failure on unfixed code as the plan says; if it still does not fail reliably, drop the test and rely on the in-process one.
+2. **[Consequences]** — The state-lock wait runs with SIGINT/SIGTERM/SIGHUP blocked: all three callers call `put_distro_state` inside `signals_held()` (`sync.py:249` path via `record`, `sync.py:364-366`, and the other two), which uses `pthread_sigmask` (`output.py:267`). A holder stopped mid-hold (Ctrl-Z, `kill -STOP`) leaves the other sync unkillable except by SIGKILL. Either take the lock before signals are held (callers wrap `signals_held` in `hold_state_lock`) or state the behaviour in the `hold_state_lock` docstring and the design sentence. Pick one in the PR.
+3. **[Issue alignment]** — Serves line: name a workspace goal (`README.md#quality-of-the-work`) and anchors: `tools/repos-manifest/docs/design.md#the-system-directory` and `#more-than-one-distro`.
+
+### Summary
+
+The fix is right and complete in coverage; lock order is safe and the new file breaks only the one listed test. The two-process test needs a read-back check to fail without the fix, and the signals-held wait needs a decision.
+
+### Recommended Actions
+
+- [ ] Two-process test: per-put read-back check, assert zero mismatches; show it failing on unfixed code or drop it.
+- [ ] Decide: take the state lock outside `signals_held`, or document that the wait holds stop signals.
+- [ ] Fix the Serves line (goal `README.md#quality-of-the-work`, design anchors).
+- [ ] Optional: pluralise the `test_status.py:373` comment.
