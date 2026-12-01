@@ -401,3 +401,12 @@ Host directions for the revision. (1) Adapter: on a flat root, setup --distro <o
 **Plan**: `.agent/work-plans/issue-625/plan.md` at `034e4228`
 
 Part 2 revised to the plan review and the checkpoint's seven directions. The adapter never runs the move: on a flat root `setup --distro <other>` exits 1 naming `cd <root> && <tool> add-distro <other>`, and every verb refuses so while `moving.yaml` exists. The tool's add-distro refuses before the question for an existing target, a name taken in the post-move tree, an entry on another device, any `.git` under a moving entry with tracked changes, unpushed commits ("no origin" named), linked work trees or absolute paths inside a moving entry, and paths recorded under the root that cannot be mapped; a local `config.manifest` inside a moving entry is rewritten. The question says build/install/log are removed and a full rebuild follows. Order: marker (holds distro, adding, move list, the config to write), built record and setup.bash, renames, output removed at its new place, config, setup. A rerun finishes from the marker alone before any manifest read. Tests added for each stop, both-paths, manifest in a layer, resume with the manifest unreachable; other filesystem only by monkeypatch.
+
+## Checkpoint
+
+**When**: 2026-12-01 10:16 -05:00
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (manifest-work rule: one plan review)
+
+The revised part 2 plan (034e4228) takes the plan review's items as the host directed and the owner's "Remove them (Recommended)"; it is not sent to a second plan review. On the planner's open question (a registered worktrees path inside a layer would move with that layer): not handled in this part; existing package worktrees are git worktrees of the clones and are refused by the linked-worktree check.
