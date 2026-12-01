@@ -321,3 +321,12 @@ Verdict: approved, 0 must-fix. Ran `test_ros2_colcon.sh` at 4a11663f: 1617 passe
 **Decided-by**: owner
 
 Told that triage found no must-fix and ten open suggestions on pull request 634 and that the host was waiting for CI before the merge question, the owner said: "CI has been flakey so merge without ci". The merge is run with merge_pr.sh --no-wait on his word for this merge; at that moment 6 of 10 checks had passed and 4 were pending (Lint in one run, the tool's tests on Python 3.10 and 3.14). The ten suggestions were not listed to him one by one before his answer; they are deferred and recorded as a comment on issue 625 itself (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572), which stays open for part 2, and are listed in the hand-back.
+
+## Checkpoint
+
+**When**: 2026-12-01 10:02 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (part 1 merged as pull request 634; the plan names part 2 in one line only, so it is not a reviewed plan to implement)
+
+The owner started this part: "start part 2 of 625". Part 2: a flat system is moved into a directory for its distro without cloning again, in the manifest tool, so that a flat root can gain a second distro. Host directions for the plan: the tool's add-distro does the move when run on a flat system (it shows what will move and asks, with --yes as today), then adds the distro; it refuses first, with nothing changed, when a clone has uncommitted or unpushed work or when the workspace's package worktrees exist under the root; no rollback, merge or partial-move handling beyond leaving a stopped move resumable or plainly reported; build, install and log directories and setup.bash are not moved but made again; the adapter's flat-root refusal for setup --distro <other> is replaced by calling the tool; the texts that say a flat root cannot gain a distro are corrected.
