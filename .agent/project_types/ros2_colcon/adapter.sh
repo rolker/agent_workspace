@@ -1674,10 +1674,18 @@ _rc_setup_distro_cmd() {
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
 # _rc_setup_from_manifest's two checks. One way on only: adding a distro,
-# with <distro> as a placeholder, never the --distro the call gave; worded
-# for either layout (a flat root holds one distro).
+# with <distro> as a placeholder, never the --distro the call gave, on a
+# root with a directory per distro; on a flat root (_rc_tool_layout not
+# dirs), which refuses setup --distro <other>, no command: it holds one
+# distro and cannot gain another.
 _rc_setup_already_refusal() {
-    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. A root with no directory per distro holds one distro and cannot gain another yet. To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
+    local head
+    head="ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet."
+    if [ "$(_rc_tool_layout)" = dirs ]; then
+        echo "$head To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
+    else
+        echo "$head It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro; it cannot gain another." >&2
+    fi
 }
 
 # `setup --manifest <file> --distro <d> [--distro-dirs] [--role <r>]

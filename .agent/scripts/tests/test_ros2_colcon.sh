@@ -3142,10 +3142,22 @@ test_tool_flat_root() {
     assert_contains "flat: setup --distro fakefox2: names registering another root" \
         "register a new, empty <dir> with --manifest <file> --distro fakefox2, from the workspace's main checkout (with --distro-dirs" "$out"
     assert_eq "flat: setup --distro fakefox2: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
-    # The set-up refusal names both layouts.
-    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 --role dev 2>&1)" || rc=$?
-    assert_contains "flat: the set-up refusal says a flat root holds one distro" \
-        "A root with no directory per distro holds one distro and cannot gain another yet." "$out"
+    # The set-up refusal on a flat root prints no setup --distro command
+    # (refused here, above): it says the root holds one distro. Both
+    # forms that reach it (--distro with other arguments, and --manifest).
+    local mfile extra
+    mfile="$(dirname "$root")/m.manifest.yaml"
+    for extra in "--distro fakefox2 --role dev" "--manifest $mfile --distro fakefox2"; do
+        rm -f "$sb/tool.log"
+        # shellcheck disable=SC2086  # the arguments, split on purpose
+        rc=0; out="$(run_tool "$sb" "$root" setup $extra 2>&1)" || rc=$?
+        assert_eq "flat: setup $extra: exit 1" "1" "$rc"
+        assert_contains "flat: setup $extra: the set-up refusal says the root holds one distro" \
+            "is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. It has no directory per distro (the manifest tool set it up without --distro-dirs) and holds one distro; it cannot gain another." "$out"
+        assert_not_contains "flat: setup $extra: no setup --distro command printed" "setup --distro" "$out"
+        assert_not_contains "flat: setup $extra: no 'To add a distro'" "To add a distro" "$out"
+        assert_eq "flat: setup $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
     local file="$root/.repos-manifest/resolved/layers.txt"
     cp "$file" "$sb/layers.aside"
     # The head comment: (none) refused; no "# distro:" line refused.
@@ -3519,6 +3531,7 @@ test_tool_setup_distro_adds_a_distro() {
         assert_not_contains "setup --distro fakefox2 $extra: no sentence on setup with no arguments" "Setup with no arguments" "$out"
         assert_not_contains "setup --distro fakefox2 $extra: no bare relative adapter path" " .agent/scripts/adapter" "$out"
         assert_not_contains "setup --distro fakefox2 $extra: not 'needs --manifest'" "needs --manifest" "$out"
+        assert_not_contains "setup --distro fakefox2 $extra: no flat-root sentence on a root with a directory per distro" "cannot gain another" "$out"
         assert_eq "setup --distro fakefox2 $extra: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
     done
     # The command the refusal prints runs as printed (issue 629): taken
