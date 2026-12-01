@@ -816,7 +816,7 @@ mkdir -p "$HOMESB/.claude" "$SB/notes"
 printf '%s' "$WS" > "$HOMESB/.claude/agent-workspace-root"
 cp "$SCRIPT_DIR/../_settings.sh" "$WS/.agent/scripts/"
 # The root helper and what it needs, in every sandbox workspace (issue #418).
-ROOT_HELPERS="sitrep_root.sh session_root.sh _project_registry.sh _worktree_helpers.sh _issue_helpers.sh sitrep_ci_main.sh"
+ROOT_HELPERS="sitrep_root.sh session_root.sh _project_registry.sh _worktree_helpers.sh _issue_helpers.sh sitrep_ci_main.sh sitrep_carried.sh _roadmap_issue_rows.sh"
 add_helpers() { local f; for f in $ROOT_HELPERS; do cp "$SCRIPT_DIR/../$f" "$1/.agent/scripts/"; done; }
 add_helpers "$WS"
 cp -r "$SCRIPT_DIR/../../project_types" "$WS/.agent/project_types"
@@ -1599,8 +1599,9 @@ run_step 6
     && pass "(skill 6) audit: newest Re-examined date on main, commits since without merge or work-plan-only commits" || fail "(skill 6) audit rc=$RC '$OUT'"
 [[ "$OUT" == *"last_full_refresh=$D100"* && "$OUT" == *"digest_entries=2 past_30_days=1 past_90_days=1 oldest_days=100 undated=0"* ]] \
     && pass "(skill 6) research: Last verified, else Added, against 30 and 90 days" || fail "(skill 6) research '$OUT'"
-[[ "$OUT" == *"ci_main=skipped (no GitHub repository for this root)"* && ! -s "$MARK/gh" ]] \
-    && pass "(skill 6) main's CI: a root with no GitHub repository is skipped, no gh call" || fail "(skill 6) CI '$OUT' gh: $(cat "$MARK/gh" 2>/dev/null)"
+[[ "$OUT" == *"ci_main=skipped (no GitHub repository for this root)"* && ! -s "$MARK/gh" \
+    && "$OUT" == *"carried=skipped (no GitHub repository for this root: no origin remote)"* ]] \
+    && pass "(skill 6) main's CI and carried work: a root with no GitHub repository is skipped, no gh call" || fail "(skill 6) CI '$OUT' gh: $(cat "$MARK/gh" 2>/dev/null)"
 mv "$W6/.agent/scripts/sitrep_ci_main.sh" "$SB/ci_main.saved"
 run_step 6
 [[ $RC -eq 0 && "$OUT" == *"ci_main=unknown (the check did not run)"* && "$OUT" == *"audit_adrs=3"* ]] \
@@ -1794,9 +1795,22 @@ case "\$1 \$2" in
         *) echo '[]' ;;
     esac ;;
     "api --hostname") printf 'a%.0s' {1..40}; echo ;;
+    "issue list") echo '[{"number":4,"title":"Fix the parser","state":"OPEN","stateReason":"","closedAt":null,"url":"u"},{"number":5,"title":"Five","state":"CLOSED","stateReason":"COMPLETED","closedAt":"2026-11-02T12:00:00Z","url":"u"}]' ;;
+    "pr list") echo '[{"number":9,"title":"Parser, part 1","body":"Part of #4. The rest remains.","closingIssuesReferences":[],"mergedAt":"2026-11-20T12:00:00Z","url":"u"}]' ;;
     *) exit 1 ;;
 esac
 EOF
+# Carried work (issue #632): a status row whose issue is closed, only in
+# the working tree; the stale-row check reads main's roadmap, so it is not
+# reported. The part-merged issue is.
+cp "$P/docs/roadmap.md" "$SB/proj-roadmap.wt"
+printf '\n| Item | Issue | Status |\n|---|---|---|\n| Five | #5 | planned |\n' >> "$P/docs/roadmap.md"
+reset_marks
+run_step 6
+[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe rest remains.'* ]] \
+    && pass "(project 6) carried work: read for the project's own repository, the roadmap from main (a working-tree row not reported)" \
+    || fail "(project 6) carried rc=$RC '$OUT'"
+cp "$SB/proj-roadmap.wt" "$P/docs/roadmap.md"; rm -f "$SB/proj-roadmap.wt"
 reset_marks
 run_step 6
 [[ $RC -eq 0 && "$OUT" == *$'ci_main=red (1 of 1 active workflows)\nci_main_branch=main\nci_main_red=Validate: failure;'* \

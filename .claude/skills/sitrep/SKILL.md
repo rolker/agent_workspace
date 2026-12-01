@@ -888,8 +888,11 @@ read from the enclosing repository. With no default branch (no
 naming the file; the checks that read the default branch go by the file
 as committed there, so a root checked out on another branch is still
 checked, and a file only in the working tree reads "not on the default
-branch". One fact is not local: main's CI, read from GitHub for the
-root's own repository (`pr_source`) by `sitrep_ci_main.sh`.
+branch". Two facts are not local, both read from GitHub for the root's
+own repository (`pr_source`): main's CI, by `sitrep_ci_main.sh`, and
+carried work gone stale, by `sitrep_carried.sh` (roadmap rows whose
+issues are all closed, read from the roadmap as committed on the
+default branch, and open issues with a part merged).
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
@@ -997,6 +1000,21 @@ fi
 # (read only; its header gives the rules). `none` as pr_source is skipped.
 ci="$("$WS_ROOT/.agent/scripts/sitrep_ci_main.sh" --repo "$(rv pr_source)" 2>/dev/null)"
 if [ "${ci#ci_main=}" != "$ci" ]; then printf '%s\n' "$ci"; else echo "ci_main=unknown (the check did not run)"; fi
+# Carried work: roadmap rows whose issues are all closed (the roadmap as
+# committed on the default branch) and open issues with a part merged
+# (read only; its header gives the rules).
+if [ "$(rv check_part_merged)" != run ]; then
+    echo "carried=$(rv check_part_merged)"
+else
+    rm_args=(--roadmap none)
+    if [ "$(rv check_roadmap_rows)" = run ]; then
+        rm_args=(--roadmap "$(rv roadmap_default)" --root "$ROOT" --ref "$DB")
+    else
+        echo "roadmap_rows=$(rv check_roadmap_rows)"
+    fi
+    carried="$("$WS_ROOT/.agent/scripts/sitrep_carried.sh" --repo "$(rv pr_source)" "${rm_args[@]}" 2>/dev/null)"
+    if [ "${carried#carried=}" != "$carried" ]; then printf '%s\n' "$carried"; else echo "carried=unknown (the check did not run)"; fi
+fi
 ```
 
 Each problem is printed as its facts, then one judgment word: "probably
@@ -1064,9 +1082,25 @@ due", "recent" or "cannot tell" (a date or count is missing).
   ordinary case, unlike the skipped checks below, which name a file
   the reader may want to add. The sit-rep only reports: it holds no
   merge and sends no notice.
+- **Carried work**: `stale_row=` lines are roadmap rows not yet `done`
+  (nor `declined` or `subsumed`) whose issues are all closed: the
+  roadmap was not updated when they closed. One Problems line each:
+  "Roadmap: <item> (line <n>) is still <status>, but issue <N>
+  (<title>) closed on <date>", with "as not planned" for `NOT_PLANNED`,
+  so a dropped issue is not read as done work; a row naming several
+  issues names each. The rows are only reported: marking them is the
+  owner's. `part_merged=<n>` above 0 is one Problems line, "<n> open
+  issues have a part merged", and the issues are listed lower down,
+  beside the deferrals (see step 8): each `part_merged_issue=` line as
+  the issue, its pull requests, and what the latest says is left (none
+  said, when that field is empty). `carried=incomplete (<why>)` is said
+  beside those lines ("as far as read: <why>"); `carried=unknown
+  (<why>)` is one line, "Carried work: could not be read (<why>)", and
+  no count. `carried=skipped` prints nothing, as for main's CI.
 - **Skipped**: every Problems fact is the session root's. A check the
   root's files do not allow (`audit=skipped (...)`, `research=skipped
-  (...)`, `design_doc=skipped (...)`, `design_anchors=skipped (...)`) is
+  (...)`, `design_doc=skipped (...)`, `design_anchors=skipped (...)`,
+  `roadmap_rows=skipped (...)`) is
   one line naming what is missing, e.g. "Audit: skipped, this project has
   no design file" (or "keeps no design document", for `design=none`). `git_facts=skipped` is one line too: "No history
   read: this root is not a git repository of its own".
@@ -1211,6 +1245,10 @@ Running: not looked up for the next step: <why: its line names no issue of this 
 - CI on <branch>: could not be read (<why>). (only when unknown names
   no workflow, the check did not run, or the state is one step 6 does
   not name)
+- Roadmap: <item> (line <n>) is still <status>, but issue <N> (<title>)
+  closed on <date>[ as not planned]. (one per stale row)
+- <n> open issues have a part merged (listed below). (only when above 0)
+- Carried work: could not be read (<why>). (only when unknown)
 - <only when present: local main behind GitHub, a failed anchor check,
   a malformed Direction section, a step whose check could not run, a
   check skipped for a file this root does not have, worktrees that
@@ -1247,6 +1285,10 @@ run: unknown", with the reason). `/sitrep inbox` for a proposed sort.
 **Deferrals**: <k> of <n> due (under Problems).
 
 - No automatic check yet: <deferral, as written>
+
+**Part merged, issue still open**: <n>[ (as far as read: <why>)].
+
+- Issue <N>: <title>. Pull requests <list>. Left: <the sentence, or "none said">.
 ```
 
 Rules for the report:
