@@ -10,7 +10,9 @@
 #     Issue cell is exactly #<N>; the Issue and Status columns are found
 #     from the table's header row (_roadmap_issue_rows.sh), wherever they
 #     stand; a row already finished (`done`, `declined` or `subsumed`, with
-#     any markup before it, as sitrep_carried.sh reads it) is left alone
+#     any markup before it, as sitrep_carried.sh reads it) is left alone;
+#     a row with a cell that is exactly #<N> in a table with no Issue and
+#     Status header is not marked, with a one-line warning naming the line
 #   - Checklist format: changes "- [ ]" to "- [x]"
 #
 # Which file is the roadmap (issue #551) comes from project_document_path
@@ -186,6 +188,23 @@ _try_table_format() {
             fi
         fi
     done < <(roadmap_issue_rows "$roadmap" 2>/dev/null | tr '\t' '\037')
+
+    # A row with a cell that is exactly #<N> (the row this script marked by
+    # position before the header was read) in a table with no Issue and
+    # Status header is not marked; say so, one line per row, rather than
+    # leave it silently as it was. #<N> in prose, `(#7)` in a Direction
+    # Line row, is not such a cell and gets no warning.
+    local text cell
+    local -a cells
+    while IFS=$'\t' read -r line_num text; do
+        IFS='|' read -ra cells <<< "${text//\\|/}"
+        for cell in "${cells[@]}"; do
+            cell="${cell#"${cell%%[![:space:]]*}"}"; cell="${cell%"${cell##*[![:space:]]}"}"
+            [[ "$cell" == "#${ISSUE_NUM}" ]] || continue
+            echo "  ⚠️  ${label}:${line_num}: #${ISSUE_NUM} is on a row of a table with no Issue and Status header; not marked" >&2
+            break
+        done
+    done < <(roadmap_unread_table_lines "$roadmap" 2>/dev/null)
 }
 
 # Try checklist format: - [ ] Item description (#N)

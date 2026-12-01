@@ -71,6 +71,26 @@ else
     fail "got:"$'\n'"$out"
 fi
 
+echo "TEST: the table lines no readable table claims"
+out="$(roadmap_unread_table_lines "$f")"
+expected="3${T}| Line | Check |
+5${T}| A line naming (#7) | \`gh-issue 7 closed\` |
+15${T}| Item | Source | Status |
+17${T}| No issue column | s | planned |
+29${T}| Item | Issue | Status |
+30${T}| Not a header (no separator) | #98 | planned |"
+if [[ "$out" == "$expected" ]]; then
+    pass "unreadable tables' lines (not their separator rows) and a run with no separator; not the readable tables, not the fenced one"
+else
+    fail "got:"$'\n'"$out"
+fi
+out="$(printf '| Lone | #3 |\n\ntext\n| Last | #4 |' | roadmap_unread_table_lines -)"
+if [[ "$out" == "1${T}| Lone | #3 |"$'\n'"4${T}| Last | #4 |" ]]; then
+    pass "a one-line run, mid-file and at the end of the file"
+else
+    fail "one-line: $out"
+fi
+
 echo "TEST: an escaped pipe before the Issue column does not shift it"
 printf '| Item | Issue | Status |\n|---|---|---|\n| a \\| b | #5 | planned |\n' > "$f"
 out="$(roadmap_issue_rows "$f")"

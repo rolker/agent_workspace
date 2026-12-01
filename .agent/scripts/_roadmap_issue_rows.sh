@@ -21,6 +21,15 @@
 #       separator, which a reader may put in place of TAB to read empty
 #       fields) inside one becomes a space.
 #
+#   roadmap_unread_table_lines <file|->
+#       The other table lines: one `<line>\t<text>` line for each line
+#       starting with `|` (outside a fenced code block) that no table read
+#       above claims: every line of a table with no Issue or no Status
+#       column (but its separator row, which names nothing), and of a run
+#       of `|` lines with no separator row. <text> is
+#       the line as written, a TAB or \037 in it a space. update_roadmap.sh
+#       warns when a cell of such a line is exactly the #N it would mark.
+#
 #   A table is a run of lines starting with `|`; its header is its first
 #   line when the second is a separator row (`|---|:-:|`). A table with no
 #   Issue or no Status column gives no rows (the `| Line | Check |` and
@@ -29,8 +38,13 @@
 #   with CRLF line ends reads as one with LF. Reads only; prints nothing
 #   for a file with no such table.
 
-roadmap_issue_rows() {
-    awk '
+roadmap_issue_rows() { _roadmap_tables 0 "$1"; }
+roadmap_unread_table_lines() { _roadmap_tables 1 "$1"; }
+
+# One reader for both: unread=0 prints the rows of the readable tables,
+# unread=1 every other table line.
+_roadmap_tables() {
+    awk -v unread="$1" '
         function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
         function out(s) { gsub(/\001/, "\\|", s); gsub(/[\t\037]/, " ", s); return s }
         function bare(s,    o, pre, n, seen) {
@@ -44,6 +58,12 @@ roadmap_issue_rows() {
             }
             return o
         }
+        # The end of a table: a header still waiting for its second line
+        # (a one-line run) is a line no table claims.
+        function endtable() {
+            if (unread && table && !hdr) print headnr "\t" out(head)
+            table = 0
+        }
         # A CRLF file reads as an LF one (the line numbers are the same).
         { sub(/\r$/, "") }
         # A fence closes only on a line of its own character, at least as
@@ -54,7 +74,7 @@ roadmap_issue_rows() {
             mark = substr($0, RSTART, RLENGTH); sub(/^[ \t]*/, "", mark)
             rest = substr($0, RSTART + RLENGTH)
             if (!fence && !(substr(mark, 1, 1) == "`" && rest ~ /`/)) {
-                fence = 1; fch = substr(mark, 1, 1); flen = length(mark); table = 0; next
+                endtable(); fence = 1; fch = substr(mark, 1, 1); flen = length(mark); next
             }
             if (fence && substr(mark, 1, 1) == fch && length(mark) >= flen && rest ~ /^[ \t]*$/) {
                 fence = 0; table = 0; next
@@ -64,10 +84,14 @@ roadmap_issue_rows() {
         {
             line = $0
             gsub(/\\[|]/, "\001", line)
-            if (line !~ /^[ \t]*\|/) { table = 0; next }
-            if (!table) { table = 1; head = line; hdr = 0; ic = 0; sc = 0; tc = 0; next }
+            if (line !~ /^[ \t]*\|/) { endtable(); next }
+            if (!table) { table = 1; head = line; headnr = NR; hdr = 0; ic = 0; sc = 0; tc = 0; next }
             if (!hdr) {
-                if (line !~ /^[ \t]*\|[ \t|:-]*$/ || line !~ /-/) { hdr = -1; next }
+                if (line !~ /^[ \t]*\|[ \t|:-]*$/ || line !~ /-/) {
+                    hdr = -1
+                    if (unread) { print headnr "\t" out(head); print NR "\t" out(line) }
+                    next
+                }
                 hdr = 1
                 n = split(head, h, "|")
                 for (i = 2; i <= n; i++) {
@@ -77,12 +101,15 @@ roadmap_issue_rows() {
                     else if (c == "item" && !tc) tc = i
                 }
                 if (!tc) tc = 2
+                if (unread && (!ic || !sc)) print headnr "\t" out(head)
                 next
             }
-            if (hdr != 1 || !ic || !sc) next
+            if (hdr != 1 || !ic || !sc) { if (unread) print NR "\t" out(line); next }
+            if (unread) next
             split(line, f, "|")
             cell = trim(f[ic])
             printf "%d\t%d\t%d\t%s\t%s\t%s\t%s\n", NR, ic, sc, out(trim(f[tc])), out(cell), out(trim(f[sc])), bare(cell)
         }
-    ' "$1"
+        END { endtable() }
+    ' "$2"
 }
