@@ -1523,3 +1523,17 @@ The plan delivers the owner's goal with one code path and a per-root value, and 
 - [ ] (should-fix) S8: add the listed tests, specify the project-name resolution, print the resolved value and its source every run.
 - [ ] (nit) S9: consider the existing registration.conf parser; `never` with `--allow-pending-review`; exit 2 in the header.
 - [ ] (owner) O-1: the ADR-0005 amendment changes its core claim (CI + branch protection as the non-bypassable enforcement layer at merge time) for every root that chooses `never`, not only the workspace as O4 approved. That is a substantive edit to a decision record: ask it by name at the plan checkpoint as a yes/no, not shown "for his eye".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 15:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is needs-work with one must-fix; a revise is in the host's table)
+**After**: plan
+**Decision**: revise
+
+The plan review (entry f1e222ba, plan 2b78a7d3) found one must-fix, M1: the workspace's setting would be read from beside the running script, so a branch under review could set its own merge's CI wait. The plan is sent back to take M1 and the should-fix items S1 to S9.
+
+The review's item O-1 is the owner's and is not decided here: the ADR-0005 amendment changes that record's core claim for every root that chooses `never`, which is wider than his answer O4 of 2026-11-30 approved. It is asked by name, as a yes or no, at the plan checkpoint that follows the revised plan's review.
+
+This is the first host `revise` at `plan` since the restart.
