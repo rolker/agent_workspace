@@ -29,6 +29,14 @@
 #                                          read (the workspace, unregistered,
 #                                          uses the candidates)
 #         roadmap_why=<why>                empty with a roadmap, else why not
+#         roadmap_default=<path>           the roadmap the stale-row check
+#                                          reads on the default branch:
+#                                          roadmap= when set, else the file
+#                                          it would be (the setting's, else
+#                                          the first candidate), printed even
+#                                          when the working tree lacks it;
+#                                          empty for a setting of `none` or
+#                                          one that cannot be read
 #         design=<path>                    the absolute path of the root's
 #                                          design, the same way: the `design`
 #                                          setting's file (a #<heading> is
@@ -72,11 +80,21 @@
 #                                            research_digest    .agent/knowledge/research_digest.md
 #                                            design_anchors     the design file
 #                                            documentation      the design file
+#                                            roadmap_rows       the roadmap, and GitHub
+#                                            part_merged        GitHub only
 #                                          (the design file is design= above;
 #                                          without one the three are skipped
-#                                          with design_why)
+#                                          with design_why; the roadmap is
+#                                          roadmap_default=, without one
+#                                          roadmap_rows is skipped with
+#                                          roadmap_why; the two GitHub checks,
+#                                          made by sitrep_carried.sh, need a
+#                                          pr_source, else they are skipped
+#                                          with "no GitHub repository for this
+#                                          root: <pr_source_why>")
 #                                          design_anchors reads the file as it
-#                                          is in the root. The other three
+#                                          is in the root; part_merged reads
+#                                          no file. The other four
 #                                          read it from the default branch, so
 #                                          they need own_repo=yes, a default
 #                                          branch, and the file committed on
@@ -379,6 +397,11 @@ if [[ "$WORKTREES" != true ]]; then
     doc_lookup roadmap
     roadmap=""; [[ -n "$DOC_REL" ]] && roadmap="$ROOT/$DOC_REL"
     roadmap_why="$DOC_WHY"
+    # The stale-row check reads the roadmap from the default branch, so it
+    # takes the file even when only the default branch has it, as the
+    # design checks do.
+    roadmap_rel="${DOC_REL:-$DOC_MISSING}"
+    roadmap_default=""; [[ -n "$roadmap_rel" ]] && roadmap_default="$ROOT/$roadmap_rel"
     doc_lookup design
     # The design checks take the file even when only the default branch
     # has it (check() tells); only `none` or a setting that cannot be read
@@ -410,6 +433,7 @@ if [[ "$WORKTREES" != true ]]; then
     echo "record_name=$record_name"
     echo "roadmap=$roadmap"
     echo "roadmap_why=$roadmap_why"
+    echo "roadmap_default=$roadmap_default"
     echo "design=$design"
     echo "design_why=$design_why"
     echo "own_repo=$OWN_REPO"
@@ -424,6 +448,24 @@ if [[ "$WORKTREES" != true ]]; then
     check research_digest .agent/knowledge/research_digest.md yes
     design_check design_anchors no
     design_check documentation yes
+    # The carried-work checks (sitrep_carried.sh) read GitHub for the root's
+    # own repository; the stale-row one also reads the roadmap as committed
+    # on the default branch.
+    if [[ -z "$roadmap_rel" ]]; then
+        echo "check_roadmap_rows=skipped ($roadmap_why)"
+    else
+        rows_line="$(check roadmap_rows "$roadmap_rel" yes)"
+        if [[ "$rows_line" == "check_roadmap_rows=run" && "$PR_SOURCE" == none ]]; then
+            echo "check_roadmap_rows=skipped (no GitHub repository for this root: $PR_SOURCE_WHY)"
+        else
+            echo "$rows_line"
+        fi
+    fi
+    if [[ "$PR_SOURCE" == none ]]; then
+        echo "check_part_merged=skipped (no GitHub repository for this root: $PR_SOURCE_WHY)"
+    else
+        echo "check_part_merged=run"
+    fi
     exit 0
 fi
 

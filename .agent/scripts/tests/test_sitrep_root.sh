@@ -151,8 +151,8 @@ root_of "$WSC"
     && "$(val pr_source)" == acme/ws ]] \
     && pass "workspace: root, type, record name, roadmap, own repository, default branch, pull-request source" \
     || fail "workspace: rc=$RC '$OUT' err='$ERR'"
-[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 4 && "$(grep -c '^check_' <<< "$OUT")" -eq 4 ]] \
-    && pass "workspace: all four Problems checks run" || fail "workspace checks: '$OUT'"
+[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 6 && "$(grep -c '^check_' <<< "$OUT")" -eq 6 ]] \
+    && pass "workspace: all six Problems checks run" || fail "workspace checks: '$OUT'"
 mkdir -p "$WSC/worktrees/workspace"
 g -C "$WSC" worktree add -q -b feature/issue-3 "$WSC/worktrees/workspace/issue-workspace-3" 2>/dev/null
 root_of "$WSC/worktrees/workspace/issue-workspace-3"
@@ -185,7 +185,8 @@ root_of "$R/other"
     && pass "design files only in the working tree: the history checks say they are not on the default branch" || fail "other uncommitted: '$OUT'"
 g -C "$R/other" add -A && g -C "$R/other" commit -q -m design
 root_of "$R/other"
-[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 4 ]] && pass "project with its own docs/design.md and digest committed: the checks run" || fail "other checks: '$OUT'"
+# Five: the four design and digest checks and part_merged (it has no roadmap).
+[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 5 && "$(val check_roadmap_rows)" == skipped* ]] && pass "project with its own docs/design.md and digest committed: the checks run" || fail "other checks: '$OUT'"
 g -C "$R/other" checkout -q -b older HEAD~1
 root_of "$R/other"
 [[ "$(val check_decision_register)" == run && "$(val check_research_digest)" == run && "$(val check_documentation)" == run \
@@ -212,7 +213,8 @@ root_of "$R/keyed"
 [[ $RC -eq 0 && "$(val roadmap)" == "$R/keyed/notes/plan.md" && "$(val design)" == "$R/keyed/docs/arch/design.md" \
     && "$(val roadmap_why)" == "" && "$(val design_why)" == "" ]] \
     && pass "set: roadmap= and design= are the settings' files (the #heading dropped), not the candidates" || fail "keyed: rc=$RC '$OUT' err='$ERR'"
-[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 3 && "$(val check_research_digest)" == "skipped (.agent/knowledge/research_digest.md not in this root)" ]] \
+[[ "$(grep -c '^check_.*=run$' <<< "$OUT")" -eq 5 && "$(val check_research_digest)" == "skipped (.agent/knowledge/research_digest.md not in this root)" \
+    && "$(val check_roadmap_rows)" == run && "$(val roadmap_default)" == "$R/keyed/notes/plan.md" ]] \
     && pass "set: the design checks run on the setting's file" || fail "keyed checks: '$OUT'"
 root_of "$R/nonedoc"
 [[ $RC -eq 0 && "$(val roadmap)" == "" && "$(val design)" == "" \
@@ -689,6 +691,43 @@ RC=0; OUT="$(cd "$WSC" && bash "$SR" --worktrees 2>"$SB/err")" || RC=$?
 [[ $RC -eq 1 && -z "$OUT" && "$(cat "$SB/err")" == *"no worktree list"* ]] \
     && pass "output that is not JSON: exit 1, said so, no list" || fail "not json: rc=$RC '$OUT' err='$(cat "$SB/err")'"
 cp "$SB/wl.saved" "$WSC/.agent/scripts/worktree_list.sh"
+
+echo "TEST: the carried-work checks (issue #632): the roadmap on the default branch, and a GitHub repository"
+root_of "$WSC"
+[[ "$(val check_roadmap_rows)" == run && "$(val check_part_merged)" == run && "$(val roadmap_default)" == "$WSC/docs/roadmap.md" ]] \
+    && pass "workspace: both run on its committed roadmap" || fail "ws carried: '$OUT'"
+# proj's docs/roadmap.md was written after its only commit: it is in the
+# working tree, not on main.
+root_of "$R/proj"
+[[ "$(val roadmap)" == "$R/proj/docs/roadmap.md" && "$(val roadmap_default)" == "$R/proj/docs/roadmap.md" \
+    && "$(val check_roadmap_rows)" == "skipped (docs/roadmap.md not on the default branch main)" \
+    && "$(val check_part_merged)" == run ]] \
+    && pass "a roadmap only in the working tree: not on the default branch; part_merged still runs" || fail "proj carried: '$OUT'"
+root_of "$R/noroad"
+[[ "$(val roadmap)" == "" && "$(val roadmap_default)" == "$R/noroad/docs/roadmap.md" \
+    && "$(val check_roadmap_rows)" == "skipped (docs/roadmap.md not in this root)" ]] \
+    && pass "no roadmap anywhere: skipped, not in this root" || fail "noroad carried: '$OUT'"
+mkdir -p "$R/noroad/docs"; printf 'r\n' > "$R/noroad/docs/roadmap.md"
+g -C "$R/noroad" add -A && g -C "$R/noroad" commit -q -m roadmap
+g -C "$R/noroad" checkout -q -b gone-roadmap
+g -C "$R/noroad" rm -q docs/roadmap.md && g -C "$R/noroad" commit -q -m drop
+root_of "$R/noroad"
+[[ "$(val roadmap)" == "" && "$(val roadmap_default)" == "$R/noroad/docs/roadmap.md" && "$(val check_roadmap_rows)" == run ]] \
+    && pass "a roadmap only on the default branch (the branch checked out dropped it): runs on main's copy" || fail "noroad on branch: '$OUT'"
+g -C "$R/noroad" checkout -q main
+root_of "$R/nonedoc"
+[[ "$(val roadmap_default)" == "" && "$(val check_roadmap_rows)" == "skipped (this project keeps no roadmap document (roadmap=none in its settings))" \
+    && "$(val check_part_merged)" == run ]] \
+    && pass "roadmap=none: the stale-row check skipped with the reason" || fail "nonedoc carried: '$OUT'"
+printf 'r\n' > "$R/gitlab/ROADMAP.md"
+g -C "$R/gitlab" add -A && g -C "$R/gitlab" commit -q -m roadmap
+root_of "$R/gitlab"
+[[ "$(val check_roadmap_rows)" == "skipped (no GitHub repository for this root: origin not recognised as GitHub)" \
+    && "$(val check_part_merged)" == "skipped (no GitHub repository for this root: origin not recognised as GitHub)" ]] \
+    && pass "no GitHub repository: both skipped, saying why" || fail "gitlab carried: '$OUT'"
+root_of "$R/host"
+[[ "$(val check_part_merged)" == "skipped (no GitHub repository for this root: this root is not a git repository of its own)" ]] \
+    && pass "no repository of its own: part_merged skipped" || fail "host carried: '$OUT'"
 
 echo ""
 echo "test_sitrep_root: ${PASS} passed, ${FAIL} failed"
