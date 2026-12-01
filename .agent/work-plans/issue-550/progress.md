@@ -998,3 +998,28 @@ Open: F1 (must-fix), the owner's waiver of a failed pass only holds while the `F
 The fix pass fixes F1, F2, F4 and F5. F3 is left as it is and deferred: it only sends a failure to the owner one round early, and is listed for his veto.
 
 The full pre-commit pass is not run now: it runs once publish is the chosen answer.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 2 of 3)
+
+**Branch**: feature/issue-550 at `94ff400e`
+**Addressed**: Local Review (Pre-Push) at `2e9f326e` (2026-12-01 10:53 -05:00)
+**Commits**: 9d5040d0, 9a55b20b, 7edee44f, 94ff400e
+
+Part 2a round-3 fixes; text only. `merge_pr.sh`, its tests, the ADRs, workflows and every script's behaviour untouched; nothing presumes the CI wait is removed.
+
+### Actions
+- [x] F1 his waiver over a failed pass checks only the head and main parts of the stands test, with no manifest count condition, and the failed line has its own grep (`^Full pass: failed on `); pinned (9d5040d0) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] F2 step 7's pass reads "in a row" from `pr_start.py`'s pull-request start (step 13); that boundary follows a `merge` answer only, so a pull request closed unmerged draws none and the reading is conservative (owner asked one round early), said in the text; pinned (9a55b20b) — run-issue step 7
+- [x] F3 manifest-rule publish does not reset an earlier pre-merge failure — `host_standing_rules.md:56` (deferred: conservative on purpose: it only sends a failure to the owner one round early; listed for his veto)
+- [x] F4 one rule: whenever the entry says `trial-merged with main <main sha>`, conflict or not, the fix merges that recorded SHA first; run-issue's conflict sentence matches (7edee44f) — `address-findings/SKILL.md` step 2, run-issue step 9
+- [x] F5 no pass runs before a `findings` dialog, so the host-column exception is removed; the owner column keeps every answer to a `findings` dialog shown again after his merge answer failed the pass (94ff400e) — `orchestrator/SKILL.md:78`
+
+### Mechanism choices (for the owner's veto)
+- F2: no script change; a pull request closed unmerged still counts toward "in a row" for step 7's pass.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
