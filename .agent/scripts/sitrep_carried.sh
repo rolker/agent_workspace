@@ -49,7 +49,8 @@
 # row is stale when its status is not finished and every one of its issues
 # is CLOSED in the issue list; finished is a status starting with `done`,
 # `declined` or `subsumed` (a word, any case, after any leading markup or
-# symbols: `**done**` and `✅ Done` are finished). A reopened issue is OPEN, so
+# symbols, and with markup after it: `**done**`, `_done_` and `✅ Done` are
+# finished, `doneness` is not). A reopened issue is OPEN, so
 # its row is not stale. <closed date> is the latest close among the row's
 # issues, a local date; <reason> is GitHub's stateReason (COMPLETED,
 # NOT_PLANNED; `unstated` when GitHub gives none), the distinct ones joined
@@ -246,9 +247,11 @@ def what_is_left(title, body, n):
             return t
     return ""
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
-# Leading markup and symbols (`**done**`, `✅ Done`, `~~x~~`) are not the word.
+# Markup and symbols around it (`**done**`, `_done_`, `✅ Done`, `~~x~~`) are
+# not the word; a letter or digit right after it makes another word
+# (`doneness`).
 # update_roadmap.sh reads finished the same way, and leaves such a row alone.
-FINISHED = re.compile(r"(?i)^[\W_]*(done|declined|subsumed)\b")
+FINISHED = re.compile(r"(?i)^[\W_]*(done|declined|subsumed)(?![^\W_])")
 # Control characters, and the line and paragraph separators U+2028/U+2029.
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 

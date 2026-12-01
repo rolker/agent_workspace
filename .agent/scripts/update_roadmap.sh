@@ -167,8 +167,9 @@ _try_table_format() {
         FOUND_MATCH=true
         # Finished as sitrep_carried.sh reads it (its FINISHED): done,
         # declined or subsumed as a word, after any leading markup or
-        # symbols (`**done**`, `✅ Done`). Such a row is left as written.
-        if [[ "${status_col,,}" =~ ^[^[:alnum:]]*(done|declined|subsumed)([^[:alnum:]_]|$) ]]; then
+        # symbols and with markup after it (`**done**`, `_done_`, `✅ Done`).
+        # Such a row is left as written.
+        if [[ "${status_col,,}" =~ ^[^[:alnum:]]*(done|declined|subsumed)([^[:alnum:]]|$) ]]; then
             echo "  ${label}: #${ISSUE_NUM} already marked ${status_col}" >&2
             continue
         fi

@@ -170,10 +170,10 @@ clean notable && grep -qx 'roadmap_rows=0' <<< "$OUT" && grep -qx 'stale_rows=0'
 
 echo "TEST: a finished status with markup or a symbol before the word is finished"
 reset
-printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #11 | **done** |\n| Tick | #11 | ✅ Done |\n| Struck | #11 | ~~declined~~ |\n| Open | #11 | **planned** |\n' > "$SB/marked.md"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #11 | **done** |\n| Tick | #11 | ✅ Done |\n| Struck | #11 | ~~declined~~ |\n| Under | #11 | _done_ |\n| Under2 | #11 | __done__ |\n| Open | #11 | **planned** |\n' > "$SB/marked.md"
 go --repo "$SLUG" --roadmap "$SB/marked.md"
-clean marked && [[ "$(grep -c '^stale_row=' <<< "$OUT")" -eq 1 ]] && grep -q "^stale_row=6${T}Open${T}\*\*planned\*\*${T}" <<< "$OUT" \
-    && pass "**done**, ✅ Done and ~~declined~~ finished; **planned** still stale" || fail "marked: $OUT"
+clean marked && [[ "$(grep -c '^stale_row=' <<< "$OUT")" -eq 1 ]] && grep -q "^stale_row=8${T}Open${T}\*\*planned\*\*${T}" <<< "$OUT" \
+    && pass "**done**, ✅ Done, ~~declined~~, _done_ and __done__ finished; **planned** still stale" || fail "marked: $OUT"
 
 echo "TEST: part merged"
 reset

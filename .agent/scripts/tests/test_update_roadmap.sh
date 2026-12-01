@@ -322,13 +322,14 @@ fi
 echo "TEST: a finished status with markup is left alone, as sitrep_carried.sh reads it (issue #632)"
 root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
 mkdir -p "$root/docs"
-printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #7 | **done** |\n| Tick | #7 | ✅ Done |\n| Declined | #7 | declined |\n| Doneness | #7 | doneness |\n' > "$root/docs/roadmap.md"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #7 | **done** |\n| Tick | #7 | ✅ Done |\n| Declined | #7 | declined |\n| Doneness | #7 | doneness |\n| Under | #7 | _done_ |\n| Under2 | #7 | __done__ |\n' > "$root/docs/roadmap.md"
 "$UPDATE" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/finished.err"
 f="$root/docs/roadmap.md"
 if grep -qxF '| Bold | #7 | **done** |' "$f" && grep -qxF '| Tick | #7 | ✅ Done |' "$f" \
     && grep -qxF '| Declined | #7 | declined |' "$f" && grep -qxF '| Doneness | #7 | done |' "$f" \
+    && grep -qxF '| Under | #7 | _done_ |' "$f" && grep -qxF '| Under2 | #7 | __done__ |' "$f" \
     && grep -qF 'already marked **done**' "$TMP_ROOT/finished.err"; then
-    pass "(finished) **done**, ✅ Done and declined kept; 'doneness' (not the word) marked done"
+    pass "(finished) **done**, _done_, __done__, ✅ Done and declined kept; 'doneness' (not the word) marked done"
 else
     fail "(finished) stderr=$(cat "$TMP_ROOT/finished.err") file=$(tr '\n' '|' < "$f")"
 fi
