@@ -410,3 +410,53 @@ Part 2 revised to the plan review and the checkpoint's seven directions. The ada
 **Decided-by**: host (manifest-work rule: one plan review)
 
 The revised part 2 plan (034e4228) takes the plan review's items as the host directed and the owner's "Remove them (Recommended)"; it is not sent to a second plan review. On the planner's open question (a registered worktrees path inside a layer would move with that layer): not handled in this part; existing package worktrees are git worktrees of the clones and are refused by the linked-worktree check.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Branch**: feature/issue-625 at `0480ae9f`
+
+Part 2 of the plan at `034e4228`.
+
+- `b7af7418` repos-manifest: `add-distro <name>` on a flat system with one distro moves it into `<system>/<distro>/` by renames, then adds `<name>`; refusals before the one question list every case found (targets, the name in the tree after the move, links, other filesystem, not writable, every `.git` below a moving entry: tracked changes, commits not on origin or "no origin", linked work trees, a linked work tree itself, git paths and remote urls that would name another place, unmappable recorded paths, the distro's lock). The manifest's path is rewritten when it moves. Order: lock, checks again, `moving.yaml`, record and tool `setup.bash`, renames, resolved, output removal, `config.yaml`, `setup.bash`, marker removed; then today's add. A rerun finishes from the marker alone; `read_config` refuses every other command (init included), naming `add-distro <adding>`. `sync` and `build` read `config.yaml` again under the distro's lock. `FLAT_LAYOUT_LINE`, init's set-up refusal, tool design ("On a flat system", refusals, commands, config table, tree) and README.
+- `0480ae9f` repos-manifest: the move's refusals mask urls (found by `test_url_messages.py` in the full run).
+- `b9d89a1c` ros2_colcon: flat `setup --distro <other>` exits 1 and prints `cd <root> && <tool> add-distro <other>`, never running it; `moving.yaml` makes every verb that reads the root refuse naming `add-distro <adding>`; flat set-up refusal names `add-distro <distro>`; header, registration text, onboard-project, `docs/manifest/design.md`, `docs/design.md` (+ changelog row).
+
+### Stop points and their tests (`test_add_distro_flat.py`)
+Each stops, checks `sync`, `build`, `status`, `show`, `init` and `add-distro humble` refuse naming `add-distro rolling` with nothing changed, reruns, and compares the end state with an uninterrupted run:
+- after steps 2-7: `test_a_stop_after_a_step_is_finished_by_add_distro[_write_marker|_remove_record_and_setup|_move_entries|_move_resolved|_remove_output|_write_config]`
+- after step 8: `test_a_stop_after_the_last_step_leaves_a_system_add_distro_adds_to` (marker gone: no refusal; rerun adds)
+- between two renames: `test_a_stop_between_two_renames`
+- partway through a removal: `test_a_stop_partway_through_the_removal`
+- source and target both there: `test_both_a_source_and_its_target_stop_the_resume`
+- resume with the manifest unreachable: `test_a_resume_reads_no_manifest_before_the_move_is_finished`
+- before the marker (steps 0-1): the refusal tests and `test_the_question_names_the_move_and_no_changes_nothing`.
+
+A link named `build` (in a layer and at the root) pointing outside: refused before the question, target untouched (`test_a_link_named_build_is_refused_and_not_followed`); one that appears during a stopped move stops the resume without following it (`test_a_link_that_appears_at_build_during_a_stopped_move_is_not_followed`). Chosen: refuse-first.
+
+### Checks
+Tool tests ran the branch's code (`repos_manifest.__file__` is this worktree's `src/`); pytest-xdist is not installed, so the whole suite ran once without `-n`.
+- `PYTHONPATH=tools/repos-manifest/src pytest tools/repos-manifest/tests` (whole suite): 2205 passed, 1 failed (`test_url_messages.py` on `add_distro.py`), fixed in `0480ae9f`; then `test_url_messages.py` + `test_add_distro_flat.py` + `test_add_distro.py`: 126 passed, and `test_url_messages.py` + `test_add_distro_flat.py` again after the line wrap: 94 passed. The other files were not rerun after that commit (message text only).
+- `test_add_distro_flat.py` (new): 34 tests in that count, all passed.
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: 1689 passed, 0 failed, 0 skipped (before `0480ae9f`, which changes only tool message text), `test_tool_real_flat_root_add_distro` among them.
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 383 passed, 0 failed.
+- `test_register_project.sh`: 426 passed, 0 failed; `test_skill_paths.sh`: 266 passed, 0 failed.
+- `pre-commit run --files <changed files>` (SKIP=validate-script-tests): passed. Full pre-commit pass left to the host.
+
+### Deviations
+- `add-distro` of a name other than the marker's is refused (naming the marker's), per the host's brief; the plan's step 6 had it add the name given.
+- `init` with a marker refuses naming `add-distro <adding>` (the plan said its check reads past the marker).
+- `install`, `scope_for_pr` and `project_root` are not refused while `moving.yaml` is there: they do not go through `_rc_tool_usable` and read nothing of the tool's (`project_root` keeps a session startable at the root). Documented in the adapter header and both design docs.
+- Added refusals not in the plan's list: an entry that is a link, a directory that is not writable (renaming a directory into another needs it), the system directory not writable.
+
+### Places corrected beyond the plan's list
+init's set-up refusal now names `add-distro <name>` for a flat system with a distro; `docs/manifest/design.md`'s verb table `setup` cell; tool design "More than one distro" advice, `Adding a distro` first sentence, the lock sentence, the `sync` and `build` lock paragraphs, "What is built".
+
+### Wanted points
+Both delivered: Wanted 1 by pull request 634; Wanted 2 by these commits. The pull request can say "Closes #625".
+
+### Open
+- A layer named as the distro (`<root>/<d>` is then a layer directory) is refused as "exists"; renaming through a temporary name would allow it.
+- A registered `worktrees=` inside a layer directory moves with it (host: not handled in this part).
+- `sync` now refuses a distro when any change was made to `config.yaml` between its read and the lock, such as another distro added by `add-distro` meanwhile (the plan's step 7 as written).
