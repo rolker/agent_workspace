@@ -610,3 +610,39 @@ Suggestions open for the owner at the merge question (the pre-push round's S1-S9
 - **C3** start_move does not read moving.yaml again under the lock, so a marker of a run that stopped before renaming anything can be overwritten — tools/repos-manifest/src/repos_manifest/add_distro.py:903
 - **C4** A file that disappears during the removal stops the move (resumable); ENOENT could be ignored — tools/repos-manifest/src/repos_manifest/add_distro.py:795
 - **C5** Adapter: during a stopped move the set-up refusal says add-distro <distro>, not the distro in progress — .agent/project_types/ros2_colcon/adapter.sh:1701
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `5c144f1`
+**Sources**: 3 (integrator read of b2122f36, bc6fffbd, fff446d0, 746e376a at `5c144f1`; the timeline's Local Review / Pre-Push suggestions S1-S8 and C1-C5 carried in the checkpoints; CI rollup); no PR reviews or comments
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` and `test_add_distro.py` at the head: 86 passed (run as a non-root user, so the permission tests ran).
+
+### Findings
+- [ ] (must-fix, integrator) `os.path.ismount` does not see a bind mount of the same filesystem: it compares `st_dev` with `path/..` and the inode with the parent's, and a bind of a directory of the same filesystem has the same `st_dev` and its own inode, so it returns False (CPython's posixpath.ismount source; Python's docs say it cannot reliably detect bind mounts on the same filesystem). The case b2122f36 names (a bind mount of the system's own filesystem below `build/`) still passes the pre-walk and `_remove_tree` still empties it: data loss outside the system. The tests monkeypatch `os.path.ismount`, so they cannot see this. Fix: read the mount points from `/proc/self/mountinfo` (field 5, octal escapes decoded), refuse any at or below a removed `build/`, `install/` or `log/` before the question and check the set again in `_remove_tree`; one test that feeds a mountinfo line instead of patching ismount — `tools/repos-manifest/src/repos_manifest/add_distro.py:613,640,830`
+- [ ] (must-fix, integrator) False statement from the same cause: "(a bind mount of the same filesystem among them)" — `tools/repos-manifest/docs/design.md:313-315` and the docstring at `tools/repos-manifest/src/repos_manifest/add_distro.py:587-592`; true once the fix above lands
+- [ ] (suggestion, integrator) The permission refusal and stop advise `chmod u+rwx`, which does not work for a directory the user does not own (a `sudo colcon build` leaves root-owned output) or one marked immutable (EPERM also reaches the PermissionError branch); name the owner when it is not the user — `tools/repos-manifest/src/repos_manifest/add_distro.py:576-585,848-853`
+- [ ] (suggestion, Pre-Push S1, adjusted) The git checks still walk into `build/`, `install/` and `log/` (removed anyway), so a `.git` with linked work trees (or a `.git` file naming a moved path) in colcon output refuses the move; only the work-tree and path checks remain to trip it — `tools/repos-manifest/src/repos_manifest/add_distro.py:360-369`
+- [ ] (suggestion, Pre-Push S2) `.repos-manifest/resolved` as a link or non-directory is not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py` (start_move path)
+- [ ] (suggestion, Pre-Push S3) A signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:859`
+- [ ] (suggestion, Pre-Push S4) sync and build compare the whole config after the lock; an add-distro of another distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292`
+- [ ] (suggestion, Pre-Push S5) Adapter: setup --manifest / --distro with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709`
+- [ ] (suggestion, Pre-Push S6) Adapter: a distro named like a YAML word shows as <distro> in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163`
+- [ ] (suggestion, Pre-Push S7) Run from inside a layer's build/: the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py` (the move's removal step)
+- [ ] (suggestion, Pre-Push S8) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627`
+- [ ] (suggestion, Local Review C1) A directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:836`
+- [ ] (suggestion, Local Review C2) The plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py` (after the move)
+- [ ] (suggestion, Local Review C3) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:959`
+- [ ] (suggestion, Local Review C4) A file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:836-842`
+- [ ] (suggestion, Local Review C5) Adapter: during a stopped move the set-up refusal names add-distro <distro>, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707`
+
+### False positives
+- (host question) The writability pre-walk refuses a healthy root — it checks directories only (`os.access` R|W|X), so read-only files in `install/` (unlink needs only the parent's write bit) pass; a directory the user cannot write would stop `rmdir`/`unlink` anyway, so refusing it before the question changes no healthy outcome. The walk does not follow links (`os.walk` default, links skipped before the check) and does not descend across a device change (`dirs.remove`).
+- (host question) Removing the tracked-change and not-on-origin refusals broke something — no code, message or doc depended on them: `count`, `counted`, `tracked_changes` imports removed, the "Deal with each" message is generic, the remaining "commits not on origin" text in README/design.md is about `sync`/`status`; the two renamed tests test what their names say (local work moves; nested repo checked via a linked work tree).
+- (host question) The `base` refusal misses a case — `_removed_output` checks the joined path as written and after links, for the unnamed layer's and named layers' outputs; a URL base cannot land below an output unless the manifest is there, which is refused separately.
