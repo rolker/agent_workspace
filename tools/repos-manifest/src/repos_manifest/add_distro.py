@@ -401,12 +401,24 @@ def git_problems(system: Path, entries: List[str], env: Env) -> List[str]:
 def _map_path(path: str, system: Path, distro: str, moving: List[Path]):
     """Where the local path `path` (absolute) is after the move: (the new path, None) when it
     is inside a directory that moves, (None, None) when it is not, or (None, why) when it
-    cannot be told: it reaches a moved place through a link from outside, or leaves one
-    through a link inside."""
+    cannot be mapped: it reaches a moved place through a link from outside, leaves one through
+    a link inside, goes through a link below the system directory on its way, or is below a
+    `build/`, `install/` or `log/` the move removes."""
     lexical = _lexically_within(path, moving)
     real = _really_within(path, moving)
     if lexical and real:
         relative = os.path.relpath(os.path.normpath(path), os.path.normpath(str(system)))
+        if os.path.realpath(path) != os.path.join(os.path.realpath(system), relative):
+            return (
+                None,
+                "is reached through a link, and the move does not map a path through a link",
+            )
+        parts = relative.split(os.sep)
+        if parts[0] in OUTPUT_DIRS or (
+            parts[0] not in RESERVED_LAYERS and len(parts) > 1 and parts[1] in OUTPUT_DIRS
+        ):
+            removed = os.sep.join(parts[: 1 if parts[0] in OUTPUT_DIRS else 2])
+            return None, f"is below {system / removed}, which the move removes"
         return os.path.join(os.path.normpath(str(system)), distro, relative), None
     if real:
         return None, (

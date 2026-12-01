@@ -334,7 +334,9 @@ every case it finds, with the next step of dealing with each and running it agai
   `core.worktree` or a remote's url that names a place by an absolute path inside an entry that
   moves, or by a relative path that leads out of them; and git not able to answer any of these.
 - A recorded path that cannot be mapped: the manifest reached through a link, from outside a
-  directory that moves into one, or from inside one to outside; a `base` the manifest builds on,
+  directory that moves into one, from inside one to outside, or within one (any link below the
+  system directory on its way); the manifest below a `build/`, `install/` or `log/` the move
+  removes; a `base` the manifest builds on,
   directly or through others, given as an absolute path inside a directory that moves, or as a
   relative path between a directory that moves and one that does not; a `fetch_from.prefix`
   that is a local path inside one (the clones' remotes name it); a repo's url in `<d>`'s resolved

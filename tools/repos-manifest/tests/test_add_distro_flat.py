@@ -664,3 +664,38 @@ def test_a_marker_read_before_another_run_finished_the_move_is_not_replayed(
     err = capsys.readouterr().err
     assert "distro rolling is already recorded in this system" in err
     assert sorted(os.listdir(system / ".repos-manifest/resolved")) == ["jazzy", "rolling"]
+
+
+def test_a_manifest_reached_through_a_link_inside_a_moved_directory_is_refused(flat, capsys):
+    # An absolute link inside core's clone to a file beside it would name nothing after the move.
+    system = flat
+    inside = _manifest_in_clone(system, False)
+    (system / "core/src/c/m.link.yaml").symlink_to(inside)
+    config = _config(system)
+    config["manifest"] = "core/src/c/m.link.yaml"
+    (system / ".repos-manifest/config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect="the manifest core/src/c/m.link.yaml is reached through a link",
+    )
+
+
+@pytest.mark.parametrize("where", ["core/build", "build", "core/install/share"])
+def test_a_manifest_below_output_the_move_removes_is_refused(flat, capsys, where):
+    system = flat
+    (system / where).mkdir(parents=True, exist_ok=True)
+    (system / where / "m.yaml").write_text((system.parent / "m.manifest.yaml").read_text())
+    config = _config(system)
+    config["manifest"] = f"{where}/m.yaml"
+    (system / ".repos-manifest/config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    removed = "/".join(where.split("/")[: 1 if where == "build" else 2])
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"the manifest {where}/m.yaml is below {system}/{removed}, which the move removes",
+    )
