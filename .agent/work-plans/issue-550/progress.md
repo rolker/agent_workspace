@@ -772,3 +772,21 @@ The revision resolves the second review's six findings and carries P1 to P3 fait
 - [ ] 2a implement handoff: findings 1 and 2 as binding directions; 3(b), 4, 5 and 6 as directions.
 - [ ] 2b: do not start until the owner settles O2. If it stands, carry 3(a), 3's design line 944, and 7 into the handoff.
 - [ ] Correct the cost table's race sentence in the 2a pull request and the checkpoint text (finding 1).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:02 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is ready, with 2a ready to implement and its findings carried as directions; nothing in 2a needs the owner)
+**After**: plan
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review at 61430324 of the plan at 7d9dc50a. Its verdict scope: 2a (the loop text) ready to implement, findings 1 and 2 binding directions for the handoff; 2b (merge_pr.sh, its tests, the ADRs) held until the owner settles O2; Part 3 ready as planned, after 2b.
+
+This proceed covers 2a only. The implement handoff names 2a as the whole of this pull request and carries findings 1, 2, 3 (its 2a share), 4 and 6 as directions.
+
+O2 is open again. The owner, 2026-12-01: "Is the ci wait stop only for workspace merges? That goes against one of the principles." and "The principle about how parts that can apply to both the workspace and projects are common and behave the same. Is that a principle that still in the design but not implemented?" The host answered with the README goal "The workspace is improved with the same process and standards used on projects" and the principle "Put each thing at the level it applies to", and asked him whether the goal is that merges behave the same in both, with the wait chosen per root. No answer yet. 2b is not started until he answers.
+
+Correction to the checkpoint of 2026-12-01 09:48: the owner's answers A, O1 to O4 and Q2 are in the checkpoint of 2026-11-30 12:12, not 12:34.
+
+Decisions listed to the owner for veto: D1 to D6 from the plan's Open Questions; the plan review started while his O2 question was open; 2a implemented while it is open.
