@@ -857,10 +857,11 @@ not passed.
   in the `## Checkpoint` that answers it: an entry with `**After**:
   publish` (the pass runs before that dialog), or one with `**After**:
   rounds` whose `**Decision**` is `publish` or which quotes a full-pass
-  failure (at `rounds` the pass runs only once `publish` is chosen), or,
-  for the pass before the merge question (step 9), one with `**After**:
-  merge` or `findings` that carries a `Full pass: passed` line or quotes
-  a full-pass failure. The
+  failure (at `rounds` the pass runs only once `publish` is chosen), or
+  one with `**After**: merge`, `findings` or `merge-refused` that carries
+  a `Full pass: passed` line or quotes a full-pass failure (the pass
+  before the merge question, step 9). Every pass, step 7's included,
+  reads all of these. The
   previous result was a failure when the newest such entry before this
   pass quotes a full-pass failure and is not one of the two answers that
   reset it. A failure followed by a `## Checkpoint` with `**Decision**:
@@ -869,13 +870,17 @@ not passed.
   and the push ended that run, so a failure from an earlier pull request
   of the same issue does not count. A `merge` answer resets it once that
   merge landed: only the owner gives it, and the merge ends that pull
-  request. While the same pull request is still open, his `merge` did
+  request. While the same pull request is still open (`gh pr view <M>
+  --json state,mergedAt` reads `OPEN`), his `merge` did
   not land (step 11's failures come back to the merge checkpoint), and a
   `merge` answer that quotes a full-pass failure leaves that failure the
   previous result. For the pass before the merge question (step 9) the
-  previous result is read from the newest entry with `**After**: merge`
-  or `findings` that ends a pass, and a `publish` or `rounds` entry
-  after it does not reset it: the pass behind such an entry is step 7's,
+  previous result is read from the newest entry with `**After**: merge`,
+  `findings` or `merge-refused` that ends a pass and was written for the
+  current pull request (its `**When**` not before `gh pr view <M> --json
+  createdAt`: a failure from an earlier pull request of the issue, merged
+  or closed unmerged, is not this one's), and a `publish` or `rounds`
+  entry after it does not reset it: the pass behind such an entry is step 7's,
   which makes no trial merge and runs no manifest suite, so it can pass
   while that failure stands (the host's own `publish` after a "full-pass
   fix" under the manifest-work rule in `host_standing_rules.md` is one).
@@ -1135,7 +1140,8 @@ again when it does not. It never waits on GitHub.
   pass at `action=merge` that passes goes straight on to the merge, with
   no checkpoint to hold its line; when the merge then does not land, the
   line goes into the next `## Checkpoint` written for this pull request
-  (step 11's failures come back to the merge checkpoint). A run cut off
+  (step 11's failures come back to the merge checkpoint, or to
+  `merge-refused` when the run recorded a merge entry). A run cut off
   between that pass and the merge runs it again: a cost, not a gap.
 - **Whether the last pass stands.** Read the newest such line
   (`grep '^Full pass: passed on ' <progress.md> | tail -n 1`). It stands
@@ -1259,9 +1265,9 @@ again when it does not. It never waits on GitHub.
   `address-findings` handoff quotes the same. `next` routes `address` at
   `merge` to `address-findings` (row 22), and the loop comes back here
   with a fresh pass on the new head. A second failure in a row is the
-  owner's, by step 7's "It fails again", read from the `merge` and
-  `findings` entries alone, so a `publish` checkpoint between does not
-  reset it: the host shows the merge dialog with the failure quoted.
+  owner's, by step 7's "It fails again", read from this pull
+  request's `merge`, `findings` and `merge-refused` entries alone, so a
+  `publish` checkpoint between does not reset it: the host shows the merge dialog with the failure quoted.
 - **A failure after his merge answer** (at `action=merge`): no merge. The
   host shows the checkpoint he answered (`merge`, or `findings`) again,
   with the failure quoted, as for a CI failure (above), and records his

@@ -320,7 +320,7 @@ if [[ -f "$ORCH" ]]; then
         'two host `address` answers at `rounds` in a row' \
         "that checkpoint's next answer is the owner's"
     has "$ORCH" "orchestrator: a second failed full pass in a row is the owner's (issue 465)" \
-        'or a full pass that fails when the previous full-pass result was a failure too (`run-issue` step 7; a failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result, except for the pass before the merge question, whose previous result is read from the `merge` and `findings` entries alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass does not count toward the two at `rounds`), that checkpoint'"'"'s next answer is the owner'"'"'s.'
+        'or a full pass that fails when the previous full-pass result was a failure too (`run-issue` step 7; a failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result, except for the pass before the merge question, whose previous result is read from this pull request'"'"'s `merge`, `findings` and `merge-refused` entries alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass does not count toward the two at `rounds`), that checkpoint'"'"'s next answer is the owner'"'"'s.'
     has "$ORCH" "orchestrator: the issue 398 log, signed, with its four headings" \
         'gh issue comment 398 -R "$WS_REPO" --body-file' \
         '## What reached the owner, and why' '## Decisions made, and any vetoes' \
@@ -905,9 +905,11 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
     'The previous result was a failure when the newest such entry before this pass quotes a full-pass failure and is not one of the two answers that reset it.' \
     'A `merge` answer resets it once that merge landed' \
     'a `merge` answer that quotes a full-pass failure leaves that failure the previous result.' \
-    'For the pass before the merge question (step 9) the previous result is read from the newest entry with `**After**: merge` or `findings` that ends a pass, and a `publish` or `rounds` entry after it does not reset it' \
+    'For the pass before the merge question (step 9) the previous result is read from the newest entry with `**After**: merge`, `findings` or `merge-refused` that ends a pass' \
     'So a failure there that lasts reaches the owner at its second showing before the merge question, whatever checkpoints lie between.' \
-    'for the pass before the merge question (step 9), one with `**After**: merge` or `findings` that carries a `Full pass: passed` line or quotes a full-pass failure' \
+    'one with `**After**: merge`, `findings` or `merge-refused` that carries a `Full pass: passed` line or quotes a full-pass failure (the pass before the merge question, step 9). Every pass, step 7'"'"'s included, reads all of these.' \
+    'While the same pull request is still open (`gh pr view <M> --json state,mergedAt` reads `OPEN`)' \
+    'was written for the current pull request (its `**When**` not before `gh pr view <M> --json createdAt`' \
     'A failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result: that decision is reached only after a pass that passed, or on the owner'"'"'s own say after a failure, and the push ended that run' \
     'A `restart` does not reset it: the previous result is still the last pass'"'"'s.' \
     'When this pass fails and the previous result was a failure too, the host does not answer' \
@@ -1027,7 +1029,7 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
     'When the failure it fixed was that of the pass before the merge question, this `publish` does not reset it' \
     'a second failure of the pass before the merge question goes to the owner whatever checkpoints lie between'
 has "$RI" "run-issue step 9: a second failure before the merge question is the owner's, a publish between notwithstanding" \
-    'read from the `merge` and `findings` entries alone, so a `publish` checkpoint between does not reset it'
+    'read from this pull request'"'"'s `merge`, `findings` and `merge-refused` entries alone, so a `publish` checkpoint between does not reset it'
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
     '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \

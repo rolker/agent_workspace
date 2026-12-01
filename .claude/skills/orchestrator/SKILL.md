@@ -90,8 +90,8 @@ a row (each one a review round past the limit), or a full pass that fails
 when the previous full-pass result was a failure too (`run-issue` step 7;
 a failure followed by a `## Checkpoint` with `**Decision**: publish` is
 not the previous result, except for the pass before the merge question,
-whose previous result is read from the `merge` and `findings` entries
-alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass
+whose previous result is read from this pull request's `merge`,
+`findings` and `merge-refused` entries alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass
 does not count toward the two at `rounds`), that checkpoint's next answer
 is the owner's.
 Count the `**Decided-by**: host` checkpoints on the timeline, not from
