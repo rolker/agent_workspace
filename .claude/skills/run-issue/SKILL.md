@@ -515,11 +515,13 @@ names the script's file, which one grep lists: `grep -lwF <file name>
 file it changed. A suite that reaches a script only through another script
 or an import is left to the host's full pass. Its entry names each suite with its result line, names a changed script that has no
 suite of its own, and says the full pass was left to the host. The full
-pass is the host's, once per pull request, when the `publish` checkpoint is
-raised (step 7); a failed pass runs again once its fix is approved.
+pass is the host's: when the `publish` checkpoint is raised (step 7),
+where a failed pass runs again once its fix is approved, and again before
+the merge question when code changed or main moved since the last pass
+(step 9, "The full pass again, before the merge question").
 After publish, fix passes follow the same rule and CI on
-each push is the check, confirmed before the merge checkpoint (step 9); the
-host runs no second full pass. Review phases and project handoffs carry no
+each push is the check, confirmed before the merge checkpoint (step 9).
+Review phases and project handoffs carry no
 such rule: a project pass commits with every hook, and the host runs no
 full pass for it.
 
@@ -810,7 +812,11 @@ runs on the exact head that will be pushed: after the pre-push review
 approved it and after step 8's merge of the base, never alongside the
 review. If anything other than record commits (progress entries, box
 ticks) lands before the push, it runs again. Main moving after that is
-left to CI's run on the branch combined with main.
+checked again before the merge question, on the branch merged with main
+(step 9, "The full pass again, before the merge question"). A pass that
+passed writes its `Full pass:` line (described there) into the
+`## Checkpoint` that answers it, here the `publish` one, or the `rounds`
+one answered `publish`.
 
 When every suite runs (the branch touches the runner, a shared helper or
 the hook config) it took about 4 minutes at 4 jobs (240 s), against 14 to
@@ -847,14 +853,18 @@ not passed.
   in the `## Checkpoint` that answers it: an entry with `**After**:
   publish` (the pass runs before that dialog), or one with `**After**:
   rounds` whose `**Decision**` is `publish` or which quotes a full-pass
-  failure (at `rounds` the pass runs only once `publish` is chosen). The
+  failure (at `rounds` the pass runs only once `publish` is chosen), or,
+  for the pass before the merge question (step 9), one with `**After**:
+  merge` or `findings` that carries a `Full pass: passed` line or quotes
+  a full-pass failure. The
   previous result was a failure when the newest such entry before this
-  pass quotes a full-pass failure and its `**Decision**` is not
-  `publish`. A failure followed by a `## Checkpoint` with `**Decision**:
+  pass quotes a full-pass failure and its `**Decision**` is neither
+  `publish` nor `merge`. A failure followed by a `## Checkpoint` with `**Decision**:
   publish` is not the previous result: that decision is reached only
   after a pass that passed, or on the owner's own say after a failure,
   and the push ended that run, so a failure from an earlier pull request
-  of the same issue does not count. A `restart` does not reset it: the
+  of the same issue does not count. A `merge` answer is the same: only
+  the owner gives it, and the merge ends that pull request. A `restart` does not reset it: the
   previous result is still the last pass's. When this pass fails and the
   previous result was a failure too, the host does not answer: it shows
   the checkpoint dialog with the failure quoted, and the answer is the
@@ -1012,9 +1022,10 @@ Two checks on its output:
 
 After publish, CI on each push is the check on
 a fix pass's commits: under the Hook rule (step 4) the pass ran only the
-suites that test what it changed, and the host's full pass ran once,
+suites that test what it changed, and the host's full pass last ran
 before publish (step 7), so CI's verdict on the pushed head is confirmed
-before the merge checkpoint, never assumed.
+before the merge checkpoint, never assumed. The host's own pass runs
+again before the merge question too (below).
 
 If CI has since *failed*, **do not dispatch anything off the table.** The
 loop was about to raise a checkpoint here anyway (`checkpoint:merge`, or
@@ -1041,6 +1052,145 @@ that passed records no entry at all (`merge_pr.sh`'s
 it prints its approval and records nothing; the caveat step 11 repeats),
 so a merge that then fails on CI leaves `next` with no
 newest entry to route on and no `checkpoint:merge-refused` re-route.
+
+**The full pass again, before the merge question** (a workspace issue,
+the issues step 7's pass is for; a project issue has no host pass, step
+4). The owner's words, 2026-11-30: "the host re-runs the full local pass
+before the merge question whenever code changed, or main was merged in,
+since the last pass"; "a trial merge with main before the pre-merge local
+pass: yes". Fix passes after publish run only their own suites (step 4),
+and `merge_pr.sh` merges with `gh pr merge --merge`, so what lands on main
+is the branch merged with main as main stands at the merge. The host
+checks whether the last full pass still stands for that tree and runs it
+again when it does not. It never waits on GitHub.
+
+- **When.** At `action=checkpoint:merge`, once the re-fetch above and
+  step 9a have nothing left to route, before the dialog is shown. And
+  again at every `action=merge` (step 11: the owner's merge answer at
+  `merge` or `findings`, a resumed run included), after step 11's
+  re-fetch and step 9a, before the record push and `merge_pr.sh`: he may
+  answer hours later, and main moves meanwhile. A fix round the cold read
+  causes comes back to the first point, so the pass always reads the
+  head that merges.
+- **The record.** Every full pass that passes, step 7's included, writes
+  one line into the body of the `## Checkpoint` that ends it (`publish`,
+  `rounds`, `merge` or `findings`):
+
+  ```text
+  Full pass: passed on <head sha>, trial-merged with main <main sha>
+  Full pass: passed on <head sha>, contains main <main sha>
+  Full pass: passed on <head sha>, main <main sha> not merged in
+  ```
+
+  One of the three, with both SHAs in full: `<main sha>` is the
+  `origin/main` tip right after `git fetch origin main`, `contains` when
+  `git merge-base --is-ancestor origin/main HEAD` exits 0 in the issue's
+  worktree, `trial-merged with` when the pass ran on a trial merge
+  (below), and `not merged in` for step 7's pass on a branch behind main
+  (it makes no trial merge). With the manifest suite (below) the line
+  ends with `; manifest suite: ` and the count line pytest printed. A
+  pass at `action=merge` that passes goes straight on to the merge, with
+  no checkpoint to hold its line; when the merge then does not land, the
+  line goes into the next `## Checkpoint` written for this pull request
+  (step 11's failures come back to the merge checkpoint). A run cut off
+  between that pass and the merge runs it again: a cost, not a gap.
+- **Whether the last pass stands.** Read the newest such line
+  (`grep '^Full pass: passed on ' <progress.md> | tail -n 1`). It stands
+  only when `bash $WS_ROOT/.agent/scripts/_bookkeeping.sh --review
+  <worktree> <its head sha> $(git rev-parse HEAD) <N>` exits 0 (its head is
+  an ancestor of the current head, and only this issue's records and the
+  roadmap changed since; 1, anything else changed, a merge of main
+  included, and 3, cannot tell, mean it does not), and its form is
+  `trial-merged with` or `contains` with a main SHA equal to the current
+  `origin/main` tip after `git fetch origin main`, and, when the branch
+  touches `tools/repos-manifest/`, it carries the manifest suite's count
+  (step 7's pass never does). Main moving by any
+  commit, documentation included, means the pass runs again: telling
+  whether main's change reaches what the pass reads is the same diff the
+  pass starts with. No line, or one that does not stand: the pass runs.
+  When nothing changed and main has not moved, this costs nothing.
+- **The trial merge.** When the head does not contain the current
+  `origin/main`, the pass runs on the branch merged with it, made in a
+  throw-away worktree under the session's scratchpad, so the issue's
+  worktree, the branch and the pushed head are never touched and no
+  review goes stale. First remove a leftover from a run that was cut off:
+  each path `git worktree list --porcelain` names that ends in
+  `/trial-merge-issue-<N>` is removed with the remove command below, each
+  alone in its command, and `git worktree prune` drops one whose folder
+  is already gone (a scratchpad cleared by a reboot). Then:
+
+  ```bash
+  cd <worktree> && git fetch origin main && git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD
+  ```
+
+  ```bash
+  cd <scratchpad>/trial-merge-issue-<N> && git merge --no-commit --no-ff origin/main
+  ```
+
+  When the merge conflicts, no pass runs: the conflict is the failure
+  (below), quoted with the conflicting files (`git diff --name-only
+  --diff-filter=U` in that worktree), and the fix pass merges
+  `origin/main` into the branch and resolves it. That merge makes the
+  review stale (step 8), so the loop reviews it like any other change:
+  the one case where the trial merge costs a review round, and the case
+  where the pull request could not merge as it stood. After the pass, or
+  the conflict, whatever the result, remove the trial worktree, alone in
+  its command (the owner's rule on deletes):
+
+  ```bash
+  cd <worktree> && git worktree remove --force <scratchpad>/trial-merge-issue-<N>
+  ```
+
+- **The pass.** Step 7's command, run in the trial worktree when one was
+  made, else in the issue's worktree, with step 7's timing (in the
+  background, or with a 600000 ms timeout). In the trial worktree
+  `git diff --name-only origin/main...HEAD` lists the branch's own files,
+  and the hooks read them as they would merge.
+- **The manifest suite.** When that file list holds a file under
+  `tools/repos-manifest/`, the pass also runs the manifest tool's `pytest`
+  suite, which no hook runs (owner, 2026-11-30: "the manifest tool's test
+  suite runs locally before a merge when the branch touches the tool:
+  yes"). It runs here only, not in step 7's pass, so its cost is spent
+  once per tree that merges. It must import the tree's own code: the main
+  checkout's venv has the tool installed editable from the main checkout,
+  so a plain run passes silently on main's code. The guard line stops the
+  chain, with a message, when the import comes from anywhere else:
+
+  ```bash
+  cd <the tree the pass runs in> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
+    && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
+    && <main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests
+  ```
+
+  A failed guard or import is a failed pass. The suite needs `pytest` and
+  `PyYAML` in that venv, `vcs` on `PATH` (without it the `vcs` fixture
+  fails, not skips) and, for the tests marked `colcon`, `colcon` and
+  `cmake` (they skip without them). A test skipped for a missing tool is
+  said in the dialog and the hand-back: skipped, never passed. It runs
+  past the Bash tool's 600000 ms limit (CI's job takes about 12 to 13
+  minutes): run it in the background and wait for its exit. The Python
+  3.10 run stays CI's.
+- **A failure before the merge question** (at `action=checkpoint:merge`):
+  as in step 7, the host fixes nothing and shows no dialog. It records
+  `**After**: merge`, `**Decision**: address`, `**Decided-by**: host (the
+  full pass failed before the merge question; the owner's 2026-11-13
+  rule sends a failure back as findings)`, quoting each failing hook or
+  suite with its failing lines, or the trial merge's conflict, and the
+  `address-findings` handoff quotes the same. `next` routes `address` at
+  `merge` to `address-findings` (row 22), and the loop comes back here
+  with a fresh pass on the new head. A second failure in a row is the
+  owner's, by step 7's "It fails again": the host shows the merge dialog
+  with the failure quoted.
+- **A failure after his merge answer** (at `action=merge`): no merge. The
+  host shows the checkpoint he answered (`merge`, or `findings`) again,
+  with the failure quoted, as for a CI failure (above), and records his
+  new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
+  the failure; on `address` the handoff quotes it too. A `merge` answer
+  to that dialog stands as given: the pass does not run again for it
+  (its entry quotes the failure, which is what a resumed host reads).
+- **What remains.** Main can still move between the pass and the merge
+  itself (the pass's own minutes and `merge_pr.sh`'s run). A clash then
+  shows on main and in the sit-rep's line for a failing CI run on main.
 
 `triage-reviews` with only the local review as
 a source still writes `## Integrated Review` — the only entry type that
@@ -1077,7 +1227,8 @@ entry routes through `next` as below, and the loop comes back to a
 merge answer stands when 9a has nothing to route (step 1 said `yes`),
 and when it was given after 9a said no cold read is possible (item 2,
 neither agent available): 9a does not run again for that answer, so the
-owner is asked once, not in a loop.
+owner is asked once, not in a loop. Step 9's full pass before the merge
+question runs after 9a, once it has nothing left to route.
 
 Nothing new is stored for "once": the record is the cold read's own
 entry on the timeline, checked first.
@@ -1229,7 +1380,14 @@ and call `next` again (after that triage it may raise `checkpoint:findings`
 rather than the merge checkpoint). When the answer was `merge` at a
 `findings` checkpoint, step 9a runs next, before `merge_pr.sh` (step 9a
 says when the answer stands), except for a merge answer given after 9a
-said no cold read is possible, which stands as given. Before
+said no cold read is possible, which stands as given. Then, for a
+workspace issue, at every `action=merge` (a resumed run's too), step 9's
+"The full pass again, before the merge question" checks whether the last
+full pass still stands for the head and the current `origin/main`, and
+runs it again, on a trial merge when main moved, when it does not. A
+failure there does not merge: it goes back to him at the checkpoint he
+answered, with the failure quoted (step 9). A merge answer he gives to
+that dialog stands as given, and the pass does not run again for it. Before
 `action=merge` (row 21), still in the worktree, push the outstanding
 record commits and check that nothing is left unpushed or uncommitted
 (step 10). Then `cd` to this session's root: the `root=`

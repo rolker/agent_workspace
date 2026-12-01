@@ -106,9 +106,11 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   (post-PR) first" and exit without a commit. Do **not** act on other entry
   types.
 - **A host full-pass failure** — when the handoff, or the newest
-  `## Checkpoint` entry (`**After**: publish` or `rounds`, `**Decision**:
-  address`), quotes a failure of the host's full pre-commit pass
-  (`run-issue` step 7), that failure is an open finding only while no
+  `## Checkpoint` entry (`**After**: publish`, `rounds`, `merge` or
+  `findings`, `**Decision**: address`), quotes a failure of the host's
+  full pre-commit pass (`run-issue` step 7, or step 9's pass before the
+  merge question, a conflict of its trial merge with main included: the
+  fix then merges `origin/main` into the branch and resolves it), that failure is an open finding only while no
   `## Implementation` entry with `**Status**: complete` follows the
   checkpoint that quotes it. Once one does, a fix pass has answered it: a
   later pass (a changes-requested review of that fix routes here with no
@@ -190,9 +192,10 @@ already ran, plus any suite the changes touch). This is not a full
 `review-code` — it's a sanity pass before handing to the re-review.
 
 A dispatched pass whose handoff carries the hook rule (step 3) runs no
-full pre-commit pass over the branch: that pass is the host's, once per
-pull request before the push (`run-issue` step 7), and after publish CI
-checks every push. Follow the rule as the handoff prints it: run the
+full pre-commit pass over the branch: that pass is the host's, before
+the push (`run-issue` step 7) and again before the merge question when
+code changed or main moved (step 9), and after publish CI checks every
+push. Follow the rule as the handoff prints it: run the
 suites that test what you changed, each on its own with
 `bash <worktree>/.agent/scripts/tests/<suite>`, the issue worktree's own
 copy (never `$WS_ROOT`'s, which is the main checkout's): for each script
@@ -208,7 +211,8 @@ of its own) and run that suite again before step 5. Step 5's entry names
 each suite you ran with its result line and says the full pass was left
 to the host. A run of every suite takes about 4 minutes at 4 jobs (240 s),
 against 14 to 18 minutes at one job (824 to 1069 s), measured 2026-11-13
-on a 16-CPU machine; that cost is why it runs once per pull request.
+on a 16-CPU machine; that cost is why it runs only at those two points,
+not in each pass.
 
 ### 5. Write the `## Implementation` entry
 
@@ -257,7 +261,8 @@ dispatched pass whose handoff carries the hook rule, with
 `SKIP=validate-script-tests` too (step 3). It touches only the issue's
 work-plan directory, which `validate-script-tests` excludes either way.
 The checks on a dispatched pass's commits are the host's full pass before
-the push and CI after it: `make lint` runs every hook on all files on
+the push and again before the merge question when code changed or main
+moved, and CI after the push: `make lint` runs every hook on all files on
 pushes to `main`, `feature/**` and `fix/**` and on PRs to main, and
 `merge_pr.sh` waits for it.
 
