@@ -147,3 +147,37 @@ Q1 "Send the plan back to be revised for F1 to F3 before any code is written?": 
 **Plan**: `.agent/work-plans/issue-632/plan.md` at `646edfc8`
 
 Revision after the plan review of 2026-11-30 (owner chose revise). Any status other than done or terminal counts as a stale row, only a bare #N is this repository's issue, update_roadmap.sh keeps its exactly-one-issue rule, and the parts' Line | Check tables are left alone, each with tests.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 07:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #632 — sitrep: report roadmap rows whose issue is closed, and open issues with a part merged
+**Plan**: `.agent/work-plans/issue-632/plan.md` at `646edfc8`
+**Branch**: `feature/issue-632`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | About ten files, one pull request; the 40-line split-out guard for the `update_roadmap.sh` fix stays. |
+| Issue alignment | Good | Every "Done when" item and every Issue Review action is covered, and the Checkpoint's Q2 look is done in Context. The three findings of the previous Plan Review are taken up: any status other than `done`, `declined` or `subsumed…` counts (the roadmap's statuses today are done 49, planned 26, deferred 3, subsumed by #88 3, in progress 2, declined 1, so the rule covers all of them); only a bare `#N` is this repository's issue; `update_roadmap.sh` keeps its exactly-one-issue rule; `\| Line \| Check \|` tables are left alone, each with a test. Serves: "Trust, control and information (carried work that went stale becomes visible); `docs/design.md#documentation-layers`" (README `### Trust, control and information` line 50; `## Documentation layers` line 87 of `docs/design.md`). |
+| File targeting | Good | Verified: `_try_table_format` and `_replace_status_col` in `update_roadmap.sh` read fixed columns 3 and 4; tests live in `.agent/scripts/tests/`; `sitrep_root.sh` prints four `check_` lines today. |
+| Consequences | Needs work | Which copy of the roadmap is read is not said (finding 1). |
+| Principle alignment | Good | Prior art named with what was taken and rejected; design row and Change log in the same change; failure, limit and parsing cases tested. |
+| ADR compliance | Good | 0010, 0017 and 0022 addressed as before; ADR-0016: `.agent/user_tier_scripts.txt` lists no sit-rep script, so nothing to add. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** (Medium) — The plan does not say which copy of the roadmap the stale-row check reads, and its skip rule points at the wrong one. Step 6 of the sit-rep skill reads its Problems facts "from the root's local default branch (a worktree session's own branch is not what has landed)", and `sitrep_root.sh`'s `check <name> <file> yes` is the mechanism for that: it runs a check when the file is committed on the default branch (`git cat-file -e`) and otherwise says "not on the default branch <name>". Step 7 of the plan instead keys `check_roadmap_rows` on the existing `roadmap`/`roadmap_why` lines, and `roadmap=` is the working-tree path (`$ROOT/$DOC_REL`); step 3 takes `--roadmap <file>`. Run in a feature worktree whose branch edits `docs/roadmap.md` (as this kind of work does), the check would report or hide rows against the branch's roadmap, and the `stale_row=<roadmap line>` numbers would not match the default branch's file. Resolution: say in steps 3 and 7 that the roadmap is read as committed on the default branch (the skill passes that copy, or the script takes the default branch and reads it with `git show`), route `check_roadmap_rows` through `check roadmap_rows <roadmap path> yes` so a roadmap only in the working tree reads "not on the default branch", and add a `test_sitrep_root.sh` case for a roadmap present only in the working tree.
+
+### Summary
+
+The revision takes up all three earlier findings cleanly and the parsing rules now match the roadmap's actual contents. One gap remains: the stale-row check must read the roadmap from the default branch, like the other Problems checks, and its skip line must come from `sitrep_root.sh`'s default-branch `check` rule rather than the working-tree `roadmap=` line.
+
+### Recommended Actions
+
+- [ ] In steps 3 and 7, read the roadmap as committed on the default branch, make `check_roadmap_rows` a `check … yes` line, and test the working-tree-only roadmap case in `test_sitrep_root.sh`.
