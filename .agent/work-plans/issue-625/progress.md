@@ -460,3 +460,33 @@ Both delivered: Wanted 1 by pull request 634; Wanted 2 by these commits. The pul
 - A layer named as the distro (`<root>/<d>` is then a layer directory) is refused as "exists"; renaming through a temporary name would allow it.
 - A registered `worktrees=` inside a layer directory moves with it (host: not handled in this part).
 - `sync` now refuses a distro when any change was made to `config.yaml` between its read and the lock, such as another distro added by `add-distro` meanwhile (the plan's step 7 as written).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-625 at `0e93bc55`
+**Base**: origin/main
+**Depth**: Deep (reason: moves a user's source trees and deletes directories; 21 files, +2269 -196; host asked for the deepest level)
+**Must-fix**: 5 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+Specialists: static (pre-commit ran on the changed files by the implementer; not rerun), governance, plan drift, Claude adversarial (fresh subagent, ran probes), cross-model gemini (completed, EXIT=0) and codex (completed, EXIT=0). Tests at the head: `test_add_distro_flat.py`, `test_add_distro.py`, `test_url_messages.py`, `test_sync.py`, `test_build.py`, `test_init.py`, `test_init_refusals.py`: 505 passed; `test_ros2_colcon.sh`: 1689 passed, 0 failed, 0 skipped. Probes (scratch tests, not committed) confirmed findings 1, 3 and 4 by running them.
+
+### Findings
+- [ ] (must-fix) False "Nothing was changed." after this run moved the system: declining the question after a resume (ran it: "Moved distro jazzy ..." then "Nothing was changed."), `_planned`'s resolve failure after a resume or after the move, and `_record_and_sync`'s refusals after the move; word them from `run.moved`, set it on resume too, and test resume-then-decline — `tools/repos-manifest/src/repos_manifest/add_distro.py:956`, `:903`, `:979`
+- [ ] (must-fix) The resume replays a marker read before the distro's lock: a second run that read `moving.yaml` while the first was finishing takes the lock after it and replays the steps on the finished system (renames `resolved/<added>` into `resolved/<distro>/`, deletes build output made since, rewrites `config.yaml` without the added distro, then fails unlinking the marker); read and compare the marker again under the lock (codex; confirmed by reading) — `tools/repos-manifest/src/repos_manifest/add_distro.py:832-840`, `:917-925`
+- [ ] (must-fix) The manifest's path is mapped when the move breaks it: an absolute link inside a moving layer to a file inside it (ran it: the move completes, config.yaml names `jazzy/core/m.yaml`, a dangling link, and `sync` of jazzy then fails "not found"; the design says a manifest reached through a link is refused), and a manifest below a layer's `build/`, `install/` or `log/` (mapped, then deleted at step 6; codex, by reading); refuse both before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:401-418`, `:476-483`
+- [ ] (must-fix) A non-directory at a named layer's path passes the checks, is moved, and step 6 stops with "Not a directory" on every rerun, while the message says the rerun finishes it (ran it: two runs, same stop; gemini); refuse a non-directory layer entry before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:578-608`, `:695-710`
+- [ ] (must-fix) The other-filesystem check covers only the top entries: a mount below a layer's `build/`, `install/` or `log/` is emptied by `shutil.rmtree` across the mount, then the rmdir fails EBUSY on every rerun; refuse an output directory with a mount below it (codex; by reading) — `tools/repos-manifest/src/repos_manifest/add_distro.py:592`, `:707-708`
+- [ ] (suggestion) The resume trusts `moving.yaml`'s `move` list: a hand-added name (adversary ran it) is renamed into `<distro>/` and its `build/` deleted; keep only recorded layers and reserved names — `add_distro.py:196-207`, `:747-763`
+- [ ] (suggestion) `git_problems` walks into `build/`, `install/`, `log/` (removed anyway), so a `.git` in colcon output (FetchContent) can refuse the move — `add_distro.py:384-392`
+- [ ] (suggestion) `.repos-manifest/resolved` as a link or non-directory is not checked before the question; the move stops at step 5 — `add_distro.py:570`, `:736-744`
+- [ ] (suggestion) Stop line: `run.moving` is set before the marker is written and cleared after it is removed, so a signal there reports a stopped move that is not — `add_distro.py:825`, `:795`
+- [ ] (suggestion) `unchanged_under_lock` compares the whole config: a concurrent `add-distro` of another distro makes the later distros of a plain `sync` report ERROR; compare layout, manifest and the run's own distro, and "while this command started" is not true mid-run — `system.py:281-292`
+- [ ] (suggestion) Adapter: `setup --manifest ...` and `setup --distro <x>` with other options reach `_rc_setup_already_refusal` without the marker check, printing a generic `add-distro <distro>` — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709`
+- [ ] (suggestion) Adapter: `sed 's/^adding: *//'` keeps YAML quotes (`'yes'`, `'on'`), so the command shows `<distro>` — `.agent/project_types/ros2_colcon/adapter.sh:1163`
+- [ ] (suggestion) Run from inside a layer's `build/`: step 6 removes the current directory before the add's sync — `add_distro.py:747-763`
+- [ ] (suggestion) "a add-distro of distro ..." in the lock refusal; `lock_problem`'s "Nothing is written" is false when the lock frees between the probe and `hold_build_lock` — `system.py:627`, `add_distro.py:514-536`
