@@ -671,3 +671,12 @@ Direction: mount points are read from /proc/self/mountinfo (falling back to os.p
 - [x] Indices 2-15 (suggestions) — (deferred: manifest-work rule: suggestions are collected for follow-up)
 
 Tests: `pytest test_add_distro_flat.py test_add_distro.py test_url_messages.py`: 154 passed. pre-commit on the changed files with SKIP=validate-script-tests: passed. The full pass is left to the host and CI.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:00 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The fix pass for the integrated review's two must-fix items (9bc0a773, acb79fbb: mount points read from /proc/self/mountinfo, the false sentence rewritten) is not sent to a PR-mode re-review. Its tests were seen to fail with the fix taken out; it was not run against a real mount (unshare was denied in the sandbox). The fourteen suggestions in the integrated review stay deferred for the owner at the merge question. Triage reads the two commits and the pull request then goes to the owner.
