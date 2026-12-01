@@ -869,20 +869,21 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   Claude run in parallel and synchronously through `cross_model_review.sh` (ADR-0015).
 - **Independent review: Gemini and Codex before the push, one cold read after it** (issue 452).
   `review-code` step 5e has the reviewers outside Claude read the branch before publishing. Automatic
-  Copilot review is off on every repository (owner, 2026-11-23: the quota lasts a few days a month), so
-  after a push nothing is waited for unless the loop asked: `run-issue` step 9 dispatches
-  `triage-reviews` at once on the sources that exist. Before every merge (at the `merge` checkpoint, and
-  on a `findings` checkpoint answered `merge`), after the re-fetch for unread reviews, step 9a asks Copilot
-  once per pull request (`gh pr edit <M> --add-reviewer "@copilot"`) and waits once, about 900 s, or up
-  to the merge script's 1800 s while its check-run runs. When Copilot is not available (the request
-  fails, it posts a could-not-review notice, no answer comes in the bound, or a run resumes to find a
-  request unanswered), one PR-mode `review-code` reads the final diff with one cross-model reviewer
-  (Codex, else Gemini) and no earlier findings, and records "cold read, cross-model only" on its
-  `**Depth**` line. "Asked once" is read from GitHub's state for the pull request and from that entry
-  since the pull request's start (`review_progress.sh cold-read --pr <M>`, `pr_start.py`); nothing else is
-  stored. The cold read's `## Local Review` routes as any PR-mode review: approved to `triage-reviews`,
-  otherwise `address-findings`, the re-review, then triage. What the request does under exhausted quota
-  is not verified; every outcome that is not a review counts as not available.
+  Copilot review is off on every repository (owner, 2026-11-23: the quota lasts a few days a month), and
+  the loop makes no Copilot request (owner, 2026-11-30), so after a push nothing is waited for:
+  `run-issue` step 9 dispatches `triage-reviews` at once on the sources that exist. Before every merge (at
+  the `merge` checkpoint, and on a `findings` checkpoint answered `merge`), after the re-fetch for unread
+  reviews, step 9a has one PR-mode `review-code` read the final diff with one cross-model reviewer
+  (Codex, else Gemini) and no earlier findings, which records "cold read, cross-model only" on its
+  `**Depth**` line. "Once" is read from that entry since the pull request's start
+  (`review_progress.sh cold-read --pr <M>`, `pr_start.py`); nothing else is stored. The cold read's
+  `## Local Review` routes as any PR-mode review: approved to `triage-reviews`, otherwise
+  `address-findings`, the re-review, then triage. Then, for a workspace issue, the host's full pre-commit
+  pass runs again when code changed or main moved since the last one, on the branch merged with current
+  main in a throw-away worktree (nothing pushed, the head unchanged), with the manifest tool's test
+  suite when the branch touches the tool; it is checked again on the owner's merge answer. Each pass that
+  passes writes its head and main SHAs into a `## Checkpoint` body, which is how the next check tells
+  whether it still stands (step 9).
 - **The host checks the exit, not the sub-agent's word.** `dispatch_phase.sh --check-exit` compares the
   count of entries of the phase's type before and after, and returns `OK`, `PARTIAL`, `FAILED` or
   `MISSING`; anything but `OK` goes to the `phase-failed` checkpoint: retry or stop, or take over, which
@@ -953,8 +954,8 @@ Status: `decided`
   `.agent/work-plans/issue-N/` files and the roadmap. `_bookkeeping.sh` holds that one rule; the merge
   gate, the CI target and `review_progress.sh sources` all use it.
 - The script then waits for CI on the reviewed head, not on whatever the head has moved to. A review
-  check-run that is still running (Copilot's; with the automatic rule off, one the loop or a person
-  requested) holds the merge unless `--allow-pending-review` is passed; an absent or concluded one
+  check-run that is still running (Copilot's; with the automatic rule off, one a person requested by
+  hand) holds the merge unless `--allow-pending-review` is passed; an absent or concluded one
   (a failure or quota notice included) holds nothing, and its conclusion is never read as CI. A review state that could not be read holds it too: the script
   refuses at the CI grace deadline rather than merge past a review it never saw.
 - The gate enforces by default on workspace pull requests: a gap refuses with exit 1 and no entry.
@@ -1287,7 +1288,8 @@ makes untrue in the same change (ADR-0017).
 | 2026-11-30 | Documentation layers | The Direction row: the sit-rep's problems include a failing CI run on the default branch, read from GitHub per workflow by `sitrep_ci_main.sh` (issue 550 part 1), so a red main shows once a merge no longer waits for CI; read only, no gate and no notice | #550 | 1334 |
 | 2026-11-30 | Registry and adapters | `ros2_colcon`'s `setup --distro <x>` adds a distro to a root the manifest tool set up (issue 503 part 3b): the tool-route bullet says it runs the tool's `add-distro <x> --yes` for a distro not resolved yet, from outside every other distro's directory; the rule and its refusals live in the `ros2_colcon/adapter.sh` header and `docs/manifest/design.md`. The section grows by 1 line | #503 | 1336 |
 | 2026-12-01 | Registry and adapters | `ros2_colcon` reads a flat root, the workspace's default for one distro by the owner's "Flat by default" (issue 625 part 1): the tool-route bullet says such a root holds one distro, read from the `# distro:` head comment of `.repos-manifest/resolved/layers.txt`, cannot gain another until part 2, and that registration and `setup --manifest` pass `--distro-dirs` to `init` only when given; the detail lives in the `ros2_colcon/adapter.sh` header and `docs/manifest/design.md`. The section grows by 6 lines | #625 | 1343 |
-| 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1344 |
+| 2026-12-01 | Review loop and timeline, Merge gate | Independent review bullet (issue 550 part 2a): the loop makes no Copilot request (owner, 2026-11-30), so step 9a is the cold read alone, once per pull request; the host's full pass runs again before the merge question and on the owner's merge answer when code changed or main moved, on the branch trial-merged with main, with the manifest tool's suite when the branch touches it, and records the SHAs it read in a checkpoint body. The merge gate's running review check-run is one a person requested by hand. Review loop and timeline grows by 1 line | #550 | 1345 |
+| 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1346 |
 
 ## Glossary
 

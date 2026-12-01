@@ -515,11 +515,13 @@ names the script's file, which one grep lists: `grep -lwF <file name>
 file it changed. A suite that reaches a script only through another script
 or an import is left to the host's full pass. Its entry names each suite with its result line, names a changed script that has no
 suite of its own, and says the full pass was left to the host. The full
-pass is the host's, once per pull request, when the `publish` checkpoint is
-raised (step 7); a failed pass runs again once its fix is approved.
+pass is the host's: when the `publish` checkpoint is raised (step 7),
+where a failed pass runs again once its fix is approved, and again before
+the merge question when code changed or main moved since the last pass
+(step 9, "The full pass again, before the merge question").
 After publish, fix passes follow the same rule and CI on
-each push is the check, confirmed before the merge checkpoint (step 9); the
-host runs no second full pass. Review phases and project handoffs carry no
+each push is the check, confirmed before the merge checkpoint (step 9).
+Review phases and project handoffs carry no
 such rule: a project pass commits with every hook, and the host runs no
 full pass for it.
 
@@ -550,7 +552,7 @@ first read of any branch is always cold.
 **Never reuse**: round 1 of any phase; an agent from a different issue; an
 agent already resumed 3 times; any agent from before a merge of the base
 (step 8: `main`, or a package issue's `<base>`) landed on the branch (its
-view of the diff is stale); or for the cold read (step 9a item 3) and any
+view of the diff is stale); or for the cold read (step 9a item 2) and any
 retry of it, whatever its round: a `review-code` agent that already ran
 holds every earlier finding, and the cold read is defined by reading
 none, so it always goes to a fresh agent. A resumed agent is
@@ -810,7 +812,11 @@ runs on the exact head that will be pushed: after the pre-push review
 approved it and after step 8's merge of the base, never alongside the
 review. If anything other than record commits (progress entries, box
 ticks) lands before the push, it runs again. Main moving after that is
-left to CI's run on the branch combined with main.
+checked again before the merge question, on the branch merged with main
+(step 9, "The full pass again, before the merge question"). A pass that
+passed writes its `Full pass:` line (described there) into the
+`## Checkpoint` that answers it, here the `publish` one, or the `rounds`
+one answered `publish`.
 
 When every suite runs (the branch touches the runner, a shared helper or
 the hook config) it took about 4 minutes at 4 jobs (240 s), against 14 to
@@ -839,7 +845,11 @@ not passed.
   then `git restore` that file so the fix is the fix pass's commit. The
   fix pass's `## Implementation` routes to another `review-code --branch`
   round, and that round's approval raises `publish` again, with a fresh
-  full pass.
+  full pass. That is before publish. After a failure of the pass before
+  the merge question (step 9) the pull request is open, so the fix pass's
+  `## Implementation` routes to the PR-mode `review-code`, then
+  `triage-reviews`, and back to `checkpoint:merge`, where the pass runs
+  again.
 - **It fails again**: a second failure in a row goes to the owner. "In a
   row" is judged by the previous full-pass result, not by the checkpoints
   between (a `rounds` `address` for review findings between two failed
@@ -847,14 +857,43 @@ not passed.
   in the `## Checkpoint` that answers it: an entry with `**After**:
   publish` (the pass runs before that dialog), or one with `**After**:
   rounds` whose `**Decision**` is `publish` or which quotes a full-pass
-  failure (at `rounds` the pass runs only once `publish` is chosen). The
+  failure (at `rounds` the pass runs only once `publish` is chosen), or
+  one with `**After**: merge`, `findings` or `merge-refused` that carries
+  a `Full pass: passed` line or quotes a full-pass failure (the pass
+  before the merge question, step 9). Every pass, step 7's included,
+  reads all of these, from the current pull request's work only: the
+  pass before the merge question from its `createdAt` (below), and step
+  7's pass, which may run before a pull request exists, from the
+  pull-request start step 13 describes ("Where a pull request ends",
+  `pr_start.py`'s `pr_start`). That boundary follows a `merge` answer
+  only, so a pull request of this issue closed unmerged draws none: its
+  failure still counts, and the owner is asked one round early. The
   previous result was a failure when the newest such entry before this
-  pass quotes a full-pass failure and its `**Decision**` is not
-  `publish`. A failure followed by a `## Checkpoint` with `**Decision**:
+  pass quotes a full-pass failure and is not one of the two answers that
+  reset it. A failure followed by a `## Checkpoint` with `**Decision**:
   publish` is not the previous result: that decision is reached only
   after a pass that passed, or on the owner's own say after a failure,
   and the push ended that run, so a failure from an earlier pull request
-  of the same issue does not count. A `restart` does not reset it: the
+  of the same issue does not count. A `merge` answer resets it once that
+  merge landed: only the owner gives it, and the merge ends that pull
+  request. While the same pull request is still open (`gh pr view <M>
+  --json state,mergedAt` reads `OPEN`), his `merge` did
+  not land (step 11's failures come back to the merge checkpoint), and a
+  `merge` answer that quotes a full-pass failure leaves that failure the
+  previous result. For the pass before the merge question (step 9) the
+  previous result is read from the newest entry with `**After**: merge`,
+  `findings` or `merge-refused` that ends a pass and was written for the
+  current pull request (its `**When**` not before `gh pr view <M> --json
+  createdAt`: a failure from an earlier pull request of the issue, merged
+  or closed unmerged, is not this one's), and a `publish` or `rounds`
+  entry after it does not reset it, whichever pass ended in it: step
+  7's makes no trial merge and runs no manifest suite, so it can pass
+  while that failure stands (the host's own `publish` after a "full-pass
+  fix" under the manifest-work rule in `host_standing_rules.md` does not
+  reset it either).
+  So a failure there that lasts reaches the owner at its second showing
+  before the merge question, whatever checkpoints lie between. A
+  `restart` does not reset it: the
   previous result is still the last pass's. When this pass fails and the
   previous result was a failure too, the host does not answer: it shows
   the checkpoint dialog with the failure quoted, and the answer is the
@@ -949,121 +988,48 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 $WS_ROOT/.agent/scripts/fetch_pr_reviews.sh --pr <M>
 ```
 
-**No Copilot review is waited for unless the loop itself requested
-one.** Automatic Copilot review is off on every repository ("I've
-disabled automatic copilot reviews on all repos on github due to not
-having enough quota for more than a few days a month", owner,
-2026-11-23; issue 452), so after a push no Copilot review is on its way,
-and an absent `copilot-pull-request-reviewer` check-run is the ordinary
-case, not a review still to come. With no request of the loop's own
-outstanding, there is nothing to wait for: dispatch `triage-reviews` at
-once with the sources that exist (the local review, any human review
-already in, the CI rollup). A human review the owner asked for is the
-owner's to wait for; the host does not hold triage on it. **CI may still
-be running**: a triage of the review sources does not depend on the CI
-verdict.
+**No Copilot review is waited for.** Automatic Copilot review is off on
+every repository ("I've disabled automatic copilot reviews on all repos
+on github due to not having enough quota for more than a few days a
+month", owner, 2026-11-23; issue 452), and the loop makes no Copilot
+request of its own (owner, 2026-11-30: "Drop the one Copilot review
+request the loop makes before each merge, going straight to the
+cross-model read."). So after a push no Copilot review is on its way, and
+an absent `copilot-pull-request-reviewer` check-run is the ordinary case,
+not a review still to come: dispatch `triage-reviews` at once with the
+sources that exist (the local review, any human review already in, the
+CI rollup). A review someone requested by hand, from Copilot or a person,
+is the owner's to wait for; the host does not hold triage on it, and
+`triage-reviews` reads it like any review once it is on the pull request
+(a Copilot could-not-review notice too: no findings, and its own words
+say why; issue 428, item 5). **CI may still be running**: a triage of the
+review sources does not depend on the CI verdict.
 
-The one wait is the one after the loop's own request: one Copilot
-request per pull request, made at the pre-merge point (step 9a), and
-waited for once, in the pass that made it, never again on a later round
-(a request that stays listed on the pull request unanswered is no reason
-to wait). The rules below apply to that wait only.
+One hold remains from such a review: `merge_pr.sh` holds the merge while
+a review check-run (Copilot's, when someone requested it by hand) is
+still running, up to `MERGE_PR_CI_TIMEOUT_SECONDS` (default 1800 s), then
+refuses with the review-pending error. Only `--allow-pending-review`
+merges past it, and only the owner grants that flag: the host puts it to
+him at the merge checkpoint, with the check-run's state on the
+outside-reviewer line, and never passes it on its own.
 
-When Copilot cannot review (its quota is exhausted, or it hit an error)
-it still posts a **review** by its own account
-(`copilot-pull-request-reviewer[bot]`) saying it was unable to review
-this pull request, and its check-run completes with it (seen on pull
-request 400: conclusion `failure`, within seconds of the review). So the
-wait ends as for any review; nothing has to recognise the notice for
-that. Read it like any review: it holds no findings only because its own
-words say it could not review, and say so on the hand-back's
-outside-reviewer line. During step 9a's wait the cold read comes first:
-the notice makes Copilot "not available", 9a dispatches the cold read
-straight away, and `triage-reviews` reads the notice later with the
-cold read's outcome (an approved cold read goes to triage next; one with
-findings reaches it after the fix round). Outside 9a's wait (a notice on
-a review someone requested by hand), dispatch `triage-reviews`, which
-reads it too (issue 428, item 5).
-
-**What ends the wait, and what is read, are two different things** (issue
-428, item 5). `fetch_pr_reviews.sh` returns every review in the pull
-request's history, and its `ci_checks` are those of the current head.
-The wait after the request ends when either is true:
-
-- the `copilot-pull-request-reviewer` check-run in `ci_checks` has a
-  `conclusion` (any: `success`, `failure` or other), even when no review
-  has landed on the head; or
-- a hosted review whose `commit_id` is the output's `head_sha` has
-  arrived.
-
-A check-run that concludes with anything but `failure` and no review on
-the head yet gets one more poll, about 60 s later, before step 9a calls
-Copilot "not available": the review can become visible a few seconds
-after its check-run completes, and a cold read spent on that gap is
-wasted. A `failure` conclusion needs no second poll (the could-not-review
-notice lands with it).
-
-An earlier round's review, a could-not-review one included, is about an
-older commit and does not end this wait. Being read is wider:
-`triage-reviews` reads every review the pull request holds, whatever its
-`commit_id`, and the re-fetch before every merge checkpoint (below)
-sends any review it has not read to it first.
-
-**The wait is bounded** (issue 428, item 5). Poll `fetch_pr_reviews.sh`
-after the request:
-
-- **No `copilot-pull-request-reviewer` check-run in `ci_checks`**: wait at
-  most about 900 s. If none has appeared and no review on the head has
-  arrived by then, Copilot is "not available" (step 9a): record "review
-  never arrived" on the hand-back's outside-reviewer line. A review that
-  never starts is an absence, and only time bounds an absence.
-- **The check-run is there with no `conclusion` yet** (running): the
-  review has started, so the 900 s does not apply; wait for it to
-  complete. What bounds this wait is the merge script's own hold, which
-  the host adopts: `merge_pr.sh` holds on a review check-run that exists
-  and has not finished up to `MERGE_PR_CI_TIMEOUT_SECONDS` (default
-  1800 s), then refuses with the review-pending error. A check-run still
-  running after about 1800 s of the host's wait is recorded as "review
-  still running after 1800 s" on the outside-reviewer line and counts as
-  "not available". A check-run that never appears holds nothing in
-  `merge_pr.sh`, which is why the first case needs the host's own bound.
-
-  "Not available" sends 9a on to the cold read, but it does not lift the
-  merge script's hold: while that check-run still runs, `merge_pr.sh`
-  holds on it and then refuses with the review-pending error, even after
-  a clean cold read. Only `--allow-pending-review` merges past it (an
-  earlier checkpoint decision kept the hold), and only the owner grants
-  that flag: the host puts it to him at the merge checkpoint, with the
-  check-run's state on the outside-reviewer line, and never passes it on
-  its own.
-
-Either exit can leave a review that lands after triage, and a later push
-of bookkeeping commits can leave one on an earlier commit of this round;
-the re-fetch before every merge checkpoint (below) catches both.
-
-The 900 s is the standing rule's timeout of about twice the expected
-duration (`host_standing_rules.md`: "no waits on things that will not
-arrive, a timeout of about twice the expected duration") applied to the
-measured review time: on pull requests 416, 417 and 420 reviews arrived
-between 0 and 30 minutes after the reviewed commit, most within 1 to 6
-minutes and all but two within 9; the two outliers took 17 and 30
-minutes (commit time precedes push time, so all of these are upper
-bounds). The outliers are why the bound stops once a check-run is
-running: a slow review is still a review on its way, not an absence.
-Those times were measured under the automatic rule; a requested review
-is assumed to take as long, not measured.
+`fetch_pr_reviews.sh` returns every review in the pull request's
+history, and `triage-reviews` reads every one, whatever its `commit_id`.
+A review that lands after triage, or on an earlier commit of the round,
+is caught by the re-fetch before every merge checkpoint (below).
 
 When CI has not settled, say so in the dispatch: the `## Integrated
 Review` records `**CI**: pending` (a value in `triage-reviews`' own `**CI**`
-vocabulary) instead of `all-pass` / `failures-noted`. `merge_pr.sh` still
+vocabulary) instead of `all-pass` / `failures-noted`; a head on which no
+check ran is `**CI**: none`, never `all-pass`. `merge_pr.sh` still
 gates the merge on CI regardless — triaging early never merges anything
 early.
 
 **Fetch again before every merge checkpoint.** Before presenting any
 `merge` checkpoint, and so before step 9a, which runs after this check,
-run `fetch_pr_reviews.sh --pr <M>` again, on every path (a review that
-arrived, "review never arrived", "review still running after 1800 s", or
-a head moved by a bookkeeping push). Two checks on its output:
+run `fetch_pr_reviews.sh --pr <M>` again, on every path (after a
+triage, after a cold read, or after a head moved by a bookkeeping push).
+Two checks on its output:
 
 - **A review not yet read.** The latest `## Integrated Review` in
   `progress.md` lists on its `**Reviews-read**` line the `review_id` of
@@ -1081,14 +1047,23 @@ a head moved by a bookkeeping push). Two checks on its output:
   triage keeps its `review_id` and is not read again (GitHub gives no
   edit time). That triage lists it, so the next fetch finds it read:
   each review sends the host back to triage at most once.
-- **CI.** After an `## Integrated Review` that recorded `**CI**:
+- **CI.** On every re-fetch, whatever triage recorded, a
+  `Warning: Failed to fetch CI check-runs` on its stderr means CI is not
+  known and is treated as `pending`, never as no CI and never as CI
+  finished. After an `## Integrated Review` that recorded `**CI**:
   pending`, do not present the checkpoint while CI is still running.
+  After one that recorded `**CI**: none`, read `ci_checks` in this
+  re-fetch's output (a review check-run left out, as triage leaves it
+  out): a check that has started since triage is waited for like
+  `pending`; and only a head on which still no check ran, read without
+  that warning, is said in the dialog as no CI, never as CI passed.
 
 After publish, CI on each push is the check on
 a fix pass's commits: under the Hook rule (step 4) the pass ran only the
-suites that test what it changed, and the host's full pass ran once,
+suites that test what it changed, and the host's full pass last ran
 before publish (step 7), so CI's verdict on the pushed head is confirmed
-before the merge checkpoint, never assumed.
+before the merge checkpoint, never assumed. The host's own pass runs
+again before the merge question too (below).
 
 If CI has since *failed*, **do not dispatch anything off the table.** The
 loop was about to raise a checkpoint here anyway (`checkpoint:merge`, or
@@ -1116,17 +1091,243 @@ it prints its approval and records nothing; the caveat step 11 repeats),
 so a merge that then fails on CI leaves `next` with no
 newest entry to route on and no `checkpoint:merge-refused` re-route.
 
+**The full pass again, before the merge question** (a workspace issue,
+the issues step 7's pass is for; a project issue has no host pass, step
+4). The owner's words, 2026-11-30: "the host re-runs the full local pass
+before the merge question whenever code changed, or main was merged in,
+since the last pass"; "a trial merge with main before the pre-merge local
+pass: yes". Fix passes after publish run only their own suites (step 4),
+and `merge_pr.sh` merges with `gh pr merge --merge`, so what lands on main
+is the branch merged with main as main stands at the merge. The host
+checks whether the last full pass still stands for that tree and runs it
+again when it does not. It never waits on GitHub.
+
+- **When.** At `action=checkpoint:merge`, once the re-fetch above and
+  step 9a have nothing left to route, before the dialog is shown. And
+  again at every `action=merge` (step 11: the owner's merge answer at
+  `merge` or `findings`, a resumed run included), after step 11's
+  re-fetch and step 9a, before the record push and `merge_pr.sh`: he may
+  answer hours later, and main moves meanwhile. Not when the
+  `## Checkpoint` that holds his merge answer quotes a full-pass failure:
+  he answered a dialog that showed it (the second failure in a row
+  before the question, or a failure after his earlier merge answer), so
+  that answer stands as given for the tree that dialog showed, and the
+  pass does not run again for it while that tree is current: the head
+  and main SHAs of the entry's `Full pass: failed on` line (below; read
+  it with `grep '^Full pass: failed on ' <progress.md> | tail -n 1`) pass
+  the head and main parts of the test a passed line does ("Whether the
+  last pass stands"), with no manifest count condition, which a failed
+  line can lack when the guard failed or the suite never ran.
+  When either moved, the pass runs again, and a failure goes back to him
+  as after his merge answer. A fix round the cold read
+  causes comes back to the first point, so the pass always reads the
+  head that merges.
+- **The record.** Every full pass that passes, step 7's included, writes
+  one line into the body of the `## Checkpoint` that ends it (`publish`,
+  `rounds`, `merge`, `findings` or `merge-refused`):
+
+  ```text
+  Full pass: passed on <head sha>, trial-merged with main <main sha>
+  Full pass: passed on <head sha>, contains main <main sha>
+  Full pass: passed on <head sha>, main <main sha> not merged in
+  ```
+
+  One of the three, with both SHAs in full: `<main sha>` is the
+  `origin/main` tip read once, right after `git fetch origin main`
+  (`cd <worktree> && git fetch origin main && git rev-parse origin/main`),
+  and in step 9 the trial merge, the pass's file list and this line all
+  use that one SHA, never `origin/main` again: a parallel host's fetch
+  can move `origin/main` while the pass runs, and the line would then
+  name a main that was never tested. Step 7's pass lists its files
+  against `origin/main`, as its command shows; its line names the SHA
+  read just before that pass. `contains` when
+  `git merge-base --is-ancestor <main sha> HEAD` exits 0 in the issue's
+  worktree, `trial-merged with` when the pass ran on a trial merge
+  (below), and `not merged in` for step 7's pass on a branch behind main
+  (it makes no trial merge). With the manifest suite (below) the line
+  ends with `; manifest suite: ` and the count line pytest printed. A
+  pass that fails writes the same line with `failed on` in place of
+  `passed on` into the entry that quotes the failure, the host's
+  `address` or the owner's answer at any checkpoint, a trial merge that
+  conflicts included (as `trial-merged with`). A
+  pass at `action=merge` that passes goes straight on to the merge, with
+  no checkpoint to hold its line; when the merge then does not land, the
+  line goes into the next `## Checkpoint` written for this pull request
+  (step 11's failures come back to the merge checkpoint, or to
+  `merge-refused` when the run recorded a merge entry). A run cut off
+  between that pass and the merge runs it again: a cost, not a gap.
+- **Whether the last pass stands.** Read the newest such line
+  (`grep '^Full pass: passed on ' <progress.md> | tail -n 1`). It stands
+  only when `bash $WS_ROOT/.agent/scripts/_bookkeeping.sh --review
+  <worktree> <its head sha> $(git -C <worktree> rev-parse HEAD) <N>` exits 0 (its head is
+  an ancestor of the current head, and only this issue's records and the
+  roadmap changed since; 1, anything else changed, a merge of main
+  included, and 3, cannot tell, mean it does not), and its form is
+  `trial-merged with` or `contains` with a main SHA equal to the current
+  `origin/main` tip after `git fetch origin main`, and, when the branch
+  touches `tools/repos-manifest/`, it carries the manifest suite's count
+  (step 7's pass never does). Main moving by any
+  commit, documentation included, means the pass runs again: telling
+  whether main's change reaches what the pass reads is the same diff the
+  pass starts with. No line, or one that does not stand: the pass runs.
+  When nothing changed and main has not moved, this costs nothing.
+- **The trial merge.** When the head does not contain the current
+  `origin/main`, the pass runs on the branch merged with it, committed in
+  a throw-away worktree under the session's scratchpad, so the issue's
+  worktree, the branch and the pushed head are never touched and no
+  review goes stale. First remove a leftover from a run that was cut off:
+  each path `git worktree list --porcelain` names that ends in
+  `/trial-merge-issue-<N>` is removed with the remove command below, each
+  alone in its command, and `git worktree prune` drops one whose folder
+  is already gone (a scratchpad cleared by a reboot). Then, with the
+  `<main sha>` read above:
+
+  ```bash
+  cd <worktree> && git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD
+  ```
+
+  ```bash
+  WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+  cd <scratchpad>/trial-merge-issue-<N> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent claude-code "<your model id>" && git merge --no-ff --no-edit <main sha>
+  ```
+
+  The merge is committed, so `HEAD` in the trial worktree is the merged
+  tree: a suite that reads `HEAD` (one that exports it with `git archive
+  HEAD`) tests what would land, not the branch tip. The commit is made
+  with the host's agent identity on the detached head, so no branch
+  names it; it is never pushed, and git's garbage collection drops it
+  once the trial worktree is removed. `<head sha>` in the record is the
+  branch head the trial worktree was made from, never this merge commit.
+  The Makefile's `pre-commit install` installs only the `pre-commit` hook
+  type (`.pre-commit-config.yaml` names no other), which `git merge` does
+  not run, so the commit runs no hook and needs no `--no-verify`. If the
+  identity script fails, the chain stops before the merge: no pass ran,
+  so nothing passed and no failure of the branch is recorded. Remove the
+  trial worktree (below), fix what the script names, and make the trial
+  merge again; when that cannot be fixed, say so to the owner at the
+  checkpoint instead of answering it, or, at `action=merge`, where he
+  has already answered and no dialog is up, do not merge: stop and
+  report it to him.
+
+  The `git merge` itself has three outcomes, told apart by its exit
+  status and, when that is not 0, by whether `git diff --name-only
+  --diff-filter=U` in the trial worktree lists unmerged files:
+
+  - **Exit 0.** The merge is committed and the pass (below) runs on the
+    merged tree. Only this outcome lets a `Full pass: passed on` line
+    say `trial-merged with`.
+  - **Non-zero, with unmerged files: a conflict.** No pass runs: the
+    conflict is the failure (below), quoted with the files that command
+    lists, and the fix pass merges the recorded `<main sha>` into the
+    branch and resolves it. That merge makes the review stale (step 8),
+    so the loop reviews it like any other change: the one case where the
+    trial merge costs a review round, and the case where the pull request
+    could not merge as it stood.
+  - **Non-zero, with no unmerged files** (a commit-signing failure, for
+    one): an operational failure, not a result of the branch. No pass
+    ran, so nothing passed and no failure of the branch is recorded: no
+    `Full pass:` line, `trial-merged with` or otherwise. Handle it as the
+    identity script's failure above: remove the trial worktree (below),
+    fix what git names, and make the trial merge again; when that cannot
+    be fixed, say so to the owner at the checkpoint instead of answering
+    it, or, at `action=merge`, do not merge: stop and report it to him.
+
+  A failure of the pass itself (a hook or suite) on the trial merge's
+  tree goes back the same way as a conflict. The issue's worktree is not merged with main, so
+  the fix pass could not reproduce it there: the failure entry carries
+  `Full pass: failed on <head sha>, trial-merged with main <main sha>`
+  beside the quote, and the `address-findings` handoff tells the fix
+  pass to merge that line's `<main sha>` into the branch first, after
+  `git fetch origin main` (a commit of its own; never the moving
+  `origin/main`, so the tree is the one that failed), reproduce the
+  failure on that tree with the quoted suite or hook, then fix it. A
+  failure of the manifest suite is reproduced with the guarded command
+  under "The manifest suite" (below), run in the issue's worktree, never
+  a plain `pytest`, which imports the main checkout's code and passes. That merge makes the review stale, as a conflict's does:
+  the cost of a failure the branch alone cannot show. After the pass, the
+  conflict or the operational failure, whatever the result, remove the
+  trial worktree, alone in
+  its command (the owner's rule on deletes):
+
+  ```bash
+  cd <worktree> && git worktree remove --force <scratchpad>/trial-merge-issue-<N>
+  ```
+
+- **The pass.** Step 7's command, run in the trial worktree when one was
+  made, else in the issue's worktree, with step 7's timing (in the
+  background, or with a 600000 ms timeout), with `<main sha>` in place
+  of `origin/main`. In the trial worktree
+  `git diff --name-only <main sha>...HEAD` lists the branch's own files,
+  and the hooks read them as they would merge.
+- **The manifest suite.** When that file list holds a file under
+  `tools/repos-manifest/`, the pass also runs the manifest tool's `pytest`
+  suite, which no hook runs (owner, 2026-11-30: "the manifest tool's test
+  suite runs locally before a merge when the branch touches the tool:
+  yes"). It runs here only, not in step 7's pass, so its cost is spent
+  once per tree that merges. It must import the tree's own code: the main
+  checkout's venv has the tool installed editable from the main checkout,
+  so a plain run passes silently on main's code. The guard line stops the
+  chain, with a message, when the import comes from anywhere else:
+
+  ```bash
+  cd <the tree the pass runs in> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
+    && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
+    && <main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests
+  ```
+
+  A failed guard or import is a failed pass. The suite needs `pytest` and
+  `PyYAML` in that venv, `vcs` on `PATH` (without it the `vcs` fixture
+  fails, not skips) and, for the tests marked `colcon`, `colcon` and
+  `cmake` (they skip without them). A test skipped for a missing tool is
+  said in the dialog and the hand-back: skipped, never passed. Its local
+  cost is not yet measured: the one run so far (2026-12-01, on a machine
+  other suites were sharing) reached about 18% in about 10 minutes and
+  was stopped, so a full run is expected to take well over the 12 to 13
+  minutes of CI's job and past the Bash tool's 600000 ms limit. Run it in
+  the background and wait for its exit, and give its time in the
+  hand-back: the first full run is the measurement. The Python
+  3.10 run stays CI's.
+- **A failure before the merge question** (at `action=checkpoint:merge`):
+  as in step 7, the host fixes nothing and shows no dialog. It records
+  `**After**: merge`, `**Decision**: address`, `**Decided-by**: host (the
+  full pass failed before the merge question; the owner's 2026-11-13
+  rule sends a failure back as findings)`, quoting each failing hook or
+  suite with its failing lines, or the trial merge's conflict, and the
+  `address-findings` handoff quotes the same. `next` routes `address` at
+  `merge` to `address-findings` (row 22), and the loop comes back here
+  with a fresh pass on the new head. A second failure in a row is the
+  owner's, by step 7's "It fails again", read from this pull
+  request's `merge`, `findings` and `merge-refused` entries alone, so a
+  `publish` checkpoint between does not reset it: the host shows the merge dialog with the failure quoted.
+- **A failure after his merge answer** (at `action=merge`): no merge. The
+  host shows the checkpoint he answered (`merge`, or `findings`) again,
+  with the failure quoted, as for a CI failure (above), and records his
+  new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
+  the failure; on `address` the handoff quotes it too, with the merge of
+  the recorded `<main sha>` first when the pass ran on a trial merge (above). A `merge` answer
+  to that dialog stands as given, like one to the second-failure dialog
+  before the question: the pass does not run again for it while that
+  tree is current (its entry quotes the failure and carries its
+  `Full pass: failed on` line, which is what a resumed host reads,
+  "When" above).
+- **What remains.** Main can still move between the pass and the merge
+  itself (the pass's own minutes and `merge_pr.sh`'s run). A clash then
+  shows on main and in the sit-rep's line for a failing CI run on main.
+
 `triage-reviews` with only the local review as
 a source still writes `## Integrated Review` — the only entry type that
 reaches the `findings`/`merge` checkpoints.
 
-### 9a. One Copilot request per pull request, and the cold read
+### 9a. The cold read
 
 Independent review after publishing is one cold read of the final diff
-(issue 452): Copilot when the loop asks for it and it answers, else one
-cross-model reviewer through `review-code`. Copilot is asked once per pull
-request, at the pre-merge point, and that point comes before **every**
-merge, by either of the two ways to one:
+(issue 452): one cross-model reviewer through `review-code`. The loop
+makes no Copilot request (owner, 2026-11-30: "Drop the one Copilot review
+request the loop makes before each merge, going straight to the
+cross-model read."); a Copilot review someone requested by hand is read
+by `triage-reviews` like any review (step 9). The cold read runs once per
+pull request, at the pre-merge point, and that point comes before
+**every** merge, by either of the two ways to one:
 
 - **`next` prints `action=checkpoint:merge`** (the last fix round and its
   triage are done): 9a runs after step 9's re-fetch ("A review not yet
@@ -1134,28 +1335,25 @@ merge, by either of the two ways to one:
 - **A `findings` checkpoint answered `merge`** (row 21 merges with the
   `## Integrated Review`'s boxes still open): 9a runs after step 11's
   re-fetch on the merge answer and before `merge_pr.sh`, which a
-  `findings` checkpoint would otherwise reach with no request and no
-  cold read.
+  `findings` checkpoint would otherwise reach with no cold read.
 
-For the manifest work, the standing rules file (`## Manifest work: the lighter review level`) says when the Copilot request is not made and what the cold read is; read it before this step.
+For the manifest work, the standing rules file (`## Manifest work: the lighter review level`) says what the cold read is and when a pull request gets none; read it before this step.
 
 The re-fetch comes first because a review it finds unread goes to
-`triage-reviews`, and its findings to a fix round, before the one request
-or the one cold read is spent: spent first, either would read a diff the
-fix round then changes. When 9a ends with a review or a cold read still
-to route (a Copilot review arrived, or a cold read was dispatched), the
-merge does not go ahead on the earlier answer: the new entry routes
-through `next` as below, and the loop comes back to a `merge` or
-`findings` checkpoint, where the owner answers again. The merge answer
-stands when 9a has nothing to route (step 1 said `yes`, or the Copilot
-review it finds has already been read), and when it was given after 9a
-said no cold read is possible (item 3, neither agent available): 9a does
-not run again for that answer, so the owner is asked once, not in a
-loop.
+`triage-reviews`, and its findings to a fix round, before the one cold
+read is spent: spent first, it would read a diff the fix round then
+changes. When 9a ends with a cold read still to route (one was
+dispatched), the merge does not go ahead on the earlier answer: the new
+entry routes through `next` as below, and the loop comes back to a
+`merge` or `findings` checkpoint, where the owner answers again. The
+merge answer stands when 9a has nothing to route (step 1 said `yes`),
+and when it was given after 9a said no cold read is possible (item 2,
+neither agent available): 9a does not run again for that answer, so the
+owner is asked once, not in a loop. Step 9's full pass before the merge
+question runs after 9a, once it has nothing left to route.
 
-Nothing new is stored for "asked once": the record is GitHub's state for
-the pull request and the cold read's own entry on the timeline, checked
-in this order.
+Nothing new is stored for "once": the record is the cold read's own
+entry on the timeline, checked first.
 
 1. **The cold read already ran for this pull request**:
 
@@ -1163,16 +1361,16 @@ in this order.
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
    D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
      && [[ -n "$D" && -d "$D" ]] \
-     || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not request or dispatch"; exit 1; }
+     || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not dispatch the cold read"; exit 1; }
    PF="$D/.agent/work-plans/issue-<N>/progress.md"
-   [[ -f "$PF" ]] || { echo "STOP: no progress.md at $PF; do not request or dispatch"; exit 1; }
+   [[ -f "$PF" ]] || { echo "STOP: no progress.md at $PF; do not dispatch the cold read"; exit 1; }
    $WS_ROOT/.agent/scripts/review_progress.sh cold-read --progress "$PF" --pr <M>
    ```
 
    `PF` comes from `where`, as in step 4's `$BEFORE` block, never from
    the worktree's top folder: for a package issue that folder holds no timeline, and the
    script reads a missing file as `cold_read=no`, so every merge pass
-   would request again and run a second cold read. The file is checked to
+   would run a second cold read. The file is checked to
    exist for the same reason; by this point it always does.
 
    `cold_read=yes` means a complete `## Local Review` whose `**Depth**:`
@@ -1183,55 +1381,9 @@ in this order.
    merged pull request's cold read does not count for the next one, and
    `--pr <M>` keeps a closed and replaced pull request's cold read from
    counting for its replacement. On
-   `yes`: no request, no wait, no second cold read.
+   `yes`: no second cold read.
 
-2. **Copilot's state on GitHub**, from `fetch_pr_reviews.sh --pr <M>`
-   (reviews by `copilot-pull-request-reviewer[bot]`, the
-   `copilot-pull-request-reviewer` check-run in `ci_checks`) and
-   `gh pr view <M> --json reviewRequests` (a request whose login names
-   Copilot):
-
-   - **A Copilot review that reviewed** is on the pull request, on any
-     commit of it: Copilot was available. Nothing more is requested; a
-     review not yet read goes to `triage-reviews` by step 9's re-fetch
-     rule. Not only one on the head counts, and that is deliberate: the
-     loop's own request is answered on the head of its pass, and its fix
-     round then moves the head, so a head-only rule would request again
-     (or run a cold read) on every return to this point. The same rule
-     accepts a review someone asked for by hand on an earlier commit as
-     the pull request's one request, though it read an earlier diff:
-     quota is scarce, and the fix rounds since were reviewed by
-     `review-code`'s PR-mode re-reviews.
-   - **A could-not-review notice**; **a concluded
-     `copilot-pull-request-reviewer` check-run with no Copilot review**
-     (step 9's wait ends on any conclusion, so a check-run can finish
-     with nothing posted); or **a request or a running check-run with no
-     Copilot review** (a run resumed during the wait, or an earlier
-     pass's wait that ran out): Copilot is "not available". Go to 3 with
-     no new wait; a request listed on GitHub and never answered is not
-     waited for again. A check-run still running keeps `merge_pr.sh`'s
-     hold whatever the cold read finds; step 9's wait rules say how the
-     owner is asked for `--allow-pending-review`.
-   - **No Copilot request, review or check-run**: request it, once:
-
-     ```bash
-     gh pr edit <M> --add-reviewer "@copilot"
-     ```
-
-     A non-zero exit is "not available" (quote its message on the
-     outside-reviewer line). On exit 0, wait once, by step 9's rules
-     (about 900 s with no check-run, the merge script's 1800 s hold on a
-     running one). A review on the head arrived: dispatch
-     `triage-reviews`, which reads it, and no cold read follows. A
-     could-not-review notice, a check-run that concluded with no review
-     on the head (after step 9's one extra poll on a non-`failure`
-     conclusion), or no answer within the bound: "not available".
-     Verified: `gh` 2.104.0's `gh pr edit --help` documents
-     `--add-reviewer "@copilot"`. Not verified: what the request does
-     under exhausted quota, or when it is accepted and never answered;
-     every outcome that is not a review counts as "not available".
-
-3. **The cold read** (Copilot not available, and step 1 said `no`):
+2. **The cold read** (step 1 said `no`):
    dispatch `review-code` for the pull request as in step 4
    (`dispatch_phase.sh --issue <ref> --skill review-code --pr <M>`), to a
    fresh agent, never a resumed one (step 4a's never-reuse list), with
@@ -1243,10 +1395,9 @@ in this order.
    `**Depth**` line, which is what step 1 reads next time.
 
    **With neither agent available**, there is no cold read. First, a
-   Copilot could-not-review notice that step 9's "A review not yet read"
-   check finds unread goes to `triage-reviews`, as any unread review
-   does; otherwise step 11's re-fetch would find it and block the merge
-   again. Then say "no cold read possible: Codex and Gemini unavailable"
+   review that step 9's "A review not yet read" check finds unread goes
+   to `triage-reviews`, as any unread review does; otherwise step 11's
+   re-fetch would find it and block the merge again. Then say "no cold read possible: Codex and Gemini unavailable"
    on the outside-reviewer line and present the checkpoint (on the
    `findings` path, the merge question again, before `merge_pr.sh`). The
    owner decides, and a `merge` answer to that question stands: step 11
@@ -1284,10 +1435,9 @@ in this order.
    after the fix and its re-review, with review-code's own lead judgment
    as the filter before the fix (accepted; the issue asked for "through
    triage like any other source"). When the loop comes back to the
-   `merge` checkpoint, step 1 finds the cold read: no second request, no
-   second cold read, and step 9 does not wait again. A Copilot review's
-   findings likewise go through `triage-reviews` and the ordinary fix
-   round, with no second request.
+   `merge` checkpoint, step 1 finds the cold read: no second cold read. A
+   review someone requested by hand goes through `triage-reviews` and the
+   ordinary fix round like any other.
 
    The cold read is a complete PR-mode `## Local Review`, so it counts as
    a PR-mode round for review-code's round-3 convergence check; a fix
@@ -1295,10 +1445,10 @@ in this order.
    cross-model. Accepted: the cold read is itself the cross-model read.
 
 The outside-reviewer line (hand-back and checkpoints) names only the
-reviewers that were asked: Copilot "requested, reviewed" or "not
-available" with the reason, and nothing about Copilot before it is
-requested (`host_standing_rules.md`); the cold read's agent with ran,
-failed or skipped and whether it found anything of substance.
+reviewers that were asked (`host_standing_rules.md`): the cold read's
+agent with ran, failed or skipped and whether it found anything of
+substance, and Copilot only when someone requested it by hand and its
+review was read.
 
 ### 10. The host owns every push
 
@@ -1352,7 +1502,17 @@ and call `next` again (after that triage it may raise `checkpoint:findings`
 rather than the merge checkpoint). When the answer was `merge` at a
 `findings` checkpoint, step 9a runs next, before `merge_pr.sh` (step 9a
 says when the answer stands), except for a merge answer given after 9a
-said no cold read is possible, which stands as given. Before
+said no cold read is possible, which stands as given. Then, for a
+workspace issue, at every `action=merge` (a resumed run's too), step 9's
+"The full pass again, before the merge question" checks whether the last
+full pass still stands for the head and the current `origin/main`, and
+runs it again, on a trial merge when main moved, when it does not. A
+failure there does not merge: it goes back to him at the checkpoint he
+answered, with the failure quoted (step 9). A merge answer he gives to
+a dialog that quoted a full-pass failure (that one, or the second failure
+in a row before the question) stands as given, and the pass does not run
+again for it while the head and main that dialog showed are current
+(step 9, "When"). Before
 `action=merge` (row 21), still in the worktree, push the outstanding
 record commits and check that nothing is left unpushed or uncommitted
 (step 10). Then `cd` to this session's root: the `root=`
