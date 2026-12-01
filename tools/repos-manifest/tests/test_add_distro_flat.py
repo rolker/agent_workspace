@@ -885,3 +885,52 @@ def test_the_removal_does_not_descend_into_a_mount_point(flat, capsys, monkeypat
     monkeypatch.setattr(os.path, "ismount", real)
     assert run(system, "add-distro", "rolling", "--yes") == 0
     assert not os.path.lexists(system / "jazzy/core/build")
+
+
+needs_permissions = pytest.mark.skipif(
+    os.geteuid() == 0, reason="root reads, writes and searches every directory"
+)
+
+
+@needs_permissions
+def test_a_directory_below_output_the_user_cannot_empty_is_refused(flat, capsys):
+    system = flat
+    below = system / "core/build/c"
+    below.chmod(0o555)
+    try:
+        refused(
+            system,
+            capsys,
+            "rolling",
+            "--yes",
+            expect=f"{below}: is not readable, writable and searchable by you, so the move cannot"
+            " remove what is in it; give yourself that permission on it with `chmod u+rwx`",
+        )
+    finally:
+        below.chmod(0o755)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+
+
+@needs_permissions
+def test_a_permission_denied_during_the_removal_names_the_directory(flat, capsys, monkeypatch):
+    # A directory made read-only while the move is stopped: the stop names it and the chmod,
+    # and once that is done the same command finishes the move.
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_resolved")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    below = system / "jazzy/core/build/c"
+    below.chmod(0o555)
+    try:
+        capsys.readouterr()
+        assert run(system, "add-distro", "rolling", "--yes") == 1
+        err = capsys.readouterr().err
+        assert (
+            f"{below}: permission denied, so the move cannot remove what is in it. Give yourself"
+            " read, write and search permission on it with `chmod u+rwx`; a move of this system"
+        ) in err, err
+        assert "run `repos-manifest add-distro rolling` to finish it" in err, err
+    finally:
+        below.chmod(0o755)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert not os.path.lexists(system / "jazzy/core/build")

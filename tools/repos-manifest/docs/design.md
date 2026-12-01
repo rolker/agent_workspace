@@ -331,7 +331,10 @@ every case it finds, with the next step of dealing with each and running it agai
   writable. A named layer's entry that is not a directory. A link at the place of a named
   layer's `build/`, `install/` or `log/`. A directory below a `build/`, `install/` or `log/` the
   move removes that is on another filesystem than the system directory or is a mount point, or
-  such a `build/`, `install/` or `log/` that is a mount point (no link is followed).
+  such a `build/`, `install/` or `log/` that is a mount point (no link is followed). A directory
+  there to be removed that the user cannot read, write and search, named with `chmod u+rwx` as
+  the next step; one the disk still refuses during the move stops it, naming the directory and
+  the same next step.
 - For every `.git`, a directory or a file, found below an entry that moves (the repos the
   manifest names and any other, nested ones included; no link is followed): changes to tracked
   files; commits on any local branch, or on `HEAD`, that are not on `origin`, a repo with no

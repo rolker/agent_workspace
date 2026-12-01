@@ -569,11 +569,23 @@ class ListedRefusal(Refusal):
         ManifestError.__init__(self, text)
 
 
+def _permission_problem(directory: Path) -> Optional[str]:
+    """Why the move cannot empty `directory`, one it removes: the user cannot read, write and
+    search it; or None."""
+    if os.access(directory, os.R_OK | os.W_OK | os.X_OK):
+        return None
+    return (
+        f"{directory}: is not readable, writable and searchable by you, so the move cannot remove"
+        " what is in it; give yourself that permission on it with `chmod u+rwx`"
+    )
+
+
 def output_device_problems(system: Path, entries: List[str], root_device: int) -> List[str]:
     """Every directory below a `build/`, `install/` or `log/` the move removes that is on
     another filesystem than the system directory, such as a mount, or is a mount point (a bind
     mount of the same filesystem among them), and such a `build/`, `install/` or `log/` that is
-    a mount point itself; no link is followed."""
+    a mount point itself; and every directory there to be removed that the user cannot read,
+    write and search, so cannot empty. No link is followed."""
     tops: List[Path] = []
     problems: List[str] = []
     for entry in entries:
@@ -600,11 +612,20 @@ def output_device_problems(system: Path, entries: List[str], root_device: int) -
                 " point or what is in it"
             )
             continue
+        problem = _permission_problem(top)
+        if problem is not None:
+            problems.append(problem)
+            continue
         errors: List[OSError] = []
         for where, dirs, _ in os.walk(top, onerror=errors.append):
             for name in list(dirs):
                 below = Path(where) / name
                 if os.path.islink(below):
+                    continue
+                problem = _permission_problem(below)
+                if problem is not None:
+                    problems.append(problem)
+                    dirs.remove(name)
                     continue
                 if _device(below) != root_device:
                     problems.append(
@@ -807,14 +828,28 @@ def _remove_tree(path: Path, device: int) -> None:
             f"{path}: is a mount point, and the move does not remove a mount point or what is in"
             " it. Unmount it"
         )
-    with os.scandir(path) as found:
-        entries = list(found)
-    for entry in entries:
-        if entry.is_dir(follow_symlinks=False):
-            _remove_tree(Path(entry.path), device)
-        else:
-            os.unlink(entry.path)
-    os.rmdir(path)
+    try:
+        with os.scandir(path) as found:
+            entries = list(found)
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                _remove_tree(Path(entry.path), device)
+            else:
+                os.unlink(entry.path)
+    except PermissionError:
+        raise _permission_denied(path) from None
+    try:
+        os.rmdir(path)
+    except PermissionError:
+        raise _permission_denied(path.parent) from None
+
+
+def _permission_denied(directory: Path) -> ManifestError:
+    """The stop when the disk refuses to remove what is in `directory` for its permissions."""
+    return ManifestError(
+        f"{directory}: permission denied, so the move cannot remove what is in it. Give yourself"
+        " read, write and search permission on it with `chmod u+rwx`"
+    )
 
 
 def _write_marker(system: Path, move: Move) -> None:
