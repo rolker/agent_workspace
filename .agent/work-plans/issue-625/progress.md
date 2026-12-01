@@ -716,3 +716,12 @@ Checked and sound: field 5 is read by position before the optional fields, so th
 ### False positives
 - (host question) The new check refuses a healthy root when the system directory, a parent, or a prefix-sharing path such as `build2` is a mount point — `_is_mount` is asked only of each output and the directories below it, and `_mounts_below` matches `realpath(output) + "/"`; tested with `{"/s/build2/x", "/s/build", "/s"}` → nothing below `/s/build`.
 - (host question) The check misses a mount at or below an output through a symlinked root — both sides are real paths: mountinfo is written by the kernel without links and the output is passed through `os.path.realpath`.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:27 -05:00
+**After**: findings
+**Decision**: address
+**Decided-by**: owner
+
+Shown the one open must-fix (F1: the mount-table reader's line split mis-reads a mount whose path contains a carriage return, so such a mount above build output could be missed and emptied), the review history (four passes, each finding something further into corner cases) and the count of fourteen open suggestions, and asked "What now?" (options: fix F1, then merge; fix F1, second cold read; merge as is; hold), the owner answered: "Fix F1, then merge (Recommended)": one small fix pass for F1, the host checks the diff is that one change and its test, then merges without another review round or another question. The suggestions are deferred to a comment on issue 625.
