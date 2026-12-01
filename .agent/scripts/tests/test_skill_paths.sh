@@ -1026,7 +1026,8 @@ has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoin
 # A host-written publish after a fix of the pass before the merge question
 # does not reset that pass's failure (issue 550 part 2a, pre-push review M2).
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest full-pass-fix publish does not reset a failure of the pass before the merge question" \
-    'When the failure it fixed was that of the pass before the merge question, this `publish` does not reset it' \
+    'When the failure it fixed was that of the pass before the merge question, the pass run again here is that one' \
+    'this `publish` still does not reset that failure' \
     'a second failure of the pass before the merge question goes to the owner whatever checkpoints lie between'
 has "$RI" "run-issue step 9: a second failure before the merge question is the owner's, a publish between notwithstanding" \
     'read from this pull request'"'"'s `merge`, `findings` and `merge-refused` entries alone, so a `publish` checkpoint between does not reset it'

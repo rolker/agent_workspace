@@ -880,10 +880,11 @@ not passed.
   current pull request (its `**When**` not before `gh pr view <M> --json
   createdAt`: a failure from an earlier pull request of the issue, merged
   or closed unmerged, is not this one's), and a `publish` or `rounds`
-  entry after it does not reset it: the pass behind such an entry is step 7's,
-  which makes no trial merge and runs no manifest suite, so it can pass
+  entry after it does not reset it, whichever pass ended in it: step
+  7's makes no trial merge and runs no manifest suite, so it can pass
   while that failure stands (the host's own `publish` after a "full-pass
-  fix" under the manifest-work rule in `host_standing_rules.md` is one).
+  fix" under the manifest-work rule in `host_standing_rules.md` does not
+  reset it either).
   So a failure there that lasts reaches the owner at its second showing
   before the merge question, whatever checkpoints lie between. A
   `restart` does not reset it: the
