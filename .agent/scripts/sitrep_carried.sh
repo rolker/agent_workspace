@@ -53,8 +53,10 @@
 # sub-roadmaps are not followed (ADR-0022: a part owns its inside).
 #
 # Part merged: over each merged pull request's title and body (the AI
-# signature block cut off), every "part of #N" or "part <word> of #N" (any
-# case) names issue N, except an issue the same pull request closes
+# signature block cut off), every "part of #N", "part <word> of #N",
+# "part <word> of <n> of #N", or any of these with "for" in place of the
+# last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K")
+# names those issues, except an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
 # left> is the first sentence of the latest of them that says something
@@ -158,7 +160,8 @@ LIMIT = int(os.environ["CARRIED_DEADLINE"])
 DEADLINE = time.monotonic() + LIMIT
 WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
 LIST_LIMIT = 2000
-PART = re.compile(r"(?i)\bpart(?:\s+[\w.]+)?\s+of\s+#(\d+)")
+PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:issues?\s+)?"
+                  r"(#\d+(?:\s*(?:,|and|&)\s*#\d+)*)")
 LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 # A sentence about the issue (%d is its number), not any sentence with the words.
@@ -301,7 +304,8 @@ def main():
 
     part_of = {}
     for p in prs:
-        for n in {int(x) for x in PART.findall(p["text"])} - p["closes"]:
+        named = {int(x) for m in PART.findall(p["text"]) for x in re.findall(r"#(\d+)", m)}
+        for n in named - p["closes"]:
             part_of.setdefault(n, []).append(p)
     found = []
     for n in sorted(part_of):

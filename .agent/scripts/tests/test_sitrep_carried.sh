@@ -177,6 +177,21 @@ go --repo "$SLUG"
 clean left && grep -qxF "part_merged_issue=#20 Issue 20${T}#102 #101${T}The rest remains for part 2." <<< "$OUT" \
     && pass "sentence from #101 (merged last)" || fail "left: $OUT"
 
+echo "TEST: the phrasings of \"part of\" in merged pull requests"
+reset
+issues "$(issue 30 OPEN)" "$(issue 31 OPEN)" "$(issue 32 OPEN)" "$(issue 33 OPEN)" "$(issue 34 OPEN)" \
+    "$(issue 35 OPEN)" "$(issue 36 OPEN)" "$(issue 37 OPEN)"
+prs "$(pr 110 01 'This is part 2b-1 of #30')" "$(pr 111 01 'part 1 of 3 of #31')" \
+    "$(pr 112 01 'Part 2 of 4 for #32')" "$(pr 113 01 'Part of issue #33')" \
+    "$(pr 114 01 'Part of #34, #35 and #36')" "$(pr 115 01 'a part that is not #37')"
+go --repo "$SLUG"
+got="$(grep '^part_merged_issue' <<< "$OUT" | cut -f1,2 | tr '\n' ' ')"
+if clean phrasings && [[ "$got" == "part_merged_issue=#30 Issue 30${T}#110 part_merged_issue=#31 Issue 31${T}#111 part_merged_issue=#32 Issue 32${T}#112 part_merged_issue=#33 Issue 33${T}#113 part_merged_issue=#34 Issue 34${T}#114 part_merged_issue=#35 Issue 35${T}#114 part_merged_issue=#36 Issue 36${T}#114 " ]]; then
+    pass "part 2b-1 of, part 1 of 3 of, part 2 of 4 for, part of issue, a list; not a bare #N"
+else
+    fail "phrasings: $got"
+fi
+
 echo "TEST: what is left: a whole sentence, and only one about the issue"
 reset
 prs "$(pr 101 05 $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.')"
