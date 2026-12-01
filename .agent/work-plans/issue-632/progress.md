@@ -675,3 +675,20 @@ F1 is the CI must-fix: both Lint (pre-commit) jobs fail on test_script_tests_hoo
 - test_roadmap_issue_rows.sh: `test_roadmap_issue_rows:11 passed, 0 failed`
 - test_update_roadmap.sh: `test_update_roadmap:24 passed, 0 failed`
 - test_sitrep_checks.sh: `test_sitrep_checks: 305 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 12:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #636 at `22202012`
+**Depth**: Deep (reason: 15 files, +2553 -41; whole-diff classification for a fix-round re-review, third PR-mode review)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Third PR-mode review, after the fix pass (1764df66 ROOT_READERS entry, 9eff4245 `..` refusal) and the host's merge of main (22202012). The `..` refusal holds: both prefix strips run first, a bare `..`, `<root>/..` and `docs/..` are refused before any GitHub call, `real..md` is looked up as usual, and the new tests fail without the fix (Claude adversarial, with probes). The merge is clean: `git diff 9defef4f 22202012` lists only this branch's 15 files; of main's 20 changed files only `docs/design.md` and `script_reference.md` overlap, and the merged script_reference keeps both sides. Suites run on the merged tree: test_sitrep_carried 78/0, test_script_tests_hook_scope 387/0, test_skill_paths 288/0, test_plugin_manifest 12/0, test_sitrep_root 93/0, test_sitrep_checks 305/0, test_roadmap_issue_rows 11/0, test_update_roadmap 24/0, test_review_code_convergence 54/0. Shellcheck not installed here (static analysis left to CI's Lint). Cross-model: codex and gemini complete; their deadline, 40-line guard, HTML-comment/fence, roadmap=none and plan-drift points repeat items addressed or dropped earlier, and the >2^53 issue number, 16-character negation window, cut-at-300, `cat` race and awk `=` path are edge cases no roadmap or caller produces (dropped). CI at 22202012: pending (one Validate Adapter Contract pass, the rest queued).
+
+### Findings
+- [ ] (suggestion) NAMED has no right boundary (and no `#` left guard), unlike PART and bare(): `Issue #20abc remains open.` names issue 20 in what_is_left(); use `(?<![\w/.#-])#(\d+)(?![\w#])` (codex, gemini; malformed text only) — `.agent/scripts/sitrep_carried.sh:241`
+- [ ] (suggestion) the delimiter line is not checked against the header's cell count, so `|---|` under a three-column Item/Issue/Status header is read as a table that GitHub would not render as one, and update_roadmap.sh could edit its rows (codex; no roadmap here has one) — `.agent/scripts/_roadmap_issue_rows.sh:98`
+- [ ] (suggestion) the merge of main moved the #632 Change log row's count from 1344 (its own file) to 1346 and added no "Main merged into issue 632's branch" row, where the Change log's convention (rows for #429, #459, #488, #551, #569, #503, #615, #585) keeps each side's own count and gives the merged file's count to a merge row; add that row (count 1347) and restore 1344, or leave as is (lead) — `docs/design.md:1292`
