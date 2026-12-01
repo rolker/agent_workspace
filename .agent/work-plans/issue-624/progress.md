@@ -127,3 +127,12 @@ Host directions for the revision: (1) the two-process test reads state.yaml back
 **Plan**: `.agent/work-plans/issue-624/plan.md` at `d0fa8178`
 
 Revised after the plan review: the two-process test reads state.yaml back after each put and asserts zero mismatches (dropped if it cannot be shown failing on unfixed code); the signals-blocked lock wait is stated in the docstring and design sentence; Serves cites README.md#quality-of-the-work and the two design anchors; the test_status.py:373 comment is made plural.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:18 -05:00
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (manifest-work rule: one plan review)
+
+The revised plan (d0fa8178) takes the plan review's three must-change items as the host directed; it is not sent to a second plan review.
