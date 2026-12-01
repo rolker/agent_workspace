@@ -179,8 +179,15 @@ lacks is the check.
   sync without needing the resolve. The adapter does not read the tool's settings, so it
   cannot tell a distro's directory from another directory there: a directory under the root
   that is not a distro is taken as one and refused (as not a distro the tool resolved), since
-  a wrong distro chosen without a word is worse than a refusal. A call from anywhere else (the root itself, `<root>/worktrees/...`,
-  outside the root) is for the one distro under `resolved/` when there is exactly one, a
+  a wrong distro chosen without a word is worse than a refusal; except by `setup --distro
+  <x>`, which takes only a directory the tool resolved, so from inside an unresolved
+  `<root>/<y>/` (`<root>/docs`, or a distro recorded but not resolved) it adds or syncs
+  exactly the distro `<x>` it names. A call from anywhere else (the
+  root itself or a directory in it that this rule does not take, the registered worktrees
+  directory outside a worktree that records a distro, or, with `--project <name>`, the
+  workspace checkout or a directory inside another registered root; the dispatcher refuses a
+  call from a directory inside neither the workspace checkout nor a registered root) is for
+  the one distro under `resolved/` when there is exactly one, a
   resolve the tool has set aside while replacing it (`.<d>.old-*`, `.<d>.new-*`) counting as
   `<d>` with no usable resolve;
   otherwise `validate` checks every one, one after another, and fails naming each that fails
@@ -190,7 +197,11 @@ lacks is the check.
   `sync` that replaces `resolved/<distro>/` meanwhile (in two renames) cannot leave a loop with
   no layer. The rule, and which distros a call covers, is stated once, in the header of
   `adapter.sh`; the dispatcher passes the calling directory, `--from` or the current
-  directory, as `ACTIVE_PROJECT_FROM`. On a root with several distros, then: registration passes from the
+  directory, as `ACTIVE_PROJECT_FROM`. The dispatcher refuses, for every verb and before the
+  adapter loads, a call whose directory (`--from <dir>` when given, else the current
+  directory), taken as a physical path (a symbolic link counts where it points), is inside
+  neither the workspace checkout whose `.agent/scripts/adapter` is run (its own
+  `worktrees/workspace/...` included) nor a registered project root. On a root with several distros, then: registration passes from the
   workspace or a session at the root, since its gate runs `validate`; a package worktree is
   made with `worktree_create.sh --project <name>` called from inside `<root>/<distro>/`
   (every adapter call it makes comes from that directory, so all read that distro), and
@@ -202,7 +213,8 @@ lacks is the check.
   registered worktrees directory is) then chooses that distro, after the distro-directory rule
   and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
   for it, never replaced by another; a worktree made before the field has none and is refused
-  on a root with several distros, as before. A call from inside the registered worktrees
+  on a root with several distros, as before; a `.worktree-repos` that cannot be read, or whose
+  `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
   directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=` with the directory's name, never read as a distro), and its calls then come from
@@ -213,7 +225,8 @@ lacks is the check.
   top of a root with one distro, that one), or its refusal as it is (several distros and the
   session in none of them); they say nothing about a distro when it prints nothing.
   `setup --distro <x>` names its distro itself, for a distro being added: it is taken from
-  the root, the workspace or outside the root (where no directory chooses one), and from
+  a directory that chooses no distro (the root itself, for one, or, with `--project <name>`,
+  the workspace checkout or a directory inside another registered root), and from
   inside `<x>`'s own directory or a worktree recorded for `<x>`; from inside another distro
   `<y>`'s directory, or a worktree recorded for `<y>`, it is refused (exit 2), naming both
   and where to run it from. The argument never overrides the calling directory.
@@ -221,13 +234,25 @@ lacks is the check.
   <x>` from inside `<root>/<x>/`, from elsewhere the one resolved distro's name; `sync` with
   no `--distro` only from outside every distro's directory when nothing is resolved yet.
   `setup --distro <x>` (issue 503 part 3b) adds a distro: the adapter checks `<x>` against
-  its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's;
-  exit 2 before anything runs), then, with `resolved/<x>/` there, runs `repos-manifest sync
+  its own distro-name rule (lowercase letters, digits and `_`, narrower than the tool's, and
+  not `worktrees`: `<root>/worktrees` is the default worktrees directory, the one used when
+  the registry line has no `worktrees=`, and the distro-directory rule never takes a
+  directory of that name for a distro; `setup --distro` refuses the name with exit 2 before
+  anything runs, `setup --manifest ... --distro` refuses it the same way, and the bootstrap
+  route's distro check refuses it with exit 1, while the rules after the distro-directory
+  rule still take a recorded `distro=worktrees` or a `resolved/worktrees/`), then, with
+  `resolved/<x>/` there (a copy the tool set aside while replacing it, `.<x>.old-*` or
+  `.<x>.new-*`, counts as there, as in the adapter's header), runs `repos-manifest sync
   --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
   records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
   before any clone, so the same command after a first sync that did not finish runs `sync`;
   the tool's own refusals (a distro the manifest does not list, one recorded with no
-  resolved files, a `<root>/<x>` already there) are passed through as it words them. They
+  resolved files, a `<root>/<x>` already there) are passed through as it words them. After a
+  failed `add-distro` the adapter adds one line: if the tool's output names `repos-manifest
+  sync --distro <x>` (a distro recorded already, a first sync that did not finish, a stop
+  after recording), that step works from any directory as `cd <root> && repos-manifest sync
+  --distro <x>` (the adapter reads neither the tool's output nor its settings to tell the
+  cases apart, so the line is worded for the case, not claimed). They
   pass its output and exit status through
   (0; 1 when a repo that is not optional failed, a distro was reported, or on a refusal; 128+n
   on a signal). The adapter pulls, fetches and moves no clone on this route. The tool's `sync`
@@ -421,7 +446,8 @@ instance's directory, for one distro.
 `setup`, `sync`, `build`, `test` and `validate` each act on one distro of the instance: for
 the adapter's commands, the one the directory the call comes from chooses, except that
 `validate` from outside every distro's directory checks each distro in turn, and `setup
---distro <x>` from outside every distro's directory names the distro it adds (under "The tool
+--distro <x>` from outside every distro's directory names the distro it adds, and from inside
+`<x>`'s own directory or a worktree recorded for `<x>` it is that same distro (under "The tool
 route"). A session may be started inside a distro's directory (ADR-0023).
 
 Which route an instance is on is decided in this order, until the bootstrap route is removed:

@@ -65,7 +65,12 @@
 #      the cwd, taken as a physical path) is <root>/<x> or below it, where
 #      <x> is a real directory (not a link) directly under the physical
 #      root, other than
-#      worktrees and names starting with a dot: x, and only x. A call from
+#      worktrees (<root>/worktrees is the default worktrees directory, the
+#      one used when the registry line has no worktrees=; three places
+#      refuse the name for a distro: setup --distro, setup --manifest ...
+#      --distro and the bootstrap route's distro check, _rc_distro; rules
+#      1a and 2 below still take a recorded distro=worktrees or a
+#      resolved/worktrees/) and names starting with a dot: x, and only x. A call from
 #      inside the project's registered worktrees directory (worktrees=,
 #      wherever it is, or <root>/worktrees) never matches here, so a
 #      worktree is never taken for a distro whatever the override. The
@@ -73,6 +78,10 @@
 #      that is not a distro is taken as one and refused below: a wrong
 #      distro chosen silently is worse than a refusal (one with nothing
 #      under resolved/ is refused as not a distro the tool resolved).
+#      Except for `setup --distro <x>`, which takes only a directory the
+#      tool resolved (one _rc_tool_distros lists): from inside an
+#      unresolved <root>/<y>/ (<root>/docs, or a distro recorded but not
+#      resolved) it adds or syncs exactly the distro <x> it names.
 #   1a. otherwise, inside a package worktree (issue 503 part 3): when the
 #      calling directory is <wt>/<w> or below it, <wt> the project's
 #      registered worktrees directory (physical), the .worktree-repos
@@ -85,10 +94,16 @@
 #      `adapter session_distro`. A header for another project, or with no
 #      distro= (a worktree made before the field existed), falls through:
 #      such a worktree on a root with several distros is refused, as
-#      before.
-#   2. otherwise (the root itself, <root>/worktrees/..., outside the root):
-#      the one distro under resolved/ (a directory resolved/<d>/, or one
-#      the tool set aside while replacing it, .<d>.new-* or .<d>.old-*,
+#      before. A .worktree-repos there that cannot be read, or whose
+#      distro= is empty, is refused, never read as no distro recorded.
+#   2. otherwise (the root itself or a directory in it that rule 1 does
+#      not take, the registered worktrees directory outside a worktree that
+#      records a distro, or, with --project <name>, the workspace checkout or
+#      a directory inside another registered root; the dispatcher refuses a
+#      call from a directory inside neither the workspace checkout nor a
+#      registered root): the one distro under resolved/ (a directory
+#      resolved/<d>/, or one the tool set aside while replacing it,
+#      .<d>.new-* or .<d>.old-*,
 #      which counts as d with no usable resolve), when there is exactly one;
 #   3. otherwise refuse, listing them; except `validate`, which then checks
 #      every one, one after another, and fails if any fails, naming it (so
@@ -117,9 +132,11 @@
 # by the rules of its own design, and leaves one with local work.
 # `setup --distro <x>` and nothing else (issue 503 part 3b) names the
 # distro itself: <x> must be a name the adapter reads (its rule:
-# lowercase letters, digits and '_'), and the call must come from the
-# root, the workspace or outside the root, or from inside <x>'s own
-# directory or a worktree recorded for <x>; from inside another distro
+# lowercase letters, digits and '_'), and the call must come from a
+# directory for which steps 1 and 1a choose no distro (the root itself,
+# for one, or, with --project <name>, the workspace checkout or a directory
+# inside another registered root), or from inside <x>'s own directory or a
+# worktree recorded for <x>; from inside another distro
 # <y>'s directory or worktree it is refused (the calling directory chooses
 # the distro, and the argument never overrides it). With
 # resolved/<x>/ there (the list _rc_tool_distros gives), it runs the
@@ -128,7 +145,11 @@
 # distro, makes <root>/<x>/ and syncs it. Either's output and exit status
 # are passed through, and the tool's own refusals (a distro the manifest
 # does not list, one recorded but never synced, a <root>/<x> that is in
-# the way) reach the user as the tool words them.
+# the way) reach the user as the tool words them. After a failed
+# add-distro the adapter adds one line: if the output names `repos-manifest
+# sync --distro <x>` (a distro recorded already, a first sync that did not
+# finish, a stop after recording), that step as it works from any
+# directory, `cd <root> && <tool> sync --distro <x>`.
 # `build` runs the tool's build (<tool> build --distro <d> -- <the
 # adapter's colcon flags> <the caller's arguments>) in the root, with the
 # distro's environment sourced first (_rc_tool_build); the tool builds the
@@ -395,7 +416,21 @@ _rc_distro() {
         echo "ERROR: invalid ROS distro name '$distro'" >&2
         return 1
     fi
+    if [ "$distro" = worktrees ]; then
+        _rc_reserved_distro_refusal "the distro"
+        return 1
+    fi
     echo "$distro"
+}
+
+# The distro name `worktrees` refused, in one place: <root>/worktrees is
+# the default worktrees directory (the one used when the registry line has
+# no worktrees=), and rule 1 of the header never takes a directory of that
+# name for a distro's. Called by the three places that check a name the
+# user gives: setup --distro, setup --manifest ... --distro and
+# _rc_distro (the bootstrap route). $1 says what named it.
+_rc_reserved_distro_refusal() {
+    echo "ERROR: $1: 'worktrees' is reserved: $(_rc_root)/worktrees is the default worktrees directory, so a distro cannot have that name" >&2
 }
 
 # Root under which distro underlays live: ROS_ROOT_DIR from the process
@@ -783,7 +818,9 @@ _rc_tool_read_layers() {
     file="$(_rc_manifest_dir)/layers.txt" || return 1
     _RC_TOOL_LAYERS="$(_rc_layer_lines "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     [ -n "$_RC_TOOL_LAYERS" ] && return 0
-    if ! _rc_tool_distros | grep -qxF "$_RC_TOOL_DISTRO"; then
+    # grep reads to the end (no -q): under pipefail a grep that stops at
+    # its match leaves the list's sort writing into a closed pipe.
+    if ! _rc_tool_distros | grep -xF -- "$_RC_TOOL_DISTRO" >/dev/null; then
         local root d list=""
         root="$(_rc_root)"
         while IFS= read -r d; do
@@ -807,9 +844,11 @@ _rc_tool_read_layers() {
 # wt_read_manifest reads them (unanchored, one word each). Sets
 # _RC_WT_DISTRO to d when the header says project=<this project> and
 # distro=<d>; leaves it empty when there is no manifest, it is another
-# project's, or it records no distro= (then _RC_WT_NODISTRO is that
-# worktree's directory, for the refusal's message). A distro= that is not
-# a distro name is refused (returns 1), never passed over.
+# project's, or its header has no distro= field (a worktree made before
+# the field; then _RC_WT_NODISTRO is that worktree's directory, for the
+# refusal's message). A manifest that cannot be read, a distro= that is
+# empty, and one that is not a distro name are refused (returns 1), never
+# read as no distro recorded.
 _rc_tool_worktree_distro() {
     local from="$1" wtdir="$2" dir rel header proj d
     _RC_WT_DISTRO=""
@@ -818,13 +857,20 @@ _rc_tool_worktree_distro() {
     rel="${from#"$wtdir"/}"
     dir="$wtdir/${rel%%/*}"
     [ -f "$dir/.worktree-repos" ] || return 0
-    header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)" || header=""
+    if ! header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)"; then
+        echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        return 1
+    fi
     proj="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$header")"
     [ -n "$proj" ] && [ "$proj" = "${ACTIVE_PROJECT_NAME:-}" ] || return 0
-    d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
-    if [ -z "$d" ]; then
+    if [[ "$header" != *" distro="* ]]; then
         _RC_WT_NODISTRO="$dir"
         return 0
+    fi
+    d="$(sed -n 's/.* distro=\([^ ]*\).*/\1/p' <<< "$header")"
+    if [ -z "$d" ]; then
+        echo "ERROR: the distro= field of $dir/.worktree-repos is empty; recreate the worktree from inside $(_rc_root)/<distro>/" >&2
+        return 1
     fi
     if ! [[ "$d" =~ ^[a-z0-9_]+$ ]]; then
         echo "ERROR: invalid ROS distro name '$d' (the distro= field of $dir/.worktree-repos); recreate the worktree from inside $(_rc_root)/<distro>/" >&2
@@ -842,12 +888,12 @@ _rc_tool_worktree_distro() {
 # with --sync (setup and sync), nothing under resolved/ chooses none (the
 # tool's sync then syncs every distro it recorded); otherwise
 # _RC_TOOL_DISTROS is the one chosen; with --dir (setup --distro <x>), only
-# steps 1 and 1a run, and _RC_TOOL_DISTRO is the calling directory's distro
-# or empty. Nothing here reads a layers.txt (_rc_check_manifest does,
+# steps 1 and 1a run, step 1 taking only a directory _rc_tool_distros
+# lists, and _RC_TOOL_DISTRO is the calling directory's distro or empty. Nothing here reads a layers.txt (_rc_check_manifest does,
 # through _rc_tool_read_layers); the root's usability (_rc_tool_usable) is
 # checked first.
 _rc_tool_distro_select() {
-    local root resolved d x real from list wtdir mode="${1:-}"
+    local root resolved d x real from list wtdir known="" mode="${1:-}"
     local -a distros=()
     _RC_TOOL_DISTRO=""
     _RC_TOOL_DISTROS=()
@@ -869,11 +915,15 @@ _rc_tool_distro_select() {
     if [ -n "$from" ] && [ -n "$wtdir" ] && { [ "$from" = "$wtdir" ] || [[ "$from" == "$wtdir"/* ]]; }; then
         :
     elif [ -n "$from" ] && [ -n "$real" ]; then
+        # --dir: only a directory the tool resolved is a distro's (read once).
+        [ "$mode" = --dir ] && known="$(_rc_tool_distros)"
         for x in "$real"/*/; do
             x="${x%/}"
             [ "${x##*/}" = worktrees ] || [ -L "$x" ] && continue
             if [ "$from" = "$x" ] || [[ "$from" == "$x"/* ]]; then
-                _RC_TOOL_DISTRO="${x##*/}"
+                if [ "$mode" != --dir ] || grep -qxF -- "${x##*/}" <<< "$known"; then
+                    _RC_TOOL_DISTRO="${x##*/}"
+                fi
                 break
             fi
         done
@@ -1035,7 +1085,9 @@ _rc_tool_sync() {
 # distro <y>'s directory or worktree, exit 2). Then the tool's sync
 # --distro <x> when resolved/<x>/ is there (the tool writes it before any
 # clone, so a first sync cut short re-runs as a sync), else its
-# add-distro <x> --yes in the root. Output and exit status passed through.
+# add-distro <x> --yes in the root. Output and exit status passed through;
+# after a failed add-distro, one line more: the tool's sync step for <x>
+# in the form that works from any directory, for when its output names it.
 _rc_tool_setup_distro() {
     local x="$1" root bin rc=0
     if ! [[ "$x" =~ ^[a-z0-9_]+$ ]]; then
@@ -1043,6 +1095,10 @@ _rc_tool_setup_distro() {
         return 2
     fi
     root="$(_rc_root)" || return 1
+    if [ "$x" = worktrees ]; then
+        _rc_reserved_distro_refusal "setup --distro"
+        return 2
+    fi
     bin="$(_rc_resolver_bin)"
     if [ ! -x "$bin" ]; then
         echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
@@ -1051,16 +1107,24 @@ _rc_tool_setup_distro() {
     _rc_tool_distro_select --dir || return 1
     if [ -n "$_RC_TOOL_DISTRO" ] && [ "$_RC_TOOL_DISTRO" != "$x" ]; then
         echo "ERROR: setup --distro $x: the call comes from ${ACTIVE_PROJECT_FROM:-an unknown directory}, which is distro $_RC_TOOL_DISTRO's (inside $root/$_RC_TOOL_DISTRO/, or a package worktree recorded for $_RC_TOOL_DISTRO); the directory a call comes from chooses the distro, and --distro does not override it" >&2
-        echo "Run it from $root, from the workspace or from outside $root: cd $(printf '%q' "$root") && $(printf '%q' "$WORKSPACE_ROOT")/.agent/scripts/adapter --project $(_rc_name) setup --distro $x" >&2
+        echo "Run it from $root, or from the workspace checkout or a directory inside another registered root, with --project $(_rc_name): $(_rc_setup_distro_cmd "$x")" >&2
         _RC_TOOL_DISTRO=""
         return 2
     fi
-    if _rc_tool_distros | grep -qxF "$x"; then
+    # No -q, as in _rc_tool_read_layers: the list is read to its end.
+    if _rc_tool_distros | grep -xF -- "$x" >/dev/null; then
         _rc_tool_sync "$x"
         return
     fi
     echo "Running: $bin add-distro $x --yes (in $root)"
     (cd "$root" && _rc_nofd "$bin" add-distro "$x" --yes) || rc=$?
+    # The tool's next step after a stop with the distro recorded names a
+    # bare sync, which works only in the root; the adapter does not read
+    # the tool's output or settings to tell its refusals apart, so after
+    # any failure it gives the same step in the form that works anywhere.
+    if [ "$rc" -ne 0 ]; then
+        echo "If the output above names \`repos-manifest sync --distro $x\`, that step works from any directory as: $(_rc_tool_sync_step "$x")" >&2
+    fi
     return "$rc"
 }
 
@@ -1430,6 +1494,22 @@ adapter_env() {
     done < <(_rc_layers)
 }
 
+# `setup --distro <x>` as a command that runs from any directory: cd to
+# the root, then the workspace's adapter by its full path. Printed by
+# _rc_tool_setup_distro's hint and by _rc_setup_already_refusal.
+_rc_setup_distro_cmd() {
+    printf 'cd %q && %q/.agent/scripts/adapter --project %s setup --distro %s' \
+        "$(_rc_root)" "$WORKSPACE_ROOT" "$(_rc_name)" "$1"
+}
+
+# The refusal of a setup with arguments other than --distro <x> alone on a
+# root that is set up (it holds .repos-manifest/), in one place for
+# _rc_setup_from_manifest's two checks. One way on only: adding a distro,
+# with <distro> as a placeholder, never the --distro the call gave.
+_rc_setup_already_refusal() {
+    echo "ERROR: $(_rc_root) is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. To add a distro it does not have yet: $(_rc_setup_distro_cmd '<distro>')" >&2
+}
+
 # `setup --manifest <file> --distro <d> [--role <r>] [--with <group>]...
 # [--fetch-from <prefix>]` (issue 503 part 2): a new root set up from a
 # manifest file by the manifest tool's init, run in the root as
@@ -1445,7 +1525,9 @@ adapter_env() {
 # for a missing or empty root, after its own checks (a URL or git location
 # refused there; the tool refuses one too). Refused here, before anything
 # is made: a root that holds .repos-manifest/ (set up already: setup with
-# no arguments is the tool's sync), and a project whose settings file or
+# no arguments is the tool's sync; a --distro with other arguments and no
+# --manifest gets the same refusal, exit 1, not "needs --manifest"), and a
+# project whose settings file or
 # registry line holds what the tool's record replaces (source, source_ref,
 # source_path, bootstrap_url, role=, distro=), which validate would refuse
 # as a second record after the clones. The root, and each directory above
@@ -1487,7 +1569,17 @@ _rc_setup_from_manifest() {
         esac
     done
     if [ -z "$manifest" ] || [ -z "$distro" ]; then
+        # --distro with other arguments but no --manifest, on a root that
+        # is set up: the set-up refusal, which names setup --distro alone.
+        if [ -n "$distro" ] && [ "$(_rc_route)" = tool ]; then
+            _rc_setup_already_refusal
+            return 1
+        fi
         echo "ERROR: setup from a manifest needs --manifest <file> and --distro <distro>" >&2
+        return 2
+    fi
+    if [ "$distro" = worktrees ]; then
+        _rc_reserved_distro_refusal "setup --distro"
         return 2
     fi
     if [ -n "$mref" ] && [ -z "$mpath" ]; then
@@ -1507,7 +1599,7 @@ _rc_setup_from_manifest() {
     fi
     root="$(_rc_root)" || return 1
     if [ "$(_rc_route)" = tool ]; then
-        echo "ERROR: $root is set up already (it holds .repos-manifest/): the manifest tool's init is for a directory that is not set up yet. Setup with no arguments runs the tool's sync there: $(_rc_tool_sync_step "$distro"); to add a distro it does not have yet, run setup with --distro <distro> alone: .agent/scripts/adapter --project $(_rc_name) setup --distro <distro>" >&2
+        _rc_setup_already_refusal
         return 1
     fi
     [ -n "${ACTIVE_PROJECT_SOURCE:-}" ] && second="${second:+$second, }source"
