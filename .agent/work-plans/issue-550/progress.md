@@ -1316,3 +1316,19 @@ Third triage, after two fix rounds. CI at the fetch (11:38): 10 check-runs on `6
 No open findings at this head (plain text, not a box: nothing to act on).
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 12:27 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Full pass: passed on c23eacc4, contains main cf023119
+
+The owner's answer in the dialog, to "Merge pull request 639?": "Merge (Recommended)". The option read: "Merges 639 into main the normal way (CI already green, no skip flags). The issue stays open for the remaining parts. Undo: revert the merge commit on main." So merge_pr.sh is run with no relaxing flag.
+
+The dialog showed: what part 2a does (skill and rules text plus one test fix; the merge script untouched, so merges still wait on CI); W1 the host's full local pass on a trial merge with main before every merge question and again at the merge answer if anything moved; W2 no Copilot request, one cross-model cold read; W3 a failed pass sent back once, a second in a row to the owner; W4 the plugin manifest suite's leftover fixed; R1 five rounds before publishing (7 must-fix found and fixed), Codex's cold read and two more rounds (1 must-fix, fixed), last round approved, triage with nothing open (Integrated Review at c23eacc4, Reviews-read none); R2 CI passed all 10 jobs on the pushed head 69f3b074, the host's full pre-commit pass passed on the same code (head c23eacc4, records only above dbb7ccc5), main not moved, GitHub reporting mergeable and clean; R3 Gemini ran three times and Codex four, Copilot not requested on his word of 2026-11-30; D1 the stale comment in merge_pr.sh left for the next part; D2 the conservative manifest-rule behaviour left as is; D3 the host's narrow `address` at a merge checkpoint for a failed pass. The cold read ran for this pull request, so step 9a has nothing to route. The re-fetch on his answer: 0 reviews, 0 comments; main still cf023119.
+
+Part 2a of the issue: the pull request says Part of #550, so the issue stays open. Before Part 2b is planned, the owner's answer of 2026-12-01 is recorded as a restart: asked "Is the goal that merges behave the same in the workspace and in a project, with the CI wait something each root chooses?", he answered "q1 yes". It replaces O2.
