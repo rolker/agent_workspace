@@ -253,7 +253,7 @@ def mount_points(text: Optional[bytes] = None) -> Optional[FrozenSet[str]]:
         except OSError:
             return None
     points = set()
-    for line in text.splitlines():
+    for line in text.split(b"\n"):
         fields = line.split(b" ")
         if len(fields) > 4:
             point = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m.group(1), 8)]), fields[4])

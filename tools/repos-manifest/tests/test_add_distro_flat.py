@@ -849,6 +849,11 @@ def test_mount_points_are_field_5_of_mountinfo_with_escapes_decoded():
     }
 
 
+def test_mount_points_keep_a_carriage_return_in_a_mount_point():
+    text = b"22 1 8:1 / /s/build/x\ry rw - ext4 /dev/x rw\n"
+    assert add_distro.mount_points(text) == {"/s/build/x\ry"}
+
+
 def test_mount_points_of_this_process_include_the_root():
     found = add_distro.mount_points()
     if found is None:
