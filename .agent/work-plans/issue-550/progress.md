@@ -1436,3 +1436,25 @@ Restart review against the restated goal (merges behave the same in workspace an
 - [ ] Smallest first step true on its own, as input: part 3 (workflow triggers: drop duplicate runs, concurrency, path filters) changes no merge behavior and needs no answer to Q-A/Q-B; the per-root setting follows as its own issue once answered.
 - [ ] Treat the per-root CI setting plus the project's replacement for a local pass as a new issue (or a design-discussion item), not part of #550's remaining parts.
 - [ ] Change "Done when": add the per-root setting and a project path, tests for both kinds, and the design merge row; keep the red-main surfacing (already merged in part 1).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 15:04 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+The host put the issue review's two goal questions to the owner with a recommendation for each. He answered both, and the listed decisions, with: "Looks good".
+
+- QA, what a project's merge does by default before it has chosen: wait on CI, as today. A project has no local full pass, so CI is its only check. It changes only when the project chooses otherwise.
+- QB, whether "the workspace never waits" (his answer A of 2026-11-30) is the workspace's own setting or a rule for every root: the workspace's own setting. The same code reads each root's choice; the workspace's choice is "don't wait", backed by its local full pass.
+- The new setting changes merge behaviour, which is on the Ask First list. It was named to him in QB and is covered by his answer.
+
+Decisions the host listed for veto, not vetoed:
+
+- The remaining work stays in issue 550, with no new issue: one setting, the merge script reading it, tests for both kinds.
+- The review's suggestion to do the CI-trigger part first is not taken. With pull-request CI off and the merge script unchanged, every workspace merge would wait two minutes and then refuse. The triggers stay last (part 3), after this part is merged and pulled on every machine.
+- The review mentions path filters for the triggers. His answer O3 of 2026-11-30 said no path filters, and that stands.
+
+For the plan: how the setting is named, where the workspace's value lives, and its allowed values are mechanism, decided in the plan and listed for veto. A new or substantively edited decision record is asked by name at the plan checkpoint.
