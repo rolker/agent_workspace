@@ -1102,7 +1102,7 @@ due", "recent" or "cannot tell" (a date or count is missing).
   said, when that field is empty). `carried=incomplete (<why>)` is said
   beside those lines ("as far as read: <why>"), and when there are none
   (no stale row and `part_merged=0`) it is a line of its own, "Carried
-  work: read in part (<why>); nothing found in what was read", so a
+  work: read in part (<why>), and nothing found in what was read", so a
   truncated read is never silent; `carried=unknown
   (<why>)` is one line, "Carried work: could not be read (<why>)", and
   no count. `carried=skipped` prints nothing, as for main's CI.
@@ -1261,7 +1261,7 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   roadmap_rows=0)
 - <n> open issues have a part merged (listed below). (only when above 0)
 - Carried work: could not be read (<why>). (only when unknown)
-- Carried work: read in part (<why>); nothing found in what was read.
+- Carried work: read in part (<why>), and nothing found in what was read.
   (only when incomplete with no stale row and part_merged=0)
 - <only when present: local main behind GitHub, a failed anchor check,
   a malformed Direction section, a step whose check could not run, a
