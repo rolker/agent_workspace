@@ -1192,3 +1192,17 @@ Cold read, judged against `.claude/skills/run-issue/SKILL.md` at `11b20205`:
 
 ### False positives
 - (Local Review (Codex cold read)) The leftover cleanup can force-remove another session's live trial worktree for the same issue — a trial worktree is registered in this checkout's git directory, so only a session on this machine driving issue `<N>` makes one, and only the host makes one, at step 9's pass. A live second driver of the same issue is out of contract ("One driver per issue", ADR-0014 and run-issue's section of that name). The remaining case is a leftover whose run was cut off: its pass result has no reader, since the loop records a pass only in the run that made it, so removing it, even with an orphaned suite still running in it, discards nothing the loop would use; that is the cleanup's purpose. A workspace issue and a project issue with the same number live in different repositories' worktree lists and cannot collide.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open and its fix is a few sentences; a review with open findings is sent back for fixes, merging past it is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Host answer under /orchestrator's checkpoint table. Read: the Integrated Review at b75c1c76 (pull request 639, head 11b20205; CI pending, 4 of 10 check-runs passed, none failed; Reviews-read none).
+
+Open: one suggestion from Codex's cold read, judged valid by triage: the trial-merge text should say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (a signing failure, for one) is an operational failure: the trial worktree is removed and it is reported, as for the identity script (`.claude/skills/run-issue/SKILL.md:1188`). Codex called it must-fix; the lead reviewer and triage lowered it to a suggestion.
+
+The cold read's second suggestion (the leftover cleanup removing another session's trial worktree) was judged a false positive by triage: two live drivers of one issue are against ADR-0014, and a cut-off run's leftover has no result anyone reads.
