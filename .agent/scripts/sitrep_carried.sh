@@ -349,14 +349,19 @@ def main():
                 raise ValueError("body")
             closes = set()
             for r in p.get("closingIssuesReferences") or []:
-                # A null or malformed entry names no issue; it does not void the read.
+                # A null or malformed entry (not a dict, or no whole number:
+                # missing, null, a bool, a string) names no issue; it does
+                # not void the read.
                 if not isinstance(r, dict):
+                    continue
+                rn = r.get("number")
+                if isinstance(rn, bool) or not isinstance(rn, int):
                     continue
                 url = r.get("url") or ""
                 # Another repository's issue with the same number is not this one.
                 if url and ("github.com/%s/issues/" % REPO).lower() not in url.lower():
                     continue
-                closes.add(int(r["number"]))
+                closes.add(rn)
             body = SIGNATURE.split(body)[0]
             prs.append({"number": n, "title": p["title"], "body": body, "text": p["title"] + "\n" + body,
                         "closes": closes, "merged": stamp(p["mergedAt"])})

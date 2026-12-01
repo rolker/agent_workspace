@@ -306,6 +306,16 @@ clean null-ref && grep -q '"closingIssuesReferences": \[null, "x", {' "$STUB/prs
     && grep -qx 'part_merged=1' <<< "$OUT" && grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
     && pass "null and a string beside a real reference: carried=ok, #21 still closed by its pull request" || fail "null-ref: $OUT"
 
+echo "TEST: an entry in closingIssuesReferences with no usable number is passed over"
+reset
+prs "$(pr 101 01 'Part of #20.')" \
+    "$(pr 103 02 'Part of #21; closes it' 21 | sed 's/"closingIssuesReferences": \[/&{}, {"number": null}, {"number": true}, {"number": "22"}, true, /')"
+go --repo "$SLUG"
+clean bad-number && grep -qF '"closingIssuesReferences": [{}, {"number": null}, {"number": true}, {"number": "22"}, true, {' "$STUB/prs.json" \
+    && head -n1 <<< "$OUT" | grep -qx 'carried=ok' \
+    && grep -qx 'part_merged=1' <<< "$OUT" && grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
+    && pass "{}, a null, a bool and a string number beside a real reference: carried=ok, #21 still closed" || fail "bad-number: $OUT"
+
 echo "TEST: the roadmap is read as committed on the default branch"
 reset
 repo="$SB/repo"
