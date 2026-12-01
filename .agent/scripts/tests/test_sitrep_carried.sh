@@ -462,6 +462,17 @@ for how in fail junk sleep; do
         fail "($how) $OUT"
     fi
 done
+
+# A roadmap's rows larger than a pipe's buffer, and gh failing before they
+# are read: the reason is kept, not replaced by the generic one.
+reset
+python3 -c 'print("| Item | Issue | Status |\n|---|---|---|"); [print("| Row %d with a long name to fill the pipe quickly | #10 | planned |" % i) for i in range(6000)]' > "$SB/big.md"
+echo "HTTP 502: bad gateway" > "$STUB/fail_issue"
+go --repo "$SLUG" --roadmap "$SB/big.md"
+clean big-early && [[ "$(wc -c < "$SB/big.md")" -gt 262144 ]] \
+    && [[ "$OUT" == "carried=unknown (gh could not list acme/ws's issues: HTTP 502: bad gateway)" ]] \
+    && pass "a large roadmap and gh failing first: the specific reason" || fail "big-early: $OUT"
+
 reset
 echo '[{"number":"x"}]' > "$STUB/issues.json"
 go --repo "$SLUG"

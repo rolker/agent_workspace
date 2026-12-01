@@ -456,9 +456,11 @@ except Exception as e:
     print("carried=unknown (the findings could not be computed: %s)" % type(e).__name__)
 PY
 
-if out="$(printf '%s\n' "$ROWS" | CARRIED_REPO="$REPO" CARRIED_ROADMAP="$([[ -n "$ROADMAP" ]] && echo 1 || echo 0)" \
+# Python's status alone decides: when it finishes early (gh failed) without
+# reading a large roadmap's rows, the writer's broken pipe is not a failure.
+if out="$(printf '%s\n' "$ROWS" 2>/dev/null | CARRIED_REPO="$REPO" CARRIED_ROADMAP="$([[ -n "$ROADMAP" ]] && echo 1 || echo 0)" \
     CARRIED_TIMEOUT="${SITREP_CARRIED_GH_TIMEOUT:-30}" CARRIED_DEADLINE="${SITREP_CARRIED_DEADLINE:-60}" CARRIED_STARTED="$STARTED" \
-    python3 -I -c "$CARRIED_PY")" && [[ "$out" == carried=* ]]; then
+    python3 -I -c "$CARRIED_PY"; exit "${PIPESTATUS[1]}")" && [[ "$out" == carried=* ]]; then
     printf '%s\n' "$out"
 else
     echo "carried=unknown (the findings could not be computed)"
