@@ -1111,8 +1111,8 @@ again when it does not. It never waits on GitHub.
   pass starts with. No line, or one that does not stand: the pass runs.
   When nothing changed and main has not moved, this costs nothing.
 - **The trial merge.** When the head does not contain the current
-  `origin/main`, the pass runs on the branch merged with it, made in a
-  throw-away worktree under the session's scratchpad, so the issue's
+  `origin/main`, the pass runs on the branch merged with it, committed in
+  a throw-away worktree under the session's scratchpad, so the issue's
   worktree, the branch and the pushed head are never touched and no
   review goes stale. First remove a leftover from a run that was cut off:
   each path `git worktree list --porcelain` names that ends in
@@ -1125,8 +1125,19 @@ again when it does not. It never waits on GitHub.
   ```
 
   ```bash
-  cd <scratchpad>/trial-merge-issue-<N> && git merge --no-commit --no-ff origin/main
+  cd <scratchpad>/trial-merge-issue-<N> && source .agent/scripts/set_git_identity_env.sh --agent claude-code "<your model id>" && git merge --no-ff --no-edit origin/main
   ```
+
+  The merge is committed, so `HEAD` in the trial worktree is the merged
+  tree: a suite that reads `HEAD` (one that exports it with `git archive
+  HEAD`) tests what would land, not the branch tip. The commit is made
+  with the host's agent identity on the detached head, so no branch
+  names it; it is never pushed, and git's garbage collection drops it
+  once the trial worktree is removed. `<head sha>` in the record is the
+  branch head the trial worktree was made from, never this merge commit.
+  The Makefile's `pre-commit install` installs only the `pre-commit` hook
+  type (`.pre-commit-config.yaml` names no other), which `git merge` does
+  not run, so the commit runs no hook and needs no `--no-verify`.
 
   When the merge conflicts, no pass runs: the conflict is the failure
   (below), quoted with the conflicting files (`git diff --name-only

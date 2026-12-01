@@ -938,10 +938,20 @@ has "$RI" "run-issue step 9: a recorded pass stands only for the same head (reco
     'No line, or one that does not stand: the pass runs.'
 has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, never the issue's, and a leftover is cleaned up" \
     'git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD' \
-    'git merge --no-commit --no-ff origin/main' \
+    'git merge --no-ff --no-edit origin/main' \
     'git worktree remove --force <scratchpad>/trial-merge-issue-<N>' \
     '`git worktree prune` drops one whose folder is already gone' \
     'When the merge conflicts, no pass runs: the conflict is the failure'
+# The trial merge is committed, so a suite that reads HEAD tests the merged
+# tree, not the branch tip (issue 550 part 2a, pre-push review M1).
+has "$RI" "run-issue step 9: the trial merge is committed, so HEAD in the trial worktree is the merged tree" \
+    'The merge is committed, so `HEAD` in the trial worktree is the merged tree' \
+    '`<head sha>` in the record is the branch head the trial worktree was made from, never this merge commit.'
+if grep -qF -- 'git merge --no-commit' "$RI"; then
+    fail "run-issue step 9: the trial merge is left uncommitted (--no-commit), so HEAD is still the branch tip"
+else
+    pass "run-issue step 9: the trial merge is not left uncommitted"
+fi
 has "$RI" "run-issue step 9: the manifest suite imports the tested tree's code, and the guard fails on its own" \
     'export PYTHONPATH="$PWD/tools/repos-manifest/src"' \
     'sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else' \
