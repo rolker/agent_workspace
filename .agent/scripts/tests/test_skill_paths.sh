@@ -907,7 +907,8 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
     'a `merge` answer that quotes a full-pass failure leaves that failure the previous result.' \
     'For the pass before the merge question (step 9) the previous result is read from the newest entry with `**After**: merge`, `findings` or `merge-refused` that ends a pass' \
     'So a failure there that lasts reaches the owner at its second showing before the merge question, whatever checkpoints lie between.' \
-    'one with `**After**: merge`, `findings` or `merge-refused` that carries a `Full pass: passed` line or quotes a full-pass failure (the pass before the merge question, step 9). Every pass, step 7'"'"'s included, reads all of these.' \
+    'one with `**After**: merge`, `findings` or `merge-refused` that carries a `Full pass: passed` line or quotes a full-pass failure (the pass before the merge question, step 9). Every pass, step 7'"'"'s included, reads all of these, from the current pull request'"'"'s work only' \
+    'step 7'"'"'s pass, which may run before a pull request exists, from the pull-request start step 13 describes' \
     'While the same pull request is still open (`gh pr view <M> --json state,mergedAt` reads `OPEN`)' \
     'was written for the current pull request (its `**When**` not before `gh pr view <M> --json createdAt`' \
     'A failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result: that decision is reached only after a pass that passed, or on the owner'"'"'s own say after a failure, and the push ended that run' \

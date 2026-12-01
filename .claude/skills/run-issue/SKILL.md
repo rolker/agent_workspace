@@ -861,7 +861,13 @@ not passed.
   one with `**After**: merge`, `findings` or `merge-refused` that carries
   a `Full pass: passed` line or quotes a full-pass failure (the pass
   before the merge question, step 9). Every pass, step 7's included,
-  reads all of these. The
+  reads all of these, from the current pull request's work only: the
+  pass before the merge question from its `createdAt` (below), and step
+  7's pass, which may run before a pull request exists, from the
+  pull-request start step 13 describes ("Where a pull request ends",
+  `pr_start.py`'s `pr_start`). That boundary follows a `merge` answer
+  only, so a pull request of this issue closed unmerged draws none: its
+  failure still counts, and the owner is asked one round early. The
   previous result was a failure when the newest such entry before this
   pass quotes a full-pass failure and is not one of the two answers that
   reset it. A failure followed by a `## Checkpoint` with `**Decision**:
