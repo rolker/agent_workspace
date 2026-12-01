@@ -321,3 +321,15 @@ All six round 2 findings are addressed in 03b38b3e..61ea437f (the 40-line guard 
 - [ ] (suggestion) update_roadmap.sh treats `**done**` / `✅ Done` as not done and rewrites it, while sitrep_carried.sh reads it as finished; use the same finished test (Claude adversarial) — `.agent/scripts/update_roadmap.sh:167`
 - [ ] (suggestion) `git show "$REF:$rel"` takes a `--ref` value starting with `-` as an option (e.g. `--output=<path>`, which writes a file); resolve it with `git rev-parse --verify --end-of-options` first (the sit-rep passes the default branch name, so not reachable today; codex) — `.agent/scripts/sitrep_carried.sh:155`
 - [ ] (suggestion) UNSAFE holds literal U+2028/U+2029 characters in the source; write them as `  ` so an editor or normaliser cannot turn them into line breaks (gemini, raised in rounds 1 and 3) — `.agent/scripts/sitrep_carried.sh:215`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 09:17 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Q1 "How should the 'what is left' sentence be handled?": the owner chose "Strict rule (Recommended)": print a sentence only when it names the issue's own number or says "this issue" / "the issue stays open"; otherwise print none. This replaces further tuning of the wider pattern and answers the round 3 must-fix (the sentences picked from pull requests 293, 409 and 542) and the reviewer's open human call. The round 3 suggestion to add "still to come", "left to" and "carried to" to the pattern is moot under the strict rule unless the sentence names the issue.
+
+Q2 "What happens after the Q1 change?": the owner chose "Fix, then one more review (Recommended)": a fix pass does the Q1 change and the small suggestions, one more review round runs, and the publish question comes back to him. Nothing is pushed meanwhile.
