@@ -38,6 +38,7 @@ from .init import ask, summary
 from .location import GitLocation, Location
 from .location import label as location_label
 from .manifest import NAME, NAME_RULE, RESERVED_LAYERS, UNNAMED_LAYER, _read_text, parse_part
+from .masking import mask_url
 from .output import LAYERS_FILE, signals_held
 from .show import shown_path
 from .signals import Stopped, signal_name, signals_end_the_run, stop_exit
@@ -371,7 +372,7 @@ def repo_problems(top: Path, moving: List[Path], env: Env) -> List[str]:
             continue
         problem = _path_problem(path, top, moving)
         if problem is not None:
-            found.append(f"its {key} {url} {problem}")
+            found.append(f"its {key} {mask_url(url)} {problem}")
     return [f"{top}: {each}" for each in found]
 
 
@@ -467,7 +468,7 @@ def recorded_paths(
         if path is not None:
             mapped, problem = _map_path(path, system, distro, moving)
             if problem is not None:
-                problems.append(f"{named}: the manifest's repo {location.url} {problem}")
+                problems.append(f"{named}: the manifest's repo {mask_url(location.url)} {problem}")
             elif mapped is not None:
                 location = replace(location, url=location.url[: -len(path)] + mapped)
     else:
@@ -484,8 +485,8 @@ def recorded_paths(
         path = local_path(config.fetch_from.prefix)
         if path is not None and _within(path, moving):
             problems.append(
-                f"{named}: `fetch_from.prefix` {config.fetch_from.prefix} is inside a directory"
-                " that moves, and the clones' remotes name it"
+                f"{named}: `fetch_from.prefix` {mask_url(config.fetch_from.prefix)} is inside a"
+                " directory that moves, and the clones' remotes name it"
             )
     resolved = system.joinpath(*resolved_parts(LAYOUT_FLAT, distro))
     try:
@@ -503,8 +504,8 @@ def recorded_paths(
             path = local_path(url) if isinstance(url, str) else None
             if path is not None and _within(path, moving):
                 problems.append(
-                    f"{resolved / each}: repo {key}: its url {url} is inside a directory that"
-                    " moves"
+                    f"{resolved / each}: repo {key}: its url {mask_url(url)} is inside a"
+                    " directory that moves"
                 )
     return location, problems
 
