@@ -149,3 +149,12 @@ Host directions for the revision: (1) the adapter reads the layout from the reso
 **Plan**: `.agent/work-plans/issue-625/plan.md` at `b85582b5`
 
 Revision after the plan review and checkpoint. The adapter reads the layout from `resolved/layers.txt` and its `# distro:` head comment (no config.yaml, no tool Python); flat set-aside `.repos-manifest/.resolved.new-*`/`.old-*` recognised in `_rc_tool_distros`; every `<root>/<distro>/` and `init --distro-dirs` text listed in Files to Change (15 files); a flat layer named `worktrees` refused; `register_project.sh:916` worded for both layouts; onboarding asks nothing new (dry run states layout, names `--distro-dirs`); tests trimmed to one fixture and one 14-verb loop. Part 2 unchanged.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:22 -05:00
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (manifest-work rule: one plan review)
+
+The revised plan (b85582b5) takes the plan review's must-change items as the host directed; it is not sent to a second plan review.
