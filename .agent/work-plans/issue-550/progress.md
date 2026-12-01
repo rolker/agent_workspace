@@ -1458,3 +1458,11 @@ Decisions the host listed for veto, not vetoed:
 - The review mentions path filters for the triggers. His answer O3 of 2026-11-30 said no path filters, and that stands.
 
 For the plan: how the setting is named, where the workspace's value lives, and its allowed values are mechanism, decided in the plan and listed for veto. A new or substantively edited decision record is asked by name at the plan checkpoint.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 15:06 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `2b78a7d3`
+
+Third revision. Parts 1 and 2a marked delivered. The merge-script part now adds a per-root `ci_wait` setting (`wait` default, `never`), read by one path for every kind of pull request; the workspace's value lives in a new tracked `.agent/workspace_settings`, a project's in `projects.d`. `--no-wait` stays valid for all kinds. Part 3 (workflow triggers) stays last. Decisions D1 to D8 are listed for veto; no new ADR, only O4's amendments.
