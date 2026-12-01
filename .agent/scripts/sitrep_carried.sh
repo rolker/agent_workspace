@@ -59,8 +59,11 @@
 # printed by number, with their pull requests oldest merge first. <what is
 # left> is the first sentence of the latest of them that says something
 # remains, stays open, still waits, does not close, is left, left for, not
-# built or not yet; empty when none does, never a guess. "Part of #N" in an
-# issue's own body is not read.
+# built or not yet, and is about the issue: it names #N, or says issue,
+# part, parts, rest or later, or starts with "Left". A sentence ends at a
+# line end or at `.`, `!` or `?` followed by a space, so a file name such
+# as `dispatch_phase.sh` does not cut one. Empty when none is, never a
+# guess. "Part of #N" in an issue's own body is not read.
 #
 # Two gh calls, both on github.com (`-R github.com/<repo>`):
 #   gh issue list --state all --limit 2000 --json number,title,state,stateReason,closedAt,url
@@ -156,7 +159,10 @@ DEADLINE = time.monotonic() + LIMIT
 WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
 LIST_LIMIT = 2000
 PART = re.compile(r"(?i)\bpart(?:\s+[\w.]+)?\s+of\s+#(\d+)")
-LEFT = re.compile(r"(?i)[^.\n]*\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b[^.\n]*\.?")
+LEFT = re.compile(r"(?i)\b(remain\w*|stays open|still waits?|does not close|is left|left for|not built|not yet)\b")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+# A sentence about the issue (%d is its number), not any sentence with the words.
+ABOUT = r"(?i)#%d\b|\bissue\b|\bparts?\b|\brest\b|\blater\b|^\W*left\b"
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
 FINISHED = re.compile(r"(?i)^(done|declined|subsumed)\b")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
@@ -302,8 +308,9 @@ def main():
         if issues.get(n, {}).get("state") != "OPEN":
             continue
         ps = sorted(part_of[n], key=lambda p: (p["merged"], p["number"]))
-        m = LEFT.search(ps[-1]["text"])
-        left = " ".join(m.group(0).split())[:300] if m else ""
+        about = re.compile(ABOUT % n)
+        left = next((t for t in (" ".join(x.split()) for x in SENTENCE_END.split(ps[-1]["text"]))
+                     if LEFT.search(t) and about.search(t)), "")[:300]
         found.append("part_merged_issue=#%d %s\t%s\t%s" % (
             n, safe(issues[n]["title"]), " ".join("#%d" % p["number"] for p in ps), safe(left)))
     lines.append("part_merged=%d" % len(found))

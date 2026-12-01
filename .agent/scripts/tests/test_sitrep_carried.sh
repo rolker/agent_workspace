@@ -177,6 +177,17 @@ go --repo "$SLUG"
 clean left && grep -qxF "part_merged_issue=#20 Issue 20${T}#102 #101${T}The rest remains for part 2." <<< "$OUT" \
     && pass "sentence from #101 (merged last)" || fail "left: $OUT"
 
+echo "TEST: what is left: a whole sentence, and only one about the issue"
+reset
+prs "$(pr 101 05 $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.')"
+go --repo "$SLUG"
+clean left-split && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}- \`dispatch_phase.sh\` still waits on CI: parts 2 and 3." <<< "$OUT" \
+    && pass "a sentence not about the issue passed over; a file name's dot does not cut the sentence" || fail "left-split: $OUT"
+prs "$(pr 101 05 'Part of #20. Nothing remains to say here.')"
+go --repo "$SLUG"
+clean left-none && grep -qxF "part_merged_issue=#20 Issue 20${T}#101${T}" <<< "$OUT" \
+    && pass "no sentence about the issue: empty, never a guess" || fail "left-none: $OUT"
+
 echo "TEST: the roadmap is read as committed on the default branch"
 reset
 repo="$SB/repo"
