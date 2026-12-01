@@ -141,6 +141,8 @@ clean() {
     if [[ "$RC" -ne 0 || -n "$ERR" ]]; then fail "$1: exit $RC, stderr '$ERR'"; return 1; fi
 }
 T=$'\t'
+# The typographic apostrophe, U+2019, written as bytes so no locale is needed.
+RSQ="$(printf '\xe2\x80\x99')"
 
 echo "TEST: stale rows"
 reset
@@ -211,13 +213,14 @@ fi
 echo "TEST: Oxford-comma lists and negated mentions"
 reset
 issues "$(issue 30 OPEN)" "$(issue 31 OPEN)" "$(issue 32 OPEN)" "$(issue 33 OPEN)" "$(issue 34 OPEN)" \
-    "$(issue 35 OPEN)" "$(issue 36 OPEN)" "$(issue 37 OPEN)"
+    "$(issue 35 OPEN)" "$(issue 36 OPEN)" "$(issue 37 OPEN)" "$(issue 38 OPEN)"
 prs "$(pr 120 01 'Part of #30, #31, and #32')" "$(pr 121 01 'Part of #33, #34, & #35')" \
-    "$(pr 122 01 'This is not part of #36.')" "$(pr 123 01 "It isn't part of #37 either.")"
+    "$(pr 122 01 'This is not part of #36.')" "$(pr 123 01 "It isn't part of #37 either.")" \
+    "$(pr 124 01 "It isn${RSQ}t part of #38 either.")"
 go --repo "$SLUG"
 got="$(grep '^part_merged_issue' <<< "$OUT" | cut -f1 | sed 's/ Issue.*//' | tr '\n' ' ')"
 if clean oxford && [[ "$got" == "part_merged_issue=#30 part_merged_issue=#31 part_merged_issue=#32 part_merged_issue=#33 part_merged_issue=#34 part_merged_issue=#35 " ]]; then
-    pass "the last issue of a list after ', and' or ', &' counted; 'not part of' and 'isn't part of' not"
+    pass "the last issue of a list after ', and' or ', &' counted; 'not part of', 'isn't part of' and 'isn’t part of' not"
 else
     fail "oxford: $got"
 fi
@@ -267,7 +270,8 @@ for body in 'Part of #20. Open boxes remain the key only for `## Integrated Revi
     'Part of #20. Nothing remains of #20.' \
     'Part of #20. There is no remaining work for issue #20.' \
     'Part of #20 and none of it remains.' \
-    'Part of #20. None of #20 is left.'; do
+    'Part of #20. None of #20 is left.' \
+    "Part of #20. This issue${RSQ}s docs part remains."; do
     got="$(left_for "$body")"
     [[ -z "$got" ]] && pass "empty: ${body:0:60}" || fail "strict-no: body '$body' gave '$got'"
 done

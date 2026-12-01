@@ -62,7 +62,8 @@
 # "part <word> of <n> of #N", or any of these with "for" in place of the
 # last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K",
 # "#N, #M, and #K" or with "&") names those issues, unless "not" or "n't"
-# stands right before it ("not part of #N", "isn't part of #N"), and except
+# (either apostrophe, ' or ’) stands right before it ("not part of #N",
+# "isn't part of #N"), and except
 # an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
@@ -71,8 +72,10 @@
 # "issue #N", or says "this issue" or "the issue stays open" (remains open,
 # is not closed), and says something remains, stays (stay, stayed) open,
 # is still open, is not closed, still waits, is still to come, does not
-# close, is left, left for, left to, carried to, not built or not yet. "The issue's", the word issue in a heading such as
-# `Issue Review`, another issue's number, and part, rest or later alone
+# close, is left, left for, left to, carried to, not built or not yet.
+# "The issue's" or "this issue's" (either apostrophe), the word issue in a
+# heading such as `Issue Review`, another issue's number, and part, rest
+# or later alone
 # are not enough. A left-over word with nothing, none or no up to three
 # words before it ("nothing remains", "none of it remains", "no remaining
 # work") does not count, though another left-over word in the same
@@ -194,7 +197,7 @@ LIST_LIMIT = 2000
 PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:issues?\s+)?"
                   r"(#\d+(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+)*)")
 # "not part of", "isn't part of", "not yet part of": a negated mention names nothing.
-NEGATED = re.compile(r"(?i)(?:\bnot|n't)\s+(?:yet\s+|a\s+)?$")
+NEGATED = re.compile(r"(?i)(?:\bnot|n['\u2019]t)\s+(?:yet\s+|a\s+)?$")
 LEFT = re.compile(r"(?i)\b(remain\w*|stay(?:s|ed)? open|still open|is not closed|still waits?|still to come|"
                   r"does not close|is left|left (?:for|to)|carried to|not built|not yet)\b")
 # "Nothing remains", "none of it remains", "no remaining work", "no work is
@@ -210,7 +213,7 @@ NAMED = re.compile(r"(?i)(?<![\w/.-])#(\d+)|\bissue\s+#?(\d+)\b")
 # The owner's rule (2026-12-01): only these say the sentence is about the
 # issue itself; "the issue's", a heading such as `Issue Review`, and the
 # bare words part, rest, later, remain or left are not enough.
-THIS_ISSUE = re.compile(r"(?i)\bthis issue\b(?!'s)|\bthe issue (?:stays|remains) open\b|\bthe issue is not closed\b")
+THIS_ISSUE = re.compile(r"(?i)\bthis issue\b(?!['\u2019]s)|\bthe issue (?:stays|remains) open\b|\bthe issue is not closed\b")
 CUT = 300
 # A line that starts a block of its own (a list item, a heading, a table
 # row, a quote, a code fence), and the line after a heading, table row or
