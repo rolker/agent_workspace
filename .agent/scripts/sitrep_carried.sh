@@ -59,8 +59,8 @@
 # printed in file order; <status> is the row's Status cell as written. Only the given roadmap is read; parts'
 # sub-roadmaps are not followed (ADR-0022: a part owns its inside).
 #
-# Part merged: over each merged pull request's title and body (the AI
-# signature block cut off), every "part of #N", "part <word> of #N",
+# Part merged: over each merged pull request's title and, apart from it,
+# its body (the AI signature block cut off), every "part of #N", "part <word> of #N",
 # "part <word> of <n> of #N", or any of these with "for" in place of the
 # last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K",
 # "#N, #M, and #K" or with "&") names those issues, unless "not" or "n't"
@@ -367,7 +367,7 @@ def main():
                     continue
                 closes.add(rn)
             body = SIGNATURE.split(body)[0]
-            prs.append({"number": n, "title": p["title"], "body": body, "text": p["title"] + "\n" + body,
+            prs.append({"number": n, "title": p["title"], "body": body,
                         "closes": closes, "merged": stamp(p["mergedAt"])})
     except (KeyError, TypeError, ValueError, AttributeError):
         finish("carried=unknown (GitHub's answer for %s did not parse)" % REPO)
@@ -411,8 +411,10 @@ def main():
 
     part_of = {}
     for p in prs:
-        named = {int(x) for m in PART.finditer(p["text"])
-                 if not NEGATED.search(p["text"][max(0, m.start() - 16):m.start()])
+        # The title and the body apart: a title ending "Part of" and a body
+        # starting "#20" name nothing.
+        named = {int(x) for text in (p["title"], p["body"]) for m in PART.finditer(text)
+                 if not NEGATED.search(text[max(0, m.start() - 16):m.start()])
                  for x in re.findall(r"#(\d+)", m.group(1))}
         for n in named - p["closes"]:
             part_of.setdefault(n, []).append(p)

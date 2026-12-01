@@ -316,6 +316,16 @@ clean bad-number && grep -qF '"closingIssuesReferences": [{}, {"number": null}, 
     && grep -qx 'part_merged=1' <<< "$OUT" && grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
     && pass "{}, a null, a bool and a string number beside a real reference: carried=ok, #21 still closed" || fail "bad-number: $OUT"
 
+echo "TEST: \"Part of\" is matched in the title and the body apart, not across them"
+reset
+prs "$(pr 101 01 '#20 gets its docs here.' | sed 's/"title": "PR 101"/"title": "Groundwork, part of"/')" \
+    "$(pr 102 02 'Docs.' | sed 's/"title": "PR 102"/"title": "Part of #22"/')"
+go --repo "$SLUG"
+clean part-split && grep -qF '"title": "Groundwork, part of"' "$STUB/prs.json" \
+    && grep -qx 'part_merged=1' <<< "$OUT" && grep -q "^part_merged_issue=#22 Issue 22${T}#102${T}" <<< "$OUT" \
+    && ! grep -q '^part_merged_issue=#20 ' <<< "$OUT" \
+    && pass "a title ending \"part of\" and a body starting #20 name nothing; \"Part of #22\" in a title still names #22" || fail "part-split: $OUT"
+
 echo "TEST: the roadmap is read as committed on the default branch"
 reset
 repo="$SB/repo"
