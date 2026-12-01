@@ -713,3 +713,17 @@ Third triage, after the fix pass for the ROOT_READERS entry (1764df66) and the `
 - [ ] (suggestion, Local Review @ 22202012) the #632 Change log row's count was rewritten by the merges of main and no "Main merged into issue 632's branch" row was added, against the Change log's convention (eight earlier merge rows, e.g. lines 1236, 1251, 1266-1268, 1271, 1275, 1284, 1287: "the rows of both sides are kept ... and their line counts are each side's own file at the time; this row's count is the merged file's"). Fix here, but not with the reviewer's numbers: the branch's own file was 1337 lines at every branch-side change (ec7e07f4, 2d71c42a, b97ae0bb, checked with `git show <c>:docs/design.md | wc -l`), and 1344 was already the count after the first merge (b545966a; round 5's review says so), so "restore 1344" would keep a merged count. Set the #632 row (line 1292) back to 1337 and add, after it, one 2026-12-01 "Main merged into issue 632's branch" row in the earlier rows' wording, naming the merges and with the merged file's count after the row is added (1347 from today's 1346). A docs-only change of two lines; it keeps the design document's record honest (ADR-0017), and the convention is consistent across all eight earlier merges — `docs/design.md:1292`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 12:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Q1 "How should this be finished?": the owner chose "Fix F1, then merge if clean (Recommended)": "A fix pass corrects the change log; the loop re-reviews and triages that two-line change. If that comes back with nothing new and CI is green, I merge without asking you again; anything else comes back to you. A merge is undone only by a revert."
+
+F1: docs/design.md's Change log, the issue 632 row set back to its own file's count (1337) and one "Main merged into issue 632's branch" row added after it with the merged file's count, by the convention of the earlier merge rows (the host's two merge resolutions had rewritten the row's count and added no merge row). Dropped: NAMED's right boundary ("Issue #20abc remains open."; malformed text, part of the "what is left" rule the owner settled) and the separator row's cell count (dropped before; not a regression).
+
+This answer also carries the owner's merge decision for this pull request, on its stated condition: the re-review and triage of the change-log fix bring nothing new and CI is green on the head. If the condition is not met, the merge question goes back to him.
