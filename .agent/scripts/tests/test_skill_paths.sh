@@ -955,7 +955,8 @@ has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, n
 # tree, not the branch tip (issue 550 part 2a, pre-push review M1).
 has "$RI" "run-issue step 9: the trial merge is committed, so HEAD in the trial worktree is the merged tree" \
     'The merge is committed, so `HEAD` in the trial worktree is the merged tree' \
-    '`<head sha>` in the record is the branch head the trial worktree was made from, never this merge commit.'
+    '`<head sha>` in the record is the branch head the trial worktree was made from, never this merge commit.' \
+    'If the identity script fails, the chain stops before the merge: no pass ran, so nothing passed and no failure of the branch is recorded.'
 if grep -qF -- 'git merge --no-commit' "$RI"; then
     fail "run-issue step 9: the trial merge is left uncommitted (--no-commit), so HEAD is still the branch tip"
 else

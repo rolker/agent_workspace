@@ -1181,7 +1181,12 @@ again when it does not. It never waits on GitHub.
   branch head the trial worktree was made from, never this merge commit.
   The Makefile's `pre-commit install` installs only the `pre-commit` hook
   type (`.pre-commit-config.yaml` names no other), which `git merge` does
-  not run, so the commit runs no hook and needs no `--no-verify`.
+  not run, so the commit runs no hook and needs no `--no-verify`. If the
+  identity script fails, the chain stops before the merge: no pass ran,
+  so nothing passed and no failure of the branch is recorded. Remove the
+  trial worktree (below), fix what the script names, and make the trial
+  merge again; when that cannot be fixed, say so to the owner at the
+  checkpoint instead of answering it.
 
   When the merge conflicts, no pass runs: the conflict is the failure
   (below), quoted with the conflicting files (`git diff --name-only
