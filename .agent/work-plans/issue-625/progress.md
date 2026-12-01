@@ -740,3 +740,12 @@ Shown the one open must-fix (F1: the mount-table reader's line split mis-reads a
 - [x] Findings 1-14 (suggestions, carried) — (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
 
 Checks: `pytest tools/repos-manifest/tests/test_add_distro_flat.py -q` 63 passed; pre-commit on the two changed files passed. No script suite touched; the full pass is left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 12:29 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round; the owner's "Fix F1, then merge (Recommended)")
+
+The F1 fix (ece6ad6b) was checked by the host as the owner's answer asked: it changes one line of tools/repos-manifest/src/repos_manifest/add_distro.py (text.splitlines() to text.split(b"\n") in mount_points) and adds one five-line test to tests/test_add_distro_flat.py, and nothing else outside progress.md. It is not sent to a re-review. Triage runs once more only to record an integrated review at the head, which the merge gate needs; the fourteen suggestions stay deferred.
