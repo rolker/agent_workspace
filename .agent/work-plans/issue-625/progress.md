@@ -523,3 +523,24 @@ Specialists: static (pre-commit ran on the changed files by the implementer; not
 
 ### Noticed, not fixed
 - A relative `base` from a moved manifest into a `build/`, `install/` or `log/` the move removes is not refused (same class as finding 3b, not in this pass's list).
+
+## Checkpoint
+
+**When**: 2026-12-01 11:28 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The full pre-commit pass (no SKIP) at a139ccf3 passed every hook but the script suites, where 53 of 54 passed; the one failure is test_plugin_manifest.sh leaving an entry in TMPDIR (issue 635, fails on main too). The owner said on 2026-12-01 ("Publish, and open an issue (Recommended)") that a full pass whose only failure is that test counts as passed for this session. The fix pass (db66fc3c, ab0cac5b, da0d60a1, 2c17ed8d, 9c43e267, 4d5c9936, 6d19b480) fixed the review's five must-fix items and a sixth the host raised from a suggestion (a resume trusted the marker's list of names); the whole tool suite passed at 4d5c9936 (2221). It is not sent to a second review round; the host told the owner he could ask for one on this pull request and he did not. Outside reviewers in the round: Gemini ran, Codex ran, both with must-fix findings. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions, deferred by the fix pass, for the owner at the merge question:
+
+- **S1** The git checks walk into build/, install/ and log/ (removed anyway), so a .git in colcon output can refuse the move — tools/repos-manifest/src/repos_manifest/add_distro.py:384-392
+- **S2** .repos-manifest/resolved as a link or non-directory is not checked before the question; the move stops at step 5 — tools/repos-manifest/src/repos_manifest/add_distro.py:570
+- **S3** A signal just before the marker is written or just after it is removed reports a stopped move that is not one — tools/repos-manifest/src/repos_manifest/add_distro.py:825
+- **S4** sync and build compare the whole config after taking the lock, so an add-distro of another distro meanwhile makes a plain sync report ERROR for its later distros; and "while this command started" is not true mid-run — tools/repos-manifest/src/repos_manifest/system.py:281-292
+- **S5** Adapter: setup --manifest and setup --distro with other options reach the set-up refusal without the marker check — .agent/project_types/ros2_colcon/adapter.sh:1701-1709
+- **S6** Adapter: a distro named like a YAML word (yes, on) shows as <distro> in the printed command — .agent/project_types/ros2_colcon/adapter.sh:1163
+- **S7** Run from inside a layer's build/: the move removes the current directory before the add's sync — tools/repos-manifest/src/repos_manifest/add_distro.py:747-763
+- **S8** "a add-distro of distro ..." in the lock refusal, and a docstring's "Nothing is written" is not always true — tools/repos-manifest/src/repos_manifest/system.py:627
+- **S9** (noticed by the fix pass) A relative base from a moved manifest into a build/, install/ or log/ the move removes is not refused — tools/repos-manifest/src/repos_manifest/add_distro.py
