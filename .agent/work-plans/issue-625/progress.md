@@ -206,11 +206,39 @@ Cross-model: codex complete; gemini complete. Claude adversarial: complete (read
 - [x] (must-fix) The flat `worktrees`-layer refusal also fires in `--sync` mode and names no sync step: after the layer is renamed in the manifest, `adapter sync` and `setup` still refuse (ran: tool not called). Skip the check for `--sync`, or name `_rc_tool_sync_step` in the message (codex, gemini, confirmed) — `.agent/project_types/ros2_colcon/adapter.sh:1119-1122`
 - [x] (must-fix) The `--flat` fixture writes `layout: flat1` (`${flat:+flat}${flat:-distro-dirs}`; ran: grep shows flat1) — `.agent/scripts/tests/test_ros2_colcon.sh:2602`
 - [x] (suggestion) `_rc_setup_already_refusal` on a flat root still prints `setup --distro <distro>` as the way to add a distro, which that root refuses; the adapter can read the layout here — `.agent/project_types/ros2_colcon/adapter.sh:1675`
-- [ ] (suggestion) `resolved/layers.txt` beside `resolved/<d>/` is silently read as flat (ran: `repos` says "no package repos found (run: adapter setup)"); refuse both together — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`
-- [ ] (suggestion) Swap race in `_rc_tool_layout`: re-check `resolved/layers.txt` before falling back to `dirs` (codex, gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`
-- [ ] (suggestion) A flat root whose first resolve never finished reads as `dirs`: refusal says "no directory under resolved/", and `setup --distro <its distro>` goes to add-distro, which gives the wrong advice — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro`
-- [ ] (suggestion) The `worktrees` collision check uses the literal name, not the registered worktrees directory — `.agent/project_types/ros2_colcon/adapter.sh:1119`
-- [ ] (suggestion) An unreadable `layers.txt` is reported as having no `# distro:` line (gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro`
-- [ ] (suggestion) A user naming several distros should get `--distro-dirs` (docs/manifest/design.md step 4 says so); the skill passes it only on an explicit ask — `.claude/skills/onboard-project/SKILL.md:286`
-- [ ] (suggestion) "What it reads" bullet still names only `resolved/<distro>/` and `<root>/<distro>/<layer>`; and a list continuation line lost its indent — `docs/manifest/design.md:170,656`
-- [ ] (suggestion) The `--manifest` takes only a local file sentence is out of date since issue 615 (left on purpose, pre-existing) — `.agent/projects.local.example:55`
+- [x] (suggestion) `resolved/layers.txt` beside `resolved/<d>/` is silently read as flat (ran: `repos` says "no package repos found (run: adapter setup)"); refuse both together — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) Swap race in `_rc_tool_layout`: re-check `resolved/layers.txt` before falling back to `dirs` (codex, gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) A flat root whose first resolve never finished reads as `dirs`: refusal says "no directory under resolved/", and `setup --distro <its distro>` goes to add-distro, which gives the wrong advice — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_setup_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) The `worktrees` collision check uses the literal name, not the registered worktrees directory — `.agent/project_types/ros2_colcon/adapter.sh:1119` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) An unreadable `layers.txt` is reported as having no `# distro:` line (gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) A user naming several distros should get `--distro-dirs` (docs/manifest/design.md step 4 says so); the skill passes it only on an explicit ask — `.claude/skills/onboard-project/SKILL.md:286` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) "What it reads" bullet still names only `resolved/<distro>/` and `<root>/<distro>/<layer>`; and a list continuation line lost its indent — `docs/manifest/design.md:170,656` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] (suggestion) The `--manifest` takes only a local file sentence is out of date since issue 615 (left on purpose, pre-existing) — `.agent/projects.local.example:55` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 09:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+
+**Branch**: feature/issue-625 at `b690126b`
+**Addressed**: Local Review (Pre-Push) at `b2408ac9` (2026-12-01 09:00 -05:00)
+**Commits**: 40568a27, dda924a4, b690126b
+
+### Actions
+- [x] (must-fix) The flat `worktrees`-layer refusal no longer runs for `--sync` (adapter `sync` and `setup` reach the tool's sync), and it now says: rename the layer in the manifest, then run `cd <root> && <tool> sync`. Test: worktrees layer in layers.txt, manifest changed, `sync` and `setup` reach the stub tool; the printed command run as printed reaches it too — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_flat_select`
+- [x] (must-fix) The tool-root fixture writes `layout: flat` or `layout: distro-dirs` and a `distros:` mapping, matching `repos_manifest.system.config_text` (checked by calling it for both layouts) — `.agent/scripts/tests/test_ros2_colcon.sh:make_tool_root`
+- [x] (suggestion, raised to must-fix by the host) `_rc_setup_already_refusal` prints `setup --distro <distro>` only on a root with a directory per distro (the existing test runs that printed command: sync --distro fakefox2, and add-distro fakefox2 on a one-distro root); on a flat root it prints no command and says the root holds one distro and cannot gain another (tested for `setup --distro fakefox2 --role dev` and `setup --manifest ... --distro fakefox2`; `setup --distro fakefox2` on that root is refused, tested above it) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_setup_already_refusal`
+- [x] `resolved/layers.txt` beside `resolved/<d>/` — `adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Swap race in `_rc_tool_layout` — `adapter.sh:_rc_tool_layout` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Flat root whose first resolve never finished reads as `dirs` — `adapter.sh:_rc_tool_setup_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] `worktrees` collision check uses the literal name — `adapter.sh:1119` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Unreadable `layers.txt` reported as no `# distro:` line — `adapter.sh:_rc_tool_flat_distro` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] Several distros should get `--distro-dirs` — `.claude/skills/onboard-project/SKILL.md:286` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] "What it reads" bullet and a lost indent — `docs/manifest/design.md:170,656` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+- [x] `--manifest` local-file sentence out of date — `.agent/projects.local.example:55` (deferred: manifest-work rule: suggestions are collected for follow-up, not fixed in the unreviewed fix pass)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: Results: 1617 passed, 0 failed, 0 skipped (run once, on the final content before it was split into the three commits)
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 383 passed, 0 failed
+- `pre-commit run --files adapter.sh test_ros2_colcon.sh` (SKIP=validate-script-tests): all passed
+- Full pre-commit pass over the branch left to the host.
