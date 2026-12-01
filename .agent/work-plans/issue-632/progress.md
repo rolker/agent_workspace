@@ -191,3 +191,17 @@ The revision takes up all three earlier findings cleanly and the parsing rules n
 **Decision**: proceed
 
 Q1 "Start implementation with F1 handed to the implementer as a requirement, or send the plan back once more?": the owner chose "Proceed with F1 (Recommended)". F1 is the one finding of the Plan Review at c95d3b52: the roadmap is read as committed on the default branch, check_roadmap_rows goes through sitrep_root.sh's "check roadmap_rows <roadmap path> yes" so a roadmap only in the working tree reads "not on the default branch", and test_sitrep_root.sh gets a case for a roadmap present only in the working tree. The implement handoff quotes it as a requirement; the plan file is not revised for it.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-632 at `ec7e07f4`
+
+- `_roadmap_issue_rows.sh` (new, sourced): reads roadmap status tables by their header row, so the Issue and Status columns are found wherever they stand; only a bare `#N` is listed, `owner/repo#N` is not; fenced and header-less tables give no rows.
+- `update_roadmap.sh`: table rows read through the shared reader (the bug that missed the `| Step | Item | Issue | Status |` rows of issues 267 and 253); the Issue cell must still be exactly `#<N>`, so a multi-issue or other-repository row is never marked done by one merge. Without the reader it warns and leaves tables alone.
+- `sitrep_carried.sh` (new): stale rows (status not `done`, `declined` or `subsumed…`, every bare issue CLOSED; latest close date and reason) and open issues with a part merged (the trial's PART and LEFT patterns, closing pull requests left out). Two bounded `gh` list calls on github.com; failure, timeout or junk is `unknown` with no count; a list at 2000 is `incomplete`. The roadmap is read with `git show <ref>:<path>` when `--root` and `--ref` are given.
+- Plan Review F1 (owner's "Proceed with F1"): `sitrep_root.sh` routes `check_roadmap_rows` through `check roadmap_rows <roadmap> yes`, so a roadmap only in the working tree reads "not on the default branch"; a new `roadmap_default=` line names the file even when only the default branch has it. `check_part_merged` runs when there is a `pr_source`.
+- Sit-rep skill step 6 block, Problems text, Skipped paragraph and report layout; `docs/design.md` Direction row and Change log; `script_reference.md` rows.
+- Suites run, each on its own: `test_roadmap_issue_rows.sh` (new) "test_roadmap_issue_rows:3 passed, 0 failed"; `test_update_roadmap.sh` "test_update_roadmap:20 passed, 0 failed"; `test_sitrep_carried.sh` (new) "test_sitrep_carried:19 passed, 0 failed"; `test_sitrep_root.sh` "test_sitrep_root: 89 passed, 0 failed"; `test_sitrep_checks.sh` "test_sitrep_checks: 305 passed, 0 failed"; `test_skill_paths.sh` "test_skill_paths: 266 passed, 0 failed"; `test_issue_helpers.sh` "test_issue_helpers: 130 passed, 0 failed"; `test_project_documents.sh` "test_project_documents: 204 passed, 0 failed"; `test_merge_pr_skill.sh` "test_merge_pr_skill: 132 passed, 0 failed"; `test_merge_pr_gate.sh` "test_merge_pr_gate: 213 passed, 0 failed". The full pre-commit pass is left to the host.
+- Run for real against this repository: `carried=ok`, 7 stale rows (the six named in the issue plus line 277, `in progress` with four closed issues), 19 open issues with a part merged.
