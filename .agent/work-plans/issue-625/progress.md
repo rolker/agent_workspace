@@ -749,3 +749,36 @@ Checks: `pytest tools/repos-manifest/tests/test_add_distro_flat.py -q` 63 passed
 **Decided-by**: host (manifest-work rule: fix pass, no second round; the owner's "Fix F1, then merge (Recommended)")
 
 The F1 fix (ece6ad6b) was checked by the host as the owner's answer asked: it changes one line of tools/repos-manifest/src/repos_manifest/add_distro.py (text.splitlines() to text.split(b"\n") in mount_points) and adds one five-line test to tests/test_add_distro_flat.py, and nothing else outside progress.md. It is not sent to a re-review. Triage runs once more only to record an integrated review at the head, which the merge gate needs; the fourteen suggestions stay deferred.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #640 at `3db18e9`
+**Sources**: 2 (integrator check of the F1 fix ece6ad6b at `3db18e9`; CI rollup); no PR reviews or comments; the previous Integrated Review's deferred suggestions carried forward
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Scope: the owner answered "Fix F1, then merge", so this entry checks only the F1 fix and does not re-review the rest of the pull request. `git show ece6ad6b -- tools/` changes one line, `text.splitlines()` to `text.split(b"\n")` in `mount_points` (`tools/repos-manifest/src/repos_manifest/add_distro.py:256`), and adds `test_mount_points_keep_a_carriage_return_in_a_mount_point`. The fix is correct. The kernel escapes a newline in a mount point as `\012`, so a literal `\n` always ends a record. The empty piece after the last newline splits into one field and is skipped by the existing `len(fields) > 4` check. Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` at the head: 63 passed. CI: all five checks were still pending when this was written. Nobody waited for them.
+
+### Findings
+- [x] (must-fix, integrator, prior entry) F1 `mount_points` split on `\r` — fixed in ece6ad6b; verified correct and tested — `tools/repos-manifest/src/repos_manifest/add_distro.py:256`
+- [x] (suggestion, integrator, carried) `chmod u+rwx` advice does not help a directory the user does not own or one marked immutable; name the owner — `tools/repos-manifest/src/repos_manifest/add_distro.py:615-624,902-915` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S1, carried) git checks walk into `build/`, `install/`, `log/` (removed anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:399-412` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S2, carried) `.repos-manifest/resolved` as a link or non-directory not checked before the question — `tools/repos-manifest/src/repos_manifest/add_distro.py:704` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S3, carried) a signal just before the marker is written or just after it is removed reports a stopped move that is not one — `tools/repos-manifest/src/repos_manifest/add_distro.py:918,987` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S4, carried) sync and build compare the whole config after the lock; another distro's add-distro meanwhile makes a plain sync report ERROR — `tools/repos-manifest/src/repos_manifest/system.py:281-292` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S5, carried) adapter `setup --manifest/--distro` with other options reach the set-up refusal without the marker check — `.agent/project_types/ros2_colcon/adapter.sh:1701-1709` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S6, carried) a distro named like a YAML word shows as `<distro>` in the printed command — `.agent/project_types/ros2_colcon/adapter.sh:1163` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S7, carried) run from inside a layer's `build/`, the move removes the current directory before the add's sync — `tools/repos-manifest/src/repos_manifest/add_distro.py:952` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Pre-Push S8, carried) "a add-distro of distro ..." in the lock refusal; a docstring's "Nothing is written" — `tools/repos-manifest/src/repos_manifest/system.py:627` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C1, carried) a directory swapped for a link between the check and the removal's scan — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C2, carried) the plan is resolved again after the move and can differ from the one confirmed — `tools/repos-manifest/src/repos_manifest/add_distro.py:1159` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C3, carried) start_move does not read moving.yaml again under the lock — `tools/repos-manifest/src/repos_manifest/add_distro.py:1019` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C4, carried) a file that disappears during the removal stops the move; ENOENT could be ignored — `tools/repos-manifest/src/repos_manifest/add_distro.py:893-900` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+- [x] (suggestion, Local Review C5, carried) adapter: during a stopped move the set-up refusal names `add-distro <distro>`, not the distro in progress — `.agent/project_types/ros2_colcon/adapter.sh:1707` (deferred: owner answered: fix F1, then merge; suggestions go to issue 625)
+
+### False positives
+- None this round.
