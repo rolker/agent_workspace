@@ -6,101 +6,121 @@ https://github.com/rolker/agent_workspace/issues/625
 
 ## Context
 
-The owner (2026-12-01) chose "Flat by default": a ros2_colcon root set up for one distro with nothing said has no directory per distro, and can gain a second distro later. Two parts, two pull requests:
+Part 1 (Wanted 1) is delivered: pull request 634, merged 2026-12-01. The workspace reads a flat root (`init` without `--distro-dirs`) and sets one up by default for one distro (owner: "Flat by default"). Its ten deferred suggestions are on the issue (comment 7314827572) and are not part of this plan.
 
-- **Part 1 (this PR)**: the workspace supports a flat root and sets one up by default for one distro.
-- **Part 2 (later PR)**: move a flat system into a directory for its distro without cloning again, in the manifest tool.
+This plan is part 2 (Wanted 2): "A flat system can be extended to more than one distro later, by moving what is there into a directory for its distro, without cloning the repos again." The owner: "start part 2 of 625". Build that and nothing beyond: no move back to flat, no other layouts, no new options.
 
-Checked against source on this branch (all as the issue review said):
+Current behaviour, checked on this branch:
 
-- `register_project.sh:1167` and `adapter.sh:1644` pass `--distro-dirs --distro <d>` to `init` unconditionally; `register_project.sh:338` words `--manifest` as needing `--distro` "for init --distro-dirs".
-- `adapter.sh:1004-1006` (`_rc_tool_usable`) refuses a root whose `resolved/layers.txt` exists; layout is inferred, never read. Text naming the refusal is at `adapter.sh:27-37, 578, 716-725, 794-802`.
-- The adapter hard-codes the distro-dir shape in four places: `_rc_manifest_dir` (`:227`, `resolved/<d>`), `_rc_layer_dir` (`:353`, `<root>/<d>/<layer>`), `_rc_tool_distros` (`:760`, lists `resolved/*/`) and `_rc_tool_distro_select` (`:895`, rule 1 takes `<root>/<x>/` as the distro). Every verb goes through these (`_rc_layer_dir` is called from build, test, sync, validate, install, repos, worktree_repos, worktree_env, repo_pin).
-- The tool's flat layout (`system.py:337-361`, `docs/design.md:315`): resolved files in `.repos-manifest/resolved/` (no distro level), layer `L` at `<root>/L/` and the unnamed layer at `<root>` (repos in `<root>/src/`), `setup.bash` at `<root>`. Every resolved file starts with `# distro: <name|(none)>` (`output.py:68`). The adapter's boundary: it does not read `config.yaml`/`state.yaml` and calls the tool by CLI only (`adapter.sh:21-22, 54`, `docs/design.md:532`), so the layout comes from `layers.txt` and its head comment.
-- `add_distro.py:72-76` refuses a flat system. The tool's `--distro` accepts several only with `--distro-dirs` (`init.py:334-336`).
-- Both entry points already take one distro at setup: `register_project.sh` (`DUP_FIELD`, line 340) and the adapter's `setup` (`adapter.sh` `_rc_setup_from_manifest`: "one --distro only"). So "more than one distro at setup" is already refused flat or not; this part keeps that and does not add multi-distro setup.
-- `session_root.sh` names no distro and accepts any plain subdirectory `<root>/<x>/` of a root outside git (ADR-0023); `adapter session_distro` answers the distro (ADR-0024). Neither reads the layout.
+- `add_distro.py:72-77` (`check_system`) refuses `config.layout == flat` with "set up a new directory with `init --distro-dirs`"; everything else in `_add_distro` (manifest read, `resolve_for`, `plan_distros`, the question, the config re-read under `hold_config_lock`, `mkdir`, `sync_distros`) is layout-free.
+- Paths come only from `system.py:337-361` (`distro_parts`, `layer_src_parts`, `resolved_parts`, `setup_parts`): flat puts layer `L` at `<root>/L`, the unnamed layer at `<root>` (`<root>/src`), resolved files in `.repos-manifest/resolved/`, `setup.bash` at `<root>`.
+- Keyed by distro name, not by path, so unchanged by a move: `state.yaml` (`state_key`, records hold layer, version, commit, url, `moving` commits), `build-<d>.lock`, `built-<d>.yaml`, `config.lock`, `state.lock` (`system.py:428, 519-526, 615-660`). The resolved files' text holds no layout (`output.py:58-104`).
+- colcon's output is `<layer dir>/build|install|log` (`build.py:89-90, 496-500`); `setup.bash` sources `install/setup.bash` by its real absolute path (`build.py:236-256`), and `build/` keeps CMake caches with absolute source paths. A layer counts as built only with its `install/setup.bash` (`why_not_built`, `build.py:186-201`).
+- `sync_distro` (`sync.py:402-412`) and `build` (`build.py:1449-1459`) take the distro's lock after reading `config.yaml` and never read it again.
+- Package worktrees: the workspace makes them with `git worktree add` from a clone (`_worktree_helpers.sh:898, 942`); git records them in the clone (`git worktree list`), which the tool already reads (`update.work_trees`, `update.py:785-799`). Uncommitted: `update.tracked_changes` (`update.py:220`). Unpushed: `rev-list --count ... --not --remotes=origin` (`update.py:1157`, `status.py:356`).
+- Registry: a manifest root's line carries no `distro=` (`register_project.sh:1012` refuses one); `worktrees=` defaults to `<root>/worktrees`, not a layer directory; `subdir=` is printed per session start (`session_root.sh:20, 255`), not stored. `.worktree-repos` holds clone paths and `distro=`, but only for live package worktrees, which the move refuses.
+- Adapter: `_rc_tool_setup_distro` refuses a flat root's other distro before calling the tool (`adapter.sh:1258-1274`); `_rc_setup_already_refusal` (`:1681-1689`), header (`:61-71, 160-171`), `register_project.sh:927`, `onboard-project/SKILL.md:307-309`, `docs/manifest/design.md:189-191, 474-477`, `docs/design.md:525-528`, `init.py:58-61` (`FLAT_LAYOUT_LINE`), tool design `:86, 100-111, 220-226, 233-260, 303, 500-501` and `README.md:54` all say a flat system cannot gain a distro.
 
-## Approach (part 1)
+## Approach (part 2)
 
-1. **Layout and distro read from the resolved files.** One helper `_rc_tool_layout` in the adapter, reading only what the adapter reads already (its stated boundary: it never reads `config.yaml` or `state.yaml`, imports none of the tool's Python, runs no `status --json`). `.repos-manifest/resolved/layers.txt` present means flat (`tools/repos-manifest/docs/design.md:315`); otherwise `resolved/<d>/` directories mean distro-dirs. A flat root's distro is the value of the `# distro:` head comment of `layers.txt` (written by `head_comment()`, `output.py:68`, as `# distro: <name>` or `# distro: (none)`); `(none)` is refused, naming the file, since the adapter cannot name the ROS underlay without a distro. Nothing resolved yet means the layout is unknown, and the existing `--sync` path runs the tool's sync without `--distro`.
-2. **Make the four path helpers layout-aware.** Flat: `_rc_manifest_dir` is `resolved/`; `_rc_layer_dir` is `<root>/<layer>` and `<root>` for `_unnamed`; `_rc_tool_distros` lists the one distro from the head comment; `_rc_tool_distro_select` skips rule 1 (a directory is not a distro), keeps rule 1a (the worktree header's `distro=`) only to check it agrees, and chooses that one distro. `_rc_tool_distros` also recognises a flat system's set-aside resolve directories during a sync: `.repos-manifest/.resolved.new-<pid>-<8 of [a-z0-9_]>` and `.old-...` (`output.py:133-138`: `.<name>.new|old-<pid>-<random>` with `<name>` = `resolved`), counted as flat when no `resolved/` is there to read; the distro is then unknown until the swap finishes, and the call says a sync is running or was killed (the tool's next run restores it). A flat root that has a layer named `worktrees` is refused (its `<root>/worktrees` would be the layer's directory; rule 1 already reserves the name for distros), naming the layer. Distro-dirs roots keep the present code path.
-3. **Stop refusing a flat root.** Delete the `layers.txt` refusal in `_rc_tool_usable` (`adapter.sh:1004-1006`); `_rc_tool_unusable` and its callers' wording drop the "(a flat layout)" case.
-4. **`setup --distro <x>` on a flat root** (`_rc_tool_setup_distro`): if `<x>` is the flat root's distro, run the tool's sync as now; if not, refuse before calling the tool, plainly: a flat root holds one distro and cannot gain one yet; set up a new directory with `--distro-dirs` (moving a flat root is not built yet, issue 625 part 2). Exit 1. `_rc_setup_already_refusal` (`adapter.sh:1509`) and the note at `register_project.sh:916` are worded to hold for both layouts ("to add a distro to a root with a directory per distro: `setup --distro <distro>`; a flat root holds one distro"), with no layout read in `register_project.sh`.
-5. **Setup passes `--distro-dirs` only when asked.** New flag `--distro-dirs` on `register_project.sh` (with `--manifest`), `register_session_root.sh` (pass-through list, `:112`) and the adapter's `setup --manifest ... --distro D [--distro-dirs]`; it goes to `init` only when given, and the dry-run `INIT_LINE` (`register_project.sh:1167`) shows the flat line otherwise. `--distro-dirs` without `--manifest` is a usage error like `--with`. One `--distro` stays the rule; the "one --distro only" and `DUP_FIELD` messages gain: "for several distros set up with --distro-dirs and add the rest with setup --distro".
-6. **`onboard-project`** asks no new question. Its dry run states the layout the root will get (flat for one distro) and names `--distro-dirs` as the way to get a directory per distro; the session-start paragraph says a flat root has no distro directory and the session starts at the root. Edits at `SKILL.md:302-327`.
-7. **Session start (ADR-0023, ADR-0024): no change to `session_root.sh`.** A flat root's subdirectories are layer directories, accepted by ADR-0023's plain-subdirectory rule (subdir=<layer>); `session_distro` answers the one distro from the root or a layer directory. Tests prove both.
-8. **Texts that state `<root>/<distro>/` or `init --distro-dirs`** (each changed to name both layouts or the flag): see Files to Change.
-9. **Tests** (`test_ros2_colcon.sh`): flat cases only where the code differs; one flat fixture in `make_tool_root` (resolved files in `resolved/` with `layers.txt` carrying `# distro: <d>`, clones at `<root>/<layer>/src`), and one loop over the 14 verbs (`setup`, `sync`, `build`, `test`, `validate`, `install`, `env`, `repos`, `repo_pin`, `worktree_repos`, `worktree_env`, `session_distro`, `scope_for_pr`, `project_root`). Separate cases: the four path helpers; distro selection (head comment, `(none)` refused, rule 1a disagreement); `setup --distro` same distro and another distro (refused, no tool call); the unnamed layer at `<root>`; the set-aside case (`.repos-manifest/.resolved.new-*` only); a layer named `worktrees` refused. Replace the old flat-refusal test (`:3017-3028`). No copy of the distro-directories suite; no `config.yaml` refusal tests; the stub tool gets no flat `add-distro`. `test_register_project.sh` / `test_register_session_root.sh`: default `init` line has no `--distro-dirs`, the flag passes through, usage error without `--manifest`. `test_session_root.sh`: flat root start at root and in a layer directory.
-10. **Design text in the same change (ADR-0017).** `docs/manifest/design.md`: "adding a distro later moves nothing" (`:422`) and its tree, the setup row (`:440`), first-session steps (`:410`), tool-route text (`:54, 85-87, 132-155, 331-333`); `docs/design.md:520-535`; `docs/manifest/roadmap.md:29`. The tool's own design needs no change.
+1. **`add-distro <name>` on a flat system with one recorded distro `d` moves it, then adds `<name>`.** A flat system recording no distro keeps today's refusal (no distro directory to move into). Before the question, with nothing changed, it refuses: `<root>/<d>` or `.repos-manifest/resolved/<d>` exists; a clone (every repo of `d` in its resolved files and every `state.yaml` record of `d` whose place exists) has tracked changes (`tracked_changes`), commits on any local branch not on origin (`rev-list --count --branches --not --remotes=origin`), a linked work tree (`work_trees` lists more than one, each path named: this is how package worktrees are found without knowing the workspace), or is itself a linked work tree (`--git-dir` differs from `--git-common-dir`); git cannot answer one of these. The new distro is resolved as today, with `layout: distro-dirs`. The summary adds "will move" (each layer directory, `src/` for the unnamed layer, the resolved files, as from -> to) and "will remove, made again by the next build" (each `build/`, `install/`, `log/`, `built-<d>.yaml`, a `setup.bash` this tool wrote); one question, `--yes` as today.
+2. **The move** (order below), under `d`'s lock taken with `hold_build_lock(system, d, holder="add-distro")`, so a sync or build of `d` in progress is the existing refusal. Checks of step 1 run again under the lock, and `config.yaml` is re-read and must equal what was read (existing rule).
+3. **Build output is removed, not moved.** A moved `build/` fails its next CMake run (cache paths), a moved `install/` sources old paths, and left at the old place it would keep a working but stale install beside the new tree. Removed: each layer's `build/`, `install/`, `log/`, `built-<d>.yaml`, and `<root>/setup.bash` when it starts with `SETUP_MARKER` (another file there is left and named). `create_setup` writes the "nothing built" `setup.bash` at `<root>/<d>/`.
+4. **A stopped move resumes.** `.repos-manifest/moving.yaml` (written whole by `replace_file`: `distro: d`, `move: [<top-level names>]`) marks it. Each step looks at the disk first (rename when the source is there and the target is not, done when only the target is there, a stop naming both when both are). Every other command refuses while it exists: `read_config` raises "a move of this system into a directory per distro was stopped; run `repos-manifest add-distro <name>` to finish it" (`add_distro` and `init`'s inside-a-system check read past it). Rerunning `add-distro` with any name finishes the move (step 1's git checks are not repeated; the lock check is), then adds that name.
+5. **Close the lock race.** `sync_distro` and `build` re-read `config.yaml` right after taking the distro's lock, and refuse with nothing changed when it differs from what they planned from, or when `moving.yaml` exists ("the system changed while this command started; run it again"). The docstring of `hold_config_lock` and the design say the config lock may now be taken inside a distro's lock by `add-distro` (no deadlock: its holders take no other lock).
+6. **Output.** After the move: "Moved distro d into <root>/d/. A shell or session started in <root> or a layer directory: start it again (in <root> or <root>/d/)." Then the existing add-distro output. The stop line of `run_add_distro` names `add-distro <name>` while the marker exists.
+7. **Adapter** (`adapter.sh`): the flat branch of `_rc_tool_setup_distro` for `<x>` other than the root's distro calls the tool's `add-distro <x> --yes` in the root (the existing call below it), output and status passed through. `_rc_tool_usable` refuses when `.repos-manifest/moving.yaml` exists, naming `setup --distro <the distro to add>`; `_rc_tool_setup_distro` sends that case to `add-distro` too. `_rc_setup_already_refusal` gives `setup --distro <distro>` for both layouts. Header `:61-71, 160-171` updated.
+8. **Texts**: `register_project.sh:927`, `onboard-project/SKILL.md:307-309`, `docs/manifest/design.md:189-191, 474-477`, `docs/design.md:525-528` and a changelog row, `init.py` `FLAT_LAYOUT_LINE` ("Adding a distro later with add-distro moves this one into a directory of its own; to have one from the start, set up with --distro-dirs."), tool `README.md:54`, tool design (step 9).
+9. **Tool design (ADR-0017, ADR-0022)**: `tools/repos-manifest/docs/design.md` "More than one distro" (`:100-111`: layout changes once, flat to distro-dirs, by `add-distro`), config table `:86`, the `Layout:` line `:220-226`, "Adding a distro" `:233-260` gains "On a flat system" (what moves, what is removed, order, `moving.yaml`, resume), refusals table `:303` replaced by the new rows, commands table `:500-501`, the system-directory tree gains `moving.yaml`.
+
+### Order of the move, and what a stop leaves
+
+| # | Step | A stop after it leaves |
+|---|---|---|
+| 0 | Checks, question | Nothing changed |
+| 1 | Lock of `d`; config re-read | Nothing changed (lock goes with the process) |
+| 2 | Write `moving.yaml` | Flat config + marker; every command refuses, naming `add-distro`; rerun finishes |
+| 3 | Remove `built-<d>.yaml`, then outputs, then `<root>/setup.bash` | As 2; `d` reads as not built |
+| 4 | `mkdir <root>/<d>`; rename each `move` entry into it | As 2; some layers moved |
+| 5 | `mkdir resolved/<d>`; rename every other entry of `resolved/` into it | As 2 |
+| 6 | `config.yaml` replaced: `layout: distro-dirs`, `distros: [d]` (config lock) | Distro-dirs config + marker; still refused; rerun finishes |
+| 7 | `create_setup` at `<root>/<d>/`; remove `moving.yaml`; release lock | A valid distro-dirs system of one distro; `add-distro <name>` runs as today |
+| 8 | Today's add-distro: record `<name>`, `mkdir`, sync | Today's: "`sync --distro <name>` to finish" |
 
 ## Files to Change
 
 | File | Change |
 |------|--------|
-| `.agent/project_types/ros2_colcon/adapter.sh` | steps 1-4, 5 (setup flag); header `:25-60` (tool route no longer refuses flat; reads `layers.txt` and its `# distro:` comment, `<root>/<distro>/<layer>` becomes "or `<root>/<layer>` when flat") and `:349-352` (layer directory, flat form); messages `:578, 737, 827-830, 861, 872, 876, 968-970` (each states `<root>/<distro>/` or the flat refusal: layout-neutral or flat-aware text) |
-| `.agent/scripts/register_project.sh` | step 5 (flag, `INIT_LINE`, `:338` wording); note at `:916` worded for both layouts |
-| `.agent/scripts/register_session_root.sh` | pass `--distro-dirs` through |
-| `.agent/project_types/ros2_colcon/registration.conf` | comment (init no longer always `--distro-dirs`) |
-| `.claude/skills/onboard-project/SKILL.md` | `:302-327`: dry run states the layout, names `--distro-dirs`; session start for a flat root |
-| `.agent/WORKTREE_GUIDE.md` | `:289, 326-339`: `<root>/<distro>/` paths gain the flat form; `init --distro-dirs` only when asked |
-| `.agent/projects.local.example` | `:51, 56`: layout wording and `--distro-dirs` as an option |
-| `.agent/knowledge/script_reference.md` | `:28`: `init --distro-dirs` becomes the optional flag |
-| `docs/manifest/design.md`, `docs/design.md`, `docs/manifest/roadmap.md` | step 10 (`roadmap.md:29` "with a directory per distro" made layout-neutral) |
-| `.agent/scripts/tests/test_ros2_colcon.sh`, `test_register_project.sh`, `test_register_session_root.sh`, `test_session_root.sh` | step 9 |
+| `tools/repos-manifest/src/repos_manifest/add_distro.py` | steps 1-4, 6 |
+| `.../system.py` | `MOVING_FILE`, `read_config` marker refusal, `hold_config_lock` docstring |
+| `.../sync.py`, `.../build.py` | step 5 |
+| `.../init.py` | `FLAT_LAYOUT_LINE` |
+| `tools/repos-manifest/docs/design.md`, `README.md` | step 9, `:54` |
+| `tools/repos-manifest/tests/test_add_distro_flat.py` (new), `test_add_distro.py`, `test_init.py`, `test_sync.py`, `test_build.py` | Tests |
+| `.agent/project_types/ros2_colcon/adapter.sh` | step 7 |
+| `.agent/scripts/register_project.sh`, `.claude/skills/onboard-project/SKILL.md`, `docs/manifest/design.md`, `docs/design.md` | step 8 |
+| `.agent/scripts/tests/test_ros2_colcon.sh` | Tests |
 
-No change to `tools/repos-manifest`. 15 files; most of the size is the adapter and `test_ros2_colcon.sh`.
+## Tests
 
-## Part 2 (later PR, planned in detail after part 1 merges)
+Tool, each by `PYTHONPATH=tools/repos-manifest/src /home/roland/agent_workspace/.venv/bin/pytest tools/repos-manifest/tests/<file>`:
+- `test_add_distro_flat.py`: named layers and the unnamed layer moved, resolved files under `resolved/<d>/`, `config.yaml` distro-dirs with both distros, no clone again (a file left in a clone and its inode survive; `vcs import` not run for `d`), outputs and `built-<d>.yaml` removed, a foreign `<root>/setup.bash` left; each refusal with the tree unchanged (tracked change, unpushed commit on a non-current branch, linked work tree, clone that is a linked work tree, `d`'s lock held by sync and by build, `<root>/<d>` exists, flat with no distro, answered no); a stop injected after each of steps 2-7 (monkeypatched), then `sync`, `build`, `status` refuse naming `add-distro`, and a rerun finishes and adds the distro.
+- `test_add_distro.py::test_a_flat_system` replaced; `test_init.py` Layout line; `test_sync.py` and `test_build.py`: config changed between read and lock is refused, nothing changed.
+- `test_documents.py` (design-doc checks) run as is.
 
-Will do: moving a flat system into a directory for its distro without cloning again, inside the tool (ADR-0022). Recommendation: `add-distro` does it on a flat system (it already is the command for "this system gains a distro"), asking once, rather than a separate conversion command. Refuses first when any clone is dirty or ahead, or a package worktree exists; no merge, rollback or partial-move handling. Then it moves the layers' directories under `<distro>/`, regenerates build, install, log and `setup.bash`, and rewrites `config.yaml`'s `layout`. Depends on part 1 (the adapter reading a flat root) and changes the tool's design ("The layout is chosen at `init`", `design.md:100-111`, the `Layout:` line at `init.py:58-60`, the `add-distro` refusal row `:302`), plus the workspace's step-4 refusal message. A session started in the old place needs restarting at the root.
+Adapter, `bash .agent/scripts/tests/test_ros2_colcon.sh`: flat `setup --distro <other>` calls the stub tool's `add-distro <other> --yes` (replaces `:3138-3141`); `moving.yaml` present refuses verbs and routes `setup --distro`; `_rc_setup_already_refusal` text on flat. New `test_tool_real_flat_root_add_distro` (after `test_tool_real_flat_root`, `:5237`; same vcs rule, stub colcon first on PATH as `:5323`): real tool `init` flat, adapter `build`, adapter `setup --distro <second>`, then for each distro adapter `sync`, `repos` and `build`, checking the clone of the first is the same directory moved (a marker file inside survives).
+
+Also `make lint`.
 
 ## Prior Art
 
-The tool already has the flat layout and the path functions (`system.py:337-361`); the adapter reads them rather than recomputing. The adapter already reads `layers.txt` and the `.repos` files, so the layout and distro come from them. Rejected: reading `config.yaml` or importing the tool's Python (breaks the adapter's boundary), `status --json` (runs git on every repo, per verb), a registry field (second record).
+The tool's own: `layer_moved` (a repo the manifest moved is never moved by `sync`, `sync.py:314`) — not taken, the move here is the owner's ask; `output.py`'s set-aside swap (`_put_back_the_previous_output`) is for replacing one directory with another of the same name and does not fit renaming many directories into a new parent, so the per-step look-at-the-disk resume of `_discard_previous_output` is taken instead, with a marker file. `update.work_trees` and `tracked_changes` reused. `git worktree repair` (fixes moved work trees) rejected: refusing is simpler and asked for.
 
 ## Serves
 
-Workspace goals: manifest-driven project setup (README, Workspace goals); `docs/design.md#the-design` (ros2_colcon route, `:520`) and `docs/manifest/design.md#a-project-instance-is-a-system-directory`; the tool's `tools/repos-manifest/docs/design.md#more-than-one-distro` for part 2.
+Workspace goals: manifest-driven project setup (README, Workspace goals); `docs/manifest/design.md#a-project-instance-is-a-system-directory`; the part's own `tools/repos-manifest/docs/design.md#more-than-one-distro`.
 
 ## Design Picture
 
-Changes: `docs/manifest/design.md` (instance section, setup row, tool-route text), `docs/design.md` ros2_colcon route text. Tool design: no change in part 1.
+Changes: the tool's design (layout no longer fixed at `init`; flat to distro-dirs by `add-distro`), `docs/manifest/design.md` (flat root can gain a distro), `docs/design.md` ros2_colcon route bullet. ADR-0023 unchanged: after the move `<root>/<d>/` is a distro directory as it covers.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Keep one current design | Step 9 updates the three texts that say "always `--distro-dirs`" in this PR. |
-| Only what's needed | Two Wanted points only; no multi-distro setup, no layout in the registry, no `status --json` read. |
-| Put each thing at the level it applies to | The layout is the tool's; the adapter reads the tool's stated output, not its config. The move is the tool's (part 2). |
+| Only what's needed | One direction, one command, no option; no rollback or merge; deferred part-1 suggestions left out. |
+| Keep one current design | Every "cannot gain" text corrected in this PR (step 8-9). |
+| Put each thing at its level | Move inside the tool (ADR-0022); adapter only calls it and reads the marker's presence. |
+| Verify before claiming | Real-tool adapter test proves no re-clone end to end. |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| 0011/0012 | Yes | Adapter contract and worktree composition tested on a flat root. |
-| 0017 | Yes | Step 9. |
-| 0022 | Yes | No tool change in part 1; the move is in the tool. |
-| 0023, 0024 | Checked | Stand as written; tests only (step 7). |
+| 0017 | Yes | Steps 8-9 |
+| 0022 | Yes | Move and its design in `tools/repos-manifest` |
+| 0011/0012 | Yes | Adapter verbs tested after the move; package worktrees refused, not rewritten |
+| 0023/0024 | Checked | Session restart stated in output; one-distro rule then multi-distro rule apply as written |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| default `init` line | tests asserting `--distro-dirs` (test_register_project, test_register_session_root) | Yes |
-| adapter flat acceptance | adapter header and every message stating `<root>/<distro>/` (Files to Change), WORKTREE_GUIDE, projects.local.example, script_reference, onboard-project, roadmap | Yes |
-| a flat layer named `worktrees` | refused by the adapter (step 2), with a test | Yes |
-| "setup --distro adds a distro" notes | flat wording | Yes |
-| existing distro-dirs roots | unchanged path, existing tests | Yes |
+| `add-distro` on flat | refusal row, tests, adapter call, every "cannot gain" text | Yes |
+| new marker file | `read_config`, adapter usability, tool design tree | Yes |
+| lock re-check in sync/build | `hold_config_lock` docstring, design's lock sentence | Yes |
+| clone paths after the move | registry: nothing stored is stale (no `distro=`, default `worktrees=` not a layer); `.worktree-repos`: none live (refused) | Yes (checked) |
 
 ## Open Questions
 
-- None for the owner's goal beyond his decision.
-- Host/mechanism: see the report (config read, flag name, multi-distro at setup).
+Owner (goal):
+- The move removes each layer's `build/`, `install/`, `log/`, so the first build after it is a full build (project11: long). Acceptable, or should it be said more loudly in the question?
+
+Host (mechanism):
+- The adapter passes `--yes`, so `setup --distro <other>` on a flat root moves without the tool's question; the adapter's call is itself the ask. Keep, or drop `--yes` when stdin is a terminal?
+- A registered `worktrees=` inside a layer directory would move with the layer; the tool cannot see it. Leave (no default path does this), or have the adapter refuse it before calling?
+- Repos on disk in a layer's `src/` that the manifest and `state.yaml` never named are moved but not checked.
 
 ## Estimated Scope
 
-Part 1: one PR, 15 files, no tool change. Part 2: a second PR.
-
-Suites for part 1: `bash .agent/scripts/tests/test_ros2_colcon.sh`, `test_register_project.sh`, `test_register_session_root.sh`, `test_session_root.sh`, `test_adapter.sh`, and `make lint`. Tool suite is not needed (no tool change).
+One PR (recommended): the adapter change is one branch plus texts, and splitting leaves either texts saying "cannot gain" after the tool can, or the adapter refusing what the tool does; the end-to-end real-tool test needs both. About 16 files; most of the size is `add_distro.py` and its tests.
