@@ -51,7 +51,9 @@ their own against the specification.
   published manifest is not edited for either.
 - A development machine can hold more than one distro of the same system side by side. A
   system set up with a directory per distro can gain a distro later, without moving the
-  first. A system set up without one holds one distro, or none.
+  first. A system set up without one holds one distro, or none; one that holds a distro can
+  gain another later, by moving that distro into a directory of its own first, without
+  cloning again.
 - Some repos can be optional. For example, marking a private repo optional allows the same
   manifest to be used to set up a public version of a project.
 - A manifest is a file, and it can live anywhere: in one of the system's repos, in a repo of
@@ -149,12 +151,17 @@ pushes). Both need `git` 2.23 or later, and `vcs` from vcs2l or vcstool, on `PAT
 [docs/design.md](docs/design.md#sync) gives the rules and
 [docs/design.md](docs/design.md#what-is-built) says how far they go.
 
-`add-distro <name>` adds a distro the manifest lists to a system set up with `init --distro-dirs`,
-run from the system directory or below it: it resolves the manifest for the new distro with the
-system's role and groups before it changes anything, prints what `init` prints and asks (`--yes`
-skips the question), records the distro in `config.yaml`, and syncs that distro only. The
-distros already there are not touched. A sync of the new distro that fails part way leaves it
-recorded, and `sync --distro <name>` finishes it. `--manifest-ref`, for a manifest kept on a
+`add-distro <name>` adds a distro the manifest lists to a system, run from the system directory
+or below it: it resolves the manifest for the new distro with the system's role and groups
+before it changes anything, prints what `init` prints and asks (`--yes` skips the question),
+records the distro in `config.yaml`, and syncs that distro only. The distros already there are
+not touched. A sync of the new distro that fails part way leaves it recorded, and
+`sync --distro <name>` finishes it. On a flat system (set up without `--distro-dirs`) it first
+moves the system's one distro into a directory of its own, without cloning again, and removes
+that distro's `build/`, `install/` and `log/`, so its next build is a full one; it refuses
+first, with nothing changed, when a clone has changes to tracked files, commits not on
+`origin` or linked work trees, and a move that is stopped is finished by running the same
+`add-distro` again. `--manifest-ref`, for a manifest kept on a
 branch per distro, is not built yet. [docs/design.md](docs/design.md#adding-a-distro) gives the
 refusals.
 

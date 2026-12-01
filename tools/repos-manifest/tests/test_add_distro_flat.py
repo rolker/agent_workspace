@@ -1,0 +1,613 @@
+"""`add-distro` on a flat system: the system's one distro is moved into a directory of its own,
+without cloning again, then the new distro is added. Each refusal of the move changes nothing;
+a run stopped at any step is finished by `add-distro` of the same name, from `moving.yaml`
+alone, to the same end as a run that was not stopped; meanwhile every other command refuses
+and names that command."""
+
+import io
+import os
+import shutil
+import signal
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+from helpers import commit_file, git, make_remote, repo, run, settled, snapshot, write_manifest
+from repos_manifest import add_distro, build
+from repos_manifest.signals import Stopped
+from repos_manifest.system import SETUP_TEXT, hold_build_lock
+
+STUB = Path(__file__).parent / "fixtures" / "stub_colcon"
+
+
+@pytest.fixture
+def stub(vcs, monkeypatch, tmp_path):
+    """The stand-in colcon first on PATH (as in test_build.py), so `build` writes real output."""
+    os.chmod(STUB / "colcon", 0o755)
+    monkeypatch.setenv("PATH", f"{STUB}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("STUB_COLCON_LOG", str(tmp_path / "colcon.log"))
+    for variable in build.PREFIX_VARIABLES + ("STUB_SOURCED", "COLCON_DEFAULTS_FILE"):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv("COLCON_HOME", str(tmp_path / "colcon-home"))
+
+
+def _manifest(tmp_path, distros=("jazzy", "rolling", "humble")):
+    """`u` in the unnamed layer, `c` in core, each with a branch per distro."""
+    remotes = tmp_path / "remotes"
+    for name in ("u", "c"):
+        if not (remotes / name).exists():
+            make_remote(remotes, name, branches=["jazzy", "rolling", "humble"])
+    data = {
+        "format": 1,
+        "distros": list(distros),
+        "layers": ["core"],
+        "repositories": {
+            "u": repo(remotes / "u", "jazzy"),
+            "c": repo(remotes / "c", "jazzy", "core"),
+        },
+    }
+    for name in ("u", "c"):
+        data["repositories"][name]["distros"] = {
+            "rolling": {"version": "rolling"},
+            "humble": {"version": "humble"},
+        }
+    return write_manifest(tmp_path / "m.manifest.yaml", data)
+
+
+def _flat(tmp_path, name="sys", built=True):
+    """A flat system for jazzy, built once by the stand-in colcon: output in each layer, the
+    build record and a `setup.bash` that sources the last layer."""
+    system = tmp_path / name
+    system.mkdir()
+    assert run(system, "init", "../m.manifest.yaml", "--distro", "jazzy", "--yes") == 0
+    if built:
+        assert run(system, "build") == 0
+        # The stand-in writes install/ only; colcon writes build/ and log/ beside it too.
+        for layer in (system, system / "core"):
+            for output in ("build/c", "log/latest_build"):
+                (layer / output).mkdir(parents=True)
+                (layer / output / "file.txt").write_text("output\n")
+    return system
+
+
+@pytest.fixture
+def flat(stub, tmp_path, capsys):
+    _manifest(tmp_path)
+    system = _flat(tmp_path)
+    capsys.readouterr()
+    return system
+
+
+def _config(system):
+    return yaml.safe_load((system / ".repos-manifest/config.yaml").read_text())
+
+
+def _tree(system):
+    """The paths below the system directory, without the inside of the clones' .git and the
+    lock files, and config.yaml and state.yaml without the commits."""
+    paths = sorted(
+        path
+        for path in settled(snapshot(system))
+        if ".git" not in path.split("/")[:-1] and not path.endswith(".lock")
+    )
+    state = yaml.safe_load((system / ".repos-manifest/state.yaml").read_text())
+    for entry in state["distros"].values():
+        for record in entry["repos"].values():
+            record.pop("commit")
+    return paths, (system / ".repos-manifest/config.yaml").read_text(), state
+
+
+def _unlocked(found):
+    return {path: entry for path, entry in found.items() if not path.endswith(".lock")}
+
+
+def refused(system, capsys, *argv, expect):
+    """`add-distro` is refused with exit status 1 and `expect` in its message, and nothing
+    below the test's directory changes."""
+    top = system.parent
+    before = snapshot(top)
+    assert run(system, "add-distro", *argv) == 1
+    assert snapshot(top) == before
+    err = capsys.readouterr().err
+    assert expect in err, err
+    return err
+
+
+# --- The move ------------------------------------------------------------------------------
+
+
+def test_the_move_then_the_add(flat, capsys, monkeypatch):
+    system = flat
+    assert (system / "core/build").is_dir() and (system / "build").is_dir()
+    assert (system / ".repos-manifest/built-jazzy.yaml").is_file()
+    clone = system / "core/src/c"
+    (clone / "left-here.txt").write_text("untracked, moves with its clone\n")
+    inode = os.stat(clone).st_ino
+    commit = git("rev-parse", "HEAD", cwd=clone)
+    imported = []
+    real_run = subprocess.run
+
+    def watching(argv, *args, **kwargs):
+        if argv and os.path.basename(str(argv[0])) == "vcs":
+            imported.append(f"{' '.join(map(str, argv))} in {kwargs.get('cwd') or os.getcwd()}")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", watching)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    out = capsys.readouterr().out
+    assert f"will move distro jazzy into {system}/jazzy/\n" in out
+    assert "  core/ -> jazzy/core/\n  src/ -> jazzy/src/\n" in out
+    assert "  config.yaml: layout flat -> distro-dirs\n" in out
+    assert add_distro.REMOVES.format(distro="jazzy") in out
+    assert f"Moved distro jazzy into {system}/jazzy/." in out
+    assert out.endswith("Distro rolling is added.\n")
+    assert sorted(os.listdir(system)) == [".repos-manifest", "jazzy", "rolling"]
+    # The clones are the same directories, moved: nothing of jazzy was cloned again.
+    moved = system / "jazzy/core/src/c"
+    assert os.stat(moved).st_ino == inode
+    assert (moved / "left-here.txt").is_file()
+    assert git("rev-parse", "HEAD", cwd=moved) == commit
+    assert (system / "jazzy/src/u/.git").is_dir()
+    assert all("jazzy" not in str(where) for where in imported), imported
+    # Output, the build record and the tool's setup.bash are gone; a new setup.bash is there.
+    for gone in ("jazzy/core/build", "jazzy/core/install", "jazzy/core/log"):
+        assert not os.path.lexists(system / gone)
+    for gone in ("jazzy/build", "jazzy/install", "jazzy/log"):
+        assert not os.path.lexists(system / gone)
+    assert not os.path.lexists(system / ".repos-manifest/built-jazzy.yaml")
+    assert (system / "jazzy/setup.bash").read_text() == SETUP_TEXT
+    assert not os.path.lexists(system / ".repos-manifest/moving.yaml")
+    resolved = system / ".repos-manifest/resolved"
+    assert sorted(os.listdir(resolved)) == ["jazzy", "rolling"]
+    assert (resolved / "jazzy/core.repos").is_file()
+    assert (resolved / "jazzy/.repos-manifest-output").is_file()
+    assert _config(system) == {
+        "manifest": "../m.manifest.yaml",
+        "layout": "distro-dirs",
+        "distros": {"jazzy": {}, "rolling": {}},
+    }
+    assert (system / "rolling/core/src/c/BRANCH").read_text() == "rolling\n"
+    # Both distros work: sync finds jazzy's clones where they are, and build builds it whole.
+    assert run(system, "sync") == 0
+    assert git("rev-parse", "HEAD", cwd=moved) == commit
+    assert run(system, "build", "--distro", "jazzy") == 0
+    assert (system / "jazzy/core/install").is_dir()
+    assert run(system, "status") == 0
+
+
+def test_a_setup_bash_the_tool_did_not_write_is_left(flat, capsys):
+    system = flat
+    (system / "setup.bash").write_text("# a person's own\n")
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    out = capsys.readouterr().out
+    assert f"{system}/setup.bash: not written by this tool; it is left where it is" in out
+    assert (system / "setup.bash").read_text() == "# a person's own\n"
+    assert (system / "jazzy/setup.bash").read_text() == SETUP_TEXT
+
+
+def test_the_new_distro_may_be_named_as_a_layer(stub, tmp_path, capsys):
+    # `core` is a layer directory before the move and free after it.
+    _manifest(tmp_path, distros=("jazzy", "core"))
+    system = _flat(tmp_path, built=False)
+    assert run(system, "add-distro", "core", "--yes") == 0
+    assert (system / "jazzy/core/src/c/.git").is_dir()
+    assert (system / "core/core/src/c/.git").is_dir()
+
+
+def test_the_question_names_the_move_and_no_changes_nothing(flat, capsys, monkeypatch):
+    system = flat
+
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr("sys.stdin", Terminal("n\n"))
+    before = snapshot(system.parent)
+    assert run(system, "add-distro", "rolling") == 1
+    assert snapshot(system.parent) == before
+    out = capsys.readouterr().out
+    assert f"Move distro jazzy into {system}/jazzy/ and add distro rolling" in out
+    assert out.endswith("Nothing was changed.\n")
+
+
+# --- The manifest's recorded path ------------------------------------------------------------
+
+
+def _manifest_in_clone(system, absolute):
+    """config.yaml names a copy of the manifest kept in core's clone (an untracked file)."""
+    inside = system / "core/src/c/m.manifest.yaml"
+    inside.write_text((system.parent / "m.manifest.yaml").read_text())
+    config = _config(system)
+    config["manifest"] = str(inside) if absolute else "core/src/c/m.manifest.yaml"
+    (system / ".repos-manifest/config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    return inside
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_a_manifest_inside_a_clone_is_recorded_at_its_new_place(flat, capsys, absolute):
+    system = flat
+    _manifest_in_clone(system, absolute)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    out = capsys.readouterr().out
+    new = (
+        str(system / "jazzy/core/src/c/m.manifest.yaml")
+        if absolute
+        else ("jazzy/core/src/c/m.manifest.yaml")
+    )
+    assert _config(system)["manifest"] == new
+    assert "  config.yaml: manifest " in out and f" -> {new}\n" in out
+    assert run(system, "sync") == 0
+    assert run(system, "show", "--distro", "rolling") == 0
+
+
+def test_a_manifest_reached_through_a_link_from_outside_is_refused(flat, capsys):
+    system = flat
+    inside = _manifest_in_clone(system, False)
+    (system / "m.link.yaml").symlink_to(inside)
+    config = _config(system)
+    config["manifest"] = "m.link.yaml"
+    (system / ".repos-manifest/config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect="the manifest m.link.yaml is " + str(inside),
+    )
+
+
+def test_a_base_that_leaves_the_moved_directories_is_refused(flat, capsys):
+    system = flat
+    inside = _manifest_in_clone(system, False)
+    data = yaml.safe_load(inside.read_text())
+    (system.parent / "common.yaml").write_text("format: 1\nrepositories: {}\n")
+    data["base"] = "../../../../common.yaml"
+    inside.write_text(yaml.safe_dump(data, sort_keys=False))
+    assert run(system, "show") == 0  # the base is read before the move
+    capsys.readouterr()
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect="../../../../common.yaml is a relative path between a directory that moves and"
+        " one that does not",
+    )
+
+
+def test_a_local_fetch_from_inside_a_moved_directory_is_refused(flat, capsys):
+    system = flat
+    config = _config(system)
+    config["fetch_from"] = {"prefix": f"{system}/core/src/"}
+    (system / ".repos-manifest/config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    refused(system, capsys, "rolling", "--yes", expect="`fetch_from.prefix`")
+
+
+# --- Refusals ------------------------------------------------------------------------------
+
+
+def test_a_tracked_change_and_an_unpushed_commit_are_both_named(flat, capsys):
+    system = flat
+    (system / "src/u/README").write_text("changed\n")
+    clone = system / "core/src/c"
+    git("checkout", "-q", "-b", "other", cwd=clone)
+    commit_file(clone, "new.txt", "not pushed\n")
+    git("checkout", "-q", "jazzy", cwd=clone)
+    err = refused(system, capsys, "rolling", "--yes", expect="nothing was changed")
+    assert f"{system}/src/u: has 1 tracked file changed" in err
+    assert f"{system}/core/src/c: has 1 commit on its branches or HEAD not on origin" in err
+    assert "Deal with each of these, then run `repos-manifest add-distro rolling` again" in err
+
+
+def test_a_clone_with_no_origin(flat, capsys):
+    system = flat
+    git("remote", "rename", "origin", "upstream", cwd=system / "src/u")
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{system}/src/u: has no remote named origin (no origin)",
+    )
+
+
+def test_a_clone_with_a_linked_work_tree(flat, capsys, tmp_path):
+    system = flat
+    git("worktree", "add", "-q", str(tmp_path / "wt"), "-b", "wt", cwd=system / "core/src/c")
+    err = refused(system, capsys, "rolling", "--yes", expect="has linked work trees")
+    assert str(tmp_path / "wt") in err
+
+
+def test_a_clone_that_is_a_linked_work_tree(flat, capsys, tmp_path):
+    system = flat
+    git("worktree", "add", "-q", str(system / "core/src/w"), "-b", "w", cwd=tmp_path / "remotes/u")
+    refused(
+        system, capsys, "rolling", "--yes", expect=f"{system}/core/src/w: is a linked work tree"
+    )
+
+
+def test_a_nested_repo_no_manifest_names_is_checked(flat, capsys):
+    system = flat
+    nested = system / "core/src/c/vendor/x"
+    nested.mkdir(parents=True)
+    git("init", "-q", "-b", "main", cwd=nested)
+    commit_file(nested, "f.txt", "one\n")
+    (nested / "f.txt").write_text("two\n")
+    err = refused(
+        system, capsys, "rolling", "--yes", expect=f"{nested}: has 1 tracked file changed"
+    )
+    assert f"{nested}: has no remote named origin (no origin)" in err
+
+
+@pytest.mark.parametrize("holder", ["sync", "build"])
+def test_the_distros_lock_held(flat, capsys, holder):
+    system = flat
+    lock = hold_build_lock(system, "jazzy", holder=holder)
+    try:
+        refused(
+            system,
+            capsys,
+            "rolling",
+            "--yes",
+            expect=f"a {holder} of distro jazzy is still running",
+        )
+    finally:
+        os.close(lock)
+
+
+def test_the_distros_directory_exists(flat, capsys):
+    system = flat
+    (system / "jazzy").mkdir()
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{system}/jazzy: exists, and the move would create it",
+    )
+
+
+def test_a_name_that_is_an_entry_that_does_not_move(flat, capsys, tmp_path):
+    system = flat
+    (system / "worktrees").mkdir()
+    _manifest(tmp_path, distros=("jazzy", "worktrees"))
+    refused(
+        system,
+        capsys,
+        "worktrees",
+        "--yes",
+        expect=f"{system}/worktrees: exists, does not move, and add-distro would create it",
+    )
+
+
+def test_an_entry_on_another_filesystem(flat, capsys, monkeypatch):
+    system = flat
+    device = add_distro._device
+
+    def other(path):
+        return device(path) + 1 if Path(path).name == "core" else device(path)
+
+    monkeypatch.setattr(add_distro, "_device", other)
+    refused(system, capsys, "rolling", "--yes", expect=f"{system}/core: is on another filesystem")
+
+
+@pytest.mark.parametrize("where", ["core/build", "build"])
+def test_a_link_named_build_is_refused_and_not_followed(flat, capsys, tmp_path, where):
+    # Refused before the question: the move never removes through a link.
+    system = flat
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("not the system's\n")
+    shutil.rmtree(system / where)
+    (system / where).symlink_to(outside)
+    refused(system, capsys, "rolling", "--yes", expect=f"{system}/{where}: is a link")
+    assert (outside / "keep.txt").is_file()
+
+
+def test_a_link_that_appears_at_build_during_a_stopped_move_is_not_followed(
+    flat, capsys, tmp_path, monkeypatch
+):
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_resolved")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("not the system's\n")
+    shutil.rmtree(system / "jazzy/core/build")
+    (system / "jazzy/core/build").symlink_to(outside)
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    err = capsys.readouterr().err
+    assert f"{system}/jazzy/core/build: is a link" in err
+    assert "run `repos-manifest add-distro rolling` to finish it" in err
+    assert (outside / "keep.txt").is_file()
+
+
+# --- Stops and their resume ----------------------------------------------------------------
+
+
+def _stop_after(monkeypatch, step, calls=1):
+    """Stop the run with SIGINT once `step` of add_distro has returned `calls` times; `undo()`
+    on what is returned puts the step back, and nothing of the test's other patches."""
+    original = getattr(add_distro, step)
+    done = []
+
+    def stopping(*args, **kwargs):
+        result = original(*args, **kwargs)
+        done.append(True)
+        if len(done) == calls:
+            raise Stopped(signal.SIGINT)
+        return result
+
+    monkeypatch.setattr(add_distro, step, stopping)
+    return _Undo(monkeypatch, step, original)
+
+
+class _Undo:
+    """Puts one patched step back, through the test's monkeypatch, so a failing test leaves
+    nothing patched for the next."""
+
+    def __init__(self, monkeypatch, step, original):
+        self.args = (monkeypatch, step, original)
+
+    def undo(self):
+        monkeypatch, step, original = self.args
+        monkeypatch.setattr(add_distro, step, original)
+
+
+def _uninterrupted(tmp_path, capsys):
+    whole = _flat(tmp_path, name="whole")
+    assert run(whole, "add-distro", "rolling", "--yes") == 0
+    capsys.readouterr()
+    return whole
+
+
+COMMANDS = [
+    ("sync",),
+    ("build",),
+    ("status",),
+    ("show",),
+    ("init", "../m.manifest.yaml", "--distro", "jazzy", "--yes"),
+    ("add-distro", "humble", "--yes"),
+]
+
+
+def _every_command_refuses(system, capsys):
+    for argv in COMMANDS:
+        before = _unlocked(snapshot(system.parent))
+        assert run(system, *argv) == 1, argv
+        assert _unlocked(snapshot(system.parent)) == before, argv
+        err = capsys.readouterr().err
+        assert "a move of this system into a directory per distro was stopped" in err, (argv, err)
+        assert "`repos-manifest add-distro rolling` to finish it" in err, (argv, err)
+
+
+STEPS = [
+    "_write_marker",  # 2
+    "_remove_record_and_setup",  # 3
+    "_move_entries",  # 4
+    "_move_resolved",  # 5
+    "_remove_output",  # 6
+    "_write_config",  # 7
+]
+
+
+@pytest.mark.parametrize("step", STEPS)
+def test_a_stop_after_a_step_is_finished_by_add_distro(flat, tmp_path, capsys, monkeypatch, step):
+    system = flat
+    stop = _stop_after(monkeypatch, step)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    err = capsys.readouterr().err
+    assert (
+        "stopped by SIGINT; a move of this system into a directory per distro was stopped; run"
+        " `repos-manifest add-distro rolling` to finish it"
+    ) in err
+    stop.undo()
+    assert (system / ".repos-manifest/moving.yaml").is_file()
+    _every_command_refuses(system, capsys)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    whole = _uninterrupted(tmp_path, capsys)
+    assert _tree(system) == _tree(whole)
+
+
+def test_a_stop_after_the_last_step_leaves_a_system_add_distro_adds_to(
+    flat, tmp_path, capsys, monkeypatch
+):
+    system = flat
+    stop = _stop_after(monkeypatch, "_finish_move")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    assert not os.path.lexists(system / ".repos-manifest/moving.yaml")
+    assert _config(system)["layout"] == "distro-dirs"
+    assert run(system, "status") == 0
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    whole = _uninterrupted(tmp_path, capsys)
+    assert _tree(system) == _tree(whole)
+
+
+def test_a_stop_between_two_renames(flat, tmp_path, capsys, monkeypatch):
+    system = flat
+    stop = _stop_after(monkeypatch, "_rename", calls=1)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    assert (system / "jazzy/core").is_dir() and (system / "src").is_dir()
+    _every_command_refuses(system, capsys)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    whole = _uninterrupted(tmp_path, capsys)
+    assert _tree(system) == _tree(whole)
+
+
+def test_a_stop_partway_through_the_removal(flat, tmp_path, capsys, monkeypatch):
+    system = flat
+    original = add_distro._remove_output_dir
+
+    def partly(path):
+        # One file of the first directory there is removed, then the run is stopped.
+        files = sorted(p for p in Path(path).rglob("*") if p.is_file())
+        if not files:
+            return original(path)
+        files[0].unlink()
+        raise Stopped(signal.SIGINT)
+
+    monkeypatch.setattr(add_distro, "_remove_output_dir", partly)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    monkeypatch.setattr(add_distro, "_remove_output_dir", original)
+    assert (system / "jazzy/core/build").is_dir()
+    _every_command_refuses(system, capsys)
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    whole = _uninterrupted(tmp_path, capsys)
+    assert _tree(system) == _tree(whole)
+
+
+def test_both_a_source_and_its_target_stop_the_resume(flat, capsys, monkeypatch):
+    system = flat
+    stop = _stop_after(monkeypatch, "_rename", calls=1)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    (system / "jazzy/src").mkdir()
+    capsys.readouterr()
+    before = _unlocked(snapshot(system.parent))
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    assert _unlocked(snapshot(system.parent)) == before
+    err = capsys.readouterr().err
+    assert f"{system}/src and {system}/jazzy/src are both there" in err
+    assert "run `repos-manifest add-distro rolling` to finish it" in err
+
+
+def test_a_resume_reads_no_manifest_before_the_move_is_finished(
+    flat, tmp_path, capsys, monkeypatch
+):
+    system = flat
+    stop = _stop_after(monkeypatch, "_move_entries")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    (tmp_path / "m.manifest.yaml").rename(tmp_path / "away.yaml")
+    capsys.readouterr()
+    assert run(system, "add-distro", "rolling", "--yes") == 1
+    captured = capsys.readouterr()
+    assert f"Moved distro jazzy into {system}/jazzy/." in captured.out
+    assert "the manifest is what failed; distro jazzy is moved into" in captured.err
+    assert not os.path.lexists(system / ".repos-manifest/moving.yaml")
+    assert _config(system) == {
+        "manifest": "../m.manifest.yaml",
+        "layout": "distro-dirs",
+        "distros": {"jazzy": {}},
+    }
+    assert (system / "jazzy/core/src/c/.git").is_dir()
+    (tmp_path / "away.yaml").rename(tmp_path / "m.manifest.yaml")
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+
+
+def test_a_resume_of_another_name_is_refused(flat, capsys, monkeypatch):
+    system = flat
+    stop = _stop_after(monkeypatch, "_write_marker")
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    capsys.readouterr()
+    before = _unlocked(snapshot(system.parent))
+    assert run(system, "add-distro", "humble", "--yes") == 1
+    assert _unlocked(snapshot(system.parent)) == before
+    assert "Run `repos-manifest add-distro rolling` to finish it" in capsys.readouterr().err
