@@ -845,7 +845,11 @@ not passed.
   then `git restore` that file so the fix is the fix pass's commit. The
   fix pass's `## Implementation` routes to another `review-code --branch`
   round, and that round's approval raises `publish` again, with a fresh
-  full pass.
+  full pass. That is before publish. After a failure of the pass before
+  the merge question (step 9) the pull request is open, so the fix pass's
+  `## Implementation` routes to the PR-mode `review-code`, then
+  `triage-reviews`, and back to `checkpoint:merge`, where the pass runs
+  again.
 - **It fails again**: a second failure in a row goes to the owner. "In a
   row" is judged by the previous full-pass result, not by the checkpoints
   between (a `rounds` `address` for review findings between two failed
