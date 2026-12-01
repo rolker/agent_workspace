@@ -1149,3 +1149,19 @@ Part 2a of issue 550 (the loop text); the reviews of pull request 619, an earlie
 No open findings at this head (plain text, not a box: nothing to act on).
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #639 at `11b20205`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Codex ran (EXIT=0, about 1 minute, 11-line findings file, 2 findings). Lead judgment: both confirmed against the text at `11b20205`. Codex's must-fix is lowered to a suggestion: a `git merge` that fails without a conflict (e.g. commit signing, not configured on this machine) exits non-zero with git's own error, so the host is not misled silently, and the ordinary path (clean merge or conflict) is covered; the text still never says the pass runs only after the merge command exited 0.
+
+### Findings
+- [ ] (suggestion) Trial merge: say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (e.g. a signing failure) is an operational failure: remove the trial worktree and report it, as for the identity script (Codex) — `.claude/skills/run-issue/SKILL.md:1188`
+- [ ] (suggestion) Leftover cleanup force-removes every registered worktree ending `/trial-merge-issue-<N>`, including one in another session's scratchpad that may still be running a background suite; limit it to this session's path, or check the earlier runner has stopped (Codex) — `.claude/skills/run-issue/SKILL.md:1175`
