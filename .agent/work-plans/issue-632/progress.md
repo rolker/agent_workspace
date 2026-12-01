@@ -483,3 +483,15 @@ No review and no conversation comment is on the pull request (no hosted review w
 - [ ] (ci, CI rollup) Lint (pre-commit) failed in run 46679268754 (job 142755760623) while installing hooks, not on the code: shellcheck_py's wheel build got "HTTP Error 618: jwt:expired" downloading the shellcheck binary; main's run at 14:47 UTC passed, and the second run's Lint job was still pending. Rerun that job once the run finishes; re-check CI before the merge checkpoint — https://github.com/rolker/agent_workspace/actions/runs/46679268754/job/142755760623
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:31 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Q1 "How should the findings be handled?": the owner chose "Fix five, defer one (Recommended)": a fix pass does F1 to F5 on the pull request, an issue is opened for F6, and F7 to F9 are recorded as dropped; then one re-review and triage, CI confirmed, and the merge question goes to him.
+
+In the Integrated Review's order: fix here are the malformed closingIssuesReferences entry (F1), the committed symlink read as the roadmap (F2), the missing warning when update_roadmap.sh meets a #N row in a table with no Issue and Status headers (F3), "Part of" matched across the join of title and body (F4), and a number repeated in one Issue cell listed twice (F5). Deferred: the default branch read by its short name (F6), now issue 638 (sitrep: read the default branch as refs/heads/<branch>). Dropped: the separator row's cell count (F7, not a regression), further "what is left" phrasings (F8, each meets the owner's strict rule), an issue number beyond 2^53 (F9, fails safe). The CI finding (Lint failed installing hooks, "HTTP Error 618: jwt:expired") is the host's to rerun and re-check before the merge checkpoint.
