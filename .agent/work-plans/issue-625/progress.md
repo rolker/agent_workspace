@@ -593,3 +593,20 @@ Codex ran (EXIT=0) on the final diff cold; the lead also read the seven unreview
 - `test_ros2_colcon.sh` not run: the adapter was not touched.
 - End-to-end at `746e376a` (scratch): flat jazzy system, clone with a modified BRANCH and a commit on branch `local`; `init`=0, `add-distro rolling --yes`=0, `sync --distro jazzy`=0 (clone left alone for its change), `sync --distro rolling`=0, `status --distro jazzy`=0, `status --distro rolling`=0; after: ` M BRANCH`, `local` at the same commit.
 - The full pre-commit pass is left to the host.
+
+## Checkpoint
+
+**When**: 2026-12-01 11:52 -05:00
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+
+The cold read of pull request 640 (Codex ran) found four must-fix items; the fix pass (b2122f36, bc6fffbd, fff446d0, 746e376a) fixed them and is not sent to the PR-mode re-review. For the fourth (a healthy root refused for a tag-pinned clone) the host decided to remove the two refusals for tracked changes and for commits not on origin, since a rename carries a clone's work along unchanged; the linked-work-trees refusal stays. The owner was told of the change and may veto it. The whole tool suite passed at 746e376a (2226), and one end-to-end run on a fixture with a locally modified and locally committed clone exited 0 at every step. The full pre-commit pass was not run again; only files under tools/repos-manifest/ and two design texts changed, and CI runs on the push. Copilot: not requested (owner, 2026-11-30).
+
+Suggestions open for the owner at the merge question (the pre-push round's S1-S9 in the earlier publish checkpoint still stand, except S9, fixed here as the cold read's third must-fix; and S1's git checks now look for linked work trees only):
+
+- **C1** A directory swapped for a link between the check and the removal's scan, by the same user while the build lock is held — tools/repos-manifest/src/repos_manifest/add_distro.py:789
+- **C2** The plan is resolved again after the move and can differ from the one confirmed — tools/repos-manifest/src/repos_manifest/add_distro.py:1092
+- **C3** start_move does not read moving.yaml again under the lock, so a marker of a run that stopped before renaming anything can be overwritten — tools/repos-manifest/src/repos_manifest/add_distro.py:903
+- **C4** A file that disappears during the removal stops the move (resumable); ENOENT could be ignored — tools/repos-manifest/src/repos_manifest/add_distro.py:795
+- **C5** Adapter: during a stopped move the set-up refusal says add-distro <distro>, not the distro in progress — .agent/project_types/ros2_colcon/adapter.sh:1701
