@@ -61,3 +61,11 @@ Existing lock fit: `hold_config_lock` (`system.py:616`) is a blocking flock on `
 **Decided-by**: host (the four actions are directions for the plan and none changes scope; the drive covers the first box only, on the owner's "/orchestrator 625 and item 2")
 
 The issue review's actions go into the plan-task handoff as directions.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 12:30 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Plan**: `.agent/work-plans/issue-624/plan.md` at `bff7f620`
+
+Add `state.lock` and `hold_state_lock` (sharing `_hold_flock` with `hold_config_lock`) around the read, change and replace in `put_distro_state`; an in-process blocking test and a two-process alternating-puts test; the lock and its order added to the tool design. First box of #624 only.
