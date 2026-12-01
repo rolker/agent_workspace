@@ -277,6 +277,14 @@ reset
 got="$(left_for $'Part of #20. **Done here.** The `dispatch_phase.sh` text for #20 remains to write.')"
 [[ "$got" == 'The `dispatch_phase.sh` text for #20 remains to write.' ]] \
     && pass "split after .** ; not at dispatch_phase.sh" || fail "split: '$got'"
+got="$(left_for $'Part of #20.\nThe rest of issue #20 is\nleft for a follow-up.')"
+[[ "$got" == 'The rest of issue #20 is left for a follow-up.' ]] \
+    && pass "a soft-wrapped sentence is joined" || fail "wrapped: '$got'"
+got="$(left_for $'Part of #20.\r\n- Done: the parser.\r\n- Issue #20 stays open\r\n  for the docs.\r\n\r\nThanks.')"
+[[ "$got" == '- Issue #20 stays open for the docs.' ]] \
+    && pass "a list item is its own sentence, its wrapped line joined (CRLF body)" || fail "wrapped-list: '$got'"
+got="$(left_for $'Part of #20.\n## Issue #20\nstays open for the docs.')"
+[[ -z "$got" ]] && pass "the line after a heading is not joined to it" || fail "wrapped-heading: '$got'"
 long="Issue #20 stays open for $(printf 'word%.0s ' {1..70})end."
 got="$(left_for "Part of #20. $long")"
 cut_to="${got%…}"

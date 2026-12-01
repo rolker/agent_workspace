@@ -76,8 +76,11 @@
 # are not enough. A left-over word with nothing, none or no up to three
 # words before it ("nothing remains", "none of it remains", "no remaining
 # work") does not count, though another left-over word in the same
-# sentence does. Empty otherwise: the common case, never a guess. A sentence
-# ends at a line end or at `.`, `!` or `?` followed by a space (also after
+# sentence does. Empty otherwise: the common case, never a guess. The title
+# is a sentence of its own. In the body, a line break inside a paragraph is
+# a soft wrap, read as a space; a sentence ends at a blank line, before a
+# list item, heading, table row, quote or code fence and after a heading,
+# table row or fence, or at `.`, `!` or `?` followed by a space (also after
 # closing markup such as `.**` or `.)`), so a file name such as
 # `dispatch_phase.sh` does not cut one. A sentence over 300 characters is
 # cut at the last space before 300 and ends with "…". "Part of #N" in an
@@ -209,11 +212,28 @@ NAMED = re.compile(r"(?i)(?<![\w/.-])#(\d+)|\bissue\s+#?(\d+)\b")
 # bare words part, rest, later, remain or left are not enough.
 THIS_ISSUE = re.compile(r"(?i)\bthis issue\b(?!'s)|\bthe issue (?:stays|remains) open\b|\bthe issue is not closed\b")
 CUT = 300
+# A line that starts a block of its own (a list item, a heading, a table
+# row, a quote, a code fence), and the line after a heading, table row or
+# fence, are not joined to the line before; any other line break inside a
+# paragraph is a soft wrap, read as a space.
+BLOCK = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}(?:\s|$)|\||>|```|~~~)")
+ALONE = re.compile(r"^\s*(?:#{1,6}(?:\s|$)|\||```|~~~)")
 
 
-def what_is_left(text, n):
-    """The sentence of text that says what is left of issue n, or ''."""
-    for t in (" ".join(x.split()) for x in SENTENCE_END.split(text)):
+def unwrap(text):
+    out, prev = [], ""
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if out and line.strip() and prev.strip() and not BLOCK.match(line) and not ALONE.match(prev):
+            out[-1] += " " + line
+        else:
+            out.append(line)
+        prev = line
+    return "\n".join(out)
+
+
+def what_is_left(title, body, n):
+    """The sentence of the title or body that says what is left of issue n, or ''."""
+    for t in (" ".join(x.split()) for x in SENTENCE_END.split(title + "\n" + unwrap(body))):
         if not any(not NEGATES.search(t[:m.start()]) for m in LEFT.finditer(t)):
             continue
         named = {int(a or b) for a, b in NAMED.findall(t)}
@@ -324,7 +344,8 @@ def main():
                 if url and ("github.com/%s/issues/" % REPO).lower() not in url.lower():
                     continue
                 closes.add(int(r["number"]))
-            prs.append({"number": n, "text": p["title"] + "\n" + SIGNATURE.split(body)[0],
+            body = SIGNATURE.split(body)[0]
+            prs.append({"number": n, "title": p["title"], "body": body, "text": p["title"] + "\n" + body,
                         "closes": closes, "merged": stamp(p["mergedAt"])})
     except (KeyError, TypeError, ValueError, AttributeError):
         finish("carried=unknown (GitHub's answer for %s did not parse)" % REPO)
@@ -376,7 +397,7 @@ def main():
         if issues.get(n, {}).get("state") != "OPEN":
             continue
         ps = sorted(part_of[n], key=lambda p: (p["merged"], p["number"]))
-        left = what_is_left(ps[-1]["text"], n)
+        left = what_is_left(ps[-1]["title"], ps[-1]["body"], n)
         found.append("part_merged_issue=#%d %s\t%s\t%s" % (
             n, safe(issues[n]["title"]), " ".join("#%d" % p["number"] for p in ps), safe(left)))
     lines.append("part_merged=%d" % len(found))
