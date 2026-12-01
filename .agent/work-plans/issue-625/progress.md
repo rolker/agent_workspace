@@ -646,3 +646,12 @@ Tests: `tools/repos-manifest/tests/test_add_distro_flat.py` and `test_add_distro
 - (host question) The writability pre-walk refuses a healthy root — it checks directories only (`os.access` R|W|X), so read-only files in `install/` (unlink needs only the parent's write bit) pass; a directory the user cannot write would stop `rmdir`/`unlink` anyway, so refusing it before the question changes no healthy outcome. The walk does not follow links (`os.walk` default, links skipped before the check) and does not descend across a device change (`dirs.remove`).
 - (host question) Removing the tracked-change and not-on-origin refusals broke something — no code, message or doc depended on them: `count`, `counted`, `tracked_changes` imports removed, the "Deal with each" message is generic, the remaining "commits not on origin" text in README/design.md is about `sync`/`status`; the two renamed tests test what their names say (local work moves; nested repo checked via a linked work tree).
 - (host question) The `base` refusal misses a case — `_removed_output` checks the joined path as written and after links, for the unnamed layer's and named layers' outputs; a URL base cannot land below an output unless the manifest is there, which is refused separately.
+
+## Checkpoint
+
+**When**: 2026-12-01 11:55 -05:00
+**After**: findings
+**Decision**: address
+**Decided-by**: host (two must-fix from one cause: os.path.ismount does not see a bind mount of the same filesystem, so the case b2122f36 claims to fix still deletes the mount's contents, and the design text and a docstring say otherwise)
+
+Direction: mount points are read from /proc/self/mountinfo (falling back to os.path.ismount where that file cannot be read); any at or below output to be removed is refused before the question, and the removal checks again; the test feeds mountinfo text. The false sentence is corrected to what the code does. Nothing else is changed in this pass; the suggestions stay deferred. After this pass the pull request goes to the owner with the merge question whatever a further read finds.
