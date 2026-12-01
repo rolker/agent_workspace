@@ -678,3 +678,21 @@ The owner's answer in the dialog, to "How should pull request 619 be merged?": "
 The dialog showed: what part 1 does (a read-only sit-rep check of CI on the default branch; no merge behaviour or CI configuration changed); before publishing, two plan reviews and three code review rounds with Gemini and Codex in the first two, 5 must-fix found and fixed; after publishing, a Codex cold read and three more rounds, 4 must-fix found and fixed with tests, the last round approved with nothing open and triage with nothing open (Integrated Review at d8e58fad, Reviews-read none); the host's full pre-commit pass on ffde6613, the reviewed head: every hook and suite passed, exit 0; CI on the pushed head: 3 jobs passed, 7 running; main 22 commits ahead of the last merge of main into the branch, touching no file this change reads, GitHub reporting the pull request mergeable; Codex ran three times, Gemini three times, Copilot not requested on his word of 2026-11-30. The cold read ran for this pull request, so step 9a has nothing to route; no review is on the pull request.
 
 Part 1 of 3: the pull request says Part of #550, so the issue stays open. Part 2 starts with a fresh run and a plan checkpoint answered revise, carrying the second plan review's findings 1 to 6 and the owner's answers of 2026-11-30 to P1 (a trial merge with main before the pre-merge local pass: yes), P2 (the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes) and P3 (under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 09:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan was reviewed "ready for Part 1" only, and the owner answered P1, P2 and P3 after that review, so the plan is not the one to implement for Part 2)
+**After**: plan
+**Decision**: revise
+
+Host answer under /orchestrator's checkpoint table, at the plan checkpoint raised after the merge of pull request 619 (part 1 of 3: the sit-rep line for a failing default branch). The issue is still open because that pull request said Part of #550; parts 2 and 3 are not delivered.
+
+Read: the second Plan Review (verdict scope "ready for Part 1"; Part 2 not ready, findings 1 to 6), and the merge checkpoint of 2026-11-30 14:47, which carries the owner's answers of 2026-11-30:
+
+- P1, a trial merge with main (not pushed) before the pre-merge local pass: yes.
+- P2, the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes.
+- P3, under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes.
+
+The revision carries these and the second plan review's findings 1 to 6 into Part 2 (finding 4: if Part 2 is split, loop text first, script second). The owner's earlier answers (A, O1 to O4, Q2) stand as recorded in the checkpoint of 2026-11-30 12:34.
