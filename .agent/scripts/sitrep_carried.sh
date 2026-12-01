@@ -34,7 +34,7 @@
 #   carried=skipped (<why>)       no GitHub repository for this root
 # then, unless unknown or skipped:
 #   stale_rows=<n>                (only when a roadmap was given)
-#   stale_row=<line>\t<item>\t#<N> <title>[; #<M> <title>...]\t<closed date>\t<reason>
+#   stale_row=<line>\t<item>\t<status>\t#<N> <title>[; #<M> <title>...]\t<closed date>\t<reason>
 #   part_merged=<n>
 #   part_merged_issue=#<N> <title>\t#<pr> #<pr>...\t<what is left, or empty>
 #
@@ -49,7 +49,7 @@
 # issues, a local date; <reason> is GitHub's stateReason (COMPLETED,
 # NOT_PLANNED; `unstated` when GitHub gives none), the distinct ones joined
 # by commas, so a row closed as not planned is not read as done. Rows are
-# printed in file order. Only the given roadmap is read; parts'
+# printed in file order; <status> is the row's Status cell as written. Only the given roadmap is read; parts'
 # sub-roadmaps are not followed (ADR-0022: a part owns its inside).
 #
 # Part merged: over each merged pull request's title and body (the AI
@@ -288,7 +288,7 @@ def main():
                 r = issues[n]["reason"] or "unstated"
                 if r not in reasons:
                     reasons.append(r)
-            stale.append("stale_row=" + "\t".join(safe(x) for x in (line, item)) + "\t" + named
+            stale.append("stale_row=" + "\t".join(safe(x) for x in (line, item, status)) + "\t" + named
                          + "\t" + closed + "\t" + safe(",".join(reasons)))
         lines.append("stale_rows=%d" % len(stale))
         lines += stale

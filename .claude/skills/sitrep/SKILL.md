@@ -1084,7 +1084,9 @@ due", "recent" or "cannot tell" (a date or count is missing).
   merge and sends no notice.
 - **Carried work**: `stale_row=` lines are roadmap rows not yet `done`
   (nor `declined` or `subsumed`) whose issues are all closed: the
-  roadmap was not updated when they closed. One Problems line each:
+  roadmap was not updated when they closed. Their TAB-separated fields
+  are the line, the item, the status as written, the issues with their
+  titles, the latest close date and the close reason. One Problems line each:
   "Roadmap: <item> (line <n>) is still <status>, but issue <N>
   (<title>) closed on <date>", with "as not planned" for `NOT_PLANNED`,
   so a dropped issue is not read as done work; a row naming several

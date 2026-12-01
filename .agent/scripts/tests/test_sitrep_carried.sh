@@ -148,12 +148,12 @@ go --repo "$SLUG" --roadmap "$ROADMAP"
 if clean stale; then
     rows="$(grep '^stale_row' <<< "$OUT")"
     expected="stale_rows=3
-stale_row=12${T}All closed in progress${T}#11 Issue 11; #12 Issue 12${T}2026-10-07${T}COMPLETED
-stale_row=17${T}Not planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED
-stale_row=22${T}Plain table${T}#16 Issue 16${T}2026-10-01${T}unstated"
+stale_row=12${T}All closed in progress${T}in progress${T}#11 Issue 11; #12 Issue 12${T}2026-10-07${T}COMPLETED
+stale_row=17${T}Not planned${T}deferred${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED
+stale_row=22${T}Plain table${T}planned${T}#16 Issue 16${T}2026-10-01${T}unstated"
     [[ "$(head -n1 <<< "$OUT")" == carried=ok ]] && pass "carried=ok first" || fail "first line: $OUT"
     [[ "$rows" == "$expected" ]] \
-        && pass "only rows not finished whose own issues are all closed; latest close date; reason; both table shapes" \
+        && pass "only rows not finished whose own issues are all closed; their status; latest close date; reason; both table shapes" \
         || fail "rows:"$'\n'"$rows"
 fi
 
@@ -187,7 +187,7 @@ g -C "$repo" add -A && g -C "$repo" commit -qm one
 g -C "$repo" checkout -qb feature
 printf '| Item | Issue | Status |\n|---|---|---|\n| Branch edit | #16 | planned |\n' > "$repo/docs/roadmap.md"
 go --repo "$SLUG" --roadmap "$repo/docs/roadmap.md" --root "$repo" --ref main
-clean ref && grep -qxF "stale_row=3${T}Committed${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
+clean ref && grep -qxF "stale_row=3${T}Committed${T}planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
     && ! grep -q 'Branch edit' <<< "$OUT" && pass "main's copy read, not the working tree's" || fail "ref: $OUT"
 go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref main
 clean ref-rel && grep -q "Committed" <<< "$OUT" && pass "a root-relative path reads the same" || fail "ref-rel: $OUT"
@@ -201,7 +201,7 @@ echo "TEST: a CRLF roadmap gives its rows, not a confident 0"
 reset
 printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Crlf row | #14 | planned |\r\n' > "$SB/crlf.md"
 go --repo "$SLUG" --roadmap "$SB/crlf.md"
-clean crlf && grep -qxF "stale_row=3${T}Crlf row${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
+clean crlf && grep -qxF "stale_row=3${T}Crlf row${T}planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
     && pass "CRLF row read" || fail "crlf: $OUT"
 
 echo "TEST: GitHub unreadable gives unknown, never a count"
