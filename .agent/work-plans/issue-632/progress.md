@@ -456,3 +456,30 @@ Q1 "Publish the pull request?": the owner chose "Publish, file the two (Recommen
 The host's full pass (every hook over the branch's changed files, at b545966a plus record commits) failed on 2 of 61 suites; the other 59 suites, shellcheck and the remaining hooks passed. Both failures were reproduced on the main checkout with the same runner ("2 of 55 suites failed": the same two), and this branch changes neither suite nor the scripts they test, so the host put the question to the owner rather than answer address itself:
 - test_review_viewer.sh: "AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display \":0\"); review in chat instead (see --help)" in test_unsearchable_notes_folder_exits_1_one_line (1 of 90 tests; this session has no display at :0).
 - test_plugin_manifest.sh: marked "leak" by run_script_tests.sh; its own result line is "test_plugin_manifest: 12 passed, 0 failed".
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 10:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #636 at `8841e190`
+**Sources**: 2 (Local Review (Pre-Push) @ `b545966a` (covers 8841e190 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No review and no conversation comment is on the pull request (no hosted review was requested). The nine open suggestions of round 5 are triaged against the code at the head; the owner's strict "what is left" rule and his round 4 choice ("Fix, then publish", the remaining edge cases handled in the pull request's own review) set the bar. Each finding says fix here, defer or drop. CI had not settled: Validate Documentation passed in both runs, three jobs per run were still pending, and one Lint job failed while installing hooks (finding 10).
+
+### Findings
+- [ ] (suggestion, Local Review @ b545966a) a closingIssuesReferences dict without a usable number (`{}`, `{"number": null}`) raises at `int(r["number"])` (KeyError / TypeError, caught) and voids the whole read as carried=unknown, against the comment one line above it that says a malformed entry does not; confirmed in the code. Fix here: skip an entry whose number is not an int (not a bool), with a test beside the existing null/string one; small, and the code currently breaks its own comment — `.agent/scripts/sitrep_carried.sh:359`
+- [ ] (suggestion, Local Review @ b545966a) a committed symlink passes the `cat-file -t` = blob check, so its target path is read as the roadmap (roadmap_rows=0) and it blocks a later candidate. Fix here: check the mode from `git ls-tree` (100644/100755) in both places, with a test; a symlinked docs file is an ordinary layout, and roadmap_rows=0 reads as "nothing stale", not as unknown — `.agent/scripts/sitrep_carried.sh:173`, `.agent/scripts/sitrep_root.sh:343`
+- [ ] (suggestion, Local Review @ b545966a) the default branch is passed as a short name, so a tag of the same name is read instead. Defer to a follow-up issue: the existing design checks in the sit-rep share the pattern, so a fix in this pull request alone would leave the sit-rep inconsistent; one issue should move every default-branch read to refs/heads/<branch> — `.agent/scripts/sitrep_root.sh:343`, `.claude/skills/sitrep/SKILL.md:1011`
+- [ ] (suggestion, Local Review @ b545966a) the separator row's cell count is not checked against the header, so a table GitHub renders as text still yields rows. Drop: not a regression (main read no header at all), the rows read are the ones the author wrote, and the author sees the broken table on GitHub; reading them is the more useful outcome — `.agent/scripts/_roadmap_issue_rows.sh:68`
+- [ ] (suggestion, Local Review @ b545966a) update_roadmap.sh no longer marks a `#N` row in a table without Issue and Status headers (main marked it by position), and says nothing. Fix here: a one-line warning when `#N` appears on a table row that no readable table claims; it is a silent behaviour change against main, and the warning is cheap — `.agent/scripts/_roadmap_issue_rows.sh:72`
+- [ ] (suggestion, Local Review @ b545966a) what is left: NAMED takes "colcon #632" or "rolker/other issue 632" as this issue, "Part of #632 and #633; #633 remains open." is printed for #632, and NEGATES' three-word window misses "No part of issue 632 remains open.". Drop: each meets the letter of the owner's strict rule, which he chose in place of further tuning; the round 4 and 5 live runs printed 12 fields, all correct; widening the window or the names changes cases he already settled — `.agent/scripts/sitrep_carried.sh:212`, `:217`
+- [ ] (suggestion, Local Review @ b545966a) PART runs over title + "\n" + body, so a title ending "Part of" and a body starting "#20" count. Fix here: run PART over the title and the body apart (the `text` key is only used here); a few lines and a test — `.agent/scripts/sitrep_carried.sh:405`
+- [ ] (suggestion, Local Review @ b545966a) `+ 0` turns a very long `#<digits>` into an awk float in exponent form, making the check unknown. Drop: it fails safe (carried=unknown, which the sit-rep reports), and only an Issue cell holding a number beyond 2^53 reaches it, which no GitHub issue number is — `.agent/scripts/_roadmap_issue_rows.sh:40`
+- [ ] (suggestion, Local Review @ b545966a) a number repeated in one Issue cell (`#12, #12`) is listed twice in stale_row=. Fix here: list each number once in bare(); wrong output, a two-line change with a test — `.agent/scripts/_roadmap_issue_rows.sh:36`
+- [ ] (ci, CI rollup) Lint (pre-commit) failed in run 46679268754 (job 142755760623) while installing hooks, not on the code: shellcheck_py's wheel build got "HTTP Error 618: jwt:expired" downloading the shellcheck binary; main's run at 14:47 UTC passed, and the second run's Lint job was still pending. Rerun that job once the run finishes; re-check CI before the merge checkpoint — https://github.com/rolker/agent_workspace/actions/runs/46679268754/job/142755760623
+
+### False positives
