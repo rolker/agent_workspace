@@ -257,6 +257,11 @@ declare -A ROOT_READERS=(
     [test_session_root.sh]=".agent/"
     [test_session_start_layer.sh]=".claude/hooks AGENTS.md .agent/scripts .agent/project_types"
     # Runs the sit-rep skill's own shell steps, read from its SKILL.md.
+    # The `../../` the scan matched (`ln -s ../../docs/roadmap.md ...`) is
+    # a symlink target inside the suite's own mktemp sandbox repository,
+    # committed there to test that a symlink is not read as the roadmap
+    # (issue 632); nothing tracked is read through it.
+    [test_sitrep_carried.sh]=""
     [test_sitrep_checks.sh]=".claude/skills"
     # SKILL.md scan, plus the #389 git grep for live pointers to the old
     # what-next skill over these hook-covered prefixes (docs/ and README.md
