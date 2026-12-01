@@ -692,3 +692,24 @@ Third PR-mode review, after the fix pass (1764df66 ROOT_READERS entry, 9eff4245 
 - [ ] (suggestion) NAMED has no right boundary (and no `#` left guard), unlike PART and bare(): `Issue #20abc remains open.` names issue 20 in what_is_left(); use `(?<![\w/.#-])#(\d+)(?![\w#])` (codex, gemini; malformed text only) — `.agent/scripts/sitrep_carried.sh:241`
 - [ ] (suggestion) the delimiter line is not checked against the header's cell count, so `|---|` under a three-column Item/Issue/Status header is read as a table that GitHub would not render as one, and update_roadmap.sh could edit its rows (codex; no roadmap here has one) — `.agent/scripts/_roadmap_issue_rows.sh:98`
 - [ ] (suggestion) the merge of main moved the #632 Change log row's count from 1344 (its own file) to 1346 and added no "Main merged into issue 632's branch" row, where the Change log's convention (rows for #429, #459, #488, #551, #569, #503, #615, #585) keeps each side's own count and gives the merged file's count to a merge row; add that row (count 1347) and restore 1344, or leave as is (lead) — `docs/design.md:1292`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac08aadb913c16e19, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #636 at `52a35536`
+**Sources**: 2 (Local Review @ `22202012` (covers 52a35536 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Third triage, after the fix pass for the ROOT_READERS entry (1764df66) and the `..` refusal (9eff4245) and the host's merge of main (22202012). No review and no conversation comment is on the pull request (none requested). CI at 22202012 had not settled: one Validate Adapter Contract job passed, the other nine jobs were pending. The owner's strict "what is left" rule stands, and the findings he dropped or deferred (F7 the separator cell count, F8 further "what is left" phrasings, issue 638) are not reopened.
+
+### Findings
+- [ ] (suggestion, Local Review @ 22202012) NAMED has no right boundary (and no `#` left guard), unlike PART and bare(): `Issue #20abc remains open.` names issue 20 in what_is_left(). Drop: it needs malformed text (a number run into letters) in a pull request body that also says the issue stays open, and NAMED is the part of the "what is left" rule the owner settled at the round 5 findings checkpoint (F8, further phrasings dropped); the strict rule still holds for every real body in the live run — `.agent/scripts/sitrep_carried.sh:241`
+- [ ] (suggestion, Local Review @ 22202012) the delimiter line is not checked against the header's cell count, so `|---|` under a three-column Item/Issue/Status header is read as a table, and update_roadmap.sh could edit its rows. Drop: this is F7, which the owner dropped at the findings checkpoint (not a regression: main's update_roadmap.sh marked such rows too, by position; the rows read are the ones the author wrote); no roadmap here has one — `.agent/scripts/_roadmap_issue_rows.sh:98`
+- [ ] (suggestion, Local Review @ 22202012) the #632 Change log row's count was rewritten by the merges of main and no "Main merged into issue 632's branch" row was added, against the Change log's convention (eight earlier merge rows, e.g. lines 1236, 1251, 1266-1268, 1271, 1275, 1284, 1287: "the rows of both sides are kept ... and their line counts are each side's own file at the time; this row's count is the merged file's"). Fix here, but not with the reviewer's numbers: the branch's own file was 1337 lines at every branch-side change (ec7e07f4, 2d71c42a, b97ae0bb, checked with `git show <c>:docs/design.md | wc -l`), and 1344 was already the count after the first merge (b545966a; round 5's review says so), so "restore 1344" would keep a merged count. Set the #632 row (line 1292) back to 1337 and add, after it, one 2026-12-01 "Main merged into issue 632's branch" row in the earlier rows' wording, naming the merges and with the merged file's count after the row is added (1347 from today's 1346). A docs-only change of two lines; it keeps the design document's record honest (ADR-0017), and the convention is consistent across all eight earlier merges — `docs/design.md:1292`
+
+### False positives
