@@ -1005,7 +1005,7 @@ has "$RI" "run-issue step 9: a non-conflict failure on the trial merge is handed
     'A failure of the manifest suite is reproduced with the guarded command under "The manifest suite" (below), run in the issue'"'"'s worktree, never a plain `pytest`' \
     'with the merge of the recorded `<main sha>` first when the pass ran on a trial merge (above)'
 has "$AF" "address-findings step 2: a failure seen trial-merged with main is reproduced after merging main into the branch" \
-    'the fix first merges that `<main sha>` into the branch, after `git fetch origin main` (a commit of its own, never the moving `origin/main`), so it can reproduce the failure on that tree with the quoted suite or hook, then fixes it' \
+    'whenever the entry says the pass ran `trial-merged with main <main sha>`, a conflict or any other failure, the fix first merges that `<main sha>` into the branch, after `git fetch origin main` (a commit of its own, never the moving `origin/main`): a conflict is resolved in that merge' \
     'a failure of the manifest tool'"'"'s suite is reproduced with run-issue step 9'"'"'s guarded command (`PYTHONPATH` set to the worktree'"'"'s `tools/repos-manifest/src` and the import guard before `pytest`), never a plain `pytest`'
 # The script reference names both host passes, not one per pull request
 # (issue 550 part 2a, pre-push review M4).

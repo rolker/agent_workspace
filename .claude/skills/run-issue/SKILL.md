@@ -1207,7 +1207,7 @@ again when it does not. It never waits on GitHub.
   When the merge conflicts, no pass runs: the conflict is the failure
   (below), quoted with the conflicting files (`git diff --name-only
   --diff-filter=U` in that worktree), and the fix pass merges
-  `origin/main` into the branch and resolves it. That merge makes the
+  the recorded `<main sha>` into the branch and resolves it. That merge makes the
   review stale (step 8), so the loop reviews it like any other change:
   the one case where the trial merge costs a review round, and the case
   where the pull request could not merge as it stood.
