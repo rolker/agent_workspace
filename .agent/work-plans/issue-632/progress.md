@@ -139,3 +139,11 @@ A thorough plan: it traces why six rows were missed, takes the Issue Review's ac
 **Decision**: revise
 
 Q1 "Send the plan back to be revised for F1 to F3 before any code is written?": the owner chose "Revise (Recommended)": the planner rewrites the plan with the reviewer's resolutions (rows not done count as stale, declined and subsumed do not; only a bare #N is this repository's issue; a multi-issue row is never marked done automatically), then the plan is reviewed again. F1 to F3 are the three findings of the Plan Review at 56872c82.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 07:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-632/plan.md` at `646edfc8`
+
+Revision after the plan review of 2026-11-30 (owner chose revise). Any status other than done or terminal counts as a stale row, only a bare #N is this repository's issue, update_roadmap.sh keeps its exactly-one-issue rule, and the parts' Line | Check tables are left alone, each with tests.
