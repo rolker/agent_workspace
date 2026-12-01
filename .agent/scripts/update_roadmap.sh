@@ -151,8 +151,11 @@ _try_table_format() {
         return 0
     fi
 
+    # The rows are read with \037 as the separator, not TAB: TAB is
+    # whitespace to `read`, so adjacent TABs (an empty Item cell) would
+    # collapse into one and shift every later field.
     local line_num _ic status_field _item issue_cell status_col _issues
-    while IFS=$'\t' read -r line_num _ic status_field _item issue_cell status_col _issues; do
+    while IFS=$'\037' read -r line_num _ic status_field _item issue_cell status_col _issues; do
         if [[ "$issue_cell" != "#${ISSUE_NUM}" ]]; then
             continue
         fi
@@ -174,7 +177,7 @@ _try_table_format() {
                 echo "  ⚠️  ${label}: replacement did not take effect" >&2
             fi
         fi
-    done < <(roadmap_issue_rows "$roadmap" 2>/dev/null)
+    done < <(roadmap_issue_rows "$roadmap" 2>/dev/null | tr '\t' '\037')
 }
 
 # Try checklist format: - [ ] Item description (#N)

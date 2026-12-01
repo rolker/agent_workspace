@@ -294,6 +294,19 @@ else
     fail "(header) stdout='$stdout'"
 fi
 
+echo "TEST: an empty Item cell does not shift the fields (issue #632)"
+# The reader's TAB-separated fields hold an empty one here; read with TAB
+# as IFS, the empty field collapsed and the row was silently not marked.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '| Item | Issue | Status |\n|---|---|---|\n|  | #7 | planned |\n' > "$root/docs/roadmap.md"
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>/dev/null)"
+if grep -qxF -- '|  | #7 | done |' "$root/docs/roadmap.md" && [[ "$stdout" == "$root/docs/roadmap.md" ]]; then
+    pass "(empty-item) row marked done"
+else
+    fail "(empty-item) stdout='$stdout' file=$(tr '\n' '|' < "$root/docs/roadmap.md")"
+fi
+
 echo "TEST: without _roadmap_issue_rows.sh the tables are not read, with a warning; checklists still are"
 noreader="$(mktemp -d "$TMP_ROOT/noreader.XXXXXX")"
 cp "$UPDATE" "$noreader/update_roadmap.sh"

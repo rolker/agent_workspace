@@ -17,8 +17,9 @@
 #       the bare #N references in the Issue cell, as numbers separated by
 #       spaces (empty when there is none): only a bare #N is this
 #       repository's issue, so an `owner/repo#N` is another repository's
-#       and is not listed. Cells are trimmed; a TAB inside one becomes a
-#       space.
+#       and is not listed. Cells are trimmed; a TAB or a \037 (the unit
+#       separator, which a reader may put in place of TAB to read empty
+#       fields) inside one becomes a space.
 #
 #   A table is a run of lines starting with `|`; its header is its first
 #   line when the second is a separator row (`|---|:-:|`). A table with no
@@ -30,7 +31,7 @@
 roadmap_issue_rows() {
     awk '
         function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
-        function out(s) { gsub(/\001/, "\\|", s); gsub(/\t/, " ", s); return s }
+        function out(s) { gsub(/\001/, "\\|", s); gsub(/[\t\037]/, " ", s); return s }
         function bare(s,    o, pre, n) {
             o = ""
             while (match(s, /#[0-9]+/)) {
