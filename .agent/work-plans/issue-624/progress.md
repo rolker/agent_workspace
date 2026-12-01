@@ -151,3 +151,24 @@ First box of #624 only; the other seven are not touched.
 - On unfixed code (lock removed in the working tree only): the in-process test failed every run ("the write did not wait"); the two-process test failed 39/40 at 200 writes, 40/40 at 1000 (mismatches 1 to 21 per worker), so 1000 is kept (about 1.4 s with the lock; 0/20 failures with the lock).
 - Tests run from the worktree with `PYTHONPATH=tools/repos-manifest/src` (confirmed `repos_manifest.__file__` is the worktree's): test_system 102, test_status 164, test_sync 36, test_sync_distros 27, test_add_distro 32, test_update_safety 69, test_clone 29: 459 passed. The rest of the repos-manifest suite was not run (CI's).
 - The plan's Serves anchor `README.md#quality-of-the-work` exists (heading "### Quality of the work"); plan not edited.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 08:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-624 at `3d1de15e`
+**Base**: main
+**Depth**: Standard (reason: 6 files, ~100 lines of tool code plus the part's design text)
+**Must-fix**: 1 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Cross-model: gemini ran (EXIT=0), codex ran (EXIT=0). Claude adversarial: no findings (it showed both new tests fail with the lock removed). Tests: test_system.py and test_status.py, 266 passed. flake8 clean on the changed Python.
+
+### Findings
+- [ ] (must-fix) "can be ended only by SIGKILL" is false: SIGQUIT (Ctrl-\) is neither held by signals_held nor caught during a sync, so its default action ends the waiting process; say Ctrl-C, SIGTERM and SIGHUP do not end it, only a signal not held (SIGKILL, SIGQUIT) — `tools/repos-manifest/docs/design.md:353`, `tools/repos-manifest/src/repos_manifest/system.py:659`
+- [ ] (suggestion) Two-process test: a deadlocked or crashed worker is left running (non-daemon), so a regression can hang the run instead of failing; terminate and join survivors in a `finally` (gemini, codex) — `tools/repos-manifest/tests/test_system.py:297`
+- [ ] (suggestion) Two-process test: `start` is set before the spawned workers boot, so contention is weaker than it looks; a `context.Barrier(2)` makes both enter the loop together (gemini) — `tools/repos-manifest/tests/test_system.py:288`
+- [ ] (suggestion) After the workers end, also assert state.yaml holds each distro's last entry (a final-write overwrite escapes the per-put read-back) (gemini, codex) — `tools/repos-manifest/tests/test_system.py:301`
+- [ ] (suggestion) In-process test would still pass if `put_distro_state` read before taking the lock; change jazzy's entry while the writer is blocked to test read-under-lock directly (gemini) — `tools/repos-manifest/tests/test_system.py:257`
