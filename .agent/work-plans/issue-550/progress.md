@@ -837,5 +837,40 @@ Cross-model: Gemini ran (4 must-fix claimed: G1 and G2 kept, as M2 and S2; G3 do
 - [x] (suggestion) Step 7's "It fails" says the fix routes to `review-code --branch` and `publish` again. That holds only before publish; after a failure at the merge question it is the PR-mode review, then triage, then `checkpoint:merge` (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:846-848`
 - [x] (suggestion) `**CI**: none` gets no re-check in step 9's CI bullet, which names only `pending`; and a Copilot check-run requested by hand is not kept out of triage's CI value, so `none` cannot be written then (Claude adversarial; Gemini) — `.claude/skills/run-issue/SKILL.md:1021-1022`, `.claude/skills/triage-reviews/SKILL.md:444`
 - [x] (suggestion) The manifest suite's cost cites CI's 12 to 13 minutes. The implementation's own run reached about 18% in about 10 minutes, and plan 2.5 asked for a measured number. The owner accepted "10 minutes or more", so show him the measured cost (lead) — `.claude/skills/run-issue/SKILL.md:1170-1173`
-- [ ] (suggestion) `merge_pr.sh`'s header still says a running review check-run is "one the loop requested (run-issue step 9a)". The file is 2b's, so carry this into 2b's header edit (lead) — `.agent/scripts/merge_pr.sh:150-151`
+- [x] (suggestion) `merge_pr.sh`'s header still says a running review check-run is "one the loop requested (run-issue step 9a)". The file is 2b's, so carry this into 2b's header edit (lead) — `.agent/scripts/merge_pr.sh:150-151` (deferred: merge_pr.sh is Part 2b's file; carry the header edit into Part 2b)
 - [x] (suggestion) Stale "once" wording elsewhere: the hook-rule comment in test_skill_paths.sh ("the host runs the full pass once"), and the dated digest note "the review loop asks Copilot once per pull request" (mark it superseded 2026-11-30, or leave it as history) (lead; Claude adversarial) — `.agent/scripts/tests/test_skill_paths.sh:888`, `.agent/knowledge/inspiration_ros2_agent_workspace_digest.md:877`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `6013ced9`
+**Addressed**: Local Review (Pre-Push) at `ea1eb22d` (2026-12-01 10:24 -05:00)
+**Commits**: bb1b0722, 8d4e8b54, 5c83d843, e22177d0, 794d80cd, a51ab344, 2e2d2073, eb9bb8a8, 272110ec, 3904cc73, 4165649f, 6013ced9
+
+Part 2a round-1 fixes; text only. `merge_pr.sh`, its tests, the ADRs and `.github/workflows` untouched; nothing written states or presumes that the CI wait is removed for any kind of pull request.
+
+### Actions
+- [x] M1 the trial merge is committed (`git merge --no-ff --no-edit <main sha>` on the detached head, host's agent identity via `$WS_ROOT/.agent/scripts/set_git_identity_env.sh`, never pushed, gc'd after the worktree goes), so `HEAD` there is the merged tree; `<head sha>` stays the branch head; no hook runs on it (only the `pre-commit` hook type is installed), so no `--no-verify` (bb1b0722, 8d4e8b54: the first form used a relative path that test_skill_paths.sh's workspace-relative check refused) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] M2 + S4 "in a row" for the pass before the merge question is read from the `merge`/`findings` entries alone, so a `publish` or `rounds` entry between (the manifest rule's host `publish` after a full-pass fix) does not reset it; a `merge` answer resets only once that merge landed; same in the orchestrator's cap sentence and the manifest bullet (5c83d843) — run-issue step 7 and step 9, `orchestrator/SKILL.md`, `host_standing_rules.md` manifest section
+- [x] M3 a non-conflict failure seen on the trial merge: the entry carries `Full pass: failed on <head sha>, trial-merged with main <main sha>`; the handoff has the fix pass merge `origin/main` into the branch first (own commit), reproduce with the quoted suite or hook, then fix; stale review as for a conflict (e22177d0) — run-issue step 9, `address-findings/SKILL.md` step 2
+- [x] M4 the `run_script_tests.sh` row names the pass before the merge question too; a negative pin on "once per pull request, with no SKIP" (794d80cd) — `.agent/knowledge/script_reference.md:61`
+- [x] S1 `<main sha>` read once after the fetch and used for the merge, the file list (`<main sha>...HEAD`) and the line (a51ab344) — run-issue step 9
+- [x] S2 a merge answer to any dialog that quoted a full-pass failure stands; the pass does not run again at `action=merge` (eb9bb8a8) — run-issue steps 9 and 11
+- [x] S3 `git -C <worktree> rev-parse HEAD` (2e2d2073) — run-issue step 9
+- [x] S5 step 7 "It fails" names the post-publish route (PR-mode review, triage, `checkpoint:merge`) (272110ec) — run-issue step 7
+- [x] S6 `**CI**: none` re-read from the merge re-fetch's `ci_checks`; triage leaves a review check-run out of the CI value (3904cc73) — run-issue step 9, `triage-reviews/SKILL.md`
+- [x] S7 no unmeasured number: the one partial run (2026-12-01, shared machine, about 18% in about 10 minutes) and "well over CI's 12 to 13 minutes"; the first full run is the measurement (4165649f) — run-issue step 9
+- [x] S8 `merge_pr.sh` header — `.agent/scripts/merge_pr.sh:150-151` (deferred: merge_pr.sh is Part 2b's file; carry the header edit into Part 2b)
+- [x] S9 suite comment names both host passes; the dated digest note kept and marked superseded 2026-11-30 (6013ced9) — `test_skill_paths.sh`, `inspiration_ros2_agent_workspace_digest.md:877`
+
+### Mechanism choices (for the owner's veto)
+- M1: commit the trial merge (not "say which suites it cannot cover"), with the host's agent identity; the commit is left unreachable for gc.
+- M2: pre-merge "in a row" reads only `merge`/`findings` entries; no change to which pass the manifest rule's full-pass fix runs.
+- S4: a `merge` answer resets only once its merge landed, judged by the same pull request still being open.
+- M3: the fix pass always merges main first when the failed pass ran on a trial merge (no attempt on the unmerged branch first); a new `Full pass: failed on ...` line form records it (the stands check greps `passed` only).
+- S6: a `copilot-pull-request-reviewer` check-run is left out of triage's CI value.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed (the last three read the changed skill and knowledge files). No script changed. The full pass was left to the host.
