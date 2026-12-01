@@ -406,6 +406,15 @@ for p in ./docs/roadmap.md docs/roadmap.md; do
     clean "sub-link $p" && [[ "$OUT" == "carried=unknown (the roadmap docs/roadmap.md cannot be read on main)" ]] \
         && [[ ! -s "$SB/calls" ]] && pass "--root sub --roadmap $p: sub's symlink is not read, nor the top's file" || fail "sub-link $p: $OUT"
 done
+for p in ../docs/roadmap.md docs/../../docs/roadmap.md "$repo2/sub/../docs/roadmap.md" ./docs/..; do
+    rm -f "$SB/calls"
+    go --repo "$SLUG" --roadmap "$p" --root "$repo2/sub" --ref main
+    clean "dotdot $p" && [[ "$OUT" == "carried=unknown (the roadmap $p has a .. component; it must be under $repo2/sub)" ]] \
+        && [[ ! -s "$SB/calls" ]] && pass "--roadmap $p: a .. component is refused, no GitHub call" || fail "dotdot $p: $OUT"
+done
+go --repo "$SLUG" --roadmap ./docs/real..md --root "$repo2/sub" --ref main
+clean "dots-in-name" && [[ "$OUT" == "carried=unknown (the roadmap docs/real..md cannot be read on main)" ]] \
+    && pass "a name holding .. (not a component) is looked up as usual" || fail "dots-in-name: $OUT"
 rm -f "$SB/calls"
 go --repo "$SLUG" --roadmap docs/ --root "$repo2" --ref main
 clean trailing-slash && [[ "$OUT" == "carried=unknown (the roadmap docs/ cannot be read on main)" ]] \

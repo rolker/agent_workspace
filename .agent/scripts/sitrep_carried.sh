@@ -19,7 +19,8 @@
 #         as committed on <ref> in <root> (the blob of its `git ls-tree`
 #         entry, a file only, never a directory or a symlink; the path is
 #         absolute under <root>, or relative to it, also when <root> is a
-#         subdirectory of its repository), so a worktree's own edits are
+#         subdirectory of its repository; a `..` component is refused as
+#         unknown), so a worktree's own edits are
 #         not what is reported; without them, the file itself.
 #
 # Prints, first, `carried=<state>`:
@@ -167,6 +168,11 @@ if [[ -n "$ROADMAP" ]]; then
             "$ROOT"/*) rel="${rel#"$ROOT"/}" ;;
             "$root_abs"/*) rel="${rel#"$root_abs"/}" ;;
             /*) echo "carried=unknown (the roadmap $ROADMAP is not under $ROOT)"; exit 0 ;;
+        esac
+        # A `..` component could lead out of <root>: the path must stay
+        # under it, so it is refused, not resolved.
+        case "/$rel/" in
+            */../*) echo "carried=unknown (the roadmap $ROADMAP has a .. component; it must be under $ROOT)"; exit 0 ;;
         esac
         # The ref is resolved to a commit first, so a value starting with
         # `-` is never read by git as an option.
