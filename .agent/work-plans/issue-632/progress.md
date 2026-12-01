@@ -639,3 +639,15 @@ Second triage, after two fix passes and two PR-mode reviews; the pull request ha
 - [ ] (suggestion, Local Review @ a9383999) a fence line opens at any indent, so an unpaired ``` inside a 4-space indented code block hides every table after it. Drop: it needs an unclosed fence line inside indented code in a roadmap, which no roadmap on this machine has and GitHub would itself render oddly around; the reviewer rates it rare, and CommonMark's indent rules (with list-item exceptions) are more parser than the case warrants — `.agent/scripts/_roadmap_issue_rows.sh:81`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 12:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Q1 "How should these be handled?": the owner chose "Fix F1 and F2, drop the rest (Recommended)": a fix pass adds the list entry and the ".." refusal with its test; F3 to F5 are recorded as dropped; then push, one more re-review and triage, and when CI is green the merge question goes to him.
+
+F1 is the CI must-fix: both Lint (pre-commit) jobs fail on test_script_tests_hook_scope.sh, "'test_sitrep_carried.sh' derives a real repo root (matched the root-derivation scan) but has no ROOT_READERS entry"; the fix is an empty ROOT_READERS entry with a comment (the match is a ../../ symlink target inside the suite's own sandbox repository). F2: sitrep_carried.sh refuses a ".." component in the roadmap path, with a test (the header says "absolute under <root>, or relative to it"). Dropped: a falsy non-string url or non-list closingIssuesReferences (F3: GitHub's schema gives a non-null string url), "Part of" inside an HTML comment or code fence (F4: no template here writes one), an unclosed fence line inside indented code (F5: no roadmap here has one).
