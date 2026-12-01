@@ -298,17 +298,26 @@ Cross-model: codex complete (EXIT=0; title, URL and diff only). Lead checked eac
 Verdict: approved, 0 must-fix. Ran `test_ros2_colcon.sh` at 4a11663f: 1617 passed, 0 failed. Checked: first setup from a manifest with a layer named `worktrees` is the tool's init, which the adapter never gated before or after 40568a27, so init clones into `<root>/worktrees/src` either way; the check reads resolved/layers.txt, so before the fix it stopped only a sync of a root already holding that layer. Package worktrees (`issue-*`, `skill-*` globs in worktree_list/remove/_worktree_helpers) and colcon (explicit --base-paths) do not collide with the layer's src/build/install, and every verb but sync/setup still refuses. Not worse than before; suggestion. Unfinished first resolve: reachable only when init is stopped between writing config.yaml and resolved/; the printed `setup --distro` goes to add-distro, which the tool refuses for a flat config (add_distro.py:73), no write; wrong advice, harmless; suggestion. Codex downgrades upheld.
 
 ### Findings
-- [ ] (cross-confirmed, suggestion) Swap race: re-check resolved/layers.txt before printing `dirs` — `.agent/project_types/ros2_colcon/adapter.sh:867`
-- [ ] (cross-confirmed, suggestion) Flat root whose first resolve never finished reads as `dirs`; set-up refusal prints `setup --distro <distro>` (tool refuses it); the way out is `setup`/sync — `.agent/project_types/ros2_colcon/adapter.sh:1684`
-- [ ] (cross-confirmed, suggestion) Worktrees collision check uses the literal name, not the registered worktrees path (`--worktrees <root>/core`); pre-existing for distro dirs too — `.agent/project_types/ros2_colcon/adapter.sh:1122`
-- [ ] (suggestion, Local Review) `--sync` skips the worktrees-layer check before rename too; adapter no longer stops the tool writing `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1122`
-- [ ] (suggestion, Local Review) Worktrees-layer refusal should say the tool will not move checkouts already in `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1125`
-- [ ] (suggestion, Pre-Push S1) resolved/layers.txt beside resolved/<d>/ read as flat silently — `.agent/project_types/ros2_colcon/adapter.sh:867`
-- [ ] (suggestion, Pre-Push S5) Unreadable layers.txt reported as no '# distro:' line — `.agent/project_types/ros2_colcon/adapter.sh:886`
-- [ ] (suggestion, Pre-Push S6) Several distros should get --distro-dirs — `.claude/skills/onboard-project/SKILL.md:286`
-- [ ] (suggestion, Pre-Push S7) "What it reads" bullet and a lost indent — `docs/manifest/design.md:170`
-- [ ] (suggestion, Pre-Push S8) --manifest local-file sentence out of date — `.agent/projects.local.example:55`
+- [x] (cross-confirmed, suggestion) Swap race: re-check resolved/layers.txt before printing `dirs` — `.agent/project_types/ros2_colcon/adapter.sh:867` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (cross-confirmed, suggestion) Flat root whose first resolve never finished reads as `dirs`; set-up refusal prints `setup --distro <distro>` (tool refuses it); the way out is `setup`/sync — `.agent/project_types/ros2_colcon/adapter.sh:1684` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (cross-confirmed, suggestion) Worktrees collision check uses the literal name, not the registered worktrees path (`--worktrees <root>/core`); pre-existing for distro dirs too — `.agent/project_types/ros2_colcon/adapter.sh:1122` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Local Review) `--sync` skips the worktrees-layer check before rename too; adapter no longer stops the tool writing `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1122` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Local Review) Worktrees-layer refusal should say the tool will not move checkouts already in `<root>/worktrees` — `.agent/project_types/ros2_colcon/adapter.sh:1125` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S1) resolved/layers.txt beside resolved/<d>/ read as flat silently — `.agent/project_types/ros2_colcon/adapter.sh:867` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S5) Unreadable layers.txt reported as no '# distro:' line — `.agent/project_types/ros2_colcon/adapter.sh:886` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S6) Several distros should get --distro-dirs — `.claude/skills/onboard-project/SKILL.md:286` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S7) "What it reads" bullet and a lost indent — `docs/manifest/design.md:170` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
+- [x] (suggestion, Pre-Push S8) --manifest local-file sentence out of date — `.agent/projects.local.example:55` (deferred: owner said merge; recorded on issue 625 (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572))
 
 ### False positives
 - (Codex) Worktrees path vs layer directory is must-fix — not a regression: register_project.sh has no overlap check for either layout, the default path is guarded; kept as a suggestion above
 - (Codex) Swap race is must-fix — the misread fails loud (a layer taken as a distro is refused by the tool or _rc_tool_read_layers), writes nothing, and a rerun works; kept as a suggestion above
+
+## Checkpoint
+
+**When**: 2026-12-01 09:47 -05:00
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+Told that triage found no must-fix and ten open suggestions on pull request 634 and that the host was waiting for CI before the merge question, the owner said: "CI has been flakey so merge without ci". The merge is run with merge_pr.sh --no-wait on his word for this merge; at that moment 6 of 10 checks had passed and 4 were pending (Lint in one run, the tool's tests on Python 3.10 and 3.14). The ten suggestions were not listed to him one by one before his answer; they are deferred and recorded as a comment on issue 625 itself (https://github.com/rolker/agent_workspace/issues/625#issuecomment-7314827572), which stays open for part 2, and are listed in the hand-back.
