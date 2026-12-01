@@ -501,13 +501,16 @@ def _record_data(record: RepoRecord) -> dict:
 
 
 def put_distro_state(system: Path, distro: Optional[str], state: DistroState) -> None:
-    """Replace one distro's entry; every other distro's is written back as it was read."""
-    data = _read_state_data(system)
-    data["distros"][state_key(distro)] = {
-        "repos": {key: _record_data(record) for key, record in state.repos.items()}
-    }
-    text = yaml.safe_dump(data, default_flow_style=False, sort_keys=False, width=4096)
-    replace_file(system, system / SYSTEM_DIR / STATE_FILE, text)
+    """Replace one distro's entry; every other distro's is written back as it was read. The
+    read, the change and the replace are done under the state lock (`hold_state_lock`), so two
+    syncs of different distros never lose each other's entry."""
+    with hold_state_lock(system):
+        data = _read_state_data(system)
+        data["distros"][state_key(distro)] = {
+            "repos": {key: _record_data(record) for key, record in state.repos.items()}
+        }
+        text = yaml.safe_dump(data, default_flow_style=False, sort_keys=False, width=4096)
+        replace_file(system, system / SYSTEM_DIR / STATE_FILE, text)
 
 
 # --- The build record and its lock ---------------------------------------------------------
@@ -610,16 +613,14 @@ def hold_build_lock(system: Path, distro: Optional[str], holder: str = "build") 
 
 
 CONFIG_LOCK_FILE = "config.lock"
+STATE_LOCK_FILE = "state.lock"
 
 
 @contextmanager
-def hold_config_lock(system: Path):
-    """Hold the lock on `config.yaml`'s changes (`flock` on `.repos-manifest/config.lock`) for
-    the block: a command that replaces `config.yaml` re-reads it inside the block and writes
-    what it read plus its change, so two runs never lose each other's change. The wait is
-    blocking: the lock is held only for the read and the rename. It is never held together with
-    a distro's lock."""
-    path = system / SYSTEM_DIR / CONFIG_LOCK_FILE
+def _hold_flock(path: Path):
+    """Hold an exclusive `flock` on `path` (created if missing) for the block, waiting for it as
+    long as another process holds it. The lock goes with the descriptor, which is closed when
+    the block ends, however it ends."""
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(path, flags, 0o666)
@@ -633,6 +634,31 @@ def hold_config_lock(system: Path):
         yield
     finally:
         os.close(fd)
+
+
+@contextmanager
+def hold_config_lock(system: Path):
+    """Hold the lock on `config.yaml`'s changes (`flock` on `.repos-manifest/config.lock`) for
+    the block: a command that replaces `config.yaml` re-reads it inside the block and writes
+    what it read plus its change, so two runs never lose each other's change. The wait is
+    blocking: the lock is held only for the read and the rename. It is never held together with
+    a distro's lock."""
+    with _hold_flock(system / SYSTEM_DIR / CONFIG_LOCK_FILE):
+        yield
+
+
+@contextmanager
+def hold_state_lock(system: Path):
+    """Hold the lock on `state.yaml`'s changes (`flock` on `.repos-manifest/state.lock`) for
+    the block: `put_distro_state` reads the file, changes one distro's entry and replaces it
+    inside the block, so two syncs of different distros never lose each other's entry. It is
+    held only for that read, change and rename, and no other lock is taken while it is held;
+    it is taken inside a distro's lock, never the other way round. The wait is blocking, and
+    every caller of `put_distro_state` runs it inside `signals_held()`, so the wait happens with
+    SIGINT, SIGTERM and SIGHUP blocked: a sync waiting on a holder that is stopped (Ctrl-Z,
+    `kill -STOP`) can be ended only by SIGKILL until the holder goes on."""
+    with _hold_flock(system / SYSTEM_DIR / STATE_LOCK_FILE):
+        yield
 
 
 def note_lock_holders(fd: int, pids: Sequence[int], holder: str = "build") -> None:

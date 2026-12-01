@@ -1,6 +1,10 @@
 """The system directory's parts that need no clone: where each part goes, which distros a
 command uses, `config.yaml` and `state.yaml`."""
 
+import multiprocessing
+import threading
+from pathlib import Path
+
 import pytest
 import yaml
 
@@ -15,6 +19,7 @@ from repos_manifest.system import (
     config_text,
     distros_for,
     find_system,
+    hold_state_lock,
     layer_src_parts,
     paths_init_creates,
     put_built_layers,
@@ -241,7 +246,59 @@ def test_writing_one_distros_state_leaves_the_others_as_they_were(tmp_path):
     assert yaml.safe_dump(after["distros"]["jazzy"]) == jazzy_part
     assert read_state(tmp_path, "rolling").repos == {"b": RepoRecord("_unnamed", "v1", "3" * 40)}
     assert after["format"] == 1
-    assert [p.name for p in (tmp_path / ".repos-manifest").iterdir()] == ["state.yaml"]
+    assert sorted(p.name for p in (tmp_path / ".repos-manifest").iterdir()) == [
+        "state.lock",
+        "state.yaml",
+    ]
+
+
+def test_a_state_write_waits_for_the_state_lock_and_keeps_the_other_distros_entry(tmp_path):
+    (tmp_path / ".repos-manifest").mkdir()
+    put_distro_state(tmp_path, "jazzy", DistroState({"a": RepoRecord("core", "jazzy", "1" * 40)}))
+    rolling = DistroState({"b": RepoRecord("core", None, "2" * 40)})
+    with hold_state_lock(tmp_path):
+        writer = threading.Thread(target=put_distro_state, args=(tmp_path, "rolling", rolling))
+        writer.start()
+        writer.join(0.5)
+        assert writer.is_alive(), "the write did not wait for the state lock"
+    writer.join(10)
+    assert not writer.is_alive()
+    assert read_state(tmp_path, "jazzy").repos == {"a": RepoRecord("core", "jazzy", "1" * 40)}
+    assert read_state(tmp_path, "rolling").repos == rolling.repos
+
+
+def _put_and_read_back(system: str, distro: str, rounds: int, start, mismatches) -> None:
+    """Write `distro`'s entry `rounds` times, each a new one, and count the times the file read
+    right after a write does not hold the entry just written: another process's write, made
+    from what it read before this one, replaced it."""
+    system_path = Path(system)
+    start.wait()
+    count = 0
+    for n in range(rounds):
+        records = {"r": RepoRecord("core", None, f"{n:040d}")}
+        put_distro_state(system_path, distro, DistroState(dict(records)))
+        if read_state(system_path, distro).repos != records:
+            count += 1
+    mismatches.put((distro, count))
+
+
+def test_two_processes_writing_their_distros_state_never_lose_each_others_entry(tmp_path):
+    (tmp_path / ".repos-manifest").mkdir()
+    context = multiprocessing.get_context("spawn")
+    start = context.Event()
+    mismatches = context.Queue()
+    workers = [
+        context.Process(target=_put_and_read_back, args=(str(tmp_path), d, 200, start, mismatches))
+        for d in ("jazzy", "rolling")
+    ]
+    for worker in workers:
+        worker.start()
+    start.set()
+    counts = dict(mismatches.get(timeout=120) for _ in workers)
+    for worker in workers:
+        worker.join(30)
+        assert worker.exitcode == 0
+    assert counts == {"jazzy": 0, "rolling": 0}
 
 
 def test_a_state_of_the_shape_this_version_writes_is_read(tmp_path):
