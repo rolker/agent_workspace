@@ -158,3 +158,32 @@ Revision after the plan review and checkpoint. The adapter reads the layout from
 **Decided-by**: host (manifest-work rule: one plan review)
 
 The revised plan (b85582b5) takes the plan review's must-change items as the host directed; it is not sent to a second plan review.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 08:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-625 at `c92bae61`
+
+Part 1 of the plan at `b85582b5` (the pull request will say "Part of #625"). Commits: `0401109e` adapter, `bc4093df` registration, `f2cdcc2e` session-root test, `611351a7` docs, `c92bae61` adapter message fix.
+
+- `adapter.sh`: `_rc_tool_layout` (`resolved/layers.txt` means flat; no `resolved/` with `.resolved.new|old-<pid>-<8>` means flat-aside; otherwise distro directories), `_rc_tool_flat_distro` (the `# distro:` line of the head comment), `_rc_tool_flat_select` (one distro for every call; `(none)`, no such line, an invalid name and a layer named `worktrees` refused naming the file; a worktree `distro=` naming another distro refused; flat-aside: `--sync` runs a bare sync, anything else refused). `_rc_manifest_dir`, `_rc_layer_dir` and `_rc_tool_distros` read the layout. `_rc_tool_distro_select` hands a flat root to that function. The flat refusal and `_rc_tool_unusable`'s `init` case are removed. `setup --distro <other>` on a flat root exits 1 before the tool runs. `setup --manifest ... [--distro-dirs]` is passed to `init` only when given. The header and the messages that named `init --distro-dirs` or `<root>/<distro>/` are updated. No config.yaml read, no tool Python, no change under `tools/repos-manifest/`.
+- `register_project.sh` and `register_session_root.sh` take `--distro-dirs` (it needs `--manifest`). The dry-run init line has no `--distro-dirs` by default. The repeated-`--distro` message and the set-up note cover both layouts. `registration.conf` comment updated.
+- Docs (ADR-0017): `docs/manifest/design.md` (instance section with the owner's "Flat by default", 2026-12-01, both trees and what waits for part 2; a flat-root bullet; setup row; tool-route text), `docs/design.md` (tool-route bullet and a change-log row), `roadmap.md:29`, `WORKTREE_GUIDE.md`, `projects.local.example`, `script_reference.md` rows 28 and 29, and `onboard-project` (asks nothing new; it states the layout and names `--distro-dirs`; a session at a flat root starts at the root or in a layer directory).
+- Tests: `test_tool_flat_root` (a flat fixture in `make_tool_root --flat`; a loop over the 14 verbs; the helpers, distro selection, `setup --distro` for the same and another distro, the unnamed layer at the root, set-aside, `worktrees`), `test_tool_real_flat_root` (the real tool), and `--distro-dirs` cases in the register suites. A flat root and its layer directory are tested in `test_session_root.sh`. The old flat-refusal test is removed. The only existing assertions changed are those that stated the old default or the old message text.
+
+Suites, each run with bash:
+- `test_ros2_colcon.sh`: 1601 passed, 0 failed, 0 skipped (vcs present, so the real-tool tests ran)
+- `test_register_project.sh`: 426 passed, 0 failed. `test_register_session_root.sh`: 100 passed, 0 failed. `test_session_root.sh`: 105 passed, 0 failed. `test_adapter.sh`: 267 passed, 0 failed. `test_skill_paths.sh`: 266 passed, 0 failed.
+- Suites that name the changed scripts:
+  - `test_script_tests_hook_scope.sh`: 383 passed, 0 failed after `c92bae61`. Before it, 3 failed on the hub guard, because `adapter.sh` named `register_project.sh`.
+  - Run before `c92bae61`, which changed only a message: `test_project_registry` 423/0, `test_worktree_create` 113/0, `test_fresh_clone_no_project` 26/0, `test_project_integration_audit` 286/0 and `test_validate_workspace_stale` 126/0.
+  - `test_project_file`: one run had 1 failure ("interrupt: temporary file removed"). A second run passed 701/0, as the base commit does. This change does not touch it.
+- `pre-commit run --files` on every changed file, with `SKIP=validate-script-tests`: passed (adapter contract, design anchors, shellcheck). The full pass is left to the host.
+
+Found beyond the plan: `docs/manifest/design.md` :111, :169, :267, :361, :410, :448-451, :470, :574 and :608. In `adapter.sh`: `_rc_refuse_removed_source` (where `init` clones), and the comments on `_rc_tool_sync`, `_rc_tool_build` and `adapter_test`. Also `register_project.sh`'s `M_OPTS` list, `register_session_root.sh`'s "go with --manifest" message, and the `script_reference.md` row 29. Left as they are: ADR-0023 and ADR-0024 (records); `worktree_enter.sh:340` (exit 3 cannot fire on a flat root); `WORKTREE_GUIDE.md:289` and the adapter's several-distro messages (only distro-directory roots reach them); `projects.local.example`'s sentence that `--manifest` takes only a local file, out of date since issue 615 and not this issue's.
+
+Deviations: the refusal says "register a new, empty <dir> with --manifest <file> --distro <x>" and does not give the script's name (see the hook-scope result above). The set-up refusal puts its layout sentence before "To add a distro...: <cmd>", so the command stays last on its line, where a test runs it. The real-tool flat test was added beyond the plan. Identity: my runtime model ID instead of the one in the handoff.
+
+### Open
+- Only the layer name `worktrees` is checked for a clash at a flat root's top level, as planned.
