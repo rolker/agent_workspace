@@ -83,3 +83,11 @@ issue: 632
 Q1 "Go on to the plan with F1 to F7 handed to it as requirements?": the owner chose "Proceed (Recommended)". F1 to F7 are the seven distinct actions of the Issue Review (design document row and change log; skip rules through sitrep_root.sh's check lines; reuse of update_roadmap.sh, sitrep_ci_main.sh and the git-bug-first lookup; a new sit-rep test file with the GitHub-unreadable case; bounded gh reads with a limit reported as incomplete; root's own roadmap only, or follow sub-roadmaps, decided in the plan; where the look at why update_roadmap.sh missed six rows is tracked).
 
 Q2 "Where should the put-off look at why update_roadmap.sh missed six rows be kept?": the owner chose "In this issue's plan (Recommended)": the plan includes finding out why; a fix to update_roadmap.sh goes in the same pull request if it is small, else a new issue.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-11-30 21:30 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-632/plan.md` at `7556e25d`
+
+One read-only script, sitrep_carried.sh, reads issues and merged pull requests from GitHub (bounded gh, a full list reported as incomplete) and prints stale roadmap rows and part-merged issues; skip rules go through two new check lines in sitrep_root.sh. Missed rows traced to update_roadmap.sh reading fixed columns (two rows) plus issues closed before the script or as not planned (three rows); the plan fixes the first through a shared header-driven row reader.
