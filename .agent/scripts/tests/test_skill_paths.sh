@@ -311,8 +311,8 @@ if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
         '/run-issue' '$WS_ROOT/.agent/knowledge/host_standing_rules.md'
     has "$ORCH" "orchestrator: takeover at phase-failed and merge at findings are the owner's only" \
-        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address` | `merge`' \
-        '| `merge` | — | every answer |' '| `merge-refused` | — | every answer |' \
+        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address` | `merge` (deferring open findings); every answer to a `findings` dialog shown again because the full pass failed after his merge answer (`run-issue` step 9) |' \
+        '| `merge` | `address`, only for a full pass that failed before the merge dialog was shown (`run-issue` step 9) | every other answer |' '| `merge-refused` | — | every answer |' \
         'never lets the host do a phase'"'"'s work itself'
     has "$ORCH" "orchestrator: a repeated host answer is capped at two in a row (retry, revise at plan, address at rounds)" \
         'two host `retry` answers in a row for the same phase' \
@@ -320,7 +320,7 @@ if [[ -f "$ORCH" ]]; then
         'two host `address` answers at `rounds` in a row' \
         "that checkpoint's next answer is the owner's"
     has "$ORCH" "orchestrator: a second failed full pass in a row is the owner's (issue 465)" \
-        'or a full pass that fails when the previous full-pass result was a failure too (`run-issue` step 7; a failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result; a host `address` answer to a failed full pass does not count toward the two at `rounds`), that checkpoint'"'"'s next answer is the owner'"'"'s.'
+        'or a full pass that fails when the previous full-pass result was a failure too (`run-issue` step 7; a failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result, except for the pass before the merge question, whose previous result is read from this pull request'"'"'s `merge`, `findings` and `merge-refused` entries alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass does not count toward the two at `rounds`), that checkpoint'"'"'s next answer is the owner'"'"'s.'
     has "$ORCH" "orchestrator: the issue 398 log, signed, with its four headings" \
         'gh issue comment 398 -R "$WS_REPO" --body-file' \
         '## What reached the owner, and why' '## Decisions made, and any vetoes' \
@@ -885,8 +885,9 @@ has "$RI" "run-issue steps 11 and 13: a landed merge ends the run; the next part
 
 # --- The hook rule (issue #465, owner-decided 2026-11-13): dispatched
 # implement and fix passes skip the script-test hook on every commit and
-# run only their own suites; the host runs the full pass once, at the
-# publish checkpoint, and a failure goes back as a finding that
+# run only their own suites; the host runs the full pass at the publish
+# checkpoint and again before the merge question when code changed or main
+# moved (issue 550), and a failure goes back as a finding that
 # address-findings acts on; record-only commits wait for a code push, the
 # push before merge_pr.sh, or a parked drive. test_dispatch_phase.sh pins
 # the handoff text itself.
@@ -894,14 +895,22 @@ AF="$SKILLS/address-findings/SKILL.md"
 has "$RI" "run-issue step 4: the hook rule skips the suites on every commit, runs only the pass's own suites, leaves the full pass to the host" \
     '`SKIP=validate-script-tests` on every commit, its progress entry'"'"'s commit included' \
     'It runs no full pre-commit pass.' \
-    'The full pass is the host'"'"'s, once per pull request, when the `publish` checkpoint is raised (step 7); a failed pass runs again once its fix is approved.'
+    'The full pass is the host'"'"'s: when the `publish` checkpoint is raised (step 7), where a failed pass runs again once its fix is approved, and again before the merge question when code changed or main moved since the last pass (step 9, "The full pass again, before the merge question").'
 has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog is shown, at rounds only once publish is chosen; a failure is answered address by the host, quoted, never fixed by the host" \
     'When `next` prints `action=checkpoint:publish`, the host runs every hook once over the branch, with no SKIP, before the checkpoint dialog is shown: the host answers a failure itself, without asking the owner (below)' \
     'At `checkpoint:rounds` the pass runs only once `publish` is the chosen answer, by the owner or by the host, and before that answer is recorded' \
     '**It fails**: the host answers the checkpoint `address` and fixes nothing itself, without showing the dialog (a second failure in a row is the owner'"'"'s, below).' \
     '**It fails again**: a second failure in a row goes to the owner.' \
     '"In a row" is judged by the previous full-pass result, not by the checkpoints between' \
-    'The previous result was a failure when the newest such entry before this pass quotes a full-pass failure and its `**Decision**` is not `publish`.' \
+    'The previous result was a failure when the newest such entry before this pass quotes a full-pass failure and is not one of the two answers that reset it.' \
+    'A `merge` answer resets it once that merge landed' \
+    'a `merge` answer that quotes a full-pass failure leaves that failure the previous result.' \
+    'For the pass before the merge question (step 9) the previous result is read from the newest entry with `**After**: merge`, `findings` or `merge-refused` that ends a pass' \
+    'So a failure there that lasts reaches the owner at its second showing before the merge question, whatever checkpoints lie between.' \
+    'one with `**After**: merge`, `findings` or `merge-refused` that carries a `Full pass: passed` line or quotes a full-pass failure (the pass before the merge question, step 9). Every pass, step 7'"'"'s included, reads all of these, from the current pull request'"'"'s work only' \
+    'step 7'"'"'s pass, which may run before a pull request exists, from the pull-request start step 13 describes' \
+    'While the same pull request is still open (`gh pr view <M> --json state,mergedAt` reads `OPEN`)' \
+    'was written for the current pull request (its `**When**` not before `gh pr view <M> --json createdAt`' \
     'A failure followed by a `## Checkpoint` with `**Decision**: publish` is not the previous result: that decision is reached only after a pass that passed, or on the owner'"'"'s own say after a failure, and the push ended that run' \
     'A `restart` does not reset it: the previous result is still the last pass'"'"'s.' \
     'When this pass fails and the previous result was a failure too, the host does not answer' \
@@ -915,6 +924,131 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
 has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint" \
     'After publish, CI on each push is the check on a fix pass'"'"'s commits' \
     'confirmed before the merge checkpoint, never assumed'
+# Issue 550 part 2a (owner, 2026-11-30, O1, P1, P2): the host's full pass
+# runs again before the merge question and on his merge answer, on the
+# branch trial-merged with main, and records what it read so the next check
+# can tell whether it still stands.
+has "$RI" "run-issue step 9: the full pass again before the merge question, with his words, at both points" \
+    '**The full pass again, before the merge question**' \
+    '"the host re-runs the full local pass before the merge question whenever code changed, or main was merged in, since the last pass"' \
+    '"a trial merge with main before the pre-merge local pass: yes"' \
+    'At `action=checkpoint:merge`, once the re-fetch above and step 9a have nothing left to route, before the dialog is shown.' \
+    'And again at every `action=merge`' \
+    'It never waits on GitHub.'
+has "$RI" "run-issue step 9: the Full pass line always records the main SHA, in one of three forms" \
+    'Full pass: passed on <head sha>, trial-merged with main <main sha>' \
+    'Full pass: passed on <head sha>, contains main <main sha>' \
+    'Full pass: passed on <head sha>, main <main sha> not merged in' \
+    'one line into the body of the `## Checkpoint` that ends it (`publish`, `rounds`, `merge`, `findings` or `merge-refused`)'
+has "$RI" "run-issue step 9: origin/main is read once per pass, and that one SHA is merged, diffed and recorded" \
+    '`origin/main` tip read once, right after `git fetch origin main`' \
+    'and in step 9 the trial merge, the pass'"'"'s file list and this line all use that one SHA, never `origin/main` again' \
+    'Step 7'"'"'s pass lists its files against `origin/main`, as its command shows; its line names the SHA read just before that pass.' \
+    '`git diff --name-only <main sha>...HEAD`'
+has "$RI" "run-issue step 9: a recorded pass stands only for the same head (records aside) and the current main" \
+    '_bookkeeping.sh --review <worktree> <its head sha> $(git -C <worktree> rev-parse HEAD) <N>` exits 0' \
+    '`trial-merged with` or `contains` with a main SHA equal to the current `origin/main` tip after `git fetch origin main`' \
+    'No line, or one that does not stand: the pass runs.'
+has "$RI" "run-issue step 9: the trial merge is made in a throw-away worktree, never the issue's, and a leftover is cleaned up" \
+    'git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD' \
+    'git merge --no-ff --no-edit <main sha>' \
+    'git worktree remove --force <scratchpad>/trial-merge-issue-<N>' \
+    '`git worktree prune` drops one whose folder is already gone' \
+    '**Non-zero, with unmerged files: a conflict.** No pass runs: the conflict is the failure'
+# The trial merge's three outcomes: only exit 0 runs the pass and lets a passed
+# line say `trial-merged with`; a non-zero exit with no unmerged files (a signing
+# failure) is operational, handled as the identity script's failure
+# (issue 550 part 2a, Codex cold read at 11b20205).
+has "$RI" "run-issue step 9: the trial merge's three outcomes, and only exit 0 runs the pass" \
+    'The `git merge` itself has three outcomes, told apart by its exit status and, when that is not 0, by whether `git diff --name-only --diff-filter=U` in the trial worktree lists unmerged files' \
+    '**Exit 0.** The merge is committed and the pass (below) runs on the merged tree. Only this outcome lets a `Full pass: passed on` line say `trial-merged with`.' \
+    'A failure of the pass itself (a hook or suite) on the trial merge'"'"'s tree goes back the same way as a conflict.' \
+    '**Non-zero, with no unmerged files** (a commit-signing failure, for one): an operational failure, not a result of the branch. No pass ran, so nothing passed and no failure of the branch is recorded: no `Full pass:` line, `trial-merged with` or otherwise. Handle it as the identity script'"'"'s failure above: remove the trial worktree (below)' \
+    'say so to the owner at the checkpoint instead of answering it, or, at `action=merge`, where he has already answered and no dialog is up, do not merge: stop and report it to him.' \
+    'say so to the owner at the checkpoint instead of answering it, or, at `action=merge`, do not merge: stop and report it to him.' \
+    'After the pass, the conflict or the operational failure, whatever the result, remove the trial worktree'
+# The trial merge is committed, so a suite that reads HEAD tests the merged
+# tree, not the branch tip (issue 550 part 2a, pre-push review M1).
+has "$RI" "run-issue step 9: the trial merge is committed, so HEAD in the trial worktree is the merged tree" \
+    'The merge is committed, so `HEAD` in the trial worktree is the merged tree' \
+    '`<head sha>` in the record is the branch head the trial worktree was made from, never this merge commit.' \
+    'If the identity script fails, the chain stops before the merge: no pass ran, so nothing passed and no failure of the branch is recorded.'
+if grep -qF -- 'git merge --no-commit' "$RI"; then
+    fail "run-issue step 9: the trial merge is left uncommitted (--no-commit), so HEAD is still the branch tip"
+else
+    pass "run-issue step 9: the trial merge is not left uncommitted"
+fi
+has "$RI" "run-issue step 9: the manifest suite imports the tested tree's code, and the guard fails on its own" \
+    'export PYTHONPATH="$PWD/tools/repos-manifest/src"' \
+    'sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else' \
+    '<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests' \
+    'A failed guard or import is a failed pass.' \
+    'the one run so far (2026-12-01, on a machine other suites were sharing) reached about 18% in about 10 minutes and was stopped' \
+    'skipped, never passed'
+has "$RI" "run-issue steps 9 and 11: a failure before the question is the host's address; after his merge answer it goes back to him" \
+    '`**Decided-by**: host (the full pass failed before the merge question; the owner'"'"'s 2026-11-13 rule sends a failure back as findings)`' \
+    '**A failure after his merge answer** (at `action=merge`): no merge.' \
+    'A failure there does not merge: it goes back to him at the checkpoint he answered, with the failure quoted (step 9).' \
+    'Not when the `## Checkpoint` that holds his merge answer quotes a full-pass failure' \
+    'that answer stands as given for the tree that dialog showed' \
+    'read it with `grep '"'"'^Full pass: failed on '"'"' <progress.md> | tail -n 1`' \
+    'with no manifest count condition, which a failed line can lack when the guard failed or the suite never ran.' \
+    'When either moved, the pass runs again, and a failure goes back to him as after his merge answer.' \
+    'A pass that fails writes the same line with `failed on` in place of `passed on` into the entry that quotes the failure' \
+    'A merge answer he gives to a dialog that quoted a full-pass failure (that one, or the second failure in a row before the question) stands as given, and the pass does not run again for it while the head and main that dialog showed are current'
+# Q2 (owner, 2026-11-30): the loop makes no Copilot request; step 9a is the
+# cold read alone.
+has "$RI" "run-issue steps 9 and 9a: no Copilot request, straight to the cold read, with his words" \
+    '**No Copilot review is waited for.**' \
+    '"Drop the one Copilot review request the loop makes before each merge, going straight to the cross-model read."' \
+    '### 9a. The cold read'
+if grep -qF -- '--add-reviewer "@copilot"' "$RI"; then
+    fail "run-issue still has the loop's Copilot request (gh pr edit --add-reviewer \"@copilot\")"
+else
+    pass "run-issue makes no Copilot request of its own"
+fi
+has "$AF" "address-findings: a host full-pass failure at merge or findings (the pass before the merge question) is an open finding" \
+    '`## Checkpoint` entry (`**After**: publish`, `rounds`, `merge` or `findings`, `**Decision**: address`)' \
+    'step 9'"'"'s pass before the merge question, a conflict of its trial merge with main included'
+# A failure seen only on the trial merge is reproduced by the fix pass on
+# the branch merged with main (issue 550 part 2a, pre-push review M3).
+has "$RI" "run-issue step 9: a non-conflict failure on the trial merge is handed over with the merge of main first" \
+    'Full pass: failed on <head sha>, trial-merged with main <main sha>' \
+    'the `address-findings` handoff tells the fix pass to merge that line'"'"'s `<main sha>` into the branch first, after `git fetch origin main`' \
+    'A failure of the manifest suite is reproduced with the guarded command under "The manifest suite" (below), run in the issue'"'"'s worktree, never a plain `pytest`' \
+    'with the merge of the recorded `<main sha>` first when the pass ran on a trial merge (above)'
+has "$AF" "address-findings step 2: a failure seen trial-merged with main is reproduced after merging main into the branch" \
+    'whenever the entry says the pass ran `trial-merged with main <main sha>`, a conflict or any other failure, the fix first merges that `<main sha>` into the branch, after `git fetch origin main` (a commit of its own, never the moving `origin/main`): a conflict is resolved in that merge' \
+    'a failure of the manifest tool'"'"'s suite is reproduced with run-issue step 9'"'"'s guarded command (`PYTHONPATH` set to the worktree'"'"'s `tools/repos-manifest/src` and the import guard before `pytest`), never a plain `pytest`'
+# The script reference names both host passes, not one per pull request
+# (issue 550 part 2a, pre-push review M4).
+has "$WS_ROOT/.agent/knowledge/script_reference.md" "script reference: the run_script_tests.sh row names the host's pass before the merge question too" \
+    'and again before the merge question and on the owner'"'"'s merge answer when code changed or main moved since the last pass, on the branch trial-merged with main (owner, 2026-11-30, issue #550; `run-issue` step 9)'
+if grep -qF 'once per pull request, with no SKIP' "$WS_ROOT/.agent/knowledge/script_reference.md"; then
+    fail "script reference: the run_script_tests.sh row still says the host runs the full pass once per pull request"
+else
+    pass "script reference: the run_script_tests.sh row no longer says once per pull request"
+fi
+TR="$SKILLS/triage-reviews/SKILL.md"
+has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \
+    '**CI**: <all-pass | failures-noted | pending | none>' \
+    'An empty list is never a pass' \
+    'It is never written as `all-pass`' \
+    'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
+has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint, and a fetch warning is pending on every re-fetch" \
+    'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
+    'On every re-fetch, whatever triage recorded, a `Warning: Failed to fetch CI check-runs` on its stderr means CI is not known and is treated as `pending`, never as no CI and never as CI finished.' \
+    'only a head on which still no check ran, read without that warning, is said in the dialog as no CI, never as CI passed.'
+# A host-written publish after a fix of the pass before the merge question
+# does not reset that pass's failure (issue 550 part 2a, pre-push review M2).
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest full-pass-fix publish does not reset a failure of the pass before the merge question" \
+    'When the failure it fixed was that of the pass before the merge question, the pass run again here is that one' \
+    'this `publish` still does not reset that failure' \
+    'a second failure of the pass before the merge question goes to the owner whatever checkpoints lie between'
+has "$RI" "run-issue step 9: a second failure before the merge question is the owner's, a publish between notwithstanding" \
+    'read from this pull request'"'"'s `merge`, `findings` and `merge-refused` entries alone, so a `publish` checkpoint between does not reset it'
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
+    '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \
     '**Record-only commits are not pushed after each phase**' \
     '`git rev-list origin/<branch>..HEAD` prints nothing' \
@@ -950,9 +1084,11 @@ has "$AF" "address-findings: a host full-pass failure is open only while no comp
     'does not act on it again or name it in `**Addressed**`, even when its handoff still quotes it.' \
     'A `partial` or `failed` `## Implementation` leaves it open, so a retry still fixes it.' \
     '**`open` is empty and no host full-pass failure is open**'
-has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the 2026-11-13 hook rule row with the owner's words" \
-    'The host runs the full pre-commit pass once per pull request, when the `publish` checkpoint is raised and before the push, with no SKIP' \
-    '"yes, do the third option on both machines" (owner, 2026-11-13, on the second machine); "yes, one local run before a pr" (owner, 2026-11-13)'
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's words of 2026-11-13 and 2026-11-30" \
+    'The host runs the full pre-commit pass when the `publish` checkpoint is raised and before the push, with no SKIP' \
+    '"yes, do the third option on both machines" (owner, 2026-11-13, on the second machine); "yes, one local run before a pr" (owner, 2026-11-13)' \
+    'Before the merge question, and again on the owner'"'"'s merge answer, the host runs the full pass again, on the branch merged with current main (a trial merge, nothing pushed), when code changed or main moved since the last one' \
+    '"the host re-runs the full local pass before the merge question whenever code changed, or main was merged in, since the last pass"; "a trial merge with main before the pre-merge local pass: yes"; "the manifest tool'"'"'s test suite runs locally before a merge when the branch touches the tool: yes" (owner, 2026-11-30, issue 550)'
 for f in "$RI" "$AF"; do
     if grep -qiE 'intermediate (atomic |fix )?commits' "$f"; then
         fail "hook rule: $(basename "$(dirname "$f")") still scopes the SKIP to intermediate commits (issue #465)"

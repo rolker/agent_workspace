@@ -678,3 +678,657 @@ The owner's answer in the dialog, to "How should pull request 619 be merged?": "
 The dialog showed: what part 1 does (a read-only sit-rep check of CI on the default branch; no merge behaviour or CI configuration changed); before publishing, two plan reviews and three code review rounds with Gemini and Codex in the first two, 5 must-fix found and fixed; after publishing, a Codex cold read and three more rounds, 4 must-fix found and fixed with tests, the last round approved with nothing open and triage with nothing open (Integrated Review at d8e58fad, Reviews-read none); the host's full pre-commit pass on ffde6613, the reviewed head: every hook and suite passed, exit 0; CI on the pushed head: 3 jobs passed, 7 running; main 22 commits ahead of the last merge of main into the branch, touching no file this change reads, GitHub reporting the pull request mergeable; Codex ran three times, Gemini three times, Copilot not requested on his word of 2026-11-30. The cold read ran for this pull request, so step 9a has nothing to route; no review is on the pull request.
 
 Part 1 of 3: the pull request says Part of #550, so the issue stays open. Part 2 starts with a fresh run and a plan checkpoint answered revise, carrying the second plan review's findings 1 to 6 and the owner's answers of 2026-11-30 to P1 (a trial merge with main before the pre-merge local pass: yes), P2 (the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes) and P3 (under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 09:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan was reviewed "ready for Part 1" only, and the owner answered P1, P2 and P3 after that review, so the plan is not the one to implement for Part 2)
+**After**: plan
+**Decision**: revise
+
+Host answer under /orchestrator's checkpoint table, at the plan checkpoint raised after the merge of pull request 619 (part 1 of 3: the sit-rep line for a failing default branch). The issue is still open because that pull request said Part of #550; parts 2 and 3 are not delivered.
+
+Read: the second Plan Review (verdict scope "ready for Part 1"; Part 2 not ready, findings 1 to 6), and the merge checkpoint of 2026-11-30 14:47, which carries the owner's answers of 2026-11-30:
+
+- P1, a trial merge with main (not pushed) before the pre-merge local pass: yes.
+- P2, the manifest tool's test suite runs locally before a merge when the branch touches the tool: yes.
+- P3, under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes.
+
+The revision carries these and the second plan review's findings 1 to 6 into Part 2 (finding 4: if Part 2 is split, loop text first, script second). The owner's earlier answers (A, O1 to O4, Q2) stand as recorded in the checkpoint of 2026-11-30 12:34.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 09:53 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `7d9dc50a`
+
+Revision for Part 2 after the second plan review (findings 1 to 6) and the owner's P1 to P3 of 2026-11-30. Part 1 marked delivered (pull request 619). Part 2 split: 2a loop text (re-run before the merge question on the branch trial-merged with main, Q2's removal of the Copilot request, `**CI**: none`, standing rules), then 2b `merge_pr.sh` (workspace kind, review SHA fallback `HEAD_REVIEWED`, test classes incl. settle cases ci-7/8/13, nw-1, helper parametrising). Manifest suite runs at pre-merge on the tested tree's own code (import guard, tool needs, 15+ min background). Manifest no-code cold-read clause kept every day. Line numbers re-read against today's files; only run-issue, design.md, test_merge_pr.sh, test_skill_paths.sh, script_reference.md and onboard-project drifted. Mechanism choices D1 to D6 listed in Open Questions for veto.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 10:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #550 — Revisit CI so it keeps catching defects without stalling merges
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `7d9dc50a`
+**Branch**: `feature/issue-550`
+
+Third review on the timeline, of the Part 2 and Part 3 revision. The owner's answers (A, O1 to O4, Q2, P1 to P3) are taken as his decisions; O2 is reported on separately below and is not judged. Repository: rolker/agent_workspace. The issue body was not re-read: the Issue Review and the two earlier plan reviews on this timeline cover it.
+
+**Verdict scope** (for routing):
+- **2a (loop text): ready to implement**, with findings 1 and 2 carried into the implement handoff as binding directions. Both are mechanism within P1 and D3; neither needs a plan revision or an owner question. 2a is independent of how O2 ends.
+- **2b (`merge_pr.sh`, tests, ADRs): hold until the owner settles O2.** If O2 stands as recorded, 2b is ready with directions 3 and 7. If O2 changes, 2.1, 2.2 and the kind-scoped text are re-planned (see "What O2 reopens").
+- **Part 3 (workflow triggers): ready as planned**, after 2b is merged and pulled on every machine. It does not depend on O2.
+
+Checked against this worktree: `merge_pr.sh` (kind derivation 455-545, `_ci_wt` 1020-1037, Step 2 1676-1737, the wait and hold 1957-2206, `gh pr merge --merge` at 2253), `run-issue/SKILL.md` steps 4 (Hook rule, 502-524), 7, 8, 9, 9a, 10 and 11, `address-findings/SKILL.md` step 2 and lines 190-263, `host_standing_rules.md` rows 25, 27, 32, 36 and 48 and the manifest section (lines 51-67), `triage-reviews/SKILL.md` 55 and 428-442, `review_progress.sh` cold-read, `dispatch_phase.sh` 84, 624 and 1171-1175 (routing of `address` at `merge` and `findings`), `_bookkeeping.sh --review` (exit 0/1/3), `.pre-commit-config.yaml` and the two branch-reading hooks, the venv's `pre_commit/commands/run.py`, `tools/repos-manifest` (src layout, `helpers.py:16`, `test_fetch_git.py:339-344`), `Makefile:207`, `validate.yml`, `design.md`, `roadmap.md:82`, the ADR-0004 and ADR-0005 rows, and the cited test lines in `test_merge_pr_gate.sh`, `test_merge_pr.sh`, `test_merge_pr_skill.sh`, `test_dispatch_phase.sh:963` and `test_skill_paths.sh:915`. Every line number the plan cites was found where it says.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Split into 2a then 2b, loop text first, in the order the second review asked for (finding 4). 2a changes no script behaviour. The items that are edited twice (step 9's CI paragraphs and the Hook-rule row) are named. |
+| Issue alignment | Good | All six of the second review's findings are resolved. 1: trial merge planned (P1) and the reversed reason withdrawn in Open Questions. 2: `PYTHONPATH` set to the tested tree, import guard, tool needs, skips reported as skipped, run in the background. 3: the no-code clause is kept every day (P3). 4: loop text first. 5: ci-2b, ci-9, the settle cases ci-7/8/13, nw-1 and the helper parametrising (`ci_wt` line 200 and `checkruns_path` line 202, both verified). 6: `HEAD_REVIEWED` fallback, and the `Full pass:` line. The owner's answers are carried faithfully; Q2 lands first, in 2a, as he asked to see. Serves, as checked: README "Quality of the work" ("A safeguard has to earn its cost", README line 37), roadmap Path 3, `docs/design.md#rules` and `docs/design.md#merge-gate`; both anchors resolve. |
+| File targeting | Good | Complete, apart from the two texts in finding 3. |
+| Consequences | Needs work | The pass is not re-checked on the owner's merge answer (finding 1). The `Full pass:` line cannot express every case its rule reads (finding 2). Two stale texts are missing (finding 3). |
+| Principle alignment | Good | "Ask about what matters": the cost table is honest, apart from finding 1's race window. "Test what breaks": the planned integration case already exists (finding 4). "Enforce what matters, as simply as possible": the import guard relies on a reader (finding 5). |
+| ADR compliance | Good | ADR-0005 and the ADR-0004 row are amended on O4, and the note names the override of ADR-0008 and ADR-0013. ADR-0013: no new entry type or field (the pass line goes in a Checkpoint body). ADR-0017: design edits are in each part. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences] must-fix, 2a (2.3), as an implement direction.** The pre-merge pass is not re-checked on the owner's merge answer. 2.3 runs it before the `merge` checkpoint is presented, and on a `findings` checkpoint answered `merge`. He may answer hours later, and main moves in the meantime (at pull request 619's merge, main was 22 commits ahead). D3's rule ("main moved since the last pass, run again") is never applied at that point. So the cost table's "A race ... (seconds to minutes)" understates the window: in the ordinary case it lasts until he answers. Step 11 already re-fetches reviews on his merge answer for the same reason. Resolution: apply 2.3's re-run check at step 11 on the merge answer too. It costs nothing when nothing changed and main has not moved, and one pass otherwise. Also say what a failure after his merge answer does, on both paths: the host records `address`, which supersedes his `merge`, and the hand-back says so. Square that with the manifest rule's "`merge`: his answer alone, every answer". Then correct the table's race sentence.
+2. **[Consequences] should-fix, 2a (2.3), as an implement direction.** The `Full pass:` line cannot express every case the re-run rule reads. The `, main already contained` form records no main sha, so "the recorded main sha is not the current `origin/main` tip" cannot be evaluated against it. Step 7's pass runs on the branch head with no trial merge, so when main is not contained there, neither form fits. At `rounds` answered `publish`, the pass also ends in a `rounds` checkpoint, which 2.3 does not name. Resolution: always record the main sha the pass ran against, and how (`trial-merged with main <sha>`, `contains main <sha>`, or `main <sha> not merged in`). A recorded pass then counts only when it was trial-merged with, or contains, the current `origin/main` tip. Write the line into whichever checkpoint ends the pass (`publish`, `rounds`, `merge` or `findings`).
+3. **[Consequences] should-fix, 2a and 2b.** Two texts go false and are not listed. (a) `address-findings/SKILL.md` lines 260-263 end "... and `merge_pr.sh` waits for it". 2.4 rewords those lines in 2a for the full pass only, and the when-CI-runs part is Part 3's, but the clause "waits for it" goes false with 2b for a workspace pull request: add it to 2b. (b) `review_progress.sh` header comment line 777 says "the host requests Copilot, or dispatches the cold read, at most once per pull request". That goes false with Q2: add it to 2a. Also name `docs/design.md` line 944 (`--no-wait` among the merge gate's relaxing flags) in 2b's design edits, not only through the consequences row's grep.
+4. **[Principle: Test what breaks] suggestion, 2a.** The planned `ci_checks: []` case already exists: `test_triage_reviews_integration.sh` lines 119-133 feed `"ci_checks": []` to `sources` (issue 452). The `**CI**` value is written by the triage agent from skill text, and no script computes or checks it (no `all-pass` outside tests). Replace the new integration case with a `test_skill_paths.sh` pin on the four-value vocabulary line and the "an empty list is not a pass" sentence, which is what fails if the text regresses.
+5. **[Principle: Enforce what matters, as simply as possible] suggestion, 2a (2.5).** The import guard prints a path for the host to compare. Make it fail on its own, for example `python -c 'import os,sys,repos_manifest; sys.exit(not repos_manifest.__file__.startswith(os.environ["PYTHONPATH"]+"/"))'`, so the `&&` chain stops before `pytest` on a wrong import. Otherwise the guard covers the suite: the tests import in-process (`helpers.py:16`), and the one subprocess (`test_fetch_git.py:339-344`) takes its `PYTHONPATH` from the imported module.
+6. **[Consequences] direction, 2a (2.3, D2).** The trial merge in a detached worktree holds up. `pre-commit run --files` neither stashes nor checks unmerged paths during an uncommitted merge (`pre_commit/commands/run.py` 344-347). The always-run hooks that read the branch (`verify-issue-branch`, `check-branch-updates`) return 0 on a detached head. `check-merge-conflict` then scans for markers, which is wanted. Missing is one sentence on a session that dies before `git worktree remove`: a detached worktree stays registered under the scratchpad. Remove a leftover at the next pass, or run `git worktree prune` once the directory is gone.
+7. **[Consequences] direction, 2b (2.1 item 1, D6).** The `HEAD_REVIEWED` fallback is right when this run committed and the walk could not complete. With no local worktree, though (`_ci_wt` empty, `merge_pr.sh` 1025-1037), the record commit is made in a checkout the walk cannot use, and today the review SHA there is `HEAD_NOW` from `gh` (lines 1713-1714). `HEAD_REVIEWED` is older: it can miss a review running on a host push that `gh` had not yet shown (#323), which releases the hold silently instead of holding loudly. Prefer `HEAD_NOW` when `_RUN_COMMITTED_SHAS` is empty, and fall back to `HEAD_REVIEWED` only when this run committed. Add that case to the workspace twins.
+
+Note for the host, not a plan finding: the owner's A, O1 to O4 and Q2 are recorded in the `## Checkpoint` of 2026-11-30 12:12. The 12:34 one is the host's proceed. The 2026-12-01 09:48 checkpoint cites 12:34.
+
+### What O2 reopens (for the host; O2 is not judged here)
+
+O2 is "workspace only: a project keeps its own CI and may require a check before merging".
+
+- **Depends on O2.** All of 2b's split by kind: 2.1, where `WORKTREE_TYPE == workspace` takes the new path and project and package pull requests keep the whole wait; D5, `--no-wait` refused for workspace pull requests only; D6. Also 2.2: about 35 verdict cases are moved to a project sandbox, with `ci_wt` and `checkruns_path` parametrised. If no merge waits, those cases are deleted, not moved, and the parametrising is not needed. Then the text scoped by kind: run-issue steps 9 to 11, the scoping sentence in triage-reviews, standing-rules rows 25 and 27, the design's merge gate and skill-worktree bullet, the roadmap wording "A workspace merge", ADR-0004's "(a project may still require it before)", ADR-0005's "in front of a workspace merge", and `script_reference.md`.
+- **Also depends on O2 in 2a, as a scope only.** The pre-merge pass is "for a workspace issue", like step 7's. A project issue has no host full pass at all today (run-issue step 4: "a project pass commits with every hook, and the host runs no full pass for it"). If project merges stopped waiting, nothing local would stand in for their CI. That needs a design of its own, for example from `project_setting.sh` build and test commands, not a text edit.
+- **Independent of O2.** All of 2a's text (Q2's removal, the re-run, `**CI**: none`, the standing-rules rows) is true while every CI wait still stands, so 2a can be implemented and merged now, however O2 ends. Part 1 (`sitrep_ci_main.sh` reads any root's `pr_source`) and Part 3 (the workspace's own workflow) do not depend on O2 either.
+
+### Principles and the workspace-only split (input for the owner)
+
+- **In tension with "Put each thing at the level it applies to"** ("Code and knowledge go at the widest level where they hold"). The goal served, "a safeguard ... that makes the user wait for nothing is lightened or removed", holds for project merges as much as for workspace ones, and project issues are the loop's main use. Kept to the workspace, the benefit lands on the smaller case.
+- **In tension with "Only what's needed" and "Enforce what matters, as simply as possible".** `merge_pr.sh` keeps both regimes, `--no-wait` means different things by kind, and about 35 test cases are moved and kept rather than removed.
+- **Serves "Light touch on projects" (README) and "Enforce what matters" in its second sentence** ("Put the check in a project only if that project has chosen to carry it"). A project's CI is its own choice, and the workspace does not override it. There is precedent: the merge gate already enforces on workspace pull requests and only reports on project ones (design, Merge gate).
+- **A fact either way.** A required status check in a project's branch protection is enforced by GitHub itself: `gh pr merge` is refused while it is pending or failing, whether or not `merge_pr.sh` waits. So the part of O2's reason about a project that requires a check holds without a workspace wait. A workspace-wide no-wait would change only projects whose CI is advisory, and those would then need the local stand-in from the previous section. (GitHub's refusal is general knowledge, not tested in this repository.)
+
+### Summary
+
+The revision resolves the second review's six findings and carries P1 to P3 faithfully, and every line it cites was verified. 2a is ready, provided the re-run check also runs on his merge answer and the pass line always records the main sha. Both are directions, with no owner question needed. 2b should wait for O2. If O2 stands, 2b is ready with directions 3 and 7. Part 3 is ready after 2b.
+
+### Recommended Actions
+
+- [ ] 2a implement handoff: findings 1 and 2 as binding directions; 3(b), 4, 5 and 6 as directions.
+- [ ] 2b: do not start until the owner settles O2. If it stands, carry 3(a), 3's design line 944, and 7 into the handoff.
+- [ ] Correct the cost table's race sentence in the 2a pull request and the checkpoint text (finding 1).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:02 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's verdict is ready, with 2a ready to implement and its findings carried as directions; nothing in 2a needs the owner)
+**After**: plan
+**Decision**: proceed
+
+Host answer under /orchestrator's checkpoint table. Read: the Plan Review at 61430324 of the plan at 7d9dc50a. Its verdict scope: 2a (the loop text) ready to implement, findings 1 and 2 binding directions for the handoff; 2b (merge_pr.sh, its tests, the ADRs) held until the owner settles O2; Part 3 ready as planned, after 2b.
+
+This proceed covers 2a only. The implement handoff names 2a as the whole of this pull request and carries findings 1, 2, 3 (its 2a share), 4 and 6 as directions.
+
+O2 is open again. The owner, 2026-12-01: "Is the ci wait stop only for workspace merges? That goes against one of the principles." and "The principle about how parts that can apply to both the workspace and projects are common and behave the same. Is that a principle that still in the design but not implemented?" The host answered with the README goal "The workspace is improved with the same process and standards used on projects" and the principle "Put each thing at the level it applies to", and asked him whether the goal is that merges behave the same in both, with the wait chosen per root. No answer yet. 2b is not started until he answers.
+
+Correction to the checkpoint of 2026-12-01 09:48: the owner's answers A, O1 to O4 and Q2 are in the checkpoint of 2026-11-30 12:12, not 12:34.
+
+Decisions listed to the owner for veto: D1 to D6 from the plan's Open Questions; the plan review started while his O2 question was open; 2a implemented while it is open.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-550 at `d8a1d67a`
+
+Part 2a only (the loop text); text only, no script behaviour changes, `merge_pr.sh` and its tests, the ADRs and `validate.yml` untouched, and nothing written presumes how O2 ends. Three commits:
+
+- `635c50d7` Q2, the loop's Copilot request goes: run-issue step 9 loses the wait after the loop's own request (900 s, 1800 s, could-not-review routing), keeps the merge script's hold on a review check-run someone requested by hand and the owner-only `--allow-pending-review`; step 9a is "The cold read" (old item 2 deleted, the cold read renumbered item 2); standing rules rows 36 and 48, the manifest Step 9a bullet and the paragraph below (P3 quoted, "every day"); triage-reviews, audit-project, onboard-project, review-code, the `review_progress.sh` cold-read comment (plan review finding 3, its 2a share), the design's Independent review bullet and the merge gate's "one the loop or a person requested".
+- `3e4c71b5` O1, P1, P2, the full pass again before the merge question (run-issue step 9, new section): at `checkpoint:merge` and again at every `action=merge` (finding 1); the `Full pass:` line always records the main SHA in one of three forms, written into whichever checkpoint ends the pass (finding 2); stands only for the same head by `_bookkeeping.sh --review` exit 0 and the current `origin/main`, and carries the manifest count when the branch touches the tool; the trial merge in a detached worktree under the scratchpad, a leftover removed first and `git worktree prune` for a gone folder (finding 6); a conflict is a failure; the manifest suite behind an import guard that exits non-zero on its own (finding 5). A failure before the question is the host's `address`; after his merge answer it goes back to him with the failure quoted, and a merge answer to that dialog stands. The race is stated as "the pass's own minutes and `merge_pr.sh`'s run", not seconds (finding 1). Steps 4, 7 (the previous-result rule names `merge` and `findings`) and 11, address-findings step 2 (also `merge` and `findings`), the `dispatch_phase.sh` handoff and header, standing rules Hook-rule row (his O1, P1, P2 words) and manifest `merge` bullet, the orchestrator table, the design bullet and change-log row.
+- `d8a1d67a` `**CI**: none`: triage-reviews' vocabulary and an empty `ci_checks` is never a pass (`pending` when the fetch warned), run-issue step 9, the `fetch_pr_reviews.sh` header. Pinned in `test_skill_paths.sh`, not a new integration case (finding 4: the `ci_checks: []` case exists).
+
+Files disagreed with the plan in one place: `/orchestrator`'s checkpoint table gives every `merge` answer to the owner, so the plan's host `address` at `merge` for a failed pass needed a narrow exception there (and in the manifest `merge` bullet); added, only before the dialog is shown. Row 48 keeps "and CI read the fix" beside the new pass (still true in 2a).
+
+Suites, each run on its own: test_skill_paths.sh: 277 passed, 0 failed (also 269/0 and 276/0 at the two intermediate commits); test_dispatch_phase.sh: 244 passed, 0 failed; test_address_findings.sh: 24 passed, 0 failed; test_issue_review_entry.sh: 6 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_plan_correlation.sh: 18 passed, 0 failed; test_records_write_gate.sh: 68 passed, 0 failed; test_review_code_convergence.sh: 54 passed, 0 failed; test_ros2_colcon.sh: Results: 1617 passed, 0 failed, 0 skipped; test_triage_reviews_integration.sh: 70 passed, 0 failed; test_user_tier_guard.sh: 64 passed, 0 failed. The full pass was left to the host.
+
+Manifest suite timing (plan 2.5 asks for a measured number): run on this worktree's code with the guard (the guard exited 0 here and 1 with a wrong `PYTHONPATH`); stopped after about 10 minutes at about 18%, with other suites sharing the machine for part of it. Not measured to completion; it may take well over the 15 minutes the plan assumed. The skill text cites CI's 12 to 13 minutes and says to run it in the background.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `ea1eb22d`
+**Base**: origin/main
+**Depth**: Standard (reason: governance files changed: host_standing_rules.md and seven skills; 16 files outside the records)
+**Must-fix**: 4 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Part 2a, the loop text only, code head `d8a1d67a`. Static: shellcheck (pre-commit hook) passed on the 6 changed scripts; test_skill_paths.sh 277 passed, 0 failed. `merge_pr.sh`, its tests, the ADRs and `.github/workflows` are untouched. No sentence in the diff states or presumes that the CI wait is removed, for workspace pull requests or any others. On the implementer's four choices: (1) the orchestrator's `address` at `merge`, before the dialog only: sound, row 22 routes it and pr_start does not arm on it; (2) "and CI read the fix" kept: true while CI waits; (3) "in a row" reset by `merge`: sound, apart from S4; (4) step 4's "no second full pass" removed: correct, and no stale copy remains except M4.
+
+Cross-model: Gemini ran (4 must-fix claimed: G1 and G2 kept, as M2 and S2; G3 downgraded to S1; G4 dismissed: `git worktree remove` accepts a missing folder since git 2.20 (not run here; the test needed a delete)). Codex ran (1 must-fix, confirmed: M1). Claude adversarial ran (M4, S4, S5, S6). Dismissed: Gemini's realpath point (`__file__` keeps the `PYTHONPATH` spelling given) and its `ci_checks: []` test point (plan review finding 4 replaced that test with pins).
+
+### Findings
+- [x] (must-fix) The trial merge is left uncommitted (`--no-commit`), so HEAD is still the branch tip and suites that read HEAD test the unmerged code while the line says "trial-merged" (`test_fresh_clone_no_project.sh:56` exports with `git archive HEAD`); commit the merge in the detached throw-away worktree, or say which suites it cannot cover (Codex) — `.claude/skills/run-issue/SKILL.md:1128`
+- [x] (must-fix) Under the manifest-work rule, the case "full-pass fix, no second round" also catches the fix for a failure of the pass before the merge question. The host then runs step 7's pass (no trial merge, no manifest suite), it passes, and the host writes `**After**: publish`/`**Decision**: publish`, which resets step 7's "in a row". A failure that persists is then answered `address` by the host forever and never reaches the owner (Gemini; Claude adversarial) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:860-867`
+- [x] (must-fix) A failure that shows only on the trial-merged tree and is not a conflict leaves the fix pass on the unmerged worktree. Its own suites pass there, and only a conflict tells it to merge `origin/main`. The fix pass cannot reproduce or verify the failure, so the loop spends a round and goes to the owner (lead) — `.claude/skills/address-findings/SKILL.md:109-113`, `.claude/skills/run-issue/SKILL.md:1176-1184`
+- [x] (must-fix) The `run_script_tests.sh` row still says the host runs the full pass "once per pull request, ... at the publish checkpoint before the push", contrary to step 9's second pass (lead; Claude adversarial) — `.agent/knowledge/script_reference.md:61`
+- [x] (suggestion) `origin/main` is read three times (merge, diff, the record's main SHA), and parallel hosts fetch it meanwhile. Pin the SHA once after the fetch and use it for all three, or the record can name a main that was never tested (Gemini) — `.claude/skills/run-issue/SKILL.md:1087-1128`
+- [x] (suggestion) When the owner answers `merge` at a pre-question second failure (his dialog, failure quoted), `action=merge` runs the pass again and asks him a second time. Only an answer to the after-merge dialog is exempt (Gemini) — `.claude/skills/run-issue/SKILL.md:1186-1191,1384-1391`
+- [x] (suggestion) `$(git rev-parse HEAD)` in the stands check names no directory. Write `git -C <worktree> rev-parse HEAD` (Gemini) — `.claude/skills/run-issue/SKILL.md:1100-1102`
+- [x] (suggestion) A `merge` answer that quotes a failure and then does not land still resets "in a row". Say that it does not (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:862-867`
+- [x] (suggestion) Step 7's "It fails" says the fix routes to `review-code --branch` and `publish` again. That holds only before publish; after a failure at the merge question it is the PR-mode review, then triage, then `checkpoint:merge` (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:846-848`
+- [x] (suggestion) `**CI**: none` gets no re-check in step 9's CI bullet, which names only `pending`; and a Copilot check-run requested by hand is not kept out of triage's CI value, so `none` cannot be written then (Claude adversarial; Gemini) — `.claude/skills/run-issue/SKILL.md:1021-1022`, `.claude/skills/triage-reviews/SKILL.md:444`
+- [x] (suggestion) The manifest suite's cost cites CI's 12 to 13 minutes. The implementation's own run reached about 18% in about 10 minutes, and plan 2.5 asked for a measured number. The owner accepted "10 minutes or more", so show him the measured cost (lead) — `.claude/skills/run-issue/SKILL.md:1170-1173`
+- [x] (suggestion) `merge_pr.sh`'s header still says a running review check-run is "one the loop requested (run-issue step 9a)". The file is 2b's, so carry this into 2b's header edit (lead) — `.agent/scripts/merge_pr.sh:150-151` (deferred: merge_pr.sh is Part 2b's file; carry the header edit into Part 2b)
+- [x] (suggestion) Stale "once" wording elsewhere: the hook-rule comment in test_skill_paths.sh ("the host runs the full pass once"), and the dated digest note "the review loop asks Copilot once per pull request" (mark it superseded 2026-11-30, or leave it as history) (lead; Claude adversarial) — `.agent/scripts/tests/test_skill_paths.sh:888`, `.agent/knowledge/inspiration_ros2_agent_workspace_digest.md:877`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `6013ced9`
+**Addressed**: Local Review (Pre-Push) at `ea1eb22d` (2026-12-01 10:24 -05:00)
+**Commits**: bb1b0722, 8d4e8b54, 5c83d843, e22177d0, 794d80cd, a51ab344, 2e2d2073, eb9bb8a8, 272110ec, 3904cc73, 4165649f, 6013ced9
+
+Part 2a round-1 fixes; text only. `merge_pr.sh`, its tests, the ADRs and `.github/workflows` untouched; nothing written states or presumes that the CI wait is removed for any kind of pull request.
+
+### Actions
+- [x] M1 the trial merge is committed (`git merge --no-ff --no-edit <main sha>` on the detached head, host's agent identity via `$WS_ROOT/.agent/scripts/set_git_identity_env.sh`, never pushed, gc'd after the worktree goes), so `HEAD` there is the merged tree; `<head sha>` stays the branch head; no hook runs on it (only the `pre-commit` hook type is installed), so no `--no-verify` (bb1b0722, 8d4e8b54: the first form used a relative path that test_skill_paths.sh's workspace-relative check refused) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] M2 + S4 "in a row" for the pass before the merge question is read from the `merge`/`findings` entries alone, so a `publish` or `rounds` entry between (the manifest rule's host `publish` after a full-pass fix) does not reset it; a `merge` answer resets only once that merge landed; same in the orchestrator's cap sentence and the manifest bullet (5c83d843) — run-issue step 7 and step 9, `orchestrator/SKILL.md`, `host_standing_rules.md` manifest section
+- [x] M3 a non-conflict failure seen on the trial merge: the entry carries `Full pass: failed on <head sha>, trial-merged with main <main sha>`; the handoff has the fix pass merge `origin/main` into the branch first (own commit), reproduce with the quoted suite or hook, then fix; stale review as for a conflict (e22177d0) — run-issue step 9, `address-findings/SKILL.md` step 2
+- [x] M4 the `run_script_tests.sh` row names the pass before the merge question too; a negative pin on "once per pull request, with no SKIP" (794d80cd) — `.agent/knowledge/script_reference.md:61`
+- [x] S1 `<main sha>` read once after the fetch and used for the merge, the file list (`<main sha>...HEAD`) and the line (a51ab344) — run-issue step 9
+- [x] S2 a merge answer to any dialog that quoted a full-pass failure stands; the pass does not run again at `action=merge` (eb9bb8a8) — run-issue steps 9 and 11
+- [x] S3 `git -C <worktree> rev-parse HEAD` (2e2d2073) — run-issue step 9
+- [x] S5 step 7 "It fails" names the post-publish route (PR-mode review, triage, `checkpoint:merge`) (272110ec) — run-issue step 7
+- [x] S6 `**CI**: none` re-read from the merge re-fetch's `ci_checks`; triage leaves a review check-run out of the CI value (3904cc73) — run-issue step 9, `triage-reviews/SKILL.md`
+- [x] S7 no unmeasured number: the one partial run (2026-12-01, shared machine, about 18% in about 10 minutes) and "well over CI's 12 to 13 minutes"; the first full run is the measurement (4165649f) — run-issue step 9
+- [x] S8 `merge_pr.sh` header — `.agent/scripts/merge_pr.sh:150-151` (deferred: merge_pr.sh is Part 2b's file; carry the header edit into Part 2b)
+- [x] S9 suite comment names both host passes; the dated digest note kept and marked superseded 2026-11-30 (6013ced9) — `test_skill_paths.sh`, `inspiration_ros2_agent_workspace_digest.md:877`
+
+### Mechanism choices (for the owner's veto)
+- M1: commit the trial merge (not "say which suites it cannot cover"), with the host's agent identity; the commit is left unreachable for gc.
+- M2: pre-merge "in a row" reads only `merge`/`findings` entries; no change to which pass the manifest rule's full-pass fix runs.
+- S4: a `merge` answer resets only once its merge landed, judged by the same pull request still being open.
+- M3: the fix pass always merges main first when the failed pass ran on a trial merge (no attempt on the unmerged branch first); a new `Full pass: failed on ...` line form records it (the stands check greps `passed` only).
+- S6: a `copilot-pull-request-reviewer` check-run is left out of triage's CI value.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed (the last three read the changed skill and knowledge files). No script changed. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3487873bd11d85d0, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `96e42740`
+**Base**: origin/main
+**Depth**: Standard (reason: governance files changed: host_standing_rules.md and seven skills; whole-diff classification, fix round)
+**Must-fix**: 2 | **Suggestions**: 8
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+Round 2. It reviews the fix pass at code head `6013ced9` (12 commits) for the round-1 review at `1fda1947`, and the whole diff again. The branch contains the current origin/main. test_skill_paths.sh: 287 passed, 0 failed. Untouched, as required: `merge_pr.sh`, its tests, `docs/decisions` and `.github/workflows` (empty diff stat). No sentence states or presumes that the CI wait is removed, for workspace pull requests or any others.
+
+Round-1 must-fix:
+- M1 is closed: the trial merge is committed on a detached head and never pushed, and `<head sha>` stays the branch head. `<main sha>...HEAD` is still the branch's own files, because the merge-base of `<main sha>` and the merge commit is `<main sha>`. Only the `pre-commit` hook is installed (checked in the common git dir), so `git merge` runs no hook.
+- M2 is closed: a host `address` entry is the previous result for the next pass before the question, so a second failure always reaches the owner, never a first one.
+- M3 is closed, apart from MF2 below.
+- M4 is closed.
+
+On the fix pass's own mechanism choices:
+- The new `Full pass: failed on` form is read by nothing that greps `passed`. The stands check greps `^Full pass: passed on ` only, and nothing else in the repository parses the lines.
+- S4's "still open" test is computable but not spelled out (see S4 below).
+- S6 is consistent between triage-reviews and run-issue step 9, apart from MF1.
+- The new pins grep wording. The `--no-commit` and "once per pull request" absence pins do what their titles say.
+
+Cross-model and fresh adversarial reviewers:
+- Gemini ran, 4 must-fix claimed. MF1 and MF2 were kept. Its "step 7 sees the older publish" claim was downgraded to S7: the definition counts merge and findings entries as ends of a pass whichever pass reads them, and the misreading costs at most one host `address`. Its orchestrator `findings` row claim was downgraded to S8. Dismissed: realpath and namespace-package (`repos_manifest/__init__.py` exists, and `__file__` keeps the `PYTHONPATH` spelling); the follow-up issue opened early (the bullet already says "just before `merge_pr.sh`", after the pass); the roadmap exemption (deliberately the merge gate's rule); and the `ci_checks: []` test (plan review finding 4).
+- Codex ran: one must-fix claimed, downgraded to S1 (a mechanism for the owner's veto; CI still waits in 2a), and one suggestion (S2).
+- The fresh Claude adversarial reviewer found no must-fix: S3, S4, S5, S6, and it confirmed MF1.
+
+### Findings
+- [x] (must-fix) The re-fetch check after `**CI**: none` reads `ci_checks` but not the fetch's `Warning: Failed to fetch CI check-runs`, so a failed fetch is shown in the merge dialog as "no CI". Treat that warning as `pending`, as triage does (Gemini; Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1040-1044`
+- [x] (must-fix) A failure of the manifest suite handed to the fix pass, "reproduce it with the quoted suite", gives no `PYTHONPATH` or guard. From the worktree, a plain `pytest` imports the main checkout's editable install and passes silently. Point the fix pass at step 9's guarded command (Gemini) — `.claude/skills/address-findings/SKILL.md:108-118`, `.claude/skills/run-issue/SKILL.md:1186-1190`
+- [x] (suggestion) A merge answer to a dialog that quoted a full-pass failure skips the pass at `action=merge` even when main moved since: a resumed run hours later merges a main nobody tested. Tie the waiver to the head and main SHAs it saw, or list the choice for the owner's veto (Codex) — `.claude/skills/run-issue/SKILL.md:1095-1099`
+- [x] (suggestion) The fix pass merges the moving `origin/main` and not the `<main sha>` the failure line records, so a parallel fetch can hand it a different tree. Merge the recorded SHA (Codex) — `.claude/skills/run-issue/SKILL.md:1186-1188`, `.claude/skills/address-findings/SKILL.md:112-117`
+- [x] (suggestion) If sourcing the identity script fails, the `&&` chain stops before the merge. Say whether that counts as a failed pass, and remove the trial worktree on that path too (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1161-1163`
+- [x] (suggestion) "Still open" is not spelled out. Name `gh pr view <M> --json state,mergedAt` and the closed-unmerged case. Name `merge-refused` as an entry that can carry the `Full pass:` line held from a pass at `action=merge` (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:866-872,1112-1116`
+- [x] (suggestion) The previous result for the pass before the question is read across the whole timeline, so a failure from a pull request closed unmerged makes the replacement's first failure look like a second. Scope the read to `pr_start.py`'s pull-request start (Gemini; Claude adversarial) — `.claude/skills/run-issue/SKILL.md:875-883`
+- [x] (suggestion) Only the non-conflict trial failure writes a greppable `Full pass: failed on` line. Writing it on every failure record, the owner's included, would let a resumed host read "in a row" without parsing prose (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1110-1116`
+- [x] (suggestion) Under the manifest rule, a step-7 pass run after a pre-merge fix could be read as seeing only `publish`/`rounds` entries. Say that merge and findings entries count for every pass. That pass is also spent again at `checkpoint:merge`, where step 7's line never stands for a manifest branch (Gemini) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:853-863`
+- [x] (suggestion) The orchestrator's `findings` row lets the host answer `address` unconditionally, while run-issue gives the owner a findings dialog re-shown after his merge answer failed the pass. Add the same exception the `merge` row has (Gemini) — `.claude/skills/orchestrator/SKILL.md:78`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 1 of 3)
+
+**Branch**: feature/issue-550 at `306fed53`
+**Addressed**: Local Review (Pre-Push) at `96e42740` (2026-12-01 10:43 -05:00)
+**Commits**: 64c3d713, 7f98f0e1, 017cf1c0, e904a3ca, 61c45a28, ba7ae20a, 306fed53
+
+Part 2a round-2 fixes; text only. `merge_pr.sh`, its tests, the ADRs and `.github/workflows` untouched; nothing states or presumes the CI wait is removed for any kind of pull request.
+
+### Actions
+- [x] MF1 the `**CI**: none` re-check reads the fetch's stderr too: `Warning: Failed to fetch CI check-runs` is CI not known, treated as `pending`, never no CI; pinned (64c3d713) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] MF2 a manifest suite failure is reproduced with step 9's guarded command (`PYTHONPATH` and import guard), never a plain `pytest`; pinned in both skills (7f98f0e1) — run-issue step 9, `address-findings/SKILL.md` step 2
+- [x] S2 the fix pass merges the failure line's `<main sha>` after `git fetch origin main`, never the moving `origin/main` (7f98f0e1, same sentences as MF2)
+- [x] S6 every failure record carries `Full pass: failed on <head sha>, <form>`, owner's answers and conflicts included (017cf1c0) — run-issue step 9
+- [x] S1 a merge answer over a quoted failure stands only while that line's head and main pass the stands test; otherwise the pass runs again (017cf1c0) — run-issue steps 9 and 11
+- [x] S3 a failed identity script: no pass ran, nothing passed, no branch failure recorded; trial worktree removed, merge made again, else told to the owner (e904a3ca) — run-issue step 9
+- [x] S4 "still open" is `gh pr view <M> --json state,mergedAt` reading `OPEN`; `merge-refused` carries the `Full pass:` line and counts as a pass end (61c45a28) — run-issue steps 7 and 9
+- [x] S5 the pre-merge "in a row" reads only this pull request's entries (`**When**` not before `gh pr view <M> --json createdAt`), so an earlier pull request's failure, merged or closed unmerged, does not count; orchestrator sentence aligned (61c45a28) — run-issue step 7, `orchestrator/SKILL.md`
+- [x] S7 every pass reads the merge/findings entries (61c45a28); under the manifest rule the fix for a failed pre-merge pass is checked by that pass (trial merge, manifest suite), which then stands at `checkpoint:merge`; manifest bullet only, no rule row or quoted words changed (ba7ae20a) — `host_standing_rules.md:56`, run-issue step 7
+- [x] S8 orchestrator `findings` row: host `address` for a failed pass only before the dialog; every answer to a dialog quoting a full-pass failure is the owner's (306fed53) — `orchestrator/SKILL.md:78`
+
+### Mechanism choices (for the owner's veto)
+- S5: "this pull request" is judged by the entry's `**When**` against the pull request's `createdAt`, not by `pr_start.py` (which draws no boundary at a pull request closed unmerged).
+- S7: after a pre-merge fix under the manifest rule, a later pre-merge failure still goes to the owner even when that re-run passed in between (only `merge`/`findings`/`merge-refused` entries reset it): conservative, may reach him once early.
+- S3: an identity failure is a host setup problem, not answered `address`.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3487873bd11d85d0, resume 2 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `2e9f326e`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+A narrow convergence check of the round-2 findings and the fix diff `96e42740..306fed53`. Cross-model: skipped (round-3 convergence check, per handoff). A fresh Claude adversarial read ran on the fix diff: F1 kept as the must-fix, F2 to F4 as suggestions. test_skill_paths.sh: 287 passed, 0 failed. Untouched, as required: `merge_pr.sh`, its tests, `docs/decisions` and `.github/workflows`. No sentence presumes the CI wait is removed.
+
+Round-2 findings:
+- MF1 and MF2 are closed.
+- S1 to S8 are addressed. On S1: the waiver uses the stands test, which passes a record-only head move (`_bookkeeping.sh --review` exits 0), so a progress entry does not void his answer; only a change to code or main reruns the pass. But see the must-fix below.
+- On the pins: the count is unchanged because the fix added fragments to existing `has` calls, and each `has` passes or fails as one check. Checked by mutation: in a copy under the session scratchpad, removing the MF1 sentence from run-issue and the MF2 wording from address-findings made those two checks fail (284 passed, 3 failed; the third failure was the copy not being a git repository).
+
+The fix pass's own choices:
+- S5: the `createdAt` scope covers only the pass before the merge question, which always has a pull request. Step 7's pass is not scoped (see the F2 suggestion).
+- S7: conservative. At worst the owner is asked once early; there is no loop.
+- S3: sound.
+
+### Findings
+- [x] (must-fix) The owner's waiver of a failed pass "stands" only when its `Full pass: failed on` line passes the stands test, and that test requires the manifest suite's count on a manifest branch. A failed line has no count when the guard failed or the suite never ran, so on such a branch every `merge` answer reruns the pass, fails, and asks him again: a loop. Say that the count condition does not apply to a failed line, and give its own grep (`^Full pass: failed on `) (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:1094-1100,1133-1145`
+- [x] (suggestion) "Every pass, step 7's included, reads all of these", but the `createdAt` scope is written only for the pass before the merge question. A failure from a pull request of this issue that was closed unmerged therefore makes step 7's first failure on a new pull request look like a second one. With no pull request, no merge or findings entry should count (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:858-867`
+- [x] (suggestion) Under the manifest rule, the host's `publish` that carries a passed line from the pass before the merge question does not reset an earlier failure, so a later first failure at `checkpoint:merge` goes to the owner. This is conservative, and the fix pass listed it for veto (Claude adversarial) — `.agent/knowledge/host_standing_rules.md:56`, `.claude/skills/run-issue/SKILL.md:884-890` (deferred: conservative on purpose: it only sends a failure to the owner one round early; listed for his veto)
+- [x] (suggestion) A conflict entry now also carries `failed on …, trial-merged with main <main sha>`, so address-findings step 2 gives a conflict two rules (merge `origin/main`, or merge the recorded SHA). Make the conflict case use the recorded SHA too (Claude adversarial) — `.claude/skills/address-findings/SKILL.md:108-123`
+- [x] (suggestion) The orchestrator's `findings` row "`address`, but for a full pass that failed only before the dialog was shown" can be read as restricting the host's `address` for review findings. Also, no pass runs before a `findings` dialog (step 9 "When" names only `checkpoint:merge`), so that clause never applies (lead) — `.claude/skills/orchestrator/SKILL.md:78`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left one must-fix open, and a must-fix is not published past; first host address at rounds for this pull request)
+**After**: rounds
+**Decision**: address
+
+Host answer under /orchestrator's checkpoint table. Read: the round 3 Local Review (Pre-Push) at 1c216c70 (narrow convergence check, no cross-model reviewers; ship line "round 3: 1 mechanical must-fix (prev 2), not rising"). Must-fix counts by round: 4, 2, 1.
+
+Open: F1 (must-fix), the owner's waiver of a failed pass only holds while the `Full pass: failed on` line passes the stands test, which on a manifest branch needs a suite count a failed line can lack, so each of his merge answers would rerun the pass and ask him again without end (run-issue/SKILL.md 1094-1100, 1133-1145). Suggestions F2 (step 7's "in a row" not scoped before a pull request exists), F3 (under the manifest rule a host publish with a passed line does not reset an earlier failure; conservative), F4 (a conflict entry matches two address-findings rules), F5 (the orchestrator's findings-row exception is ambiguous).
+
+The fix pass fixes F1, F2, F4 and F5. F3 is left as it is and deferred: it only sends a failure to the owner one round early, and is listed for his veto.
+
+The full pre-commit pass is not run now: it runs once publish is the chosen answer.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 2 of 3)
+
+**Branch**: feature/issue-550 at `94ff400e`
+**Addressed**: Local Review (Pre-Push) at `2e9f326e` (2026-12-01 10:53 -05:00)
+**Commits**: 9d5040d0, 9a55b20b, 7edee44f, 94ff400e
+
+Part 2a round-3 fixes; text only. `merge_pr.sh`, its tests, the ADRs, workflows and every script's behaviour untouched; nothing presumes the CI wait is removed.
+
+### Actions
+- [x] F1 his waiver over a failed pass checks only the head and main parts of the stands test, with no manifest count condition, and the failed line has its own grep (`^Full pass: failed on `); pinned (9d5040d0) — `.claude/skills/run-issue/SKILL.md` step 9
+- [x] F2 step 7's pass reads "in a row" from `pr_start.py`'s pull-request start (step 13); that boundary follows a `merge` answer only, so a pull request closed unmerged draws none and the reading is conservative (owner asked one round early), said in the text; pinned (9a55b20b) — run-issue step 7
+- [x] F3 manifest-rule publish does not reset an earlier pre-merge failure — `host_standing_rules.md:56` (deferred: conservative on purpose: it only sends a failure to the owner one round early; listed for his veto)
+- [x] F4 one rule: whenever the entry says `trial-merged with main <main sha>`, conflict or not, the fix merges that recorded SHA first; run-issue's conflict sentence matches (7edee44f) — `address-findings/SKILL.md` step 2, run-issue step 9
+- [x] F5 no pass runs before a `findings` dialog, so the host-column exception is removed; the owner column keeps every answer to a `findings` dialog shown again after his merge answer failed the pass (94ff400e) — `orchestrator/SKILL.md:78`
+
+### Mechanism choices (for the owner's veto)
+- F2: no script change; a pull request closed unmerged still counts toward "in a row" for step 7's pass.
+
+### Suites
+Each run on its own: test_skill_paths.sh: 287 passed, 0 failed; test_checkpoint_269.sh: 43 passed, 0 failed; test_package_issue_loop.sh: 228 passed, 0 failed; test_dispatch_phase.sh: 244 passed, 0 failed. No script changed. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 10:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3487873bd11d85d0, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `9a85037a`
+**Base**: origin/main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 4 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Narrow convergence check of round 3's F1 to F5 and the fix diff `2e9f326e..94ff400e`. Cross-model: skipped (round-4 convergence check, per handoff). The adversarial read was done by the lead, on the 27 changed lines only. test_skill_paths.sh: 287 passed, 0 failed. Untouched: `merge_pr.sh`, its tests, `docs/decisions`, `.github/workflows`. No sentence presumes the CI wait is removed.
+
+- F1 is closed. The waiver reads `^Full pass: failed on ` and tests only the head and main parts, with no manifest-count condition, so on a manifest branch too his merge answer stands while the head and main are unchanged (records-only moves pass `_bookkeeping.sh --review`). The new fragments sit in an existing `has` call, which fails when any fragment is missing (checked from `has()` in the test's source; no copy made).
+- F2 is closed. It is true of `pr_start.py`: only a `**Decision**: merge` at `merge` or `findings` arms the boundary, so a pull request closed unmerged draws none. The new text says so, and step 13's "Where a pull request ends" exists.
+- F3 was deferred by the host (conservative, listed for the owner's veto). It is not counted.
+- F4 is closed. Address-findings and run-issue step 9 now give one rule: merge the recorded `<main sha>`, a conflict included. Neither file still says to merge `origin/main` into the branch.
+- F5 is closed. The `findings` row gives the host `address` and the owner every answer to a findings dialog shown again after a failed pass on his merge answer. That matches run-issue step 9, where no pass runs before a `findings` dialog.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the full pass failed; the owner's 2026-11-13 rule sends a failure back as findings)
+**After**: publish
+**Decision**: address
+
+The round 4 pre-push review approved with nothing open (9834095f). The host's full pre-commit pass on that head, main at cf023119 already contained, failed in one hook; every other hook passed and no hook rewrote a file.
+
+Failing hook: validate-script-tests (exit code 2). 53 of 54 suites passed. The failing lines:
+
+```
+--- run_script_tests: test_plugin_manifest.sh FAILED, left files in its TMPDIR, in 1s (50 of 54 done)
+test_plugin_manifest: 12 passed, 0 failed
+run_script_tests: FAILED at test_plugin_manifest.sh (suite 23 of 54) after 1s — it left 1 entry behind in TMPDIR (/tmp/run-script-tests.TQ0az8/tmp/test_plugin_manifest.sh):
+/tmp/run-script-tests.TQ0az8/tmp/test_plugin_manifest.sh/claude-1000
+run_script_tests: 1 of 54 suites failed in 316s: test_plugin_manifest.sh
+```
+
+Not caused by this branch: the same runner on the main checkout at 3638065d, unchanged, fails the same way ("run_script_tests: 1 of 54 suites failed in 318s: test_plugin_manifest.sh"). The suite's twelve assertions pass; its last one runs `claude plugin validate .` (claude 2.1.333 on this machine), and the entry left behind is named `claude-<uid>`. This branch changes neither the suite nor the plugin files; the suite is in scope because skill text changed. CI has no claude CLI, so it skips that assertion and does not see this.
+
+The fix goes through the loop on this branch, since every full pass on a machine with the claude CLI fails until it is fixed: the suite must not leave that entry behind; the runner's leak check is not weakened.
+
+The previous full-pass result was a pass (the publish checkpoint of 2026-11-30 13:54), so this is not a second failure in a row.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 3 of 3)
+
+**Branch**: feature/issue-550 at `a201a31a`
+**Addressed**: host full pass at 9a85037a (Checkpoint 2026-12-01 11:16 -05:00)
+**Commits**: a201a31a
+
+Cause confirmed: `claude plugin validate .` (claude 2.1.333) creates a `claude-1000` directory under `$TMPDIR` and leaves it; run with `TMPDIR` set to an empty scratch directory, it left exactly `claude-1000` there. Same failure on unchanged main, so not caused by this branch.
+
+### Actions
+- [x] host full pass: `test_plugin_manifest.sh` left `claude-1000` in its TMPDIR (hook `validate-script-tests`, exit 2) — the `claude plugin validate` call now runs with `TMPDIR` set to a `mktemp -d` directory of the suite's own, removed by an EXIT trap (the suite had none); the assertion is unchanged and the runner's leak check untouched; robust when the CLI creates nothing — `.agent/scripts/tests/test_plugin_manifest.sh:131-138`
+
+### Suites
+Through the runner, `bash .agent/scripts/tests/run_script_tests.sh -j 1 --files .agent/scripts/tests/test_plugin_manifest.sh` (before the fix: "FAILED at test_plugin_manifest.sh ... it left 1 entry behind in TMPDIR"): after it, test_plugin_manifest: 12 passed, 0 failed; "run_script_tests: all 5 suites passed in 65s (scoped run, 5 of 59)". The runner itself was not touched, so test_run_script_tests.sh was not run. The full pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 11:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `cb0f9f5c`
+**Base**: origin/main
+**Depth**: Standard (reason: round 5 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 5 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: commit `a201a31a` only (test_plugin_manifest.sh gives `claude plugin validate` its own `mktemp -d` TMPDIR, removed by an EXIT trap). Cross-model: skipped (round-5 convergence check, per handoff). Checked: the trap removes only the quoted `mktemp -d` path, set before the trap under `set -u`; the suite has no other trap and sources nothing; exit status is unchanged (probe: EXIT trap after a failing last command keeps rc=1); with claude hidden from PATH the assertion is skipped, 11 passed, rc 0, nothing left in TMPDIR; the assertion and the runner's leak check are unchanged (runner not in the diff). Runner run `-j 1 --files test_plugin_manifest.sh`: all 5 scoped suites passed, no leak.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:20 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the round 5 pre-push review approved with nothing open, and the full pre-commit pass passed on the head to be pushed)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on ed5b0adf, contains main cf023119
+
+Host answer under /orchestrator's checkpoint table. Read: the round 5 Local Review (Pre-Push) at ed5b0adf (approved, no findings; it reviewed the one commit a201a31a that fixes the suite the earlier full pass failed on). The full pre-commit pass, every hook with no SKIP, over the branch's changed files: every hook passed, exit 0, no file rewritten. origin/main was fetched after the pass and is still cf023119, which the branch contains.
+
+Rounds of this pull request: round 1 (Gemini and Codex) 4 must-fix; round 2 (Gemini and Codex) 2 must-fix; round 3 (convergence) 1 must-fix; round 4 (convergence) approved; a failed full pass (a suite that fails on unchanged main too); round 5 (convergence, the suite fix only) approved.
+
+Deferred, not fixed in this pull request: round 1's S8 (a comment in merge_pr.sh still says the loop requests Copilot; merge_pr.sh is Part 2b's file) and round 3's F3 (under the manifest rule a host publish with a passed line does not reset an earlier failure; conservative, listed for the owner's veto).
+
+Correction: the checkpoint above stamped 2026-12-01 11:16 was written at about 11:08; the stamp was the host's mistake. The order of entries in this file is the true order.
+
+This pull request is Part 2a only (the loop text) and says Part of #550. Part 2b is not planned: the owner's answer of 2026-12-01 replaces O2 and is recorded as a restart before 2b.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #639 at `11b20205`
+**Sources**: 2 (Local Review (Pre-Push) round 5 @ `cb0f9f5c`, recorded at `ed5b0adf`, approved, nothing open, covering `11b20205` via bookkeeping (the diff `cb0f9f5c..11b20205` is this issue's `progress.md` only); CI rollup). Rounds 1 to 4 (@ `ea1eb22d`, `96e42740`, `2e9f326e`, `9a85037a`) are earlier rounds: every finding is ticked and closed by the Implementation entries after them, round 4 approved, and round 5 approved the one fix for the host's failed full pass. No pull-request review and no conversation comment: no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `11b20205`: no open local finding, no dropped entry, no GitHub comment, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Part 2a of issue 550 (the loop text); the reviews of pull request 619, an earlier part, are not this pull request's. CI at the fetch: 10 check-runs on the head, 2 concluded success (Validate Documentation, twice), 8 not concluded (Lint (pre-commit), Validate Adapter Contract, repos-manifest tests on Python 3.10 and 3.14, each twice). The branch contains `origin/main` `cf023119`, unchanged since the host's full pass (`Full pass: passed on ed5b0adf, contains main cf023119`).
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour, so not a defect that must not merge)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #639 at `11b20205`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Codex ran (EXIT=0, about 1 minute, 11-line findings file, 2 findings). Lead judgment: both confirmed against the text at `11b20205`. Codex's must-fix is lowered to a suggestion: a `git merge` that fails without a conflict (e.g. commit signing, not configured on this machine) exits non-zero with git's own error, so the host is not misled silently, and the ordinary path (clean merge or conflict) is covered; the text still never says the pass runs only after the merge command exited 0.
+
+### Findings
+- [ ] (suggestion) Trial merge: say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (e.g. a signing failure) is an operational failure: remove the trial worktree and report it, as for the identity script (Codex) — `.claude/skills/run-issue/SKILL.md:1188`
+- [ ] (suggestion) Leftover cleanup force-removes every registered worktree ending `/trial-merge-issue-<N>`, including one in another session's scratchpad that may still be running a background suite; limit it to this session's path, or check the earlier runner has stopped (Codex) — `.claude/skills/run-issue/SKILL.md:1175`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3285ad3ab30d0c1a, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #639 at `11b20205`
+**Sources**: 3 (Local Review (Pre-Push) round 5 @ `cb0f9f5c`, approved, nothing open, covering `11b20205` via bookkeeping; Local Review (Codex cold read) @ `11b20205`, approved, 2 suggestions; CI rollup). No pull-request review and no conversation comment at the second fetch; no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `11b20205`: the cold read's 2 open boxes, no dropped entry, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Second triage, after the cold read. CI at the fetch (11:25): 10 check-runs on the head; 4 concluded success (Validate Documentation and Validate Adapter Contract, each twice), 6 not concluded (Lint (pre-commit), repos-manifest tests on Python 3.10 and 3.14, each twice). None failed.
+
+Cold read, judged against `.claude/skills/run-issue/SKILL.md` at `11b20205`:
+- Trial merge exit status (Codex: must-fix; lead: suggestion): valid, kept as a suggestion. The text handles the conflict ("no pass runs") and a failed identity script, but not a `git merge` that exits non-zero without unmerged files; a host that went on would run the pass on the unmerged tip and record `trial-merged with main <sha>`, a line the stands check then accepts. Not must-fix: on this machine no such cause is in reach (`commit.gpgsign` unset; the worktree is fresh, so no untracked file blocks the merge; `<main sha>` was just fetched), git prints its error and exits non-zero in the host's own command, and `merge_pr.sh` still gates the merge on CI.
+- Leftover cleanup removes any `/trial-merge-issue-<N>`: false positive, below.
+
+### Findings
+- [x] (suggestion, Local Review (Codex cold read) @ `11b20205`) Trial merge: say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; a non-zero exit with no unmerged files is an operational failure handled as the identity script's is (remove the trial worktree, no pass, nothing recorded as passed or as a branch failure; say so to the owner when it cannot be fixed) — `.claude/skills/run-issue/SKILL.md:1188-1205`
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+- [x] (suggestion, Local Review (Codex cold read) @ `11b20205`) Leftover cleanup force-removes every registered worktree ending `/trial-merge-issue-<N>`, another session's included — `.claude/skills/run-issue/SKILL.md:1175-1179` (false positive: see the False positives section; ticked so the loop does not raise it)
+
+### False positives
+- (Local Review (Codex cold read)) The leftover cleanup can force-remove another session's live trial worktree for the same issue — a trial worktree is registered in this checkout's git directory, so only a session on this machine driving issue `<N>` makes one, and only the host makes one, at step 9's pass. A live second driver of the same issue is out of contract ("One driver per issue", ADR-0014 and run-issue's section of that name). The remaining case is a leftover whose run was cut off: its pass result has no reader, since the loop records a pass only in the run that made it, so removing it, even with an orphaned suite still running in it, discards nothing the loop would use; that is the cleanup's purpose. A workspace issue and a project issue with the same number live in different repositories' worktree lists and cannot collide.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 11:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open and its fix is a few sentences; a review with open findings is sent back for fixes, merging past it is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Host answer under /orchestrator's checkpoint table. Read: the Integrated Review at b75c1c76 (pull request 639, head 11b20205; CI pending, 4 of 10 check-runs passed, none failed; Reviews-read none).
+
+Open: one suggestion from Codex's cold read, judged valid by triage: the trial-merge text should say the pass runs, and `trial-merged with` is recorded, only when `git merge` exited 0; any other non-zero exit without unmerged files (a signing failure, for one) is an operational failure: the trial worktree is removed and it is reported, as for the identity script (`.claude/skills/run-issue/SKILL.md:1188`). Codex called it must-fix; the lead reviewer and triage lowered it to a suggestion.
+
+The cold read's second suggestion (the leftover cleanup removing another session's trial worktree) was judged a false positive by triage: two live drivers of one issue are against ADR-0014, and a cut-off run's leftover has no result anyone reads.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #639 at `ce454843`
+**Addressed**: Integrated Review at `11b20205` (2026-12-01 11:25 -05:00)
+**Commits**: ce454843
+
+### Actions
+- [x] Trial merge: the `git merge` now has three stated outcomes. Exit 0: the pass runs on the merged tree, and only then may the record say `trial-merged with`. Non-zero with unmerged files: a conflict, as before. Non-zero with no unmerged files (a signing failure, for one): an operational failure, no pass, no `Full pass:` line, trial worktree removed, handled as the identity script's failure. The command block already joins with `&&`, so no block change. The removal sentence now names the operational failure too. New pin in `test_skill_paths.sh`, the conflict pin updated to the new wording — `.claude/skills/run-issue/SKILL.md:1207-1229`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
+- Full pre-commit pass and the other suites left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #639 at `4850dbdf`
+**Depth**: Deep (reason: fix-round re-review, round 2 of this pull request; whole diff 2190 lines across 20 files, skill files included)
+**Must-fix**: 1 | **Suggestions**: 5
+
+Scope: the fix `git diff 11b20205 ce454843` against the cold read's open suggestion (trial merge exit status), within the whole pull request at the Deep tier. Specialists: static (`test_skill_paths.sh`: 288 passed, 0 failed; shellcheck not installed, so not run), governance and plan drift (the fix stays in step 9's planned text, with its pin added; no consequence missing), Claude adversarial (fresh sub-agent), cross-model: Gemini ran (EXIT=0, 13 findings), Codex ran (EXIT=0, 1 finding).
+
+The cold read's finding is closed in substance: the three outcomes are stated, the `&&` chain matches them, an operational failure writes no `Full pass:` line, so it never reaches `address-findings` and step 11 merges nothing on it, and the new pin matches the new sentences (each pinned string appears once). One sentence of the fix contradicts the record rule, below.
+
+Judged and dropped: Gemini's worktree-cleanup order (probe: `git worktree remove --force` on a registered worktree whose folder is gone exits 0 and unregisters it); Gemini's `grep | tail -n 1` scope, the import-guard symlink and `None` cases (they fail closed), the `createdAt` minute precision, the EXIT trap in `test_plugin_manifest.sh` (round 5 checked that the suite has no other trap), "reads all of these" against step 9's narrower rule (the general rule followed by an explicit exception), and its follow-on items 12 and 13 (13 is the deferred round 3 F3). Codex's and the adversarial reviewer's leftover-cleanup concurrency point: already a triaged false positive (Integrated Review 2026-12-01 11:25).
+
+### Findings
+- [x] (must-fix) "Only this outcome lets the record say `trial-merged with`" contradicts the record rule ("a trial merge that conflicts included (as `trial-merged with`)", line 1148-1149), the failure paragraph's `Full pass: failed on ..., trial-merged with main` (line 1233) and `address-findings` (line 113-114), which rely on a conflict's failed line carrying the `<main sha>`; say a passed line instead, e.g. "Only this outcome lets a `Full pass: passed on` line say `trial-merged with`", and update the pin — `.claude/skills/run-issue/SKILL.md:1212-1213`
+- [x] (suggestion) "A failure that is not a conflict but was seen on the trial merge goes back the same way" now follows a third outcome that is also not a conflict yet must not go back; name it a failure of the pass (a hook or suite) — `.claude/skills/run-issue/SKILL.md:1230`
+- [x] (suggestion) The record bullet lists the checkpoints that hold a pass's line as `publish`, `rounds`, `merge` or `findings`, leaving out `merge-refused`, which lines 861 and 1154 include (Gemini) — `.claude/skills/run-issue/SKILL.md:1124-1126`
+- [x] (suggestion) The operational failure (and the identity-script failure it copies) says "say so to the owner at the checkpoint instead of answering it", but at `action=merge` the owner has already answered and no dialog is up; say: no merge, stop and report to him (adversarial) — `.claude/skills/run-issue/SKILL.md:1203-1205,1226-1228`
+- [x] (suggestion) Step 7's pass lists files with the moving `origin/main` while the record rule says the pass's file list uses the one `<main sha>` read, "never `origin/main` again"; scope that claim to step 9 or give step 7 the same SHA (adversarial, Gemini) — `.claude/skills/run-issue/SKILL.md:803,1134-1140`
+- [x] (suggestion) A `Warning: Failed to fetch CI check-runs` on the re-fetch is treated as `pending` only after `**CI**: none`; after `**CI**: pending` an empty `ci_checks` with that warning could read as CI finished; apply the warning rule to every re-fetch (Gemini) — `.claude/skills/run-issue/SKILL.md:1050-1058`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9d565629f5c4ec61, resume 1 of 3)
+
+**PR**: #639 at `dbb7ccc5`
+**Addressed**: Local Review at `4850dbdf` (2026-12-01 11:36 -05:00)
+**Commits**: dbb7ccc5
+
+### Actions
+- [x] (must-fix) Exit 0 now "lets a `Full pass: passed on` line say `trial-merged with`", so a conflict's failed `trial-merged with` line (record rule, `address-findings` step 2) stands; pin updated — `.claude/skills/run-issue/SKILL.md:1217-1218`
+- [x] The paragraph after the three outcomes now opens "A failure of the pass itself (a hook or suite) on the trial merge's tree goes back the same way as a conflict"; pinned — `.claude/skills/run-issue/SKILL.md:1236-1237`
+- [x] The record bullet lists `merge-refused` beside `publish`, `rounds`, `merge`, `findings`; pin updated — `.claude/skills/run-issue/SKILL.md:1126-1127`
+- [x] Identity-script and operational failures: at `action=merge`, do not merge, stop and report to him; both pinned — `.claude/skills/run-issue/SKILL.md:1207-1210,1232-1234`
+- [x] The one-SHA rule is scoped to step 9; step 7's pass lists files against `origin/main` and its line names the SHA read just before it (the smaller edit: changing step 7's command would ripple into `script_reference.md`); pinned — `.claude/skills/run-issue/SKILL.md:1136-1143`
+- [x] The CI fetch warning is treated as `pending` on every re-fetch, whatever triage recorded; pin updated — `.claude/skills/run-issue/SKILL.md:1050-1058`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed`
+- Full pre-commit pass and the other suites left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a094f2b09c5733a93, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #639 at `69f3b074`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the round 2 Local Review's six findings (at `4850dbdf`, recorded at `69510446`) and `git diff 4850dbdf dbb7ccc5` (`run-issue/SKILL.md`, its pins in `test_skill_paths.sh`); `69f3b074` adds only this issue's `progress.md`. Cross-model: skipped (round-3 convergence check, per handoff). `test_skill_paths.sh`: 288 passed, 0 failed. Each changed or new sentence is pinned verbatim.
+
+Round 2's findings, all closed:
+- F1 (must-fix) closed: "Only this outcome lets a `Full pass: passed on` line say `trial-merged with`" now agrees with the record rule's conflict case (line 1149), the failure paragraph's `failed on ..., trial-merged with` line (1238) and `address-findings` (113-114).
+- F2 closed: the paragraph now names "a failure of the pass itself (a hook or suite)", so the operational outcome no longer reads as going back as a finding; the manifest guard's failure is a failed pass, covered as a suite's.
+- F3 closed: `merge-refused` added to the record bullet's list, matching lines 861 and 1154.
+- F4 closed: both the identity-script failure and the operational outcome now say, at `action=merge`, do not merge, stop and report to him; consistent with step 11, whose return to the answered checkpoint is for a recorded pass failure.
+- F5 closed: the one-SHA claim is scoped to step 9, and step 7's file list against `origin/main` is stated. True and sufficient: `<main sha>` is still read once right after the fetch, and a fast-forward of `origin/main` during step 7's pass leaves the merge base of `origin/main...HEAD` unchanged for a head that contains or is behind the SHA read, so the file list is the one that SHA gives; step 7 runs on the head itself, so its `contains` or `not merged in` line is true of that SHA, and only a `contains` line equal to the current tip can stand later.
+- F6 closed: the fetch warning is now `pending` on every re-fetch, "never as no CI and never as CI finished", ahead of the `pending` and `none` cases.
+
+No new contradiction found with the passages the changes cite.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3285ad3ab30d0c1a, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #639 at `69f3b074`
+**Sources**: 2 (Local Review round 3 @ `69f3b074`, convergence check, approved, nothing open; CI rollup). Earlier rounds: the Codex cold read @ `11b20205` (stale: `test_skill_paths.sh` changed since) had 2 open boxes, the trial-merge exit status closed by `ce454843` and the leftover cleanup ruled a false positive in the Integrated Review of 2026-12-01 11:25; PR-mode round 2 @ `4850dbdf` (Gemini and Codex; 1 must-fix, 5 suggestions), every one ticked and closed by `dbb7ccc5` and confirmed closed by round 3. No pull-request review and no conversation comment at this fetch; no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `69f3b074`: no open local finding, no GitHub comment, no candidate; one dropped entry, the cold read (stale), ruled on as above.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Third triage, after two fix rounds. CI at the fetch (11:38): 10 check-runs on `69f3b074`, 0 concluded, 10 not concluded (Lint (pre-commit), Validate Documentation, Validate Adapter Contract, repos-manifest tests on Python 3.10 and 3.14, each twice); none failed. The head contains `origin/main` `cf023119`. The local commit after `69f3b074` adds only this issue's `progress.md` (round 3's record).
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 12:27 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Full pass: passed on c23eacc4, contains main cf023119
+
+The owner's answer in the dialog, to "Merge pull request 639?": "Merge (Recommended)". The option read: "Merges 639 into main the normal way (CI already green, no skip flags). The issue stays open for the remaining parts. Undo: revert the merge commit on main." So merge_pr.sh is run with no relaxing flag.
+
+The dialog showed: what part 2a does (skill and rules text plus one test fix; the merge script untouched, so merges still wait on CI); W1 the host's full local pass on a trial merge with main before every merge question and again at the merge answer if anything moved; W2 no Copilot request, one cross-model cold read; W3 a failed pass sent back once, a second in a row to the owner; W4 the plugin manifest suite's leftover fixed; R1 five rounds before publishing (7 must-fix found and fixed), Codex's cold read and two more rounds (1 must-fix, fixed), last round approved, triage with nothing open (Integrated Review at c23eacc4, Reviews-read none); R2 CI passed all 10 jobs on the pushed head 69f3b074, the host's full pre-commit pass passed on the same code (head c23eacc4, records only above dbb7ccc5), main not moved, GitHub reporting mergeable and clean; R3 Gemini ran three times and Codex four, Copilot not requested on his word of 2026-11-30; D1 the stale comment in merge_pr.sh left for the next part; D2 the conservative manifest-rule behaviour left as is; D3 the host's narrow `address` at a merge checkpoint for a failed pass. The cold read ran for this pull request, so step 9a has nothing to route. The re-fetch on his answer: 0 reviews, 0 comments; main still cf023119.
+
+Part 2a of the issue: the pull request says Part of #550, so the issue stays open. Before Part 2b is planned, the owner's answer of 2026-12-01 is recorded as a restart: asked "Is the goal that merges behave the same in the workspace and in a project, with the CI wait something each root chooses?", he answered "q1 yes". It replaces O2.
