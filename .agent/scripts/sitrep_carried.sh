@@ -371,7 +371,9 @@ def main():
     if WITH_ROADMAP:
         stale = []
         read = 0
-        for raw in sys.stdin.read().splitlines():
+        # split("\n"), not splitlines(): a cell may hold U+2028, \x0c or
+        # another character splitlines() would also break the row at.
+        for raw in sys.stdin.read().split("\n"):
             f = raw.split("\t")
             if len(f) != 7:
                 continue

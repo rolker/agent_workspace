@@ -337,6 +337,15 @@ go --repo "$SLUG" --roadmap "$SB/crlf.md"
 clean crlf && grep -qxF "stale_row=3${T}Crlf row${T}planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
     && pass "CRLF row read" || fail "crlf: $OUT"
 
+echo "TEST: a line or page separator inside a cell does not drop the row"
+reset
+printf '| Item | Issue | Status |\n|---|---|---|\n| Sep\xe2\x80\xa8row | #14 | planned |\n| Feed\x0crow | #16 | planned |\n' > "$SB/sep.md"
+go --repo "$SLUG" --roadmap "$SB/sep.md"
+clean sep && grep -qx 'roadmap_rows=2' <<< "$OUT" \
+    && grep -qxF "stale_row=3${T}Sep row${T}planned${T}#14 Issue 14${T}2026-10-09${T}NOT_PLANNED" <<< "$OUT" \
+    && grep -qxF "stale_row=4${T}Feed row${T}planned${T}#16 Issue 16${T}2026-10-01${T}unstated" <<< "$OUT" \
+    && pass "U+2028 and a form feed in an Item cell: both rows read and printed safe" || fail "sep: $OUT"
+
 echo "TEST: the deadline counts the roadmap read too"
 reset
 slow="$SB/slowbin"
