@@ -343,6 +343,18 @@ go --repo "$SLUG" --roadmap docs/dir.md --root "$repo" --ref feature
 clean ref-dir && [[ "$OUT" == "carried=unknown (the roadmap docs/dir.md cannot be read on feature)" ]] \
     && [[ ! -s "$SB/calls" ]] && pass "a directory at the roadmap path: unknown, not a tree listing read as 0 rows" || fail "ref-dir: $OUT"
 
+ln -s roadmap.md "$repo/docs/link.md"
+g -C "$repo" add docs/link.md && g -C "$repo" commit -qm link
+rm -f "$SB/calls"
+go --repo "$SLUG" --roadmap docs/link.md --root "$repo" --ref feature
+clean ref-link && [[ "$(g -C "$repo" ls-tree feature -- docs/link.md)" == 120000\ blob\ * ]] \
+    && [[ "$OUT" == "carried=unknown (the roadmap docs/link.md cannot be read on feature)" ]] \
+    && [[ ! -s "$SB/calls" ]] && pass "a committed symlink at the roadmap path: unknown, not its target's path read as 0 rows" || fail "ref-link: $OUT"
+g -C "$repo" update-index --chmod=+x docs/roadmap.md && g -C "$repo" commit -qm exec
+go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref feature
+clean ref-exec && [[ "$(g -C "$repo" ls-tree feature -- docs/roadmap.md)" == 100755\ blob\ * ]] \
+    && grep -q '^roadmap_rows=1$' <<< "$OUT" && pass "an executable roadmap file (100755) is still read" || fail "ref-exec: $OUT"
+
 rm -f "$SB/calls"
 go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref "--output=$SB/written"
 clean ref-option && [[ "$OUT" == "carried=unknown (the roadmap docs/roadmap.md cannot be read on --output=$SB/written)" ]] \

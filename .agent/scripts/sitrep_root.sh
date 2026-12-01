@@ -99,8 +99,9 @@
 #                                          read it from the default branch, so
 #                                          they need own_repo=yes, a default
 #                                          branch, and the file committed on
-#                                          it as a file (`git cat-file -t` is
-#                                          blob; a directory is not), whatever
+#                                          it as a file (its `git ls-tree`
+#                                          mode 100644 or 100755; a directory
+#                                          or a symlink is not), whatever
 #                                          branch the root has checked out;
 #                                          a file in neither place is "not in
 #                                          this root", one only in the working
@@ -337,10 +338,14 @@ top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)" || top=""
 [[ -n "$top" && "$(phys "$top")" == "$ROOT" ]] && OWN_REPO=yes
 
 has_branch() { git -C "$ROOT" rev-parse -q --verify "refs/heads/$1" >/dev/null 2>&1; }
-# file_on_default <path>: <path> is a file (a blob, not a directory) on the
-# default branch.
+# file_on_default <path>: <path> is a file on the default branch: its tree
+# entry's mode is 100644 or 100755, so not a directory and not a committed
+# symlink (a blob too, holding its target's path).
 file_on_default() {
-    [[ -n "$DEFAULT_BRANCH" && "$(git -C "$ROOT" cat-file -t "$DEFAULT_BRANCH:$1" 2>/dev/null)" == blob ]]
+    local entry=""
+    [[ -n "$DEFAULT_BRANCH" ]] || return 1
+    IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree -z --full-tree "$DEFAULT_BRANCH" -- "$1" 2>/dev/null)
+    [[ "$entry" == 100644\ blob\ * || "$entry" == 100755\ blob\ * ]]
 }
 DEFAULT_BRANCH=""
 PR_SOURCE=none

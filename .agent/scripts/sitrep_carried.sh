@@ -17,7 +17,7 @@
 #       --roadmap: the roadmap to check for stale rows; `none` or left out
 #         checks only part merged. With --root and --ref, the file is read
 #         as committed on <ref> in <root> (`git cat-file blob <ref>:<path>`,
-#         a file only, never a directory; the path is absolute under
+#         a file only, never a directory or a symlink; the path is absolute under
 #         <root>, or relative to it), so a worktree's own edits are not
 #         what is reported; without them, the file itself.
 #
@@ -169,8 +169,12 @@ if [[ -n "$ROADMAP" ]]; then
         # `-` is never read by git as an option.
         commit="$(git -C "$root_abs" rev-parse --verify --quiet --end-of-options "$REF^{commit}" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
-        # Only a file: a directory at that path is not a roadmap.
-        [[ "$(git -C "$root_abs" cat-file -t "$commit:$rel" 2>/dev/null)" == blob ]] \
+        # Only a file: a directory at that path is not a roadmap, nor is a
+        # committed symlink (a blob too, holding its target's path). The
+        # tree entry's mode tells: 100644 or 100755 is a file.
+        entry=""
+        IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$root_abs" ls-tree -z --full-tree "$commit" -- "$rel" 2>/dev/null)
+        [[ "$entry" == 100644\ blob\ * || "$entry" == 100755\ blob\ * ]] \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
         text="$(git -C "$root_abs" cat-file blob "$commit:$rel" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }

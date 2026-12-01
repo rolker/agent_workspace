@@ -731,6 +731,14 @@ g -C "$R/noroad" add -A && g -C "$R/noroad" commit -q -m dir
 root_of "$R/noroad"
 [[ "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" && "$(val check_roadmap_rows)" == run ]] \
     && pass "a directory at docs/roadmap.md on the default branch: ROADMAP.md, the file, is taken" || fail "noroad dir: '$OUT'"
+# A committed symlink there is a blob too, but holds its target's path, not
+# a roadmap: it is passed over the same way.
+g -C "$R/noroad" rm -rq docs/roadmap.md && mkdir -p "$R/noroad/docs" && ln -s ../elsewhere.md "$R/noroad/docs/roadmap.md"
+g -C "$R/noroad" add -A && g -C "$R/noroad" commit -q -m symlink
+[[ "$(g -C "$R/noroad" ls-tree main -- docs/roadmap.md)" == 120000\ blob\ * ]] || fail "noroad symlink: the symlink was not committed"
+root_of "$R/noroad"
+[[ "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" && "$(val check_roadmap_rows)" == run ]] \
+    && pass "a committed symlink at docs/roadmap.md on the default branch: ROADMAP.md, the file, is taken" || fail "noroad symlink: '$OUT'"
 root_of "$R/nonedoc"
 [[ "$(val roadmap_default)" == "" && "$(val check_roadmap_rows)" == "skipped (this project keeps no roadmap document (roadmap=none in its settings))" \
     && "$(val check_part_merged)" == run ]] \
