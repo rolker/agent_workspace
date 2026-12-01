@@ -9,7 +9,8 @@
 #   - Table format: changes the Status column to "done" in a row whose
 #     Issue cell is exactly #<N>; the Issue and Status columns are found
 #     from the table's header row (_roadmap_issue_rows.sh), wherever they
-#     stand
+#     stand; a row already finished (`done`, `declined` or `subsumed`, with
+#     any markup before it, as sitrep_carried.sh reads it) is left alone
 #   - Checklist format: changes "- [ ]" to "- [x]"
 #
 # Which file is the roadmap (issue #551) comes from project_document_path
@@ -164,8 +165,11 @@ _try_table_format() {
         fi
 
         FOUND_MATCH=true
-        if [[ "${status_col,,}" == "done" ]]; then
-            echo "  ${label}: #${ISSUE_NUM} already marked done" >&2
+        # Finished as sitrep_carried.sh reads it (its FINISHED): done,
+        # declined or subsumed as a word, after any leading markup or
+        # symbols (`**done**`, `✅ Done`). Such a row is left as written.
+        if [[ "${status_col,,}" =~ ^[^[:alnum:]]*(done|declined|subsumed)([^[:alnum:]_]|$) ]]; then
+            echo "  ${label}: #${ISSUE_NUM} already marked ${status_col}" >&2
             continue
         fi
 

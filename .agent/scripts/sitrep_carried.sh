@@ -215,6 +215,7 @@ def what_is_left(text, n):
     return ""
 SIGNATURE = re.compile(r"\n---\s*\n\*\*Authored-By\*\*")
 # Leading markup and symbols (`**done**`, `✅ Done`, `~~x~~`) are not the word.
+# update_roadmap.sh reads finished the same way, and leaves such a row alone.
 FINISHED = re.compile(r"(?i)^[\W_]*(done|declined|subsumed)\b")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
 
