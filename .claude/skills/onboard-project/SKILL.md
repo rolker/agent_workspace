@@ -306,8 +306,11 @@ the rest of the run.
     Say the layout the `init` command gives: without `--distro-dirs`, the
     workspace's default for one distro, a flat root with no directory per
     distro (each layer in a directory at the top), which holds that one
-    distro and cannot gain another yet; with `--distro-dirs`, a directory
-    per distro, to which more distros are added later. When the user
+    distro; it gains another by the manifest tool's `add-distro`, run in
+    the folder, which first moves that distro into a directory of its own
+    and removes its build output, so a full rebuild follows; with
+    `--distro-dirs`, a directory per distro, to which more distros are
+    added later. When the user
     wants a directory per distro, run the dry run again with
     `--distro-dirs` added.
     Ask one yes in text, for this alone. A no stops the run. On the yes,
