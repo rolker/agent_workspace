@@ -45,7 +45,15 @@ roadmap_issue_rows() {
         }
         # A CRLF file reads as an LF one (the line numbers are the same).
         { sub(/\r$/, "") }
-        /^[ \t]*(```|~~~)/ { fence = !fence; table = 0; next }
+        # A fence closes only on a line of its own character, at least as
+        # long as the one that opened it, with nothing after but spaces.
+        match($0, /^[ \t]*(```+|~~~+)/) {
+            mark = substr($0, RSTART, RLENGTH); sub(/^[ \t]*/, "", mark)
+            if (!fence) { fence = 1; fch = substr(mark, 1, 1); flen = length(mark); table = 0; next }
+            if (substr(mark, 1, 1) == fch && length(mark) >= flen && substr($0, RSTART + RLENGTH) ~ /^[ \t]*$/) {
+                fence = 0; table = 0; next
+            }
+        }
         fence { next }
         {
             line = $0

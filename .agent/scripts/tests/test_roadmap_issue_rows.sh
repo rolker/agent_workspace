@@ -88,6 +88,32 @@ else
     fail "got: $out"
 fi
 
+echo "TEST: a fence closes only on its own kind and length"
+cat > "$f" <<'EOF'
+~~~markdown
+```
+| Item | Issue | Status |
+|------|-------|--------|
+| Inside the tilde fence | #97 | planned |
+~~~
+````
+```
+| Item | Issue | Status |
+|---|---|---|
+| Inside the long fence | #96 | planned |
+````
+
+| Item | Issue | Status |
+|---|---|---|
+| Outside | #95 | planned |
+EOF
+out="$(roadmap_issue_rows "$f")"
+if [[ "$out" == "16${T}3${T}4${T}Outside${T}#95${T}planned${T}95" ]]; then
+    pass "backticks inside a tilde fence and a shorter run inside a longer one do not close it"
+else
+    fail "got:"$'\n'"$out"
+fi
+
 echo "TEST: CRLF line ends read as LF"
 out="$(printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #6 | planned |\r\n' | roadmap_issue_rows -)"
 if [[ "$out" == "3${T}3${T}4${T}Row${T}#6${T}planned${T}6" ]]; then
