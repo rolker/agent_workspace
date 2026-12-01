@@ -382,3 +382,13 @@ All seven round 3 findings are addressed in 2d71c42a..699713c7, and the "what is
 - [ ] (suggestion) the stale-row wording covers only NOT_PLANNED: a DUPLICATE or mixed "COMPLETED,NOT_PLANNED" reason reads as done work; say "closed as <reason>" for any reason other than COMPLETED; and the rows are read from the local default branch, so a main behind origin can report a row origin already marked done (adversarial) — `.claude/skills/sitrep/SKILL.md:1091`
 - [ ] (suggestion) `splitlines()` also splits on U+2028/U+2029, \x0b, \x0c, \x1c-\x1e and \x85, so such a character in a roadmap cell silently drops the row; use `.split("\n")` (gemini) — `.agent/scripts/sitrep_carried.sh:338`
 - [ ] (suggestion) a null node in closingIssuesReferences raises AttributeError and turns the whole check into carried=unknown; skip entries that are not objects (gemini) — `.agent/scripts/sitrep_carried.sh:316`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 09:41 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Q1 "What next?": the owner chose "Fix, then publish (Recommended)": a fix pass does F1 and the suggestions; the loop then runs one more review round, and the publish question comes back to him with whatever that round says. Nothing is pushed meanwhile. The remaining edge cases after that are handled in the pull request's own review. F1 is the round 4 must-fix ("is not closed", "stay open", "stayed open", "still open" added to the left-over words, with tests); F2 to F9 are the eight round 4 suggestions of the Local Review at 86d00699.
