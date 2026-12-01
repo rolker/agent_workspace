@@ -1128,3 +1128,24 @@ Deferred, not fixed in this pull request: round 1's S8 (a comment in merge_pr.sh
 Correction: the checkpoint above stamped 2026-12-01 11:16 was written at about 11:08; the stamp was the host's mistake. The order of entries in this file is the true order.
 
 This pull request is Part 2a only (the loop text) and says Part of #550. Part 2b is not planned: the owner's answer of 2026-12-01 replaces O2 and is recorded as a restart before 2b.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 11:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #639 at `11b20205`
+**Sources**: 2 (Local Review (Pre-Push) round 5 @ `cb0f9f5c`, recorded at `ed5b0adf`, approved, nothing open, covering `11b20205` via bookkeeping (the diff `cb0f9f5c..11b20205` is this issue's `progress.md` only); CI rollup). Rounds 1 to 4 (@ `ea1eb22d`, `96e42740`, `2e9f326e`, `9a85037a`) are earlier rounds: every finding is ticked and closed by the Implementation entries after them, round 4 approved, and round 5 approved the one fix for the host's failed full pass. No pull-request review and no conversation comment: no Copilot review was requested (owner, 2026-11-30), which is not a gap. `review_progress.sh sources` at `11b20205`: no open local finding, no dropped entry, no GitHub comment, no candidate.
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Part 2a of issue 550 (the loop text); the reviews of pull request 619, an earlier part, are not this pull request's. CI at the fetch: 10 check-runs on the head, 2 concluded success (Validate Documentation, twice), 8 not concluded (Lint (pre-commit), Validate Adapter Contract, repos-manifest tests on Python 3.10 and 3.14, each twice). The branch contains `origin/main` `cf023119`, unchanged since the host's full pass (`Full pass: passed on ed5b0adf, contains main cf023119`).
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) round 1 S8) `merge_pr.sh`'s header comment still says a running review check-run is "one the loop requested (run-issue step 9a)" — `.agent/scripts/merge_pr.sh:150-151` (deferred: host decision in the Checkpoint entries of 2026-12-01; merge_pr.sh is Part 2b's file and the header edit goes there; a comment only, no behaviour, so not a defect that must not merge)
+- [x] (suggestion, Local Review (Pre-Push) round 3 F3) under the manifest rule, a host `publish` carrying a passed line does not reset an earlier pre-merge failure — `.agent/knowledge/host_standing_rules.md:56` (deferred: host decision in the Checkpoint entries of 2026-12-01; conservative on purpose, it only sends a failure to the owner one round early, never loops; listed for his veto)
+
+No open findings at this head (plain text, not a box: nothing to act on).
+
+### False positives
