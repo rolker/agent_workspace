@@ -206,15 +206,19 @@ def read_marker(system: Path) -> Optional[Move]:
     return Move(data["distro"], data["adding"], list(entries), data["config"])
 
 
-def recorded_layers(system: Path, distro: str) -> List[str]:
+def recorded_layers(system: Path, distro: str, moved: bool = False) -> List[str]:
     """The named layers the flat system records for its distro: those of its resolved files'
-    `layers.txt` and those of its repos' records in `state.yaml`, in that order."""
+    `layers.txt` and those of its repos' records in `state.yaml`, in that order. With `moved`,
+    `layers.txt` is also read from `resolved/<distro>/`, where a stopped move may have put it."""
     found: List[str] = []
-    order = system.joinpath(*resolved_parts(LAYOUT_FLAT, distro), LAYERS_FILE)
-    try:
-        text = order.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        text = ""
+    layouts = (LAYOUT_FLAT, LAYOUT_DISTRO_DIRS) if moved else (LAYOUT_FLAT,)
+    text = ""
+    for layout in layouts:
+        order = system.joinpath(*resolved_parts(layout, distro), LAYERS_FILE)
+        try:
+            text += order.read_text(encoding="utf-8") + "\n"
+        except FileNotFoundError:
+            pass
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
             found.append(line.strip())
@@ -935,6 +939,15 @@ def resume_move(system: Path, stopped: Move, name: str, run: _Run) -> None:
                 f"{moving_file(system)}: changed while this command was waiting; nothing was"
                 " changed",
                 f"Run `repos-manifest add-distro {name}` again",
+            )
+        known = set(RESERVED_LAYERS) | set(recorded_layers(system, move.distro, moved=True))
+        unknown = [entry for entry in move.move if entry not in known]
+        if unknown:
+            raise Refusal(
+                f"{moving_file(system)}: `move` names {', '.join(unknown)}, which is neither a"
+                f" layer recorded for distro {move.distro} nor one of"
+                f" {', '.join(RESERVED_LAYERS)}; nothing was changed",
+                f"Take it out of `move`, then run `repos-manifest add-distro {name}` again",
             )
         run.moving = move.adding
         _steps(system, move, run)

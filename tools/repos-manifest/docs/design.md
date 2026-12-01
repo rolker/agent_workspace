@@ -379,7 +379,9 @@ failure, such as a rename the disk refuses, ends it with its reason and the same
 `add-distro <name>` with `moving.yaml` there finishes the move from the file alone, before the
 manifest is read, the tools are checked or a question is asked: it takes `<d>`'s lock, reads
 `moving.yaml` again under it and does steps 3 to 8 again from what it reads then; when the file
-is gone by then (a run that held the lock finished the move), it does none of them. A rename is done when only the old place holds the entry, taken as done when
+is gone by then (a run that held the lock finished the move), it does none of them. A `move`
+that names an entry other than a layer recorded for `<d>` and `src`, `build`, `install` and
+`log` is refused, with nothing changed. A rename is done when only the old place holds the entry, taken as done when
 only the new place does (or neither, as for output already removed), and stops the run, naming
 both paths and changing nothing more, when both do. What is to be removed is removed where it
 is. The checks before the question are not made again. Then it adds `<name>` as on a system with

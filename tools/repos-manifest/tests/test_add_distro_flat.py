@@ -790,3 +790,32 @@ def test_a_link_inside_build_is_removed_not_followed(flat, capsys, tmp_path):
     assert run(system, "add-distro", "rolling", "--yes") == 0
     assert (outside / "keep.txt").is_file()
     assert not os.path.lexists(system / "jazzy/core/build")
+
+
+@pytest.mark.parametrize("step", ["_write_marker", "_move_resolved"])
+def test_a_resume_moves_only_recorded_layers_and_reserved_entries(flat, capsys, monkeypatch, step):
+    # A name added to moving.yaml by hand is refused: nothing of it is moved or removed.
+    system = flat
+    stop = _stop_after(monkeypatch, step)
+    assert run(system, "add-distro", "rolling", "--yes") == 128 + signal.SIGINT
+    stop.undo()
+    (system / "extra/build").mkdir(parents=True)
+    (system / "extra/build/keep.txt").write_text("a person's\n")
+    marker = system / ".repos-manifest/moving.yaml"
+    data = yaml.safe_load(marker.read_text())
+    data["move"].append("extra")
+    marker.write_text(yaml.safe_dump(data, sort_keys=False))
+    capsys.readouterr()
+    err = refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect="`move` names extra, which is neither a layer recorded for distro jazzy nor one"
+        " of src, build, install, log",
+    )
+    assert "Take it out of `move`, then run `repos-manifest add-distro rolling` again" in err
+    data["move"].remove("extra")
+    marker.write_text(yaml.safe_dump(data, sort_keys=False))
+    assert run(system, "add-distro", "rolling", "--yes") == 0
+    assert (system / "extra/build/keep.txt").is_file()
