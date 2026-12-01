@@ -819,3 +819,23 @@ def test_a_resume_moves_only_recorded_layers_and_reserved_entries(flat, capsys, 
     marker.write_text(yaml.safe_dump(data, sort_keys=False))
     assert run(system, "add-distro", "rolling", "--yes") == 0
     assert (system / "extra/build/keep.txt").is_file()
+
+
+def test_a_layers_build_on_another_filesystem_is_refused(flat, capsys, monkeypatch):
+    system = flat
+    device = add_distro._device
+
+    def other(path):
+        path = Path(path)
+        mounted = path.name == "build" and path.parent.name == "core"
+        return device(path) + 1 if mounted else device(path)
+
+    monkeypatch.setattr(add_distro, "_device", other)
+    refused(
+        system,
+        capsys,
+        "rolling",
+        "--yes",
+        expect=f"{system}/core/build: is on another filesystem than {system}, and the move"
+        " removes it",
+    )

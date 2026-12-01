@@ -573,13 +573,22 @@ def output_device_problems(system: Path, entries: List[str], root_device: int) -
     """Every directory below a `build/`, `install/` or `log/` the move removes that is on
     another filesystem than the system directory, such as a mount; no link is followed."""
     tops: List[Path] = []
+    problems: List[str] = []
     for entry in entries:
         path = system / entry
         if entry in OUTPUT_DIRS:
-            tops.append(path)
-        elif entry not in RESERVED_LAYERS:
-            tops.extend(path / output for output in OUTPUT_DIRS)
-    problems: List[str] = []
+            tops.append(path)  # its own filesystem is checked with the entries that move
+        elif entry not in RESERVED_LAYERS and os.path.isdir(path) and not os.path.islink(path):
+            for output in OUTPUT_DIRS:
+                top = path / output
+                if os.path.isdir(top) and not os.path.islink(top):
+                    if _device(top) != root_device:
+                        problems.append(
+                            f"{top}: is on another filesystem than {system}, and the move"
+                            " removes it; it does not remove across filesystems"
+                        )
+                    else:
+                        tops.append(top)
     for top in tops:
         if os.path.islink(top) or not top.is_dir():
             continue  # a link is refused by the checks above; a file is not walked
