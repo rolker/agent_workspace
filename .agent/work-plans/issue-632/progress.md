@@ -825,3 +825,20 @@ Fifth PR-mode review, after the one-line docs fix 8439ca8e. The Change log row a
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-01 13:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #636 at `3a9d40a3`
+**Sources**: 2 (Local Review @ `3a9d40a3`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Fifth triage, after the one-line Change log fix 8439ca8e and its Local Review at 3a9d40a3 (approved, no findings). The pull request carries no review and no conversation comment (none requested); `sources` returned no open local finding at this head, and its four dropped entries (b545966, a938399, 2220201, 37bec57) are stale rounds closed by earlier triages. The fix is confirmed: docs/design.md:1293 now reads "three times (merge commits ee52cabb, b545966a and 22202012, ...; ee52cabb left this file unchanged)", and `wc -l docs/design.md` is 1347, matching the row. The local head fdb3f08f differs from 3a9d40a3 only in this progress.md (record commit, not pushed). CI at 3a9d40a3 (runs 46709967979 and 46709952223): Validate Documentation pass (2), Validate Adapter Contract pass (2), Lint (pre-commit) pending (2), repos-manifest tests Python 3.10 and 3.14 pending (4). No job has failed; the host re-checks CI before the merge on the owner's standing condition.
+
+### Findings
+
+### False positives
