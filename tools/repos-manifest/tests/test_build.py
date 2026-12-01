@@ -2286,3 +2286,39 @@ def test_real_colcon_the_last_occurrence_of_a_skip_option_counts(real_colcon, tm
     assert built(system, "_unnamed")["top"]["without"] == {"--packages-skip": ["bad"]}
     assert (system / "top/install/other").is_dir()
     assert not (system / "top/install/bad").exists()
+
+
+def _edit_groups(system):
+    path = system / ".repos-manifest/config.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["groups"] = ["extra"]
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def _a_stopped_move(system):
+    (system / ".repos-manifest/moving.yaml").write_text("adding: rolling\n")
+
+
+@pytest.mark.parametrize(
+    "change, expect",
+    [
+        (_edit_groups, "the system changed while this command started; nothing was run"),
+        (_a_stopped_move, "Run `repos-manifest add-distro rolling` to finish it"),
+    ],
+)
+def test_a_config_changed_before_the_lock_is_refused_under_it(
+    system, stub, capsys, monkeypatch, change, expect
+):
+    # The layers were read from config.yaml before the lock; a move of the system (or any
+    # change) made meanwhile is found under the lock, and nothing is built.
+    take = build.hold_build_lock
+
+    def changing(where, *args, **kwargs):
+        change(where)
+        return take(where, *args, **kwargs)
+
+    monkeypatch.setattr(build, "hold_build_lock", changing)
+    assert run(system, "build") == 1
+    assert expect in capsys.readouterr().err
+    assert runs(stub) == []
+    assert not (system / ".repos-manifest/built-jazzy.yaml").exists()

@@ -124,8 +124,9 @@ def test_flat_with_layers_and_a_distro(remotes, tmp_path, system, capsys):
     }
     out = capsys.readouterr().out
     assert (
-        "Layout: one directory for the system, with no directory per distro. A distro cannot be"
-        " added to this system later. To be able to add one, set up with --distro-dirs.\n" in out
+        "Layout: one directory for the system, with no directory per distro. Adding a distro"
+        " later with add-distro moves this one into a directory of its own; to have one from the"
+        " start, set up with --distro-dirs.\n" in out
     )
 
 

@@ -30,6 +30,7 @@ my_system/
     built-<distro>.yaml  the layers build built for the distro, and each one's chain
     build-<distro>.lock  held by a build or a sync of the distro while it runs
     state.lock       held while state.yaml is read, changed and replaced
+    moving.yaml      only while add-distro moves a flat system into a directory per distro
   underlay/
     src/             the repos of the layer
     build/ install/ log/
@@ -83,7 +84,7 @@ remotes:
 | `local_manifest` | Optional. A path that is used instead, once that file exists: inside the system directory, or inside each distro's directory when there is one per distro, the same path in each. Not read in this part. |
 | `role` | The role of this machine, if the manifest has roles. |
 | `groups` | Optional. Extra groups to switch on, on top of the role. |
-| `layout` | `flat`, or `distro-dirs` for a directory per distro: the system directory's layout. Chosen at `init` and not changed afterwards. See "More than one distro". |
+| `layout` | `flat`, or `distro-dirs` for a directory per distro: the system directory's layout. Chosen at `init`; a flat system becomes `distro-dirs` when `add-distro` moves its distro into a directory of its own, and that is the only change. See "More than one distro". |
 | `distros` | The distros of this system, each with its settings. The same shape for one distro or several. Absent when the manifest has no distros. See "More than one distro". Not read in this part: a distro's settings; each distro's entry is empty. |
 | `fetch_from` | Optional. Another place to clone the repos from: `prefix`, and `fallback`, false when it is missing. See "Where repos are fetched from". Not read in this part: `fallback: true`, which is refused with an error naming the file. |
 | `remotes` | Optional. Extra remotes to add to every clone. See "Extra remotes". Not read in this part. |
@@ -98,18 +99,20 @@ distribution or an operating system release (see "Distros" in the specification)
 development machine often carries two distros of the same system at once, for example the
 current release and the next one.
 
-The layout is chosen at `init` and cannot be changed afterwards. By default a system is flat:
-it holds one distro, or none when the manifest has no `distros:`, laid out as in the first
-diagram. A flat system cannot gain a second distro in place, because the first distro's
-directories would have to move; several distros need a new directory set up with
-`init --distro-dirs` and a fresh clone of the repos.
+The layout is chosen at `init`. By default a system is flat: it holds one distro, or none when
+the manifest has no `distros:`, laid out as in the first diagram. A flat system with a distro
+gains a second one by `add-distro`, which first moves the first distro's directories into a
+directory of its own, without cloning again, and removes that distro's build output (see "On a
+flat system" under "Adding a distro"); the layout then is a directory per distro, and that is
+the only change of layout there is.
 
 With `init --distro-dirs` each distro has a directory of its own from the first distro on,
 holding that distro's layers, or an ordinary colcon workspace when the manifest has no
 layers, and its own `setup.bash`. A distro is added later with `add-distro`, and nothing of
 the distros already there is moved. The cost is one more level of directories, so a person
-who may want a second distro later sets up with `--distro-dirs` from the start. A manifest
-with no `distros:` always gives a flat system.
+who knows they want a second distro sets up with `--distro-dirs` from the start, and the first
+distro's build is then never removed by a move. A manifest with no `distros:` always gives a
+flat system.
 
 The smallest system is one repo on one distro with no layers and no roles, set up flat. The
 tools do little more here than `vcs` and `colcon`. The two trees below are abridged and show
@@ -221,7 +224,7 @@ before it goes on, which `--yes` skips; when its input is not a terminal it refu
 the `Layout:` line is this one, which `--yes` does not skip:
 
 ```
-Layout: one directory for the system, with no directory per distro. A distro cannot be added to this system later. To be able to add one, set up with --distro-dirs.
+Layout: one directory for the system, with no directory per distro. Adding a distro later with add-distro moves this one into a directory of its own; to have one from the start, set up with --distro-dirs.
 ```
 
 #### Adding a distro
@@ -231,7 +234,8 @@ repos-manifest add-distro <name> [--yes]
 ```
 
 `add-distro` adds a distro to a system set up with `--distro-dirs`, run from the system
-directory or anywhere below it. It refuses as listed under "Refusals", before anything is
+directory or anywhere below it; on a flat system it first moves the system's distro into a
+directory of its own ("On a flat system", below). It refuses as listed under "Refusals", before anything is
 changed. It reads the manifest `config.yaml` records, as every distro reads it, resolves it
 for the new distro with the system's role, groups and `fetch_from`, and builds the text of
 the distro's resolved files, so a manifest that does not resolve for the distro, one that
@@ -244,16 +248,21 @@ It then adds the distro's entry to `distros` and makes the distro's directory, a
 distro only, by the same per-distro sync as `sync` (the distro's lock, its resolved files, its
 entry in `state.yaml`, its `setup.bash`). `config.yaml` is replaced whole, written aside and
 moved into place, under a lock on `.repos-manifest/config.lock`: the file is read again under
-the lock, the refusals for the name, a flat system, a distro already recorded and `<name>/`
-are checked again on what was read, and a file that differs in any way from the one the new
+the lock, the refusals for the name, a flat system with no distro, a distro already recorded
+and `<name>/` are checked again on what was read, and a file that differs in any way from the one the new
 distro was resolved from (a distro another `add-distro` recorded meanwhile, or a shared
 setting edited) is refused with nothing changed, since the distro would have to be resolved
 again, against the other distros too; what is written is what was read plus the new entry.
-The lock is held only for the read and the rename, and never together with a distro's lock.
+The lock is held only for the read and the rename. It is taken inside a distro's lock once:
+when the move of a flat system writes `config.yaml` (step 7 below), under the lock of the distro
+it moves. No holder of the config lock takes another lock while holding it, so the two locks are
+never waited for the other way round.
 
 On success the summary and the sync's lines go to stdout, then `Distro <name> is added.`, and
 the exit status is 0. A refusal is one `ERROR:` line on stderr with its next step, exit status
-1. Answered no at the question, it prints `Nothing was changed.` and exits with 1. Once the
+1. Answered no at the question, it prints `Nothing was changed.` and exits with 1 (after a
+resume that finished a stopped move, `Distro <d> is moved into <system>/<d>/, and nothing more
+was changed.`). Once the
 distro is recorded it stays recorded: a sync that fails part way, such as a repo that cannot
 be cloned or a distro lock another run holds, gives exit status 1 and a closing line that names
 `sync --distro <name>`, which finishes it, and a stop signal ends the run with one line that
@@ -273,6 +282,123 @@ repos-manifest init git@git.example.org:team/system.git --manifest-ref jazzy \
     --manifest-path system.manifest.yaml --role developer --distro jazzy --distro-dirs
 repos-manifest add-distro rolling --manifest-ref rolling
 ```
+
+#### On a flat system
+
+A flat system that records one distro gains another by the same command. `add-distro <name>`
+first moves that distro, `<d>` below, into a directory of its own, `<system>/<d>/`, without
+cloning again, and then adds `<name>` as on a system set up with `--distro-dirs`. After it the
+system's layout is `distro-dirs`. This is the one way the layout changes, and only from flat to a
+directory per distro; there is no move back. A flat system that records no distro (its manifest
+had no `distros:`) is refused.
+
+What moves, each by one rename into `<system>/<d>/`: the directory of each named layer `<d>`
+records (in its resolved files' `layers.txt` and in its repos' records in `state.yaml`) that is
+there, then the unnamed layer's `src/`, `build/`, `install/` and `log/` that are there; and every
+entry of `.repos-manifest/resolved/` into `.repos-manifest/resolved/<d>/`. What is inside a
+moved directory moves with it: the clones, with their untracked and ignored files, their
+work tree, index, branches and commits unchanged (so uncommitted and unpushed work moves with
+the clone and does not stop the move), their
+submodules (whose `.git` file names its git directory by a relative path) and any repo a person
+added below them. Nothing else at the top of the system directory moves: `worktrees/`, a
+person's own files, and a `setup.bash` this tool did not write stay where they are.
+
+What is removed: `build/`, `install/` and `log/` of each moved layer, at its new place, the
+build record `built-<d>.yaml`, and `setup.bash` when this tool wrote it (its first line is the
+tool's). colcon's output and the record of what it built hold the old paths; asked what the move
+does with them, the owner decided (2026-12-01) "Remove them (Recommended)". `<d>` then reads as
+not built, and its next `build` builds every layer. A `setup.bash` that says nothing is built
+yet is created in `<system>/<d>/`. Each path removed is built from the names the move recorded,
+the distro's directory and a layer's name below it, never from a pattern. A link at the place of
+a `build/`, `install/` or `log/` is not followed: it is refused before the question, and one
+found during the move stops it. A link below one is removed, not followed. A directory below
+one on another filesystem than the system directory, and a mount point at or below one, named
+in `/proc/self/mountinfo`, are refused before the question; one found during the move stops it
+with nothing in it removed. Where that file cannot be read (not Linux), a mount point is found
+with `os.path.ismount`, which does not see a bind mount of a directory of the same filesystem.
+
+Recorded paths: `state.yaml`, the lock files and the text of the resolved files hold no path of
+the system and are not changed. `manifest` in `config.yaml`, when it is a path inside a
+directory that moves, or a git location whose `url` is an absolute path or a `file://` url
+there, is rewritten to the file's new place, a relative path staying relative and an absolute
+one absolute; the summary names the change.
+
+Before the question, `add-distro` checks the move and refuses, with nothing changed, listing
+every case it finds, with the next step of dealing with each and running it again:
+
+- `<system>/<d>` or `.repos-manifest/resolved/<d>` exists.
+- `<name>` exists in the system directory and does not move. It is checked against the tree as it
+  will be after the move, so the name of a layer, or `src`, is free.
+- An entry that moves is a link, is on another filesystem than the system directory (a rename
+  cannot move it), or is a directory that is not writable; or the system directory is not
+  writable. A named layer's entry that is not a directory. A link at the place of a named
+  layer's `build/`, `install/` or `log/`. A directory below a `build/`, `install/` or `log/` the
+  move removes that is on another filesystem than the system directory or is a mount point, or
+  such a `build/`, `install/` or `log/` that is a mount point (no link is followed). A directory
+  there to be removed that the user cannot read, write and search, named with `chmod u+rwx` as
+  the next step; one the disk still refuses during the move stops it, naming the directory and
+  the same next step.
+- For every `.git`, a directory or a file, found below an entry that moves (the repos the
+  manifest names and any other, nested ones included; no link is followed): linked work trees,
+  each by its path (a package worktree is one), whose absolute paths would break when the clone
+  moves; being a linked work tree itself; a `.git` file, a
+  `core.worktree` or a remote's url that names a place by an absolute path inside an entry that
+  moves, or by a relative path that leads out of them; and git not able to answer any of these.
+- A recorded path that cannot be mapped: the manifest reached through a link, from outside a
+  directory that moves into one, from inside one to outside, or within one (any link below the
+  system directory on its way); the manifest below a `build/`, `install/` or `log/` the move
+  removes; a `base` the manifest builds on,
+  directly or through others, given as an absolute path inside a directory that moves, or as a
+  relative path between a directory that moves and one that does not, or below a `build/`,
+  `install/` or `log/` the move removes; a `fetch_from.prefix`
+  that is a local path inside one (the clones' remotes name it); a repo's url in `<d>`'s resolved
+  files that is a local path inside one.
+- `<d>`'s lock is held, by a `build` or a `sync` of it.
+
+The summary before the question adds to what `init` prints for `<name>` a `will move` list (each
+entry, from its place to its new one), the `config.yaml` changes, and this line:
+
+```
+Removes build/, install/ and log/ of every layer, the build record and setup.bash: the next build of <d> is a full build of every layer.
+```
+
+The question is `Move distro <d> into <system>/<d>/ and add distro <name> to the system in
+<system>? [y/N]`, which `--yes` skips. After it the move goes in this order. Each step looks at
+the disk, so doing it again finishes it.
+
+| # | Step | A stop after it leaves |
+|---|---|---|
+| 1 | `<d>`'s lock taken; the checks made again under it; `config.yaml` read again, which must be the one the question was asked on, and the move found again the same | Nothing changed |
+| 2 | `.repos-manifest/moving.yaml` written whole: `distro`, `adding` (the new distro), `move` (the entries) and `config` (the text `config.yaml` gets) | The flat `config.yaml` and the marker; every other command refuses |
+| 3 | `built-<d>.yaml` removed, then `<system>/setup.bash` when this tool wrote it | As 2; `<d>` reads as not built |
+| 4 | `<system>/<d>/` made; each entry renamed into it, in order | As 3; some entries moved |
+| 5 | `resolved/<d>/` made; every other entry of `resolved/` renamed into it | As 4, all moved |
+| 6 | `build/`, `install/` and `log/` removed at the new place, the named layers' first, then the unnamed layer's | As 5; some output removed |
+| 7 | `config.yaml` replaced with the marker's `config` (`layout: distro-dirs`, `distros` with `<d>` only, the manifest's new place), under the config lock | A `config.yaml` with a directory per distro and the marker; still refused |
+| 8 | `<system>/<d>/setup.bash` created where none is; `moving.yaml` removed; the lock let go | A system with a directory per distro, holding `<d>` |
+| 9 | `<name>` added as on a system set up with `--distro-dirs`, without asking again: the manifest read again from its new place, the distro resolved, recorded and synced | As "Adding a distro" above: `sync --distro <name>` finishes it |
+
+After step 8 it prints `Moved distro <d> into <system>/<d>/.`, and that a shell or a session
+started in the system directory or a layer's directory is to be started again.
+
+A stop signal during steps 2 to 8 ends the run with `stopped by <signal>; a move of this system
+into a directory per distro was stopped; run `repos-manifest add-distro <name>` to finish it`; a
+failure, such as a rename the disk refuses, ends it with its reason and the same next step.
+`add-distro <name>` with `moving.yaml` there finishes the move from the file alone, before the
+manifest is read, the tools are checked or a question is asked: it takes `<d>`'s lock, reads
+`moving.yaml` again under it and does steps 3 to 8 again from what it reads then; when the file
+is gone by then (a run that held the lock finished the move), it does none of them. A `move`
+that names an entry other than a layer recorded for `<d>` and `src`, `build`, `install` and
+`log` is refused, with nothing changed. A rename is done when only the old place holds the entry, taken as done when
+only the new place does (or neither, as for output already removed), and stops the run, naming
+both paths and changing nothing more, when both do. What is to be removed is removed where it
+is. The checks before the question are not made again. Then it adds `<name>` as on a system with
+a directory per distro, asking as `add-distro` asks; a manifest that cannot be read then fails
+with its error, and the system is one with a directory per distro, holding `<d>`. `add-distro`
+of another name is refused, naming the one recorded. While `moving.yaml` is there every other
+command refuses, `init` among them, naming `repos-manifest add-distro <name>`, which finishes the
+move. A `sync` or a `build` that read `config.yaml` before the move and takes `<d>`'s lock after
+it reads `config.yaml` again under the lock and refuses (see "sync" and "build").
 
 #### Refusals
 
@@ -300,13 +426,17 @@ in the order listed.
 | `init`, `sync`, `add-distro` | No `vcs` or no `git` on `PATH`, `vcs --version` fails, or `git rev-parse --local-env-vars` fails. | Install, repair or reinstall vcs2l or vcstool, or git. |
 | `init`, `add-distro` | Its input is not a terminal and `--yes` is not given. | Give `--yes`. |
 | `add-distro` | `<name>` is not a name by the rule for names in "Reading a manifest before using it" in the specification, or differs only in case from a recorded distro, since a distro's name is a directory name. | Use another name. |
-| `add-distro` | The system is flat. | Set up a new directory with `init --distro-dirs`. |
+| `add-distro` | A stopped move of a flat system (`moving.yaml`) records another distro being added. | `add-distro` of the name it records, which finishes the move. |
+| `add-distro` | The system is flat and records no distro. | Set up a new directory with `init --distro-dirs`. |
 | `add-distro` | The distro is already recorded. | `sync --distro <name>`. |
-| `add-distro` | `<name>/` exists in the system directory. | Move it out of the way. |
+| `add-distro` | `<name>/` exists in the system directory; on a flat system, and does not move. | Move it out of the way. |
+| `add-distro` | On a flat system, `git` is not on `PATH` or does not run (it checks the clones that move). | Install git. |
+| `add-distro` | On a flat system, any case of the move's checks ("On a flat system"), all listed in one message. | Deal with each, then run `add-distro <name>` again. |
 | `add-distro` | `--manifest-ref` is given and `manifest` is not given in the git form. | Leave `--manifest-ref` out. |
 | `add-distro` | The manifest read has no `distros:`. | None: there is no distro to add. |
 | `add-distro` | The manifest read has `distros:` and does not list the distro. | Add the distro to its `distros:`, then run `add-distro` again. |
-| `add-distro` | `config.yaml`, read again under its lock after the question, differs from the one read before it. | Run `add-distro <name>` again. |
+| `add-distro` | `config.yaml`, read again under its lock after the question, differs from the one read before it; on a flat system also under the distro's lock, before the move, or the move found again differs. | Run `add-distro <name>` again. |
+| every command but `add-distro` of the name recorded | `moving.yaml` is there: a move of the system into a directory per distro was stopped. | `add-distro <name>`, which finishes it. |
 
 A next step that names an option that is not built yet, `--manifest-ref` on `add-distro`, is
 left out of the message until it is built.
@@ -344,7 +474,10 @@ exactly this shape (`format: 1`, each repo with `layer`, `version` and `commit`,
 `url` and `moving` with `from` and `to`, and no other key) is an error that names it and says
 what is wrong. A `sync` holds the distro's lock (the one `build` holds, see "build") while it
 writes the distro's resolved files and updates and records its repos, so two runs on the same
-distro do not meet. Each write of `state.yaml` is made under a lock on
+distro do not meet. Right after it takes the lock it reads `config.yaml` again: one that differs
+from the one it resolved from, or a `moving.yaml` there (a move of the system begun or stopped
+meanwhile), is reported for that distro with nothing of it changed, and the others go on. Each
+write of `state.yaml` is made under a lock on
 `.repos-manifest/state.lock` (`flock`), taken inside the distro's lock: the file is read again
 under it and written back with only that distro's entry changed, so two runs on different
 distros never lose each other's entry. It is held only for that one read and one rename, and no
@@ -497,8 +630,8 @@ parent next to it in the same repo reads the parent from the local disk too.
 
 | Command | What it does |
 |---|---|
-| `init` | Records the manifest, role and distros, and with `--fetch-from` the place every repo is fetched from, in a new system directory, then syncs. With `--distro-dirs` each distro gets a directory of its own, and distros can be added later. Without it the system holds one distro, or none, and cannot gain another. Refuses a directory that is already set up, or one inside a system. |
-| `add-distro` | Adds a distro to a system set up with `--distro-dirs`, then syncs it. |
+| `init` | Records the manifest, role and distros, and with `--fetch-from` the place every repo is fetched from, in a new system directory, then syncs. With `--distro-dirs` each distro gets a directory of its own, and distros can be added later. Without it the system holds one distro, or none; one with a distro gains another by `add-distro`, which moves it into a directory of its own first. Refuses a directory that is already set up, or one inside a system. |
+| `add-distro` | Adds a distro to a system, then syncs it; on a flat system it first moves the system's distro into a directory of its own, without cloning again. |
 | `show` | Prints what a manifest comes to for a role and distro, without cloning the system's repos or writing anything. |
 | `resolve` | Writes the `.repos` files for the role and distro. |
 | `sync` | Resolves, then fetches and updates the repos of each layer. |
@@ -1314,7 +1447,9 @@ the record to its end. Each `colcon` it starts inherits the lock, so the lock is
 process group killed), and it is gone once the tool and its `colcon` have both ended, however
 they end. `colcon` starts its own jobs with the lock closed (checked with colcon-core 0.21.3),
 so a job, or a process a job leaves running on purpose, does not hold it. A second `build` of the
-same distro meanwhile is refused before it reads the record or writes anything. The lock file
+same distro meanwhile is refused before it reads the record or writes anything. Right after it
+takes the lock it reads `config.yaml` again, and one that differs from the one it read the layers
+from, or a `moving.yaml` there, is refused with nothing run. The lock file
 holds the numbers of the tool's process and of its `colcon`, but a number alone is not trusted,
 since a process that ended may have had its number given to another one: the message names
 the tool's process when that process has the lock file open (seen in `/proc/<pid>/fd`); when
@@ -2310,7 +2445,9 @@ from the other place.
 
 `add-distro <name> [--yes]` is built as "Adding a distro" describes: its refusals, the new
 distro resolved before anything is changed, `config.yaml` replaced under its lock, and the
-first sync of that distro only.
+first sync of that distro only; and on a flat system the move into a directory per distro, as
+"On a flat system" describes. A rename refused because an entry is on another filesystem is
+tested by giving the check another device number, not on a second filesystem.
 
 `build` is built as "build" describes, for one distro at a time, stopping at the first layer
 that fails unless `--keep-going` is given. It reads the resolved files `sync` wrote and needs `colcon` on `PATH` or beside the
