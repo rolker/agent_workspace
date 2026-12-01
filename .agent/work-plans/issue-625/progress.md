@@ -544,3 +544,26 @@ Suggestions, deferred by the fix pass, for the owner at the merge question:
 - **S7** Run from inside a layer's build/: the move removes the current directory before the add's sync — tools/repos-manifest/src/repos_manifest/add_distro.py:747-763
 - **S8** "a add-distro of distro ..." in the lock refusal, and a docstring's "Nothing is written" is not always true — tools/repos-manifest/src/repos_manifest/system.py:627
 - **S9** (noticed by the fix pass) A relative base from a moved manifest into a build/, install/ or log/ the move removes is not refused — tools/repos-manifest/src/repos_manifest/add_distro.py
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-01 11:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #640 at `cb21a7d0`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 4 | **Suggestions**: 5
+
+Codex ran (EXIT=0) on the final diff cold; the lead also read the seven unreviewed fix commits and ran `test_add_distro_flat.py` (49 passed) plus scratch runs: a flat system, `add-distro rolling`, then `sync` and `status` in both distros (all exit 0), and the edge cases below.
+
+### Findings
+- [ ] (must-fix) A bind mount of the same filesystem below a layer's build/, install/ or log/ passes both the refuse-first walk and `_remove_tree`, which compare `st_dev` only, so its contents are deleted; check `os.path.ismount` too (Codex 1; confirmed by source, not run: unshare denied here) — `tools/repos-manifest/src/repos_manifest/add_distro.py:599`, `:784`
+- [ ] (must-fix) A read-only directory below build/ (mode 555) passes every check, the move stops mid-way at `Permission denied`, and the printed `run repos-manifest add-distro rolling to finish it` fails identically until the user chmods it (run: rerun exit 1, same error; after chmod exit 0); check writability in the pre-walk or make directories writable before unlinking — `tools/repos-manifest/src/repos_manifest/add_distro.py:596`, `:795`
+- [ ] (must-fix) A relative manifest `base` inside a moved layer's build/ (e.g. `../../../build/base.yaml` from `core/src/c/pkg/`) passes `base_problems`; the move deletes it, finishes, and add-distro then fails with "base ... not found", leaving a moved system whose manifest no longer reads (Codex 3; run) — `tools/repos-manifest/src/repos_manifest/add_distro.py:461`
+- [ ] (must-fix) False refusal of a healthy flat root: a clone pinned to a tag whose commit is on no origin branch is refused as "has 1 commit on its branches or HEAD not on origin", though origin holds it via the tag (run) — `tools/repos-manifest/src/repos_manifest/add_distro.py:348`
+- [ ] (suggestion) `_remove_tree` checks a directory by path, then `scandir`s it: a same-user swap to a link in between is followed; directory fds with O_NOFOLLOW would close it (Codex 2, downgraded: no privilege boundary, build lock held) — `tools/repos-manifest/src/repos_manifest/add_distro.py:789`
+- [ ] (suggestion) The distro's plan is resolved again after the move and may differ from the one confirmed (Codex 4, downgraded: sync applies the current manifest anyway) — `tools/repos-manifest/src/repos_manifest/add_distro.py:1092`
+- [ ] (suggestion) `start_move` does not re-read `moving.yaml` under the lock; another run's marker with nothing renamed yet is overwritten with this run's `adding` — `tools/repos-manifest/src/repos_manifest/add_distro.py:903`
+- [ ] (suggestion) A file that vanishes between `scandir` and `unlink` stops the move (resumable); ignore ENOENT there — `tools/repos-manifest/src/repos_manifest/add_distro.py:795`
+- [ ] (suggestion) The adapter's set-up refusal during a stopped move says `add-distro <distro>` instead of naming the pending distro (Codex 5) — `.agent/project_types/ros2_colcon/adapter.sh:1701`
