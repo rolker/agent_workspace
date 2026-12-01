@@ -181,3 +181,13 @@ The revision takes up all three earlier findings cleanly and the parsing rules n
 ### Recommended Actions
 
 - [ ] In steps 3 and 7, read the roadmap as committed on the default branch, make `check_roadmap_rows` a `check … yes` line, and test the working-tree-only roadmap case in `test_sitrep_root.sh`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 07:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Q1 "Start implementation with F1 handed to the implementer as a requirement, or send the plan back once more?": the owner chose "Proceed with F1 (Recommended)". F1 is the one finding of the Plan Review at c95d3b52: the roadmap is read as committed on the default branch, check_roadmap_rows goes through sitrep_root.sh's "check roadmap_rows <roadmap path> yes" so a roadmap only in the working tree reads "not on the default branch", and test_sitrep_root.sh gets a case for a roadmap present only in the working tree. The implement handoff quotes it as a requirement; the plan file is not revised for it.
