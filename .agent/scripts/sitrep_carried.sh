@@ -73,8 +73,10 @@
 # is still open, is not closed, still waits, is still to come, does not
 # close, is left, left for, left to, carried to, not built or not yet. "The issue's", the word issue in a heading such as
 # `Issue Review`, another issue's number, and part, rest or later alone
-# are not enough, and a sentence saying nothing or no work remains is
-# passed over. Empty otherwise: the common case, never a guess. A sentence
+# are not enough. A left-over word with nothing, none or no up to three
+# words before it ("nothing remains", "none of it remains", "no remaining
+# work") does not count, though another left-over word in the same
+# sentence does. Empty otherwise: the common case, never a guess. A sentence
 # ends at a line end or at `.`, `!` or `?` followed by a space (also after
 # closing markup such as `.**` or `.)`), so a file name such as
 # `dispatch_phase.sh` does not cut one. A sentence over 300 characters is
@@ -192,8 +194,11 @@ PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:
 NEGATED = re.compile(r"(?i)(?:\bnot|n't)\s+(?:yet\s+|a\s+)?$")
 LEFT = re.compile(r"(?i)\b(remain\w*|stay(?:s|ed)? open|still open|is not closed|still waits?|still to come|"
                   r"does not close|is left|left (?:for|to)|carried to|not built|not yet)\b")
-# "Nothing remains", "no work is left": a negated sentence says nothing is left.
-NOTHING_LEFT = re.compile(r"(?i)\b(?:nothing|none|no\s+\w+)\s+(?:\w+\s+)?(?:remain\w*|is left|left)\b")
+# "Nothing remains", "none of it remains", "no remaining work", "no work is
+# left": a left-over word with nothing, none or no up to three words before
+# it (no comma or and/but/or between) says nothing is left. Only that word
+# is passed over; another left-over word in the sentence still counts.
+NEGATES = re.compile(r"(?i)\b(?:nothing|none|no)\b(?:\s+(?!(?:and|but|or|so|while|yet|until)\b)#?[\w'’-]+){0,3}\s+$")
 # A sentence ends at a line end or at . ! ? followed by space, also after
 # closing markup (`.**`, `.)`, `."`), never at a dot inside a word.
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][*_)\]\"'`])\s+|(?<=[.!?][*_)\]\"'`]{2})\s+|\n+")
@@ -209,7 +214,7 @@ CUT = 300
 def what_is_left(text, n):
     """The sentence of text that says what is left of issue n, or ''."""
     for t in (" ".join(x.split()) for x in SENTENCE_END.split(text)):
-        if not LEFT.search(t) or NOTHING_LEFT.search(t):
+        if not any(not NEGATES.search(t[:m.start()]) for m in LEFT.finditer(t)):
             continue
         named = {int(a or b) for a, b in NAMED.findall(t)}
         if n in named or THIS_ISSUE.search(t):

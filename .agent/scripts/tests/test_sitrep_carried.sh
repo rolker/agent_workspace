@@ -244,7 +244,9 @@ for body in 'Part of #20. Issue #20 stays open for part 2.' \
     'Part of #20. The issue is not closed; part 2 adds the CLI.' \
     'Part of #20. Issue #20 is still open for the docs.' \
     'Part of #20. This issue stayed open for part 2.' \
-    'Part of #20. The docs of #20 stay open for a follow-up.'; do
+    'Part of #20. The docs of #20 stay open for a follow-up.' \
+    'Part of #20. No regressions remain, and issue #20 stays open for the docs.' \
+    'Part of #20. #20 stays open until no reviewer finding remains.'; do
     got="$(left_for "$body")"
     want="${body##*$'\n'}"; want="${want#Part of #20. }"
     [[ "$got" == "$want" ]] && pass "taken: $want" || fail "strict-yes: body '$body' gave '$got'"
@@ -262,7 +264,10 @@ for body in 'Part of #20. Open boxes remain the key only for `## Integrated Revi
     $'Part of #20. The check is not yet due.\n- `dispatch_phase.sh` still waits on CI: parts 2 and 3.' \
     'Part of #20. The rest is left for a later pull request.' \
     'Part of #20. Issue #21 remains open.' \
-    'Part of #20. Nothing remains of #20.'; do
+    'Part of #20. Nothing remains of #20.' \
+    'Part of #20. There is no remaining work for issue #20.' \
+    'Part of #20 and none of it remains.' \
+    'Part of #20. None of #20 is left.'; do
     got="$(left_for "$body")"
     [[ -z "$got" ]] && pass "empty: ${body:0:60}" || fail "strict-no: body '$body' gave '$got'"
 done
