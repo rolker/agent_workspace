@@ -64,9 +64,11 @@
 # its body (the AI signature block cut off), every "part of #N", "part <word> of #N",
 # "part <word> of <n> of #N", or any of these with "for" in place of the
 # last "of" (any case; "issue #N" too, and each of a list "#N, #M and #K",
-# "#N, #M, and #K" or with "&") names those issues, unless "not" or "n't"
-# (either apostrophe, ' or ’) stands right before it ("not part of #N",
-# "isn't part of #N"), and except
+# "#N, #M, and #K" or with "&") names those issues (a #N run into a letter,
+# digit, `_` or another `#` names none), unless "not" or "n't" (either
+# apostrophe, ' or ’) stands right before it, emphasis markup allowed
+# between ("not part of #N", "isn't part of #N", "Not **part of #N**"),
+# and except
 # an issue the same pull request closes
 # (closingIssuesReferences in this repository). Issues OPEN in the list are
 # printed by number, with their pull requests oldest merge first. <what is
@@ -212,10 +214,13 @@ except ValueError:
 DEADLINE = time.monotonic() + LIMIT - SPENT
 WITH_ROADMAP = os.environ["CARRIED_ROADMAP"] == "1"
 LIST_LIMIT = 2000
+# A #N run into a letter, digit, _ or another # (#15abc, #14#15) is not one.
 PART = re.compile(r"(?i)\bpart(?:\s+[\w.-]+(?:\s+of\s+\d+)?)?\s+(?:of|for)\s+(?:issues?\s+)?"
-                  r"(#\d+(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+)*)")
-# "not part of", "isn't part of", "not yet part of": a negated mention names nothing.
-NEGATED = re.compile(r"(?i)(?:\bnot|n['\u2019]t)\s+(?:yet\s+|a\s+)?$")
+                  r"(#\d+(?![\w#])(?:\s*(?:,\s*(?:and\b|&)?|and\b|&)\s*#\d+(?![\w#]))*)")
+# "not part of", "isn't part of", "not yet part of": a negated mention names
+# nothing, also with emphasis markup between ("Not **part of #20**",
+# "_not_ part of #20").
+NEGATED = re.compile(r"(?i)(?:(?<![^\W_])not|n['\u2019]t)[\s*_~]+(?:(?:yet|a)[\s*_~]+)?$")
 LEFT = re.compile(r"(?i)\b(remain\w*|stay(?:s|ed)? open|still open|is not closed|still waits?|still to come|"
                   r"does not close|is left|left (?:for|to)|carried to|not built|not yet)\b")
 # "Nothing remains", "none of it remains", "no remaining work", "no work is

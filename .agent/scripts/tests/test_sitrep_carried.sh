@@ -225,6 +225,21 @@ else
     fail "oxford: $got"
 fi
 
+echo "TEST: emphasis between the negation and the phrase, and a #N run into other text"
+reset
+issues "$(issue 30 OPEN)" "$(issue 31 OPEN)" "$(issue 32 OPEN)" "$(issue 33 OPEN)" "$(issue 34 OPEN)" \
+    "$(issue 35 OPEN)" "$(issue 36 OPEN)" "$(issue 37 OPEN)" "$(issue 38 OPEN)" "$(issue 39 OPEN)"
+prs "$(pr 130 01 'Not **part of #30**.')" "$(pr 131 01 '_Not_ part of #31.')" "$(pr 132 01 "Isn't *part of #32*.")" \
+    "$(pr 133 01 'Part of #33abc.')" "$(pr 134 01 'Part of #34#35.')" "$(pr 135 01 'Part of #36 and #37x.')" \
+    "$(pr 136 01 'Notably, **part of #38**.')" "$(pr 137 01 'Part of #39.')"
+go --repo "$SLUG"
+got="$(grep '^part_merged_issue' <<< "$OUT" | cut -f1 | sed 's/ Issue.*//' | tr '\n' ' ')"
+if clean markup-neg && [[ "$got" == "part_merged_issue=#36 part_merged_issue=#38 part_merged_issue=#39 " ]]; then
+    pass "'Not **part of', '_Not_ part of' and 'Isn't *part of' name nothing; #33abc, #34#35 and #37x name nothing; 'Notably' is no negation"
+else
+    fail "markup-neg: $got"
+fi
+
 # left_for <body>: what sitrep_carried.sh gives as left for #20 from one
 # pull request with that body (the third field), or "FAILED".
 left_for() {

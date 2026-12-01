@@ -159,6 +159,14 @@ else
     fail "got: $out"
 fi
 
+echo "TEST: a #N run into a letter, digit, _ or another # is not listed"
+out="$(printf '| Item | Issue | Status |\n|---|---|---|\n| R | #14#15, #15abc, #21_x, #16, (#17), #18. o/r#19 #20/x | p |\n' | roadmap_issue_rows - | cut -f7)"
+if [[ "$out" == "16 17 18 20" ]]; then
+    pass "#14#15, #15abc and #21_x name nothing; (#17), #18. and #20/x are listed"
+else
+    fail "got: $out"
+fi
+
 echo "TEST: CRLF line ends read as LF"
 out="$(printf '| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #6 | planned |\r\n' | roadmap_issue_rows -)"
 if [[ "$out" == "3${T}3${T}4${T}Row${T}#6${T}planned${T}6" ]]; then

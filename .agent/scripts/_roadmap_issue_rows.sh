@@ -17,7 +17,8 @@
 #       the bare #N references in the Issue cell, as numbers separated by
 #       spaces (empty when there is none): only a bare #N is this
 #       repository's issue, so an `owner/repo#N` is another repository's
-#       and is not listed. Cells are trimmed; a TAB or a \037 (the unit
+#       and is not listed, nor is a #N run into a letter, digit, `_` or
+#       another `#` (`#15abc`, `#14#15`); each number is listed once. Cells are trimmed; a TAB or a \037 (the unit
 #       separator, which a reader may put in place of TAB to read empty
 #       fields) inside one becomes a space.
 #
@@ -47,14 +48,21 @@ _roadmap_tables() {
     awk -v unread="$1" '
         function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
         function out(s) { gsub(/\001/, "\\|", s); gsub(/[\t\037]/, " ", s); return s }
-        function bare(s,    o, pre, n, seen) {
-            o = ""; split("", seen)
-            while (match(s, /#[0-9]+/)) {
-                pre = RSTART > 1 ? substr(s, RSTART - 1, 1) : ""
-                n = substr(s, RSTART + 1, RLENGTH - 1) + 0
+        # Both neighbours are read from the cell itself, not from what is
+        # left after a match: `#14#15` and `#15abc` name nothing.
+        function bare(s,    o, pre, post, n, seen, at, t) {
+            o = ""; split("", seen); at = 0; t = s
+            while (match(t, /#[0-9]+/)) {
+                at += RSTART
+                pre = at > 1 ? substr(s, at - 1, 1) : ""
+                post = substr(s, at + RLENGTH, 1)
+                n = substr(s, at + 1, RLENGTH - 1) + 0
                 # A number written twice (#12, #12) is listed once.
-                if (pre !~ /[A-Za-z0-9_.\/-]/ && !(n in seen)) { seen[n] = 1; o = o (o == "" ? "" : " ") n }
-                s = substr(s, RSTART + RLENGTH)
+                if (pre !~ /[A-Za-z0-9_.\/#-]/ && post !~ /[A-Za-z0-9_#]/ && !(n in seen)) {
+                    seen[n] = 1; o = o (o == "" ? "" : " ") n
+                }
+                at += RLENGTH - 1
+                t = substr(s, at + 1)
             }
             return o
         }
