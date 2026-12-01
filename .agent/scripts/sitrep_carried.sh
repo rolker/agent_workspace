@@ -16,9 +16,10 @@
 #         `unknown`, never skipped: the caller lost the name.
 #       --roadmap: the roadmap to check for stale rows; `none` or left out
 #         checks only part merged. With --root and --ref, the file is read
-#         as committed on <ref> in <root> (`git show <ref>:<path>`; the path
-#         is absolute under <root>, or relative to it), so a worktree's own
-#         edits are not what is reported; without them, the file itself.
+#         as committed on <ref> in <root> (`git cat-file blob <ref>:<path>`,
+#         a file only, never a directory; the path is absolute under
+#         <root>, or relative to it), so a worktree's own edits are not
+#         what is reported; without them, the file itself.
 #
 # Prints, first, `carried=<state>`:
 #   carried=ok                    both GitHub lists were read whole
@@ -165,10 +166,13 @@ if [[ -n "$ROADMAP" ]]; then
             /*) echo "carried=unknown (the roadmap $ROADMAP is not under $ROOT)"; exit 0 ;;
         esac
         # The ref is resolved to a commit first, so a value starting with
-        # `-` is never read by git show as an option.
+        # `-` is never read by git as an option.
         commit="$(git -C "$root_abs" rev-parse --verify --quiet --end-of-options "$REF^{commit}" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
-        text="$(git -C "$root_abs" show "$commit:$rel" 2>/dev/null)" \
+        # Only a file: a directory at that path is not a roadmap.
+        [[ "$(git -C "$root_abs" cat-file -t "$commit:$rel" 2>/dev/null)" == blob ]] \
+            || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
+        text="$(git -C "$root_abs" cat-file blob "$commit:$rel" 2>/dev/null)" \
             || { echo "carried=unknown (the roadmap $rel cannot be read on $REF)"; exit 0; }
     else
         [[ -f "$ROADMAP" && -r "$ROADMAP" ]] || { echo "carried=unknown (the roadmap $ROADMAP cannot be read)"; exit 0; }

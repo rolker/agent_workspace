@@ -99,7 +99,8 @@
 #                                          read it from the default branch, so
 #                                          they need own_repo=yes, a default
 #                                          branch, and the file committed on
-#                                          it (`git cat-file -e`), whatever
+#                                          it as a file (`git cat-file -t` is
+#                                          blob; a directory is not), whatever
 #                                          branch the root has checked out;
 #                                          a file in neither place is "not in
 #                                          this root", one only in the working
@@ -336,6 +337,11 @@ top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)" || top=""
 [[ -n "$top" && "$(phys "$top")" == "$ROOT" ]] && OWN_REPO=yes
 
 has_branch() { git -C "$ROOT" rev-parse -q --verify "refs/heads/$1" >/dev/null 2>&1; }
+# file_on_default <path>: <path> is a file (a blob, not a directory) on the
+# default branch.
+file_on_default() {
+    [[ -n "$DEFAULT_BRANCH" && "$(git -C "$ROOT" cat-file -t "$DEFAULT_BRANCH:$1" 2>/dev/null)" == blob ]]
+}
 DEFAULT_BRANCH=""
 PR_SOURCE=none
 PR_SOURCE_WHY="this root is not a git repository of its own"
@@ -408,7 +414,7 @@ if [[ "$WORKTREES" != true ]]; then
     if [[ -n "$DEFAULT_BRANCH" && ( "$PROJECT_DOC_LINE" == "fallback "* \
             || ( $PROJECT_DOC_RC -eq 1 && "$PROJECT_DOC_LINE" != "set "* ) ) ]]; then
         while IFS= read -r cand; do
-            if git -C "$ROOT" cat-file -e "$DEFAULT_BRANCH:$cand" 2>/dev/null; then
+            if file_on_default "$cand"; then
                 roadmap_rel="$cand"; break
             fi
         done < <(project_document_candidates roadmap)
@@ -424,7 +430,7 @@ if [[ "$WORKTREES" != true ]]; then
     # check <name> <file> <reads the default branch: yes|no>
     check() {
         local on_db=no
-        [[ -n "$DEFAULT_BRANCH" ]] && git -C "$ROOT" cat-file -e "$DEFAULT_BRANCH:$2" 2>/dev/null && on_db=yes
+        file_on_default "$2" && on_db=yes
         if [[ "$3" != yes ]]; then
             if [[ -e "$ROOT/$2" ]]; then echo "check_$1=run"; else echo "check_$1=skipped ($2 not in this root)"; fi
         elif [[ "$on_db" == yes ]]; then

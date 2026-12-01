@@ -318,6 +318,13 @@ go --repo "$SLUG" --roadmap docs/new.md --root "$repo" --ref main
 clean ref-missing && [[ "$OUT" == "carried=unknown (the roadmap docs/new.md cannot be read on main)" ]] \
     && [[ ! -s "$SB/calls" ]] && pass "a roadmap not on the default branch: unknown, no GitHub call" || fail "ref-missing: $OUT"
 
+mkdir -p "$repo/docs/dir.md" && printf 'x\n' > "$repo/docs/dir.md/inner"
+g -C "$repo" add docs/dir.md && g -C "$repo" commit -qm dir
+rm -f "$SB/calls"
+go --repo "$SLUG" --roadmap docs/dir.md --root "$repo" --ref feature
+clean ref-dir && [[ "$OUT" == "carried=unknown (the roadmap docs/dir.md cannot be read on feature)" ]] \
+    && [[ ! -s "$SB/calls" ]] && pass "a directory at the roadmap path: unknown, not a tree listing read as 0 rows" || fail "ref-dir: $OUT"
+
 rm -f "$SB/calls"
 go --repo "$SLUG" --roadmap docs/roadmap.md --root "$repo" --ref "--output=$SB/written"
 clean ref-option && [[ "$OUT" == "carried=unknown (the roadmap docs/roadmap.md cannot be read on --output=$SB/written)" ]] \

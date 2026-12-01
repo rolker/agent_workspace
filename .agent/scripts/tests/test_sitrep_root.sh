@@ -724,6 +724,13 @@ root_of "$R/noroad"
     && "$(val check_roadmap_rows)" == run ]] \
     && pass "no setting: the candidate the default branch holds, not the working tree's first" || fail "noroad candidate: '$OUT'"
 rm -f "$R/noroad/docs/roadmap.md"
+# A directory at the first candidate's path on the default branch is not
+# a roadmap: the next candidate that is a file is taken.
+mkdir -p "$R/noroad/docs/roadmap.md" && printf 'x\n' > "$R/noroad/docs/roadmap.md/inner"
+g -C "$R/noroad" add -A && g -C "$R/noroad" commit -q -m dir
+root_of "$R/noroad"
+[[ "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" && "$(val check_roadmap_rows)" == run ]] \
+    && pass "a directory at docs/roadmap.md on the default branch: ROADMAP.md, the file, is taken" || fail "noroad dir: '$OUT'"
 root_of "$R/nonedoc"
 [[ "$(val roadmap_default)" == "" && "$(val check_roadmap_rows)" == "skipped (this project keeps no roadmap document (roadmap=none in its settings))" \
     && "$(val check_part_merged)" == run ]] \
