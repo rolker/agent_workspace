@@ -294,6 +294,46 @@ else
     fail "(header) stdout='$stdout'"
 fi
 
+echo "TEST: a pipe after an escaped backslash is a column break when a row is marked (issue #632)"
+# `\\|` ends its cell, so #7 is the Issue cell and the row is marked done;
+# `\|` and `\\\|` keep their pipe in the cell and are written back as they
+# were.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+cat > "$root/docs/roadmap.md" <<'EOF'
+| Item | Issue | Status |
+|---|---|---|
+| a \\| #7 | planned |
+| b \| c | #7 | planned |
+| d \\\| e | #7 | planned |
+EOF
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>"$TMP_ROOT/bs.err")"
+f="$root/docs/roadmap.md"
+if grep -qxF -- '| a \\| #7 | done |' "$f" && grep -qxF -- '| b \| c | #7 | done |' "$f" \
+    && grep -qxF -- '| d \\\| e | #7 | done |' "$f" && [[ "$(grep -c . <<< "$stdout")" == 3 ]]; then
+    pass "(backslash) all three rows marked done; each row's backslashes kept"
+else
+    fail "(backslash) stdout='$stdout' stderr=$(cat "$TMP_ROOT/bs.err") file=$(tr '\n' '|' < "$f")"
+fi
+
+echo "TEST: a pipe after an escaped backslash is a break in the warning path too (issue #632)"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+cat > "$root/docs/roadmap.md" <<'EOF'
+| Item | Ticket | State |
+|---|---|---|
+| a \\| #7 | planned |
+| b \| #7 | planned |
+| c \\\| #7 | planned |
+EOF
+"$UPDATE" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/bswarn.err"
+warns="$(grep -F 'no Issue and Status header' "$TMP_ROOT/bswarn.err")"
+if [[ "$warns" == "  ⚠️  docs/roadmap.md:3: #7 is on a row of a table with no Issue and Status header; not marked" ]]; then
+    pass "(backslash-warn) the row with two backslashes before #7 warned; one or three backslashes silent"
+else
+    fail "(backslash-warn) stderr=$(cat "$TMP_ROOT/bswarn.err")"
+fi
+
 echo "TEST: an empty Item cell does not shift the fields (issue #632)"
 # The reader's TAB-separated fields hold an empty one here; read with TAB
 # as IFS, the empty field collapsed and the row was silently not marked.

@@ -115,16 +115,17 @@ FOUND_MATCH=false
 
 # Rebuild a table row with its status field (an awk -F'|' field number,
 # from roadmap_issue_rows) replaced by "done", keeping the cell's spacing.
-# An escaped pipe (\|) inside a cell is not a column break, as in the
-# reader, and a CRLF line keeps its CR. Uses awk for precise column
-# replacement — avoids sed regex injection.
+# An escaped pipe (\|, an odd run of backslashes before the pipe) inside a
+# cell is not a column break, read by the reader's own pipes(), and a
+# CRLF line keeps its CR. Uses awk for precise column replacement — avoids
+# sed regex injection.
 _replace_status_col() {
     local file="$1" line_num="$2" col="$3"
-    awk -F'|' -v OFS='|' -v ln="$line_num" -v col="$col" '
+    awk -F'|' -v OFS='|' -v ln="$line_num" -v col="$col" "$_ROADMAP_PIPES_AWK"'
         NR == ln {
             # A CRLF line keeps its CR, after the last cell as before.
             cr = sub(/\r$/, "")
-            gsub(/\\[|]/, "\001"); $0 = $0
+            $0 = pipes($0)
             s = $col
             if (s ~ /^[ \t]*$/) {
                 $col = " done "
@@ -198,8 +199,9 @@ _try_table_format() {
     local -a cells
     while IFS=$'\t' read -r line_num text; do
         # An escaped pipe is part of its cell, not a break: a placeholder
-        # keeps `\| #7` from trimming to `#7`.
-        IFS='|' read -ra cells <<< "${text//\\|/$'\001'}"
+        # keeps `\| #7` from trimming to `#7`, while the pipe after `\\`
+        # (an escaped backslash) is a break, as in the reader.
+        IFS='|' read -ra cells <<< "$(roadmap_mark_pipes <<< "$text")"
         for cell in "${cells[@]}"; do
             cell="${cell#"${cell%%[![:space:]]*}"}"; cell="${cell%"${cell##*[![:space:]]}"}"
             [[ "$cell" == "#${ISSUE_NUM}" ]] || continue

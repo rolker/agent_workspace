@@ -13,7 +13,10 @@
 #       <line> is the row's line number in the file. The two field numbers
 #       are awk -F'|' field numbers (the first cell is field 2), counted
 #       with an escaped pipe (\|) inside a cell not taken as a column
-#       break. <item> is the `Item` cell, else the first cell. <issues> is
+#       break. A pipe is escaped when an odd number of backslashes stands
+#       before it (`\|`, `\\\|`); after an even number (`\\|`, an escaped
+#       backslash) it is a column break. <item> is the `Item` cell, else
+#       the first cell. <issues> is
 #       the bare #N references in the Issue cell, as numbers separated by
 #       spaces (empty when there is none): only a bare #N is this
 #       repository's issue, so an `owner/repo#N` is another repository's
@@ -42,10 +45,32 @@
 roadmap_issue_rows() { _roadmap_tables 0 "$1"; }
 roadmap_unread_table_lines() { _roadmap_tables 1 "$1"; }
 
+# The awk function both readers use for escaped pipes: pipes(s) returns s
+# with each escaped pipe (an odd run of backslashes before it) written as
+# \001 in place of its last backslash and the pipe, the backslashes before
+# that kept; a pipe after an even run is left a column break.
+# update_roadmap.sh uses it too, so a row is split the same way when it is
+# read and when it is rewritten.
+# shellcheck disable=SC2016  # awk source, not shell expansion
+_ROADMAP_PIPES_AWK='
+    function pipes(s,    o, k) {
+        o = ""
+        while (match(s, /\\+[|]/)) {
+            k = RLENGTH - 1
+            o = o substr(s, 1, RSTART - 1 + k - k % 2) (k % 2 ? "\001" : "|")
+            s = substr(s, RSTART + RLENGTH)
+        }
+        return o s
+    }
+'
+
+# Each line of stdin with its escaped pipes written as \001 (pipes() above).
+roadmap_mark_pipes() { awk "$_ROADMAP_PIPES_AWK"'{ print pipes($0) }'; }
+
 # One reader for both: unread=0 prints the rows of the readable tables,
 # unread=1 every other table line.
 _roadmap_tables() {
-    awk -v unread="$1" '
+    awk -v unread="$1" "$_ROADMAP_PIPES_AWK"'
         function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
         function out(s) { gsub(/\001/, "\\|", s); gsub(/[\t\037]/, " ", s); return s }
         # Both neighbours are read from the cell itself, not from what is
@@ -91,7 +116,7 @@ _roadmap_tables() {
         fence { next }
         {
             line = $0
-            gsub(/\\[|]/, "\001", line)
+            line = pipes(line)
             if (line !~ /^[ \t]*\|/) { endtable(); next }
             if (!table) { table = 1; head = line; headnr = NR; hdr = 0; ic = 0; sc = 0; tc = 0; next }
             if (!hdr) {

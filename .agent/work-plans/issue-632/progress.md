@@ -854,7 +854,7 @@ Fifth triage, after the one-line Change log fix 8439ca8e and its Local Review at
 **Must-fix**: 3 | **Suggestions**: 2
 
 ### Findings
-- [ ] (must-fix) Escaped-pipe substitution treats `\\|` (escaped backslash then a delimiter) as an escaped pipe, so a row's column split is wrong and its issue is missed; the updater repeats the same substitution (Codex) — `.agent/scripts/_roadmap_issue_rows.sh:94`
+- [x] (must-fix) Escaped-pipe substitution treats `\\|` (escaped backslash then a delimiter) as an escaped pipe, so a row's column split is wrong and its issue is missed; the updater repeats the same substitution (Codex) — `.agent/scripts/_roadmap_issue_rows.sh:94`
 - [ ] (must-fix) Part matcher scans raw PR title and body, so "Part of #N" inside an HTML comment or fenced code block reports open issue #N as having a part merged; strip comments and code blocks first (Codex) — `.agent/scripts/sitrep_carried.sh:439`
 - [ ] (must-fix) The 60-second whole-check deadline bounds only the gh calls; the git/awk roadmap read is unbounded (the slow-read test shows it runs to completion past the limit), so a stalled read can hang the sit-rep despite the header comment's claim (Codex) — `.agent/scripts/sitrep_carried.sh:179`
 - [ ] (suggestion) NAMED's bare `#(\d+)` has no trailing boundary, so `#20abc` counts as naming #20 in the what-is-left excerpt; apply the part matcher's boundary rule (Codex; lead downgraded from must-fix: needs an unlikely token) — `.agent/scripts/sitrep_carried.sh:241`

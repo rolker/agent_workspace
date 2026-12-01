@@ -100,6 +100,26 @@ else
     fail "got: $out"
 fi
 
+echo "TEST: a pipe after an escaped backslash is a column break; after three backslashes it is escaped"
+# `\\|` is an escaped backslash and then a column break: the Issue cell is
+# the next one. `\|` and `\\\|` escape the pipe and keep it in the cell.
+cat > "$f" <<'EOF'
+| Item | Issue | Status |
+|---|---|---|
+| a \\| #5 | planned |
+| b \| c | #6 | planned |
+| d \\\| e | #7 | planned |
+EOF
+out="$(roadmap_issue_rows "$f")"
+expected="3${T}3${T}4${T}a \\\\${T}#5${T}planned${T}5
+4${T}3${T}4${T}b \\| c${T}#6${T}planned${T}6
+5${T}3${T}4${T}d \\\\\\| e${T}#7${T}planned${T}7"
+if [[ "$out" == "$expected" ]]; then
+    pass "a pipe after two backslashes splits (issue #5 read); after one or three it stays in the item"
+else
+    fail "got:"$'\n'"$out"
+fi
+
 echo "TEST: stdin with -, and a tab in a cell"
 out="$(printf '| Item | Issue | Status |\n|---|---|---|\n| a\tb | #6 | done |\n' | roadmap_issue_rows -)"
 if [[ "$out" == "3${T}3${T}4${T}a b${T}#6${T}done${T}6" ]]; then
