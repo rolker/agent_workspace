@@ -110,3 +110,12 @@ The fix is right and complete in coverage; lock order is safe and the new file b
 - [ ] Decide: take the state lock outside `signals_held`, or document that the wait holds stop signals.
 - [ ] Fix the Serves line (goal `README.md#quality-of-the-work`, design anchors).
 - [ ] Optional: pluralise the `test_status.py:373` comment.
+
+## Checkpoint
+
+**When**: 2026-12-01 08:17 -05:00
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (the plan review's three must-change items are mechanism)
+
+Host directions for the revision: (1) the two-process test reads state.yaml back after each put and counts a mismatch with what it just wrote, asserting zero, and is shown failing on unfixed code; if it cannot be made to fail reliably there, it is dropped and the in-process test stands alone. (2) The wait for the state lock happens with signals blocked (callers run inside signals_held); this is stated in hold_state_lock's docstring and the design sentence, and the callers are not restructured. (3) The Serves line uses README.md#quality-of-the-work and the two design anchors the review names.
