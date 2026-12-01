@@ -965,6 +965,7 @@ has "$RI" "run-issue step 9: the manifest suite imports the tested tree's code, 
     'sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else' \
     '<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests' \
     'A failed guard or import is a failed pass.' \
+    'the one run so far (2026-12-01, on a machine other suites were sharing) reached about 18% in about 10 minutes and was stopped' \
     'skipped, never passed'
 has "$RI" "run-issue steps 9 and 11: a failure before the question is the host's address; after his merge answer it goes back to him" \
     '`**Decided-by**: host (the full pass failed before the merge question; the owner'"'"'s 2026-11-13 rule sends a failure back as findings)`' \

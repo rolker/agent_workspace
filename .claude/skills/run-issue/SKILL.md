@@ -1222,9 +1222,13 @@ again when it does not. It never waits on GitHub.
   `PyYAML` in that venv, `vcs` on `PATH` (without it the `vcs` fixture
   fails, not skips) and, for the tests marked `colcon`, `colcon` and
   `cmake` (they skip without them). A test skipped for a missing tool is
-  said in the dialog and the hand-back: skipped, never passed. It runs
-  past the Bash tool's 600000 ms limit (CI's job takes about 12 to 13
-  minutes): run it in the background and wait for its exit. The Python
+  said in the dialog and the hand-back: skipped, never passed. Its local
+  cost is not yet measured: the one run so far (2026-12-01, on a machine
+  other suites were sharing) reached about 18% in about 10 minutes and
+  was stopped, so a full run is expected to take well over the 12 to 13
+  minutes of CI's job and past the Bash tool's 600000 ms limit. Run it in
+  the background and wait for its exit, and give its time in the
+  hand-back: the first full run is the measurement. The Python
   3.10 run stays CI's.
 - **A failure before the merge question** (at `action=checkpoint:merge`):
   as in step 7, the host fixes nothing and shows no dialog. It records
