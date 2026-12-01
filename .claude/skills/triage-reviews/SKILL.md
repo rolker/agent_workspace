@@ -444,7 +444,11 @@ never written again):
 `**CI**: none` means no check ran on the head: `ci_checks` is empty and
 the fetch printed no warning about check-runs. It is never written as
 `all-pass`, which needs at least one check, every one concluded and none
-failed.
+failed. A review check-run (`copilot-pull-request-reviewer`, there only
+when someone requested a Copilot review by hand) is a review, not CI:
+leave it out of `ci_checks` before choosing the value, so a head where
+it is the only check-run is `none`, and its state goes on the Copilot
+source instead.
 
 `**CI**: pending` is for a triage that ran before CI settled, or that
 could not read the check-runs — `/run-issue`
