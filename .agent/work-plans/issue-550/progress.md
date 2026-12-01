@@ -1073,3 +1073,21 @@ Not caused by this branch: the same runner on the main checkout at 3638065d, unc
 The fix goes through the loop on this branch, since every full pass on a machine with the claude CLI fails until it is fixed: the suite must not leave that entry behind; the runner's leak check is not weakened.
 
 The previous full-pass result was a pass (the publish checkpoint of 2026-11-30 13:54), so this is not a second failure in a row.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 11:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a94206864e3457050, resume 3 of 3)
+
+**Branch**: feature/issue-550 at `a201a31a`
+**Addressed**: host full pass at 9a85037a (Checkpoint 2026-12-01 11:16 -05:00)
+**Commits**: a201a31a
+
+Cause confirmed: `claude plugin validate .` (claude 2.1.333) creates a `claude-1000` directory under `$TMPDIR` and leaves it; run with `TMPDIR` set to an empty scratch directory, it left exactly `claude-1000` there. Same failure on unchanged main, so not caused by this branch.
+
+### Actions
+- [x] host full pass: `test_plugin_manifest.sh` left `claude-1000` in its TMPDIR (hook `validate-script-tests`, exit 2) — the `claude plugin validate` call now runs with `TMPDIR` set to a `mktemp -d` directory of the suite's own, removed by an EXIT trap (the suite had none); the assertion is unchanged and the runner's leak check untouched; robust when the CLI creates nothing — `.agent/scripts/tests/test_plugin_manifest.sh:131-138`
+
+### Suites
+Through the runner, `bash .agent/scripts/tests/run_script_tests.sh -j 1 --files .agent/scripts/tests/test_plugin_manifest.sh` (before the fix: "FAILED at test_plugin_manifest.sh ... it left 1 entry behind in TMPDIR"): after it, test_plugin_manifest: 12 passed, 0 failed; "run_script_tests: all 5 suites passed in 65s (scoped run, 5 of 59)". The runner itself was not touched, so test_run_script_tests.sh was not run. The full pass was left to the host.
