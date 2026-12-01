@@ -248,6 +248,186 @@ else
     fail "(sub-roadmap) stdout='$stdout' part=$(tr '\n' '|' < "$root/docs/part/roadmap.md")"
 fi
 
+echo "TEST: columns come from the table header (issue #632)"
+# A `| Step | Item | Issue | Status |` table has its issue in the fourth
+# cell; the old fixed-column reading missed it. A row naming several
+# issues, or another repository's issue with the same number, is left
+# alone; so is a `| Line | Check |` row naming (#7) in prose. An escaped
+# pipe in a later cell is kept as it was.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+multi_row='| 2 | Several | #7, #8 | planned | x |'
+cross_row='| 3 | Elsewhere | rolker/other#7 | in progress | x |'
+check_row='| A line naming (#7) | `gh-issue 7 closed` |'
+cat > "$root/docs/roadmap.md" <<EOF
+# Roadmap
+
+| Line | Check |
+|------|-------|
+$check_row
+
+| Step | Item | Issue | Status | Notes |
+|------|------|-------|--------|-------|
+| 1 | Stepped | #7 |  planned  | a \\| b |
+$multi_row
+$cross_row
+
+| Item | Issue | Status | Source |
+|------|-------|--------|--------|
+| Plain | #7 | deferred | s |
+EOF
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>/dev/null)"
+f="$root/docs/roadmap.md"
+if grep -qxF -- '| 1 | Stepped | #7 |  done  | a \| b |' "$f" && grep -qxF -- '| Plain | #7 | done | s |' "$f"; then
+    pass "(header) Step table's fourth cell and Item table's second cell both marked done; spacing and escaped pipe kept"
+else
+    fail "(header) file=$(tr '\n' '|' < "$f")"
+fi
+if grep -qxF -- "$multi_row" "$f" && grep -qxF -- "$cross_row" "$f" && grep -qxF -- "$check_row" "$f"; then
+    pass "(header) multi-issue, other-repository and Line | Check rows byte-identical"
+else
+    fail "(header) rows changed: $(tr '\n' '|' < "$f")"
+fi
+if [[ "$stdout" == "$f"$'\n'"$f" ]]; then
+    pass "(header) the file reported once per changed row"
+else
+    fail "(header) stdout='$stdout'"
+fi
+
+echo "TEST: a pipe after an escaped backslash is a column break when a row is marked (issue #632)"
+# `\\|` ends its cell, so #7 is the Issue cell and the row is marked done;
+# `\|` and `\\\|` keep their pipe in the cell and are written back as they
+# were.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+cat > "$root/docs/roadmap.md" <<'EOF'
+| Item | Issue | Status |
+|---|---|---|
+| a \\| #7 | planned |
+| b \| c | #7 | planned |
+| d \\\| e | #7 | planned |
+EOF
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>"$TMP_ROOT/bs.err")"
+f="$root/docs/roadmap.md"
+if grep -qxF -- '| a \\| #7 | done |' "$f" && grep -qxF -- '| b \| c | #7 | done |' "$f" \
+    && grep -qxF -- '| d \\\| e | #7 | done |' "$f" && [[ "$(grep -c . <<< "$stdout")" == 3 ]]; then
+    pass "(backslash) all three rows marked done; each row's backslashes kept"
+else
+    fail "(backslash) stdout='$stdout' stderr=$(cat "$TMP_ROOT/bs.err") file=$(tr '\n' '|' < "$f")"
+fi
+
+echo "TEST: a pipe after an escaped backslash is a break in the warning path too (issue #632)"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+cat > "$root/docs/roadmap.md" <<'EOF'
+| Item | Ticket | State |
+|---|---|---|
+| a \\| #7 | planned |
+| b \| #7 | planned |
+| c \\\| #7 | planned |
+EOF
+"$UPDATE" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/bswarn.err"
+warns="$(grep -F 'no Issue and Status header' "$TMP_ROOT/bswarn.err")"
+if [[ "$warns" == "  ⚠️  docs/roadmap.md:3: #7 is on a row of a table with no Issue and Status header; not marked" ]]; then
+    pass "(backslash-warn) the row with two backslashes before #7 warned; one or three backslashes silent"
+else
+    fail "(backslash-warn) stderr=$(cat "$TMP_ROOT/bswarn.err")"
+fi
+
+echo "TEST: an empty Item cell does not shift the fields (issue #632)"
+# The reader's TAB-separated fields hold an empty one here; read with TAB
+# as IFS, the empty field collapsed and the row was silently not marked.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '| Item | Issue | Status |\n|---|---|---|\n|  | #7 | planned |\n' > "$root/docs/roadmap.md"
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>/dev/null)"
+if grep -qxF -- '|  | #7 | done |' "$root/docs/roadmap.md" && [[ "$stdout" == "$root/docs/roadmap.md" ]]; then
+    pass "(empty-item) row marked done"
+else
+    fail "(empty-item) stdout='$stdout' file=$(tr '\n' '|' < "$root/docs/roadmap.md")"
+fi
+
+echo "TEST: a CRLF roadmap is read and keeps its line ends (issue #632)"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '# R\r\n\r\n| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #7 | planned |\r\n| Other | #8 | planned |\r\n' > "$root/docs/roadmap.md"
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>"$TMP_ROOT/crlf.err")"
+expected=$'# R\r\n\r\n| Item | Issue | Status |\r\n|---|---|---|\r\n| Row | #7 | done |\r\n| Other | #8 | planned |\r\n'
+if [[ "$(cat "$root/docs/roadmap.md"; echo .)" == "${expected}." && "$stdout" == "$root/docs/roadmap.md" ]]; then
+    pass "(crlf) row marked done; every line still ends in CRLF"
+else
+    fail "(crlf) stdout='$stdout' stderr=$(cat "$TMP_ROOT/crlf.err") file=$(od -c "$root/docs/roadmap.md" | head -n 8)"
+fi
+
+echo "TEST: a finished status with markup is left alone, as sitrep_carried.sh reads it (issue #632)"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Bold | #7 | **done** |\n| Tick | #7 | ✅ Done |\n| Declined | #7 | declined |\n| Doneness | #7 | doneness |\n| Under | #7 | _done_ |\n| Under2 | #7 | __done__ |\n' > "$root/docs/roadmap.md"
+"$UPDATE" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/finished.err"
+f="$root/docs/roadmap.md"
+if grep -qxF '| Bold | #7 | **done** |' "$f" && grep -qxF '| Tick | #7 | ✅ Done |' "$f" \
+    && grep -qxF '| Declined | #7 | declined |' "$f" && grep -qxF '| Doneness | #7 | done |' "$f" \
+    && grep -qxF '| Under | #7 | _done_ |' "$f" && grep -qxF '| Under2 | #7 | __done__ |' "$f" \
+    && grep -qF 'already marked **done**' "$TMP_ROOT/finished.err"; then
+    pass "(finished) **done**, _done_, __done__, ✅ Done and declined kept; 'doneness' (not the word) marked done"
+else
+    fail "(finished) stderr=$(cat "$TMP_ROOT/finished.err") file=$(tr '\n' '|' < "$f")"
+fi
+
+echo "TEST: #N in a table with no Issue and Status header: not marked, one warning per row (issue #632)"
+# The fixed-column reader marked such a row by position; the header reader
+# does not, and says so. #N in prose (a Direction Line row) is no warning,
+# nor is another repository's, a cell holding `\| #7`, or a readable
+# table's row.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+cat > "$root/docs/roadmap.md" <<'EOF'
+| Line | Check |
+|------|-------|
+| A line naming (#7) | `gh-issue 7 closed` |
+
+| Item | Ticket | State |
+|------|--------|-------|
+| Old shape | #7 | planned |
+| Twice | #7 | #7 |
+| Elsewhere | acme/x#7 | planned |
+| Other | #70 | planned |
+| \| #7 | planned |
+
+| No separator | #7 | planned |
+
+| Item | Issue | Status |
+|---|---|---|
+| Readable | #7 | planned |
+EOF
+"$UPDATE" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/unread.err"
+f="$root/docs/roadmap.md"
+warns="$(grep -F 'no Issue and Status header' "$TMP_ROOT/unread.err")"
+expected="  ⚠️  docs/roadmap.md:7: #7 is on a row of a table with no Issue and Status header; not marked
+  ⚠️  docs/roadmap.md:8: #7 is on a row of a table with no Issue and Status header; not marked
+  ⚠️  docs/roadmap.md:13: #7 is on a row of a table with no Issue and Status header; not marked"
+if [[ "$warns" == "$expected" ]] && grep -qxF '| Old shape | #7 | planned |' "$f" \
+    && grep -qxF '| Readable | #7 | done |' "$f"; then
+    pass "(unread) lines 7, 8 and 13 warned once each, left as written; prose, other repository, #70 and an escaped pipe before #7 silent; readable row marked"
+else
+    fail "(unread) stderr=$(cat "$TMP_ROOT/unread.err") file=$(tr '\n' '|' < "$f")"
+fi
+
+echo "TEST: without _roadmap_issue_rows.sh the tables are not read, with a warning; checklists still are"
+noreader="$(mktemp -d "$TMP_ROOT/noreader.XXXXXX")"
+cp "$UPDATE" "$noreader/update_roadmap.sh"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Row | #7 | planned |\n\n- [ ] Something (#7)\n' > "$root/docs/roadmap.md"
+"$noreader/update_roadmap.sh" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/noreader.err"
+if grep -qF '_roadmap_issue_rows.sh could not be loaded' "$TMP_ROOT/noreader.err" \
+    && grep -qxF '| Row | #7 | planned |' "$root/docs/roadmap.md" \
+    && grep -qxF -- '- [x] Something (#7)' "$root/docs/roadmap.md"; then
+    pass "(no-reader) warning; table row untouched; checklist item checked"
+else
+    fail "(no-reader) stderr=$(cat "$TMP_ROOT/noreader.err") file=$(tr '\n' '|' < "$root/docs/roadmap.md")"
+fi
+
 echo ""
 echo "test_update_roadmap:${PASS} passed, ${FAIL} failed"
 [[ $FAIL -eq 0 ]]
