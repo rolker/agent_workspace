@@ -1106,8 +1106,11 @@ again when it does not. It never waits on GitHub.
   before the question, or a failure after his earlier merge answer), so
   that answer stands as given for the tree that dialog showed, and the
   pass does not run again for it while that tree is current: the head
-  and main SHAs of the entry's `Full pass: failed on` line (below) pass
-  the same test a passed line does ("Whether the last pass stands").
+  and main SHAs of the entry's `Full pass: failed on` line (below; read
+  it with `grep '^Full pass: failed on ' <progress.md> | tail -n 1`) pass
+  the head and main parts of the test a passed line does ("Whether the
+  last pass stands"), with no manifest count condition, which a failed
+  line can lack when the guard failed or the suite never ran.
   When either moved, the pass runs again, and a failure goes back to him
   as after his merge answer. A fix round the cold read
   causes comes back to the first point, so the pass always reads the

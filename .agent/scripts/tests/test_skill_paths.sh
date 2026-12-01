@@ -977,6 +977,8 @@ has "$RI" "run-issue steps 9 and 11: a failure before the question is the host's
     'A failure there does not merge: it goes back to him at the checkpoint he answered, with the failure quoted (step 9).' \
     'Not when the `## Checkpoint` that holds his merge answer quotes a full-pass failure' \
     'that answer stands as given for the tree that dialog showed' \
+    'read it with `grep '"'"'^Full pass: failed on '"'"' <progress.md> | tail -n 1`' \
+    'with no manifest count condition, which a failed line can lack when the guard failed or the suite never ran.' \
     'When either moved, the pass runs again, and a failure goes back to him as after his merge answer.' \
     'A pass that fails writes the same line with `failed on` in place of `passed on` into the entry that quotes the failure' \
     'A merge answer he gives to a dialog that quoted a full-pass failure (that one, or the second failure in a row before the question) stands as given, and the pass does not run again for it while the head and main that dialog showed are current'
