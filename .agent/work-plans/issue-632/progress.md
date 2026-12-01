@@ -929,3 +929,15 @@ The pull request has no reviews and no conversation comments; no hosted review w
 - [x] (suggestion, Local Review @ `0ef7823`) NEGATED is matched against a 16-character slice before "part of", so a negation behind more than 16 characters of markup or spaces is missed, and a word ending in "not" cut at the slice start reads as "not" — `.agent/scripts/sitrep_carried.sh:440` (deferred: owner's answer records further suggestions as deferred; the miss needs unusual padding in a PR title or body and only changes which open issues sitrep lists as part-merged, a read-only report)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 15:03 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Q1 "Merge pull request 636?": the owner chose "Merge (Recommended)": push the last record commits, run the workspace's merge script, which checks the review gate and CI itself, merges, closes issue 632 and removes the worktree; if main moves and conflicts before the script runs, stop and tell him.
+
+Shown to him: CI on the head all passed (Lint, Validate Documentation, Validate Adapter Contract, the repos-manifest tests on both Python versions); the last full review approved with no must-fix; the cold read (Codex, final diff only) ran, its one new finding fixed and re-reviewed; the triage has no open findings; two suggestions deferred (an escaped pipe under busybox awk; a negation more than 16 characters before "part of") and issue 638 (sitrep: read the default branch as refs/heads/<branch>); the branch level with main and merging cleanly. The host asked rather than merge on his earlier conditional answer because main conflicted once more after he gave it.
