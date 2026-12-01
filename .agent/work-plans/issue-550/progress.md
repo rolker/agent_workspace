@@ -696,3 +696,11 @@ Read: the second Plan Review (verdict scope "ready for Part 1"; Part 2 not ready
 - P3, under the manifest work's lighter level a pull request that changes no code gets no cross-model read, every day: yes.
 
 The revision carries these and the second plan review's findings 1 to 6 into Part 2 (finding 4: if Part 2 is split, loop text first, script second). The owner's earlier answers (A, O1 to O4, Q2) stand as recorded in the checkpoint of 2026-11-30 12:34.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 09:53 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `7d9dc50a`
+
+Revision for Part 2 after the second plan review (findings 1 to 6) and the owner's P1 to P3 of 2026-11-30. Part 1 marked delivered (pull request 619). Part 2 split: 2a loop text (re-run before the merge question on the branch trial-merged with main, Q2's removal of the Copilot request, `**CI**: none`, standing rules), then 2b `merge_pr.sh` (workspace kind, review SHA fallback `HEAD_REVIEWED`, test classes incl. settle cases ci-7/8/13, nw-1, helper parametrising). Manifest suite runs at pre-merge on the tested tree's own code (import guard, tool needs, 15+ min background). Manifest no-code cold-read clause kept every day. Line numbers re-read against today's files; only run-issue, design.md, test_merge_pr.sh, test_skill_paths.sh, script_reference.md and onboard-project drifted. Mechanism choices D1 to D6 listed in Open Questions for veto.
