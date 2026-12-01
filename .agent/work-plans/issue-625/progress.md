@@ -204,7 +204,7 @@ Cross-model: codex complete; gemini complete. Claude adversarial: complete (read
 
 ### Findings
 - [x] (must-fix) The flat `worktrees`-layer refusal also fires in `--sync` mode and names no sync step: after the layer is renamed in the manifest, `adapter sync` and `setup` still refuse (ran: tool not called). Skip the check for `--sync`, or name `_rc_tool_sync_step` in the message (codex, gemini, confirmed) — `.agent/project_types/ros2_colcon/adapter.sh:1119-1122`
-- [ ] (must-fix) The `--flat` fixture writes `layout: flat1` (`${flat:+flat}${flat:-distro-dirs}`; ran: grep shows flat1) — `.agent/scripts/tests/test_ros2_colcon.sh:2602`
+- [x] (must-fix) The `--flat` fixture writes `layout: flat1` (`${flat:+flat}${flat:-distro-dirs}`; ran: grep shows flat1) — `.agent/scripts/tests/test_ros2_colcon.sh:2602`
 - [ ] (suggestion) `_rc_setup_already_refusal` on a flat root still prints `setup --distro <distro>` as the way to add a distro, which that root refuses; the adapter can read the layout here — `.agent/project_types/ros2_colcon/adapter.sh:1675`
 - [ ] (suggestion) `resolved/layers.txt` beside `resolved/<d>/` is silently read as flat (ran: `repos` says "no package repos found (run: adapter setup)"); refuse both together — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`
 - [ ] (suggestion) Swap race in `_rc_tool_layout`: re-check `resolved/layers.txt` before falling back to `dirs` (codex, gemini) — `.agent/project_types/ros2_colcon/adapter.sh:_rc_tool_layout`

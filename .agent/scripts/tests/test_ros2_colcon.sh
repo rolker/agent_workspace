@@ -2599,7 +2599,15 @@ repositories:
     version: main
     layer: extra
 EOF
-    printf 'manifest: ../m.manifest.yaml\nlayout: %s\n' "${flat:+flat}${flat:-distro-dirs}" > "$root/.repos-manifest/config.yaml"
+    # config.yaml as the tool's init writes it (system.config_text): the
+    # layout, flat or distro-dirs, and each distro given under distros.
+    {
+        printf 'manifest: ../m.manifest.yaml\nlayout: %s\n' "$([ -n "$flat" ] && echo flat || echo distro-dirs)"
+        if [ "$#" -gt 0 ]; then
+            echo 'distros:'
+            for d in "$@"; do printf '  %s: {}\n' "$d"; done
+        fi
+    } > "$root/.repos-manifest/config.yaml"
     for name in pkg_u pkg_a pkg_b pkg_c; do
         work="$outer/work/$name"
         bare="$outer/fake_remotes/github.com/owner/$name.git"
