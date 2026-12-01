@@ -248,6 +248,67 @@ else
     fail "(sub-roadmap) stdout='$stdout' part=$(tr '\n' '|' < "$root/docs/part/roadmap.md")"
 fi
 
+echo "TEST: columns come from the table header (issue #632)"
+# A `| Step | Item | Issue | Status |` table has its issue in the fourth
+# cell; the old fixed-column reading missed it. A row naming several
+# issues, or another repository's issue with the same number, is left
+# alone; so is a `| Line | Check |` row naming (#7) in prose. An escaped
+# pipe in a later cell is kept as it was.
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+multi_row='| 2 | Several | #7, #8 | planned | x |'
+cross_row='| 3 | Elsewhere | rolker/other#7 | in progress | x |'
+check_row='| A line naming (#7) | `gh-issue 7 closed` |'
+cat > "$root/docs/roadmap.md" <<EOF
+# Roadmap
+
+| Line | Check |
+|------|-------|
+$check_row
+
+| Step | Item | Issue | Status | Notes |
+|------|------|-------|--------|-------|
+| 1 | Stepped | #7 |  planned  | a \\| b |
+$multi_row
+$cross_row
+
+| Item | Issue | Status | Source |
+|------|-------|--------|--------|
+| Plain | #7 | deferred | s |
+EOF
+stdout="$("$UPDATE" --issue 7 --root "$root" 2>/dev/null)"
+f="$root/docs/roadmap.md"
+if grep -qxF -- '| 1 | Stepped | #7 |  done  | a \| b |' "$f" && grep -qxF -- '| Plain | #7 | done | s |' "$f"; then
+    pass "(header) Step table's fourth cell and Item table's second cell both marked done; spacing and escaped pipe kept"
+else
+    fail "(header) file=$(tr '\n' '|' < "$f")"
+fi
+if grep -qxF -- "$multi_row" "$f" && grep -qxF -- "$cross_row" "$f" && grep -qxF -- "$check_row" "$f"; then
+    pass "(header) multi-issue, other-repository and Line | Check rows byte-identical"
+else
+    fail "(header) rows changed: $(tr '\n' '|' < "$f")"
+fi
+if [[ "$stdout" == "$f"$'\n'"$f" ]]; then
+    pass "(header) the file reported once per changed row"
+else
+    fail "(header) stdout='$stdout'"
+fi
+
+echo "TEST: without _roadmap_issue_rows.sh the tables are not read, with a warning; checklists still are"
+noreader="$(mktemp -d "$TMP_ROOT/noreader.XXXXXX")"
+cp "$UPDATE" "$noreader/update_roadmap.sh"
+root="$(mktemp -d "$TMP_ROOT/root.XXXXXX")"
+mkdir -p "$root/docs"
+printf '| Item | Issue | Status |\n|---|---|---|\n| Row | #7 | planned |\n\n- [ ] Something (#7)\n' > "$root/docs/roadmap.md"
+"$noreader/update_roadmap.sh" --issue 7 --root "$root" >/dev/null 2>"$TMP_ROOT/noreader.err"
+if grep -qF '_roadmap_issue_rows.sh could not be loaded' "$TMP_ROOT/noreader.err" \
+    && grep -qxF '| Row | #7 | planned |' "$root/docs/roadmap.md" \
+    && grep -qxF -- '- [x] Something (#7)' "$root/docs/roadmap.md"; then
+    pass "(no-reader) warning; table row untouched; checklist item checked"
+else
+    fail "(no-reader) stderr=$(cat "$TMP_ROOT/noreader.err") file=$(tr '\n' '|' < "$root/docs/roadmap.md")"
+fi
+
 echo ""
 echo "test_update_roadmap:${PASS} passed, ${FAIL} failed"
 [[ $FAIL -eq 0 ]]

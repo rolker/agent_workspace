@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_roadmap_issue_rows.sh
+# Tests for .agent/scripts/_roadmap_issue_rows.sh (issue #632): the
+# header-driven reader of a roadmap's status tables shared by
+# update_roadmap.sh and sitrep_carried.sh. Columns come from the header in
+# any position; only a bare #N is listed; tables with no Issue or Status
+# column, tables in code fences and tables with no separator give no rows.
+#
+# Run: bash .agent/scripts/tests/test_roadmap_issue_rows.sh
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../_roadmap_issue_rows.sh
+source "$SCRIPT_DIR/../_roadmap_issue_rows.sh"
+
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+TMP_ROOT="$(mktemp -d)"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+f="$TMP_ROOT/roadmap.md"
+T=$'\t'
+
+cat > "$f" <<'EOF'
+# Roadmap
+
+| Line | Check |
+|------|-------|
+| A line naming (#7) | `gh-issue 7 closed` |
+
+| Step | Item | Issue | Status | Notes |
+|------|------|-------|--------|-------|
+| 1 | Stepped | #7 | planned | a \| b |
+| 2 | Several | #235, #237 | in progress | x |
+| 3 | Elsewhere | rolker/other#396 | in progress | x |
+| 4 | Mixed | #12, acme/x#13 | planned | x |
+| 5 | None | — | planned | x |
+
+| Item | Source | Status |
+|------|--------|--------|
+| No issue column | s | planned |
+
+| Status | Notes | Issue |
+|:------:|-------|-------|
+| deferred | no item column | #51 |
+
+```
+| Item | Issue | Status |
+|------|-------|--------|
+| In a fence | #99 | planned |
+```
+
+| Item | Issue | Status |
+| Not a header (no separator) | #98 | planned |
+EOF
+
+echo "TEST: rows, fields and issues"
+out="$(roadmap_issue_rows "$f")"
+expected="9${T}4${T}5${T}Stepped${T}#7${T}planned${T}7
+10${T}4${T}5${T}Several${T}#235, #237${T}in progress${T}235 237
+11${T}4${T}5${T}Elsewhere${T}rolker/other#396${T}in progress${T}
+12${T}4${T}5${T}Mixed${T}#12, acme/x#13${T}planned${T}12
+13${T}4${T}5${T}None${T}—${T}planned${T}
+21${T}4${T}2${T}deferred${T}#51${T}deferred${T}51"
+if [[ "$out" == "$expected" ]]; then
+    pass "header-driven columns; bare #N only; tables without Issue/Status, fenced or without a separator give no rows"
+else
+    fail "got:"$'\n'"$out"
+fi
+
+echo "TEST: an escaped pipe before the Issue column does not shift it"
+printf '| Item | Issue | Status |\n|---|---|---|\n| a \\| b | #5 | planned |\n' > "$f"
+out="$(roadmap_issue_rows "$f")"
+if [[ "$out" == "3${T}3${T}4${T}a \\| b${T}#5${T}planned${T}5" ]]; then
+    pass "escaped pipe kept in the item; Issue and Status read"
+else
+    fail "got: $out"
+fi
+
+echo "TEST: stdin with -, and a tab in a cell"
+out="$(printf '| Item | Issue | Status |\n|---|---|---|\n| a\tb | #6 | done |\n' | roadmap_issue_rows -)"
+if [[ "$out" == "3${T}3${T}4${T}a b${T}#6${T}done${T}6" ]]; then
+    pass "read from stdin; tab became a space"
+else
+    fail "got: $out"
+fi
+
+echo ""
+echo "test_roadmap_issue_rows:${PASS} passed, ${FAIL} failed"
+[[ $FAIL -eq 0 ]]

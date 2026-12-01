@@ -6,7 +6,10 @@
 #   update_roadmap.sh --issue <N> [--root <dir>] [--dry-run]
 #
 # Searches for #<N> in roadmap files under --root and updates status:
-#   - Table format: changes the Status column to "done"
+#   - Table format: changes the Status column to "done" in a row whose
+#     Issue cell is exactly #<N>; the Issue and Status columns are found
+#     from the table's header row (_roadmap_issue_rows.sh), wherever they
+#     stand
 #   - Checklist format: changes "- [ ]" to "- [x]"
 #
 # Which file is the roadmap (issue #551) comes from project_document_path
@@ -63,6 +66,12 @@ if [[ -n "$real_case_problem" ]]; then
     real_case_relpath() { printf '%s\n' "$2"; }
 fi
 
+# The status-table reader shared with sitrep_carried.sh (issue #632).
+# Without it the table format is not tried (with a warning); the checklist
+# format still is.
+# shellcheck source=_roadmap_issue_rows.sh
+[[ -f "$SCRIPT_DIR/_roadmap_issue_rows.sh" ]] && source "$SCRIPT_DIR/_roadmap_issue_rows.sh"
+
 ISSUE_NUM=""
 ROOT_DIR=""
 DRY_RUN=false
@@ -101,38 +110,53 @@ FOUND_MATCH=false
 
 # --- Helpers ---
 
-# Rebuild a table row with column 4 (status) replaced by "done".
-# Uses awk for precise column replacement — avoids sed regex injection.
+# Rebuild a table row with its status field (an awk -F'|' field number,
+# from roadmap_issue_rows) replaced by "done", keeping the cell's spacing.
+# An escaped pipe (\|) inside a cell is not a column break, as in the
+# reader. Uses awk for precise column replacement — avoids sed regex injection.
 _replace_status_col() {
-    local file="$1" line_num="$2"
-    awk -F'|' -v OFS='|' -v ln="$line_num" '
+    local file="$1" line_num="$2" col="$3"
+    awk -F'|' -v OFS='|' -v ln="$line_num" -v col="$col" '
         NR == ln {
-            # $4 is the status column — preserve spacing by replacing inner text
-            gsub(/[^ ].*[^ ]/, "done", $4)
-            # If status was single word with only one non-space char
-            if ($4 !~ /done/) gsub(/[^ ]+/, "done", $4)
+            gsub(/\\[|]/, "\001"); $0 = $0
+            s = $col
+            if (s ~ /^[ \t]*$/) {
+                $col = " done "
+            } else {
+                lead = s; sub(/[^ \t].*$/, "", lead)
+                trail = s; sub(/^.*[^ \t]/, "", trail)
+                $col = lead "done" trail
+            }
+            n = split($0, part, "\001")
+            row = part[1]
+            for (i = 2; i <= n; i++) row = row "\\|" part[i]
+            print row
+            next
         }
         { print }
     ' "$file" > "${file}.tmp" && mv "${file}.tmp" "$file"
 }
 
-# Try table format: | Item | #N | Status | Source | Notes |
-# Match lines where the Issue column (col 3) is exactly #<N>.
+# Try table format: a table whose header names an Issue and a Status
+# column, in any position (`| Item | Issue | Status | ... |`, `| Step |
+# Item | Issue | Status | ... |`), read by roadmap_issue_rows. A row is
+# matched only when its Issue cell is exactly #<N>: a row naming several
+# issues, or another repository's (owner/repo#N), is never marked done by
+# one merge. A table with no Issue column (`| Line | Check |`) is not read.
 _try_table_format() {
     local roadmap="$1" label="$2"
 
-    while IFS= read -r line_num; do
-        local line
-        line=$(sed -n "${line_num}p" "$roadmap")
+    if ! declare -F roadmap_issue_rows >/dev/null; then
+        echo "  ⚠️  ${label}: _roadmap_issue_rows.sh could not be loaded next to update_roadmap.sh; status tables not read" >&2
+        return 0
+    fi
 
-        local issue_col
-        issue_col=$(echo "$line" | awk -F'|' '{print $3}' | xargs)
-        if [[ "$issue_col" != "#${ISSUE_NUM}" ]]; then
+    local line_num _ic status_field _item issue_cell status_col _issues
+    while IFS=$'\t' read -r line_num _ic status_field _item issue_cell status_col _issues; do
+        if [[ "$issue_cell" != "#${ISSUE_NUM}" ]]; then
             continue
         fi
 
-        local status_col
-        status_col=$(echo "$line" | awk -F'|' '{print $4}' | xargs)
         FOUND_MATCH=true
         if [[ "${status_col,,}" == "done" ]]; then
             echo "  ${label}: #${ISSUE_NUM} already marked done" >&2
@@ -141,16 +165,16 @@ _try_table_format() {
 
         echo "  ${label}: #${ISSUE_NUM} — updating status from '${status_col}' to 'done'" >&2
         if [[ "$DRY_RUN" == false ]]; then
-            _replace_status_col "$roadmap" "$line_num"
+            _replace_status_col "$roadmap" "$line_num" "$status_field"
             local new_status
-            new_status=$(sed -n "${line_num}p" "$roadmap" | awk -F'|' '{print $4}' | xargs)
+            new_status=$(roadmap_issue_rows "$roadmap" | awk -F'\t' -v ln="$line_num" '$1 == ln { print $6 }')
             if [[ "${new_status,,}" == "done" ]]; then
                 echo "$roadmap"
             else
                 echo "  ⚠️  ${label}: replacement did not take effect" >&2
             fi
         fi
-    done < <(grep -n "| *#${ISSUE_NUM} *|" "$roadmap" 2>/dev/null | cut -d: -f1)
+    done < <(roadmap_issue_rows "$roadmap" 2>/dev/null)
 }
 
 # Try checklist format: - [ ] Item description (#N)
