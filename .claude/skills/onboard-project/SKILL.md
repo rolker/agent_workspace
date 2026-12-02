@@ -301,8 +301,8 @@ the rest of the run.
     and that refusal is the check. `--with`, `--fetch-from` and
     `--distro-dirs` are not asked; pass them only when the user names
     them (`--distro-dirs` when the user asks for a directory per distro).
-    **Several distros**: registration and `init` take one `--distro`, so
-    when the user names more than one, set up the first with
+    **Several distros**: registration and the adapter's `setup` take one
+    `--distro`, so when the user names more than one, set up the first with
     `--distro-dirs` (a directory per distro) in the dry run and the real
     run, and add each other one after `STATUS=registered` (below). A
     flat root would need the manifest tool's move into a directory per
