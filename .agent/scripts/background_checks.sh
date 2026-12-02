@@ -60,7 +60,7 @@
 # Exit codes: 0 done (also "already running", and checks that failed or were
 # skipped: those are in the result files); 1 usage error, or mark-wrong
 # refused or failed; 2 the runner cannot work (background_results unset,
-# the store cannot be created, the registry is malformed).
+# the store cannot be created or written, the registry is malformed).
 
 set -euo pipefail
 
@@ -91,6 +91,9 @@ usage() {
 }
 
 die_usage() { echo "ERROR: $*" >&2; usage; exit 1; }
+
+# The store cannot be written: the runner cannot work (exit 2).
+die_store() { echo "ERROR: cannot write the result store $STORE${1:+ ($1)}" >&2; exit 2; }
 
 now_iso() { date '+%Y-%m-%dT%H:%M:%S%:z'; }
 
@@ -453,10 +456,10 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     eff="$D_TIMEOUT"
     if [ "$budget" -lt "$eff" ]; then eff="$budget"; cut_by_deadline=1; fi
 
-    out="$WORK/out.$root.$check"; rm -rf "$out"; mkdir -p "$out"
+    out="$WORK/out.$root.$check"; rm -rf "$out"; mkdir -p "$out" 2>/dev/null || die_store "$out"
     err="$WORK/err.$root.$check"
     local state="$STORE/$root/state/$check"
-    mkdir -p "$state"
+    mkdir -p "$state" 2>/dev/null || die_store "$state"
     repo_snapshot "$repos" > "$WORK/before"
     rc=0
     local ns0 elapsed_ms
@@ -516,7 +519,7 @@ run_root() {  # <name> <path> <type> <check words>
     read -r -a list <<< "$words"
     started="$(now_iso)"
     dir="$STORE/$name"
-    mkdir -p "$dir"
+    mkdir -p "$dir" 2>/dev/null || die_store "$dir"
     rm -f "$dir"/.results.json.tmp.* 2>/dev/null || true
     for check in ${list[@]+"${list[@]}"}; do
         [[ " ${seen[*]-} " == *" $check "* ]] && continue
@@ -562,13 +565,13 @@ run_root() {  # <name> <path> <type> <check words>
             "$dir/results.json" > "$keep" 2>/dev/null || echo '{}' > "$keep"
     fi
     local tmp
-    tmp="$(mktemp "$dir/.results.json.tmp.XXXXXX")"
+    tmp="$(mktemp "$dir/.results.json.tmp.XXXXXX" 2>/dev/null)" || die_store "$dir"
     {
         if [ "$i" -gt 0 ]; then cat "$rdir"/[0-9]*.json; fi
     } | jq -s --arg root "$name" --arg started "$started" --arg finished "$(now_iso)" --slurpfile keep "$keep" '
         {schema: 1, root: $root, started: $started, finished: $finished,
-         checks: (($keep[0] // {}) + (reduce .[] as $c ({}; . + $c)))}' > "$tmp"
-    mv -f "$tmp" "$dir/results.json"
+         checks: (($keep[0] // {}) + (reduce .[] as $c ({}; . + $c)))}' > "$tmp" || die_store "$tmp"
+    mv -f "$tmp" "$dir/results.json" || die_store "$dir/results.json"
 }
 
 # ---- subcommands ----
@@ -597,13 +600,10 @@ cmd_run() {
         dry_run "$roots"
         return 0
     fi
-    if ! mkdir -p "$STORE" 2>/dev/null; then
-        echo "ERROR: cannot create the result store $STORE" >&2
-        exit 2
-    fi
+    mkdir -p "$STORE" 2>/dev/null || die_store
     # fd 9 holds the lock; every child is started with it closed, so a
     # check that leaves a process behind does not keep the lock.
-    exec 9>"$STORE/.lock"
+    if ! { exec 9>"$STORE/.lock"; } 2>/dev/null; then die_store "$STORE/.lock"; fi
     if ! flock -n 9; then
         echo "background checks already running (lock $STORE/.lock held); nothing done"
         exit 0
@@ -611,7 +611,7 @@ cmd_run() {
     DEADLINE=$(( $(date +%s) + RUN_LIMIT ))
     roots="$(list_roots)" || rc=$?
     [ "$rc" -eq 0 ] || exit 2
-    WORK="$(mktemp -d -p "$STORE" .work.XXXXXX)"
+    WORK="$(mktemp -d -p "$STORE" .work.XXXXXX 2>/dev/null)" || die_store
     trap 'rm -rf "$WORK"' EXIT
     local name path type words found=0
     while IFS=$'\t' read -r name path type words; do
@@ -698,7 +698,7 @@ cmd_mark_wrong() {
         echo "ERROR: no repo list for '$root': $msg" >&2; exit 1
     fi
     local state="$STORE/$root/state/$check"
-    mkdir -p "$state"
+    mkdir -p "$state" 2>/dev/null || die_store "$state"
     rc=0
     (cd "$WORK" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
         BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \

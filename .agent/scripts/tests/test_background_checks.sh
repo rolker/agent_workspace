@@ -747,6 +747,22 @@ test_run_limit_leading_zero() {
     assert_contains "--dry-run shows 90 s" "run limit 90s" "$out"
 }
 
+test_unwritable_store() {
+    echo "TEST: a store that cannot be written is exit 2 for run and mark-wrong"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    mkdir -p "$d/store"
+    chmod 555 "$d/store"
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "run: exit 2" "2" "$rc"
+    assert_contains "run: names the store" "cannot write the result store $d/store" "$out"
+    rc=0; out="$(bg "$d" mark-wrong _workspace example "repo:ws" 2>&1)" || rc=$?
+    assert_eq "mark-wrong: exit 2" "2" "$rc"
+    assert_contains "mark-wrong: names the store" "cannot write the result store" "$out"
+    chmod 755 "$d/store"
+}
+
 test_store_inside_repo() {
     echo "TEST: a store inside a root's repo with status.showUntrackedFiles=all does not trip the backstop"
     local d
@@ -823,6 +839,7 @@ ALL_TESTS=(
     test_adapter_repos_bounded
     test_glob_words
     test_run_limit_leading_zero
+    test_unwritable_store
     test_store_inside_repo
     test_backstop_already_dirty
     test_check_with_bad_previous_file
