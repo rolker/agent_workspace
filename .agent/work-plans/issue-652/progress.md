@@ -481,3 +481,27 @@ Nine of the eleven commits are sound as planned. Drop commit 1 (tick 656's box),
 - [ ] Commit 10: real-tool adapter test of init distro-dirs then `setup --distro <next>`; skill says whether the one yes covers the adds (finding 4)
 - [ ] Commit 8: physical walk from the nearest existing ancestor to `/`; test with a link in the path (finding 5)
 - [ ] Suggestion: run `test_register_session_root.sh` with commits 5, 8 and 9
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 15:06 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: nine of eleven commits are upheld and each of the five must-change items is a stated fix; under the lighter review level this is part 2's one plan review)
+**After**: plan
+**Decision**: proceed
+
+The plan review at 6ac57c11 was needs-work with five must-change items. The host proceeds with them as binding directions; the implementer brings `plan.md` in line in its first commit.
+
+### Binding directions for the implementer
+1. Commit 9 (box 9, location patterns): keep part (a) only, the one rule that ends the contradictory advice for `user@host:` (a remote form needs a character after the colon, as `manifest_is_url` asks). Drop part (b), the bash mirror of the tool's URL rules and its oracle table. Add one sentence to `docs/manifest/design.md` saying that registration's dry run checks the form of the location only and leaves the rest of the URL to `init`, whose refusal rolls the registration back. The box's second half (the dry run passing locations `init` refuses) is ticked with that reason.
+2. Commit 1 (issue 656's hyphenated distro name): change no code. The adapter allows only `^[a-z0-9_]+$` for a distro name everywhere else, and `_rc_tool_flat_select` refuses a `# distro:` line with a hyphen, so naming such a distro in the refusal would point at a root the next call refuses. The reason goes into the implementation entry for the host to carry to issue 656; do not edit or comment on issue 656.
+3. Commit 3 (box 12, the `.worktree-repos` gate): refuse any existing entry that is not a regular file without reading it (a named pipe must never reach `head`). A test row with a FIFO, under a timeout, beside the dangling link and the directory.
+4. Commit 10 (box 5, onboarding with several distros): add a real-tool adapter test that sets up a first distro with `--distro-dirs` and then runs `setup --distro <next>`, beside the text check. The skill text says that each later `setup --distro` fetches repos and is covered by its own yes, shown with the first (every write waits for a yes).
+5. Commit 8 (box 6, a parent holding `.repos-manifest`): resolve the nearest existing parent of the root physically (`pwd -P`) and walk from there to `/`, as the tool's `find_system` does. A test row with a link in the path.
+
+Also: run `test_register_session_root.sh` with the register suites for commits 5, 8 and 9.
+
+### Decisions made (owner may veto)
+- Registration's dry run stays a preview of the location's form and says so; it does not copy the tool's URL rules. Making it refuse everything `init` refuses needs a tool command that checks a location without fetching, a pull request of its own. Undoing it: that tool command, later.
+- The hyphenated distro name is closed with no code change, for the reason in direction 2.
+- Proceed on a needs-work plan review with its items as directions, no second plan review (the lighter level allows one).
