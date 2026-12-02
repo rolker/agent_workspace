@@ -173,6 +173,8 @@ make_merge_sandbox() {
     sb="$(mktemp -d -p "$SANDBOX")"
     mkdir -p "$sb/.agent/scripts" "$sb/stubbin" "$sb/gh_fixtures"
     cp "$REAL_ROOT/.agent/scripts/merge_pr.sh" "$sb/.agent/scripts/"
+    cp "$REAL_ROOT/.agent/scripts/_ci_wait_setting.sh" "$sb/.agent/scripts/"
+    cp "$REAL_ROOT/.agent/scripts/ci_wait.sh" "$sb/.agent/scripts/"
     cp "$REAL_ROOT/.agent/scripts/_bookkeeping.sh" "$sb/.agent/scripts/"
     cp "$REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/.agent/scripts/"
     cp "$REAL_ROOT/.agent/scripts/worktree_remove.sh" "$sb/.agent/scripts/"
