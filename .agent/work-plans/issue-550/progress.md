@@ -2356,3 +2356,25 @@ five not valid:
 
 ### Findings
 - [ ] (suggestion) the `pull_request` and `feature/**|fix/**` greps also scan comment lines, unlike the block checks, so a comment in `validate.yml` explaining the removed triggers fails the suite (loudly) — `.agent/scripts/tests/test_validate_workflow.sh:138`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `7abee5fb`
+**Sources**: 2 (Local Review (cold read, Gemini) @ `2e16b714` (covers 7abee5fb via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 2e16b714, which are the pull request's cold read. Codex's attempt (b2a1b732) is `**Status**: failed` on its usage limit and holds no findings; Gemini's (7abee5fb) is complete, approved, 0 must-fix, one suggestion box, five other points judged not valid in that entry with reasons. `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head 7abee5fb, as expected with no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at 7abee5fb returned that one box as the only open local finding, no candidates, and the same stale dropped entry as before (round 2's pre-push review at 10ccde73, whose box F1 was closed in 72e6ec70).
+
+The one box is valid and stays a suggestion. Read against the file: lines 138 and 143 grep the whole of `validate.yml` for `pull_request` and for `feature/**` or `fix/**`, comment lines included, while the block checks (`top_block`, `job_block`) pass over whole-line comments. So a comment that explains the removed triggers by name fails the suite. The committed workflow names neither (grep finds nothing), so no ordinary case is broken today, and the failure is loud (a named `bad|` line), never a silent wrong action: under the workspace rule it is not must-fix. Round 2's pre-push review (10ccde73) had noted the same behaviour and dropped it as loud; this triage keeps it open because a cold reader reached it independently and a comment about the old triggers is a plausible future edit, but the call is the owner's. The whole-file reach is worth keeping for real YAML (a job `if:` or a step reading `github.event.pull_request` is caught today), so a fix would skip comment text only, not narrow the grep to the `on:` block. Carried to the owner with the merge question: fix now (one small fix pass and a narrow review) or merge and leave it.
+
+### Findings
+- [ ] (suggestion, Local Review (cold read, Gemini) @ `2e16b714`, for the owner's decision: fix now or leave) The `pull_request` and `feature/**|fix/**` greps scan comment lines too, unlike the block checks, so a comment in `validate.yml` naming the removed triggers fails the suite (loudly; the committed file has no such comment). Fix direction if taken: strip whole-line and trailing `#` comments before those two greps, keeping their whole-file reach over real YAML, and add a negative case for a comment that names `pull_request` — `.agent/scripts/tests/test_validate_workflow.sh`
+
+### False positives
+No false positives: Gemini's five other points were judged not valid in its own entry (7abee5fb) and are not re-listed here.
