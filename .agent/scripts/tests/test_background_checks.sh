@@ -626,6 +626,19 @@ test_large_output() {
     assert_eq "and example ran again" "2" "$(res "$d" _workspace '.checks.example.counts.runs')"
 }
 
+test_two_values_in_counts_and_measure() {
+    echo "TEST: counts.json or measure.json holding two objects fails that check only"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" twocounts 'needs:\n' '        printf "{\"a\":1}\n{\"b\":2}\n" > "$BG_OUT/counts.json"'
+    mkcheck "$d" twomeasure 'needs:\n' '        printf "{\"shown\":1}{\"shown\":2}" > "$BG_OUT/measure.json"'
+    settings "$d" "background_checks=twocounts twomeasure example"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "twocounts" "failed: counts.json is not a JSON object of numbers" "$(st "$d" _workspace twocounts)"
+    assert_eq "twomeasure" "failed: measure.json is not a JSON object of numbers" "$(st "$d" _workspace twomeasure)"
+    assert_eq "example ran after them" "ran: " "$(st "$d" _workspace example)"
+}
+
 # Add a git repository with one commit at <dir>.
 add_git_repo() {
     mkdir -p "$1"
@@ -677,6 +690,7 @@ ALL_TESTS=(
     test_backstop_other_process
     test_mark_wrong
     test_large_output
+    test_two_values_in_counts_and_measure
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done

@@ -322,7 +322,8 @@ output_problem() {
     local f
     for f in measure counts; do
         [ -f "$out/$f.json" ] || continue
-        if ! jq -e 'type == "object" and all(.[]; type == "number")' "$out/$f.json" >/dev/null 2>&1; then
+        # -s: the file holds exactly one value (jq -e alone judges the last).
+        if ! jq -se 'length == 1 and (.[0] | type == "object" and all(.[]; type == "number"))' "$out/$f.json" >/dev/null 2>&1; then
             echo "$f.json is not a JSON object of numbers"; return 1
         fi
     done
