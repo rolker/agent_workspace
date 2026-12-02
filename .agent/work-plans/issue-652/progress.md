@@ -185,3 +185,24 @@ The review's suggestions are taken where they cost nothing in the same lines: ma
 
 ### For the owner
 - The review's run found a tool fault outside this issue: `add-distro` on a flat root that has lost `resolved/` and `state.yaml` half-moves the root where it should refuse. Whether it goes into issue 653 (the kept manifest-tool defects) is his.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-652 at `52737e9d`
+
+Part 1 (boxes 1 to 3), five commits:
+- `934bf6c2` plan.md brought in line with the checkpoint's four directions (step 0 settled with its three outcomes; the document read on exit 0 or 1; the flat refusal names the recorded distro's sync; the Serves line) and the review's suggestions.
+- `aaf06bb6` box 1: `_rc_tool_config_layout` and a separate reader, `_RC_LAYOUT_READER`, read `layout` and `recorded_distros` from the tool's `status --json` (run in the root, no `--distro`, on exit 0 or 1), only on the path that is about to run `add-distro`. Only distro-dirs goes on. A flat answer is refused (exit 1), naming the recorded distro and its `_rc_tool_sync_step` (a bare sync when none is recorded). No answer (another exit, no format-1 document, no layout, the venv's Python missing) is refused (exit 1). Tests: `test_tool_setup_distro_asks_the_tool_for_the_layout` (stub: flat with resolved/ removed, its own distro, no distro recorded, init cut short, no config.yaml, distro-dirs, exit 1 with a distro-dirs document runs add-distro, exit 2, four bad documents, the venv's Python gone, a resolved distro not asking). `test_tool_real_flat_root_lost_resolve` (real tool and vcs: states (a) and (b) refused with the tree and build output unchanged; the printed sync step run as printed, after which the flat refusal's add-distro command applies). The stub status gains `layout`, `recorded_distros` and a call with no `--distro`.
+- `1038f407` box 2: `_rc_tool_layout` looks at `resolved/layers.txt` once more before `dirs`. Test `test_tool_layout_second_look_across_a_swap`; it fails without the change.
+- `1cf9ce9a` box 3: `_rc_shown_word` (as it is, or in single quotes); the source is masked with `mask_url_userinfo` before it is quoted, and the placeholders are left as they are. Tests are in `test_source_without_tool_root_refused`; they fail without the change.
+- `52737e9d` docs: `docs/manifest/design.md` (the tool route, and "A root that sets source"), the adapter header, and the tool-route bullet in `docs/design.md` with a change-log row.
+
+Differences from the plan and the directions:
+- Serves: the "Quality of the work" section is in `README.md`, not `docs/principles.md` as the checkpoint says. plan.md names `README.md#quality-of-the-work`.
+- Box 2: no production seam function. The test overrides `[`, the method `test_tool_distros_counts_each_name_globbed` already uses (prior art), so the adapter gains no no-op function.
+- Box 3: the settings file already refuses a `source` with a user name or password (`_project_registry.sh`), so a token cannot reach this refusal today. The mask is defence in depth, tested by calling `_rc_refuse_removed_source` directly. The quoting fixes a real case: an https source holding `$` or `;` passes the settings check and was printed unquoted.
+- Step 0 run again by the implementer with the real tool (temporary directory under the session scratchpad, removed): (a) exit 0, every build/install/log removed; (b) exit 0, `core/` left with its build output, config switched to distro-dirs; (c) exit 1, nothing changed. Issue comment: https://github.com/rolker/agent_workspace/issues/652#issuecomment-7355842986
+
+Suites, each run on its own with bash: test_ros2_colcon.sh 1770 passed, 0 failed, 0 skipped; test_adapter.sh 267/0; test_register_project.sh 426/0; test_project_registry.sh 423/0; test_project_file.sh 815/0; test_background_checks.sh 221/0; test_worktree_create.sh 113/0. Commits used SKIP=validate-script-tests. The full pass is left to the host. shellcheck passed on the changed scripts.
