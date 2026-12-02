@@ -2011,3 +2011,22 @@ F2 to F6 are answered correctly and completely, F7 and F8 are carried, and my ow
 - [ ] Step 7 "before": measure the CI run on each pull request's last code commit (the walk-back target), label it as the CI time a code push cost, optionally show `merge_pr.sh`'s own hold beside it, drop the "no run on the final head" bucket (finding 1).
 - [ ] Step 7 "after": quote the real merge lines, note the review hold, time this pull request's own full pass or cite the 2026-11-13 figure; reword the catch-rate sentence to name the line without claiming a counting mechanism (finding 2).
 - [ ] Optional: settle the `.claude/*.md` overlap and add the same-jobs line (finding 3); root-neutral wording at address-findings 207-209 (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:32 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The plan is 400379f7; its second review (e796bf39) is needs-work with one must-fix (step 7 measures the wrong CI run for "before") and three smaller points. The owner's answers, verbatim, to the four questions of the plan checkpoint dialog:
+
+- Q1 "Approve this ADR text as written?" (the ADR-0004 "CI + branch protection" cell and the ADR-0005 note exactly as the plan gives them, shown in full with the review's two precision notes N1 and N2, and the two design lines that echo them): "Approve as written (Recommended)".
+- Q2 "Approve these edits?" (E1 the workflow file's triggers; E2 the address-findings and run-issue skills and the dispatch handoff text; E3 the pre-commit hook's file scope; E4 one comment line in the workspace settings file): first "I'm not sure I ahve enough context to answer these." The host explained it again in plain words (after this part a pull request starts no CI on GitHub; CI runs on a push to main, once a day at 06:17 UTC, and when started by hand, which is his 2026-11-30 answer A; the other three are consequences: corrected sentences in two skills, a test that pins the triggers, one comment line) and asked "Yes or no: go ahead with the CI trigger change and its three consequences as described?" He answered: "yes".
+- Q3 "Has pickerel's workspace checkout pulled main?": "I'll pull before the merge (Recommended)". The host reminds him once, at the merge question.
+- Q4 "Proceed to implementation with F1 to F3 as directions, or revise the plan a third time first?": "Proceed with directions (Recommended)".
+
+Directions carried into the implement handoff, from the second plan review: (1) must-fix: the "before" wait in the issue comment is the CI run on each pull request's last code commit, called the CI time a code push cost, not the run on the final head; (2) the "after" half cites no record that does not exist: this pull request's own local full pass is timed, and nothing claims the sit-rep counts defects; (3) the docs-only and code classes do not overlap and the comment says both ran the same jobs; (4) the corrected sentence at address-findings 207-209 does not depend on the root, since that skill also runs in projects; and the two implementer notes on the new suite (its text names `.github/workflows/validate.yml`; it uses a scanned root-finding idiom).
+
+Mechanism question that reached the owner: Q2 as first asked listed four file edits by name; only the trigger change itself was his.
