@@ -1793,3 +1793,28 @@ The pass ran every hook with no SKIP over the branch's changed files; the script
 The pass before this one failed (on 78895027: `test_script_tests_hook_scope.sh`, 389 passed, 1 failed, no ROOT_READERS entry for the new `test_ci_wait_setting.sh`). It went back as finding F1 in the second fix round, recorded in that round's `## Implementation` entry (d36f303a), and was fixed in 049502a7.
 
 Decisions listed to the owner for veto during this part: all review suggestions of rounds 1 and 2 fixed rather than shipped; the locale fix for one assertion of `test_ros2_colcon.sh`, failing on unchanged main on this machine, rides on this branch (43b23cba); the malformed check-runs answer in the `wait` path (`_ci_poll_state`), which predates this work, stays out of this pull request as a follow-up (round 3 review's judgement).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 00:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #642 at `00e1d8ce`
+**Sources**: 2 (Local Review (Pre-Push) @ `d36f303a` (covers 00e1d8ce via bookkeeping: 8c266fa4 and 00e1d8ce touch only this issue's progress.md), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+Scope: the merge-script part of issue 550 only (entries after the owner's `plan` `proceed` checkpoint of 2026-12-01 22:27). `fetch_pr_reviews.sh --pr 642` found 0 reviews, 0 inline comments and 0 conversation comments; no Copilot review was requested. `review_progress.sh sources` at head 00e1d8ce returned no open local findings, no candidates and no dropped entries.
+
+Timeline of this part: round 1 (`dc6e862a`, 7 suggestions) and round 2 (`78895027`, 2 suggestions) are all ticked, each fixed in a recorded `## Implementation` entry; the host full pass failure on 78895027 (F1, `test_script_tests_hook_scope.sh`) was fixed in 049502a7; round 3 (`d36f303a`) approved with no findings, and the full pass passed on d36f303a (publish checkpoint).
+
+CI at this triage (fetched 2026-12-02 00:16): 10 check-runs on 00e1d8ce over two workflow runs; `Validate Documentation` succeeded in both; `Lint (pre-commit)`, `Validate Adapter Contract` and `repos-manifest tests (#267 prototype)` (Python 3.10, 3.14) still running in both. No failure seen.
+
+Recorded follow-up, not an open finding of this pull request: the `wait` path's `_ci_poll_state` takes a malformed check-runs answer (`{}`, missing `check_runs`) as a clean read, as the never path did before 2c807668. It predates this work and is how every merge behaves today; round 3 review's judgement, listed in the publish checkpoint (00e1d8ce).
+
+### Findings
+No open findings: every finding of this part's three pre-push rounds is closed, and the pull request has no reviews or comments.
+
+### False positives
+None.
