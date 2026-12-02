@@ -1753,3 +1753,27 @@ Dismissed: gemini's swallowed rc 2 of `ci_wait_project_of_root` (round 1: a malf
 - test_user_tier_guard.sh: `test_user_tier_guard: 64 passed, 0 failed`
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 398 passed, 0 failed`
 - test_ci_wait_setting.sh: `test_ci_wait_setting: 50 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 00:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `d36f303a`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff; whole-part tier kept: merge-gate enforcement script `merge_pr.sh`; scope: round 2 findings S1, S2 and the fix diff 2dc80e0c..049502a7)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (shellcheck --severity=warning on merge_pr.sh and the three touched suites: clean), lead's own adversarial read of the fix diff; cross-model: skipped (round-3 convergence check, per handoff). No suite run (host runs the full pass).
+
+Checked:
+- S1 closed: `_ci_review_poll_state` now answers `error|` unless every slurped page is an object with a `check_runs` array. Probed the jq guard directly: empty body, `{}`, `{"check_runs":null}`, a good page followed by `{"total_count":0}`, `[]` and non-JSON all exit non-zero with no output; two good pages merge to one array. A failed `gh` gives empty stdout, which the guard also refuses. Four new gate cases cover empty, object, null-array and page-missing.
+- S2 closed: the skill suite's gh stub comment now says the never path reads no commit status, and the stub answers `{"check_runs":[]}`, which the new guard requires.
+- F1 truthful: `test_ci_wait_setting.sh` reads from `REAL_ROOT` exactly `_ci_wait_setting.sh`, `ci_wait.sh`, `_project_registry.sh` (under `.agent/scripts`), `.agent/project_types/single_project`, and the tracked `.agent/workspace_settings` (parsed in place and checked with `git ls-files`). The entry names those three prefixes. `.agent/workspace_settings` is a tracked file, not a directory, so it belongs in `LITERAL_FILE_PREFIXES`; without it the coverage check would probe `.agent/workspace_settings/coverage-probe.txt`.
+- The wait path is unchanged: the only `merge_pr.sh` hunk is inside `_ci_review_poll_state`; `_ci_poll_state` is not in the diff.
+- Note, not a finding of this change: `_ci_poll_state` (wait path) has the same malformed-answer gap, from before this work. Follow-up, not must-fix here: it is how every merge behaves today, and the change neither introduces it nor breaks an ordinary case.
+
+### Findings
+- [ ] No issues found. LGTM.
