@@ -2135,3 +2135,19 @@ Scope: round 1's two suggestion boxes and the fix diff 0d963522..75f290ff (fe9f9
 
 ### Findings
 - [ ] (suggestion) The suite still matches some things loosely: a fifth job whose id line carries an inline comment or a quoted id is not listed, so it passes (reproduced: 22 passed); the SKIP and `python-version` lines are counted over the whole file, not inside the Lint job, so moving them between jobs passes. None of this touches the decided triggers, which are pinned exactly; worth a follow-up, not another round (Gemini 1, Codex 1) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:06 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 2 of the pre-push review approved with no must-fix and the full pass passed; publish is in the host's table)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on e965bfba699381a50933b85440767734ccdb11cb, contains main 43054fe3e0b2867b9e04b8f169cfa633f02a20c9
+
+The pass ran every hook with no SKIP over the branch's changed files, after the round 2 review was written, and took 377 seconds; the script-test suites all passed.
+
+Round 2 (e965bfba) left one suggestion, which the host does not send to another round and carries to the owner with the merge question: `test_validate_workflow.sh` still matches a few things loosely (a job whose id line carries an inline comment or is quoted is not listed; the SKIP and python-version lines are counted anywhere in the file, not inside the Lint job) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`. The decided triggers are pinned exactly. Undoing the host's choice: one more fix pass and review round.
+
+Outside reviewers, round 2: Gemini (through agy) ran, 8 suggestions, one kept in the finding above and seven dropped with reasons; Codex ran, a short answer with one real point, the same finding.
