@@ -555,3 +555,30 @@ Suites, each run in full with bash at 656bf568:
 The full pre-commit pass is left to the host.
 
 Differs from the plan's order: box 6 (the plan's commit 8) was committed before boxes 8, 7 and 4 (commits 5 to 7). Each commit stands alone.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 15:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-652 at `c8104588`
+**Base**: origin/main
+**Depth**: Standard (reason: 547 lines over 11 files, registration and adapter refusals; the only code review round under the lighter level)
+**Must-fix**: 2 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes (both are one-sentence text fixes; under the lighter level no second round reads the fix)
+
+Part 2 only (boxes 4 to 12 and issue 656's change-log row). The six points (a) to (f): no new refusal blocks anything that worked. (a) The parent walk runs only with --manifest, where init's find_system (physical getcwd, every parent, lexists) refuses the same roots; it now refuses before anything is written and in the dry run. (b) Nothing in the workspace writes .worktree-repos other than by redirection (_worktree_helpers.sh:481), and a link to a regular file is still read. (c) _rc_tool_usable runs no tool; exit 1 either way, and only a stopped move or an unusable .repos-manifest gets a different (truer) message. (d) Only a value with no ':' before its first '/' is made absolute, the tool's own is_path rule; URL and host:path forms pass as given. (e) With --manifest-path the location branch runs first, so a name on disk never shadows a location; without it every location was refused anyway, only the message differs. (f) The skill matches the adapter (one --distro per setup; add-distro --yes behind the skill's own yes per distro), but one sentence about init is false (finding 1).
+
+Outside reviewers: Gemini ran (one must-fix claim taken as a suggestion: a cd into an unsearchable directory skips the walk, but mkdir and init fail there anyway). Codex failed: usage limit until 19:26 local, so no retry within this phase. Copilot not requested. Claude adversarial subagent ran.
+
+### Findings
+- [ ] (must-fix) "registration and `init` take one `--distro`" is false: the tool's init takes several with --distro-dirs (cli.py:286, init.py _init); say registration and the adapter's setup take one — `.claude/skills/onboard-project/SKILL.md:304`
+- [ ] (must-fix) "an existing file by its own physical path" is not what the adapter does: an absolute name is passed as given and a relative one gets its directory resolved physically, its basename kept (a link file stays a link) — `docs/manifest/design.md:157`
+- [ ] (suggestion) The several-distros block runs `cd '<root>' && "$WS_ROOT/..."`, so the `|| echo .` fallback resolves inside the root; drop the cd (--project suffices) or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:373`
+- [ ] (suggestion) `[ ! -r "$file" ]` also fires for a layers.txt removed by a concurrent sync and then says "(permissions)"; test -e first — `.agent/project_types/ros2_colcon/adapter.sh:1179`
+- [ ] (suggestion) The parent walk is skipped when cd into the nearest existing directory fails (no search permission); refuse or keep walking up — `.agent/scripts/register_project.sh:947`
+- [ ] (suggestion) An existing non-file a:b given straight to the adapter's setup is passed relative and read as a URL by init, while registration now refuses it as not a regular file; check -e/-L before the colon rule — `.agent/project_types/ros2_colcon/adapter.sh:2118`
+- [ ] (suggestion) The "example.invalid:" and "a:b|a:b" rows pass on the old code too (guards, not proof); the user@ row and the others do fail on it — `.agent/scripts/tests/test_register_project.sh:1003`
+- [ ] (suggestion) $margs holds $sb unquoted, so a sandbox path with a space splits — `.agent/scripts/tests/test_ros2_colcon.sh:5313`
+- [ ] (suggestion) docs/design.md's "asks one yes before anything is fetched" stays true of the first fetch; a half-sentence on the per-distro yes would keep it in step with the skill — `docs/design.md:571`
