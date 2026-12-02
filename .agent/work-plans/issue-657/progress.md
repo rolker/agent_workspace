@@ -93,3 +93,51 @@ The Issue Review left five open actions, all about how the roadmap edit is carri
 **Plan**: `.agent/work-plans/issue-657/plan.md` at `e2b0b4e4`
 
 Documentation change in one PR: the roadmap's Path 3 paragraph and two new Path 3 lines, a Path 6 paragraph with two unchecked lines, and the "five" sentences (roadmap, design.md with a Change log row, sit-rep skill example), plus a six-path test case beside the frozen fixture. The plan gives each sentence's exact text beside his quote for him to veto.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 15:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #657 — Roadmap: scheduled checks on the owner's machines in Path 3, and a sixth path for the manifest tool
+**Plan**: `.agent/work-plans/issue-657/plan.md` at `e2b0b4e4`
+**Branch**: `feature/issue-657`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: roadmap Direction text, three consequence edits, one test case. |
+| Issue alignment | Good | Every quoted span in 1c, 1d and 1f matches the issue's text character for character (including "it's own repo"). The two Path 3 lines promise only a scheduled run and a failed run in the sit-rep; none of the four Open points is pulled in. Path 6's unchecked lines follow the Checkpoint's host decision. Serves: Goals "Trust, control and information" and "Easy to use" (`README.md`, `## Workspace goals`); design section `docs/design.md#documentation-layers` (the Direction row). Both goal headings and the anchor exist. |
+| File targeting | Needs work | Misses `.agent/scripts/tests/test_skill_paths.sh`, which reads the live roadmap and requires Path paragraphs to be exactly [1..5] (finding 1). |
+| Consequences | Needs work | Same miss. The pointer-table sentence (1g) is a real find beyond the issue's list. A repo-wide search for path counts and the manifest tool's place under Path 1 found nothing else: `docs/design.md` 105 and 110, the sit-rep skill line 709, `test_skill_paths.sh` (lines 7, 1215-1272), roadmap lines 11, 19, 31-34, 177-180; `docs/design.md:1367` is a dated Change log row (history, stays). |
+| Principle alignment | Good | Test what breaks, Keep one current design and Verify before claiming are each addressed; the verification counts are right (checked, below). |
+| ADR compliance | Good | ADR-0017 (Direction row, line 110, Change log row); ADR-0022 (Path 6 points at the part's roadmap and holds no detail). |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked by applying 1d-1f to a scratch copy and running `sitrep_checks.sh --roadmap <copy> --no-follow`: 7 path, 19 line, 11 deferral rows, no format row; `Path 6, the manifest tool  true  lines`, both its lines `unchecked  none`; `--summary-from` gives `... P5 none P6 0/2 across 1/1`; `--next-steps-from` gives `Path 6, the manifest tool  The manifest tool's own roadmap lines are true  unchecked`. A path whose every line is unchecked reads sensibly (its first line as the next step, as Path 3's and Path 4's unchecked lines already do), and the part row still reports the tool's next step separately.
+
+### Findings
+
+1. **[Consequences] must-fix** — `.agent/scripts/tests/test_skill_paths.sh` lines 1215-1272 read `$WS_ROOT/docs/roadmap.md` and fail unless the Path paragraphs are exactly `[1, 2, 3, 4, 5]`. Run against the edited copy it prints "Path paragraphs in ## Direction are [1, 2, 3, 4, 5, 6], not Path 1 to Path 5 in order". Add it to Files to Change: the expected list becomes `[1, 2, 3, 4, 5, 6]`, the comment (lines 1215-1216), the fail and pass messages ("Path 1 to Path 6"), and the header comment line 7 ("five Paths"), citing #657 beside #560. Add the test to the plan's Verification commands, since the full suite is otherwise left to CI and this would first fail there.
+2. **[File targeting] suggestion** — The Change log table ends at line 1412 (last row #652, 2026-12-02), not the "line 1368 region"; the plan's "appended at the end of the table" is right, only the line hint is stale. `wc -l` is 1466 now; the row makes 1467 only if line 110 is not rewrapped, so the recount the plan already asks for stands. `origin/main` had nothing past this branch's base at review time.
+3. **[Issue alignment] suggestion** — 1d writes "a machine of his" where the issue says "a machine of his own". This is connecting text, not his quote, but the smallest edit keeps the issue's words; there is no reason to drop "own".
+4. **[File targeting] suggestion** — 1g's line range is 177-180, not 177-179 ("Path 1." is on line 180).
+
+### Wording points that are the owner's (not findings)
+
+- 1c: whether his "from the workspace point of view, it's ready to support project11..." goes into Path 1's paragraph.
+- 1d: the bare "there" in "We could run our own CI there"; "starting with daily" relayed as a fragment; the Project11 quote moved from the table line (where the issue put it) into the paragraph.
+- 1f: the heading "Path 6, the manifest tool" and the "Its detail is in the tool's own roadmap..." sentence.
+- Path 1 keeps "and it drives the manifest format" after the manifest tool leaves it; whether that clause stays under Path 1.
+
+### Summary
+
+The roadmap text is faithful to the issue's quotes, adds nothing beyond them, stays out of the Open points, and the edited Direction section reads correctly through `sitrep_checks.sh`. One consequence is missing: `test_skill_paths.sh` pins the live roadmap to five Path paragraphs and fails as soon as Path 6 is added. With that file added, the plan is ready.
+
+### Recommended Actions
+
+- [ ] Add `.agent/scripts/tests/test_skill_paths.sh` to Files to Change: expected Paths `[1..6]`, its comment, header line 7 and pass/fail messages; run it in Verification.
+- [ ] Keep "a machine of his own" in 1d as the issue wrote it.
+- [ ] Correct the Change log line hint (end of table, about line 1412) and the 1g range (177-180).
