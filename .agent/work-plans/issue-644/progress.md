@@ -73,3 +73,19 @@ issue: 644
 - [ ] Decide the identity of an item and of a change for the state file in the issue (for example issue number plus the hash of its body and comments, and the commit of each repo), including what happens when a repo is added to a project; "changed" must be defined for many repos.
 - [ ] State the model setting and the not-installed case in the contract (exit code "skipped" with a reason line), as the issue says, and add a test for it.
 - [ ] Say in the plan how the local-file issue reader is proven without building it, for example a second tiny reader over a fixture file in the tests.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 08:46 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; none changes what the owner asked for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review left ten open actions. None changes the scope the owner set on 2026-12-02 ("a single job that runs all the background tests we come up with"; results "somewhere where a sitrep will pick it up"; "p11 will have many repos"; "less dependent on github"; state between runs in this issue; search all of a project's repos). They go to the plan as directions.
+
+### Decisions made (owner may veto)
+- One issue, delivered in several pull requests, each "Part of #644": (a) the runner, the check contract, the settings and the result format; (b) the done-and-never-closed check with its readers and its state; (c) the sit-rep reads the results; (d) the timer and its install script. The plan covers all four and the first pull request is (a). No sub-issues are opened — undoing it: open sub-issues later and point the remaining parts at them.
+- Where the files live follows what docs/design.md already records for per-machine files: the result store's location is a key in `.agent/settings.local` (as `inbox` and `run_record` are), and which checks run for a project is a key in that project's `.agent/projects.d/<name>`. So this is not asked as a design question — undoing it: move one path and one key.
+- The design change (a background runner, its results as a new input of the sit-rep) is the one the owner asked for; the matching docs/design.md section is updated in the pull request that adds each part (ADR-0017).
+- How anyone tells whether it helps: the state file counts findings shown, findings the owner marked wrong, and findings whose item was closed or removed afterwards; the sit-rep shows the three counts, and they are looked at after the first week of nightly runs — undoing it: drop the counts.
