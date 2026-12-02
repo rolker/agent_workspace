@@ -2072,3 +2072,21 @@ Part 3, the CI workflow triggers, as plan `400379f7` gives it with the owner's 2
 - test_plugin_manifest.sh: `test_plugin_manifest: 12 passed, 0 failed`
 
 Not run (left to the host's full pass): test_merge_pr.sh, test_merge_pr_gate.sh, test_merge_pr_skill.sh (they read `.agent/workspace_settings`, which gained only a comment). No CI runs on this branch once it carries the edited workflow, so the host's full pass is the check before the merge. Nothing pushed; nothing posted on GitHub; no workflow run started.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `3252a8f3`
+**Base**: origin/main
+**Depth**: Deep (reason: 15 files, 277+/35- outside records; CI workflow, pre-commit config and ADR-0004/0005 are override triggers)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Checked: `validate.yml` parses (PyYAML; triggers push main, schedule `17 6 * * *`, workflow_dispatch; no job reads `github.event.pull_request`, `base_ref` or `head_ref`); yamllint and shellcheck clean on the changed files; the ADR-0004 cell, the ADR-0005 note and the design Merge-gate sentence equal plan `400379f7`'s quotes character for character (the design one after unwrapping lines); `check_design_anchors.sh` passes, design.md is 1375 lines as its change-log row says; the new suite run on main's old workflow fails 4 checks; `suites_for_files.sh -- .github/workflows/validate.yml` selects it; suites test_validate_workflow (17/0), test_script_tests_hook_scope (403/0), test_skill_paths (292/0), test_dispatch_phase (244/0); the owner's directions hold (no added text quotes `CI wait: never`, gives `Full pass:` a duration or says the sit-rep counts defects). Concurrency on main: a cancelled run is always replaced by a run in the same group on the same or a newer head of main, so no merge's content goes unchecked; the sit-rep skips cancelled runs to the newest result. The address-findings step 5 departure (root-neutral wording) is right: the skill runs in project roots. The four left-alone places are backlog or generic-pattern text: follow-ups, not this pull request (agent_wait_patterns.md below as an optional one-clause note). Cross-model: Gemini and Codex completed; their findings on the new suite are merged below, Gemini's points 4-6 (design line count, suite selection, event fields in jobs) checked and false.
+
+### Findings
+- [ ] (suggestion) The new suite's pins have gaps: the SKIP and matrix greps match a substring anywhere, so a hook appended to SKIP or a commented-out line still passes; `top_block` stops at a column-0 comment, which can hide an added trigger after it. Anchor both lines as line 136 does, let `top_block` pass `#` lines, add a negative case for an appended SKIP hook (Gemini, Codex) — `.agent/scripts/tests/test_validate_workflow.sh:60-66,124-135`
+- [ ] (suggestion) The `gh pr checks <N> --watch` example finds no checks on a workspace pull request now and exits non-zero, which the example reads as "abort the merge"; one clause saying so — `.agent/knowledge/agent_wait_patterns.md:26-35`
