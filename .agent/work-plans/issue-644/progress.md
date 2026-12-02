@@ -390,3 +390,25 @@ Each new test was run against the code before its fix and failed there. Where se
 - shellcheck `--severity=warning` (the pre-commit hook's binary) on `background_checks.sh` and `test_background_checks.sh`: no findings, exit 0.
 - No process was left running after the suite (`pgrep` for the tests' sleeps and check scripts found none).
 - The full pre-commit pass and the other suites were left to the host. Every commit ran with `SKIP=validate-script-tests`; every other hook ran.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 10:34 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `7843a754`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: round 2's thirteen findings and the fix diff 21ae1d5a..ce07a2d0, then the merge of main (7843a754). Cross-model: skipped (round-3 convergence check, per handoff). Claude adversarial: not dispatched separately; the lead read the fix diff and merge in full.
+
+The must-fix is fixed: the check runs in the background through `run_bounded` and the HUP/INT/TERM traps TERM its process group. `test_interrupt_stops_the_run`, run against 6ff8f8f9^ (the runner before the fix) with the current suite file, fails 8 of 16 assertions (TERM took 37 s, no results file for INT or TERM); on the branch it passes. The twelve suggestions are each in the code as the Implementation entry says. `bash .agent/scripts/tests/test_background_checks.sh`: 196 passed, 0 failed (73 s, no piped wait).
+
+Merge 7843a754: both settings are whole in all four code/doc files (`_PROJECT_FILE_KEYS` has `ci_wait background_checks`, both value checks are in `_project_file_value_error`, both header blocks in `_project_registry.sh`, `project_setting.sh` and `projects.local.example`, the test's known-keys line lists both). docs/design.md: the #550 row keeps main's text and 1368, the #644 row keeps 1428 (ce07a2d0's `wc -l`), the merge row says 1447, which is `wc -l docs/design.md`; the Registry and adapters sentence names both keys. `test_project_file.sh` 741 passed, `test_ci_wait_setting.sh` 50 passed, `test_script_tests_hook_scope.sh` 406 passed, 0 failed each.
+
+### Findings
+- [ ] (suggestion) `cut -f1 <<< "$1" | grep -qxF` under pipefail: if the root names pass the pipe buffer (about 4 KB) and grep -q exits early, cut takes SIGPIPE, the test reads as "not found" and a switched-on root's results.json is removed; match in bash (a loop or `grep -qxF` on a here-string) — `.agent/scripts/background_checks.sh:837`
+- [ ] (suggestion) A signal that lands after the check has exited but before the outcome is read marks a check that finished `failed: interrupted`, dropping its complete output; decide on the exit code (and test `[ -n "$STOP" ]` only when the wait was cut) — `.agent/scripts/background_checks.sh:631`
