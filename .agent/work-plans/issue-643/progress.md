@@ -162,3 +162,18 @@ The plan is thorough and its precedence and process-group claims hold on this ma
 - [ ] Choose the private attribute or the public `PYTEST_TIMEOUT`-in-configure route and record why (finding 4).
 - [ ] Fix the Serves line (finding 5).
 - [ ] Document the plugin's visible failure when `PYTHONPATH` is replaced (finding 6) and that `test_timeout` is a pytest limit (finding 7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: the plan review at 242b1f09 is needs-work with one must-change that alters the approach, so the plan is revised before any implementation)
+**After**: plan
+**Decision**: revise
+
+The must-change: `timeout` puts colcon in a new process group, so Ctrl-C on `adapter test` would no longer stop the run (reproduced by the reviewer with this machine's `timeout`). The revised plan runs the bounded colcon in the background and waits on it, with traps on INT, TERM and HUP that send TERM to the `timeout` pid, stop the whole run and report it as interrupted, with a test. All the review's suggestions are taken as directions.
+
+### Decisions made (owner may veto)
+- The per-test default is set through pytest-timeout's public interface (a `tryfirst` `pytest_configure` that sets `PYTEST_TIMEOUT` only when the option, the variable and the ini `timeout` are all unset), not the private `_env_timeout` attribute. Its cost: the variable also reaches subprocesses the tests start. Undoing it: switch the one file back to the private attribute.
+- The per-test key is named `pytest_timeout`, not `test_timeout`: it reaches pytest only, and gtest and other CTest tests keep CTest's own limit. `test_layer_timeout` keeps its name. Undoing it: a rename in one pull request.
+- Defaults stay 1200 s per pytest test and 14400 s per layer; a missing `pytest-timeout` stays a `validate` finding (non-zero) and a warning at test time. Undoing it: two numbers, or one line in validate.
