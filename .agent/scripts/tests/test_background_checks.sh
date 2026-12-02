@@ -682,6 +682,24 @@ test_backstop_repo_identity() {
         "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)" "$(st "$d" tiered touchl2)"
 }
 
+test_backstop_broken_repo() {
+    echo "TEST: backstop: a check that breaks a repo's .git or moves the repo away is recorded; the run goes on"
+    local d rc=0
+    d="$(make_sandbox)"
+    mkcheck "$d" breaker 'needs:\n' '        while IFS=: read -r n path; do rm -rf "$path/.git"; done < "$BG_REPOS"'
+    mkcheck "$d" mover 'needs:\n' '        while IFS=: read -r n path; do mv "$path" "$path.gone"; done < "$BG_REPOS"'
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d"
+    make_single_project "$d" alpha "breaker nothing" >/dev/null
+    make_single_project "$d" beta "mover nothing" >/dev/null
+    bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "breaker" "failed: changed during check alpha" "$(st "$d" alpha breaker)"
+    assert_eq "alpha: nothing still recorded" "ran: " "$(st "$d" alpha nothing)"
+    assert_eq "mover" "failed: changed during check beta" "$(st "$d" beta mover)"
+    assert_eq "beta: nothing still recorded" "ran: " "$(st "$d" beta nothing)"
+}
+
 test_check_with_bad_previous_file() {
     echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
     local d rc=0
@@ -727,6 +745,7 @@ ALL_TESTS=(
     test_two_values_in_counts_and_measure
     test_exit_124_and_137_are_not_timeouts
     test_backstop_repo_identity
+    test_backstop_broken_repo
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done

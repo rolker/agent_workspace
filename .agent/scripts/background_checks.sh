@@ -265,9 +265,16 @@ repo_snapshot() {
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%%:*}"; path="${line#*:}"
+        # A repo gone or a .git a check broke is a difference to record,
+        # never a reason for the runner to stop (each git call that fails
+        # leaves a marker in place of its output).
+        if [ ! -d "$path" ]; then
+            printf '%s\t%s\t%s\n' "$path" "$name" "missing"
+            continue
+        fi
         head="$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" || head="-"
-        idx="$(git -C "$path" ls-files -s 2>/dev/null | sha256sum | cut -c1-64)"
-        st="$(GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain 2>/dev/null | sha256sum | cut -c1-64)"
+        idx="$( { git -C "$path" ls-files -s 2>/dev/null || echo "ls-files failed"; } | sha256sum | cut -c1-64)"
+        st="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain 2>/dev/null || echo "status failed"; } | sha256sum | cut -c1-64)"
         ref="-"
         if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
             ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"
