@@ -1588,3 +1588,22 @@ Ready to implement. M1 is closed for the merge script, S1-S9 were taken with cit
 - [ ] (should-fix) S2: before O-1 is asked, reword the ADR-0005 note and ADR-0004 cell so they do not claim a local full pass or post-merge CI for a project that chooses `never`; same in the design text.
 - [ ] (nit) Re-grep stale refs (`script_reference.md:41`, `test_project_file.sh`), list both new scripts in `script_reference.md`.
 - [ ] (owner) O-1 as planned, with the corrected text from S2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 22:27 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The second plan review (entry aa0ed679, plan c7baaaa4) found the plan ready to implement, with two should-fix items. The host asked the owner item O-1 by name: "may this part amend ADR-0005 (layered enforcement) and ADR-0004's row for every root, not only the workspace?", with the proposed text below, and said that on his answer the plan checkpoint is answered proceed with the two should-fix items folded into the implement handoff. He answered: "Yes".
+
+Text he approved, to be added in place:
+
+- ADR-0005, a note after its Decision: "Note (2026-12, issue 550): whether a merge waits for CI is each root's choice (`ci_wait`: `wait`, the default, or `never`). For a root that chooses `never`, CI is not a gate on the merge: the workspace backs that with its local full pass before the merge; a project that chooses it has only what its own CI checks after the merge, if it runs there. The layering is otherwise unchanged."
+- ADR-0004, third cell of the row "CI + branch protection": "Enforcement at merge time for a root whose `ci_wait` is `wait`; not a merge-time gate for a root that chose `never` (ADR-0005 note, 2026-12)."
+
+This text replaces the plan's draft of the O-1 text (review aa0ed679, finding S2); the design text describing the setting follows the same wording.
+
+Folded into the implement handoff rather than a third plan round (listed to him for veto, not vetoed): review aa0ed679 finding S1 (the helper takes the main checkout's path; `ci_wait.sh` resolves it as `merge_pr.sh` does; the branch-copy test covers `ci_wait.sh` too; `merge_pr.sh` calls one of the two, not both) and the nits (re-grep stale line references, project-key tests in `test_project_file.sh`, a `script_reference.md` row for each new script).
