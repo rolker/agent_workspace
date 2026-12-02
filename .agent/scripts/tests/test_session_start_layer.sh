@@ -400,6 +400,26 @@ done
 out=$(run_hook "$OUTSIDE"); rc=$?
 [[ "$rc" -eq 0 && -z "$out" ]] && pass "opted in, unrelated folder: still silent" || fail "opted in, unrelated folder printed (${out:0:200})"
 
+# Off a registered root, the block follows the one scope function
+# (status_line_in_scope), as the draw scripts and agent_status.sh do: a
+# plain subfolder of the checkout prints it, a folder that does not exist
+# or is outside prints nothing, and a registry that does not parse leaves
+# the checkout in scope (it needs no registry) and the root out of it.
+out=$(run_hook "$WSC/.agent")
+[[ "$out" == "$block" ]] && pass "opted in, a plain subfolder of the checkout: the block only" \
+    || fail "opted in, a subfolder of the checkout (out=${out:0:200})"
+out=$(run_hook "$SANDBOX/no-such-dir"); rc=$?
+[[ "$rc" -eq 0 && -z "$out" ]] && pass "opted in, a cwd that does not exist: silent, exit 0" \
+    || fail "opted in, a missing cwd (rc=$rc out=${out:0:200})"
+cp "$WSC/.agent/projects.local" "$SANDBOX/reg.saved"
+echo 'bad!name single_project /x' > "$WSC/.agent/projects.local"
+out=$(run_hook "$WSC"); rc=$?
+out2=$(run_hook "$PROOT"); rc2=$?
+[[ "$rc" -eq 0 && "$out" == "$block" && "$rc2" -eq 0 && -z "$out2" ]] \
+    && pass "opted in, a registry that does not parse: the checkout still gets the block, the root nothing" \
+    || fail "opted in, a broken registry (rc=$rc out=${out:0:120} rc2=$rc2 out2=${out2:0:120})"
+mv "$SANDBOX/reg.saved" "$WSC/.agent/projects.local"
+
 # A recorded path that is not an executable file, or not a literal path:
 # no block.
 chmod -x "$AS_PATH"

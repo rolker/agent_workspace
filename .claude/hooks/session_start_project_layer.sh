@@ -83,22 +83,22 @@ fi
 # shellcheck source=../../.agent/scripts/_project_registry.sh
 source "$WS_ROOT/.agent/scripts/_project_registry.sh" 2>/dev/null || exit 0
 
-# The root that owns the cwd, including a worktree in a root's worktrees=
-# directory outside its hosting dir -- the same resolution session_root.sh
-# uses (registry_resolve_session_dir).
 # --- the optional status line (issue 649) ----------------------------------
-# Prints the status line block on an opted-in machine with text=on, when the
-# recorded agent_status.sh is an executable file at a literal absolute path
-# (the installer refuses any other, so the printed command needs no
-# quoting); nothing otherwise, and nothing on any read error. Called only
-# where the cwd is in scope (below).
+# Prints the status line block for <dir> on an opted-in machine with
+# text=on, when <dir> is in the status line's scope (status_line_in_scope,
+# the one scope function the draw scripts and agent_status.sh use too) and
+# the recorded agent_status.sh is an executable file at a literal absolute
+# path (the installer refuses any other, so the printed command needs no
+# quoting); nothing otherwise, and nothing on any read error. Without the
+# opt-in it returns after one file test, before any scope work.
 STATUS_TEXT_FILE="$WS_ROOT/.agent/status_line_instructions.md"
-status_line_block() {
+status_line_block() {  # <dir>
     local path text bad='[][[:space:]'"'"'"$~\;&|<>()`*?{}!#]'
     # shellcheck source=../../.agent/scripts/_status_line_scope.sh
     source "$WS_ROOT/.agent/scripts/_status_line_scope.sh" 2>/dev/null || return 0
     [[ -f "$STATUS_LINE_OPT_IN_FILE" ]] || return 0
     [[ "$(status_line_opt_in_value text 2>/dev/null)" == on ]] || return 0
+    status_line_in_scope "$WS_ROOT" "$1" || return 0
     path="$(status_line_opt_in_value agent_status 2>/dev/null)" || return 0
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 0
     [[ "$path" =~ $bad ]] && return 0
@@ -108,15 +108,15 @@ status_line_block() {
     printf '%s\n' "${text//"{{AGENT_STATUS}}"/$path}"
 }
 
+# The root that owns the cwd, including a worktree in a root's worktrees=
+# directory outside its hosting dir -- the same resolution session_root.sh
+# uses (registry_resolve_session_dir).
 ENTRY="$(registry_resolve_session_dir "$WS_ROOT" "$CWD" 2>/dev/null)" || ENTRY=""
 if [[ -z "$ENTRY" ]]; then
-    # The workspace checkout itself (or a worktree under it): its own layer
-    # already loads, so only the status line block, when opted in.
-    _cwd_phys="$(cd "$CWD" 2>/dev/null && pwd -P)" || exit 0
-    _ws_phys="$(cd "$WS_ROOT" 2>/dev/null && pwd -P)" || exit 0
-    if [[ "$_cwd_phys" == "$_ws_phys" || "$_cwd_phys" == "$_ws_phys/"* ]]; then
-        status_line_block
-    fi
+    # No registered root. In the workspace checkout (or a worktree under it)
+    # its own layer already loads, so only the status line block; on this
+    # path the scope function lets it through there and nowhere else.
+    status_line_block "$CWD"
     exit 0
 fi
 
@@ -298,5 +298,5 @@ if [[ -f "$PROJECT_CLAUDE" ]]; then
 fi
 
 echo "=== end agent_workspace session layer ==="
-status_line_block
+status_line_block "$CWD"
 exit 0
