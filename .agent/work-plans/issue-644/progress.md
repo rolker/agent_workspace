@@ -786,3 +786,21 @@ The revision resolves all four earlier must-fix items and the nine suggestions, 
 
 - [ ] Count tool and citation time inside the per-item bound, recompute the worst case, test with a slow tool (F1)
 - [ ] Settle F2 to F5 in the plan or while implementing
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The owner's answer: "Build with F1-F5 as directions (Recommended)". The option read: "The implementer gets all five as requirements, each with a test, and the code review checks them."
+
+The Plan Review at 8a760fb8 is needs-work with one must-fix and four suggestions; the owner was shown them and chose to build without a third plan revision. They are requirements of the implement pass for part (b), not suggestions:
+
+- F1 (must-fix): the per-item time limit is checked before each tool call; each git call is capped at the item's remaining time; the number of citations verified is limited; the worst case per item is recomputed and the margin before the deadline follows from it; a test uses a slow tool.
+- F2: a ref from the model is resolved once and the resolved sha is what is used; it must be reachable from the repo's default ref; `GIT_NO_REPLACE_OBJECTS=1`.
+- F3: `--no-ext-diff --no-textconv` in the fixed arguments; `core.fsmonitor=false`, `diff.external=` and `core.pager=cat` through `GIT_CONFIG_COUNT`/`KEY`/`VALUE`; `GIT_LITERAL_PATHSPECS=1`.
+- F4: each git command's construction is written down and tested: `git show <sha>:<path>`, `git log --grep=<p>`, and options before `--end-of-options <ref>`.
+- F5: the path check is textual (no resolving against the checked-out files); a read from a git tree does not follow a symlink.
