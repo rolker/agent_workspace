@@ -23,7 +23,8 @@
 #   roots, their repo lists and checks, and runs and writes nothing.
 #
 # mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
-#   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`.
+#   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
+#   the check's describe timeout.
 #
 # Settings (.agent/settings.local, read by _settings.sh, never sourced):
 #   background_results       the result store directory (required)
@@ -601,8 +602,8 @@ cmd_run() {
             *) die_usage "run: unknown argument '$1'" ;;
         esac
     done
-    if [ -n "$ONLY_CHECK" ] && ! [[ "$ONLY_CHECK" =~ $CHECK_NAME_RE ]]; then
-        die_usage "--check '$ONLY_CHECK' is not a check name ([a-z][a-z0-9_]*)"
+    if [ -n "$ONLY_CHECK" ] && { ! [[ "$ONLY_CHECK" =~ $CHECK_NAME_RE ]] || [ "$ONLY_CHECK" = none ]; }; then
+        die_usage "--check '$ONLY_CHECK' is not a check name ([a-z][a-z0-9_]*, not none)"
     fi
     read_store
     read_settings
@@ -693,7 +694,9 @@ dry_run() {
 cmd_mark_wrong() {
     [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
     local root="$1" check="$2" id="$3" path type entry script rc=0
-    [[ "$check" =~ $CHECK_NAME_RE ]] || die_usage "'$check' is not a check name ([a-z][a-z0-9_]*)"
+    if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+        die_usage "'$check' is not a check name ([a-z][a-z0-9_]*, not none)"
+    fi
     [ -n "$id" ] || die_usage "the finding id is empty"
     read_store
     read_settings
@@ -727,10 +730,18 @@ cmd_mark_wrong() {
     fi
     local state="$STORE/$root/state/$check"
     mkdir -p "$state" 2>/dev/null || die_store "$state"
+    # Bounded by the check's own timeout, as its run is.
     rc=0
+    local ns0 elapsed_ms
+    ns0="$(date +%s%N)"
     (cd "$WORK" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
         BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
-        "$script" mark-wrong "$id" </dev/null) || rc=$?
+        timeout --kill-after="$GRACE" "$D_TIMEOUT" "$script" mark-wrong "$id" </dev/null) || rc=$?
+    elapsed_ms=$(( ($(date +%s%N) - ns0) / 1000000 ))
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
+        echo "ERROR: check '$check' mark-wrong '$id' timed out after ${D_TIMEOUT}s" >&2
+        exit 1
+    fi
     if [ "$rc" -ne 0 ]; then
         echo "ERROR: check '$check' mark-wrong '$id' failed (exit $rc)" >&2
         exit 1

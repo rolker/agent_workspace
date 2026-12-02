@@ -604,6 +604,28 @@ test_mark_wrong() {
     assert_eq "unknown root: exit 1" "1" "$rc"
 }
 
+test_mark_wrong_timeout_and_none() {
+    echo "TEST: mark-wrong is cut at the check's timeout; the name none is refused by mark-wrong and --check"
+    local d out rc=0 t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" slowmw 'needs:\ntimeout: 2\nmark_wrong: yes\n' '        exit 0'
+    # mkcheck's *) branch exits 64; give slowmw a mark-wrong that hangs.
+    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) sleep 30 ;;\n    *) exit 64 ;;/' "$d/checks/slowmw"
+    settings "$d" "background_checks=slowmw"
+    t0="$(date +%s)"
+    out="$(BG_KILL_GRACE=1 bg "$d" mark-wrong _workspace slowmw "x#1" 2>&1)" || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "a hanging mark-wrong: exit 1" "1" "$rc"
+    assert_contains "says it timed out" "timed out after 2s" "$out"
+    assert_eq "cut near 2 s (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    rc=0; out="$(bg "$d" mark-wrong _workspace none "x#1" 2>&1)" || rc=$?
+    assert_eq "mark-wrong none: exit 1" "1" "$rc"
+    assert_contains "says none is not a check name" "'none' is not a check name" "$out"
+    rc=0; out="$(bg "$d" run --check none 2>&1)" || rc=$?
+    assert_eq "run --check none: exit 1" "1" "$rc"
+    assert_contains "says none is not a check name" "'none' is not a check name" "$out"
+}
+
 # ---- Review round 1 (pre-push review of 2026-12-02) ----
 
 test_large_output() {
@@ -879,6 +901,7 @@ ALL_TESTS=(
     test_backstop
     test_backstop_other_process
     test_mark_wrong
+    test_mark_wrong_timeout_and_none
     test_large_output
     test_two_values_in_counts_and_measure
     test_exit_124_and_137_are_not_timeouts
