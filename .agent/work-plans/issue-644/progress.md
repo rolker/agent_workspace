@@ -249,3 +249,36 @@ Gaps:
 - `mark-wrong` does not take the runner's lock; the knowledge note tells a check to keep its state writes safe against a concurrent run (part (b)).
 
 Suites run, each on its own: test_background_checks.sh `=== Results: 81 passed, 0 failed ===`; test_project_file.sh `=== Results: 723 passed, 0 failed ===`; test_project_registry.sh `=== Results: 423 passed, 0 failed ===`; test_script_tests_hook_scope.sh `395 passed, 0 failed`; test_skill_paths.sh `288 passed, 0 failed`; and every other suite naming a changed script: test_adapter 267/0, test_capture 41/0, test_design_anchors 82/0, test_discover_governance 32/0, test_dispatch_phase 244/0, test_fresh_clone_no_project 26/0, test_gh_create_issue 88/0, test_gh_create_pr 113/0, test_merge_pr_gate 213/0, test_merge_pr 187/0, test_merge_pr_skill 132/0, test_precommit_hook_path 19/0, test_project_documents 204/0, test_project_integration_audit 286/0, test_pr_status 3/0, test_register_project 426/0, test_ros2_colcon 1689/0, test_session_start_layer 52/0, test_sitrep_checks 305/0, test_sitrep_root 93/0, test_user_tier_guard 64/0, test_validate_workspace_stale 126/0, test_worktree_create 113/0, test_worktree_enter_stderr 35/0, test_worktree_main_root 250/0, test_worktree_remove 136/0 (passed/failed). Also `check_design_anchors.sh` exit 0, `validate_workspace.py` passed, shellcheck `--severity=warning` clean. The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 09:32 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `ded7d67c`
+**Base**: main
+**Depth**: Deep (reason: 2041 lines over 16 files, a new unattended runner script, docs/design.md changed)
+**Must-fix**: 6 | **Suggestions**: 11
+**Round**: 1 | **Ship**: continue — round 1: 6 must-fix; first round always re-reviews after fixes
+
+Outside reviewers: gemini ran (14 findings, substantive), codex ran (5 findings, substantive); Claude adversarial subagent ran (8 findings, reproduced). Static: shellcheck --severity=warning clean on every changed shell file; check_design_anchors.sh exit 0.
+
+### Findings
+- [ ] (must-fix) Findings and the kept entries go to jq as one argv string (`--argjson`); past 128 KiB jq fails "Argument list too long" and `set -e` kills the whole run, no results.json for any later check or root (reproduced: 200 findings of 1 KB, rc 126); use `--slurpfile`/file input — `.agent/scripts/background_checks.sh:291-297`, `:465-473`
+- [ ] (must-fix) `output_problem` accepts a `counts.json`/`measure.json` holding two objects (`jq -e` judges the last value only); `record`'s `--argjson` then rejects it and aborts the run; validate with `jq -s 'length == 1 and ...'` — `.agent/scripts/background_checks.sh:318-322`
+- [ ] (must-fix) Exit 124 or 137 is always read as a timeout: a check that exits 124 itself or is SIGKILLed (OOM) is recorded `failed: timeout after <n>s` and its stderr dropped, against the note's "last five lines of stderr"; count it a timeout only when elapsed >= eff — `.agent/scripts/background_checks.sh:408-411`
+- [ ] (must-fix) `snapshot_diff` joins on the repo basename under the ambient locale: two repos with one basename (ros2_colcon emits `basename` per layer) cross-match, and en_US collation mispairs names like `a-b`/`ab` (reproduced), so identical snapshots give `failed: changed during check`; key on the path and use `LC_ALL=C sort`/`join` — `.agent/scripts/background_checks.sh:260-281`
+- [ ] (must-fix) `repo_snapshot`'s `git ls-files -s | sha256sum` and `git status | sha256sum` have no fallback under pipefail: a repo path gone or a `.git` a check broke aborts the runner instead of recording the change — `.agent/scripts/background_checks.sh:265-267`
+- [ ] (must-fix) `adapter repos` runs with no timeout and even after the deadline, so a stalled adapter holds the lock past `background_run_limit` and no later root gets a file, against the design section's "every root's file is written before the deadline"; bound it by the time left (or soften the claim) — `.agent/scripts/background_checks.sh:172`, `:451`; `docs/design.md` Background checks
+- [ ] (suggestion) Unquoted `$words`, `$1` and `$check` are glob-expanded against the cwd (`background_checks=*`, `needs: *`); split with `read -r -a` or `set -f` — `.agent/scripts/background_checks.sh:216`, `:438-439`, `:551`
+- [ ] (suggestion) A leading-zero `background_run_limit` (`090`) passes `is_uint` and then fails bash octal arithmetic, aborting the run; normalise with `10#` — `.agent/scripts/background_checks.sh:123`, `:516`
+- [ ] (suggestion) An unwritable store exits 1 (lock `exec`, `mktemp -d -p`, mark-wrong's `mkdir`), where the header reserves 2 for "the runner cannot work"; part (d) will read this code — `.agent/scripts/background_checks.sh:511`, `:519`, `:604`
+- [ ] (suggestion) A store inside a root's repo with `status.showUntrackedFiles=all` fails every check through its own BG_OUT/BG_STATE files; pass `--untracked-files=normal` or refuse such a store — `.agent/scripts/background_checks.sh:267`
+- [ ] (suggestion) The backstop does not see a check editing a tracked file that was already dirty (porcelain line unchanged); hash `git diff` too, or say so in the note and design — `.agent/scripts/background_checks.sh:264-271`
+- [ ] (suggestion) "One JSON object per line" is not enforced (a pretty-printed object is accepted); enforce it or reword the note and the reason text — `.agent/scripts/background_checks.sh:310`
+- [ ] (suggestion) An empty existing results.json makes `keep` empty and `--argjson keep ""` aborts a `--check` run; guard with `jq -e` / default `{}` — `.agent/scripts/background_checks.sh:464-467`
+- [ ] (suggestion) A killed runner leaves `$STORE/.work.*` forever and there is no INT/TERM trap; remove stale work dirs after taking the lock — `.agent/scripts/background_checks.sh:519-520`
+- [ ] (suggestion) `dry_run` tests `-x` without `-f` (a directory is listed as a check), does not dedupe, and gives no warning for an unmatched `--root` — `.agent/scripts/background_checks.sh:541-564`
+- [ ] (suggestion) `mark-wrong` runs the check with no timeout and accepts the name `none` (also `--check none`) — `.agent/scripts/background_checks.sh:571`, `:606-608`, `:492`
+- [ ] (suggestion) No test for a parent root (run skips it, mark-wrong refuses it) or for the `--root` filter — `.agent/scripts/tests/test_background_checks.sh`
