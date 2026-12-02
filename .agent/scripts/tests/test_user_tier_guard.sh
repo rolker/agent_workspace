@@ -20,8 +20,8 @@
 #      With the opt-in file present in the sandbox home, the SessionStart
 #      hook, agent_status.sh, status_line_lines.sh and
 #      status_line_command.sh, run from the unregistered repo, print
-#      nothing on stdout and write nothing; agent_status.sh says on stderr
-#      that it is not used there. The SessionStart hook's one branch (it
+#      nothing on stdout and write nothing; agent_status.sh, with no
+#      session folder recorded, exits 1 and says on stderr to cd back. The SessionStart hook's one branch (it
 #      prints the status line text in the workspace checkout and under
 #      registered roots on an opted-in machine) keeps the same rule.
 #
@@ -456,10 +456,10 @@ home_before="$(sl_home_state)"
 out=$(cd "$OUTSIDE" && HOME="$FAKE_HOME" CLAUDE_CODE_SESSION_ID=guard-session \
     bash "$SL_AS" "other work" "DONE: d" 2>"$SANDBOX/sl-err"); rc=$?
 err="$(cat "$SANDBOX/sl-err")"
-[[ "$rc" -eq 0 && -z "$out" && "$(sl_home_state)" == "$home_before" \
-   && "$err" == *"status line: not used outside the workspace checkout and registered roots"* \
+[[ "$rc" -eq 1 && -z "$out" && "$(sl_home_state)" == "$home_before" \
+   && "$err" == *"outside the workspace checkout and registered roots"*"cd to the folder the session started in"* \
    && -z "$(git -C "$OUTSIDE" status --porcelain --ignored)" ]] \
-    && pass "opted in: agent_status.sh in an unregistered repo writes nothing, stdout empty, and says why on stderr" \
+    && pass "opted in: agent_status.sh in an unregistered repo writes nothing, stdout empty, exit 1, says why on stderr" \
     || fail "opted in: agent_status.sh in an unregistered repo (rc=$rc out=$out err=$err)"
 
 # ...and the same scripts do act inside a registered root (so the cases

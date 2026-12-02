@@ -121,9 +121,9 @@ mv "$SANDBOX/reg.saved" "$WSC/.agent/projects.local"
 # ------------------------------------------------------ agent_status.sh ---
 out="$(as "$OUTSIDE" s1 "the work" "WORKING: on it" 2>"$SANDBOX/err")"; rc=$?
 err="$(cat "$SANDBOX/err")"
-[[ "$rc" -eq 0 && -z "$out" && ! -e "$STATUS_DIR" && "$err" == *"not used outside the workspace checkout and registered roots"* ]] \
-    && pass "outside the scope: writes nothing, says so on stderr, exit 0" \
-    || fail "outside the scope (rc=$rc out=$out err=$err)"
+[[ "$rc" -eq 1 && -z "$out" && ! -e "$STATUS_DIR" && "$err" == *"cd to the folder the session started in"* ]] \
+    && pass "outside the scope, the session's folder not recorded: writes nothing, exit 1, says to cd back" \
+    || fail "outside the scope, nothing recorded (rc=$rc out=$out err=$err)"
 
 out="$(as "$WSC" s1 "why the nightly build fails" "WORKING: reading the logs" 2>&1)"; rc=$?
 [[ "$rc" -eq 0 && -z "$out" && "$(cat "$STATUS_DIR/s1")" == $'why the nightly build fails\nWORKING: reading the logs' ]] \
@@ -188,6 +188,39 @@ as "$WSC" s8 "w" "WORKING: x" >/dev/null 2>&1
 [[ ! -e "$STATUS_DIR/old-session" && -e "$STATUS_DIR/recent-session" ]] \
     && pass "a write prunes files older than 7 days and keeps newer ones" \
     || fail "prune (old: $([[ -e "$STATUS_DIR/old-session" ]] && echo kept || echo gone), recent: $([[ -e "$STATUS_DIR/recent-session" ]] && echo kept || echo gone))"
+
+# The scope agent_status.sh uses is the one the line is drawn by: the
+# session's folder, as the draw script records it on its first draw in
+# scope; the shell's own folder only while nothing is recorded.
+rm -rf "$STATUS_DIR"
+out="$(draw status_line_lines.sh "$(payload r1 "$PROOT" "$PROOT/src")")"
+[[ -z "$out" && "$(cat "$STATUS_DIR/.r1.dir" 2>/dev/null)" == "$PROOT" ]] \
+    && pass "the first draw in scope records the session's folder (project_dir), with no file to draw yet" \
+    || fail "no record of the session's folder ($(cat "$STATUS_DIR/.r1.dir" 2>/dev/null))"
+out="$(as "$OUTSIDE" r1 "the work" "WORKING: moved out" 2>&1)"; rc=$?
+[[ "$rc" -eq 0 && -z "$out" && "$(sed -n 2p "$STATUS_DIR/r1" 2>/dev/null)" == "WORKING: moved out" ]] \
+    && pass "the shell moved outside, the session's folder in scope: writes, exit 0" \
+    || fail "write from outside with a recorded root (rc=$rc out=$out)"
+out="$(draw status_line_lines.sh "$(payload r1 "$PROOT" "$OUTSIDE")")"
+[[ "$out" == *"WORKING: moved out"* ]] && pass "...and the line drawn for that session shows it" || fail "the line written from outside is not drawn ($out)"
+out="$(as "$OUTSIDE" r1 --show 2>&1)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"WORKING: moved out"* ]] && pass "--show from outside, with the session's folder recorded" || fail "--show from outside (rc=$rc out=$out)"
+touch -d '1 hour ago' "$STATUS_DIR/.r1.dir"
+rec_mtime="$(stat -c %Y "$STATUS_DIR/.r1.dir")"
+draw status_line_lines.sh "$(payload r1 "$PROOT")" >/dev/null
+[[ "$(stat -c %Y "$STATUS_DIR/.r1.dir")" == "$rec_mtime" ]] \
+    && pass "a redraw with the same folder leaves the record alone (no write per redraw)" || fail "the record was rewritten on a redraw"
+# Recorded in scope, then the root left the registry: the line is no longer
+# drawn there, so nothing is written and nothing goes stale (exit 0, a note).
+printf '%s' "$OUTSIDE" > "$STATUS_DIR/.r2.dir"
+out="$(as "$PROOT" r2 "the work" "WORKING: x" 2>&1)"; rc=$?
+[[ "$rc" -eq 0 && ! -e "$STATUS_DIR/r2" && "$out" == *"no status line is drawn for it"* ]] \
+    && pass "the recorded folder is outside the scope: writes nothing even from a root, exit 0, says why" \
+    || fail "recorded folder outside (rc=$rc out=$out)"
+# The draw never records a folder outside the scope.
+draw status_line_lines.sh "$(payload r3 "$OUTSIDE")" >/dev/null
+[[ ! -e "$STATUS_DIR/.r3.dir" ]] && pass "a draw outside the scope records nothing" || fail "a draw outside the scope wrote a record"
+rm -rf "$STATUS_DIR"; mkdir -p "$STATUS_DIR"
 
 # ------------------------------------------------- status_line_lines.sh ---
 for case in "WAITING ON YOU: answer|${ESC}[31m" "BLOCKED: key|${ESC}[31m" "WORKING: x|${ESC}[36m" "DONE: y|${ESC}[32m"; do

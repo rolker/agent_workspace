@@ -22,14 +22,22 @@
 # white. Control characters in the file are dropped.
 #
 # Prints nothing, exit 0, when: the opt-in file is absent; jq is missing;
-# the input is not JSON or names no session; the session has no file; the
-# directory is outside the workspace checkout and every registered root
-# (ADR-0016 decision 6). The checks run cheapest first: two file tests,
-# one jq call, then the scope test, which may read the registry (a file
-# read; no git call, no write). It runs on every redraw of every session
-# on an opted-in machine, so outside the scope that is all it costs. It
-# never exits non-zero: a status line that fails must never be worse than
-# none.
+# the input is not JSON or names no session; the directory is outside the
+# workspace checkout and every registered root (ADR-0016 decision 6); the
+# session has no file.
+#
+# In scope it also records the directory for the session, in
+# ~/.claude/agent-status/.<session id>.dir, so agent_status.sh decides the
+# scope by the same folder the line is drawn by (a Bash call is given no
+# variable naming it). It writes that record only when it is missing or
+# names another folder: once per session, normally.
+#
+# The checks run cheapest first: two file tests, one jq call, the record
+# compared, then the scope test, which may read the registry (a file read;
+# no git call). It runs on every redraw of every session on an opted-in
+# machine; outside the scope that is all it costs, and it writes nothing
+# there. It never exits non-zero: a status line that fails must never be
+# worse than none.
 
 set -u
 
@@ -50,9 +58,24 @@ IFS=$'\t' read -r SID DIR <<< "$FIELDS"
 [[ -n "${SID:-}" && -n "${DIR:-}" ]] || exit 0
 [[ "$SID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || exit 0
 
-FILE="$HOME/.claude/agent-status/$SID"
-[[ -f "$FILE" && -r "$FILE" ]] || exit 0
-status_line_in_scope "$WS_ROOT" "$DIR" || exit 0
+STATUS_DIR="$HOME/.claude/agent-status"
+FILE="$STATUS_DIR/$SID"
+RECORD="$STATUS_DIR/.$SID.dir"
+RECORDED=""
+[[ -f "$RECORD" && -r "$RECORD" ]] && IFS= read -r -d '' RECORDED < "$RECORD"
+if [[ "$RECORDED" == "$DIR" ]]; then
+    # Recorded in scope before; a file to draw is checked against the scope
+    # again (a root may have been unregistered since).
+    [[ -f "$FILE" && -r "$FILE" ]] || exit 0
+    status_line_in_scope "$WS_ROOT" "$DIR" || exit 0
+else
+    status_line_in_scope "$WS_ROOT" "$DIR" || exit 0
+    if mkdir -p "$STATUS_DIR" 2>/dev/null \
+       && tmp="$(mktemp "$STATUS_DIR/.$SID.dir.XXXXXX" 2>/dev/null)"; then
+        { printf '%s' "$DIR" > "$tmp" && mv -f "$tmp" "$RECORD"; } 2>/dev/null || rm -f "$tmp" 2>/dev/null
+    fi
+    [[ -f "$FILE" && -r "$FILE" ]] || exit 0
+fi
 
 { IFS= read -r WORK || true; IFS= read -r STATE || true; } < "$FILE" 2>/dev/null
 WORK="${WORK:-}"

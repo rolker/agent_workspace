@@ -27,12 +27,23 @@
 # Inert unless opted in, and only in scope (ADR-0016 decision 6):
 #   - without the opt-in file (~/.claude/agent-workspace-status-line) it
 #     does nothing and exits 0, whatever it is given;
-#   - outside the workspace checkout and the registered roots it writes
-#     nothing, says so on stderr, and exits 0 (the status line is not drawn
-#     there either). The scope is this process's working directory.
+#   - the scope is the one the status line is drawn by: the folder the
+#     session started in. status_line_lines.sh records that folder for the
+#     session (~/.claude/agent-status/.<session id>.dir) on its first draw
+#     in scope; Claude Code gives a Bash call no variable naming it. With
+#     a record, a session whose folder is in scope writes wherever its
+#     shell has moved since, and one whose folder has left the scope (a
+#     root unregistered) writes nothing, says so on stderr, exits 0: no
+#     line is drawn there to go stale.
+#   - with no record yet (the line not drawn yet, or by a status line
+#     script that does not call status_line_lines.sh), the scope is this
+#     process's working directory: in scope it writes; outside it writes
+#     nothing and exits 1 with a message to cd to the session's folder,
+#     since it cannot tell whether a line is drawn that would go stale.
 #
 # Exit codes: 0 done (or nothing to do); 2 refused (usage, prefix, session
-# id); 1 a write that failed.
+# id); 1 nothing written: a write failed, or the shell is outside the
+# scope and the session's folder is not recorded.
 
 set -u
 
@@ -54,11 +65,6 @@ source "$WS_ROOT/.agent/scripts/_status_line_scope.sh" 2>/dev/null || exit 0
 
 # Not opted in: nothing to do, silently.
 [[ -f "$STATUS_LINE_OPT_IN_FILE" ]] || exit 0
-
-if ! status_line_in_scope "$WS_ROOT" "$PWD"; then
-    echo "status line: not used outside the workspace checkout and registered roots ($PWD) -- nothing written" >&2
-    exit 0
-fi
 
 MODE="set"
 case "${1:-}" in
@@ -82,6 +88,21 @@ fi
 
 STATUS_DIR="$HOME/.claude/agent-status"
 FILE="$STATUS_DIR/$SID"
+
+# The scope the line is drawn by: the session's folder as the draw script
+# recorded it, else this shell's folder (header).
+STARTED=""
+[[ -f "$STATUS_DIR/.$SID.dir" && -r "$STATUS_DIR/.$SID.dir" ]] \
+    && IFS= read -r -d '' STARTED < "$STATUS_DIR/.$SID.dir"
+if [[ -n "$STARTED" ]]; then
+    if ! status_line_in_scope "$WS_ROOT" "$STARTED"; then
+        echo "status line: this session's folder ($STARTED) is outside the workspace checkout and registered roots, so no status line is drawn for it -- nothing written" >&2
+        exit 0
+    fi
+elif ! status_line_in_scope "$WS_ROOT" "$PWD"; then
+    echo "status line: the shell is outside the workspace checkout and registered roots ($PWD) and this session's folder is not recorded yet -- cd to the folder the session started in and run it again; nothing written" >&2
+    exit 1
+fi
 
 case "$MODE" in
     show)
