@@ -875,3 +875,35 @@ Part (b) only; parts (c) and (d) absent by plan. F1 to F5 from the owner's check
 - [x] (suggestion) A saved log_offset past the end of a truncated or replaced marked_wrong.log means new marks are never applied; reset when it exceeds the file size — `.agent/background_checks/done_not_closed_lib/state.py:84`
 - [x] (suggestion) A bad port in BG_MODEL_URL raises ValueError from `parsed.port` (a traceback, not a TransportError) — `.agent/background_checks/done_not_closed_lib/model.py:45`
 - [x] (suggestion) "the deadline falls inside a check" in test_background_checks.sh failed once under load (long: skipped instead of failed) and passed on rerun; not this branch's test, worth a follow-up for flakiness — `.agent/scripts/tests/test_background_checks.sh:419`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:29 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-644 at `d1f85d3a`
+**Addressed**: Local Review (Pre-Push) at `fef7ee78` (2026-12-02 14:04 -05:00)
+**Commits**: 6450e3ae 79dbde29 46e20048 8d2ccac8 52c58964 689b73eb c6302eee 29418e89 68f345ad e6a874f2 bb7281f3 be65b114 d1f85d3a
+
+### Actions
+- [x] (must-fix) log.showSignature runs gpg.program: `--no-show-signature` on log and show, `log.showSignature=false` forced; git runs as `git --no-pager`; `diff.submodule=short`, `submodule.recurse=false` forced; blame takes `--no-ignore-revs-file`; the module header lists every repo-config key the allowed subcommands read that can start a program, write a file or reach the network, and how each is neutralised ([T] marks those a test exercises). Test `test_signature_check_runs_nothing` (failed before: the fake gpg ran), `test_repo_config_cannot_run_a_command` extended (pager.<cmd>, diff.<driver>.command, blame.ignoreRevsFile) — `readonly_exec.py` (6450e3ae)
+- [x] (must-fix) Partial clones fetch on a read: `GIT_NO_LAZY_FETCH=1` and `protocol.allow=never`, tested on a blobless clone of a local fixture repo; a partial clone is detected (a promisor pack), a search that could not read every file says "may be short", a failed read or diff names the partial clone, the prompt marks the repo, `counts.json` holds `partial_repos` and `short_answers`. Tests `test_partial_clone_never_fetches` (failed before: the ext:: remote's command ran, and a file:// remote wrote a pack) and `test_partial_clone_answers_say_short` — `readonly_exec.py`, `evidence.py`, `main.py` (6450e3ae)
+- [x] (must-fix) Unexpected shapes: a non-string tool name, a start of Infinity/NaN, verdict content neither text nor object, a non-numeric prompt_eval_count are handled at their source; anything else an item raises is caught per item (Exception only), counted in item_errors, recorded with its reason and try time. Tests `test_odd_shapes_never_raise`, `test_item_error_recorded_and_run_goes_on` (both failed before: TypeError, RuntimeError ended the run) — `tools.py`, `judge.py`, `main.py`, `state.py` (79dbde29)
+- [x] (must-fix) Output cut at 200 KB: a cut search shows the whole lines before the cut with a marker; a cut file read says which lines could be read and claims no line count; cut change text and diffs end with a marker; trimmed tool results end with a cut marker. Test `test_output_cut_is_a_partial_answer` (failed before: "the search failed in beta: no message") — `evidence.py`, `judge.py` (46e20048)
+- [x] (suggestion) Citation check: a commit is an id (hex, 7+), reachable from the default ref and committed after the item; a file exists at the default ref, is not under `.agent/work-plans/`, and was last changed after the item; no item date verifies nothing; MAX_CITES and CITE_BUDGET kept; rule stated in the knowledge note. Test `test_citation_is_evidence_since_the_item` (HEAD, main, an old commit, README, frob.txt, a work-plan file all refused; failed before on the new signature) — `evidence.py`, `judge.py`, `readonly_exec.py` (8d2ccac8)
+- [x] (suggestion) Client-side prompt size bound (PROMPT_CHARS, 3 characters a token) backing prompt_eval_count. Test `test_prompt_size_bounded_before_sending` (failed before: no bound) — `judge.py` (52c58964)
+- [x] (suggestion) Control characters and line separators made spaces in summary, notes and title. Test `test_control_characters_stripped` (failed before) — `judge.py`, `main.py` (689b73eb)
+- [x] (suggestion) Abbreviated long options of refused ones and -O bundles refused; diff, ls-tree, for-each-ref dropped from ALLOWED_SUBCOMMANDS. `test_refusals` extended (failed before on `--open-files=`) — `readonly_exec.py` (c6302eee)
+- [x] (suggestion) safe.directory: isolation kept; a dropped repo is counted (`repos_not_searched`), named with git's reason on stderr, and the skip reason is `no repo searchable (<repo>: owned by another user ...)`. Test `test_repo_owned_by_another_user` (stub git; failed before) — `main.py` (29418e89)
+- [x] (suggestion) Listing calls bounded by BG_DEADLINE less the write slack: blame and newest-change lookups, and each gh issue list (LIST_TIMEOUT 180 s, cut to the time left, not started with none). Test `test_listing_bounded_by_the_deadline` (failed before: took 180 s) — `items.py`, `main.py` (68f345ad)
+- [x] (suggestion) marked_wrong.log offset validated (in range, hash of the bytes before it); a truncated or replaced log is read from the start, skipping lines older than the last applied, and a repeat mark is not counted twice. Test `test_mark_log_truncated_or_replaced` (failed before) — `state.py` (e6a874f2)
+- [x] (suggestion) A bad port in BG_MODEL_URL is a TransportError naming the URL. Test `test_bad_url_is_a_transport_error` (failed before: ValueError) — `model.py` (bb7281f3)
+- [x] (suggestion) Flaky runner test: the run limit was 6 s, so the time before the check started could leave it under its 1 s floor under load (skipped, not cut); now 15 s, with the run still required to end within 3 s of the limit. Not reproduced as a failure here; one full suite run passed — `test_background_checks.sh` (be65b114)
+
+### Checks
+- `bash .agent/scripts/tests/test_done_not_closed_unit.sh`: Ran 79 tests, OK
+- `bash .agent/scripts/tests/test_done_not_closed.sh`: Results: 36 passed, 0 failed
+- `bash .agent/scripts/tests/test_background_checks.sh`: Results: 233 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh`: 289 passed, 0 failed
+- shellcheck -S warning on `test_background_checks.sh`: clean; black, flake8 and pylint ran as commit hooks
+- The full pre-commit pass is left to the host. docs/design.md is unchanged (its bullet stays true).
