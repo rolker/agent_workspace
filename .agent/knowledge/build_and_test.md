@@ -53,25 +53,28 @@ takes a positive whole number of seconds or `none` (no limit):
   own limit. It goes through pytest-timeout, from the distribution package
   `python3-pytest-timeout` (never bare pip, ADR-0009), and through a small pytest plugin the adapter
   loads for its colcon run only (`PYTEST_PLUGINS`, with its directory first on `PYTHONPATH`). The
-  plugin sets `PYTEST_TIMEOUT` to the default only when pytest-timeout is loaded and no `--timeout`
-  option, `PYTEST_TIMEOUT` variable or ini `timeout` is set, so a limit a package sets itself, or a
-  `timeout` marker on a test, stays in force. Because it is an environment variable, it also reaches
-  subprocesses a test starts (a pytest run inside a test gets the default too).
+  plugin sets pytest-timeout's `--timeout` option to the default only when pytest-timeout is loaded
+  and no `--timeout` option, `PYTEST_TIMEOUT` variable or ini `timeout` is set, so a limit a package
+  sets itself, or a `timeout` marker on a test, stays in force. The option belongs to that pytest
+  process; a pytest run a test starts loads the plugin itself and keeps its own ini `timeout`.
 - `test_layer_timeout` (default 14400): how long one layer's `colcon test` may run. The adapter runs
   colcon under `.agent/project_types/ros2_colcon/run_bounded.py`, which starts it in a session of
   its own; past the limit it sends TERM to colcon's whole process group, waits 30 s, then sends
   KILL to the group. The layer is reported as `timed out after N s in layer X`, listed apart from
-  failed layers, the next layers still run, and the run exits non-zero.
+  failed layers, the next layers still run, and the run exits non-zero. A colcon that exits with
+  any status by itself (124 or 130 included) is an ordinary failure: the helper reports its own
+  verdict in a status file the adapter reads.
 
-When pytest-timeout is not importable by `python3` (after the ROS underlay is sourced),
-`make test` prints a warning and runs with the layer limit alone, and `make validate` reports it
-as a finding; with `pytest_timeout=none` neither happens. Registration runs the same `validate`
-(`registration_verify.sh`), so on such a machine `register_project.sh` of a `ros2_colcon` project
-fails and rolls back until the package is installed, or the project is registered with
-`--set pytest_timeout=none`.
+When pytest-timeout is not importable by `python3` with the ROS underlay sourced, `make test` and
+`make validate` print a warning that names the package to install and says whether the layer limit
+still applies; neither fails because of it, so registration (which runs the same `validate`)
+succeeds too. With `pytest_timeout=none` there is no warning.
 
-A Ctrl-C, or a TERM or HUP to the adapter's process group, during a layer's tests ends that layer's
-process group the same way, runs no later layer and reports the run as interrupted.
+A Ctrl-C, or a TERM or HUP to the adapter or to its process group, during a layer's tests ends that
+layer's process group the same way (TERM, the grace, KILL), runs no later layer and reports the run
+as interrupted. A second Ctrl-C, TERM or HUP during the grace sends KILL at once. A Ctrl-Z stops
+the layer's colcon with the adapter, and `fg` resumes it; the time stopped does not count toward
+`test_layer_timeout`. The layer's colcon reads its stdin from `/dev/null`.
 
 A test whose `PYTHONPATH` is replaced rather than added to (for example
 `ament_add_pytest_test(... ENV PYTHONPATH=...)`) does not see the plugin's directory: pytest stops

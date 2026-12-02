@@ -63,7 +63,7 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    the subshell between the adapter and `timeout` made the adapter's `wait` return early
    on TERM/HUP, and a race on the planned pid file). No `timeout(1)` is used, so the GNU
    and uutils difference does not arise. The helper,
-   `.agent/project_types/ros2_colcon/run_bounded.py <limit|none> <grace> -- <command>...`,
+   `.agent/project_types/ros2_colcon/run_bounded.py [--status-file <file>] <limit|none> <grace> -- <command>...`,
    standard library only, run as `python3 -I` (the `python3` on PATH, as the adapter runs
    its other Python):
    - starts the command with `start_new_session=True`, stdin, stdout and stderr the
@@ -78,23 +78,29 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
      outlives the run; a test pins it); exit with the command's status (128 plus the
      number when a signal ended it);
    - `none` waits without a limit and still forwards signals.
-   The adapter runs it for each layer's `colcon test` in one subshell that `exec`s it
-   (`cd`, the git-variable scrub of `_rc_nofd`, then `exec python3 -I ...`), so the helper
-   is the adapter's direct child in the adapter's process group: a Ctrl-C or a signal to
+   The adapter runs it for each layer's `colcon test` in one background subshell that
+   `exec`s it (`trap - INT`, `cd`, the git-variable scrub of `_rc_nofd`, then
+   `exec python3 -I ...`, stdin `/dev/null`), so the helper is the adapter's direct child
+   in the adapter's process group: a Ctrl-C or a signal to
    the adapter's group reaches it (a test pins the parent and the group), and the helper
    ends colcon's session. The limit is `test_layer_timeout` (default 14400 s), the grace
    30 s, overridable by `RC_TEST_LAYER_GRACE` so tests are fast.
 3a. **Interrupt still stops the run.** While the helper runs, the adapter traps INT, TERM
-   and HUP, recording the signal (bash runs the trap once the foreground helper returns,
-   so the adapter does not end before the helper has cleaned up); the caller's traps are
-   put back afterwards, the build's way. The helper's exit status 129, 130 or 143, or a
-   recorded signal, means interrupted: no later layer runs,
+   and HUP and loops on `wait` (revised after the pre-push review: with the helper in the
+   foreground, bash deferred the trap until the layer ended, so a signal to the adapter's
+   pid alone waited for the layer). The trap records the first signal and sends the
+   helper USR1 ("stop gracefully", which never shortens the grace, so a Ctrl-C reaching
+   both is one graceful stop) the first time and USR2 ("KILL now") after that; a second
+   INT, TERM or HUP to the helper itself also KILLs at once. The caller's traps are put
+   back afterwards, the build's way. A signal the adapter recorded, or the helper's
+   status file saying `signal <X>` or `stopped`, means interrupted (the exit status
+   alone does not: colcon can exit 129, 130 or 143 by itself, an ordinary failure): no later layer runs,
    `ERROR: interrupted (SIG<X>) in layer <L>; remaining layers not run` on stderr, the
    caller's traps are restored and the signal is sent again to the adapter (as the build
    does), else the verb returns 128 plus the number.
-4. **Distinct report.** The helper's exit 124 alone means a timeout (the helper is ours;
-   no elapsed-time guard: whether colcon itself can exit 124 is not verified here, and the
-   helper's report would then call that a timeout). It maps to
+4. **Distinct report.** The helper's status file saying `timeout` alone means a timeout
+   (revised after the pre-push review: a colcon that exits 124 by itself was reported
+   as a timeout when the exit status decided). It maps to
    `ERROR: timed out after <N> s in layer <X>` on stderr and a `timed_out` list kept apart
    from `failed`. Remaining layers still run. The end summary names the two lists
    separately (`Tests failed in layers:` unchanged, plus `Tests timed out in layers:`),
@@ -109,16 +115,16 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    also rules that route out). To keep a package's own limit, the adapter ships a small
    pytest plugin, `.agent/project_types/ros2_colcon/pytest_plugin/pytest_default_timeout.py`: a
    `pytest_configure(config)` with `tryfirst=True` that sets
-   `os.environ["PYTEST_TIMEOUT"]` to the adapter's number only when
+   `config.option.timeout` (the value `--timeout` sets, which pytest-timeout 2.2 to 2.4
+   read with `config.getvalue("timeout")`) to the adapter's number only when
    pytest-timeout is loaded in that pytest
    (`config.pluginmanager.hasplugin("timeout")`; otherwise it does nothing, since
    `getini("timeout")` would stop pytest with INTERNALERROR),
    `config.getoption("timeout", None)` is None, `PYTEST_TIMEOUT` is unset and
    `config.getini("timeout")` is empty. pytest-timeout's own configure then reads the
-   variable, by its documented precedence. Public interfaces only, no private
-   attribute. **Cost, stated in the docs and the decisions list:** the variable is set
-   in the pytest process, so it also reaches subprocesses a test starts (a test that
-   runs pytest inside pytest gets the default too). The adapter enables the plugin for
+   option. (Revised after the pre-push review: the first version set `PYTEST_TIMEOUT`,
+   which reached a pytest run inside a test and beat that run's own ini `timeout`; the
+   option stays in the one process, and a nested run loads the plugin itself.) The adapter enables the plugin for
    the colcon call only: `PYTEST_PLUGINS=pytest_default_timeout`, `PYTHONPATH` with the
    plugin's own directory (`ros2_colcon/pytest_plugin/`, so nothing else of the adapter
    lands on `PYTHONPATH`) prefixed, and the number in a variable the plugin reads. Markers and
@@ -132,22 +138,23 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    pytest stops with an ImportError naming `pytest_default_timeout` and that package's
    tests fail as errors. The remedy, set `pytest_timeout=none` for the project, goes in
    `build_and_test.md` beside the failure's text.
-6. **Missing plugin.** After the underlay is sourced, detect with the python colcon will
-   use: `python3 -c 'import pytest_timeout'`. Missing: `adapter test` prints a visible
+6. **Missing plugin.** After the underlay is sourced, detect with the python on PATH: `python3 -c 'import pytest_timeout'`. Missing: `adapter test` prints a visible
    warning on stderr naming `python3-pytest-timeout` (the distribution package, never bare
    pip, ADR-0009), does not set `PYTEST_PLUGINS` (pytest never meets an option it does not
    know), runs without the per-test bound (the layer bound still applies), and does not
-   fail for it. `adapter_validate` runs the same check and reports it as a finding
-   (non-zero like its other findings, on both routes), so `make validate` shows it
-   (`validate_workspace.py` delegates to `adapter validate`). With `pytest_timeout=none`
-   neither warning nor finding applies.
+   fail for it. `adapter_validate` runs the same check, sourcing the underlay in a
+   subshell, and prints the same warning without counting it (the host's decision after
+   the pre-push review: registration runs `validate`, and a missing package must not
+   fail it), on both routes. The warning says whether the layer limit still applies
+   (`test_layer_timeout=none` reads as "no time limit either"). With
+   `pytest_timeout=none` there is no warning.
 7. **Documentation in the same change.** `docs/design.md#registry-and-adapters` (settings
    list at lines ~476-495: the two keys and defaults, `pytest_timeout` described as one
    pytest test; the unused-settings sentence names them for `single_project`) and a
    change-log row (the table near line 1217 is the pattern), ADR-0017.
    `.agent/knowledge/build_and_test.md`: ros2_colcon test limits, the
    `python3-pytest-timeout` requirement, the documented `PYTHONPATH`-replaced failure and
-   its remedy, the variable reaching test subprocesses, and that interrupts stop the run.
+   its remedy, and that interrupts stop the run.
    `project_setting.sh` usage comment and the `_project_registry.sh` header list the keys.
    `script_reference.md` only if a script's own description changes.
 8. **Tests** (no ROS, no network, a fake `colcon` on PATH). Keys in `test_project_file.sh`;
@@ -172,7 +179,7 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
      says interrupted.
    - plugin present/absent via a stub `pytest_timeout` module on `PYTHONPATH`: warning and
      no `PYTEST_PLUGINS` when absent, set when present, neither with `pytest_timeout=none`;
-     `validate` finding when absent.
+     `validate` warning (exit 0) when absent.
    - plugin file: stub config (no limit set, `--timeout`, `PYTEST_TIMEOUT`, ini set, not
      loaded); a real pytest run with the plugin and no pytest-timeout must not stop with
      INTERNALERROR; a real pytest-timeout case runs only when it is importable, else it is
@@ -185,8 +192,8 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
 
 | File | Change |
 |------|--------|
-| `.agent/project_types/ros2_colcon/adapter.sh` | `adapter_test`: layer bound through the helper, interrupt traps, timeout report, timed-out list, plugin detection and env; `adapter_validate` (both routes): plugin finding; default constants. The build code and its comment are not changed |
-| `.agent/project_types/ros2_colcon/run_bounded.py` | New: the layer bound (own session, TERM, grace, KILL to the group; 124; 128+n on interrupt) |
+| `.agent/project_types/ros2_colcon/adapter.sh` | `adapter_test`: layer bound through the helper, interrupt traps, timeout report, timed-out list, plugin detection and env; `adapter_validate` (both routes): plugin warning; default constants. The build code and its comment are not changed |
+| `.agent/project_types/ros2_colcon/run_bounded.py` | New: the layer bound (own session, TERM, grace, KILL to the group; 124; 128+n on interrupt; USR1/USR2 from the adapter; TSTP/CONT passed to the group; the verdict in a status file) |
 | `.agent/project_types/ros2_colcon/pytest_plugin/pytest_default_timeout.py` | New: default per-test limit only when none is set and pytest-timeout is loaded, through its public interface |
 | `.agent/scripts/_project_registry.sh` | Two keys in `_PROJECT_FILE_KEYS`, value check, header text |
 | `.agent/scripts/adapter` | Read the two keys into `ACTIVE_PROJECT_*` |
@@ -197,7 +204,7 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
 | `.agent/scripts/tests/test_ros2_colcon_test_limits.sh` (new), `test_project_file.sh` | Step 8 cases |
 | `.agent/knowledge/script_reference.md` | The `project_setting.sh` row: the two keys and `single_project`'s unused list (it lists no file outside `.agent/scripts/`) |
 | `.agent/projects.local.example` | The two keys |
-| `test_ros2_colcon.sh`, `test_project_registry.sh`, `test_register_project.sh`, `test_register_session_root.sh` | A stub `pytest_timeout` module on `PYTHONPATH`, since their `ros2_colcon` validate (and registration's gate) now count a missing pytest-timeout. Consequence: on a machine without `python3-pytest-timeout`, registering a `ros2_colcon` project fails its gate unless registered with `--set pytest_timeout=none` (stated in `build_and_test.md`) |
+| `test_script_tests_hook_scope.sh` | A `ROOT_READERS` entry for the new suite. (The first version also stubbed `pytest_timeout` in `test_ros2_colcon.sh`, `test_project_registry.sh`, `test_register_project.sh` and `test_register_session_root.sh`; removed once the missing package became a warning) |
 
 ## Prior Art
 
@@ -245,7 +252,7 @@ the parts fit: no new verb, no change to the exit-code contract.
 | 0003 project-agnostic | Yes | No project named in scripts, tests, docs or the plugin |
 | 0009 python packages | Yes | Plugin comes from `python3-pytest-timeout`; wheels were only downloaded to a scratchpad to read, never installed; tests use a stub module |
 | 0017 design is current | Yes | Step 7 |
-| 0004/0005 enforcement | Yes | Missing plugin is a `validate` finding, not a doc line alone |
+| 0004/0005 enforcement | Yes | Missing plugin is a visible `validate` warning, not a doc line alone (not a failure: the host's decision) |
 
 ## Consequences
 
