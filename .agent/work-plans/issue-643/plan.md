@@ -195,7 +195,9 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
 | `docs/design.md` | `#registry-and-adapters` settings list, unused-settings sentence, change-log row |
 | `.agent/knowledge/build_and_test.md` | ros2_colcon test limits and the plugin requirement |
 | `.agent/scripts/tests/test_ros2_colcon_test_limits.sh` (new), `test_project_file.sh` | Step 8 cases |
-| `.agent/knowledge/script_reference.md` | Only if it lists files outside `.agent/scripts/` |
+| `.agent/knowledge/script_reference.md` | The `project_setting.sh` row: the two keys and `single_project`'s unused list (it lists no file outside `.agent/scripts/`) |
+| `.agent/projects.local.example` | The two keys |
+| `test_ros2_colcon.sh`, `test_project_registry.sh`, `test_register_project.sh`, `test_register_session_root.sh` | A stub `pytest_timeout` module on `PYTHONPATH`, since their `ros2_colcon` validate (and registration's gate) now count a missing pytest-timeout. Consequence: on a machine without `python3-pytest-timeout`, registering a `ros2_colcon` project fails its gate unless registered with `--set pytest_timeout=none` (stated in `build_and_test.md`) |
 
 ## Prior Art
 

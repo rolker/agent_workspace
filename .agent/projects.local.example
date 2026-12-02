@@ -124,6 +124,12 @@
 #                         set it on each machine (one without it waits).
 #                         `.agent/scripts/ci_wait.sh --project <name>`
 #                         prints the value in use.
+#   pytest_timeout        <seconds> | none  (optional; ros2_colcon only):
+#                         the limit of one pytest test under `make test`;
+#                         absent is 1200. Needs python3-pytest-timeout.
+#   test_layer_timeout    <seconds> | none  (optional; ros2_colcon only):
+#                         the limit of one layer's colcon test; absent is
+#                         14400.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
 # contain '#'). An unknown or duplicate key or an empty value is an error,

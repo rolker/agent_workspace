@@ -479,7 +479,13 @@ Status: `decided`
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
   [Documentation layers](#documentation-layers)), and `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
-  it waits). A command is split into words and run without a shell, or is `none` for "this
+  it waits), and, read by `ros2_colcon` only, the test limits `pytest_timeout` (seconds one pytest test
+  may run, default 1200, through pytest-timeout, never replacing a limit the package sets; gtest and
+  other CTest tests keep CTest's own) and `test_layer_timeout` (seconds one layer's `colcon test` may
+  run, default 14400; past it `run_bounded.py` beside the adapter ends the layer's whole process
+  group and the layer is reported as timed out, apart from failures), each a positive whole number
+  or `none` (issue 643). A missing pytest-timeout is a `validate` finding and a warning at test time,
+  neither under `pytest_timeout=none`. A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys
   are in the header of `_project_registry.sh`, `project_setting.sh` reads and writes the file, and a
@@ -488,7 +494,8 @@ Status: `decided`
   so settings kept in a git checkout through a link leave that untracked file there. A key the
   project's type never reads is refused the same way: each type lists such keys in
   `.agent/project_types/<type>/unused_settings` (`ros2_colcon`: `build` and `test`, which colcon
-  owns; `single_project`: `bootstrap_url`, `source`, `source_ref` and `source_path`), so no setting
+  owns; `single_project`: `bootstrap_url`, `source`, `source_ref`, `source_path`, `pytest_timeout`
+  and `test_layer_timeout`, since its `test` command runs unbounded as given), so no setting
   is stored and silently ignored. A second list, `.agent/project_types/<type>/registration_refused`
   in the same grammar, names the keys a project of the type can never be registered with (`ros2_colcon`:
   `source`, `source_ref` and `source_path`, which its adapter refuses at use): `register_project.sh`
@@ -1313,6 +1320,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
+| 2026-12-02 | Registry and adapters | `ros2_colcon` bounds its tests (issue 643): the settings bullet names `pytest_timeout` (one pytest test, default 1200 s, through a pytest plugin that sets a default only where nothing else does) and `test_layer_timeout` (one layer's `colcon test`, default 14400 s, its process group ended by `run_bounded.py`), the missing-pytest-timeout finding, and that `single_project` lists both as unused | #643 | 1377 |
 
 ## Glossary
 
