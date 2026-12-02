@@ -94,3 +94,11 @@ The issue review (a70d214f) leaves two questions it calls the owner's. How the h
 - Q2 (ship only the two work and state lines with their colours, or his whole prompt line): the two lines only, callable from a user's own status line script. His personal prompt line is his and is not shipped. Undoing it: add the rest later.
 
 The review's action items go to the plan as written, the live check included (a session in a folder registered nowhere, opt-in installed in a sandbox home, then compaction) before the plan is final.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-649/plan.md` at `b424d582`
+
+Opt-in status line for the user tier, delivered by a branch of the existing SessionStart hook (no CLAUDE.md edit), one opt-in file, installer flags --status-line / --status-line-no-text / --no-status-line, three small scripts (set, draw with colour per prefix, minimal command), two pull requests (the second only after the owner's yes to a new ADR-0025 making the opt-in exception to ADR-0016 decision 6; exact text in the plan). The live check showed the hook runs in an unregistered folder; that the model sees the text, and after compaction, was not verified (no login in a sandbox config dir) and is implementation step 1 with a stated fallback.
