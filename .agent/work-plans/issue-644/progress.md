@@ -669,3 +669,55 @@ Pull request 647 (part (a): the runner, the check contract and the results file)
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `9f1c3e9d`
 
 Revision of the plan after part (a) merged (pull request 647): part (a) marked delivered, part (b), the done-and-never-closed check, given in full against the merged runner (Python standard-library library behind a bash shim that reuses the tracked helpers; GitHub issues reader through `gh` with the reason `_issue_helpers.sh` is not used; roadmap reader; git-only evidence at the default ref; read-only wrapper; model loop with bounds; verified citations; state with safe mark-wrong; `evidence` and `first_seen` validation), parts (c) and (d) in outline. Follow-up issue 648 is not taken in.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 13:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #644 — Nightly background checks with a local model: one runner, a check contract, and the done-and-never-closed check first
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `9f1c3e9d`
+**Branch**: `feature/issue-644`
+
+Reviewed part (b) against the merged runner (`.agent/scripts/background_checks.sh`: header, `output_problem`, `check_body`, `write_repos`), `.agent/knowledge/background_checks.md`, and the reused helpers. Checked and true: `issue_list_open` returns git-bug short ids and titles only and serves the repo whose checkout holds the store; `sitrep_root.sh --dir` prints `roadmap_default=` and `pr_source=`; `sitrep_carried.sh --repo --roadmap --root --ref` exists and prints `stale_row=`, `part_merged_issue=` and `carried=ok|incomplete|unknown|skipped`; `roadmap_issue_rows` gives empty `<issues>` for a row with no bare #N; `resolve_default_branch` gives the local branch, else `origin/<b>`; the ros2_colcon `adapter_repos` lists only `<layer>/src/*` repos, so a repo at the root is indeed omitted (the plan's open question, first half, is answered yes); `.agent/scripts/tests/run_script_tests.sh` runs only `test_*.sh`.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One check plus its runner validation; the split point is named |
+| Issue alignment | Needs work | Serves: Goals "Quality of the work", "Trust, control and information", "Flexibility"; `docs/design.md#background-checks` (goals and anchor exist). Excluding part-merged issues departs from "each open issue" (F2) |
+| File targeting | Needs work | Runner must pass the check its effective time limit (F3); the unit-test `.py` needs a `.sh` runner (F4) |
+| Consequences | Good | Settings, knowledge note, design, hook-scope table covered |
+| Principle alignment | Needs work | "Enforce what matters": the wrapper's deny-list misses option injection (F1) |
+| ADR compliance | Good | 0009, 0010, 0011, 0016, 0017 addressed; the 0010 reasoning checks out |
+| ROS conventions | N/A | Workspace plan |
+
+### Findings
+
+1. **[Principle alignment] must-fix** — The wrapper refuses `-c`, `--output*`, `--ext-diff`, `--textconv`, `--exec-path`, `..` and absolute paths, but says nothing about model-supplied values that start with `-`. Item text is untrusted (anyone can file an issue) and steers the model, whose search pattern, ref or path then lands in git's argv: `git grep -O<cmd>` / `--open-files-in-pager=<cmd>` runs a command (per git's documentation; not tried here, the sandbox test was denied), `--no-index` and `git blame --contents <file>` read outside the repos. State that model values always follow `-e` / `--end-of-options` / `--`, that a value starting with `-` is refused, and that refs are checked (`rev-parse --verify --end-of-options <ref>^{commit}`); add `-O`, `--open-files-in-pager`, `--no-index`, `--contents` to the refusal tests.
+2. **[Issue alignment] must-fix** — "An issue listed as `part_merged_issue` ... a script settles them": the script settles only that something merged for it, not whether it is done. The most common done-and-never-closed case is an issue delivered by "Part of #N" pull requests and left open; leaving all of them out means the check never judges it, against the issue's "for each open issue". Either let the model judge them (with the part-merged pull requests and the "what is left" text in its prompt) or put the exclusion to the owner as a stated gap.
+3. **[File targeting] must-fix** — The runner gives the check no effective time limit (`$eff` in `check_body` is not exported) and reads findings only on exit 0; a check cut by the deadline or its timeout is `failed` and its findings are dropped for the night. "Stops starting items 300 s before its own timeout" uses the declared 3000, not the runner's cut, and no per-request HTTP timeout is set, so one hung `/api/chat` loses the night's findings. Export the effective limit (or deadline epoch) from the runner (files table, header, knowledge note, a test), give each request a timeout, and size the margin to the worst-case item (180 s loop plus two verdict requests).
+4. **[File targeting] must-fix** — `run_script_tests.sh` runs only `test_*.sh`, so `test_done_not_closed.py` would never run in the hook or CI. Add a `.sh` that execs `python3 -m unittest` (as `test_review_viewer.sh` does), or have `test_done_not_closed.sh` run it, and list it.
+5. **[Issue alignment] suggestion** — The quoted finished test `^[\W_]*(done|declined|subsumed)` lacks the sit-rep's `(?![^\W_])` (`sitrep_carried.sh:282`); as written, `doneness` is finished. Copy that line.
+6. **[Consequences] suggestion** — jq `strptime("%Y-%m-%d")` accepts `2026-02-31` and `2026-2-3` (tried, jq 1.8.1). Use the round trip `strptime|mktime|strftime("%Y-%m-%d") == .` and add `2026-02-31` to the bad cases.
+7. **[Principle alignment] suggestion** — pylint does apply to `test_done_not_closed.py` and `fake_chat_server.py` (its `files:` is `^\.agent/(scripts|project_types)/.*\.py$`); the plan says it applies to none of the new files.
+8. **[Principle alignment] suggestion** — 30 tool results of 5000 characters (about 37k tokens) exceed `num_ctx` 32768; Ollama then cuts the prompt silently. Add a per-item total-characters budget, and treat a response whose `prompt_eval_count` reaches `num_ctx` as unjudged.
+9. **[Issue alignment] suggestion** — For a many-repo project the reader lists the open issues of every package repo's slug, including upstream third-party repositories, which would fill the 60-item cap with issues the owner does not own. Say which slugs count (e.g. those whose owner matches `pr_source`'s, or a setting) and put it to the owner.
+10. **[Issue alignment] suggestion** — The fingerprint includes comments, so any new comment (review-loop and bot comments are common on workspace issues) re-judges an item and can re-show a finding the owner marked wrong, against "an answer the owner rejected stays rejected". Consider title and body only, or a choice the owner makes.
+11. **[File targeting] suggestion** — Add `_root` only when the root is the top of its own repository (`sitrep_root.sh`'s `own_repo=yes`), not merely inside one; and say in the knowledge note that `_root` is outside the runner's backstop (the runner snapshots `BG_REPOS` only).
+12. **[Issue alignment] suggestion** — A row whose Issue cell holds only `owner/repo#N` (e.g. `docs/roadmap.md` line 302) has empty `<issues>` and would become a roadmap item; decide whether such rows are items.
+13. **[Principle alignment] suggestion** — `gh pr list|view|diff` are allowed though evidence is git-only (drop them: only what's needed); "every process the check starts goes through the wrapper" excludes the shim's helper calls (`sitrep_carried.sh`, `sitrep_root.sh`, `resolve_default_branch`), so scope the claim. `carried=incomplete` is not handled; say it is treated as ok for what was listed.
+
+### Summary
+
+The part (b) plan is detailed and its claims about the helpers and the runner hold, but the wrapper as specified is open to option injection from untrusted item text, the part-merged exclusion drops the check's main case, a runner cut loses the night's findings, and the unit tests would not run. Fix these four in the plan; the rest an implementer can settle.
+
+### Recommended Actions
+
+- [ ] Wrapper: argument-placement rule for model values, leading-dash refusal, ref verification, the extra refusal tests (F1)
+- [ ] Judge part-merged issues, or record their exclusion as an owner-approved gap (F2)
+- [ ] Runner exports the effective limit; per-request timeout; margin sized to the worst-case item (F3)
+- [ ] A `.sh` that runs `test_done_not_closed.py` (F4)
+- [ ] Settle F5 to F13 in the plan or while implementing
