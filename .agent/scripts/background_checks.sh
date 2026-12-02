@@ -367,11 +367,12 @@ record() {
         [ -f "$out/counts.json" ] && counts="$out/counts.json"
     fi
     jq -n --arg status "$status" --arg reason "${reason:0:$REASON_MAX}" --arg started "$started" \
-        --argjson seconds "$seconds" --slurpfile findings "$findings" \
+        --argjson seconds "$seconds" --rawfile findings "$findings" \
         --slurpfile measure "$measure" --slurpfile counts "$counts" \
         --arg card "${card:0:$REASON_MAX}" --arg name "$name" '
         {($name): ({status: $status, reason: $reason, started: $started, seconds: $seconds,
-          findings: $findings, counts: ($counts[0] // {})}
+          findings: [$findings | split("\n")[] | select(test("\\S")) | fromjson],
+          counts: ($counts[0] // {})}
           + (if ($measure | length) == 0 then {} else {measure: $measure[0]} end)
           + (if $card == "" then {} else {card: $card} end))}' > "$file"
 }
@@ -382,10 +383,14 @@ record() {
 output_problem() {
     local out="$1"
     if [ -f "$out/findings.jsonl" ]; then
-        if ! jq -cs . "$out/findings.jsonl" >/dev/null 2>&1; then
+        # Each line on its own: a pretty-printed object, or two values on
+        # one line, is not one JSON value per line. Blank lines are skipped.
+        if ! jq -Rne 'all(inputs | select(test("\\S")); try (fromjson | true) catch false)' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
             echo "findings.jsonl is not one JSON object per line"; return 1
         fi
-        if ! jq -se 'all(type == "object" and (.id | type) == "string")' "$out/findings.jsonl" >/dev/null 2>&1; then
+        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson; type == "object" and (.id | type) == "string")' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
             echo "findings.jsonl has a line that is not an object with a string id"; return 1
         fi
     fi

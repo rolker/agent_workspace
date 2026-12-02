@@ -790,6 +790,21 @@ test_backstop_already_dirty() {
     assert_eq "editor: changed" "failed: changed during check alpha" "$(st "$d" alpha editor)"
 }
 
+test_findings_one_object_per_line() {
+    echo "TEST: findings.jsonl must hold one JSON object per line; blank lines are allowed"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" pretty 'needs:\n' '        printf "{\n  \"id\": \"a\"\n}\n" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" twoonline 'needs:\n' '        printf "{\"id\":\"a\"} {\"id\":\"b\"}\n" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" blanks 'needs:\n' '        printf "\n{\"id\":\"a\"}\n\n{\"id\":\"b\"}\n" > "$BG_OUT/findings.jsonl"'
+    settings "$d" "background_checks=pretty twoonline blanks"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "pretty-printed" "failed: findings.jsonl is not one JSON object per line" "$(st "$d" _workspace pretty)"
+    assert_eq "two on one line" "failed: findings.jsonl is not one JSON object per line" "$(st "$d" _workspace twoonline)"
+    assert_eq "blank lines: ran" "ran: " "$(st "$d" _workspace blanks)"
+    assert_eq "blank lines: two findings" "a b" "$(res "$d" _workspace '[.checks.blanks.findings[].id] | join(" ")')"
+}
+
 test_check_with_bad_previous_file() {
     echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
     local d rc=0
@@ -842,6 +857,7 @@ ALL_TESTS=(
     test_unwritable_store
     test_store_inside_repo
     test_backstop_already_dirty
+    test_findings_one_object_per_line
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
