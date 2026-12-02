@@ -1095,12 +1095,19 @@ start_runner() {
     RUNNER_PID=$!
 }
 
-# Stop any process left running `sleep <n>` (a check's child that outlived
-# the runner); prints how many there were.
-stop_leftover_sleeps() {
-    local n=0 p
-    for p in $(pgrep -x -f "sleep $1" || true); do kill "$p" 2>/dev/null || true; n=$((n + 1)); done
-    echo "$n"
+# Stop the fixture's own leftover process, whose pid is in <pid file> (a
+# check's child that outlived the runner), if it is still a running
+# `sleep`; prints 1 when it was, 0 when not. Never matches another
+# process by its command line, so a parallel test run is left alone.
+stop_leftover() {
+    local p
+    p="$(cat "$1" 2>/dev/null || true)"
+    if [ -n "$p" ] && [ "$(ps -o comm= -p "$p" 2>/dev/null)" = sleep ]; then
+        kill "$p" 2>/dev/null || true
+        echo 1
+    else
+        echo 0
+    fi
 }
 
 test_interrupt_stops_the_run() {
@@ -1109,7 +1116,7 @@ test_interrupt_stops_the_run() {
     for sig in INT TERM; do
         d="$(make_sandbox)"
         marker="$d/marker"
-        mkcheck "$d" waiter 'needs:\n' "        touch '$marker'; sleep 37"
+        mkcheck "$d" waiter 'needs:\n' "        sleep 37 & echo \$! > '$d/waiter.pid'; touch '$marker'; wait"
         mkcheck "$d" after 'needs:\n' '        exit 0'
         settings "$d" "background_checks=example waiter after"
         make_single_project "$d" alpha example >/dev/null
@@ -1122,7 +1129,7 @@ test_interrupt_stops_the_run() {
         code=130; [ "$sig" = TERM ] && code=143
         assert_eq "$sig: the runner exits $code" "$code" "$rc"
         assert_eq "$sig: at once (took ${took}s)" "yes" "$([ "$took" -lt 10 ] && echo yes || echo no)"
-        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover_sleeps 37)"
+        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover "$d/waiter.pid")"
         assert_eq "$sig: the finished check is written" "ran: " "$(st "$d" _workspace example)"
         assert_eq "$sig: the cut check" "failed: interrupted ($sig)" "$(st "$d" _workspace waiter)"
         assert_eq "$sig: the check not started" "skipped: run interrupted ($sig)" "$(st "$d" _workspace after)"
