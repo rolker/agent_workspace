@@ -582,3 +582,19 @@ Outside reviewers: Gemini ran (one must-fix claim taken as a suggestion: a cd in
 - [ ] (suggestion) The "example.invalid:" and "a:b|a:b" rows pass on the old code too (guards, not proof); the user@ row and the others do fail on it — `.agent/scripts/tests/test_register_project.sh:1003`
 - [ ] (suggestion) $margs holds $sb unquoted, so a sandbox path with a space splits — `.agent/scripts/tests/test_ros2_colcon.sh:5313`
 - [ ] (suggestion) docs/design.md's "asks one yes before anything is fetched" stays true of the first fetch; a half-sentence on the per-distro yes would keep it in step with the skill — `docs/design.md:571`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 15:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-652 at `0b71a092`
+**Addressed**: Local Review (Pre-Push) at `c8104588` (2026-12-02 15:38 -05:00)
+**Commits**: 16caf2f5, 0b71a092
+
+### Actions
+- [x] "registration and `init` take one `--distro`" now reads "registration and the adapter's `setup` take one `--distro`"; the text check in test_skill_paths.sh did not pin the old words — `.claude/skills/onboard-project/SKILL.md:304`
+- [x] "an existing file by its own physical path" now says an absolute name is passed as given, and a relative existing file has its directory resolved physically from the calling directory and its basename kept (a link stays a link); no comment in the adapter or register_project.sh repeated the wrong wording — `docs/manifest/design.md:157`
+- [ ] The seven suggestions (indexes 2 to 8) are left open, unticked and unfixed: the host defers them.
+
+Checks: test_skill_paths 293 passed, 0 failed; pre-commit on the two files with SKIP=validate-script-tests, every hook run passed (design-anchor hook included). docs/design.md is unchanged, so its change log needs no row. The full pre-commit pass is left to the host.
