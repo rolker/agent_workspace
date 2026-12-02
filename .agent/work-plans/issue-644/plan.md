@@ -6,176 +6,187 @@ https://github.com/rolker/agent_workspace/issues/644
 
 ## Context
 
-Nothing exists yet: the trial scripts live in the git-ignored `.agent/scratchpad/issue-621/`. The owner wants one nightly job that runs every background check, a new check being one script, results the sit-rep reads, use on the workspace (one repo) and on projects (many repos), and items and evidence that do not depend on GitHub. The host split the work into four pull requests, each "Part of #644", no sub-issues. This plan fixes the interfaces between them and gives part (a) in full, since the first pull request is (a). No host decision is departed from; two things to verify in the code are marked "verify" below.
+The owner wants one nightly job that runs every background check, a new check being one script, results the sit-rep reads, use on the workspace (one repo) and on projects (many repos), and items and evidence that do not depend on GitHub. The work is four pull requests, each "Part of #644", no sub-issues. Part (a) is delivered; this plan gives part (b), the next pull request, in full, and (c) and (d) in outline with their interfaces fixed. Follow-up issue 648 holds the minor suggestions deferred from pull request 647; this plan does not take them in.
 
-## The four parts, in order
+## The four parts
 
-| Part | Delivers | Needs |
+| Part | Delivers | State |
 |---|---|---|
-| (a) | Runner, check contract, settings keys, result format, the design section | nothing |
-| (b) | The done-and-never-closed check, its two readers, state, mark-wrong, the measure | (a) |
-| (c) | The sit-rep reads the results | (a)'s format; real data only after (b) |
-| (d) | systemd user timer and install script | (a); useful after (b) |
+| (a) | Runner, check contract, settings keys, result format, `docs/design.md#background-checks` | Delivered: merged as pull request 647. The reference is `.agent/scripts/background_checks.sh` (its header), `.agent/knowledge/background_checks.md` and the `Now` block of the design section. |
+| (b) | The done-and-never-closed check, its readers, state, mark-wrong, the measure, the evidence and `first_seen` validation | Next; in full below |
+| (c) | The sit-rep reads the results | Outline |
+| (d) | systemd user timer and install script | Outline |
 
-(c) and (d) may be done in either order once (b) has landed. Each pull request updates `docs/design.md` in the same change (ADR-0017): (a) adds the section `docs/design.md#background-checks` and one sentence plus the new keys under `#registry-and-adapters`; (c) adds the sit-rep's new input to the section and to the Direction row of `docs/design.md#documentation-layers` (the row that describes what the sit-rep reads), and the three measure counts to the Measures row beside the run record, and notes under OQ-3 that a measure beyond counts is partly answered; (d) adds the timer.
+Design-document plan (ADR-0017; status key as in `docs/design.md`): the section's `Target` block holds `decided, not built` items, each starting "Proposed:" and moving to `Now` in the pull request that builds it. (b) moves the first-check item to `Now` (readers, state, wrapper, measure) and adds the validated evidence fields to the contract text; (c) moves the sit-rep item, adds its input to the Direction row of `docs/design.md#documentation-layers`, the three counts to the Measures row, and a note under OQ-3; (d) moves the timer item. Each part adds a change-log line and runs `.agent/scripts/check_design_anchors.sh`.
 
-Status of the section, per the Status key in `docs/design.md` (lines 59-72, which allow `proposed` in a `Now` block only for a part with nothing built): the section gets a `Now` block marked `decided` for what part (a) builds (owner's request, #644, 2026-12-02; the runner, contract, settings keys, result file, read-only rule) and a `Target` block marked `decided, not built` for parts (b) to (d). Each item of the `Target` block starts with "Proposed:" and moves to `Now` in the pull request that builds it. A choice the host made that the owner may veto is marked as such in the block. No block in the section is `proposed` as a whole. Each also adds a change-log line and runs `.agent/scripts/check_design_anchors.sh`.
+## Part (b) in full: the done-and-never-closed check
 
-## Decisions shared by all parts (the interfaces)
+What the check does: for each open issue and roadmap note of a root, a local model with read-only tools reads the root's repos and answers done, partly done or not done with evidence. Only "done" and "partly done" become findings, and only with a verified citation. From the trial (write-ups in the git-ignored `.agent/scratchpad/issue-621-*.md`): the model errs towards "not done", reads names literally and misses work delivered under another name, and gave one false "done" in 25 (it cited a pull request that does not exist).
 
-**Settings (per machine, nothing in a project repo).**
-- `.agent/settings.local` keys (read by `_settings.sh`, which accepts any key; document them in `settings.local.example`): `background_results` (the result store directory, absolute or `~/`), `background_model` (model name; unset means model checks are skipped), `background_model_url` (default `http://127.0.0.1:11434`), `background_run_limit` (seconds, default 7200), `background_card_command` (a command printing the card's busy percentage; default a `nvidia-smi` query; the card is busy above 20).
-- `background_checks=<name> <name>...` (or `none`) in `.agent/projects.d/<name>` says which checks run for a registered project. Add the key to `_PROJECT_FILE_KEYS` in `_project_registry.sh` and its header, validate each word as a check name (`^[a-z][a-z0-9_]*$`), and leave it out of both `unused_settings` lists (every type reads it, through the runner).
-- The workspace root is not a registered project, so it is switched on by the same key name, `background_checks`, in `.agent/settings.local`. It is off when the key is absent. Its root name in the store is `_workspace` (not a valid project name, so no collision).
-- A parent root (pseudo-type `project`) has no adapter and is never run; its instances are, each as its own root.
+### Shape and language
 
-**Roots and repos.** The runner reads the registry, keeps entries whose settings file names checks, and gets each root's repos from the existing `repos` adapter verb (`adapter repos --project <name>`: `name:path` lines, `single_project` one line, `ros2_colcon` every package repo over all layers). No new verb, so no ADR-0011 change and no `validate_adapter.sh` change. The workspace's one repo is its main checkout, written by the runner as a single `name:path` line (the adapter header says the workspace has no adapter until #295; Table 2 in design.md lists its `repos` as "real, trivial"). Verify: that `ros2_colcon`'s answer covers the repos an item could be done in (it lists package repos under layers; the manifest repo itself may be absent). If it does not, say so in the part (a) pull request and leave the gap named; do not add a verb inside this issue. If `adapter repos` fails for a root, the root's every check is recorded `skipped: no repo list (<message>)`.
+Python 3, standard library only (`urllib`, `http.server` in tests, `unittest`, `subprocess`, `json`, `hashlib`, `fcntl`); nothing to install, so ADR-0009 (no bare pip, `.venv` for dev tools) is not triggered. It runs under the system `python3` (24.04 ships 3.12; use nothing newer than 3.9). The hooks that lint Python are black and flake8 on every `.py` file (line length 100) and pylint only under `.agent/scripts` and `.agent/project_types`; the new files are under `.agent/background_checks/`, so black and flake8 apply, pylint does not. Run them with `pre-commit run --files <the new files>` from the `.venv`.
 
-**Check contract.** A check is an executable file `.agent/background_checks/<name>` (any language; the directory is overridable by `BG_CHECKS_DIR` for tests).
-- `<name> describe` prints `key: value` lines: `needs:` (words from `model`, `card`; a check that needs a model also needs the card), `timeout:` (seconds, default 3600), `summary:`.
-- `<name> run` is given environment: `BG_ROOT_NAME`, `BG_ROOT_PATH`, `BG_REPOS` (a file of `name:path` lines), `BG_OUT` (an empty directory the check writes into), `BG_STATE` (a directory kept between runs, private to this root and check), `BG_WORKSPACE` (main checkout, for settings), `BG_MODEL`, `BG_MODEL_URL`.
-- Exit code: 0 ran (also with nothing found), 75 skipped (first line of `$BG_OUT/reason` is the reason), anything else, or a timeout, failed (reason is the last five lines of stderr). "Skipped" is first-class and distinct from "ran, nothing found" and from "failed". The skip reasons, in the order they are decided: the runner says `skipped: model <name> not installed` (probe `GET <url>/api/tags`) or `skipped: no model set`; the runner says `skipped: card busy (<n>%)`; the check says `skipped: no items` (a root with no issues and no roadmap rows) or `skipped: no issue list` (no reader fits the root's origin).
-- Findings go to `$BG_OUT/findings.jsonl`, one JSON object per line: `id` (the item's identity string), `title`, `verdict` (a short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`), `url` (optional), `first_seen` (date). It lists only findings to show now. The check may also write `$BG_OUT/measure.json`, `{shown, marked_wrong, closed_after}` (running totals) and `$BG_OUT/counts.json` (anything else, numbers only).
-- Optional third subcommand `<name> mark-wrong <id>` (same environment minus `BG_OUT`) records that the owner judged a finding wrong. Part (a) reserves it and the runner's `mark-wrong <root> <check> <id>` that calls it; part (b) implements it for the first check.
+Files, all new:
 
-**Time limits.** `background_run_limit` is a deadline for the whole run. Before each check the runner computes the time left and runs it with `timeout --kill-after=30 <min(check timeout, time left)>`; a check cut by the deadline (not by its own timeout) is recorded `failed: run time limit reached`, one cut by its own timeout `failed: timeout after <n>s`. A check not yet started when the time is gone is `skipped: run time limit reached`. The `--kill-after` grace is counted inside the limit: the clip is `time left minus 30`, with a floor under which the check is skipped instead of started. Every root's `results.json` is therefore written before the deadline, and a root whose run was cut short still gets its file, saying so per check. Part (d) sets `TimeoutStartSec` to `background_run_limit` plus a margin (600 seconds), so systemd's kill is never what ends a normal run.
+| File | Content |
+|---|---|
+| `.agent/background_checks/done_not_closed` | Bash shim, `chmod +x`. `describe` prints `needs: model card`, `timeout: 3000`, a summary, `mark_wrong: yes`. `run` does the preparation that reuses tracked bash helpers (below), writes small files into a work directory under `$BG_OUT`, then `exec env PYTHONDONTWRITEBYTECODE=1 python3 -I "$LIB/main.py" run`. `mark-wrong` goes straight to `main.py mark-wrong <id>`. Bytecode is never written (the lib sits in the workspace repo, a root the backstop watches). |
+| `.agent/background_checks/done_not_closed_lib/main.py` | Entry point; puts its own directory on `sys.path` (`-I` drops it), reads the environment, runs the steps below |
+| `.../items.py` | `Item(id, repo, title, text, fingerprint, url, since)`, the `ItemsReader` interface (`list(repos) -> ItemList(items, complete_repos)`), `GitHubIssuesReader`, `RoadmapReader` |
+| `.../evidence.py` | The `EvidenceReader` interface and `GitEvidence` |
+| `.../readonly_exec.py` | `run(argv)`: the one place a process is started |
+| `.../tools.py` | The model-facing tool table |
+| `.../model.py` | The `/api/chat` client and the tool loop |
+| `.../judge.py` | One item: loop, verdict schema, citation check |
+| `.../state.py` | The state file, the "judge again" rule, mark-wrong, the measure |
 
-**Result format (the file between runner and sit-rep).** One file per root, `<background_results>/<root>/results.json`, written whole to a temporary name and renamed, so a reader never sees half a file:
+### The shim's preparation (reuse, not copy)
 
-```
-{"schema": 1, "root": "...", "started": "<ISO local+offset>", "finished": "...",
- "checks": {"<name>": {"status": "ran|skipped|failed", "reason": "...", "started": "...",
-   "seconds": 0, "findings": [...], "measure": {...}, "counts": {...}}}}
-```
+The shim sources `_issue_helpers.sh` (`extract_gh_slug`), `_resolve_default_branch.sh` (`resolve_default_branch`), `_roadmap_issue_rows.sh` (`roadmap_issue_rows`), and calls `sitrep_root.sh --dir "$BG_ROOT_PATH"` (for `roadmap_default=` and `pr_source=`) and `sitrep_carried.sh`, so the slug grammar, the default branch, the roadmap table grammar and the stale-row rules each stay in one place. It writes into `$BG_OUT/work/`:
+- `repos.tsv`: `name<TAB>path<TAB>default-ref<TAB>slug-or-empty` for each repo of `BG_REPOS`. A repo whose default ref cannot be resolved is dropped with a line on stderr and is not searched (never HEAD).
+- `roadmap.tsv`: the table rows (`roadmap_issue_rows` over the roadmap blob at the default ref of its repo) and `carried.txt` (the `sitrep_carried.sh --repo <pr_source> --roadmap <roadmap_default> --root <root> --ref <ref>` output).
+- A root with the root path itself a git repository that `BG_REPOS` does not list is added as a repo named `_root` (the known gap: a `ros2_colcon` project's `repos` answer lists package repos only). A manifest repo that is not the root stays a named gap in the design text and the knowledge note; no adapter verb is added in #644. Assumption, to verify while implementing against `.agent/project_types/ros2_colcon/`: that the root path of such a project is where a repo at the root would be.
+- The work directory is inside `$BG_OUT`, which the runner gives empty and does not keep.
 
-Checks cut or not started by the whole-run limit are recorded as in "Time limits" above. A check named in the settings that has no script is `failed: no such check`. A check removed from the settings drops out of the file at the next run. The root's file is replaced after its last check, so a run killed mid-root leaves the previous night's file (its old date is the stale signal).
+### Readers and the decision on `_issue_helpers.sh`
 
-**Item identity and "changed" (for the state, part (b)).**
-- Item id: `<repo-slug>#<number>` for an issue, `roadmap:<repo>:<row key>` for a roadmap row, where the repo is the one the item lives in (an item's repo is part of its identity, so two repos' `#12` differ).
-- Item fingerprint: sha256 of title, body and the text of its comments (`updated_at` is not enough: a label change moves it).
-- State per item: last verdict, fingerprint, `judged_at` = the head commit of each repo of the root at judging time, `check_version` (prompt, tools and schema version, bumped by hand), shown/wrong flags.
-- An item is judged again when: it is new, its fingerprint differs, `check_version` differs, or its last verdict was not "done" and some repo's head has moved since `judged_at` (new work may have finished it). A repo added to the root has no `judged_at` entry, so counts as moved once, for the not-done items only. A removed repo is ignored. A "done" verdict is not judged again until the item changes; the owner closes the item or marks the finding wrong. A cap (`background_max_items`, default 60) bounds a night; the oldest-judged items go first.
-- Marked wrong: the finding stays hidden while the item's fingerprint is unchanged; an edit to the item judges it again and it may show again.
-- Measure: `shown` counts findings shown for the first time; `marked_wrong` counts mark-wrong calls; `closed_after` counts items with a shown finding that later are no longer in the open list (closed or removed). The sit-rep shows the three; the owner looks at them after the first week of nightly runs (date recorded in the part (c) pull request).
+`ItemsReader` is the one interface the state, loop and output code see. Implementations:
+- `GitHubIssuesReader`: one `gh issue list -R github.com/<slug> --state open --limit 1000 --json number,title,body,url,createdAt,comments` per distinct slug in `repos.tsv`. A list that returns the limit is not complete (its items are judged, but nothing in that repo is marked gone). A failed list is counted (`issue_lists_failed`) and its repo is not complete; if every list failed and there are no roadmap items, the check fails with the `gh` message instead of reporting "nothing found".
+- `RoadmapReader`: items are (1) table rows from `roadmap.tsv` with no issue number and a status not finished (the finished test is the sit-rep's, `^[\W_]*(done|declined|subsumed)`, repeated once in `items.py` with a test that runs the same status table through it and through `sitrep_carried.sh`); (2) bullets under a `To Consider` or `Unphased` heading (any level, case-insensitive), the bullet's bold lead as its title and its continuation lines as text. A row whose issue is open is not an item (its issue is). Other roadmaps give rows only. Assumption: only this workspace's roadmap uses those two headings; a project's bullets are not read unless it uses them.
+- Not read by the model, because a script settles them without it and the sit-rep (part (c)) shows them: a row listed as `stale_row` and an issue listed as `part_merged_issue` in `carried.txt`. A `carried=unknown` answer settles nothing, is counted `carried_unknown`, and everything goes to the model.
+- A test-only `FileItemsReader` over a JSON fixture (in the test files, not shipped) is the second reader. The same state, loop and output tests run against it, showing that issues moving to a local file are one more reader and not a rewrite.
 
-**Readers (part (b), interfaces fixed now).** Two small interfaces in the check's library. `ItemsReader.list(root) -> [Item(id, repo, title, text, fingerprint, url)]` and `EvidenceReader` with `recent_changes(repo, since)`, `change_text(repo, ref)`, `change_diff(repo, ref, path)`, `search(pattern)` (across all the root's repos, read-only) and `read_file(repo, path)`. `GitEvidence` answers all of them from git alone (`git log --first-parent`, `git show`, `git grep` on each repo's default-branch ref, never `HEAD`: `ros2_colcon`'s `adapter_repos` lists the working checkouts under each layer's `src/`, whatever branch each is on, so HEAD can be a feature branch; the ref comes from `_resolve_default_branch.sh`'s `resolve_default_branch <repo>`, which prefers the local branch and falls back to `origin/<branch>`); pull request text comes from the merge commit message. A `GitHubIssuesReader` lists open issues with `gh issue list --json` (selected when a repo's origin is on github.com; with no reader fitting, the check says `skipped: no issue list`) and a `RoadmapRowsReader` lists roadmap rows from the file `project_setting.sh doc <name> roadmap` names. A test-only `FileItemsReader` over a small JSON fixture is the second reader that shows a local-file reader is a second reader and not a rewrite: the same state, loop and output tests run against it. git-bug is not wired in the first version (ADR-0010 makes it optional; `gh` is the only forge read); it is the natural next reader and needs no change outside the reader. The Issue Review suggested reading through `.agent/scripts/_issue_helpers.sh` (git-bug first). When writing (b), read that helper and decide whether `GitHubIssuesReader` should read through it; the owner asked for "less dependent on github", so the default is to reuse it unless it cannot give the body and comment text the fingerprint needs or cannot be called from the check's language (Python, via a shell call), in which case the pull request says which. Either way part (b)'s pull request states the choice and why.
+Decision on the git-bug-first helper (ADR-0010, `_issue_helpers.sh`): the check does not read issues through `issue_list_open`. Reasons, from reading it: it answers only for the repo whose checkout holds the git-bug store, so it cannot serve a root of many repos; it returns a git-bug short id, not the issue number the identity needs; it returns titles only, while the fingerprint needs the body and comments; and its git-bug path may be stale, with no way to refresh that a read-only check may use (a bridge pull writes `refs/bugs`). It does reuse `extract_gh_slug` (through the shim). Offline reading is not lost by design: a `GitBugIssuesReader` is the next reader, using `git bug bug` list and show output (ADR-0010 keeps git-bug optional, hence not first), and needs no change outside `items.py` and the shim's slug file. The owner can veto this choice; it is stated in the pull request.
 
-**Read-only, enforced in one place.** The model reaches the world only through the tool table in `tools.py`, and every process the check starts goes through one function, `readonly_exec.run(argv)`, which allows `git` (`grep log show diff rev-parse cat-file ls-tree rev-list for-each-ref`) and `gh` (`issue list|view`, `pr view|list|diff`) and refuses everything else, including `git push|commit|checkout|fetch`, `gh issue close|edit|comment`, `gh pr merge` and `gh api` with a method other than GET. The runner adds a backstop that does not rely on the check: before and after each check it records, per repo, only what a check could write and nothing else plausibly changes at night: `HEAD`, the index (the hash of `git ls-files -s`), `git status --porcelain`, and the ref the checked-out branch names (`git rev-parse` of `HEAD`'s symbolic ref, if any). It does not hash `git for-each-ref` as a whole: another session creating a worktree branch, a fetch or `git bug bridge pull` (`refs/bugs`) moves refs with no check involved. A difference is recorded `failed: changed during check <repo>`, a result that states what was seen and names no cause (another process in the repo during the run can produce it too). Forge writes by a check that bypasses the wrapper are not detectable by the runner; contract and review cover them, and the knowledge note says so. Test: each refused command above fails, the model-facing tools have no write tool, a fixture check that commits is marked failed, and a clean fixture check during which the test itself (another process) creates an unrelated branch ref and a `refs/bugs/x` ref in the repo is still recorded `ran`.
+`EvidenceReader`: `recent_changes(repo, since)`, `search_changes(pattern, since)`, `change_text(repo, ref)`, `change_diff(repo, ref, path)`, `search_files(pattern)` (all repos), `read_file(repo, path, start)`, `exists(repo, kind, ref)`. `GitEvidence` answers all of them from git alone at each repo's default ref from `repos.tsv`: `git log <ref> --first-parent` for changes (a squash or merge commit's subject and body stand for the pull request), `git show`, `git grep` and `git show <ref>:<path>`, `git blame` for a roadmap line's date. Pull request text comes from the commit message, so the evidence needs no forge. The model may search every repo of the root (owner, 2026-12-02): tools take a repo name from `repos.tsv`, and `search_files` and `search_changes` cover all of them.
 
-**Why a systemd user timer and not the sit-rep's background-check mechanism.** The sit-rep's mechanism (SKILL.md step 7) starts a hosted-model agent in an open session, only when someone asks "what's next", only in a workspace session, with no schedule and no time limit, and it spends hosted tokens. The nightly job runs with nobody there, on a local model, and must: run a missed night later (`Persistent=true`), never overlap (the runner's lock and systemd's one-shot service), log to the journal, order after the model server (`After=`), and be killed at a limit (`TimeoutStartSec=`, a margin above the runner's own deadline so the runner ends first and writes its files). The sit-rep stays the reader of the results, which is part (c). State is a custom machine-local file, not git-bug: the state is the model's judgements, not issue state, and must not sync between machines.
+### The wrapper
 
-**How the model is stubbed.** The model client is one function, `model.chat(url, model, messages, tools, schema)`, an HTTP call to Ollama's `/api/chat`. Tests start a fake server (Python `http.server` on an ephemeral port, started by the test) that replays a scripted list of responses (tool calls, then a verdict) and records requests, and point `BG_MODEL_URL` at it. The same fake answers `/api/tags` for the runner's installed-model probe. No test needs a GPU or the real model. The one end-to-end run on the real model is manual, on the machine that has it, in part (b)'s acceptance.
+Every process the check starts goes through `readonly_exec.run(argv)`: an argument list, never a shell. Allowed: `git -C <a path from repos.tsv>` with `grep log show diff rev-parse cat-file ls-tree rev-list for-each-ref blame`, and `gh issue list|view`, `gh pr list|view|diff`. Refused: every other command, subcommand or `gh api`; for git, any argument `-c`, `--output*`, `--ext-diff`, `--textconv`, `--exec-path`; paths with `..` or absolute paths in model tool arguments. Git runs with `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_OPTIONAL_LOCKS=0`. Each call has a 60-second timeout and its output is cut at 200 KB. This is the check's own enforcement; the runner's backstop (part (a)) checks the repos from outside.
 
-## Part (a) in full: runner, contract, settings, result format
+### The model loop
 
-1. **`.agent/scripts/background_checks.sh`** (bash, `jq`, `flock`, `timeout`; `chmod +x`). Subcommands: `run [--root <name>] [--check <name>] [--dry-run]` and `mark-wrong <root> <check> <id>`. `run`: `mkdir -p <background_results>`, then take `flock -n` on `<background_results>/.lock` (exit 0 with "already running" when held); read `background_results` (absent: exit 2 with the key's name); list roots (steps below); for each root, for each check, apply the pre-skips, then `timeout --kill-after=30 <check timeout> <check> run`, then record the result; honour the whole-run deadline; write the root's `results.json`. One failing check never stops the rest. Exit 0 unless the runner itself could not work (no store, unreadable registry: 2).
-2. **Root listing.** `_workspace` when `settings_get <main checkout> background_checks` gives names other than `none`, each word checked with `^[a-z][a-z0-9_]*$` (the settings parser accepts any value and each word becomes a path under `BG_CHECKS_DIR`, so a word that fails is recorded `failed: bad check name` and never run; the same check applies to a project's words as a second line of defence, the parser having refused them first); then each `registry_entries` row that is not a parent and whose `project_setting.sh get <name> background_checks` gives names. A malformed settings file for one project: that root is skipped with a line on stderr and the run goes on (the runner is unattended).
-3. **Repos.** `adapter repos --project <name>` into a temp file for `BG_REPOS` (workspace: the one line, written by the runner).
-4. **Pre-skips.** Model and card as in the contract, only for checks whose `describe` has `needs: model`. Card probe from `background_card_command`; a command that fails to run is not busy (it says so in the result's `counts`, never silently).
-5. **Backstop** (the before/after repo hash) and the unknown-check, missing-script and non-executable cases as in the result format.
-6. **`_project_registry.sh`**: add `background_checks` to `_PROJECT_FILE_KEYS`, the header, the `project_setting.sh` header, and the key list in `.agent/projects.local.example` (that file documents every `.agent/projects.d/<name>` key, "Every type reads these keys"; its entry says: check names separated by blanks, or `none`).
-7. **Docs**: `settings.local.example` and the "Keys in use" list in `_settings.sh`'s header (the five keys and `background_checks`, both places), `docs/design.md#background-checks` (new section: purpose, the settings, roots and repos, contract, result file, read-only rule, who reads it) and the registry paragraph, change-log line; `.agent/knowledge/background_checks.md` (how to write a check: the contract, a 15-line example, the read-only rule, the skip reasons); `script_reference.md` row. Consequence checks: `check_design_anchors.sh`, `validate_workspace.py`, and the user-tier guard (`user-tier: inert` comment is not needed, the script is not in the user tier).
-8. **Tests**, `.agent/scripts/tests/test_background_checks.sh` (`chmod +x`), in the style of `test_project_registry.sh` (a temp workspace root with its own `projects.local`, `projects.d` and `settings.local`; synthetic names only such as `alpha`, `beta`; fixture checks written by the test in a temp `BG_CHECKS_DIR`):
-   - nothing switched on; absent `background_results` key (exit 2, names the key); the key set to a directory that does not exist yet (the runner creates it before the lock and runs); a root with a `none` value; the workspace's `background_checks` with a bad word (`failed: bad check name`, the other words still run).
-   - one root, two checks: ran with findings, ran with none (status `ran`, empty findings, distinct from `skipped`), skipped via `reason`, failed (exit 1, stderr tail kept), a missing check script, a non-executable one; the sequence continues after a failure.
-   - model: `background_model` unset, model absent from the fake `/api/tags`, present; card busy via a stub card command; card command broken.
-   - per-check timeout and whole-run limit (the later checks recorded `skipped: run time limit reached`), with short limits; a deadline that falls inside a check (a slow fixture check with a long own timeout and a short run limit: it is cut near the limit, `failed: run time limit reached`, the root's `results.json` is still written and says so).
-   - lock held: second run exits 0 and writes nothing.
-   - result file: valid against the documented shape with `jq`; atomic (a stub that kills the runner mid-write leaves the old file); a removed check drops out.
-   - many repos: a fixture root of three synthetic git repos reaching `BG_REPOS` through a real `adapter repos` (use the `test_ros2_colcon.sh` fixture style for the `ros2_colcon` case; a `single_project` case for one repo); an adapter failure gives `skipped: no repo list`.
-   - backstop: a check that makes a commit, one that edits a tracked file, and one that stages a file are each `failed: changed during check <repo>`; a clean check while another process creates an unrelated branch and a `refs/bugs/*` ref is `ran`.
-   - `mark-wrong` passes the id through to the check; a check without it gives a clear error.
-   - the project setting key: `project_setting.sh set`/`get` accept `background_checks`, refuse a bad name; `make validate` stays green (extend `test_project_file.sh` for the key).
-9. Hook scope: the suite copies real scripts from the repo root as `test_project_registry.sh` does, so it gets an entry in the `ROOT_READERS` allowlist of `test_script_tests_hook_scope.sh` (the entry beside `test_project_registry.sh` is `".agent/scripts .agent/project_types"`; set it to what the suite actually copies, and run that suite to confirm).
-10. Run only this suite and `test_project_file.sh`/`test_project_registry.sh` while developing; the full pass is left to CI (standing rule), never `--no-verify`.
+`model.chat(url, model, messages, tools=None, schema=None)` posts to `<BG_MODEL_URL>/api/chat` (`stream: false`, `options: {num_ctx: 32768, temperature: 0, num_predict: 3000}`, `think: false`, `keep_alive: 5m`) and returns the message. The model name and URL are `BG_MODEL` and `BG_MODEL_URL` from the runner, never constants; an empty `BG_MODEL` exits 75 `no model set` (the runner already skips first, this is the second guard). Per item:
+1. The prompt is the trial's instruction text (a record of an idea is not the work; "part of" is partly done; look for the work under another name before answering "not done"; the item's written date; the repos' names and counts of changes merged since), the item text, and the tool specs: `search_changes`, `change_text`, `change_diff`, `search_files`, `read_file` (the trial's four plus change search, since there is no first pass to pick candidates now).
+2. Rounds until the model answers without a tool call. Bounds per item: 10 rounds, 30 tool calls, 5000 characters per tool result, 180 seconds wall. A bound reached goes straight to step 3 with tools withheld.
+3. The verdict request, with `format` the JSON schema `{verdict: done|partly done|not done, evidence: string, cited: [{repo, kind: commit|file, ref, note}]}`. Tool-call arguments that arrive as a string are parsed; an unknown tool or bad arguments return an error text to the model, not an exception.
+4. A malformed verdict (not JSON, a missing field, a verdict outside the enum): one retry with the error quoted to the model; a second failure leaves the item unjudged (counted `malformed`, tried again next night). A transport error or timeout leaves it unjudged too (`item_errors`); three transport errors in a row end the run with exit 1 and the last message, state kept.
+5. Citation check, in code, not by the model: each `cited` entry is verified through `EvidenceReader.exists` (a commit that is on the repo's default ref; a file path that exists at it). Invalid entries are dropped. A "done" or "partly done" left with no valid citation is not shown, recorded `uncited` in state (counted). This answers the open question of whether "done" needs a merged change in its evidence: it needs a verified citation, which a made-up pull request number cannot give.
+6. A script-settled shortcut kept from the trial: an item written after the newest change on every default ref has nothing merged since, so it is "not done" with no model call (counted `no_change_since`).
 
-## Parts (b), (c), (d), briefly
+### State between runs
 
-**(b)** `.agent/background_checks/done_not_closed` (thin shim) and its Python library `.agent/background_checks/done_not_closed_lib/` (stdlib only): `items.py`, `evidence.py`, `readonly_exec.py`, `tools.py` (`pull_request_text` as `change_text`, `pull_request_diff` as `change_diff`, `search_repository` across all repos, `read_file`), `model.py` (Ollama `/api/chat` with tools then a JSON-schema verdict, as `tool_run.py` does; max steps and per-result cut from the trial: 10 steps, 5000 characters; context 32768 as `num_ctx`), `state.py`, `verdict.py`. Port from the trial: the tool loop and the item list building; the script-settled cases already live in `.agent/scripts/sitrep_carried.sh` and are called, not copied. Tests (`test_done_not_closed.sh` plus a Python test file): the item list from the GitHub reader against stubbed `gh` output; the roadmap reader; fingerprint and "changed" for the state table above (including a repo added); tools against a temp git repo; the verdict schema; the whole loop against the fake model for both readers; mark-wrong; the measure counts; every skip reason; the read-only wrapper cases. Manual acceptance on the machine with the model: run on the workspace and compare with the trial's 25 items, then ask the owner to switch it on for a many-repo project on his machine. This session does not build or change a project root, so the many-repo proof here is the synthetic fixture. Design: `#background-checks` gets the readers and the state.
-**(c)** `.agent/scripts/sitrep_background.sh --root <root>` reads `results.json` for the session's root and prints rows in the style of `sitrep_checks.sh`; SKILL.md prints, under Problems, findings with their evidence and the run date, a "last run N days ago" line when older than two days, "no background run recorded" when checks are switched on and no file exists, each failed or skipped check with its reason, and the measure's three counts. A root with nothing switched on prints nothing. Tests: `test_sitrep_background.sh` against fixture result files. Design: the sit-rep input in `#background-checks`.
-**(d)** `.agent/scripts/background_checks_timer.sh install|remove|status [--enable] [--dry-run]` writes `~/.config/systemd/user/agent-background-checks.service` (oneshot, `ExecStart` the main checkout's `background_checks.sh run`, `After=` the model server unit named by `--after`, `TimeoutStartSec` = `background_run_limit` plus a 600-second margin, low `Nice`/`IOSchedulingClass`) and `.timer` (`OnCalendar=*-*-* 02:30`, `Persistent=true`, `RandomizedDelaySec=10m`). Off until `--enable`. Tests: `--dry-run` output, and `systemd-analyze --user verify` on the written units when `systemd-analyze` exists (else reported skipped).
+Lives in `$BG_STATE` (the runner's `<store>/state` directory for this root and check, kept between runs): `items.json` and an append-only `marked_wrong.log`. `items.json` is written to a temporary name in the same directory and `os.replace`d after every judged item, so a run cut by its timeout loses nothing, and its parse failure at load is a failed run, never an empty state.
+- Per item id: `fingerprint`, `verdict`, `evidence`, `cited`, `judged_at` (repo name to default-ref sha at judging), `check_version`, `shown_first` (date, the finding's `first_seen`), `gone` (date it left the open list), `wrong_fingerprint`.
+- Identity: `<owner/repo>#<number>` for an issue; `roadmap:<repo>:<key>` for a roadmap item, the key the normalised title (lower case, blanks collapsed, 80 characters; a duplicate gets `~2`), so a moved line keeps its id. Two repos' `#12` differ by the slug.
+- Fingerprint: sha256 of title, body and the text of the comments (a roadmap item: its row or bullet text), so a label change does not move it.
+- Judged again when: new; fingerprint differs; `check_version` (a constant in `judge.py`, bumped by hand when the prompt, tools or schema change) differs; or its last verdict was "not done", "uncited" or unjudged and some repo's default-ref sha has moved since `judged_at` (a repo added counts as moved once; a removed repo is ignored). A "done" or "partly done" is not judged again until the item changes. At most `BG_MAX_ITEMS` per night (new setting `background_max_items`, default 60, passed by the shim from `.agent/settings.local`), the oldest-judged first; the rest are counted `not_judged_cap`. The run stops starting items 300 seconds before its own timeout.
+- Findings shown each night: every current item with a standing "done" or "partly done" that is not marked wrong, with its `first_seen` kept, so the result file keeps them while the item stays open. An item no longer in the open list of a complete repo gets `gone` and drops out; an item of an incomplete list is left as it was.
+- `mark-wrong <id>`: refused (exit 1, one line) for an id that is not a shown finding in state. Otherwise it appends `<epoch> <id>` to `marked_wrong.log` with one `O_APPEND` write (atomic, so it is safe while a nightly run holds the state). `run` applies new log lines at load and again just before its last save, keeping the byte offset it has read in `items.json`; a mark records the item's fingerprint at that time (`wrong_fingerprint`). The finding is hidden while the fingerprint is unchanged; an edit to the item judges it again and it may show again.
+- Measure: `shown` is the count of items with a `shown_first`; `marked_wrong` the count of marks applied (cumulative, kept in `items.json` as a total, since an edit clears the hiding); `closed_after` the count of items with a `shown_first` and a `gone`. Written to `measure.json` each run. `counts.json`: `items_read`, `judged`, `reused`, `settled_by_script`, `not_judged_cap`, `malformed`, `uncited`, `item_errors`, `no_change_since`, `issue_lists_failed`, `carried_unknown`.
 
-## Files to change (part (a))
+### Exit codes and output
+
+0 ran (nothing found is an empty `findings.jsonl`); 75 with `reason`: `no model set`, `no repo list`, `no items` (no issues and no roadmap items), `no issue list` (no repo has a slug, no `gh`, and no roadmap items); 1 with a stderr line for the cases above that fail. Finding: `id` the item id, `title`, `verdict` "done" or "partly done", `summary` the model's evidence text (cut at 600 characters), `evidence` the verified citations as `{repo, ref, note}` (commit: the short sha; file: the path), `url` for an issue, `first_seen` `YYYY-MM-DD`.
+
+### Runner change: validating `evidence` and `first_seen` (deferred to this part)
+
+In `output_problem` of `.agent/scripts/background_checks.sh`, the finding filter also requires each `evidence` entry to be an object whose `repo`, `ref` and `note` are strings, and `first_seen` to be a date `YYYY-MM-DD` that is a real date (`strptime` in jq). The problem text names the field. The runner's header, the contract table in `.agent/knowledge/background_checks.md` and the design `Now` text change to say so; `test_background_checks.sh` gets a bad-entry case for each (entry not an object, a missing `note`, a number as `ref`, `first_seen` of `yesterday` and of `2026-13-40`) and the fixture check `example` stays valid.
+
+### Tests (no model, GPU or network)
+
+- Fake chat server, `.agent/scripts/tests/fixtures/background_checks/fake_chat_server.py` (stdlib `http.server` on an ephemeral port, started by the test): replays a scripted list of responses (tool calls, then a verdict), records the requests, answers `/api/tags` with the model name. Tests point `BG_MODEL_URL` at it.
+- Fixture repos created by the test with `git init` and synthetic names (`alpha`, `beta`), a roadmap file committed on a default branch while the working branch is something else (shows the ref, not HEAD, is read); a stub `gh` first on `PATH` printing JSON fixtures.
+- `.agent/scripts/tests/test_done_not_closed.py` (unittest): `GitHubIssuesReader` against the stub (incomplete list, failed list); `RoadmapReader` (rows, bullets, finished status table against `sitrep_carried.sh`, script-settled items left out); `FileItemsReader` through the same suite as the second reader; `GitEvidence` on the fixture repos (changes since, search across both repos, read at the default ref while HEAD differs, a citation that does not exist); every wrapper refusal (`git push`, `commit`, `checkout`, `fetch`, `-c`, `--output=x`, `gh issue close|edit|comment`, `gh pr merge`, `gh api`, a `..` path) and no write tool in the table; the loop (a tool round then a verdict; the round, call, size and time bounds; an unknown tool; a malformed verdict then a good one; two malformed; three transport errors); citation dropping and the `uncited` outcome; the state table (new, unchanged, fingerprint change, version change, repo moved for a not-done item and not for a done one, a repo added, cap and order); mark-wrong (unknown id refused, hidden while unchanged, back after an edit, a mark appended during a save is not lost); the measure counts across three simulated nights, one item closing.
+- `.agent/scripts/tests/test_done_not_closed.sh` (`chmod +x`): the whole chain through the real runner and the real shim in a sandbox workspace (as `test_background_checks.sh` does) with the fake server: a run that shows a finding in `results.json` and passes `output_problem`; a second run with an unchanged item makes no model request; skip reasons; a project of two repos and a root repo (the `ros2_colcon` gap handling) using the `ros2_colcon` fixture style of `test_ros2_colcon.sh`.
+- Hook scope: both suites copy real scripts, so each gets an entry in `ROOT_READERS` of `test_script_tests_hook_scope.sh` beside `test_background_checks.sh` (`".agent/scripts .agent/project_types"`) plus `.agent/background_checks` for the new ones; run that suite to confirm.
+- Developing runs only these suites, `test_background_checks.sh` and `test_script_tests_hook_scope.sh`; the full pass is left to CI, never `--no-verify`.
+
+### Manual run on this machine (the owner's to switch on)
+
+The implementing session does not edit `.agent/settings.local`. The owner sets `background_results`, `background_model` (the model of the trial, a Qwen 3.6 35B build with a 32768 context) and `background_checks=done_not_closed` for the workspace, then runs `.agent/scripts/background_checks.sh run --root _workspace --check done_not_closed` and reads `<background_results>/_workspace/results.json`. The comparison is with the trial's 25 items and its hosted reader's answers (write-ups above, machine-local). Switching on a many-repo project is his as well; this session builds or changes no project root, so its many-repo proof is the synthetic fixtures.
+
+### Files to change (part (b))
 
 | File | Change |
 |---|---|
-| `.agent/scripts/background_checks.sh` | New: the runner |
-| `.agent/scripts/_project_registry.sh`, `project_setting.sh` | `background_checks` key and headers |
-| `.agent/projects.local.example` | `background_checks` entry in the per-project key list |
-| `.agent/scripts/_settings.sh` | New keys in the header's "Keys in use" list |
-| `.agent/scripts/tests/test_script_tests_hook_scope.sh` | Allowlist entry for the new suite |
-| `.agent/scripts/tests/test_background_checks.sh`, `test_project_file.sh` | New suite; key cases |
-| `.agent/settings.local.example` | The keys |
-| `docs/design.md` | New `#background-checks`, registry paragraph, change log |
-| `.agent/knowledge/background_checks.md`, `script_reference.md` | Contract note, script row |
+| `.agent/background_checks/done_not_closed`, `done_not_closed_lib/*.py` | New (above) |
+| `.agent/scripts/background_checks.sh` | `output_problem` validates `evidence` entries and `first_seen`; header |
+| `.agent/scripts/_settings.sh`, `.agent/settings.local.example` | `background_max_items` |
+| `.agent/scripts/tests/test_background_checks.sh` | Validation cases |
+| `.agent/scripts/tests/test_done_not_closed.py`, `test_done_not_closed.sh`, `fixtures/background_checks/fake_chat_server.py` | New |
+| `.agent/scripts/tests/test_script_tests_hook_scope.sh` | Entries for the two suites |
+| `.agent/knowledge/background_checks.md` | Contract table (field rules), a section on this check, the `_root` handling |
+| `docs/design.md` | `#background-checks`: first-check item to `Now`; change-log line |
+
+## Part (c), in outline
+
+`.agent/scripts/sitrep_background.sh --root <root>` reads `results.json` for the session's root and prints rows in the style of `sitrep_checks.sh`. Under Problems the sit-rep lists findings with their evidence and the run date, a "last run N days ago" line when older than two days, "no background run recorded" when checks are switched on and no file exists, each failed or skipped check with its reason, and the measure's three counts; a root with nothing switched on prints nothing. New in this revision: when the nightly check judged "done" or "partly done" the issue a path's next step names, the sit-rep notes it on that step ("nightly check, <date>: <verdict>: <summary>"). The interface is fixed now: `sitrep_background.sh --root <root> --finding <owner/repo#N>` prints the finding's verdict, summary and run date, or nothing; the item id format (`<owner/repo>#<number>`) is part (b)'s identity, and the skill matches a step's `#N` against `pr_source`. Tests: `test_sitrep_background.sh` against fixture result files, including a finding matching a step and one not. Design: sit-rep input in `#background-checks`, the Direction and Measures rows of `#documentation-layers`, OQ-3.
+
+## Part (d), in outline
+
+`.agent/scripts/background_checks_timer.sh install|remove|status [--enable] [--dry-run]` writes the user unit files (service oneshot with `ExecStart` the main checkout's `background_checks.sh run`, `After=` the model server unit named by `--after`, `TimeoutStartSec` of `background_run_limit` plus a 600-second margin; timer `OnCalendar=*-*-* 02:30`, `Persistent=true`, `RandomizedDelaySec=10m`), off until `--enable`. Deferred to here by the owner (2026-12-02): `KillMode=mixed`; a `TimeoutStopSec` that covers the runner's stop (the grace plus the snapshot); a cap on the snapshot retaken after a signal in the runner; and `status` comparing the unit's time limit with the current `background_run_limit` and saying when they differ. Tests: `--dry-run` output, the runner's capped snapshot, `status` with a differing limit, and `systemd-analyze --user verify` when it exists (else reported skipped). The reason for a timer rather than the sit-rep's own background mechanism stays as before: the job runs with nobody there, on a local model, catches up a missed night, never overlaps, logs to the journal and is killed at a limit.
 
 ## Prior Art
 
-The trial scripts (loop, tools, verdict schema) are taken in (b) and rewritten, not copied. Taken from the outside tools in the issue: the model drafts and a person decides; a state store so a finding is not repeated and a rejected one stays rejected; unchanged items not re-checked; a failed headless job is visible. Rejected: a hosted confirmation pass (nothing unattended spends hosted tokens). The sit-rep's background mechanism and git-bug for state are rejected as above. The registry, `_settings.sh`, `project_setting.sh` and the adapter `repos` verb are reused as they are.
+The trial scripts (`tool_run.py`, `real_run2.py`, git-ignored on this machine) supply the tool loop, the schema and the instruction text; they are rewritten as small modules, not copied, and the trial's embedding and BM25 first pass is dropped (no dependency beyond the model; the model searches changes itself). Taken from outside tools in the issue: the model drafts and a person decides, a state store so a finding is not repeated and a rejected one stays rejected, unchanged items not rechecked. Rejected: a hosted confirmation pass (nothing unattended spends hosted tokens), git-bug for the state (machine-local judgements must not sync). Reused as they are: the registry, `_settings.sh`, `_issue_helpers.sh`'s slug grammar, `_resolve_default_branch.sh`, `_roadmap_issue_rows.sh`, `sitrep_root.sh`, `sitrep_carried.sh`.
 
 ## Serves
 
-Goals "Quality of the work" (a local model does the janitor reading), "Trust, control and information" (stale work shows without looking), "Flexibility" (readers keep issues from being tied to GitHub); `docs/design.md#registry-and-adapters` and the new `docs/design.md#background-checks`.
+Goals "Quality of the work" (a local model does the janitor reading), "Trust, control and information" (stale work shows without looking), "Flexibility" (readers keep issues from being tied to GitHub); `docs/design.md#background-checks`.
 
 ## Design Picture
 
-Changes: a new unattended runner, per-root check settings, a machine-local result store the sit-rep reads. `docs/design.md#background-checks` (new) and `#registry-and-adapters` change in part (a); `#background-checks` again in (b), (c) and (d).
+`docs/design.md#background-checks` changes in each of (b), (c) and (d) as listed above; no other section.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
 | One current design | Design section updated in each part's pull request |
-| Small steps | Four pull requests; (a) needs no model |
-| Level of each thing | Runner and contract in the workspace; repos through the adapter; no project names in scripts or tests (synthetic `alpha`, `beta`) |
-| Know whether it works | The measure counts, shown by the sit-rep, looked at after a week |
-| Enforce simply | One exec wrapper plus the runner's before/after backstop, both tested |
-| Only what's needed | No local-file reader shipped (fixture only); no hosted pass; no check for one project |
-| Leave a trail, strict start | Ran, skipped, failed per check; job off until enabled; writes nothing to any repo or forge |
+| Small steps | (b) is one check and its readers; (c) and (d) are separate |
+| Level of each thing | Check and helpers in the workspace; repos through the adapter; synthetic names only in tests and in this plan |
+| Know whether it works | The measure counts; the verified-citation rule; a manual comparison with the trial |
+| Enforce simply | One exec wrapper plus the runner's backstop |
+| Only what's needed | No git-bug reader or local-file reader shipped (fixture only); no hosted pass; no embeddings |
+| Leave a trail, strict start | Per-item counts for every outcome; the job stays off until the owner enables it |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| 0011 | Yes | Existing `repos` verb only; no verb added |
-| 0012 | No | `worktree_repos` is a different question; not used |
-| 0010 | Yes | git-bug optional; `gh` reader first, git-bug a later reader |
-| 0016 | Yes | The runner is workspace-only, not in the user tier, and runs only for roots whose settings switch it on |
-| 0017 | Yes | Design sections per part |
+| 0009 | Yes | Standard library only, no install; hooks black and flake8 run through pre-commit in `.venv` |
+| 0010 | Yes | git-bug stays optional; the reason `issue_list_open` is not used is stated; `GitBugIssuesReader` is the named next reader |
+| 0011 | Yes | Existing `repos` verb only; the root repo is added by the check |
+| 0016 | Yes | Workspace-only, not in the user tier, runs only for roots that switch it on |
+| 0017 | Yes | Design section per part |
 | 0013 | No | The job writes no progress entries |
-
-An ADR for the result format is not needed: the format is written once in the design section and `schema: 1` leaves room to change it.
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| A new key in the project settings file | `_project_registry.sh` header, `project_setting.sh` header, `test_project_file.sh`, design registry paragraph | Yes, (a) |
-| New scripts | `script_reference.md`, `validate_workspace.py` expectations if it lists scripts | Yes |
-| A new test suite that copies real scripts | `test_script_tests_hook_scope.sh` allowlist | Yes |
-| A new `projects.d` key | `.agent/projects.local.example` | Yes |
-| New settings keys | `settings.local.example` | Yes |
-| Sit-rep skill | its tests | (c) |
+| A new setting key | `settings.local.example`, `_settings.sh` header | Yes, (b) |
+| A new check | `.agent/knowledge/background_checks.md`, the design section | Yes, (b) |
+| Finding field rules in `output_problem` | Runner header, knowledge note, design text, `test_background_checks.sh` | Yes, (b) |
+| New suites that copy real scripts | `test_script_tests_hook_scope.sh` | Yes, (b) |
+| Sit-rep skill | its tests, the skill's step | (c) |
 
 ## Open Questions
 
-- Does the `ros2_colcon` `repos` answer cover every repo an item could be done in (verify in part (a))?
+- Does the root path of a `ros2_colcon` project hold a repo that `repos` omits (verify in (b) against `.agent/project_types/ros2_colcon/`)? The manifest repo, if separate, stays a named gap.
+- Owner's veto: the reader decision (gh now, git-bug as the next reader) and the rule that a finding needs a verified citation.
 - The default `OnCalendar` time and the model server's unit name are the owner's machine's; (d) takes them as options.
-- Whether `done` should also require a merged change in the evidence list before it is shown: decided in (b) from the trial's one false "done".
 
 ## Estimated Scope
 
-Four pull requests (a) to (d), "Part of #644" each; the issue closes with (d).
+Four pull requests (a) to (d), "Part of #644" each; the issue closes with (d). (b) is large but one unit; if it grows past review size, the natural split is the runner validation and readers first, the model loop second.
 
 ## Changes in this revision
 
-- Design status: a `Now` block `decided` for part (a) and a `Target` block `decided, not built` for (b) to (d), replacing "`proposed` until (d)".
-- Time limits: each check's timeout is cut to the time left in the run; new "Time limits" paragraph; `TimeoutStartSec` gets a 600-second margin in (d); a test where the deadline falls inside a check; a cut-short root still gets its results file.
-- Backstop: compares only HEAD, the index, working-tree status and the checked-out branch's ref; result is "changed during check" with no cause; test where another process changes refs.
-- `.agent/projects.local.example` gets the `background_checks` entry (step 6 and the files table).
-- `_settings.sh` header "Keys in use" gets the new keys.
-- The workspace's `background_checks` words are checked with `^[a-z][a-z0-9_]*$` (`failed: bad check name`), with a test.
-- Part (c)'s design places named now: the Direction and Measures rows of `docs/design.md#documentation-layers`, and OQ-3.
-- Part (b): its pull request states whether `_issue_helpers.sh` is reused (default: reuse unless it cannot serve the fingerprint).
-- Hook-scope allowlist entry for the new suite; store directory created before the lock; absent directory tested apart from absent key.
-- Part (b) reads a repo's default branch through its ref (`resolve_default_branch`), not HEAD.
+- Part (a) marked delivered (pull request 647); its implementation steps, the shared-interface text it had (settings, time limits, result format, backstop) and its files table are removed, with pointers to the code and `.agent/knowledge/background_checks.md`.
+- Part (b) given in full against the merged runner: shim plus Python library, readers with the `_issue_helpers.sh` decision, the roadmap reader on the tracked helpers and `sitrep_carried.sh`, git-only evidence at the default ref, the wrapper, the model loop and its bounds, the malformed-answer rule, verified citations, state and mark-wrong safe writes, `background_max_items`, the `_root` handling, `evidence` and `first_seen` validation, tests, and the manual run.
+- The open question on requiring a merged change in the evidence is settled: a verified citation is required.
+- Part (c) gains the next-step note for findings, with its interface fixed; part (d) gains `KillMode=mixed`, `TimeoutStopSec`, the capped second snapshot and the `status` limit comparison.
+- Follow-up issue 648 holds the minor suggestions deferred from pull request 647; they are not taken in here.
