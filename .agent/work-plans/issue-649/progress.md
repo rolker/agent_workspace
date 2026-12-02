@@ -166,3 +166,11 @@ This reverses the host's issue-actions decision to plan for the exception. So: n
 Into the revision, from the plan review (4db9e25c): F1 (must-fix: the installer's orphan-rule check must skip the allow-rules the opt-in records, so `--check` stays green after the opt-in; uninstall removes those rules and the settings key in one rewrite before deleting the opt-in file), F2 (must-fix: "workspace checkout or registered root" tested the way `registry_require_root` does, since the workspace checkout is not a registered root), F3 (one pull request), and F4 to F8 as written, less what concerned the withdrawn record.
 
 Host decisions listed for his veto: one pull request; the live check that the hook's text reaches the model and survives compaction is the first implementation step, run with the existing login through a scratch settings file, no credentials copied and nothing written under the real `~/.claude`; the shipped instruction text as the plan drafts it, shown to him in the session.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:16 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-649/plan.md` at `440a6d63`
+
+Revision after the plan review (4db9e25c) and the owner's answer "No, registered folders only": no ADR, no pointer on ADR-0016, no scope key, one pull request. F1 (installer orphan-rule check skips the opt-in's recorded allow-rules; uninstall removes rules and statusLine in one rewrite before deleting the opt-in file) and F2 (one scope helper: workspace checkout, else registered root; the hook prints only the status block in the workspace checkout; line 145 stays for a machine without the opt-in) are in; F4 to F8 taken; the live check is step 1 and its unknown part is named (compaction and resume). No question for the owner.
