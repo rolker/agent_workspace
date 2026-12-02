@@ -615,3 +615,24 @@ Ran, each on its own: test_project_file.sh 815 passed 0 failed; test_project_reg
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #650 at `1ed1bc1`
+**Sources**: 2 (Local Review @ `1ed1bc1c` (PR-mode re-review of merge 32da8acc, approved, no findings), CI rollup); the pull request has 0 reviews and 0 conversation comments
+**Cross-source confirmations**: 0
+**CI**: pending
+
+CI at `1ed1bc1c` as read at 13:41: Validate Adapter Contract success; Validate Documentation success; Lint (pre-commit), repos-manifest tests (Python 3.10) and repos-manifest tests (Python 3.14) in progress. This root's `ci_wait` is `never`; `merge_pr.sh` gates on CI.
+
+`review_progress.sh sources --head 1ed1bc1c` returned no local findings, no dropped entries, no GitHub comments and no candidates: the prior Integrated Review at `f5b869a` closed the branch's findings, and the merge re-review at `1ed1bc1c` raised none.
+
+### Findings
+None.
+
+### False positives
+None.
