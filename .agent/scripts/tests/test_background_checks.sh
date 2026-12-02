@@ -735,6 +735,18 @@ test_glob_words() {
     assert_contains "--dry-run: * listed as a bad name" "check *: bad check name" "$out"
 }
 
+test_run_limit_leading_zero() {
+    echo "TEST: background_run_limit=090 is 90 seconds, not an octal error"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example background_run_limit=090
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
+    out="$(bg "$d" run --dry-run 2>&1)" || true
+    assert_contains "--dry-run shows 90 s" "run limit 90s" "$out"
+}
+
 test_store_inside_repo() {
     echo "TEST: a store inside a root's repo with status.showUntrackedFiles=all does not trip the backstop"
     local d
@@ -810,6 +822,7 @@ ALL_TESTS=(
     test_backstop_broken_repo
     test_adapter_repos_bounded
     test_glob_words
+    test_run_limit_leading_zero
     test_store_inside_repo
     test_backstop_already_dirty
     test_check_with_bad_previous_file

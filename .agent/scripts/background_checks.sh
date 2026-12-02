@@ -94,7 +94,14 @@ die_usage() { echo "ERROR: $*" >&2; usage; exit 1; }
 
 now_iso() { date '+%Y-%m-%dT%H:%M:%S%:z'; }
 
-is_uint() { [[ "$1" =~ ^[0-9]+$ ]]; }
+# A whole number of at most nine digits (no overflow in arithmetic).
+is_uint() { [[ "$1" =~ ^[0-9]{1,9}$ ]]; }
+
+# A whole number in base 10: 090 is 90 (bash arithmetic reads it as octal).
+dec() { echo $(( 10#$1 )); }
+
+if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
+if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
 
 # The last <n> lines of a file, joined with newlines (empty when absent).
 tail_of() { [ -f "$1" ] && tail -n "${2:-5}" "$1" || true; }
@@ -122,7 +129,9 @@ read_settings() {
     MODEL_URL="$(settings_get "$WS_MAIN" background_model_url)" || MODEL_URL="$DEFAULT_MODEL_URL"
     MODEL_URL="${MODEL_URL%/}"
     RUN_LIMIT="$(settings_get "$WS_MAIN" background_run_limit)" || RUN_LIMIT="$DEFAULT_RUN_LIMIT"
-    if ! is_uint "$RUN_LIMIT" || [ "$RUN_LIMIT" -eq 0 ]; then
+    if is_uint "$RUN_LIMIT" && [ "$(dec "$RUN_LIMIT")" -gt 0 ]; then
+        RUN_LIMIT="$(dec "$RUN_LIMIT")"
+    else
         echo "WARNING: background_run_limit '$RUN_LIMIT' is not a positive number of seconds; using $DEFAULT_RUN_LIMIT" >&2
         RUN_LIMIT="$DEFAULT_RUN_LIMIT"
     fi
@@ -236,7 +245,7 @@ describe_check() {
         key="$(_project_file_trim "$key")"; value="$(_project_file_trim "$value")"
         case "$key" in
             needs) D_NEEDS="$value" ;;
-            timeout) is_uint "$value" && [ "$value" -gt 0 ] && D_TIMEOUT="$value" ;;
+            timeout) if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then D_TIMEOUT="$(dec "$value")"; fi ;;
             summary) D_SUMMARY="$value" ;;
             mark_wrong) D_MARK_WRONG="$value" ;;
         esac
@@ -282,6 +291,8 @@ probe_card() {
     while IFS= read -r line; do
         n="$(printf '%s' "$line" | grep -oE '[0-9]+' | head -n 1)" || n=""
         [ -n "$n" ] || continue
+        is_uint "$n" || n=999
+        n="$(dec "$n")"
         if [ -z "$CARD_PCT" ] || [ "$n" -gt "$CARD_PCT" ]; then CARD_PCT="$n"; fi
     done <<< "$out"
     if [ -z "$CARD_PCT" ]; then
