@@ -97,3 +97,50 @@ The Issue Review left ten open actions. None changes the scope the owner set on 
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `a9c4fe93`
 
 Four pull requests, each "Part of #644": (a) runner, check contract, settings keys, result file and design section (in full); (b) the done-and-never-closed check with readers, state and measure; (c) the sit-rep reads results; (d) systemd user timer. Uses the existing `repos` adapter verb; the model is stubbed by a fake Ollama server in tests.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 08:51 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #644 — Nightly background checks with a local model: one runner, a check contract, and the done-and-never-closed check first
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `a9c4fe93`
+**Branch**: `feature/issue-644`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Four PRs as the host's Checkpoint decided; part (a) is about eight files plus tests and needs no model. Interfaces for (b)-(d) fixed up front, which is what the Issue Review asked for. |
+| Issue alignment | Good | Every Issue Review action is answered: split, design section named, existing `repos` verb (verified: `adapter_repos` in both types, `.agent/scripts/adapter` REQUIRED_VERBS), synthetic names, measure with a look-again point, `skipped: no items`, item identity and "changed" for many repos, model-not-installed skip, fixture reader. Serves: "Quality of the work", "Trust, control and information", "Flexibility" (all README `## Workspace goals` sections); `docs/design.md#registry-and-adapters` (exists) and the new `docs/design.md#background-checks`. |
+| File targeting | Needs work | `.agent/projects.local.example` is wrongly excluded (finding 4); `_settings.sh` header keys list missing (finding 5). |
+| Consequences | Needs work | As above; the design Status choice breaks the Status key (finding 1). |
+| Principle alignment | Needs work | "Leave a trail": the whole-run limit can lose a root's results with no reason recorded (finding 2), and the backstop can blame a check for another process's ref change (finding 3). Otherwise good: one exec wrapper, skipped distinct from ran-empty, strict start, prior art stated. |
+| ADR compliance | Good | 0011 (no new verb), 0016 (not promoted), 0017 (section per PR), 0013 (no entries) hold. 0010: git-bug deferred to a later reader, a reasoned departure from the Issue Review's `_issue_helpers.sh` suggestion (finding 8). |
+| ROS conventions | N/A | Workspace plan; the `ros2_colcon` case is only a repo-list fixture. |
+
+### Findings
+
+1. **[Consequences] must-fix** — "Status `proposed` until (d)" contradicts the Status key in `docs/design.md` (lines 59-72): `proposed` means not decided, and a `Now` block may carry it only for a part with nothing built; after (a) the runner exists. Write a `Now` block `decided` (owner's request, #644, 2026-12-02) for what (a) builds, and a `Target` block `decided, not built` for (b)-(d), each "Proposed:" item moving to `Now` in the PR that builds it; mark host-made choices the owner may veto as such.
+2. **[Principle alignment] must-fix** — The whole-run deadline is checked only between checks: a check started near the limit runs up to its own timeout (default 3600), and (d) sets `TimeoutStartSec` equal to `background_run_limit`, so systemd kills the runner mid-root and that root's `results.json` is never written (old date, no reason). Clip each check's timeout to the time left (record `failed: run time limit reached` or similar), give `TimeoutStartSec` a margin above the limit, and add a test where the deadline falls inside a check.
+3. **[Principle alignment] must-fix** — The backstop hashes every repo's full `git for-each-ref` before and after each check. Refs change without the check: another session creating a worktree branch in the workspace main checkout, a fetch, `git bug bridge pull` (refs/bugs). That records a false `failed: modified <repo>`. Narrow it to what a check could write and nothing else plausibly does at night (HEAD, index and working-tree status, the checked-out branch's ref), or word it "repo changed during check" without asserting the cause; add a test with a ref changed by another process during a clean check.
+4. **[File targeting] must-fix** — Step 6 says `.agent/projects.local.example` is not changed "(the key is in the settings file)", but that file documents every `.agent/projects.d/<name>` key (lines 66-113, "Every type reads these keys"), and `project_setting.sh`'s header says the keys are listed in both it and `_project_registry.sh`. Add `background_checks` there.
+5. **[File targeting] suggestion** — `_settings.sh`'s header has a "Keys in use" list (inbox, run_record); add the six new keys there too.
+6. **[Principle alignment] suggestion** — The workspace's `background_checks` in `settings.local` is not validated by any parser (`_settings.sh` accepts any value), yet each word becomes a path under `BG_CHECKS_DIR`. The runner should apply the same `^[a-z][a-z0-9_]*$` check to it, record a bad word as `failed: bad check name`, and test it.
+7. **[Consequences] suggestion** — For (c), name the place now: the sit-rep's inputs are described in the Direction row of `docs/design.md#documentation-layers` (line 105), and the three measure counts belong in the Measures row beside the run record (and OQ-3's "a measure beyond counts" is partly answered).
+8. **[ADR compliance] suggestion** — The Issue Review suggested reading issues through `_issue_helpers.sh` (git-bug first, ADR-0010). The plan defers git-bug to a later reader; part (b)'s PR should say why `_issue_helpers.sh` is not reused, since the owner asked for "less dependent on github".
+9. **[File targeting] suggestion** — If `test_background_checks.sh` copies real scripts from the repo root (as `test_project_registry.sh` does), it needs an entry in `test_script_tests_hook_scope.sh`'s allowlist; check when writing it. Also `mkdir -p` the store before `flock` on `<background_results>/.lock`, and test an absent store directory separately from an absent key.
+10. **[Issue alignment] suggestion** — `ros2_colcon`'s `adapter_repos` lists the working checkouts under each layer's `src/`, whatever branch each is on; (b)'s "default-branch head" reads must use the default branch's ref, not HEAD. Note it in the interface text now.
+
+### Summary
+
+The plan is thorough, answers every Issue Review action, and rests on verified code (the `repos` verb, `_PROJECT_FILE_KEYS`, `_settings.sh`, the parent pseudo-type). Four fixes are needed before part (a) starts: the design Status choice, the run-limit/timeout interaction, the backstop's false positives, and the missed `projects.local.example` consequence.
+
+### Recommended Actions
+
+- [ ] Replace "Status `proposed` until (d)" with a `Now` block `decided` for (a) and a `Target` block for (b)-(d), per the Status key.
+- [ ] Clip each check's timeout to the run time left; give (d)'s `TimeoutStartSec` a margin over the run limit; test a deadline inside a check.
+- [ ] Narrow the backstop's before/after record (or its wording) so another process's ref change is not blamed on the check; test it.
+- [ ] Add `background_checks` to `.agent/projects.local.example` and list it in the files table.
+- [ ] Add the new keys to `_settings.sh`'s header; validate the workspace's check names in the runner.
