@@ -604,28 +604,82 @@ test_mark_wrong() {
     assert_eq "unknown root: exit 1" "1" "$rc"
 }
 
-test_nothing_switched_on
-test_absent_store_key
-test_store_created
-test_none_values
-test_workspace_bad_name
-test_malformed_project_file_and_registry
-test_one_root_many_outcomes
-test_model_and_card
-test_check_timeout
-test_run_limit_skips_later_checks
-test_deadline_inside_a_check
-test_lock_held
-test_result_shape_and_dropout
-test_result_atomic
-test_only_check_keeps_others
-test_dry_run
-test_repos_single_project
-test_repos_many
-test_repos_adapter_failure
-test_backstop
-test_backstop_other_process
-test_mark_wrong
+# ---- Review round 1 (pre-push review of 2026-12-02) ----
+
+test_large_output() {
+    echo "TEST: 200 findings of 1 KB and a 200 KB stderr line are recorded; later checks and a --check run keep going"
+    local d reason
+    d="$(make_sandbox)"
+    mkcheck "$d" big 'needs:\n' '        pad="$(head -c 1000 /dev/zero | tr "\\0" x)"
+        for i in $(seq 1 200); do printf "{\"id\":\"f%s\",\"pad\":\"%s\"}\n" "$i" "$pad"; done > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" loud 'needs:\n' '        head -c 200000 /dev/zero | tr "\\0" y >&2; echo >&2; exit 1'
+    settings "$d" "background_checks=big loud example"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "big: ran" "ran: " "$(st "$d" _workspace big)"
+    assert_eq "big: 200 findings" "200" "$(res "$d" _workspace '.checks.big.findings | length')"
+    reason="$(res "$d" _workspace '.checks.loud.reason')" || true
+    assert_contains "loud: failed with its exit code" "exit 1: yyy" "$reason"
+    assert_eq "loud: the reason is capped" "yes" "$([ "${#reason}" -le 2100 ] && echo yes || echo no)"
+    assert_eq "example ran after them" "ran: " "$(st "$d" _workspace example)"
+    bg "$d" run --check example >/dev/null 2>&1 || true
+    assert_eq "--check example kept big's 200 findings" "200" "$(res "$d" _workspace '.checks.big.findings | length')"
+    assert_eq "and example ran again" "2" "$(res "$d" _workspace '.checks.example.counts.runs')"
+}
+
+# Add a git repository with one commit at <dir>.
+add_git_repo() {
+    mkdir -p "$1"
+    echo x > "$1/file"
+    gitq -C "$1" init --quiet
+    gitq -C "$1" add -A
+    gitq -C "$1" commit --quiet -m init
+}
+
+test_check_with_bad_previous_file() {
+    echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
+    local d rc=0
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=example nothing"
+    bg "$d" run >/dev/null 2>&1 || true
+    : > "$d/store/_workspace/results.json"
+    bg "$d" run --check example >/dev/null 2>&1 || rc=$?
+    assert_eq "empty previous file: exit 0" "0" "$rc"
+    assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
+    echo '[1, 2]' > "$d/store/_workspace/results.json"
+    rc=0; bg "$d" run --check example >/dev/null 2>&1 || rc=$?
+    assert_eq "an array as previous file: exit 0" "0" "$rc"
+    assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
+}
+
+# Run the tests named as arguments, or every test.
+ALL_TESTS=(
+    test_nothing_switched_on
+    test_absent_store_key
+    test_store_created
+    test_none_values
+    test_workspace_bad_name
+    test_malformed_project_file_and_registry
+    test_one_root_many_outcomes
+    test_model_and_card
+    test_check_timeout
+    test_run_limit_skips_later_checks
+    test_deadline_inside_a_check
+    test_lock_held
+    test_result_shape_and_dropout
+    test_result_atomic
+    test_only_check_keeps_others
+    test_dry_run
+    test_repos_single_project
+    test_repos_many
+    test_repos_adapter_failure
+    test_backstop
+    test_backstop_other_process
+    test_mark_wrong
+    test_large_output
+    test_check_with_bad_previous_file
+)
+for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="

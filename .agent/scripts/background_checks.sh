@@ -83,6 +83,7 @@ DEFAULT_MODEL_URL="http://127.0.0.1:11434"
 DEFAULT_CARD_COMMAND="nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits"
 WORKSPACE_ROOT_NAME="_workspace"
 CHECK_NAME_RE='^[a-z][a-z0-9_]*$'
+REASON_MAX=2000
 
 usage() {
     sed -n '/^# Usage:/,/^# run:/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
@@ -284,20 +285,24 @@ snapshot_diff() {
 
 # Write one check's record to <file>.
 # record <file> <name> <status> <reason> <started> <seconds> [<out dir>] [<card>]
+# What the check wrote reaches jq as files, never as arguments, so its size
+# is not bounded by the argument list; the reason and the card note are
+# cut to REASON_MAX characters.
 record() {
     local file="$1" name="$2" status="$3" reason="$4" started="$5" seconds="$6" out="${7:-}" card="${8:-}"
-    local findings='[]' measure='null' counts='{}'
+    local findings=/dev/null measure=/dev/null counts=/dev/null
     if [ -n "$out" ] && [ "$status" = ran ]; then
-        [ -f "$out/findings.jsonl" ] && findings="$(jq -cs . "$out/findings.jsonl")"
-        [ -f "$out/measure.json" ] && measure="$(jq -c . "$out/measure.json")"
-        [ -f "$out/counts.json" ] && counts="$(jq -c . "$out/counts.json")"
+        [ -f "$out/findings.jsonl" ] && findings="$out/findings.jsonl"
+        [ -f "$out/measure.json" ] && measure="$out/measure.json"
+        [ -f "$out/counts.json" ] && counts="$out/counts.json"
     fi
-    jq -n --arg status "$status" --arg reason "$reason" --arg started "$started" \
-        --argjson seconds "$seconds" --argjson findings "$findings" \
-        --argjson measure "$measure" --argjson counts "$counts" --arg card "$card" --arg name "$name" '
+    jq -n --arg status "$status" --arg reason "${reason:0:$REASON_MAX}" --arg started "$started" \
+        --argjson seconds "$seconds" --slurpfile findings "$findings" \
+        --slurpfile measure "$measure" --slurpfile counts "$counts" \
+        --arg card "${card:0:$REASON_MAX}" --arg name "$name" '
         {($name): ({status: $status, reason: $reason, started: $started, seconds: $seconds,
-          findings: $findings, counts: $counts}
-          + (if $measure == null then {} else {measure: $measure} end)
+          findings: $findings, counts: ($counts[0] // {})}
+          + (if ($measure | length) == 0 then {} else {measure: $measure[0]} end)
           + (if $card == "" then {} else {card: $card} end))}' > "$file"
 }
 
@@ -459,20 +464,26 @@ run_root() {  # <name> <path> <type> <check words>
             run_one "$name" "$rpath" "$repos" "$check" "$rdir/$(printf '%04d' "$i").json"
         done
     fi
-    # With --check, the other configured checks keep their old entries.
-    local keep='{}'
+    # With --check, the other configured checks keep their old entries. The
+    # kept entries go to jq as a file; a previous file that is empty or not
+    # an object keeps nothing.
+    local keep="$rdir/keep.json"
+    echo '{}' > "$keep"
     if [ -n "$ONLY_CHECK" ] && [ -f "$dir/results.json" ]; then
-        keep="$(jq -c --argjson names "$(printf '%s\n' "${seen[@]}" | jq -R . | jq -cs .)" --arg only "$ONLY_CHECK" \
-            '(.checks // {}) | with_entries(select(.key as $k | ($names | index($k)) and $k != $only))' \
-            "$dir/results.json" 2>/dev/null)" || keep='{}'
+        printf '%s\n' "${seen[@]}" > "$rdir/names"
+        jq -c --rawfile names "$rdir/names" --arg only "$ONLY_CHECK" '
+            ($names | split("\n")) as $n
+            | (.checks // {})
+            | with_entries(select(.key as $k | any($n[]; . == $k) and $k != $only))' \
+            "$dir/results.json" > "$keep" 2>/dev/null || echo '{}' > "$keep"
     fi
     local tmp
     tmp="$(mktemp "$dir/.results.json.tmp.XXXXXX")"
     {
         if [ "$i" -gt 0 ]; then cat "$rdir"/[0-9]*.json; fi
-    } | jq -s --arg root "$name" --arg started "$started" --arg finished "$(now_iso)" --argjson keep "$keep" '
+    } | jq -s --arg root "$name" --arg started "$started" --arg finished "$(now_iso)" --slurpfile keep "$keep" '
         {schema: 1, root: $root, started: $started, finished: $finished,
-         checks: ($keep + (reduce .[] as $c ({}; . + $c)))}' > "$tmp"
+         checks: (($keep[0] // {}) + (reduce .[] as $c ({}; . + $c)))}' > "$tmp"
     mv -f "$tmp" "$dir/results.json"
 }
 
