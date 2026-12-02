@@ -766,15 +766,15 @@ test_glob_words() {
 }
 
 test_run_limit_leading_zero() {
-    echo "TEST: background_run_limit=090 is 90 seconds, not an octal error"
+    echo "TEST: background_run_limit=0108 is 108 seconds, not an octal error (8 is no octal digit)"
     local d out rc=0
     d="$(make_sandbox)"
-    settings "$d" background_checks=example background_run_limit=090
+    settings "$d" background_checks=example background_run_limit=0108
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
     out="$(bg "$d" run --dry-run 2>&1)" || true
-    assert_contains "--dry-run shows 90 s" "run limit 90s" "$out"
+    assert_contains "--dry-run shows 108 s" "run limit 108s" "$out"
 }
 
 test_unwritable_store() {
