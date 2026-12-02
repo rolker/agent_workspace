@@ -408,3 +408,19 @@ Suites, each run on its own, all passed: test_status_line (72), test_user_tier_g
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:42 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+Round 2 of the pre-push review (993f705c) approved with no must-fix and no suggestions. The host's full pass did not pass, so the answer was the owner's:
+
+Full pass: failed on 993f705c8a7fc23d02c3e9ab7262d8b80504bd27, contains main ccd6c96a1c703514ef42c1fb05935765557f5ca9
+
+Every hook ran with no SKIP (407 s). One hook failed, the script-test suite, in one suite of 66: `run_script_tests: 1 of 66 suites failed in 396s: test_background_checks.sh`, with the one line "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace". That suite came with pull request 647 (issue 644); this branch does not change it; it fails the same way on a clean copy of main on this machine and passes in GitHub's CI (run 46947890142 on main ccd6c96a, Lint job, script-test hook Passed). The other 65 suites passed, the four this branch touches included.
+
+Shown that, the owner was asked "Publish issue 649's pull request now with that known failure recorded? ... Triage and the cold read would run tomorrow, and the merge stays yours." His answer, verbatim: "yes".
