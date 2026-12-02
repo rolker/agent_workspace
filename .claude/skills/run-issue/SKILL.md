@@ -1486,9 +1486,10 @@ Dispatched phases never push — the exit contract in every handoff says so.
 The host pushes when commits that change code need to reach GitHub: at
 publish (step 7), after every `## Implementation` written while a PR exists
 (before the next `review-code <M>` or `triage-reviews` dispatch, so the
-head those phases correlate on contains the fix and CI checks it, step 9),
-and before `review-code --branch` when a merge of the base (`main`, or a
-package issue's `<base>`) just landed (step 8). A push sends the whole
+head those phases correlate on contains the fix, and CI checks it where the
+root's pull requests run CI, step 9), and before `review-code --branch`
+when a merge of the base (`main`, or a package issue's `<base>`) just
+landed (step 8). A push sends the whole
 branch, so the record commits made before it ride along. One exception:
 `merge_pr.sh` pushes its own `## Merge (...)` record commit from inside its
 own gate — that is the merge script's contract, not a phase's, and
@@ -1496,8 +1497,10 @@ own gate — that is the merge script's contract, not a phase's, and
 
 **Record-only commits are not pushed after each phase** (issue #465):
 review and triage entries, `## Checkpoint` entries and deferred-box ticks
-wait for the next code push, because each push starts CI runs and on
-2026-11-13 most pushes on a published pull request carried records only.
+wait for the next code push, because each push can start CI runs (the
+workspace's start none now; a root whose pull requests run CI still pays
+for each) and on 2026-11-13 most pushes on a published pull request
+carried records only.
 Outstanding records are otherwise pushed in two places:
 
 - **Once, before `merge_pr.sh`** (step 11): push, then check that

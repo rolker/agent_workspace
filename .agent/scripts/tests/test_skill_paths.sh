@@ -1075,6 +1075,27 @@ has "$AF" "address-findings: a quoted host full-pass failure is an open finding;
     'set `SKIP=validate-script-tests` on every commit, the step 5 entry'"'"'s commit included' \
     'runs no full pre-commit pass over the branch' \
     '`**Addressed**: host full pass at <head sha> (Checkpoint <its When>)`'
+# Issue 550, the triggers part: the workspace's CI runs on main after a
+# merge, daily and by hand, never on a pull request. address-findings runs
+# in projects too, so its words hold whether a root's pull requests start CI
+# or not; neither it nor run-issue names the old triggers or says every push
+# starts CI.
+has "$AF" "address-findings: CI on the branch's pushes depends on the root's CI setup; the workspace's runs on main after the merge" \
+    'Whether CI also checks the branch'"'"'s pushes after publish depends on the root'"'"'s own CI setup' \
+    'where it does not, as for the workspace, whose CI runs on `main` after the merge and daily, the host'"'"'s full pass is the check before the merge.' \
+    'the workspace'"'"'s (`make lint`, every hook on all files) runs on `main` after a merge, daily and when started by hand, no longer on pull requests; a root whose CI runs on its pull requests checks each push too.'
+af_flat="$(tr '\n' ' ' < "$AF" | tr -s ' ')"
+ri_flat="$(tr '\n' ' ' < "$RI" | tr -s ' ')"
+if grep -qF -- 'feature/**' <<< "$af_flat" || grep -qF -- 'CI checks every push' <<< "$af_flat" \
+    || grep -qF -- 'each push starts CI runs' <<< "$ri_flat" \
+    || grep -qF -- 'contains the fix and CI checks it, step 9' <<< "$ri_flat"; then
+    fail "address-findings / run-issue: still name the old CI triggers or say every push starts CI"
+else
+    pass "address-findings / run-issue: no old CI trigger, no 'every push starts CI'"
+fi
+has "$RI" "run-issue step 10: a push starts CI only where the root's pull requests run CI" \
+    'and CI checks it where the root'"'"'s pull requests run CI, step 9)' \
+    'because each push can start CI runs (the workspace'"'"'s start none now; a root whose pull requests run CI still pays for each)'
 # Which suites a dispatched pass runs: the suites named after each changed
 # script and every suite that names its file, one grep. The dispatcher
 # text, run-issue step 4 and address-findings step 4 carry the same words;

@@ -1871,3 +1871,621 @@ Checked before the merge: no pass was run again, the line above is the publish c
 Carried to part 3 (the CI workflow triggers): the proposed rewording of the ADR-0004 cell, the ADR-0005 note, `docs/design.md` 971-973 and the ADR-0004 register row, as the integrated review gives it.
 
 Outside reviewers: Codex (cold read) ran, no must-fix, one suggestion (this one). Gemini and Codex ran in pre-push rounds 1 and 2. Copilot not requested.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan itself says part 3's "own plan revision follows when it starts", and the owner's merge answer on pull request 642 adds work to it; revise is in the host's table)
+**After**: plan
+**Decision**: revise
+
+Pull request 642 (the merge-script part) merged on 2026-12-02; parts 1 (pull request 619) and 2a (pull request 639) merged before it. The issue is still open because part 3, the CI workflow triggers, is not delivered. The owner started this part: "Start 550 in the background." (2026-12-02).
+
+The plan (c7baaaa4) names part 3 in one paragraph only and says its own revision follows when it starts, so proceed is not open. The revision must also carry the owner's answer at pull request 642's findings checkpoint, "Merge now, reword in part 3": the rewording of the ADR-0004 "CI + branch protection" cell, the ADR-0005 note, docs/design.md's lines that echo them and the ADR-0004 register row, as proposed in the integrated review of 2026-12-02 00:20.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 11:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `3577dd91`
+
+Revision for the last part of the issue (the CI workflow triggers), as one pull request that closes it; the delivered parts (619, 639, 642) are marked and kept short. `validate.yml` becomes push to main, one daily cron, manual run, with a cancelling concurrency group (owner answer O3, no path filters, Python 3.10 and 3.14 kept); no change to the sit-rep script (it already counts push, schedule and manual runs). Carries the deferred ADR rewording with this part's clause combined, in full text for approval by name, plus the texts the triggers make false (address-findings, the dispatch handoff, comments, design) and a new text-pinning suite for the workflow file. O3's words hold no "pulled on every machine" condition: it is the host's 2026-12-01 ordering; met on this machine, the other machine is listed as a question. Questions: Q1 ADR wording, Q2 instruction-file edits, Q3 other machine pulled.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #550 — Revisit CI so it keeps catching defects without stalling merges
+**Plan**: `$WS_ROOT/.agent/work-plans/issue-550/plan.md` at `3577dd91`
+**Branch**: `feature/issue-550`
+
+Repository: rolker/agent_workspace. Independent review of the Part 3 revision (the CI workflow triggers, one pull request that closes the issue). Parts 1, 2a, 2b are merged and not reviewed. Checked against the files on this branch (main 43054fe3 merged), `gh api` reads of the rulesets and branch protection (2026-12-02), the issue body and comments, and the timeline's owner answers (A and O3 at 2026-11-30 12:12, QA/QB at 2026-12-01 15:04, the 642 findings checkpoint at 2026-12-02 09:52 and the Integrated Review at 00:20).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One workflow file, text edits, two ADR sentences, design, one new suite: right size for one pull request. Stays inside O3 and does not take up the pickerel CI (background only, as told). |
+| Issue alignment | Needs work | Carries A, O3 and "Merge now, reword in part 3" with full final text. But the pull request closes the issue and the issue's Done-when ("the median wait for a docs-only PR and for a code PR is measured before and after") is met nowhere (finding 1). Serves, as checked: README "A safeguard has to earn its cost" (a bullet of "Quality of the work") and "Light touch" (the section is "Light touch on projects", about project footprint, which this part does not touch; finding 6); `docs/design.md#merge-gate` and `#rules` exist. |
+| File targeting | Needs work | `address-findings/SKILL.md:207-209` missed (finding 3). The hook-scope choice left open is in fact forced by `test_script_tests_hook_scope.sh` (finding 2). |
+| Consequences | Needs work | The verified-true list checks out (below). Gaps: finding 3; the workspace's `ci_wait=wait` becomes unusable after this part and the setting file does not say so (finding 5). |
+| Principle alignment | Needs work | "Know whether it works": the plan verifies the triggers, not whether the change helped; the earlier plan's catch-rate look-again (revision 7d9dc50a: "Part 3 adds a roadmap deferral") was dropped without a record (finding 1). "Keep one current design": sections named and edited in the same pull request. "Test what breaks": new suite with a negative case. |
+| ADR compliance | Good | ADR-0004/0005 text asked by name (Q1); ADR-0017 design edits in the same pull request; ADR-0013 entries. ADR text accuracy checked (finding 7, nits for the owner's reading only). |
+| ROS conventions | N/A | Workspace plan. |
+
+Verified as the plan states: `validate.yml` triggers, jobs, `SKIP` list and matrix; one ruleset `require_pr` on `~DEFAULT_BRANCH` with `deletion`, `non_fast_forward`, `pull_request` only, classic protection 404, repository public, so no required check names a job. `sitrep_ci_main.sh:198` counts `push`, `schedule`, `workflow_dispatch` and reads `--branch <default>` only; the cited `test_sitrep_ci_main.sh` lines exercise all three. run-issue steps 4 (523), 9 (1022-1095) and 11 (1605-1612) scope every CI hold to `ci_wait` = `wait`; `triage-reviews` 440-460 records `**CI**: none` as "no check ran" and never `all-pass`; `host_standing_rules.md` rows 27, 32, 76-80 hold. The no-check-run path: under `never`, `merge_pr.sh` (1800-1804) reads no CI verdict and its review hold reads check-runs only, so a head with none holds nothing; under `wait` (a project) a head with no check-runs ends `no-ci` or `never-registered` as today, unaffected because the workspace's workflow is not a project's. The ADR lines (0004:33, 0005:43) and design lines (199, 186-192, 971-973, 1121-1122) are where the plan says. The rewording carried matches the 00:20 Integrated Review's proposal, with this part's clause added as S1 of the earlier review placed it. The roadmap Path 3 line needs no edit.
+
+### Findings
+
+1. **[Issue alignment] must-fix** — The pull request says `Closes #550`, but the issue body's Done-when, still unedited, asks for "the median wait for a docs-only PR and for a code PR ... measured before and after". Plan revisions 4f0dd8de and 7d9dc50a had a "Wait before / Wait after / Catch rate" section ("posted on the issue when 2b is published"; "Part 3 adds a roadmap deferral to look at the count after a few weeks"). Revision 2b78a7d3 dropped it, and no measurement was posted: the issue has four comments, none with one, and the bodies of pull requests 619, 639 and 642 give none. The issue review's action to rewrite Done-when (entries of 2026-11-30 and 2026-12-01) was not carried either. Resolution: add a step that posts the before baseline (validate.yml run durations on pull-request heads before 2b, from `gh run list`, split docs-only and code) and the after (0 minutes of CI wait in `merge_pr.sh` for a workspace merge since 642, plus the host's pre-merge pass cost) on the issue before it closes. Or put a Done-when change to the owner. Either way, say where the catch rate is looked at again (the roadmap's Path 3 line "Defects found after a merge are counted", or a deferral).
+2. **[File targeting / Tests] should-fix** — The plan leaves open whether `.github/workflows/` enters the `validate-script-tests` hook's `files:` scope, with "or the suite is left to the host's pass and CI's all-files run" as an alternative. That alternative does not exist. The regex (`.pre-commit-config.yaml:109`) does not cover `.github/workflows/`. `test_script_tests_hook_scope.sh` requires a `ROOT_READERS` entry for a suite that reads the real root, and checks every declared prefix against that regex (lines 300-345), so the new suite's entry fails until the regex gains the path. `suites_for_files.sh` also takes only in-scope files into its vocabulary, so a change to `validate.yml` alone would map to no suite. Decide it in the plan: add `\.github/workflows/` to the regex, with a literal-file or directory prefix in the guard (`LITERAL_FILE_PREFIXES` if it names the file), and update the scope lists in the `run_script_tests.sh` header (143-145) and the hook comment.
+3. **[Consequences] should-fix** — `address-findings/SKILL.md:207-209` says "after publish CI checks every push it runs on (a gate on the merge only where the root's `ci_wait` is `wait`...)". For the workspace no CI runs on a pull request's pushes after this part, so a dispatched fix pass is told something false about what checks its commits. The plan's grep missed it because "CI checks every" and "push" fall on different lines. Add it to the table (and re-grep with line-joined text at implementation).
+4. **[Consequences] suggestion** — Verification 6(b) starts a manual run on `main`, in the same concurrency group (`validate-refs/heads/main`) as 6(a)'s push run. If started before (a) finishes, it cancels the push run, so the merge commit's push run proves only that it started. Run (b) after (a) completes. For (c), read the event, not the latest verdict: `gh run list --workflow validate.yml --event schedule --limit 1`. The sit-rep's `ci_main=` names whichever run is newest, which may be a later push.
+5. **[Consequences] suggestion** — After this part the workspace's `ci_wait=wait` is no longer a working choice. No check registers on a workspace pull request, so `merge_pr.sh` waits 120 s and refuses (its header's known gap (1): a workflow that runs only on other events still counts). `.agent/workspace_settings` presents `wait` as the plain alternative. One comment line there ("the workspace's CI runs on no pull request; `wait` here needs the pull-request trigger back"), or a clause in the Merge gate bullet, keeps that coupling visible. `test_ci_wait_setting.sh` pins `never` today, so a change fails loudly, but without the reason.
+6. **[Issue alignment] suggestion** — Serves: the README's goals are sections, and "Light touch on projects" is about the footprint left in a project, which this part does not affect. Cite "Quality of the work" ("A safeguard has to earn its cost") and drop or replace "Light touch".
+7. **[ADR compliance] nit, for the owner's reading of Q1 only (not a plan change)** — "CI holds the merge only where the hosting service itself requires the checks" is accurate at the ADR's level. In `merge_pr.sh` the mechanism is a refusal, not a wait: `gh pr merge` (2488, no `--admin`) refuses while a required check is pending, the script retries once and ends "Merge failed", after it has pushed its record. "a project that chooses it ... has only what its own CI checks after the merge" leaves out a project whose CI runs on pull requests: that result is still shown in the dialog (run-issue step 9), only not waited for. That clause is 642's approved text, kept unchanged.
+8. **[Consequences] nit** — The fact "its own pushes and its pull request start no CI" holds for this branch. Branches cut before the merge still carry the old file, so their pushes to `feature/**` keep starting CI until main is merged in (run-issue step 8). Their `**CI**` reads `all-pass`/`failures-noted` rather than `none` for a while. Harmless; one line in the Facts avoids surprise.
+
+### Summary
+
+The trigger change, the concurrency group and the ADR text are accurate against the workflow, the rulesets, the sit-rep script and the merge script. The loop's `**CI**: none` and `never` paths already handle pull requests with no check-runs. The plan is not ready only because it closes the issue with its Done-when (median wait before and after) unmet and unrecorded (finding 1). Two concrete file-targeting gaps (2, 3) should be folded in at the same revision. The rest are small.
+
+### Recommended Actions
+
+- [ ] Plan how the issue's Done-when is met before `Closes #550` (post the before/after wait, split docs-only and code), or put a Done-when change to the owner; name where the catch rate is looked at again (finding 1).
+- [ ] Decide the hook scope now: `.github/workflows/` into the `validate-script-tests` regex, the guard's prefix entry, and the `run_script_tests.sh` header and hook comment scope lists (finding 2).
+- [ ] Add `address-findings/SKILL.md:207-209` to the texts made false (finding 3).
+- [ ] Sequence verification 6(b) after 6(a) completes; check 6(c) by `--event schedule` (finding 4).
+- [ ] One line on the workspace's `wait` no longer working, in `.agent/workspace_settings` or the Merge gate bullet (finding 5).
+- [ ] Serves: cite "Quality of the work" (finding 6).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review of 925e4828 is needs-work with one must-fix and two should-fix; revise is in the host's table; this is the second host revise in a row at plan, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+The plan review's findings F1 to F6 go into the revision; F7 and F8 are carried to the owner with the ADR text at the next plan checkpoint.
+
+Host decision on F1 (listed for the owner's veto): the issue's Done-when clause on waits is met, not dropped. The plan posts, as a signed comment on issue 550 before it closes, the wait before a merge for a docs-only and for a code pull request before and after, measured from GitHub's run records of pull requests merged before pull request 642 and from the timeline's own times after it, and names where the catch rate is looked at again: the roadmap's Path 3 line "Defects found after a merge are counted, so it is known what a lighter level or a removed step costs". Undoing it: delete one comment.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 10:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `400379f7`
+
+Revision answering the plan review of 3577dd91 (needs-work). F1: the Done-when's wait clause is met by a signed comment on the issue before the merge (before from `gh` run records of pull requests merged 2026-11-02 to 2026-12-01, docs-only vs code defined; after = merge-script wait none plus the host's local pass time, a median only if five or more have merged since); catch rate looked at again on the roadmap's Path 3 line, no issue opened. F2: `.github/workflows/` joins the validate-script-tests hook scope, new suite gets a ROOT_READERS entry, scope lists updated. F3: address-findings 207-209 and run-issue 1488-1489 added; second search made. F4: manual run only after the push run finished; schedule proved with `--event schedule`. F5: comment line in workspace_settings and a clause in the Merge gate text. F6: Serves cites "Quality of the work". F7 and F8 are listed for the owner. Q1 to Q3 kept; Q2 now also covers the hook configuration and the setting file comment. Note: the previous Plan Authored entry's When (11:20) was ahead of the machine clock (about 10:50).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 11:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #550 — Revisit CI so it keeps catching defects without stalling merges
+**Plan**: `$WS_ROOT/.agent/work-plans/issue-550/plan.md` at `400379f7`
+**Branch**: `feature/issue-550`
+
+Repository: rolker/agent_workspace. Second review of the Part 3 plan (the CI workflow triggers, one pull request that closes the issue), scoped to whether F1 to F8 of the review of `3577dd91` are answered and whether the revision added a defect. Checked against the files on this branch and read-only `gh` queries run 2026-12-02 (the step 7 queries over all 93 workspace pull requests merged 2026-11-02 to before pull request 642, and the commits of four of them).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged in size; carries "Merge now, reword in part 3" and A, does not take up the pickerel CI (background only). |
+| Issue alignment | Needs work | F1 is now a plan step and the order (comment before the merge, `Closes #550`) is sound, but the "before" measurement the step defines reports the wrong run as the wait (finding 1). Serves, as checked: README `## Workspace goals`, "Quality of the work" (README.md:33), "A safeguard has to earn its cost" (:37); `docs/design.md#merge-gate` and `#rules` resolve; roadmap Path 3. F6 answered. |
+| File targeting | Good | F2 and F3 answered (below). My own search found no further instruction text that assumes a pull request or a branch push starts the workspace's CI. |
+| Consequences | Good | F4 and F5 answered. F8 carried to the owner. |
+| Principle alignment | Needs work | "Verify before claiming": the signed comment would carry a mislabelled number and two claims about records that do not exist (findings 1, 2). |
+| ADR compliance | Good | ADR text unchanged since the first review except the design Merge-gate echo's new clause, which matches the code (`MERGE_PR_CI_GRACE_SECONDS` default 120, `never-registered` refusal at merge_pr.sh:2313-2318). F7 carried to the owner. |
+| ROS conventions | N/A | Workspace plan. |
+
+F1 to F8, as answered:
+
+- **F1** step 7 added; the queries are real and return what is named (`gh pr list ... --json number,mergedAt,headRefOid,files` gives 93 pull requests in the window, files at most 77 per pull request, so the 100-file cap is not hit; `gh run list --event pull_request --commit <sha>` returns a run for every one, back to pull request 416 on 2026-11-02). The docs-only/code split is workable: 17 or 18 of 93 docs-only (only pull request 607 changes between the two readings, nit in finding 3). Posting before the merge is the right order for an issue the merge closes. But the measured run is not the wait: finding 1.
+- **F2** answered correctly. Read from the files: `\.github/workflows/` in the `files:` regex makes the guard's probe (`.github/workflows/coverage-probe.txt`) match and its `git ls-files` check find `validate.yml`; a directory-shaped prefix is right (not `LITERAL_FILE_PREFIXES`). `suites_for_files.sh` then takes `validate.yml` into its vocabulary. The `run_script_tests.sh` header list (143-146) is where the plan says. Two loud-failing details for the implementer, not a revision: drift check (b) (`test_script_tests_hook_scope.sh:640-665`) needs the new suite's text to name `.github/workflows/validate.yml` (or carry a `# covers:` line), and a ROOT_READERS entry is only valid if the suite matches the root-derivation scan's idioms (else "stale allowlist entry"). Suites that name `validate.yml` as a fixture (`test_sitrep_ci_main.sh`) will also map to the file by basename: harmless extra selection.
+- **F3** answered: `address-findings/SKILL.md:206-209` and `run-issue/SKILL.md:1487-1489` are as quoted, the 1499 reason as quoted. Own search (`git grep` of push/PR/CI phrasings across `.claude`, `.agent/scripts`, `.agent/knowledge`, `.agent/templates`, `docs`, `.github`, `AGENTS.md`, `README.md`, `Makefile`, `.pre-commit-config.yaml`) found nothing new beyond the plan's list; `run-issue:481`, `:1345`, `sitrep:69`, `project_setting.sh:35`, `host_standing_rules.md:32`, design rows 205-209 ("make lint and CI run it again", still true on `main`) hold. Wording nit in finding 4.
+- **F4** answered: (b) after (a) completes; group key `validate-${{ github.ref }}` gives `validate-refs/heads/main` for push, schedule and a manual run on main alike; (c) by `--event schedule`.
+- **F5** answered: `.agent/workspace_settings` already has three comment lines, so the reader ignores a fourth; the Merge-gate clause is accurate.
+- **F6** answered. **F7, F8** carried to the owner unchanged.
+
+### Findings
+
+1. **[Issue alignment] must-fix** — Step 7's "before" defines the wait as `updatedAt - createdAt` of the `pull_request` run on each pull request's final head, "which is what `merge_pr.sh` waited for under `wait`", and sets apart heads that are "only a progress-record commit ... where CI's walk-back is the only reading" as having no run. The records say the opposite. In the ordinary case the final head is the record commit pushed at the merge (pull requests 639, 619, 416: "progress: checkpoint for #..."; 491: "progress: defer the open suggestion at the owner's merge"), and it has its own run: 0 of 93 have none. `merge_pr.sh` did not wait for that run. It walked back over bookkeeping commits to the code head's finished run (merge_pr.sh:2163-2190). The merge came a median 0.2 minutes after the final head's run started, and in 80 of 93 before that run finished; only 13 merged after it. The plan's method gives a median of about 13.6 minutes and labels it the merge's wait. The issue's own Done-when evidence would then be a confident wrong claim in a signed comment. Resolution (the host's choice; one or two sentences of the step): measure the CI time on each pull request's last code commit, the walk-back target, and call it what it is, the CI time each code push cost, which the loop waited for before the merge question (`run-issue` step 9) or in `merge_pr.sh`. Optionally show beside it the time `merge_pr.sh` itself held the merge (`mergedAt` minus the final head's push, median about 12 s). Drop the empty "no run on the final head" bucket.
+2. **[Issue alignment] suggestion** — Step 7's "after" cites two records that do not exist. (a) "the merge line `CI wait: never`": `merge_pr.sh` prints `ci_wait=never (<source>)` (:803) and "CI not read (ci_wait=never)" (:2420). Under `never` the review-in-progress hold can still wait (:2377-2430), so the honest figure is "no CI wait; the review hold remains". (b) "the host's local full pass duration is on the timeline ... quotes the figure from `progress.md`": `Full pass:` lines carry no duration (progress.md:1789, 1863; the formats at run-issue:1160-1162). Time this pull request's own full pass, or cite the recorded figure, about 4 minutes at 4 jobs (2026-11-13, `run-issue/SKILL.md:823`, `host_standing_rules.md:32`). Also "the count is made at the next sit-rep that finds the Path 3 line due, from red-main runs (`sitrep_ci_main.sh`)" claims a mechanism that does not exist. That roadmap line (roadmap.md:84) has no check, and Path 3's next line would be 83, not 84. `sitrep_ci_main.sh` reports the state of `main`, not a count. Say that the line names where it is looked at and that nothing counts it yet.
+3. **[Issue alignment] nit** — The docs-only rule ("or is a Markdown file") and the code rule ("any ... `.claude/` ... file") overlap on `.claude/**/*.md`. Say which wins (only pull request 607 changes class). Without path filters, docs-only and code pull requests ran the same jobs, so the "before" split will show about the same time for both. One line in the comment saves a reader the puzzle.
+4. **[Consequences] suggestion** — The replacement at `address-findings/SKILL.md:207-209` says "CI checks `main` after the merge" for every root. The skill also runs in project roots, where CI may run on pull requests only. Root-neutral words, for example "CI checks what the root's CI runs on (the workspace's: `main` after the merge)", keep it true everywhere. The `dispatch_phase.sh` handoff text is workspace-only (`type == workspace`, :625), so its wording is fine. Optional: `.agent/knowledge/agent_wait_patterns.md:26-35`'s generic `gh pr checks <N> --watch` example finds no checks on a workspace pull request now. It is referenced by no skill, so no edit is needed.
+
+### Summary
+
+F2 to F6 are answered correctly and completely, F7 and F8 are carried, and my own search found no further text that assumes a pull request starts the workspace's CI. The revision's new step 7 has the right shape and order, and its queries work, but it measures the wrong run. In the ordinary case the final head is the record commit pushed at the merge, which `merge_pr.sh` walked back past. So the signed comment meant to meet the Done-when would report about 13.6 minutes as a wait the merge script did not make (finding 1), with two citations of records that do not exist (finding 2). The fix is a few sentences in step 7, executed by the host.
+
+### Recommended Actions
+
+- [ ] Step 7 "before": measure the CI run on each pull request's last code commit (the walk-back target), label it as the CI time a code push cost, optionally show `merge_pr.sh`'s own hold beside it, drop the "no run on the final head" bucket (finding 1).
+- [ ] Step 7 "after": quote the real merge lines, note the review hold, time this pull request's own full pass or cite the 2026-11-13 figure; reword the catch-rate sentence to name the line without claiming a counting mechanism (finding 2).
+- [ ] Optional: settle the `.claude/*.md` overlap and add the same-jobs line (finding 3); root-neutral wording at address-findings 207-209 (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:32 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The plan is 400379f7; its second review (e796bf39) is needs-work with one must-fix (step 7 measures the wrong CI run for "before") and three smaller points. The owner's answers, verbatim, to the four questions of the plan checkpoint dialog:
+
+- Q1 "Approve this ADR text as written?" (the ADR-0004 "CI + branch protection" cell and the ADR-0005 note exactly as the plan gives them, shown in full with the review's two precision notes N1 and N2, and the two design lines that echo them): "Approve as written (Recommended)".
+- Q2 "Approve these edits?" (E1 the workflow file's triggers; E2 the address-findings and run-issue skills and the dispatch handoff text; E3 the pre-commit hook's file scope; E4 one comment line in the workspace settings file): first "I'm not sure I ahve enough context to answer these." The host explained it again in plain words (after this part a pull request starts no CI on GitHub; CI runs on a push to main, once a day at 06:17 UTC, and when started by hand, which is his 2026-11-30 answer A; the other three are consequences: corrected sentences in two skills, a test that pins the triggers, one comment line) and asked "Yes or no: go ahead with the CI trigger change and its three consequences as described?" He answered: "yes".
+- Q3 "Has pickerel's workspace checkout pulled main?": "I'll pull before the merge (Recommended)". The host reminds him once, at the merge question.
+- Q4 "Proceed to implementation with F1 to F3 as directions, or revise the plan a third time first?": "Proceed with directions (Recommended)".
+
+Directions carried into the implement handoff, from the second plan review: (1) must-fix: the "before" wait in the issue comment is the CI run on each pull request's last code commit, called the CI time a code push cost, not the run on the final head; (2) the "after" half cites no record that does not exist: this pull request's own local full pass is timed, and nothing claims the sit-rep counts defects; (3) the docs-only and code classes do not overlap and the comment says both ran the same jobs; (4) the corrected sentence at address-findings 207-209 does not depend on the root, since that skill also runs in projects; and the two implementer notes on the new suite (its text names `.github/workflows/validate.yml`; it uses a scanned root-finding idiom).
+
+Mechanism question that reached the owner: Q2 as first asked listed four file edits by name; only the trigger change itself was his.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 12:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-550 at `52b9522e`
+
+Part 3, the CI workflow triggers, as plan `400379f7` gives it with the owner's 2026-12-02 directions. Commits: 64746648, 205a419b, 790e0559, 52b9522e.
+
+- `.github/workflows/validate.yml`: `on:` is `push` to `main`, `schedule` `17 6 * * *` and `workflow_dispatch`; no `pull_request`, no `feature/**` or `fix/**`, no `paths`; top-level `concurrency` `validate-${{ github.ref }}` with `cancel-in-progress: true`. Jobs, names, `SKIP` list and Python versions unchanged. YAML parse checked with `yaml.safe_load`; `actionlint` is absent on this machine (64746648).
+- New `test_validate_workflow.sh`: pins the `on:` block, one `on:` key, no `pull_request`, no `feature/**`/`fix/**`, no path filter, the `concurrency` block, the four job ids and names, the `SKIP` line, the matrix and the two `python-version: '3.10'` lines; negative cases on sandbox copies (pull_request added, feature/** added, a path filter, cancel-in-progress false, a renamed job). It names `.github/workflows/validate.yml` in code and finds the root with `$SCRIPT_DIR/../../..`. Run against the old workflow it fails 4 checks. `.github/workflows/` joins the `validate-script-tests` hook's `files:`; the guard's `ROOT_READERS` gets `[test_validate_workflow.sh]=".github/workflows"`; `run_script_tests.sh`'s header scope list names the directory. `suites_for_files.sh -- .github/workflows/validate.yml` now selects test_checkpoint_269, test_sitrep_ci_main, test_validate_workflow (64746648, one commit because pre-commit refuses while its config is unstaged).
+- ADR-0004 cell and ADR-0005 note: the plan's text, checked character for character against the plan's quotes. `docs/design.md`: Merge gate bullet (the plan's text, checked the same way), the Rules paragraph and the Hooks row, the 0004 and 0005 register rows, a change-log row (1375 lines); `check_design_anchors.sh` passes (205a419b).
+- Texts: address-findings step 4 and step 5 worded root-neutrally (direction 3); run-issue step 10's clause and the record-only reason; `dispatch_phase.sh` header and the workspace hook rule now say "CI checks `main` after the merge"; `test_dispatch_phase.sh` pins the new words and the absence of "CI checks every push"; comments in `run_script_tests.sh` and `.pre-commit-config.yaml`; the `script_reference.md` row; `test_skill_paths.sh` pins the new address-findings and run-issue words and that neither names `feature/**`, "CI checks every push" or "each push starts CI runs" (790e0559).
+- `.agent/workspace_settings`: one comment line, the plan's F5 text; the parser still reads `ci_wait=never` (52b9522e).
+
+### Departures from the plan
+- address-findings step 5 (old lines 275-278): the plan's replacement opened with "and CI after the merge" for every root. Reworded so it holds in a root whose pull requests run CI too, for the same reason as direction 3: "and CI where the root's own CI setup runs it: the workspace's ... runs on `main` after a merge, daily and when started by hand, no longer on pull requests; a root whose CI runs on its pull requests checks each push too."
+- Nothing in the changed text follows step 7's measurement method, quotes a `CI wait: never` line, gives `Full pass:` a duration, or says the sit-rep counts defects (direction 2; checked by grep of the diff). plan.md is not edited.
+
+### Found, not changed (outside this part's scope)
+- `docs/roadmap.md:515` (an agent-identity CI check "rejecting PRs") and `:587` (a CI-failure watcher reading `gh run list` for the branches of active worktrees), and `docs/fork_parity.md:176` (the CI pull-request author check port): backlog ideas that assume CI runs on pull requests or feature branches; each would now need the trigger back or a manual run.
+- `.agent/knowledge/agent_wait_patterns.md:26-35`: its generic `gh pr checks <N> --watch` example finds no checks on a workspace pull request now (second plan review, optional; no skill references it).
+
+### Suites run (each on its own; full pass left to the host)
+- test_validate_workflow.sh: `test_validate_workflow: 17 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 403 passed, 0 failed`
+- test_dispatch_phase.sh: `test_dispatch_phase: 244 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 292 passed, 0 failed`
+- test_run_script_tests.sh: `test_run_script_tests: 170 passed, 0 failed`
+- test_sitrep_ci_main.sh: `Results: 131 passed, 0 failed`
+- test_ci_wait_setting.sh: `test_ci_wait_setting: 50 passed, 0 failed`
+- test_review_code_convergence.sh: `test_review_code_convergence: 54 passed, 0 failed`
+- test_records_write_gate.sh: `test_records_write_gate: 68 passed, 0 failed`
+- test_package_issue_loop.sh: `test_package_issue_loop: 228 passed, 0 failed`
+- test_sitrep_carried.sh: `test_sitrep_carried:78 passed, 0 failed`
+- test_ros2_colcon.sh: `=== Results: 1689 passed, 0 failed, 0 skipped ===`
+- test_checkpoint_269.sh: `test_checkpoint_269: 43 passed, 0 failed`
+- test_progress_read.sh: `OK`
+- test_review_viewer.sh: `OK`
+- test_plugin_manifest.sh: `test_plugin_manifest: 12 passed, 0 failed`
+
+Not run (left to the host's full pass): test_merge_pr.sh, test_merge_pr_gate.sh, test_merge_pr_skill.sh (they read `.agent/workspace_settings`, which gained only a comment). No CI runs on this branch once it carries the edited workflow, so the host's full pass is the check before the merge. Nothing pushed; nothing posted on GitHub; no workflow run started.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `3252a8f3`
+**Base**: origin/main
+**Depth**: Deep (reason: 15 files, 277+/35- outside records; CI workflow, pre-commit config and ADR-0004/0005 are override triggers)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Checked: `validate.yml` parses (PyYAML; triggers push main, schedule `17 6 * * *`, workflow_dispatch; no job reads `github.event.pull_request`, `base_ref` or `head_ref`); yamllint and shellcheck clean on the changed files; the ADR-0004 cell, the ADR-0005 note and the design Merge-gate sentence equal plan `400379f7`'s quotes character for character (the design one after unwrapping lines); `check_design_anchors.sh` passes, design.md is 1375 lines as its change-log row says; the new suite run on main's old workflow fails 4 checks; `suites_for_files.sh -- .github/workflows/validate.yml` selects it; suites test_validate_workflow (17/0), test_script_tests_hook_scope (403/0), test_skill_paths (292/0), test_dispatch_phase (244/0); the owner's directions hold (no added text quotes `CI wait: never`, gives `Full pass:` a duration or says the sit-rep counts defects). Concurrency on main: a cancelled run is always replaced by a run in the same group on the same or a newer head of main, so no merge's content goes unchecked; the sit-rep skips cancelled runs to the newest result. The address-findings step 5 departure (root-neutral wording) is right: the skill runs in project roots. The four left-alone places are backlog or generic-pattern text: follow-ups, not this pull request (agent_wait_patterns.md below as an optional one-clause note). Cross-model: Gemini and Codex completed; their findings on the new suite are merged below, Gemini's points 4-6 (design line count, suite selection, event fields in jobs) checked and false.
+
+### Findings
+- [x] (suggestion) The new suite's pins have gaps: the SKIP and matrix greps match a substring anywhere, so a hook appended to SKIP or a commented-out line still passes; `top_block` stops at a column-0 comment, which can hide an added trigger after it. Anchor both lines as line 136 does, let `top_block` pass `#` lines, add a negative case for an appended SKIP hook (Gemini, Codex) — `.agent/scripts/tests/test_validate_workflow.sh:60-66,124-135`
+- [x] (suggestion) The `gh pr checks <N> --watch` example finds no checks on a workspace pull request now and exits non-zero, which the example reads as "abort the merge"; one clause saying so — `.agent/knowledge/agent_wait_patterns.md:26-35`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:50 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 1 approved with two suggestions and no must-fix; both are small, and after this part no CI runs on a pull request, so the suite that pins the workflow file is the only guard on it; address is in the host's table)
+**After**: publish
+**Decision**: address
+
+Round 1 of the pre-push review (0d963522) is approved, Ship recommended, 0 must-fix, 2 suggestions. The host sends both back for one fix pass before publishing, listed for the owner's veto: the new suite `test_validate_workflow.sh` does not pin all it says it pins (the SKIP and matrix checks match a substring anywhere in the file; `top_block` stops at a comment in column 0), and `.agent/knowledge/agent_wait_patterns.md` 26-35 shows a `gh pr checks --watch` example that now finds no checks on a workspace pull request. No full pass was run at this checkpoint: the answer changes the code, so the pass runs on the head that follows the fix. Undoing it: the cost is one fix pass and one narrow review round; nothing is pushed yet.
+
+Outside reviewers, round 1: Gemini (through agy) ran, 6 points, three real ones folded into the first suggestion, three checked and found false; Codex ran, a short answer with one real finding (the substring match on the SKIP list), agreeing with Gemini's first point.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 12:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `75f290ff`
+**Addressed**: Local Review (Pre-Push) at `3252a8f3` (2026-12-02 12:49 -05:00)
+**Commits**: fe9f9c1f, 75f290ff
+
+### Actions
+- [x] The workflow suite's pins had gaps: the SKIP and matrix checks now match the expected text as a whole line (leading and trailing whitespace stripped, fixed-string `grep -cx`), `top_block` passes over whole-line comments instead of stopping at a column-0 one, and `jobs_list` lists a job with no `name:` line as `(no name)` instead of dropping it; five negative cases added (a job added with no name, a hook appended to SKIP, a commented-out SKIP line, a commented-out matrix line beside a changed one, a trigger added after a column-0 comment inside `on:`). Each of the five mutations passed the old suite's checks and fails the new one (run in a scratch git root); the new suite still fails main's old workflow (18 passed, 4 failed). Still text only, no YAML library; the workflow file was not changed and needed no change — `.agent/scripts/tests/test_validate_workflow.sh:57-95,124-135`
+- [x] The `gh pr checks <N> --watch` example now says it is for a root whose pull requests start CI, and that on a root whose CI does not run on pull requests the no-checks non-zero exit is not a failed pull request and not a reason to abort the merge — `.agent/knowledge/agent_wait_patterns.md:26-30`
+
+Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 22 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`), test_skill_paths (`test_skill_paths: 292 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed on the suite). The full pre-commit pass was left to the host. Not removed: the scratch root `wfroot.hTo7` in the session scratchpad (its delete was denied).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a0791d9785008cd01, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `10ccde73`
+**Base**: origin/main
+**Depth**: Deep (reason: fix round classified on the whole branch diff: 15 files outside records; CI workflow, pre-commit config and ADR-0004/0005 are override triggers)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: round 1's two suggestion boxes and the fix diff 0d963522..75f290ff (fe9f9c1f, 75f290ff); the fix touches only `test_validate_workflow.sh` and `agent_wait_patterns.md`. Round 1 box 1 is closed: the SKIP and matrix checks now match a whole line (a hook appended to SKIP, a commented-out SKIP or matrix line each fail), `top_block` reads past whole-line comments (a trigger added after a column-0 comment inside `on:` fails), a job with no `name:` is listed, and negative cases N1 to N5 pin each. Round 1 box 2 is closed: the `gh pr checks` example now says it is for a root whose pull requests start CI and that its no-checks exit is not a failed pull request. Checked: the suite passes on the committed workflow (22 passed, 0 failed) and fails main's old workflow (18 passed, 4 failed: on: block, pull_request, feature/**, concurrency); shellcheck clean; test_skill_paths 292/0, test_script_tests_hook_scope 403/0; a second cron line after a comment fails as it should; `\x27` in the matrix case works under mawk too, and would not turn a negative case green if it did not. Cross-model: Gemini and Codex ran. Gemini's points 2-8 are dropped: a duplicate `'on':` key or a second SKIP line elsewhere is a contrived edit; a comment naming `pull_request` fails loudly; suite selection, the sit-rep's cancelled-run handling and the design.md line count (1375) were checked in round 1 and hold.
+
+### Findings
+- [ ] (suggestion) The suite still matches some things loosely: a fifth job whose id line carries an inline comment or a quoted id is not listed, so it passes (reproduced: 22 passed); the SKIP and `python-version` lines are counted over the whole file, not inside the Lint job, so moving them between jobs passes. None of this touches the decided triggers, which are pinned exactly; worth a follow-up, not another round (Gemini 1, Codex 1) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:06 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 2 of the pre-push review approved with no must-fix and the full pass passed; publish is in the host's table)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on e965bfba699381a50933b85440767734ccdb11cb, contains main 43054fe3e0b2867b9e04b8f169cfa633f02a20c9
+
+The pass ran every hook with no SKIP over the branch's changed files, after the round 2 review was written, and took 377 seconds; the script-test suites all passed.
+
+Round 2 (e965bfba) left one suggestion, which the host does not send to another round and carries to the owner with the merge question: `test_validate_workflow.sh` still matches a few things loosely (a job whose id line carries an inline comment or is quoted is not listed; the SKIP and python-version lines are counted anywhere in the file, not inside the Lint job) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`. The decided triggers are pinned exactly. Undoing the host's choice: one more fix pass and review round.
+
+Outside reviewers, round 2: Gemini (through agy) ran, 8 suggestions, one kept in the finding above and seven dropped with reasons; Codex ran, a short answer with one real point, the same finding.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #651 at `c0a15eee`
+**Sources**: 2 (Local Review (Pre-Push) @ `10ccde73` (covers c0a15eee via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: the CI-trigger part of issue 550 only (entries after the owner's `plan` `proceed` checkpoint of 2026-12-02 12:32). `fetch_pr_reviews.sh --pr 651` found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on this head, and none will, because this pull request removes the pull_request and branch-push triggers from the workflow. No Copilot review was requested. `review_progress.sh sources` at head c0a15eee returned one open local finding (round 2's suggestion, review at 10ccde73, covering the head through bookkeeping-only commits), no candidates and no dropped entries. Round 1's two suggestions were fixed in fe9f9c1f and 75f290ff and closed by round 2. The host's full pass passed on e965bfba, which contains main 43054fe3.
+
+Round 2's suggestion is valid and stays a suggestion. Reproduced at this head: a workflow with a fifth job whose id line is `  extra-job: # added` passes the suite (22 passed, 0 failed), because `jobs_list` matches only an id line ending at the colon (line 79); a quoted id is missed the same way; the SKIP and `python-version: '3.10'` counts (lines 139-156) read the whole file, not the Lint job. These gaps leave the jobs-and-SKIP pin, which keeps the sit-rep's per-job reading continuous, slightly open; the owner's decided triggers (the `on:` block, one `on:` key, no pull_request, no feature/** or fix/**, no path filter, the concurrency block) are pinned exactly and are untouched by it. Not must-fix: no silent wrong action follows from the gap in the ordinary case, and the edits that slip through are a deliberate job or step change that a review of that change would see. Carried to the owner with the merge question, as the host's publish checkpoint says: fix now (one fix pass and one review round) or merge and track it as a follow-up.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `10ccde73`, for the owner's decision: fix now or follow-up) The workflow suite still matches some things loosely: a job whose id line carries an inline comment or a quoted id is not listed, so a fifth job added that way passes (reproduced at c0a15eee: 22 passed); the SKIP and `python-version: '3.10'` lines are counted over the whole file, not inside the Lint job, so moving them between jobs passes. Fix direction if taken: let the id-line pattern accept an optional quoted id and a trailing comment, and cut the SKIP and Python 3.10 checks to the job blocks that own them — `.agent/scripts/tests/test_validate_workflow.sh`
+
+### False positives
+No false positives: no review or comment was dismissed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:08 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one open finding is a valid suggestion the triage reproduced at the head; address at findings is in the host's table)
+**After**: findings
+**Decision**: address
+
+The integrated review of pull request 651 (faf12574) has one open box: `test_validate_workflow.sh` still matches some things loosely (a job whose id line has an inline comment or a quoted id is not listed, reproduced with a fifth job `  extra-job: # added` still passing; the SKIP and Python 3.10 lines are counted anywhere in the file, not inside the Lint job) — `.agent/scripts/tests/test_validate_workflow.sh` lines 79 and 139-156.
+
+The host had said at the publish checkpoint that it would carry this to the owner with the merge question. It sends it to a fix pass instead, listed for his veto: the fix is small and confined to the new suite, the suite is the only guard on the workflow file now that pull requests start no CI, and a merge answer given at a findings checkpoint would have the cold read still to run behind it, so he could be asked twice. After the fix the loop comes back to the merge checkpoint with the cold read done first, and he is asked once. Undoing it: nothing; the cost is one fix pass, one narrow review and a triage before the merge question.
+
+No full pass at this checkpoint: the answer changes the code, and the pass runs again before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 1 of 3)
+
+**PR**: #651 at `72e6ec70`
+**Addressed**: Integrated Review at `c0a15eee` (2026-12-02 13:07 -05:00)
+**Commits**: 72e6ec70
+
+### Actions
+- [x] The workflow suite matched some things loosely. `jobs_list` now takes every two-space child of `jobs:` as a job (a shared `job_id` awk function: the text inside the quotes of a quoted id, else everything before the first colon), so a job whose id line carries an inline comment or a quoted id is listed. A new `job_block` cuts one job's lines, and the SKIP line, the matrix line and the two `python-version: '3.10'` lines are each counted inside the job that owns them (Lint; repos-manifest; Lint and adapter-contract) as well as over the file, so a line moved or copied to another job fails. Five negative cases added: a job with an inline comment on its id line, a job with a quoted id, the SKIP line moved to another job, the matrix line moved to another job, Python 3.10 moved out of the Lint job. Each of the five mutations passed the old suite (10ccde73's) and fails the new one, run in a scratch git root; the new suite still fails main's old workflow (23 passed, 4 failed: on: block, pull_request, feature/**, concurrency). Passes under gawk and mawk. Still text only, no YAML library; the workflow file was not changed and needed no change — `.agent/scripts/tests/test_validate_workflow.sh:74-121,165-190`
+
+Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed). The full pass is left to the host. Not removed: this pass's scratch folder `mawk.EczX` in the session scratchpad (its delete was denied, as the previous pass's `wfroot.hTo7` was).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a0791d9785008cd01, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #651 at `10a5c518`
+**Depth**: Deep (reason: narrow convergence check of one fix per handoff; whole-diff tier Deep; no cross-model reviewers, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the one finding of the Integrated Review at faf12574 and the fix diff e965bfba..72e6ec70 (only `test_validate_workflow.sh`). The box is closed: job ids are now any line at two spaces' indent in the jobs block (an inline comment, a quoted id, a flow-style job or spaces before the colon are all listed), and the SKIP, matrix and Python 3.10 lines are counted inside the job that owns them and over the whole file. Checked: 27 passed, 0 failed on the committed workflow, the same under mawk (Ubuntu's awk); main's old workflow fails 4 checks; shellcheck clean; N6 to N10 are asserted by the suite itself and pass. Mutations tried, each failing as it should: a job id with spaces before the colon, a flow-style job, the SKIP, matrix and 3.10 lines each duplicated inside their own job, the SKIP line copied to another job. A tab-indented job passes the suite, but the file is then invalid YAML (PyYAML refuses it) and GitHub would reject it, so the check-yaml and yamllint hooks catch it, not this suite: not a finding. Nothing new introduced. Cross-model: skipped (per handoff, a narrow check of one fix). The suite is good enough to stop: what it still misses requires edits that break the YAML itself.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `c6565bc8`
+**Sources**: 2 (Local Review @ `10a5c518` (covers c6565bc8 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: the CI-trigger part of issue 550, entries after the integrated review at faf12574. `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head c6565bc8, as expected now that the workflow has no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at c6565bc8 returned no open local findings and no candidates; its one dropped entry is round 2's pre-push review at 10ccde73, stale because `test_validate_workflow.sh` changed since, and its one box is the finding closed below.
+
+The previous integrated review's one finding (F1, the loose matches in the workflow suite) is closed, confirmed from the diff faf12574..c6565bc8, which touches only `test_validate_workflow.sh` and progress.md (72e6ec70): `jobs_list` now takes every line at two spaces' indent in the jobs block as a job, with a shared `job_id` that reads a quoted id or the text before the first colon, so an inline comment or a quoted id is listed; a new `job_block` cuts one job's lines, and the SKIP line, the matrix line and the two `python-version: '3.10'` lines are each counted inside the job that owns them and over the whole file; five negative cases pin it (inline-comment id, quoted id, SKIP moved, matrix moved, Python 3.10 moved out of Lint). The workflow file itself is unchanged. The PR-mode re-review at 10a5c518 (committed as c6565bc8) approved it with 0 must-fix and 0 suggestions; its only box, "No issues found. LGTM.", is a no-findings statement, not a finding, and the sources helper does not list it. Suites were not re-run by this triage (the host's full pass is running in this worktree); the implementation and re-review entries report test_validate_workflow 27 passed, 0 failed, under gawk and mawk.
+
+### Findings
+No open findings: F1 is closed by 72e6ec70 and no review, comment or local entry raises anything else at this head.
+
+### False positives
+No false positives: no review or comment was dismissed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the full pass failed before the merge question; the owner's 2026-11-13 rule sends a failure back as findings)
+**After**: merge
+**Decision**: address
+
+Full pass: failed on c6565bc88fd58435d3e417cbd9b784c4fcadc812, trial-merged with main 382994aac2ce9ef684c245003161b49160128e12
+
+(The head named is the branch head c6565bc8 the trial worktree was made from.) Main moved while the fix round ran: pull request 647 (issue 644, the background-check runner) merged. The trial merge of the branch with main 382994aa did not complete, so no hook or suite ran: `git merge --no-ff --no-edit 382994aa` exited 1 with one unmerged file, `docs/design.md`. `.agent/knowledge/script_reference.md` and `.agent/scripts/tests/test_script_tests_hook_scope.sh` merged automatically.
+
+The conflict is in the change log at the end of `docs/design.md` (about line 1397 of the merged file): this branch's row "2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand ... | #550 | 1375" against main's two rows for #644 ("Background checks, Registry and adapters ... | #644 | 1428" and "Change log | Main merged into issue 644's branch ... | #644 | 1447"), added at the same place.
+
+The fix pass merges 382994aa into the branch, keeps the rows of both sides (main's, already landed, before this branch's) and adds the change-log row a merge of main gets by this file's own convention. The merge makes the reviews stale, so the loop reviews it before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 2 of 3)
+
+**PR**: #651 at `9593e318`
+**Addressed**: host full pass at c6565bc8 (Checkpoint 2026-12-02 13:16 -05:00)
+**Commits**: 9593e318
+
+### Actions
+- [x] The full pass's trial merge with main 382994aa stopped on a conflict in `docs/design.md`: `git fetch origin main`, then main 382994aa (pull request 647, issue 644 part (a), the background-check runner) merged into the branch with `--no-ff` as merge commit 9593e318 (parents 1c8494ff and 382994aa). The conflict was only in the change log: the rows are now, in order, main's "Background checks, Registry and adapters" row (#644, 1428) and its "Main merged into issue 644's branch" row (#644, 1447), both unchanged, then this branch's "Merge gate, Rules, Decision register" triggers row (#550, 1375), unchanged, then a new row "Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's" (#550, 1454; `wc -l` of the merged file, which is main's 1447 plus this branch's net 6 plus the row). Where both sides touched the same sections, nothing is untrue beside the other: main's Background checks section says nothing about CI or pull requests, and its Registry and adapters sentence on `ci_wait` describes a project's settings key (absent is `wait`), which this branch's Merge gate also says; this branch's Merge gate, Rules, Hooks and register text names only the workspace's CI. Auto-merged files checked: `.agent/knowledge/script_reference.md` has main's `background_checks.sh` row (line 33) and this branch's `run_script_tests.sh` row, order kept; `test_script_tests_hook_scope.sh` has main's `test_background_checks.sh` and this branch's `test_validate_workflow.sh` ROOT_READERS entries. Nothing needed more than keeping both sides — `docs/design.md:1397-1400`
+
+Checks run on the merged tree, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 411 passed, 0 failed`), `pre-commit run --files docs/design.md` (every hook that applies passed, "Check docs/design.md anchors resolve (issue #335)" among them). Commits made with `SKIP=validate-script-tests`; the merge commit's hooks checked the conflict file only. The full pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a0791d9785008cd01, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #651 at `0b85e400`
+**Depth**: Deep (reason: narrow check of one merge of main per handoff; whole-diff tier Deep; no cross-model reviewers, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: merge commit 9593e318 (parents 1c8494ff and main 382994aa, pull request 647, issue 644's background-check runner). Checked: for every file, `git diff 1c8494ff 9593e318` carries exactly main's own change (merge base 43054fe3 to 382994aa) and `git diff 382994aa 9593e318` exactly this branch's, line for line, except `docs/design.md`, whose only extra line on both sides is the new change-log row "Main merged into issue 550's branch". The change log ends with the 2026-12-01 #550 row, main's two #644 rows, this branch's #550 triggers row, then the merge row; its count 1454 equals `wc -l` of the merged file. The two auto-merged files keep both sides: `script_reference.md` (main's new row beside this branch's reworded `run_script_tests.sh` row) and `test_script_tests_hook_scope.sh` (main's ROOT_READERS entry beside `test_validate_workflow.sh`'s); test_script_tests_hook_scope 411 passed, 0 failed; test_validate_workflow 27 passed, 0 failed; `check_design_anchors.sh` passes. Nothing main added assumes CI on pull requests or branch pushes: `background_checks.sh`, its knowledge file, tests and the new design section name no CI, workflow or `gh run`; the `ci_wait` lines main brought (`projects.local.example`, the Registry and adapters sentence) are about a project's own merges and stay true beside this branch's change. Cross-model: skipped (per handoff, a narrow check of one merge).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `305a1b45`
+**Sources**: 2 (Local Review @ `0b85e400` (covers 305a1b45 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 38650e36. Main moved (pull request 647, issue 644's background-check runner); the host's trial merge with main 382994aa stopped on a conflict in the `docs/design.md` change log, and the fix pass merged 382994aa into the branch as 9593e318 (parents 1c8494ff and 382994aa). `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head 305a1b45, as expected with no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at 305a1b45 returned no open local findings and no candidates; its one dropped entry is still round 2's pre-push review at 10ccde73 (stale), whose one box is F1, closed in 72e6ec70 and confirmed by the integrated review at 38650e36.
+
+The merge resolution checked from the merge commit's combined diff (`git show --cc 9593e318`): the only conflicted file is `docs/design.md`, and its only hunk keeps main's two #644 change-log rows unchanged, then this branch's #550 triggers row unchanged, then one new row for the merge itself (#550, 1454); the merged file is 1454 lines and has no conflict markers. Every other file merged automatically and the combined diff shows no hand edit in them. The PR-mode review at 0b85e400 (committed as 305a1b45) approved the merge with 0 must-fix and 0 suggestions, having also checked that nothing main brought assumes CI on pull requests; its only box, "No issues found. LGTM.", is a no-findings statement, which the sources helper does not list. This triage ran no suite (the host's full pass may be running in this worktree); the fix and review entries report test_validate_workflow 27 passed, test_script_tests_hook_scope 411 passed and `check_design_anchors.sh` passing on the merged tree. The host's full pass on this head is still to come before the merge question.
+
+### Findings
+No open findings: F1 stays closed, the merge of main 382994aa added only the change-log row its convention asks for, and no review, comment or local entry raises anything at this head.
+
+### False positives
+No false positives: no review or comment was dismissed.
+
+## Local Review
+**Status**: failed
+**When**: 2026-12-02 13:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #651 at `2e16b714`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; 18 files, +1291 -369, CI workflow and ADR files)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+No review ran. Codex failed twice on its usage limit ("You've hit your usage limit ... try again at 2:25 PM"; `cross_model_review.sh --pr 651 --agents codex`, EXIT=1 both runs at 13:26 -05:00). This cold read is not recorded as one that ran; it has to be re-dispatched after 14:25 -05:00, or with Gemini, as the host decides. No other specialist ran (cold-read mode skips 5a-5d), and the lead did not stand in for Codex.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #651 at `2e16b714`
+**Depth**: Deep (reason: cold read, cross-model only: gemini, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cold read of the final diff against main (382994aa), Gemini through agy
+only (Codex unavailable on its usage limit); the work-plan files were left
+out of its prompt and no earlier entry or finding was read. Gemini ran:
+EXIT=0, six findings. Judged against the code: one kept as a suggestion,
+five not valid:
+- duplicate top-level keys slip past the suite: not valid, the yamllint
+  hook's key-duplicates rule fails them (checked on sandbox copies with a
+  second `"on":` and a second `concurrency:`), and GitHub rejects them too;
+- a second SKIP or python-version line elsewhere passes: not valid, a
+  second key in the same env is a duplicate key, a job-level env is
+  overridden by the step's, and another job's line does not change the
+  Lint step;
+- `\x27` in awk is not POSIX: not valid, gawk, mawk, nawk and busybox awk
+  all print a quote for it;
+- `suites_for_files.sh` may not map the workflow file: not valid, it maps
+  `.github/workflows/validate.yml` to `test_validate_workflow.sh` (and
+  `test_sitrep_ci_main.sh`);
+- the schedule can cancel a push run on main: not valid, the newer run
+  checks the same or a newer head, cancelling is the approved setting the
+  suite pins, and `sitrep_ci_main.sh` skips cancelled runs (NO_RESULT), so
+  no false red; no step reads pull-request context.
+
+### Findings
+- [ ] (suggestion) the `pull_request` and `feature/**|fix/**` greps also scan comment lines, unlike the block checks, so a comment in `validate.yml` explaining the removed triggers fails the suite (loudly) — `.agent/scripts/tests/test_validate_workflow.sh:138`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `7abee5fb`
+**Sources**: 2 (Local Review (cold read, Gemini) @ `2e16b714` (covers 7abee5fb via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 2e16b714, which are the pull request's cold read. Codex's attempt (b2a1b732) is `**Status**: failed` on its usage limit and holds no findings; Gemini's (7abee5fb) is complete, approved, 0 must-fix, one suggestion box, five other points judged not valid in that entry with reasons. `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head 7abee5fb, as expected with no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at 7abee5fb returned that one box as the only open local finding, no candidates, and the same stale dropped entry as before (round 2's pre-push review at 10ccde73, whose box F1 was closed in 72e6ec70).
+
+The one box is valid and stays a suggestion. Read against the file: lines 138 and 143 grep the whole of `validate.yml` for `pull_request` and for `feature/**` or `fix/**`, comment lines included, while the block checks (`top_block`, `job_block`) pass over whole-line comments. So a comment that explains the removed triggers by name fails the suite. The committed workflow names neither (grep finds nothing), so no ordinary case is broken today, and the failure is loud (a named `bad|` line), never a silent wrong action: under the workspace rule it is not must-fix. Round 2's pre-push review (10ccde73) had noted the same behaviour and dropped it as loud; this triage keeps it open because a cold reader reached it independently and a comment about the old triggers is a plausible future edit, but the call is the owner's. The whole-file reach is worth keeping for real YAML (a job `if:` or a step reading `github.event.pull_request` is caught today), so a fix would skip comment text only, not narrow the grep to the `on:` block. Carried to the owner with the merge question: fix now (one small fix pass and a narrow review) or merge and leave it.
+
+### Findings
+- [x] (suggestion, Local Review (cold read, Gemini) @ `2e16b714`, for the owner's decision: fix now or leave) The `pull_request` and `feature/**|fix/**` greps scan comment lines too, unlike the block checks, so a comment in `validate.yml` naming the removed triggers fails the suite (loudly; the committed file has no such comment). Fix direction if taken: strip whole-line and trailing `#` comments before those two greps, keeping their whole-file reach over real YAML, and add a negative case for a comment that names `pull_request` — `.agent/scripts/tests/test_validate_workflow.sh` (deferred: owner, 2026-12-02: Merge now, F2 left as is)
+
+### False positives
+No false positives: Gemini's five other points were judged not valid in its own entry (7abee5fb) and are not re-listed here.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:44 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner's answer, verbatim, to the dialog for pull request 651 ("Q1 What should happen with pull request 651?"), which showed both points below: "Merge now (Recommended)". The option's text: "Merges with F1 known to be main's own failure and F2 left as is. Issue 550 closes. I then watch the first CI run on main, which will also show what GitHub makes of the failing suite."
+
+Full pass: failed on 0b85e400fd219d132106dc5f9ddba5fc9f4f769b, contains main 382994aac2ce9ef684c245003161b49160128e12
+
+F1, as shown to him. The pass ran every hook with no SKIP (408 s). One hook failed, the script-test suite, in one suite of 64: `run_script_tests: 1 of 64 suites failed in 401s: test_background_checks.sh`, which main brought with pull request 647 (issue 644) and this branch does not change. Its failing lines: "FAIL: long: cut by the run limit / expected: failed: run time limit reached / actual: skipped: run time limit reached" and "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace" (219 passed, 2 failed). Run alone in this worktree: 220 passed, 1 failed (the second). Run twice on a clean detached copy of main 382994aa with none of this branch: failed both times (the second failure both times, the first once). The other 63 suites passed, `test_validate_workflow.sh` and `test_script_tests_hook_scope.sh` included; every other hook passed. This is the second full-pass failure in a row before the merge question (the first was the trial merge's conflict), so the answer was the owner's.
+
+F2, deferred by this answer: the one open box of the Integrated Review at 6b3d3bcc (the two removed-trigger checks in `test_validate_workflow.sh` lines 138 and 143 also read comment lines; a loud failure, no such comment today).
+
+Outside reviewers on the cold read: Codex failed twice on its usage limit, nothing read; Gemini (through agy) ran in its place, six points, one kept (F2), five judged not valid against the code. Copilot: not requested, by the standing rule.
+
+He was told that a machine whose workspace checkout has not pulled main since pull request 642 must pull before its next merge.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:46 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Not merged. Between the owner's "Merge now" and the merge, main moved from 382994aa to f9b6e597c (pull request 650, issue 643, test time limits for colcon projects), and the pass for the merge could not run:
+
+Full pass: failed on 3abb2fc02c5e490f3a1fe7df6b394f1a9d870b3c, trial-merged with main f9b6e59703bf577c51cb852c2bb581143c42485c
+
+The trial merge exited non-zero with one unmerged file, `docs/design.md` (the change log at its end, rows added by both sides at the same place); `.agent/scripts/tests/test_script_tests_hook_scope.sh` merged automatically. No hook or suite ran.
+
+The checkpoint was shown to him again with that failure. His answer, verbatim, to "Q1 May I resolve it the same way and then merge without asking you again?": "Yes, resolve and merge (Recommended)". The option's text, which is the authorization: "I merge once the merge review finds nothing and the full pass fails only in the known background-checks suite (or passes). If main moves again with the same change-log clash, I repeat this without asking. Anything else new comes back to you."
+
+So: the fix pass merges that main sha into the branch and keeps both sides' change-log rows, a narrow review of the merge follows, then the full pass; the host then merges under this answer if the review has no finding and the pass passes or fails only in `test_background_checks.sh` (main's, from pull request 647).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 3 of 3)
+
+**PR**: #651 at `8a04ddf2`
+**Addressed**: host full pass at 3abb2fc0 (Checkpoint 2026-12-02 13:46 -05:00)
+**Commits**: 8a04ddf2
+
+### Actions
+- [x] The full pass's trial merge with main f9b6e597 stopped on a conflict in `docs/design.md`: `git fetch origin main`, then main f9b6e597 (pull request 650, issue 643, test time limits for colcon projects) merged into the branch with `--no-ff` as merge commit 8a04ddf2 (parents edafef5f and f9b6e597). The conflict was only in the change log. The 2026-12-02 rows are now, in order: #644 Background checks (1428) and #644 merge row (1447), both already on main; #643 Registry and adapters (1377) and #643 merge row (1456), main's, unchanged; this branch's #550 triggers row (1375) and its first merge row (1454), unchanged; then a new row "Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's" (#550, 1464; `wc -l` of the merged file, which is main's 1456 plus this branch's net 7 plus the row). No clash of meaning: main's change adds the `pytest_timeout` and `test_layer_timeout` keys to the Registry and adapters settings text and says nothing about CI or pull requests; this branch's text speaks only of the workspace's CI. Auto-merged files checked: `test_script_tests_hook_scope.sh` has main's `test_ros2_colcon_test_limits.sh` and `test_background_checks.sh` entries and this branch's `test_validate_workflow.sh` entry; `script_reference.md` differs from main only in this branch's `run_script_tests.sh` row — `docs/design.md:1404-1410`
+
+Checks run on the merged tree, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 419 passed, 0 failed`), `SKIP=validate-script-tests pre-commit run --files docs/design.md` (every hook that applies passed, "Check docs/design.md anchors resolve (issue #335)" among them). Commits made with `SKIP=validate-script-tests`; the merge commit's hooks checked the conflict file only. The full pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #651 at `e6025115`
+**Depth**: Light (reason: narrow check of merge commit 8a04ddf2 per handoff; no cross-model reviewers, no specialist fan-out)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked:
+- `git diff edafef5f 8a04ddf2` matches main's own change since the old merge base (382994aa..f9b6e597), and `git diff f9b6e597 8a04ddf2` matches this branch's own change, except for index hashes, hunk offsets and context lines; the only extra line is the new change-log row.
+- `docs/design.md` change log: every row of both parents is present unchanged (sorted row comparison, none missing); one row is new; #643's two rows come before #550's, as that row says; its count 1464 equals `wc -l` at 8a04ddf2 and at e6025115; no conflict markers; `check_design_anchors.sh` exits 0.
+- `test_script_tests_hook_scope.sh` holds both entries (`test_validate_workflow.sh` from this branch, `test_ros2_colcon_test_limits.sh` from main): 419 passed, 0 failed. `test_validate_workflow.sh`: 27 passed, 0 failed.
+- Main's added lines (work plans excluded) mention CI only in settings-key lists (`ci_wait`) and the change-log row; nothing says or assumes CI runs on pull requests or branch pushes.
+- e6025115 changes only `progress.md` relative to the merge.
+
+### Findings
+No issues found.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #651 at `ae6dc395`
+**Sources**: 2 (Local Review @ `e6025115` (covers ae6dc395 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 6b3d3bcc. Since then the owner answered the findings checkpoint `merge` (the one suggestion, the cold read's comment-line greps in `test_validate_workflow.sh`, deferred by that answer and its box ticked; not reopened here); main moved to f9b6e597 (pull request 650, issue 643) and the trial merge stopped on a change-log conflict in `docs/design.md`; the owner answered `address` ("Yes, resolve and merge"); the fix pass merged main f9b6e597 into the branch as 8a04ddf2 (entry e6025115), keeping both sides' change-log rows and adding one; a narrow PR-mode review of that merge (ae6dc395) approved it, 0 must-fix, 0 suggestions. The code change since 6b3d3bcc is main's own change brought in by that merge plus the one new change-log row.
+
+`fetch_pr_reviews.sh --pr 651` found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks at head ae6dc395, with no warning on the check-runs fetch: no check ran on the head, as expected now that this pull request removes the pull_request trigger. No Copilot review was requested. `review_progress.sh sources` at ae6dc395 returned no open local findings and no candidates; its two dropped entries are stale prior rounds (the pre-push review at 10ccde73 and the local review at 2e16b714), whose boxes were closed or ruled on in earlier integrated reviews (the latter's is the deferred suggestion above).
+
+Nothing is open: the pull request is ready for the merge under the owner's `address` answer, subject to the host's full pass.
+
+### Findings
+No open findings.
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+No dialog was shown: the owner answered this in advance at the checkpoint of 13:46 ("Q1 May I resolve it the same way and then merge without asking you again?": "Yes, resolve and merge (Recommended)", whose option read "I merge once the merge review finds nothing and the full pass fails only in the known background-checks suite (or passes). If main moves again with the same change-log clash, I repeat this without asking. Anything else new comes back to you."). Both conditions hold:
+
+- The merge review (ae6dc395) of merge commit 8a04ddf2 has no findings, and the Integrated Review at 858245fd has none open.
+- Full pass: failed on e6025115ac6c979dd6acf49bcd63978901e64bd8, contains main f9b6e59703bf577c51cb852c2bb581143c42485c
+
+The pass ran every hook with no SKIP (486 s). One hook failed, the script-test suite, in one suite of 65: `run_script_tests: 1 of 65 suites failed in 473s: test_background_checks.sh`. Its one failing line: "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace", the failure main's own copy shows (Checkpoint 13:39). The other 64 suites and every other hook passed. Main was still f9b6e597 when the pass ended.
