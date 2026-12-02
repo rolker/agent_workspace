@@ -71,3 +71,18 @@ Open questions sorted:
 - [ ] Decide with the owner before planning: whether the limits are project settings keys and their default values, and that `single_project` is left unbounded (its `test=` command is the owner's own).
 - [ ] Run the layer bound's kill on the process group, and test that a child launched by a hung test does not survive.
 - [ ] Correct the issue's `timeout -k` claim in the plan (the adapter has none today) and cite `check_branch_updates.sh` as the precedent.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:37 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: no action changes the issue's scope; the two questions the review sends to the owner are how the limits he asked for work, which the decision-rights table gives the host, listed for his veto)
+**After**: issue-actions
+**Decision**: proceed
+
+The owner started this drive on 2026-12-02 ("yes" to "start issue 643 through the orchestrator"). The review's seven actions go to plan-task as directions.
+
+### Decisions made (owner may veto)
+- Both limits (per test, per layer) are settings a project can change, each with a default, as the issue's own text proposes ("a limit the project can set"). The plan names the default numbers and what each is based on, and errs long: a default that kills an honest run is worse than a slow failure. Undoing it: remove the keys and their lines in `docs/design.md`; fixed defaults stay.
+- `single_project` is left unbounded: its `test=` command is the owner's own, and a limit he did not choose would kill it. The plan records this as a decision, with no code. Undoing it: a later issue adds a bound there.
+- The plan cites `check_branch_updates.sh` as the precedent for `timeout -k`; the issue's sentence that the adapter already bounds its git calls is wrong (review, verified by the reviewer).
