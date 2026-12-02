@@ -639,6 +639,18 @@ test_two_values_in_counts_and_measure() {
     assert_eq "example ran after them" "ran: " "$(st "$d" _workspace example)"
 }
 
+test_exit_124_and_137_are_not_timeouts() {
+    echo "TEST: a check that exits 124 itself or is killed by SIGKILL is failed: exit <n>: <stderr>, not a timeout"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" own124 'needs:\ntimeout: 60\n' '        echo "my own 124" >&2; exit 124'
+    mkcheck "$d" killed 'needs:\ntimeout: 60\n' '        echo "about to be killed" >&2; kill -KILL $$'
+    settings "$d" "background_checks=own124 killed"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "own124" "failed: exit 124: my own 124" "$(st "$d" _workspace own124)"
+    assert_eq "killed" "failed: exit 137: about to be killed" "$(st "$d" _workspace killed)"
+}
+
 # Add a git repository with one commit at <dir>.
 add_git_repo() {
     mkdir -p "$1"
@@ -691,6 +703,7 @@ ALL_TESTS=(
     test_mark_wrong
     test_large_output
     test_two_values_in_counts_and_measure
+    test_exit_124_and_137_are_not_timeouts
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done

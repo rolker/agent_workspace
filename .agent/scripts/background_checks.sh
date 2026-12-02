@@ -394,13 +394,23 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     mkdir -p "$state"
     repo_snapshot "$repos" > "$WORK/before"
     rc=0
+    local ns0 elapsed_ms
+    ns0="$(date +%s%N)"
     (cd "$out" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" BG_REPOS="$repos" \
         BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
         BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
         timeout --kill-after="$GRACE" "$eff" "$script" run </dev/null >/dev/null 2>"$err" 9>&-) || rc=$?
+    elapsed_ms=$(( ($(date +%s%N) - ns0) / 1000000 ))
     repo_snapshot "$repos" > "$WORK/after"
 
-    case "$rc" in
+    # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
+    # check can exit 124 itself or be killed (out of memory): only one that
+    # lasted its whole limit was cut.
+    local outcome="$rc"
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( eff * 1000 )) ]; then
+        outcome="cut"
+    fi
+    case "$outcome" in
         0)
             if reason="$(output_problem "$out")"; then status=ran; reason=""
             else status=failed; fi
@@ -411,7 +421,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
             reason="${reason#skipped: }"
             [ -n "$reason" ] || reason="no reason given (\$BG_OUT/reason is empty)"
             ;;
-        124|137)
+        cut)
             status=failed
             if [ "$cut_by_deadline" -eq 1 ]; then reason="run time limit reached"
             else reason="timeout after ${eff}s"; fi
