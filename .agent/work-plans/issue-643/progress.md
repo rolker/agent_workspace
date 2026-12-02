@@ -462,7 +462,32 @@ None.
 Codex ran (43 s, 2594-byte findings: 4 must-fix, 1 suggestion). Lead's judgement: one must-fix confirmed; two of Codex's must-fix kept as suggestions; one dropped (Ctrl-Z then TERM to a stopped adapter stays pending until `fg`/CONT, which is ordinary job-control behaviour and what build_and_test.md describes, not a hang the PR adds).
 
 ### Findings
-- [ ] (must-fix) A relative TMPDIR makes `mktemp` return a relative status path (confirmed: `TMPDIR=reltmp mktemp` gives `reltmp/tmp.*`); the subshell cds into the layer before the helper writes it, so the verdict is lost (a timeout reported as an ordinary failure) or a file is written in the layer tree. Make the path absolute before the cd — `.agent/project_types/ros2_colcon/adapter.sh:2275`
-- [ ] (suggestion) After the group KILL, `proc.wait()` has no bound; a leader stuck in uninterruptible I/O keeps the helper and the adapter waiting past the limit. Bound the final reap and report a process that could not be reaped — `.agent/project_types/ros2_colcon/run_bounded.py:284`
-- [ ] (suggestion) The EXIT trap's `kill_strays` sends KILL to every recorded self/child pid, including ones `assert_gone` already confirmed gone, whose pids may since be reused; the file already skips leader.pid for this reason. Drop a pid file once its process is confirmed gone, or kill only unconfirmed ones — `.agent/scripts/tests/test_ros2_colcon_test_limits.sh:81`
-- [ ] (suggestion) The layer bound ends colcon's process group only; a test process that starts its own session or group escapes it. Say so in the layer-limit description — `.agent/knowledge/build_and_test.md:60`
+- [x] (must-fix) A relative TMPDIR makes `mktemp` return a relative status path (confirmed: `TMPDIR=reltmp mktemp` gives `reltmp/tmp.*`); the subshell cds into the layer before the helper writes it, so the verdict is lost (a timeout reported as an ordinary failure) or a file is written in the layer tree. Make the path absolute before the cd — `.agent/project_types/ros2_colcon/adapter.sh:2275`
+- [x] (suggestion) After the group KILL, `proc.wait()` has no bound; a leader stuck in uninterruptible I/O keeps the helper and the adapter waiting past the limit. Bound the final reap and report a process that could not be reaped — `.agent/project_types/ros2_colcon/run_bounded.py:284`
+- [x] (suggestion) The EXIT trap's `kill_strays` sends KILL to every recorded self/child pid, including ones `assert_gone` already confirmed gone, whose pids may since be reused; the file already skips leader.pid for this reason. Drop a pid file once its process is confirmed gone, or kill only unconfirmed ones — `.agent/scripts/tests/test_ros2_colcon_test_limits.sh:81`
+- [x] (suggestion) The layer bound ends colcon's process group only; a test process that starts its own session or group escapes it. Say so in the layer-limit description — `.agent/knowledge/build_and_test.md:60`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 12:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a75eb437db53fdb55, resume 2 of 3)
+
+**PR**: #650 at `e283bb95`
+**Addressed**: Local Review at `9947943f` (2026-12-02 12:48 -05:00)
+**Commits**: 083b8c08, e283bb95
+
+### Actions
+- [x] (must-fix) The status file's path is made absolute (`$PWD/` prefix) right after `mktemp`, before the subshell's `cd`. The other paths the subshell uses after its `cd` are `$helper` and `$ADAPTER_TYPE_DIR/pytest_plugin`, both under `ADAPTER_TYPE_DIR`, which the dispatcher builds from `cd ... && pwd` (absolute; `.agent/scripts/adapter:80-81,413`). The layer dir is used only by the `cd` itself. Test `test_verb_relative_tmpdir` (TMPDIR=reltmp, a hanging layer): the run reports `timed out after 2 s in layer l1`, no status-file error, nothing named `reltmp` or `tmp.*` under the layer, and reltmp is left empty. Against the previous adapter it fails (the timeout is not named, and the status-file error appears) — `adapter.sh` layer loop
+- [x] (suggestion) The wait after the group KILL is bounded: `REAP_WAIT = 10` s. Past it, one line on stderr (`the command (pid N) had not ended 10 s after KILL; no longer waiting for it`), status `unreaped`, exit 126. The `finally` does not wait again. The adapter reports `unreaped` as `ERROR: tests failed for layer: <L> (colcon did not end after KILL; it may still be running)` and lists the layer as failed. Tests:
+  - `test_helper_unreaped` patches `Popen.wait(timeout=...)` to time out, since no process here truly survives KILL. The group KILL itself is real: the child is gone.
+  - `test_verb_unreaped` uses a stand-in helper in the sandbox that writes `unreaped`: exit 1, and never "All layer tests passed".
+  - A real process stuck in uninterruptible sleep was not tested.
+  - Pylint's instance-attribute limit made me drop the separate USR2 flag; USR2 is now read from the request list. Behaviour is unchanged and the USR2 tests pass — `run_bounded.py` `reap_after_kill`, `verdict`
+- [x] (suggestion) `gone()` removes a pid file once its process is confirmed gone, so the EXIT `kill_strays` never signals that pid again; `leader.pid` stays skipped — `test_ros2_colcon_test_limits.sh`
+- [x] (suggestion) One sentence in the layer-limit bullet: only colcon's own process group is ended; a process a test starts in its own session or process group (`setsid`, `os.setpgid`) escapes and keeps running. What I ran: `run_bounded.py 1 1 -- bash -c '...'`, whose command started `setsid sleep 300 &`, a python that called `os.setpgid(0,0)` and slept, and a plain `sleep 300 &`. After the timeout (exit 124), the setsid and setpgid processes were alive and the plain one was gone. I then killed both survivors — `build_and_test.md`
+
+### Suites run (each singly)
+- `test_ros2_colcon_test_limits.sh`: `=== Results: 268 passed, 0 failed, 1 skipped ===` five times (once before commit, three times after, once under load with 20 busy loops on 20 CPUs). The skip is the real-pytest-timeout case. Against the previous helper and adapter, 6 failed (the new cases). No leftover processes (ps).
+- `test_skill_paths.sh`: `289 passed, 0 failed` (knowledge text changed).
+- The full pass is left to the host.
