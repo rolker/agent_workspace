@@ -545,3 +545,21 @@ The owner's answer: "Defer all eleven (Recommended)". The option read: "The thre
 So this answer defers the eleven open suggestions of the Integrated Review for pull request 647; it is not yet the say to merge. The cold read (step 9a) has not run for this pull request; it is dispatched next, and the merge question goes back to the owner after it and after the full pass.
 
 Deferred to later parts of this issue: items 1 and 2 (the unit's `TimeoutStopSec` and `KillMode=mixed`, and a cap on the snapshot retaken after a signal) to part (d); item 10 (validating `evidence` items and `first_seen`) to part (b). Deferred to one follow-up issue, opened by the host on this answer: items 3, 4, 5, 6, 7, 8, 9 and 11.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 12:33 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #647 at `81fa7e91`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 4
+
+### Findings
+- [ ] (must-fix) A check's leftover background process group is never stopped after a normal exit (only on a signal), so a worker can keep writing after the second snapshot, after `ran` is recorded and after the lock is released; stop the group after every run — `.agent/scripts/background_checks.sh:509`
+- [ ] (must-fix) The backstop snapshot (and the checks) inherit GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE, which override `git -C`, so a runner started with them set compares the wrong repository and misses changes silently; unset the repository-local git variables — `.agent/scripts/background_checks.sh:380`
+- [ ] (suggestion) The second snapshot after late describe/probes can still end up to about grace + 1 s past the deadline (bounded() floors at 1 s plus kill-after), contrary to "the run ends by its deadline"; reserve for it before the probes or state the bound — `.agent/scripts/background_checks.sh:580`
+- [ ] (suggestion) remove_switched_off deletes results.json in any store subdirectory not switched on, following a symlinked directory out of the store; skip symlinks (and non-root directories) — `.agent/scripts/background_checks.sh:898`
+- [ ] (suggestion) Finding validation accepts any evidence array (e.g. `[null, 42]`), though the contract says a list of `{repo, ref, note}`; validate each entry — `.agent/scripts/background_checks.sh:453`
+- [ ] (suggestion) stop_leftover_sleeps kills every process of the user whose command line is `sleep <n>`, which can hit a parallel test run; track the fixture's own PID — `.agent/scripts/tests/test_background_checks.sh:1102`
