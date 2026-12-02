@@ -3510,6 +3510,34 @@ for cw_bad in 'ci_wait=sometimes' $'ci_wait=never\nci_wait=never' 'ci_wait='; do
     fi
 done
 
+echo "TEST: a ci_wait value that is neither wait nor never fails closed: exit 2 before Step 1, never skips the wait (review S1)"
+# The reader refuses every such value from a file (cw-bad above); this
+# replaces the sandbox's reader so merge_pr.sh itself is the last line.
+for cw_odd in '' 'Never'; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    wt="$(ci_wt "$sb")"
+    mkdir -p "$wt/docs"
+    printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$wt/docs/ROADMAP.md"
+    git -C "$wt" add -A && git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet -m "add roadmap"
+    git -C "$wt" push --quiet origin feature/issue-7
+    set_pr_head "$sb" "$(git -C "$wt" rev-parse HEAD)"
+    tip_before=$(git -C "${sb}.remote.git" rev-parse feature/issue-7)
+    printf '\nci_wait_for() { printf "%%s\\t%%s\\n" "%s" "test override"; }\n' "$cw_odd" >> "$sb/.agent/scripts/_ci_wait_setting.sh"
+    write_checkruns "$sb" "$(git -C "$wt" rev-parse HEAD)" "$CHECKRUNS_FAILED"
+    rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
+        GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+        "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --report-only 2>&1)" || rc=$?
+    if [[ $rc -eq 2 ]] && ! merged_called "$sb" \
+        && [[ "$(git -C "${sb}.remote.git" rev-parse feature/issue-7)" == "$tip_before" ]] \
+        && [[ "$out" != *"Roadmap updated"* ]] && ! grep -q 'commits/\|actions/workflows' "$sb/gh_calls.log" 2>/dev/null \
+        && [[ "$out" == *"resolved to '${cw_odd}' (test override)"*"which is neither wait nor never. Nothing was pushed or merged."* ]]; then
+        pass "(cw-odd '${cw_odd}') unexpected value: exit 2 before Step 1, origin unchanged, nothing read, no merge"
+    else
+        fail "(cw-odd '${cw_odd}') (rc=$rc out=${out:0:700})"
+    fi
+done
+
 echo "TEST: --no-wait is accepted under ci_wait=never too, and skips the review hold"
 sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
 set_ws_ci_wait "$sb" "ci_wait=never"

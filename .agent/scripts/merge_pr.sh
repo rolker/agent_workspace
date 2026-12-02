@@ -790,6 +790,16 @@ if [[ -n "$_ciw_kind" ]]; then
 else
     CI_WAIT="$CI_WAIT_DEFAULT"
 fi
+# Fail closed: only `wait` and `never` mean anything below. Any other value
+# (empty, or a reader that changed shape) refuses here, before Step 1 pushes,
+# never falls through to a branch that skips the wait.
+if [[ "$CI_WAIT" != wait && "$CI_WAIT" != never ]]; then
+    {
+        echo "ERROR: the ci_wait setting for this pull request's root resolved to '${CI_WAIT}' (${CI_WAIT_SOURCE:-no source}),"
+        echo "  which is neither wait nor never. Nothing was pushed or merged."
+    } >&2
+    exit 2
+fi
 echo "  ci_wait=${CI_WAIT} (${CI_WAIT_SOURCE})"
 unset _ciw_kind _ciw_name _ciw_rc _ciw_out
 
@@ -2302,11 +2312,11 @@ if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
     esac
 elif [[ "$NO_WAIT" == true ]]; then
     echo "  CI wait skipped (--no-wait)"
-elif [[ "$ALLOW_PENDING_REVIEW" == true ]]; then
+elif [[ "$CI_WAIT" == never && "$ALLOW_PENDING_REVIEW" == true ]]; then
     # ci_wait=never with --allow-pending-review: no CI verdict is read and
     # no review hold applies, so there is nothing left to read.
     echo "  ci_wait=never for this root and --allow-pending-review: nothing to wait for (no CI verdict, no review hold)"
-else
+elif [[ "$CI_WAIT" == never ]]; then
     # ci_wait=never (issue 550): no CI verdict is read — no workflow count,
     # no check-run of any commit but the review SHA's. The pending-review
     # hold stays (it guards a review a person requested, not CI): one read
@@ -2381,6 +2391,11 @@ else
             } >&2
             exit 1 ;;
     esac
+else
+    # Unreachable while the check after the ci_wait read holds; kept so a
+    # value that is neither wait nor never can never skip the wait.
+    echo "ERROR: unexpected ci_wait '${CI_WAIT}' at the CI wait; no merge attempted." >&2
+    exit 2
 fi
 
 # --- Step 2 (cont.): Let mergeability settle before merging (#282, #290) ---
