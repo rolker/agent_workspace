@@ -458,3 +458,22 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 **Decision**: address
 
 The Integrated Review for pull request 647 left two open findings and no blocking defect. Both are fixed now, not deferred: `background_checks.sh:837` can silently delete a switched-on root's results file (a silent failure, so not a nit), and `:631` records a check that finished as interrupted and drops its findings. Each fix comes with a test that fails before it.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 10:54 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**PR**: #647 at `55308ea2`
+**Addressed**: Integrated Review at `bfaaf052` (2026-12-02 10:47 -05:00)
+**Commits**: `34bb70ec`, `55308ea2`
+
+### Actions
+- [x] `remove_switched_off` matched root names through `cut | grep -qxF` under pipefail, so SIGPIPE could read a switched-on root as switched off and delete its `results.json`: the names are now matched in bash (a newline-delimited string, no pipe). New test `test_switched_on_root_kept_with_many_roots` sources the function under `set -euo pipefail` with about 1 MB of root names, the match first; it failed on the old code (3 runs, each `FAIL: the switched-on root keeps its file`) and passes now. Sibling fixed in the same commit: `write_repos`' first non-blank stderr line (`grep -v | head -n 1`) is read in bash; today all its callers run it in an `if`, so its status was ignored, but it no longer depends on that. Checked and left: the skip-reason read (`head -c | head -n 1 ... || true`, status ignored, output correct) and the snapshot hashes (`sha256sum`, `cut`, `awk` read their whole input) — `.agent/scripts/background_checks.sh:837`
+- [x] A check that had already exited was recorded `failed: interrupted` when a signal came after `wait` returned or interrupted it as the child exited: `on_signal` now marks the child cut only when it is still running (`child_running`: `kill -0` and, where /proc exists, not a zombie), `run_bounded` waits again for the child's own exit code and returns `RB_CUT`, `check_body` marks interrupted only on `RB_CUT=1`, and `run_one` takes the backstop's second snapshot unless the check was cut (in the foreground once a signal has come), so the kept result is still checked. Test hook `BG_TEST_SIGNAL_AFTER_WAIT=<signal>:<file>` (header documents it as test-only). New test `test_signal_after_check_exited`: the finished check keeps `ran` with its new finding replacing the old, the next check is `skipped: run interrupted (TERM)`, exit 143, and a check that wrote its repo is still `failed: changed during check alpha`. On the old code with only the hook added it failed 3 assertions (`failed: interrupted (TERM)` in place of `ran` and of the backstop's result). The as-it-exits window is handled by the re-wait and `child_running` but not driven deterministically by a test. Script header and `.agent/knowledge/background_checks.md` updated; docs/design.md's Background checks text stays true (no line change, so no Change log count change) — `.agent/scripts/background_checks.sh:631`
+
+### Checks
+- `bash .agent/scripts/tests/test_background_checks.sh`: `=== Results: 207 passed, 0 failed ===` (the only suite `grep -lwF background_checks.sh` lists)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 289 passed, 0 failed` (knowledge text changed)
+- shellcheck `--severity=warning` on `background_checks.sh` and `test_background_checks.sh`: clean
+- The full pre-commit pass is left to the host.
