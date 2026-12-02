@@ -574,7 +574,7 @@ Outside reviewers: Gemini ran (one must-fix claim taken as a suggestion: a cd in
 
 ### Findings
 - [x] (must-fix) "registration and `init` take one `--distro`" is false: the tool's init takes several with --distro-dirs (cli.py:286, init.py _init); say registration and the adapter's setup take one — `.claude/skills/onboard-project/SKILL.md:304`
-- [ ] (must-fix) "an existing file by its own physical path" is not what the adapter does: an absolute name is passed as given and a relative one gets its directory resolved physically, its basename kept (a link file stays a link) — `docs/manifest/design.md:157`
+- [x] (must-fix) "an existing file by its own physical path" is not what the adapter does: an absolute name is passed as given and a relative one gets its directory resolved physically, its basename kept (a link file stays a link) — `docs/manifest/design.md:157`
 - [ ] (suggestion) The several-distros block runs `cd '<root>' && "$WS_ROOT/..."`, so the `|| echo .` fallback resolves inside the root; drop the cd (--project suffices) or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:373`
 - [ ] (suggestion) `[ ! -r "$file" ]` also fires for a layers.txt removed by a concurrent sync and then says "(permissions)"; test -e first — `.agent/project_types/ros2_colcon/adapter.sh:1179`
 - [ ] (suggestion) The parent walk is skipped when cd into the nearest existing directory fails (no search permission); refuse or keep walking up — `.agent/scripts/register_project.sh:947`
