@@ -538,7 +538,8 @@ Status: `decided`
   (the dispatcher's `ACTIVE_PROJECT_FROM`), else the one distro resolved, else refused (`validate`
   then checks every distro); its `setup` and
   `sync` run the tool's `sync`, and `setup --distro <x>` from outside every other distro's directory
-  runs the tool's `add-distro <x> --yes` for a distro not resolved yet (part 3b). A flat root (issue
+  runs the tool's `add-distro <x> --yes` for a distro not resolved yet (part 3b), once the tool's
+  `status --json` says the root has a directory per distro (issue 652). A flat root (issue
   625: `init` without `--distro-dirs`, the workspace's default for one distro, by the owner's "Flat by
   default", 2026-12-01) holds one distro, read from the `# distro:` head comment of
   `.repos-manifest/resolved/layers.txt`, its layers at `<root>/<layer>`; it gains a second distro by
@@ -1408,6 +1409,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand, never on a pull request (issue 550, the triggers part): the Merge gate says so and that `ci_wait=wait` no longer works for the workspace unless the pull-request trigger returns; the Rules paragraph and the Hooks row say a `CI` row is caught after the merge; the 0004 and 0005 register rows carry the ADR notes' new wording | #550 | 1375 |
 | 2026-12-02 | Change log | Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1454 |
 | 2026-12-02 | Change log | Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1464 |
+| 2026-12-02 | Registry and adapters | `ros2_colcon`'s `setup --distro <x>` runs the tool's `add-distro <x> --yes` only once the tool's `status --json` says the root has a directory per distro (issue 652 part 1): a flat root whose `resolved/` is gone read as one by its resolved files, and the move ran unasked; the tool-route bullet says so, and the detail is in `docs/manifest/design.md` and the adapter's header. The section grows by 1 line | #652 | 1458 |
 
 ## Glossary
 
