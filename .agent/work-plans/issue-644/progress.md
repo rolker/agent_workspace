@@ -645,3 +645,19 @@ Full pass: failed on 8c51f1ffe2e5997c91f11ba82490be1c92569f12, contains main 430
     AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display ":0"); review in chat instead (see --help)
 
 Every other hook and the other 62 suites passed. This is the failure of issue 637 on this machine; the branch changes no review-viewer file. The head has only record commits since 8c51f1ff. F1 goes to follow-up issue 648, which already holds the eight deferred on 2026-12-02; two of those eight were done by the cold read's fix pass (75a3737a, 988eebd7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:12 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan must take in what part (a)'s reviews deferred to later parts, so it is no longer the plan that was reviewed)
+**After**: plan
+**Decision**: revise
+
+Pull request 647 (part (a): the runner, the check contract and the results file) merged on 2026-12-02. The issue is open because parts (b), (c) and (d) remain. The owner asked to continue with this work: "can we continue on the one that setup us the daily tasks?" (2026-12-02). The plan was last reviewed at cea0246c and is unchanged, but it is revised before part (b) for these:
+
+- Part (b), the done-and-never-closed check, is now given in full implementation detail, written against the runner and contract as merged (they changed during review: leftover processes are stopped after every run, time for the second snapshot is held back, the finding fields are validated).
+- Deferred to part (b) by the owner on 2026-12-02: each `evidence` entry and `first_seen` are validated against the contract.
+- Deferred to part (d) by the owner on 2026-12-02: the unit sets `KillMode=mixed` and a `TimeoutStopSec` that covers the runner's stop, and the snapshot retaken after a signal is capped.
+- Part (c): the owner asked whether results "relevant to the context will be reported and considered as well" (2026-12-02). So besides listing the findings under Problems, the sit-rep notes on a path's next step when the nightly check judged that step's issue done or partly done.
+- Known gap from part (a): for a `ros2_colcon` project the adapter's `repos` answer lists the package repos only; part (b) says what the check does about a repository at the project's root.
