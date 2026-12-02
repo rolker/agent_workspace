@@ -16,6 +16,10 @@ whole lines before the cut are a partial answer, and it says so with a
 marker the model sees ("cut at 200 KB"). A cut is never "the search
 failed", and a file read that was cut never claims a line count.
 
+A search over every repo answers for each repo on its own: one that
+failed, ran out of time or could not read some files says so on its own
+line beside what the other repos matched.
+
 A repo that is a partial clone (a promisor pack: some objects were never
 downloaded) is read without fetching (readonly_exec sets no lazy fetch), so
 a file whose content is not on this machine cannot be read or searched.
@@ -159,12 +163,19 @@ class GitEvidence(EvidenceReader):
             res.out = _whole_lines(res.out)
             return res
         if res.rc not in (0, no_match_rc):
-            raise EvidenceError("the search failed in %s: %s" % (r.name, _first(res.err)))
-        if r.partial and "unable to read" in res.err:
-            self.short_answers += 1
+            # One repo's failure never drops what the others matched: it is
+            # reported beside them.
+            lines.append("[%s: the search failed: %s]" % (r.name, _first(res.err)))
+            return None
+        if "unable to read" in res.err:
+            if r.partial:
+                self.short_answers += 1
+                why = "a partial clone: their content is not on this machine"
+            else:
+                why = _first(res.err)
             lines.append(
-                "[%s: some files could not be read (a partial clone: their content is not on "
-                "this machine), so this search may be short]" % r.name
+                "[%s: some files could not be read (%s), so this search may be short]"
+                % (r.name, why)
             )
         return res
 

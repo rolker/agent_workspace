@@ -920,6 +920,34 @@ class EvidenceTest(Base):
         text = e.change_text("beta", git(self.fx.beta, "rev-parse", "HEAD"))
         self.assertIn("café.txt", text, "core.quotePath=false: the stat names it literally")
 
+    def test_one_repo_failing_keeps_the_others_matches(self):
+        """Suggestion (round 2): a search that fails in one repo still
+        returns what the other repos matched, with the failure beside it; a
+        file git could not read (not only in a partial clone) says the
+        search may be short."""
+
+        def remove_object(repo, name):
+            sha = git(repo, "rev-parse", name)
+            os.remove(os.path.join(repo, ".git", "objects", sha[:2], sha[2:]))
+
+        remove_object(self.fx.beta, "main:beta.txt")
+        e = self.fx.evidence()
+        out = tl.call(e, "search_files", {"pattern": "widget|frobnicator"})
+        self.assertIn("alpha:frob.txt:1:frobnicator export", out)
+        self.assertIn("[beta: some files could not be read", out)
+        remove_object(self.fx.beta, "main^{tree}")
+        for pattern, seen in (
+            ("widget|frobnicator", "alpha:frob.txt:1:frobnicator export"),
+            ("widget", "alpha:docs/roadmap.md:16:- **Widget cache**"),
+        ):
+            out = tl.call(e, "search_files", {"pattern": pattern})
+            self.assertIn(seen, out)
+            self.assertIn("[beta: the search failed:", out)
+            self.assertFalse(out.startswith("error:"), out)
+        out = tl.call(e, "search_files", {"pattern": "widget", "repo": "beta"})
+        self.assertIn("[beta: the search failed:", out)
+        self.assertNotIn("no line matches", out)
+
     def merge_on_main(self):
         """A pull request's merge commit on alpha's main (a --no-ff merge of
         a branch adding merged.txt, main having moved meanwhile)."""
