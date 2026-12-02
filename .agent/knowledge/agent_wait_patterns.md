@@ -24,7 +24,10 @@ agent's perspective, not a busy-poll.
   re-prompt itself periodically.
 
 **Concrete example** — waiting for CI on a just-pushed commit during a
-triage-fix-merge cycle:
+triage-fix-merge cycle, in a root whose pull requests start CI (on a
+root whose CI does not run on pull requests, `gh pr checks` finds no
+checks and exits non-zero; a pull request with no checks has not failed,
+so that exit is not a reason to abort the merge):
 
 ```
 # Bash, run in background

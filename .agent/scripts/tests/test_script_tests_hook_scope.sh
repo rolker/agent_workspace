@@ -301,6 +301,9 @@ declare -A ROOT_READERS=(
     # Copies the registry helper, the validator, the dispatcher, the lib and
     # both project types into its sandbox workspace (issue #265 part 4).
     [test_validate_workspace_stale.sh]=".agent/scripts .agent/project_types"
+    # Reads the real tracked CI workflow file in place: its triggers, jobs
+    # and matrix are what it pins (issue 550, part 3).
+    [test_validate_workflow.sh]=".github/workflows"
     # Copies the real worktree scripts and the single_project type into its
     # sandbox workspace.
     [test_worktree_create.sh]=".agent/scripts .agent/project_types"

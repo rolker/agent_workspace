@@ -91,8 +91,9 @@ repos:
       # at the publish checkpoint before the push (run-issue step 7), which
       # runs the suites the branch's changed files reach:
       #   .venv/bin/pre-commit run --files $(git diff --name-only origin/main...HEAD)
-      # CI (`make lint`) runs it on all files on every push; that file list
-      # includes the runner, so CI runs every suite. require_serial keeps the
+      # CI (`make lint`) runs it on all files on main after the merge and
+      # daily, not on pull requests (issue 550); that file list includes the
+      # runner, so CI runs every suite. require_serial keeps the
       # list in one process; how many suites run at once is the runner's
       # own job count (the entry ends in --files, so it passes no -j; issue
       # #444): its default, the count the machine suits (a quarter of its
@@ -106,7 +107,7 @@ repos:
         pass_filenames: true
         require_serial: true
         # yamllint disable-line rule:line-length
-        files: ^(\.agent/|\.claude/|\.claude-plugin/|AGENTS\.md$|Makefile$|\.pre-commit-config\.yaml$|\.github/PULL_REQUEST_TEMPLATE)
+        files: ^(\.agent/|\.claude/|\.claude-plugin/|AGENTS\.md$|Makefile$|\.pre-commit-config\.yaml$|\.github/PULL_REQUEST_TEMPLATE|\.github/workflows/)
         exclude: ^\.agent/work-plans/
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
