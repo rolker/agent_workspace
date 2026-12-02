@@ -292,7 +292,8 @@ the rest of the run.
       helper keeps them out;
     - the path of the manifest file in that repo;
     - a branch or tag, if not the repo's default branch;
-    - the distro to set up, in the manifest's own words;
+    - the distro to set up, in the manifest's own words (or the distros,
+      when the user wants more than one);
     - the role, if the manifest has roles.
 
     Do not read the manifest or fetch anything before the yes below: the
@@ -300,6 +301,13 @@ the rest of the run.
     and that refusal is the check. `--with`, `--fetch-from` and
     `--distro-dirs` are not asked; pass them only when the user names
     them (`--distro-dirs` when the user asks for a directory per distro).
+    **Several distros**: registration and `init` take one `--distro`, so
+    when the user names more than one, set up the first with
+    `--distro-dirs` (a directory per distro) in the dry run and the real
+    run, and add each other one after `STATUS=registered` (below). A
+    flat root would need the manifest tool's move into a directory per
+    distro later, which removes its build output. With one distro the
+    root stays flat, as below.
     Then run the dry run
     with those answers, each one argument in single quotes (as for
     `--set`), leaving out `--manifest-ref` and `--role` when not given:
@@ -356,6 +364,23 @@ the rest of the run.
       The skill removes nothing in it without a yes. When the root holds
       neither, add that a session started in a distro's directory (a
       layer's directory on a flat root) works too.
+      With several distros (set up with `--distro-dirs`), add each other
+      distro one at a time, from the root, with the adapter's
+      `setup --distro`:
+
+      ```bash
+      WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+      cd '<root>' && "$WS_ROOT/.agent/scripts/adapter" --project '<name>' setup --distro '<next distro>' 2>&1
+      ```
+
+      (`<name>` is the project's name, the first field of the registry
+      line the registration printed.) Each such `setup --distro` fetches
+      every repo that distro needs, so
+      each has its own yes: show the command, say it fetches that
+      distro's repos into `<root>/<next distro>/`, and run it only on a
+      yes for it. The yes for the first setup does not cover it. A no
+      stops at that distro; the ones added stay. Show each run's output
+      as printed; on a refusal, stop.
     - **`STATUS=refused` or `STATUS=NOT READY`**: show it as printed and
       stop. A refusal by `init` (a distro or role the manifest does not
       have, a repo that cannot be reached, a file not in the repo at that

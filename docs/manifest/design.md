@@ -185,7 +185,10 @@ manifest at an `http` or `https` URL that is not a git repo is not read by the t
 refusal says to save it to the local disk and give that file. `onboard-project` offers this
 form in an empty session folder: it asks for the repo, the file, a ref, the distro and the
 role, and reads nothing before the one yes; `init`'s refusal of a distro or role the manifest
-lacks is the check.
+lacks is the check. When the user names several distros, it sets the first up with
+`--distro-dirs` and, once the folder is registered, adds each other by the adapter's
+`setup --distro <next>`, each fetching that distro's repos after a yes of its own; one distro
+stays flat.
 
 - **What it reads.** Only the tool's resolved files for one distro,
   `.repos-manifest/resolved/<distro>/`: `layers.txt` (the layers in order, the unnamed layer

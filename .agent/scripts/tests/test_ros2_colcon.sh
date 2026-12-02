@@ -5577,6 +5577,77 @@ EOF
     assert_eq "the clone is back, on its pin" "fakefox" "$(git -C "$root/fakefox/core/src/pkg_a" branch --show-current 2>/dev/null)"
 }
 
+# Onboarding with several distros (issue 652): the adapter's setup
+# --manifest with --distro-dirs for the first distro, then setup --distro
+# for the next, each through the real tool, on a root this test makes in
+# its own sandbox. The same vcs rule as test_tool_real_init_and_sync.
+test_tool_real_distro_dirs_then_setup_distro() {
+    echo "TEST: tool route with the real tool and vcs: setup --manifest --distro-dirs for one distro, then setup --distro for the next (several distros at onboarding)"
+    local vcs_bin sb outer root out rc=0 name adapter
+    vcs_bin="$(command -v vcs 2>/dev/null || true)"
+    if [ -z "$vcs_bin" ] && [ -n "${ROS2_COLCON_TESTS_REQUIRE_VCS:-}" ]; then
+        echo "  FAIL: vcs is not on PATH, though ROS2_COLCON_TESTS_REQUIRE_VCS says it is meant to be present"
+        FAIL=$((FAIL + 1))
+        return 0
+    fi
+    if [ -z "$vcs_bin" ]; then
+        echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
+        TOOL_SKIPPED=$((TOOL_SKIPPED + 1))
+        return 0
+    fi
+    sb="$(make_sandbox)"
+    outer="$(mktemp -d -p "$SANDBOX")"
+    root="$outer/toolsys"
+    for name in pkg_u pkg_a; do
+        mkdir -p "$outer/remotes/$name"
+        git -C "$outer/remotes/$name" init --quiet -b main
+        echo "$name" > "$outer/remotes/$name/README"
+        git -C "$outer/remotes/$name" add README
+        git -C "$outer/remotes/$name" -c user.name=t -c user.email=t@t commit --quiet -m first
+        git -C "$outer/remotes/$name" branch fakefox
+        git -C "$outer/remotes/$name" branch fakefox2
+    done
+    cat > "$outer/m.manifest.yaml" <<EOF
+format: 1
+distros: [fakefox, fakefox2]
+layers: [core]
+repositories:
+  pkg_u:
+    type: git
+    url: file://$outer/remotes/pkg_u
+    version: main
+  pkg_a:
+    type: git
+    url: file://$outer/remotes/pkg_a
+    version: fakefox
+    layer: core
+    distros:
+      fakefox2:
+        version: fakefox2
+EOF
+    mkdir -p "$sb/.venv/bin"
+    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    chmod +x "$sb/.venv/bin/repos-manifest"
+    ln -s "$MR_PY" "$sb/.venv/bin/python3"
+    echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
+    make_underlay "$sb" fakefox
+    make_underlay "$sb" fakefox2
+    adapter="$sb/.agent/scripts/adapter"
+    rc=0; out="$(cd "$sb" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --manifest "$outer/m.manifest.yaml" --distro-dirs --distro fakefox 2>&1)" || rc=$?
+    assert_eq "setup --manifest --distro-dirs --distro fakefox: exit 0" "0" "$rc"
+    assert_eq "the first distro's directory, the second's not yet" "true false" \
+        "$([ -d "$root/fakefox/core/src/pkg_a" ] && echo true || echo false) $([ -e "$root/fakefox2" ] && echo true || echo false)"
+    rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "then setup --distro fakefox2: exit 0" "0" "$rc"
+    assert_contains "setup --distro fakefox2: the tool's add-distro ran" "add-distro fakefox2 --yes" "$out"
+    assert_eq "the second distro's clone, on its own pin" "fakefox2" "$(git -C "$root/fakefox2/core/src/pkg_a" branch --show-current 2>/dev/null)"
+    assert_eq "the first distro's clone kept, on its pin" "fakefox" "$(git -C "$root/fakefox/core/src/pkg_a" branch --show-current 2>/dev/null)"
+    assert_eq "both distros resolved" "true true" \
+        "$([ -f "$root/.repos-manifest/resolved/fakefox/layers.txt" ] && echo true || echo false) $([ -f "$root/.repos-manifest/resolved/fakefox2/layers.txt" ] && echo true || echo false)"
+    rc=0; out="$(cd "$root/fakefox2" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys validate 2>&1)" || rc=$?
+    assert_eq "validate from inside fakefox2/: exit 0" "0" "$rc"
+}
+
 # The real tool's flat layout through the adapter (issue 625): init with
 # no --distro-dirs, then sync, validate, repo_pin, repos, build and setup
 # --distro, read from the real tool's resolved files. The same vcs rule as
@@ -6115,6 +6186,7 @@ test_bootstrap_no_url_names_the_tool
 test_setup_from_manifest
 mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
+mr_test test_tool_real_distro_dirs_then_setup_distro
 mr_test test_tool_real_status_and_build
 mr_test test_tool_real_flat_root
 mr_test test_tool_real_flat_root_add_distro
