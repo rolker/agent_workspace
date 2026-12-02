@@ -4,370 +4,358 @@
 
 https://github.com/rolker/agent_workspace/issues/550
 
-## Status of the parts (revised 2026-12-01, fourth revision: plan review M1, S1-S9, O-1)
+## Status of the parts (revised 2026-12-02, fifth revision: Part 3 planned in full)
 
 | Part | State |
 |---|---|
-| 1. The sit-rep shows a red main | **Delivered**: pull request 619, merged 2026-11-30 (`sitrep_ci_main.sh`, its tests, the sit-rep's steps 6 and 8). |
-| 2a. The host's full local pass before the merge question (with a trial merge of main), no Copilot request, `**CI**: none`, the standing rules | **Delivered**: pull request 639, merged. Its text (run-issue steps 7, 9, 9a, 11, `orchestrator`, `address-findings`, `host_standing_rules.md`) is on main and stays. |
-| 2b. The merge script reads a per-root choice of the CI wait | **Remaining, this plan's next pull request.** Replaces the old "workspace only" 2b. |
-| 3. `validate.yml` triggers | **Remaining, last.** Only after 2b is merged and pulled on every machine. |
+| 1. The sit-rep shows a red main | **Delivered**: pull request 619 (`sitrep_ci_main.sh`, the sit-rep's Problems line). |
+| 2a. Full local pass before the merge question, no Copilot request, `**CI**: none`, standing rules | **Delivered**: pull request 639. |
+| 2b. The merge script reads each root's `ci_wait` (`wait` or `never`); the workspace's value is `never` in the tracked `.agent/workspace_settings` | **Delivered**: pull request 642, merged 2026-12-02 (main is at `43054fe3`). |
+| 3. The CI workflow triggers, with the ADR rewording the owner deferred to it | **This plan: one pull request, `Closes #550`.** |
+
+The earlier plan text for parts 1 to 2b is in the history of this file (commit
+`c7baaaa4` and before); it is not repeated here.
 
 ## Context
 
-The owner's goal, restart checkpoint 2026-12-01 12:35 -05:00: "Is the ci wait
-stop only for workspace merges? That goes against one of the principles." and
-"The principle about how parts that can apply to both the workspace and
-projects are common and behave the same." Asked "Is the goal that merges
-behave the same in the workspace and in a project, with the CI wait something
-each root chooses?", he answered "q1 yes". This replaces his answer O2 of
-2026-11-30 ("workspace only"). At the issue-actions checkpoint (15:04 -05:00)
-he answered "Looks good" to: **QA** a project's merge waits on CI by default,
-as today, until the project chooses otherwise (it has no local full pass; CI
-is its only check); **QB** "the workspace never waits" is the workspace's own
-setting, not a rule for every root; the same code reads each root's choice;
-the workspace's choice is "don't wait", backed by its local full pass. The new
-setting is approved by that answer (Ask First). The work stays in issue 550;
-the CI-trigger part stays last: with pull-request CI off and an unchanged
-script every workspace merge would wait two minutes and then refuse. He
-said "Start it" for this part.
+Settled by the owner, not asked again (timeline of this issue):
 
-His other answers of 2026-11-30 stand: A (a workspace merge never waits on
-CI; CI runs after the merge and on a schedule; a red main shows in the
-sit-rep), O1, O3 (triggers: push to main, daily schedule, manual; no
-pull-request or feature-branch triggers; a newer run cancels an older one;
-Python 3.10 and 3.14 stay; no path filters), O4 (amend ADR-0005 and
-ADR-0004's row in place, with a dated note), Q2, P1 to P3.
+- **A**, 2026-11-30: "Should a merge ever wait on CI?" A = "Never. CI runs
+  after the merge and on a schedule. A red main shows in the sit-rep."
+  Answer: "Let's go with A."
+- **O3**, 2026-11-30, yes to exactly: "CI runs on a push to main, daily on a
+  schedule, and when started by hand. The pull-request trigger and the
+  feature-branch and fix-branch push triggers are removed. A newer run on
+  the same branch cancels the older one. Python 3.10 and 3.14 both stay. No
+  path filters."
+- **O4**, 2026-11-30: amend ADR-0005 and ADR-0004's row in place with a
+  dated note. **O-1**, 2026-12-01: yes, for every root (text in
+  `docs/decisions/0005*.md` and `0004*.md` today).
+- **QA, QB**, 2026-12-01 ("Looks good"): a project waits by default; the
+  workspace's `never` is its own setting, backed by its local full pass.
+- **Findings checkpoint, pull request 642, 2026-12-02**: on the Codex
+  cold-read suggestion about two ADR sentences, "Merge now, reword in part
+  3". This part carries the rewording (below).
+- **The owner's words, 2026-12-02**, as background only: "my goal is to make
+  github ci a nice-to-have, but not a critical part of our pipeline. An
+  agent is working on background tasks using local llms on pickerel that
+  would run on a schedule, starting with daily. We could run our own CI
+  there on a schedule and use that as a guard for some of the problems that
+  slip by. I think 550 is the quick fix to speed up the dev cycle without
+  putting in place the replacement." Part 3 is that quick fix.
 
-## Facts read from the code (2026-12-01)
+**Not in this part**: a CI of our own on a schedule (the pickerel work); any
+change to `merge_pr.sh`, to the sit-rep script, or to a project's CI.
 
-- One code path waits for every pull-request kind in
-  `.agent/scripts/merge_pr.sh`: `NO_WAIT` (line 135, parsed at 174), the CI
-  target decision (Step 2), the wait loop (from line 1957), "No CI configured"
-  (header 87-105). Only the merge gate differs by kind (workspace enforced,
-  others report-only). Kind is known as `WORKTREE_TYPE` / `REPO_KIND`
-  (lines 129-131, 467-481, 526, 537) and `IS_PACKAGE_PR` (703).
-- `--no-wait` skips the whole loop including the pending-review hold (header
-  49-55; the comment at 148-153).
-- The stale comment at 148-153 ("one the loop requested (run-issue step 9a)")
-  predates pull request 639, which dropped the loop's Copilot request. Fixed
-  in this part (deferred item S8 of part 2a, round 1).
-- Project settings: `.agent/projects.d/<name>`, flat key=value, per machine
-  and gitignored; keys are a closed list (`_PROJECT_FILE_KEYS`,
-  `_project_registry.sh:843`); an unknown key is an error; read and written by
-  `project_setting.sh`. There is no CI or merge key.
-- The workspace has no equivalent: `.agent/settings.local` is per machine and
-  gitignored and holds only `inbox` and `run_record` (`_settings.sh`).
-- Text that mentions the wait or `--no-wait` today (grep, 2026-12-01):
-  `run-issue/SKILL.md` lines 1492, 1543 (step 11, `--no-wait` "skip the CI
-  wait"), 1558 (1087-1103 is the full-pass paragraph, not a CI paragraph);
-  `host_standing_rules.md` lines 27 (relaxing flags), 32 (the Hook-rule row's
-  "CI on each push is the check") and 76-78; `triage-reviews/SKILL.md` 456
-  and 458-459 ("`merge_pr.sh` gates the merge on CI either way");
-  `address-findings/SKILL.md` 207 and 275-277 ("`merge_pr.sh` waits for it");
-  `run-issue/SKILL.md` 522-523 (step 4), 1024-1026 ("still gates the merge on
-  CI regardless"), 1050-1066 (the CI re-fetch bullet and the pre-checkpoint
-  confirmation), 1571-1578 ("Do not let a pending-CI triage reach
-  `merge_pr.sh`"); `docs/design.md` 945 and 957-958 (Merge gate), 972 (skill
-  pull requests: "CI is still awaited"), the rules-table rows at 199 (CI
-  triggers: part 3 only) and 202 (the gate), the ADR-register rows at 1104
-  (0004) and 1105 (0005), the changelog table's end;
-  `docs/roadmap.md:82`; `script_reference.md:40`; `merge_pr.sh` header
-  (6-8, 49-55, 87-105, 148-153, 156, 1746, 1764, 2167-2205);
-  `_bookkeeping.sh` header (consumer list). The `inspiration_*` digests are
-  history and are not edited. `orchestrator` carries no wait wording
-  (grep empty); this list is the contract, re-grep at implementation for
-  anything it missed.
+## The ordering condition (owner answer O3, "pulled on every machine")
 
-## Approach (the merge-script part, one pull request)
+O3's words, quoted above, contain no ordering. The condition comes from the
+host's decision at the 2026-12-01 15:04 checkpoint (listed for his veto, not
+vetoed) and the first plan review's finding 6: Part 3 comes after the
+merge-script part is merged *and pulled on every machine*, because a machine
+whose main checkout still has the old `merge_pr.sh` waits for CI on a
+workspace pull request, and once pull requests start no CI it waits 120 s and
+refuses ("no checks registered", with a `--no-wait` hint). That is loud, not
+silent, and passing `--no-wait` merges.
 
-The setting is **`ci_wait`**, value `wait` or `never`. `wait` is today's
-behaviour for the root's pull requests; `never` reads no CI verdict. The
-script resolves the root's value and acts on it identically for workspace,
-project, package and skill pull requests.
+- **Met on this machine** (checked 2026-12-02): the main checkout is at
+  `43054fe3`, equal to `origin/main` after a fetch, and
+  `ci_wait.sh --root workspace --source` there prints `never (.agent/workspace_settings in the main checkout)`.
+- **Not checkable from here: the other machine(s).** The owner's check, one
+  command in that machine's main checkout:
+  `.agent/scripts/ci_wait.sh --root workspace --source` must print `never`
+  (an older checkout has no such script or prints nothing); the cause is
+  `git pull` there. The host repeats the check on this machine at the merge
+  checkpoint and states the other machine's status in it. Listed as **Q3**.
 
-1. **Where each root's value lives.**
-   - Workspace: a new tracked file `.agent/workspace_settings`, flat key=value
-     in the same grammar as `projects.d/<name>` (split at the first `=`,
-     `#` lines ignored), holding `ci_wait=never`. Tracked, so every machine
-     has the same value after a pull; the per-machine `settings.local` is
-     refused for this because it would differ between machines. **The script
-     reads it from `$ROOT_DIR/.agent/workspace_settings`**: the main checkout
-     the script already resolves (`merge_pr.sh:236`) and where it reads
-     `projects.d` and the registry, never from beside the running script.
-     `merge_pr.sh` is supported run as the copy inside the PR's own worktree
-     (`script_reference.md:40`), so a read beside the script would let a
-     branch under review set its own merge's wait (review M1). A machine that
-     has not pulled yet has no file and gets the default `wait`, the safe
-     side.
-   - **Why the two stores differ, and what follows** (review S6). The
-     workspace's value is tracked so every machine agrees; a project's value
-     lives in the per-machine `projects.d/<name>`, the only store the
-     workspace keeps for a project (it leaves in a project only what the
-     project chose to carry). So a project's `never` is set once on every
-     machine; a machine without it waits (the safe side), and if that
-     project later drops its pull-request CI, that machine's merge waits
-     120 s and refuses with the never-registered hint. Said in the key's
-     documentation.
-   - Project (and a package pull request, which takes the value of the
-     project that hosts it, found as the script already finds it; an
-     unresolvable one gets `wait`): the new key `ci_wait` in
-     `.agent/projects.d/<name>`, set with `project_setting.sh set <name>
-     ci_wait=never`, read with `get`. It is per machine like every project
-     key. Its default is absent = `wait` (QA).
-2. **Reader.** One small sourced helper (`.agent/scripts/_ci_wait_setting.sh`,
-   `ci_wait_for <kind> <project>` printing `wait` or `never`) so the script has
-   one call and the two stores stay behind it. It reuses the registry's flat
-   readers: `_project_file_parse` for `projects.d`, and for the tracked
-   workspace file the existing tracked flat key=value reader
-   `_registration_conf_parse` / `registration_conf_get`
-   (`_project_registry.sh:2394, 2476`), the way read at implementation (S9).
-   If neither can be called for the workspace file, the helper carries a
-   small reader of the same grammar and a test proves they agree.
-   **The project name** (S8): a single-repository project's registry name is
-   not a path and `merge_pr.sh` holds only `PJ_REPO_ROOT`. The name comes from
-   the same registry resolution `wt_resolve_project_repo_root`
-   (`_worktree_helpers.sh:217`) uses (the `--project` argument, else the
-   registry entry whose root is `PJ_REPO_ROOT`), never from a path's last
-   component. A package pull request uses `PKG_WT_PROJECT`
-   (`merge_pr.sh:695`). A skill pull request (`onboard-project`) takes its
-   project's value the same way. A pull request classified `package` with no
-   manifest (a project merged with `--repo`) has no resolvable name and
-   waits.
-   **One command** (S2): `.agent/scripts/ci_wait.sh --root workspace` or
-   `--project <name>` prints the resolved value, one word, and with
-   `--source` also where it came from. It wraps the helper; `merge_pr.sh`
-   and the loop both use it. run-issue steps 4 and 9 run it and scope the
-   loop's own CI holds (the re-fetch bullet, the pre-checkpoint
-   confirmation, "do not let a pending-CI triage reach `merge_pr.sh`") by its
-   answer; the skill never writes "the workspace never waits".
-3. **Values and errors.** Only `wait` and `never`. Anything else, or a
-   duplicate or empty value, refuses with exit 2 before Step 1's roadmap push and before anything is
-   merged, naming the file and the allowed values. Never a silent fall back
-   to `wait`: a typo that should have skipped the wait must be seen. An
-   absent key or file is the default `wait`, not an error. **Every run
-   prints the value in use and its source** (`ci_wait=wait (default: no key
-   in projects.d/<name>)`, `ci_wait=never (.agent/workspace_settings in the
-   main checkout)`), not only under `never`, so a choice that was not honoured
-   is visible (S8). The header's exit-code list names exit 2 for an invalid
-   setting.
-4. **What `never` does** (all kinds, one path). No CI verdict is read: the
-   Step 2 target decision shrinks to the SHA the pending-review hold reads
-   (`HEAD_NOW`, else `HEAD_REVIEWED`; the `HEAD_NOW` fetch stays); the
-   bookkeeping walk-back for the CI target, the workflow count and the
-   verdicts (`success`, `failed`, `never-registered`, `no-ci`, `timeout`,
-   `api-error`) are not reached; "No CI configured" is not reached. The review
-   SHA's fallback when the walk does not complete is `HEAD_REVIEWED` (review
-   finding 6 of the earlier revisions: not `HEAD_NOW`, which can be this
-   run's own record commit). The **pending-review hold stays** as behaviour:
-   one `_ci_poll_state` read of the review SHA per poll, the CI part of the
-   answer ignored, an `error` read retried until the grace deadline then
-   refused as `review-unreadable`; the "CI failed" stderr line is silenced in
-   this mode. Limits and env names (`MERGE_PR_CI_*`) are unchanged. The
-   first line reads: `  ci_wait=never for this root; checking only for a
-   review still in progress on <sha>`. With `--allow-pending-review`
-   under `never` there is nothing left to read and the loop is skipped (S9).
-   The mergeability settle (#290) runs as today.
-5. **`--no-wait`.** Accepted for every kind, as today: it skips the CI wait
-   *and* the pending-review hold for one merge and is still passed only on
-   the owner's answer (run-issue step 11). Not refused, not renamed. So
-   `ci_wait=never` and `--no-wait` differ by the hold, stated in the header.
-   Error hints at 2167-2179 name both the flag and the setting.
-6. **Comment fix.** The comment at 148-153 is reworded to say a review
-   check-run in flight is one a person requested by hand (the loop requests
-   none since pull request 639).
-7. **The workspace's own value is set in this pull request.** The tracked
-   file lands with `ci_wait=never`, so this pull request's own merge (run by
-   the old script from the old checkout) still waits; later merges, after the
-   pull, do not.
-8. **Not in this part.** No change to `validate.yml` (Part 3). The merge
-   gate's difference by kind stays: enforced for workspace pull requests,
-   report-only for project, package and skill ones (project timelines and the
-   issue 265 follow-ups decide that), so "merges behave the same" covers the
-   CI wait and not the gate. No "main is
-   red" line in the script (the sit-rep owns it; decided earlier and kept).
-   No new `Copilot` or review behaviour.
+## Facts read from the code (2026-12-02)
+
+- `.github/workflows/` holds one file, `validate.yml` (the sit-rep script
+  and its tests refer to it only as fixtures). Triggers: `push` to `main`,
+  `feature/**`, `fix/**`; `pull_request` to `main`. No `concurrency`, no
+  `schedule`, no `workflow_dispatch`, no path filters. Four jobs:
+  `validate-scripts` (Lint, Python 3.10), `validate-adapter-contract`
+  (3.10), `validate-repos-manifest` (matrix 3.10 and 3.14, fail-fast off),
+  `validate-documentation`.
+- `.agent/templates/ai-review.yml` is a template for other repositories, not
+  a workflow of this one: untouched. GitHub's own Copilot reviewer workflow
+  (`dynamic/`) is not ours and is left out by the sit-rep and `merge_pr.sh`.
+- `sitrep_ci_main.sh` already counts the events `push`, `schedule` and
+  `workflow_dispatch` on the default branch (line 198) and
+  `test_sitrep_ci_main.sh` has cases for all three (lines 200, 359, 370,
+  379, 599). So the red-main line already reads what these triggers produce:
+  no change to the script, the sit-rep, or those tests.
+- Branch protection: the one ruleset on `main` (`require_pr`) has the rules
+  `deletion`, `non_fast_forward`, `pull_request`; classic protection is
+  absent (re-read 2026-12-02). No required status check names a job of this
+  workflow, so removing the pull-request trigger cannot leave a pull request
+  waiting for a check that never reports. The repository is public.
+- GitHub reads a `pull_request` or `push` workflow from the version in the
+  commit the event concerns. Once this part's branch carries the edited
+  file, its own pushes and its pull request start **no** CI. Its first run
+  is the push to `main` at merge. Nothing waits for it (`never`).
+- Texts that become false or incomplete once pull requests start no CI
+  (grep of `CI on each push`, `every push`, `feature/**`, `PRs to main`,
+  2026-12-02; the list is the contract, re-grep at implementation):
+  - `.claude/skills/address-findings/SKILL.md:275-278` names the old
+    triggers ("on pushes to `main`, `feature/**` and `fix/**` and on PRs to
+    main").
+  - `.agent/scripts/dispatch_phase.sh:86` (header) and `:625` (the hook
+    rule sent to every dispatched workspace pass: "and CI checks every
+    push"); pinned by `test_dispatch_phase.sh:963`.
+  - `.agent/scripts/tests/run_script_tests.sh:156` ("CI checks every
+    push"), `.pre-commit-config.yaml:94` (comment: "on every push"),
+    `.agent/knowledge/script_reference.md:65` ("CI ... checks every push").
+  - `.claude/skills/run-issue/SKILL.md:1499-1500` (the reason given for not
+    pushing record-only commits: "each push starts CI runs"). The rule
+    stays; its stated reason is true only for a root whose pull requests run
+    CI.
+  - `docs/design.md`: the rules row for "Hooks are not skipped" (line 199:
+    "The Lint job runs `make lint`" with no word on when), the paragraph
+    under the rules table that defines the `CI` value (186-192), the Merge
+    gate bullet (971-973), the ADR-0004 and ADR-0005 register rows (1121,
+    1122), the change log.
+- Verified true as they stand (scoped by `ci_wait.sh` or about `wait` roots
+  only), so not edited: `run-issue` steps 4, 9 and 11 (lines 523,
+  1030-1100, 1605-1612: "where this root's `ci_wait` is `wait`", the
+  `**CI**: pending` / `none` rules, the re-fetch's CI bullet);
+  `triage-reviews/SKILL.md:440-460` (`none` is already "no check ran on the
+  head"; `pending`'s caller re-check is scoped to `wait`);
+  `host_standing_rules.md` rows 27, 32 (its CI-on-each-push clause is
+  "where the root's `ci_wait` is `wait`"), 76-80; `merge_pr.sh` and its
+  header (a project under `wait` whose pull request has no check-runs ends
+  as `no-ci` or `never-registered`, as today, about that project's own CI;
+  the workspace's workflow is not a project's); `sitrep/SKILL.md:69, 1049`.
+  The roadmap's Path 3 line (`docs/roadmap.md:82`, "Whether a merge waits
+  for CI is each root's choice, and CI still catches defects (#550)",
+  check `gh-issue 550 closed`) is true in its words once this part lands;
+  its check flips when the pull request merges and closes the issue, so no
+  edit.
+
+## Approach (one pull request)
+
+1. **`.github/workflows/validate.yml`: the triggers, nothing else** (O3).
+   - `on:` becomes `push` with `branches: [main]`, `schedule` with one cron
+     entry (`17 6 * * *`, UTC, about 01:17 US Eastern: off the hour, when
+     nobody is working; mechanism, for veto), and `workflow_dispatch`.
+     No `pull_request`, no `feature/**` or `fix/**`, no `paths`.
+   - A top-level `concurrency` with
+     `group: validate-${{ github.ref }}` and `cancel-in-progress: true`: a
+     newer run on the same ref cancels the older. A push and a scheduled
+     run on `main` share a group, so they cancel each other; both test the
+     same head, and the sit-rep treats an all-cancelled history as unknown,
+     never green.
+   - The four jobs, their names, steps, `SKIP` list and the Python matrix
+     (3.10 and 3.14) are unchanged, so the sit-rep's per-workflow reading
+     and its history stay continuous.
+   - To run CI on a branch before it merges, start it by hand:
+     `gh workflow run validate.yml --ref <branch>` (the manual trigger, and
+     the only way now). It runs on that ref and is not a check of `main`
+     for the sit-rep (it reads runs with `--branch main`).
+   - Changing CI is Ask First. **Covered by O3**: the triggers, the
+     cancelling group, Python versions, no path filters, "daily". **Not
+     spelled out in O3, listed for veto**: the cron time `17 6 * * *`, and
+     the group key `validate-${{ github.ref }}`.
+2. **The ADR rewording the owner deferred, with this part's clause**, in the
+   four places below (final text in the next section). Order of the clause:
+   the merge-time statement first, then where CI runs.
+3. **Texts made false by the triggers** (Ask First: instruction files; named
+   in the table below and approved at the plan checkpoint, **Q2**):
+   - `address-findings/SKILL.md:275-278`: the sentence ends "and CI after
+     the merge: the workspace's CI runs on `main` after a merge and daily,
+     no longer on pull requests, and `merge_pr.sh` waits for CI only where
+     the root's `ci_wait` is `wait` (`ci_wait.sh` prints a root's value)".
+   - `dispatch_phase.sh` header 86 and handoff 625: "and CI checks every
+     push" becomes "and CI checks `main` after the merge". The suite
+     `test_dispatch_phase.sh:963` pins the old words and changes with it.
+   - `run_script_tests.sh:156`, `.pre-commit-config.yaml:94` (comment
+     only), `script_reference.md:65`: the same two words.
+   - `run-issue/SKILL.md:1499`: "because each push starts CI runs" becomes
+     "because each push can start CI runs (the workspace's start none now;
+     a root whose pull requests run CI still pays for each) and on
+     2026-11-13 most pushes ... carried records only"; the rule is
+     unchanged. `test_skill_paths.sh:1061` pins the rule's heading, not the
+     reason; re-checked at implementation.
+   - `docs/design.md` (ADR-0017, same change): the "Hooks are not skipped"
+     row (199) says the Lint job runs on `main` after the merge and daily,
+     not on pull requests, so a missed `--no-verify` shows after the merge;
+     the paragraph at 186-192 adds one sentence: a `CI` row is caught after
+     the merge, on `main` and daily, for the workspace; Merge gate bullet
+     971-973 and the register rows 1121-1122 as in the next section; a
+     change-log row.
+4. **The check that the file says what O3 approved.** A new hermetic suite
+   (below) pins the `on:` block, the jobs and the matrix, because no CI
+   runs on this pull request to prove the file and a broken file would show
+   only on `main`.
+5. **Verification before merge, since no CI runs on the branch**: the host's
+   full local pass (as for every workspace pull request); a YAML parse of
+   the file (`python3 -c 'import yaml,sys; yaml.safe_load(open(...))'`, a
+   one-off, not a test dependency) and `actionlint` if present on the
+   machine (say if absent); the new suite.
+6. **Verification after merge, by the host** (recorded in `progress.md`,
+   and on the issue when it closes): (a) the push-to-main run of
+   `validate.yml` starts and shows its four jobs (`gh run list --workflow
+   validate.yml --branch main --limit 3`); (b) one manual run on `main`
+   (`gh workflow run validate.yml --ref main`) starts and ends green, proving
+   `workflow_dispatch`; (c) the scheduled trigger is proved by the first
+   daily run: the next day's sit-rep line (`ci_main=`) names a run dated
+   after the merge, and the host notes it on the issue. The issue closes at
+   merge (`Closes #550`); (c) does not hold the close (D3).
+
+## Final text of the ADR sentences (to approve by name, **Q1**)
+
+Both changes are combined: the rewording the owner deferred ("the merge
+script does not wait for CI; CI holds the merge only where the hosting
+service itself requires the checks") and this part's clause (the workspace's
+CI "runs after the merge and on a schedule", true only once the triggers
+land). The workspace's repository requires no check today (ruleset above), so
+for it CI holds nothing.
+
+- **ADR-0004, third cell of the "CI + branch protection" row**
+  (`docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md:33`):
+
+  > Enforcement at merge time for a root whose `ci_wait` is `wait`; for a root that chose `never`, the merge script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks. The workspace's CI runs after the merge and on a schedule (ADR-0005 note, 2026-12).
+
+- **ADR-0005, the note after its Decision**
+  (`docs/decisions/0005-layered-enforcement-strategy.md:43`):
+
+  > Note (2026-12, issue 550): whether a merge waits for CI is each root's choice (`ci_wait`: `wait`, the default, or `never`). For a root that chooses `never`, the merge script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks: the workspace, whose repository requires none, backs that with its local full pass before the merge, and its CI runs after the merge, on a push to `main`, and daily on a schedule; a project that chooses it, without required checks, has only what its own CI checks after the merge, if it runs there. The layering is otherwise unchanged.
+
+- **`docs/design.md`, Merge gate bullet (lines 971-973)**: the sentences
+  "Under `never` it reads no CI verdict: for a root that chooses it, CI is
+  not a gate on the merge; the workspace backs that with its local full pass
+  before the merge, and a project that chooses it has only what its own CI
+  checks after the merge, if it runs there." become:
+
+  > Under `never` it reads no CI verdict and does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks; the workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs after the merge, on a push to `main`, daily, and when started by hand, never on a pull request; a project that chooses it, without required checks, has only what its own CI checks after the merge, if it runs there.
+
+- **`docs/design.md`, ADR-0004 register row (1121)**: "CI is a merge-time
+  gate only for a root whose `ci_wait` is `wait` (note, 2026-12)" becomes
+  "the merge script waits for CI only for a root whose `ci_wait` is `wait`,
+  and the workspace's CI runs after the merge and on a schedule (note,
+  2026-12)". **The ADR-0005 register row (1122)** ends "whether a merge waits
+  for CI is each root's choice, and the workspace's CI runs after the merge
+  and on a schedule (note, 2026-12)".
+
+If he says no to Q1, the implementation keeps 642's text in the two ADRs and
+the design, adds only the clause "the workspace's CI runs after the merge and
+on a schedule" in the design (not in the ADRs), and the plan notes the
+Codex suggestion as declined.
 
 ## Tests
 
-`test_merge_pr_gate.sh` copies the scripts into a sandbox without the
-workspace's tracked file, so every existing wait case keeps running on the
-default `wait` unmoved: the earlier plan's move of about 35 cases to a
-project sandbox is no longer needed. The workspace-kind calls that pass
-`--no-wait` only to skip the wait keep working. New cases (project and
-workspace sandboxes, same assertions in both):
+Suites that cover the changed files (the host's full pass runs all; a
+dispatched pass runs these):
 
-- `ci_wait=never`: merges with every check-run red, with every check-run
-  running, with nothing registered, with no workflow in the repository, and
-  with `gh api` for the workflow list failing; the stub's call record shows
-  no `actions/workflows` call and no `check-runs` read except the review
-  SHA's.
-- `ci_wait=never` keeps the hold: a running review check-run refuses
-  (`--allow-pending-review` merges); an unreadable review state refuses at
-  the grace deadline; a failed first read of the review SHA does not release
-  the hold (twin of ci-33/34); an unreadable parent in the walk.
-- `ci_wait=wait` explicit, key absent and file absent each behave as today.
-- A bad value (`ci_wait=sometimes`), a duplicate and an empty value refuse
-  with exit 2, nothing merged, nothing pushed.
-- `--no-wait` is accepted with `never` and with `wait`, for workspace,
-  project and package pull requests.
-- A package pull request takes its project's value; an unresolvable one
-  waits.
-- The real `.agent/workspace_settings` holds `ci_wait=never` (a one-line test
-  in a new `test_ci_wait_setting.sh`, exec bit set with `chmod +x`) and the
-  helper reads both stores, including a file with CRLF and a `#` line.
-- M1: a worktree copy of the script whose branch's
-  `.agent/workspace_settings` says `never` while the main checkout's says
-  `wait` waits; the reverse (branch `wait`, main `never`) does not.
-- A single-repository project pull request whose registry name differs from
-  its folder name reads its own `projects.d/<name>`; a project-side skill
-  pull request takes its project's value; a project pull request merged with
-  `--repo` (package, no manifest) waits; the bad-value refusal happens
-  before Step 1's roadmap push (the stub shows no push).
-- Every run prints the value and source line; `ci_wait.sh` prints the
-  resolved value for both kinds.
-- `test_project_setting.sh` (or the existing registry test): `set`, `get`,
-  `unset` of `ci_wait`; a bad value refused; `list` shows it; the key is in
-  the known-keys message.
-- Sandbox copy lists gain `_ci_wait_setting.sh` and `ci_wait.sh`:
-  `test_merge_pr.sh` (176), `test_merge_pr_gate.sh` (150) and
-  `test_merge_pr_skill.sh` (106). `test_package_issue_loop.sh` copies the
-  whole scripts folder and needs nothing. Their assertions about the
-  workspace wait, found by grep at implementation, change with the part.
+- **New `test_validate_workflow.sh`** (hermetic, reads the real
+  `.github/workflows/validate.yml`; no YAML library needed, since CI's Lint
+  job cannot assume one: it cuts the `on:` block out by text and compares it
+  with the expected block). Cases: the `on:` block is exactly `push` to
+  `main`, `schedule` with one cron entry, `workflow_dispatch`; no
+  `pull_request`, no `feature/**` or `fix/**`, no `paths`; the
+  `concurrency` group and `cancel-in-progress: true` are present; the four
+  job ids and their `name:` lines are as before; the matrix is `['3.10',
+  '3.14']`; the `SKIP` list of the Lint job is unchanged. A negative case
+  runs the same checks on a sandbox copy with `pull_request` added and
+  expects the failure. `chmod +x`; it needs a `ROOT_READERS` entry in
+  `test_script_tests_hook_scope.sh` (a suite that reads the real root; the
+  merge-script part's `test_ci_wait_setting.sh` hit this in its round 2),
+  and whether `.github/workflows/` is inside the hook's `files:` scope
+  (`.pre-commit-config.yaml`, guarded by that same suite) so a commit that
+  edits only `validate.yml` runs it locally is read at implementation; if it
+  is not, the scope gains `.github/workflows/` (a config edit, named here)
+  or the suite is left to the host's pass and CI's all-files run, and the
+  entry says which.
+- **`test_dispatch_phase.sh`**: the assertion at 963 changes to the new
+  handoff words; add the negative (`!= *"CI checks every push"*`).
+- **`test_skill_paths.sh`**: a case that `address-findings` no longer names
+  `feature/**` (the old triggers) and says CI runs after the merge; the
+  existing `run-issue` pins (926, 1061) still pass.
+- **`test_sitrep_ci_main.sh`**, **`test_merge_pr*.sh`**,
+  **`test_ci_wait_setting.sh`**: unchanged and rerun; they already cover
+  `schedule` and `workflow_dispatch` runs on the branch, the `never` path
+  with no check-runs, and the workspace value (`never`).
+- The text edits to `docs/design.md`, the ADRs and `script_reference.md` are
+  covered by `check_design_anchors.sh` and the documentation hooks in the
+  pass; no suite pins their words.
 
 ## Files to Change
 
 | File | Change |
 |---|---|
-| `.agent/workspace_settings` (new, tracked) | `ci_wait=never`, one comment line saying what it is |
-| `.agent/scripts/_ci_wait_setting.sh` (new) | the reader, one function |
-| `.agent/scripts/ci_wait.sh` (new) | prints a root's resolved `ci_wait` (and source) for the loop and the script |
-| `.agent/scripts/tests/test_merge_pr.sh`, `test_merge_pr_gate.sh`, `test_merge_pr_skill.sh` | sandbox copy lists, new cases |
-| `.agent/scripts/merge_pr.sh` | read the value after the kind is known; `never` path; messages; header; comment at 148-153; usage |
-| `.agent/scripts/_project_registry.sh`, `project_setting.sh` | `ci_wait` key and its validation; header text |
-| `.agent/projects.local.example`, `onboard-project` text | list the key (per machine), optional, with the line "a project has no local full pass: `never` leaves CI as the only check, after the merge" |
-| `.agent/scripts/_bookkeeping.sh` | header only if the consumer list changes |
-| `.agent/scripts/tests/*` | as under Tests |
-| `.claude/skills/run-issue/SKILL.md` | steps 4 (522-523), 9 (1024-1026, 1050-1066, 1571-1578: scoped by `ci_wait.sh`), 11 (`--no-wait` wording), the "no new CI wait" sentences |
-| `.claude/skills/address-findings/SKILL.md` | 207 and 275-277 |
-| `.agent/knowledge/host_standing_rules.md` | rows at 27, 32 and 76-78; the Hook-rule row's "CI on each push is the check" becomes per root |
-| `.claude/skills/triage-reviews/SKILL.md` | 456 and 458-459 |
-| `docs/design.md` | Merge gate bullets (945, 957-958), 972, rules row 202, ADR-register rows 1104-1105 (this part's half of the note only), the changelog; and **Registry and adapters** (settings-file keys at 468-478, the workspace's settings stores at 432-440) for the new key and file (S4) |
-| `docs/decisions/0005*.md`, `0004*.md` | only if O-1 is yes: the per-root amendment below; "CI after the merge and on a schedule" is NOT in this part (S1) |
-| `docs/roadmap.md` | Path 3 line at 82: wording true after this part |
-| `.agent/knowledge/script_reference.md` | `merge_pr.sh` entry, the new helper |
-
-## Part 3 (a later pull request, last): the workflow triggers
-
-Per O3, after this part is merged and pulled on every machine: `validate.yml`
-triggers become `push` to `main`, a daily `schedule`, and `workflow_dispatch`;
-the `pull_request` and `feature/**` and `fix/**` push triggers are removed; a
-`concurrency` group cancels an older run on the same ref; Python 3.10 and
-3.14 stay; no path filters. Changing CI is Ask First and is covered by O3. The
-text that is true only after the triggers (the roadmap line, the design's
-rules row 199, the `**CI**: none` wording, and the ADR-0005/0004 clause "CI
-runs after the merge and on a schedule" with the matching register-row
-text) moves in that pull request. Its own plan
-revision follows when it starts.
-
-## Decisions made here (listed for veto; each with what undoing costs)
-
-- **D1 name and values**: `ci_wait` = `wait` | `never`. Undo: rename in one
-  helper, two stores and the tests; cheap before anyone sets it.
-- **D2 workspace value in a tracked `.agent/workspace_settings`**, not
-  `settings.local` (per machine) and not an env var. Undo: move one line and
-  the reader's path; cheap.
-- **D3 default `wait` when absent**, including on a machine that has not
-  pulled. Undo: one default; it would also change what every project is told.
-- **D4 a bad value refuses (exit 2)**, never falls back. Undo: cheap.
-- **D5 `--no-wait` stays valid for every kind and keeps skipping the hold**;
-  the old plan's refusal on workspace is dropped. Undo: cheap.
-- **D6 the pending-review hold stays under `never`** (it guards a review a
-  person requested, not CI). Undo: cheap, but it would let a merge go past a
-  review in flight.
-- **D7 a package pull request takes its hosting project's value.** Undo:
-  cheap.
-- **D9 one printing command (`ci_wait.sh`) is how the loop reads the
-  value**, so no text hard-codes a root's choice. Undo: cheap.
-- **D8 no replacement local pass is added for projects.** A project that
-  chooses `never` is told that CI after the merge is then its only check.
-
-## Prior Art
-
-The existing wait is one path and the existing project settings are the
-mechanism; both are reused. The earlier "workspace only" 2b is dropped (the
-owner's restated goal). Nothing new is built beyond one key, one tracked file
-and one reader.
+| `.github/workflows/validate.yml` | triggers, `concurrency` (Ask First, O3) |
+| `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md` | the "CI + branch protection" cell, text above (Q1) |
+| `docs/decisions/0005-layered-enforcement-strategy.md` | the note, text above (Q1) |
+| `docs/design.md` | rules row 199, paragraph 186-192, Merge gate bullet 971-973, register rows 1121-1122, change log row |
+| `.claude/skills/address-findings/SKILL.md` | lines 275-278 (Q2) |
+| `.claude/skills/run-issue/SKILL.md` | the reason at 1499 (Q2) |
+| `.agent/scripts/dispatch_phase.sh` | header 86 and handoff 625 (the text sent to agents; Q2) |
+| `.agent/scripts/tests/run_script_tests.sh`, `.pre-commit-config.yaml` | comment lines 156 and 94 only |
+| `.agent/knowledge/script_reference.md` | line 65 wording |
+| `.agent/scripts/tests/test_validate_workflow.sh` (new), `test_script_tests_hook_scope.sh`, `test_dispatch_phase.sh`, `test_skill_paths.sh` | as under Tests |
+| Not edited, checked: `triage-reviews`, `host_standing_rules.md`, `orchestrator`, `merge_pr.sh`, `sitrep_ci_main.sh`, `sitrep/SKILL.md`, `docs/roadmap.md`, `principles_review_guide.md` rows 39-40 (they cite ADR-0004/0005's layering, which the note leaves as is) | |
 
 ## Serves
 
-Goals "Modular" ("the same process and standards used on projects", the one
-the owner's question appeals to), "Light touch" and "A safeguard has to earn
-its cost" (README `## Workspace goals`), and the principle "Put each thing at the level it
-applies to"; `docs/design.md#merge-gate` and `docs/design.md#rules`.
+README `## Workspace goals`: "A safeguard has to earn its cost" and "Light
+touch" (a wait that finds nothing the local pass does not is removed, the
+check kept after the merge); `docs/design.md#merge-gate` and
+`docs/design.md#rules`; roadmap Path 3 ("less waiting for the same care").
 
 ## Design Picture
 
-Changes `docs/design.md#merge-gate` (the wait is a per-root setting read by
-one path), the gate's rules row (202), and
-`docs/design.md#registry-and-adapters` (the new `projects.d` key and the
-tracked workspace file); no other section. ADR-0017 applies: the
-design is edited in the same pull request.
+Changes `docs/design.md#merge-gate` (when the workspace's CI runs),
+`docs/design.md#rules` (the Hooks row and the `CI` value's meaning) and
+`docs/design.md#decision-register` (rows 0004 and 0005), in this pull
+request (ADR-0017).
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Put each thing at the level it applies to | One code path and one setting name for every kind; the value is per root. |
-| Ask about what matters | QA and QB asked and answered; D1 to D9 listed for veto. |
-| Name the rule before bending it | The new setting is Ask First and named in QB; the ADR amendments are O4's. |
-| A change includes its consequences | The files table above. |
-| Know whether it works | Tests for both stores and both values; the sit-rep's red-main line is the after-the-fact signal. |
-| Only what's needed | One key, two values, no new review or CI behaviour. |
+| Ask about what matters | Q1 to Q3 only; the cron time, group key and the rest are listed for veto. |
+| Name the rule before bending it | Changing CI and instruction files are Ask First: each file named above; O3 covers the triggers; the ADR text is asked by name. |
+| A change includes its consequences | Every text found false by the triggers is in the table; the ones verified true are listed so they are not re-checked. |
+| Know whether it works | A new suite pins the file; no PR CI means the push-to-main run, a manual run and the first scheduled run are read after the merge. |
+| Only what's needed | Triggers and one concurrency group; no new job, no path filter, no scheduled CI of our own. |
+| Verify before claiming | Triggers, ruleset and sit-rep events read from the files and `gh` on 2026-12-02. |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| ADR-0005, ADR-0004 row | Yes | Per-root wait note: the owner's yes/no O-1 below (wider than O4). The "CI after the merge" clause moves to part 3. |
-| ADR-0013 | Yes | The timeline entries. |
+| ADR-0005, ADR-0004 row | Yes | Reworded as above; owner decision, asked by name (Q1). |
+| ADR-0013 | Yes | Timeline entries. |
 | ADR-0017 | Yes | Design edited in the same pull request. |
-| ADR-0011 | No | A registry key, not an adapter verb. |
+| ADR-0011 | No | No adapter change; the adapter-contract job is unchanged. |
 
-## Asked by name at the plan checkpoint
+## Consequences
 
-- The new setting itself (Ask First) is approved by his "Looks good".
-- **O-1 (his, yes/no): may this part amend ADR-0005 and ADR-0004's row so the
-  merge-time CI enforcement is each root's choice?** He approved in O4 an
-  amendment for the workspace only. This one is wider: ADR-0005's core claim,
-  CI plus branch protection as the merge-time enforcement layer, stops
-  holding for every root that chooses `never`, not just the workspace.
-  Proposed text, dated 2026-12 and added in place:
-  - ADR-0005, a note after its Decision: "Note (2026-12, issue 550): whether
-    a merge waits for CI is each root's choice (`ci_wait`: `wait`, the
-    default, or `never`). A root that chooses `never` relies on its local
-    full pass before the merge, and CI is then a check after the merge, not
-    a gate on it. The layering is otherwise unchanged."
-  - ADR-0004, the row "CI + branch protection | No | Enforcement at merge
-    time" gets, in its third cell: "Enforcement at merge time, for a root
-    whose `ci_wait` is `wait`; after the merge for a root that chose `never`
-    (ADR-0005 note, 2026-12)."
-  - Not in this text, moved to part 3 (true only after its triggers): "CI
-    runs after the merge and on a schedule".
+| If we change... | Also update... | Included? |
+|---|---|---|
+| Triggers | texts naming them (address-findings, handoff, comments, script_reference, design) | Yes |
+| No PR CI | `**CI**: none` on every workspace pull request; already read as "no check ran" | Checked, no edit |
+| No PR CI | a defect reaches `main` before CI sees it | Known and accepted (A, O1); the local full pass and the red-main line are the answer |
+| A feature-branch run | by hand only: `gh workflow run validate.yml --ref <branch>` | In the design bullet |
+| An old checkout elsewhere | its merge waits 120 s then refuses | The ordering condition, Q3 |
 
-  Alternatives: (a) describe the per-root setting in `docs/design.md` and the
-  setting's own documentation, and amend ADR-0005 for the workspace only (O4
-  as approved), leaving the record's claim as written for projects; (b) a new
-  decision record for the per-root wait, leaving ADR-0005 and ADR-0004
-  untouched. If he says no, the implementation takes (a) and the files
-  table's ADR row narrows to the workspace.
+## Decisions made here (listed for veto; each with what undoing costs)
 
-## Open questions for the owner
+- **D1** cron `17 6 * * *` UTC. Undo: one line.
+- **D2** concurrency group `validate-${{ github.ref }}`, `cancel-in-progress: true` on every ref. Undo: one block.
+- **D3** the issue closes at merge; the first scheduled run is read the next day by the sit-rep and noted on the issue, and does not hold the close. Undo: close later.
+- **D4** the check of the file is a text-pinning suite with no YAML library. Undo: replace one suite.
+- **D5** no change to `sitrep_ci_main.sh` or the sit-rep (they already count the three events). Undo: n/a.
+- **D6** the record-only-commit rule keeps its rule and loses only its stale reason.
 
-O-1 above. D1 to D9 are mechanism decisions awaiting veto only.
+## Questions for the owner at the plan checkpoint
+
+- **Q1 (his, by name)**: approve the ADR-0004 cell and the ADR-0005 note exactly as written above (both changes combined), plus the two design echoes. An edited decision record is his decision.
+- **Q2 (yes/no)**: approve editing the named instruction files and the handoff text (`address-findings` and `run-issue` skills, `dispatch_phase.sh`'s hook-rule text), and the workflow file itself within O3 as listed.
+- **Q3 (his, one command)**: has the other machine pulled main (`ci_wait.sh --root workspace --source` there prints `never`)? If not, it must before this part merges, or its first merge after it waits 120 s and needs `--no-wait`.
 
 ## Estimated Scope
 
-Two pull requests remain: the merge-script part (a gate change, reviewed at
-that level) and Part 3. The merge-script part is smaller than the earlier
-"workspace only" 2b, since the existing wait cases are not moved.
+A single pull request, `Closes #550`: one workflow file, four short text
+edits, two ADR sentences, design edits, one new hermetic suite and two small
+test edits. It is the last part of the issue.
