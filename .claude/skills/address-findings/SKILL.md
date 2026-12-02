@@ -205,7 +205,8 @@ A dispatched pass whose handoff carries the hook rule (step 3) runs no
 full pre-commit pass over the branch: that pass is the host's, before
 the push (`run-issue` step 7) and again before the merge question when
 code changed or main moved (step 9), and after publish CI checks every
-push. Follow the rule as the handoff prints it: run the
+push it runs on (a gate on the merge only where the root's `ci_wait` is
+`wait`, `run-issue` step 9). Follow the rule as the handoff prints it: run the
 suites that test what you changed, each on its own with
 `bash <worktree>/.agent/scripts/tests/<suite>`, the issue worktree's own
 copy (never `$WS_ROOT`'s, which is the main checkout's): for each script
@@ -274,7 +275,8 @@ The checks on a dispatched pass's commits are the host's full pass before
 the push and again before the merge question when code changed or main
 moved, and CI after the push: `make lint` runs every hook on all files on
 pushes to `main`, `feature/**` and `fix/**` and on PRs to main, and
-`merge_pr.sh` waits for it.
+`merge_pr.sh` waits for it where the root's `ci_wait` is `wait` (the
+default; `.agent/scripts/ci_wait.sh` prints a root's value).
 
 ### Next step
 

@@ -519,8 +519,9 @@ pass is the host's: when the `publish` checkpoint is raised (step 7),
 where a failed pass runs again once its fix is approved, and again before
 the merge question when code changed or main moved since the last pass
 (step 9, "The full pass again, before the merge question").
-After publish, fix passes follow the same rule and CI on
-each push is the check, confirmed before the merge checkpoint (step 9).
+After publish, fix passes follow the same rule; where this root's merges
+wait for CI (its `ci_wait` is `wait`, step 9), CI on each push is the
+check, confirmed before the merge checkpoint.
 Review phases and project handoffs carry no
 such rule: a project pass commits with every hook, and the host runs no
 full pass for it.
@@ -1018,12 +1019,35 @@ history, and `triage-reviews` reads every one, whatever its `commit_id`.
 A review that lands after triage, or on an earlier commit of the round,
 is caught by the re-fetch before every merge checkpoint (below).
 
+**This root's CI wait.** Whether a merge waits for CI is each root's
+choice, its `ci_wait` setting (issue 550): `wait`, the default, or
+`never`. Read it once per run, before the first CI hold below, with the
+command `merge_pr.sh` itself agrees with (it reads the same value through
+the same helper):
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/ci_wait.sh" --root workspace --source      # <type> workspace
+"$WS_ROOT/.agent/scripts/ci_wait.sh" --project <project> --source   # <type> project
+```
+
+It prints `wait` or `never` and where the value came from. Never write a
+root's choice into this skill's reasoning from memory; read it. Under
+`wait`, every CI hold below applies. Under `never`, `merge_pr.sh` reads
+no CI verdict, so the loop holds nothing for CI either: the CI bullet of
+the re-fetch, the CI paragraph after it and the pending-CI precondition in
+step 11 do not apply, and a CI result the re-fetch shows is still said in
+the dialog as it is (a failure quoted, below), never as passed. A non-zero
+exit (an invalid setting) is said to the owner at the next checkpoint:
+`merge_pr.sh` refuses the same setting with exit 2 before it pushes
+anything.
+
 When CI has not settled, say so in the dispatch: the `## Integrated
 Review` records `**CI**: pending` (a value in `triage-reviews`' own `**CI**`
 vocabulary) instead of `all-pass` / `failures-noted`; a head on which no
-check ran is `**CI**: none`, never `all-pass`. `merge_pr.sh` still
-gates the merge on CI regardless — triaging early never merges anything
-early.
+check ran is `**CI**: none`, never `all-pass`. Where this root's `ci_wait`
+is `wait`, `merge_pr.sh` still gates the merge on CI regardless —
+triaging early never merges anything early.
 
 **Fetch again before every merge checkpoint.** Before presenting any
 `merge` checkpoint, and so before step 9a, which runs after this check,
@@ -1047,7 +1071,8 @@ Two checks on its output:
   triage keeps its `review_id` and is not read again (GitHub gives no
   edit time). That triage lists it, so the next fetch finds it read:
   each review sends the host back to triage at most once.
-- **CI.** On every re-fetch, whatever triage recorded, a
+- **CI** (where this root's `ci_wait` is `wait`). On every re-fetch,
+  whatever triage recorded, a
   `Warning: Failed to fetch CI check-runs` on its stderr means CI is not
   known and is treated as `pending`, never as no CI and never as CI
   finished. After an `## Integrated Review` that recorded `**CI**:
@@ -1058,12 +1083,15 @@ Two checks on its output:
   `pending`; and only a head on which still no check ran, read without
   that warning, is said in the dialog as no CI, never as CI passed.
 
-After publish, CI on each push is the check on
-a fix pass's commits: under the Hook rule (step 4) the pass ran only the
-suites that test what it changed, and the host's full pass last ran
-before publish (step 7), so CI's verdict on the pushed head is confirmed
-before the merge checkpoint, never assumed. The host's own pass runs
-again before the merge question too (below).
+Where this root's `ci_wait` is `wait`, after publish CI on each push is
+the check on a fix pass's commits: under the Hook rule (step 4) the pass
+ran only the suites that test what it changed, and the host's full pass
+last ran before publish (step 7), so CI's verdict on the pushed head is
+confirmed before the merge checkpoint, never assumed. The host's own pass
+runs again before the merge question too (below); for the workspace under
+`never`, that pass is the check before the merge. A project under `never`
+has no such pass (step 4): only what its own CI checks after the merge, if
+it runs there.
 
 If CI has since *failed*, **do not dispatch anything off the table.** The
 loop was about to raise a checkpoint here anyway (`checkpoint:merge`, or
@@ -1540,7 +1568,9 @@ copy's `progress.md` is the committed one (else on the pull request); it stays
 report-only for every package pull request (a gap is recorded, the merge
 goes ahead). The gate enforces by default on workspace PRs (#300): a gap
 refuses with exit 1 and no entry. Only the owner says skip — `--report-only` (record and proceed),
-`--no-wait` (skip the CI wait) and `--allow-pending-review` (merge under a
+`--no-wait` (skip the CI wait and the review hold, for this one merge; a
+root that never waits says so in its `ci_wait` setting instead, step 9) and
+`--allow-pending-review` (merge under a
 review check-run that is still running) are passed only on the owner's
 explicit answer for that merge, never on the host's judgment. If the merge
 does not end merged *and* the run recorded a merge entry — a `--report-only`
@@ -1568,7 +1598,8 @@ issue, if any, starts with a fresh `/run-issue <N>` (step 13). `--pr
 merged`, given by hand, still short-circuits `next` to `action=done` before
 any worktree or progress resolution is attempted (row 1).
 
-One precondition belongs to step 9, not here: if the latest `## Integrated
+One precondition belongs to step 9, not here: where this root's `ci_wait`
+is `wait` and the latest `## Integrated
 Review` recorded `**CI**: pending`, CI is re-checked *before* the merge
 checkpoint is presented, and a CI failure is put to the owner at that
 checkpoint and recorded as `**Decision**: address`, which routes to
