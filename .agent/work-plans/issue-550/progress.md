@@ -1851,3 +1851,23 @@ Second triage, after the cold read. GitHub: 0 reviews, 0 inline comments, 0 conv
 - [ ] (suggestion, Local Review @ `00e1d8c`; OWNER DECISION, not for a fix pass: the cell and the ADR-0005 note are text he approved word for word at the plan checkpoint, 2026-12-01) Valid, low severity. The new ADR-0004 cell says CI + branch protection is "not a merge-time gate for a root that chose `never`". `ci_wait=never` only skips `merge_pr.sh`'s own CI wait (lines 1800-1804); the merge still goes through `gh pr merge "$PR_NUMBER" ... --merge` (line 2488), no `--admin`, so a repository whose rules require status checks still holds the merge at the hosting service, and branch protection (pull request required, no force push) applies either way. True for the workspace today only because its repository requires no checks (checked: classic protection on main is absent, rulesets on main are deletion, non_fast_forward, pull_request). The ADR-0005 note has the same imprecision ("For a root that chooses `never`, CI is not a gate on the merge"), as do `docs/design.md:971-973` and the 0004 register row at `docs/design.md:1121`, which echo it. Proposed minimal rewording for him: ADR-0004 cell: "Enforcement at merge time for a root whose `ci_wait` is `wait`; for a root that chose `never`, the merge script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks (ADR-0005 note, 2026-12)." ADR-0005 note: "Note (2026-12, issue 550): whether a merge waits for CI is each root's choice (`ci_wait`: `wait`, the default, or `never`). For a root that chooses `never`, the merge script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks: the workspace, whose repository requires none, backs that with its local full pass before the merge; a project that chooses it, without required checks, has only what its own CI checks after the merge, if it runs there. The layering is otherwise unchanged." If he takes it, `docs/design.md:971-973` follows ("the script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks") and the register row's "CI is a merge-time gate only for a root whose `ci_wait` is `wait`" becomes "the merge script waits for CI only for a root whose `ci_wait` is `wait`". — `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 09:52 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Full pass: passed on d36f303a, contains main e1cd7e21
+
+The owner's answer, verbatim, to "Q1 Reword these sentences, and if so before or after merging pull request 642?": "Merge now, reword in part 3 (Recommended)". The option's text as shown to him: "Merges pull request 642 as it stands (your merge answer). The proposed wording goes into the plan of the issue's last pull request (part 3, the CI workflow triggers), and F1 is ticked as deferred to it. Until then main carries the imprecise sentences."
+
+The dialog showed him the one open finding (the Codex cold read's suggestion on the ADR-0004 cell and the ADR-0005 note), both sentences as they stand and as proposed in the integrated review of 2026-12-02 00:20, and that two lines of the design document would follow.
+
+Checked before the merge: no pass was run again, the line above is the publish checkpoint's and still stands (`_bookkeeping.sh --review` from d36f303a to the head exits 0; origin/main after a fetch is still e1cd7e21 and the head contains it; the branch touches nothing under `tools/repos-manifest/`). `fetch_pr_reviews.sh --pr 642`: 0 reviews, 0 comments; CI: all 10 check-runs succeeded. The cold read already ran for this pull request (`cold_read=yes`).
+
+Carried to part 3 (the CI workflow triggers): the proposed rewording of the ADR-0004 cell, the ADR-0005 note, `docs/design.md` 971-973 and the ADR-0004 register row, as the integrated review gives it.
+
+Outside reviewers: Codex (cold read) ran, no must-fix, one suggestion (this one). Gemini and Codex ran in pre-push rounds 1 and 2. Copilot not requested.
