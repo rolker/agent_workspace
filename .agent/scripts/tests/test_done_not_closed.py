@@ -1320,6 +1320,38 @@ class RunTest(Base):
         rc, *_ = self.run_check(self.reader([issue(1, "x")]), FakeChat())
         self.assertEqual((rc, self.reason()), (75, "no issue list"))
 
+    def test_repo_owned_by_another_user(self):
+        """Suggestion: with no global config, git's safe.directory entries
+        are not read, so git refuses a repo another user owns; the result
+        says so, naming the repo, and the config isolation stays. A stub
+        git stands in for the ownership check (no second user needed)."""
+        stub = os.path.join(self.fx.base, "dubious")
+        real = shutil.which("git")
+        write(
+            os.path.join(stub, "git"),
+            f'#!/bin/sh\nif [ "$3" = "{self.fx.beta}" ]; then\n'
+            f"  echo \"fatal: detected dubious ownership in repository at '$3'\" >&2\n"
+            f'  exit 128\nfi\nexec {real} "$@"\n',
+        )
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        rc, _, counts, _ = self.run_check(
+            self.reader([issue(1, "x")]), FakeChat(oracle=oracle_for({}))
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(counts["repos_not_searched"], 1)
+        self.fx.write_work("repos.tsv", f"beta\t{self.fx.beta}\tmain\tsynth/beta\n")
+        rc, *_ = self.run_check(self.reader([issue(1, "x")]), FakeChat(oracle=oracle_for({})))
+        self.assertEqual(rc, 75)
+        reason = self.reason()
+        self.assertIn("no repo searchable", reason)
+        self.assertIn("beta", reason)
+        self.assertIn("owned by another user", reason)
+        self.assertIn("safe.directory", reason)
+        self.assertEqual(rx.env()["GIT_CONFIG_GLOBAL"], "/dev/null", "isolation unchanged")
+
     def test_every_list_failed_fails(self):
         rc, findings, *_ = self.run_check(self.reader(fail=True), FakeChat())
         self.assertEqual(rc, 1)

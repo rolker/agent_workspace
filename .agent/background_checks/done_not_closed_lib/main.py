@@ -8,10 +8,11 @@ with a verified citation become findings. The shim
 `main.py run`, or `main.py mark-wrong <id>`.
 
 Exit codes: 0 ran (an empty findings.jsonl is nothing found); 75 skipped,
-the reason in $BG_OUT/reason (no model set, no repo list, no items, no
-issue list); 1 failed (a state that cannot be read, every issue list
-failed with no roadmap items, three transport errors in a row), with a
-line on stderr, after writing what it has.
+the reason in $BG_OUT/reason (no model set, no repo list, no repo
+searchable (each repo and why), no items, no issue list); 1 failed (a
+state that cannot be read, every issue list failed with no roadmap items,
+three transport errors in a row), with a line on stderr, after writing
+what it has.
 """
 
 import glob
@@ -43,7 +44,7 @@ MARGIN = jd.MARGIN
 COUNT_NAMES = (
     "items_read judged reused settled_by_script not_judged_cap malformed uncited item_errors "
     "no_change_since issue_lists_failed carried_unknown carried_incomplete slug_unchecked "
-    "not_judged_time context_full budget_spent partial_repos short_answers"
+    "not_judged_time context_full budget_spent partial_repos short_answers repos_not_searched"
 ).split()
 
 
@@ -73,9 +74,12 @@ def read_text(path):
         return ""
 
 
-def load_repos(work):
-    """Repos from repos.tsv with their default ref resolved to a sha; a repo
-    whose ref does not resolve is dropped with a line on stderr."""
+def load_repos(work, dropped=None):
+    """Repos from repos.tsv with their default ref resolved to a sha. A repo
+    that cannot be read is dropped with a line on stderr, and `<name>: <why>`
+    added to `dropped` when given. Git runs with no global config, so a
+    safe.directory entry there is not read: a repo another user owns is
+    refused by git and dropped with that reason (the isolation stays)."""
     rows = read_tsv(os.path.join(work, "repos.tsv"))
     rx.allow_repos([r[1] for r in rows if len(r) >= 3])
     repos = []
@@ -84,20 +88,32 @@ def load_repos(work):
             continue
         name, path, ref = r[0], r[1], r[2]
         slug = r[3] if len(r) > 3 else ""
+        why = ""
         try:
             res = rx.run(rx.argv_resolve_commit(path, ref))
             sha = res.out.strip()
-            ok = res.rc == 0 and rx.SHA_RE.match(sha)
-        except rx.Refused:
-            ok = False
-        if not ok:
-            print(
-                "repo %s: default ref %s does not resolve; not searched" % (name, ref),
-                file=sys.stderr,
-            )
+            if res.rc != 0 or not rx.SHA_RE.match(sha):
+                why = _unreadable(res, ref)
+        except (rx.Refused, rx.TimeUp) as e:
+            why = str(e)
+        if why:
+            print("repo %s (%s): %s; not searched" % (name, path, why), file=sys.stderr)
+            if dropped is not None:
+                dropped.append("%s: %s" % (name, why))
             continue
         repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path)))
     return repos
+
+
+def _unreadable(res, ref):
+    """Why a repo's default ref did not resolve, from git's message."""
+    if "dubious ownership" in res.err:
+        return (
+            "owned by another user; git refuses it without a safe.directory entry, and "
+            "this check reads no global config"
+        )
+    first = next((line.strip() for line in res.err.splitlines() if line.strip()), "")
+    return "default ref %s does not resolve%s" % (ref, ": " + first[:200] if first else "")
 
 
 def is_partial(path):
@@ -222,7 +238,11 @@ class Run:  # pylint: disable=too-many-instance-attributes
     def _run(self):
         if not self.model:
             raise Skip("no model set")
-        repos = load_repos(self.work)
+        dropped = []
+        repos = load_repos(self.work, dropped)
+        self.counts["repos_not_searched"] = len(dropped)
+        if not repos and dropped:
+            raise Skip("no repo searchable (%s)" % "; ".join(dropped))
         if not repos:
             raise Skip("no repo list")
         evidence = ev.GitEvidence(repos)
