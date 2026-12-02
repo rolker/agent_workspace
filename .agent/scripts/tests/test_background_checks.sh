@@ -877,6 +877,28 @@ test_dry_run_listing() {
     assert_contains "unmatched --root warns" "WARNING: root 'nosuch' has no background checks switched on" "$out"
 }
 
+test_parent_root_and_root_filter() {
+    echo "TEST: a parent root is never run and refuses mark-wrong; --root runs only the named root"
+    local d out rc=0 inst
+    d="$(make_sandbox)"
+    mkdir -p "$d/projects/fam"
+    inst="$d/projects/inst"
+    add_git_repo "$inst"
+    echo "fam project $d/projects/fam" >> "$d/ws/.agent/projects.local"
+    echo "inst single_project $inst parent=fam" >> "$d/ws/.agent/projects.local"
+    echo "background_checks=example" > "$d/ws/.agent/projects.d/fam"
+    echo "background_checks=example" > "$d/ws/.agent/projects.d/inst"
+    settings "$d" background_checks=example
+    bg "$d" run --root inst >/dev/null 2>&1 || true
+    assert_eq "--root inst: only inst's file" "inst" "$(cd "$d/store" && ls)"
+    assert_eq "inst ran" "ran: " "$(st "$d" inst example)"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a whole run: no file for the parent" "_workspace inst" "$(cd "$d/store" && ls | tr '\n' ' ' | sed 's/ $//')"
+    out="$(bg "$d" mark-wrong fam example "x#1" 2>&1)" || rc=$?
+    assert_eq "mark-wrong on the parent: exit 1" "1" "$rc"
+    assert_contains "says it is a parent root" "is a parent root" "$out"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -917,6 +939,7 @@ ALL_TESTS=(
     test_check_with_bad_previous_file
     test_work_dirs_cleaned
     test_dry_run_listing
+    test_parent_root_and_root_filter
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
