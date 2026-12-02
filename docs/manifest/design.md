@@ -166,7 +166,9 @@ alias), is handed to `init` as given, the path and the ref straight after it (`i
 from the repo afresh at every `sync`. A location is printed with its user name and password
 masked; the tool keeps it as given in `.repos-manifest/config.yaml`, which the dry run says.
 A value of `--manifest-path` or `--manifest-ref` that starts with `-` is refused, and so is a
-URL or git location without `--manifest-path`, before anything is written, a dry run too. A
+URL or git location without `--manifest-path` (one that names nothing on the disk; a regular
+file of that name is read as the file, and a directory or anything else there is refused as not
+a regular file), before anything is written, a dry run too. A
 manifest at an `http` or `https` URL that is not a git repo is not read by the tool, and the
 refusal says to save it to the local disk and give that file. `onboard-project` offers this
 form in an empty session folder: it asks for the repo, the file, a ref, the distro and the

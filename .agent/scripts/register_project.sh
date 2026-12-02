@@ -68,9 +68,11 @@
 #                  are walked physically, as init does, from the nearest
 #                  existing directory of the root to /), a root
 #                  that exists and holds anything but .claude, a manifest
-#                  that is not a regular file, a URL or a git location
-#                  (scheme://..., user@host:path) that is not an existing
-#                  file and has no --manifest-path (the refusal names
+#                  that is there but is not a regular file (a directory
+#                  named like a location, a:b, included), a URL or a git
+#                  location (scheme://..., user@host:path) that names
+#                  nothing on the disk and has no --manifest-path (the
+#                  refusal names
 #                  --manifest-path), bootstrap_url given or in a kept
 #                  settings file (the bootstrap route's setting, a second
 #                  record on the tool's route), a --manifest-path or
@@ -899,7 +901,8 @@ root_is_empty() {
 # Without --manifest-path, a location that is not a local file but looks
 # like a URL or a git location (scheme://..., [user@]host:path, an ssh
 # alias): refused, naming --manifest-path. Checked only for an argument
-# that is not an existing regular file. manifest_is_url is defined below
+# that names nothing on the disk (a regular file is read as the file, and
+# anything else there is refused as not a regular file). manifest_is_url is defined below
 # and resolved when this is called.
 manifest_is_remote() {
     [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]] || manifest_is_url "$1"
@@ -995,13 +998,15 @@ if [ -n "$MANIFEST" ]; then
         # with '-' is not read as an option; no CDPATH for this cd.
         case "$MANIFEST" in /*) _m="$MANIFEST" ;; *) _m="$PWD/$MANIFEST" ;; esac
         M_ABS="$(CDPATH='' cd -- "$(dirname -- "$_m")" && pwd -P)/$(basename -- "$_m")"
+    elif [ -e "$MANIFEST" ] || [ -L "$MANIFEST" ]; then
+        # Something on the disk by that name (a directory, a link to
+        # nothing, ...): said so, before any reading of it as a location.
+        echo "ERROR: --manifest $_m_shown is not a regular file" >&2
+        final refused "give --manifest a manifest file" 1
     elif manifest_is_remote "$MANIFEST"; then
         echo "ERROR: --manifest $_m_shown: a URL or git location is read as a git repo, and the manifest file in it is named with --manifest-path <file in the repo> [--manifest-ref <branch or tag>]" >&2
         echo "A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file (docs/manifest/design.md, \"The tool route\")" >&2
         final refused "add --manifest-path <file in the repo> for a manifest kept in a git repo, or give --manifest a file on the local disk" 1
-    elif [ -e "$MANIFEST" ]; then
-        echo "ERROR: --manifest $_m_shown is not a regular file" >&2
-        final refused "give --manifest a manifest file" 1
     else
         echo "ERROR: --manifest $_m_shown: no such file" >&2
         final refused "give --manifest a manifest file on the local disk" 1

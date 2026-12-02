@@ -999,6 +999,19 @@ for dry in "" --dry-run; do
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest org/sys.git: no such file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
 done
 
+echo "TEST: --manifest naming an existing directory that looks like a git location (a:b): 'not a regular file', not the URL message (issue 652)"
+mkdir -p "$SANDBOX/colon/a:b"
+for dry in "" --dry-run; do
+    out="$(cd "$SANDBOX/colon" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MG" --manifest a:b --distro fakefox $dry 2>&1)"; rc=$?
+    check "an existing directory a:b ${dry:-(real run)}: refused as not a regular file, nothing written, no tool run" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest a:b is not a regular file"* && "$2" != *"read as a git repo"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ]' _ "$rc" "$out" "$MG" "$MLOG"
+done
+rmdir "$SANDBOX/colon/a:b"
+out="$(cd "$SANDBOX/colon" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MG" --manifest a:b --distro fakefox --dry-run 2>&1)"; rc=$?
+check "a:b that does not exist: still the URL message naming --manifest-path" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest a:b: a URL or git location is read as a git repo"* ]]' _ "$rc" "$out"
+rm -rf "$SANDBOX/colon"
+
 echo "TEST: --manifest-path absolute or with a '..' part, and a repo URL whose scheme the tool does not read, are refused before anything is written, a dry run too"
 for dry in "" --dry-run; do
     for mp in /etc/m.yaml ../m.yaml a/../m.yaml sys/..; do
