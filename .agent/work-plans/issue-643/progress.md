@@ -527,3 +527,29 @@ None.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:10 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the full pass failed before the merge question; the owner's 2026-11-13 rule sends a failure back as findings)
+**After**: merge
+**Decision**: address
+
+Main moved while the re-review ran: pull request 647 (issue 644, nightly background checks) merged, and the branch no longer merges with it. The trial merge of the branch head c9245d270213b44b572d36df137aa2c8ea030b0b with main conflicted, so no pass ran on the merged tree:
+
+Full pass: failed on c9245d270213b44b572d36df137aa2c8ea030b0b, trial-merged with main 382994aac2ce9ef684c245003161b49160128e12
+
+```text
+CONFLICT (content): Merge conflict in .agent/scripts/project_setting.sh
+CONFLICT (content): Merge conflict in .agent/scripts/tests/test_project_file.sh
+CONFLICT (content): Merge conflict in docs/design.md
+Automatic merge failed; fix conflicts and then commit the result.
+unmerged: .agent/projects.local.example, .agent/scripts/_project_registry.sh, .agent/scripts/project_setting.sh, .agent/scripts/tests/test_project_file.sh, docs/design.md
+```
+
+The fix pass merges that main SHA into the branch and resolves the five files, keeping both sides' settings and tests. The merge makes the review stale, so the loop reviews it.
+
+For the record: a full pass on the branch alone at 79afe3f5 (before main moved) had the one failure the owner already published past, `test_review_viewer.sh` (`test_unsearchable_notes_folder_exits_1_one_line`, the no-display failure tracked in issue 637); 62 of 63 suites and every other hook passed.
+
+Outside reviewers: the cold read's agent, Codex, ran and found one must-fix, fixed and re-reviewed (approved).
