@@ -402,3 +402,20 @@ Full pass: passed on 9f4a77e5f1a2df05609fc9a36c18ac9eb096e355, contains main ccd
 The dialog gave: what the change does; the checks (the full pass, the adapter suite's 1775 passed and 0 failed, no CI on pull requests since pull request 651, one code review round whose fix pass no second round read, the cold read approved); F1, that Codex classed the gap between the layout check and `add-distro` must-fix and two reviewers made it a suggestion, with the reasons; F2, a recorded distro name with a hyphen dropped from the refusal; F3, no change-log row for the merge of main; F4, the three small ones; F5, that nothing was run on a real project root. The option he chose read: "Merges into main now. I open one follow-up issue holding F1 to F4 first, as the lighter level gives. Issue 652 stays open for part 2." The other choices were to fix F2 and F3 first, hold, and stop.
 
 Outside reviewers: Gemini and Codex ran in the one review round, Codex after one failure on a usage limit; Codex ran as the cold read and raised one point of substance, classed a suggestion on review. Copilot was not requested.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:59 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: the plan changed after its review, so proceed is not open; revise is the only host answer)
+**After**: plan
+**Decision**: revise
+
+Pull request 655 (part 1 of 2, boxes 1 to 3) merged as fd83ef95 on the owner's answer. The issue is still open because that pull request said "Part of #652": part 2, boxes 4 to 12, is not delivered. `plan.md` was changed after the plan review at cf7950c1 (the implementer's alignment commit 934bf6c2), and its part 2 gives only one or two lines per box, so the plan is refreshed for part 2 and gets its one plan review.
+
+### Directions for the revised plan
+- Mark part 1 delivered (pull request 655). Plan part 2 in full: boxes 4 to 12 of the issue, each confirmed by a stub or a small run before it is fixed, and ticked with the reason if it does not hold. Its pull request says "Closes #652".
+- Fold in two boxes of issue 656 (the six suggestions deferred from pull request 655) that touch the same files and are a few lines each: the recorded distro name with a hyphen dropped by `_RC_LAYOUT_READER`, and the missing change-log row and line count in `docs/design.md`. The pull request body names them as "Part of #656". The other four boxes of issue 656 stay there.
+
+### Decisions made (owner may veto)
+- The two small boxes of issue 656 ride with part 2 (the lighter level folds a trivial part into the next real pull request). Undoing it: drop them from the plan before implementation.
