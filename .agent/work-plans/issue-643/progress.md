@@ -177,3 +177,30 @@ The must-change: `timeout` puts colcon in a new process group, so Ctrl-C on `ada
 - The per-test default is set through pytest-timeout's public interface (a `tryfirst` `pytest_configure` that sets `PYTEST_TIMEOUT` only when the option, the variable and the ini `timeout` are all unset), not the private `_env_timeout` attribute. Its cost: the variable also reaches subprocesses the tests start. Undoing it: switch the one file back to the private attribute.
 - The per-test key is named `pytest_timeout`, not `test_timeout`: it reaches pytest only, and gtest and other CTest tests keep CTest's own limit. `test_layer_timeout` keeps its name. Undoing it: a rename in one pull request.
 - Defaults stay 1200 s per pytest test and 14400 s per layer; a missing `pytest-timeout` stays a `validate` finding (non-zero) and a warning at test time. Undoing it: two numbers, or one line in validate.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 10:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-643/plan.md` at `f2b0bbc2` (revision of `bc38a8a6`, answering the plan review at `242b1f09`)
+
+Revised in place. Interrupt: the bounded colcon runs in the background (`_rc_nofd bash -c 'echo $$ >pidfile; exec "$@"' _ pidfile timeout -k ... colcon test ...`, so the pid is `timeout`'s own) and the adapter waits on it, with INT/TERM/HUP traps that send TERM, wait for the grace kill, stop the whole run and report "interrupted" (a flag decides, since `timeout` also exits 124 after a TERM). The build trap's comment about process groups is true for the build and is left as is; the plan says the test verb differs because `timeout` leaves the group. New tests: 124 and 137 paths, and INT/TERM/HUP to the adapter's group during a hang, checked by pid file and `kill -0`. Also: the real call shape, "GNU coreutils or uutils", the per-test default through a `tryfirst` `pytest_configure` setting `PYTEST_TIMEOUT` (public interface), key `pytest_timeout` ("one pytest test"), the documented `PYTHONPATH`-replaced failure and remedy, the corrected Serves line, and no ROS-machine step.
+
+### Decisions made (owner may veto)
+- Per-test default through pytest-timeout's public interface (`tryfirst` `pytest_configure` setting `PYTEST_TIMEOUT` only when option, variable and ini are all unset). Cost: the variable reaches subprocesses the tests start. Undo: switch the one file to the private attribute.
+- Keys `pytest_timeout` (pytest tests only) and `test_layer_timeout`; each a positive integer or `none`. Undo: a rename in one pull request.
+- Defaults 1200 s per pytest test and 14400 s per layer; missing `pytest-timeout` is a `validate` finding (non-zero) and a test-time warning. Undo: two numbers, or one line.
+- An interrupt sends TERM (not INT) to `timeout`, stops all remaining layers, exits 128 plus the signal number, and is reported as interrupted. The pid of `timeout` is passed through a pid file written by an `exec` wrapper. Undo: implementation detail.
+- The build's trap code and its process-group comment are left unchanged. Undo: not needed.
+- Unchanged from the first plan: `single_project` unbounded; missing `timeout` runs unbounded with a warning; 30 s grace overridable by environment variable; a timeout exits 1 like a failure; 124/137 counts as a timeout only when elapsed time reached the limit; pytest-timeout's method left at default.
+
+### Could not verify
+- The default numbers against a real honest run: no ROS install or project test timings here.
+- A real colcon run: that colcon passes the plugin env through to every pytest subprocess is established only by reading colcon-core's source (plan review: `task/python/build.py` keeps `PYTHONPATH`, `PYTEST_PLUGINS` untouched, `PYTEST_ADDOPTS` overwritten when colcon has its own args; ament_cmake via CTest and `run_test.py`). Tests check what the adapter puts in the fake colcon's environment.
+- That `timeout`'s group kill and the TERM handling reach children under a real colcon event loop: tested with fakes only; children that call `setsid` escape the group.
+- pytest-timeout versions other than 2.2.0, 2.3.1 and 2.4.0 (a later change to `PYTEST_TIMEOUT` handling would be caught only by the optional real-pytest test case).
+- Whether the pid-file wrapper is the neatest way to get `timeout`'s pid: the implementer may pick another way if the interrupt test passes.
+
+---
+**Authored-By**: `Claude Code Agent`
+**Model**: `claude-sonnet-5-5`
