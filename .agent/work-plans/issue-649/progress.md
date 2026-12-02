@@ -305,3 +305,27 @@ One real session on the owner's login, run from a scratch folder registered nowh
 - The commit trailers say `Co-Authored-By: Claude Opus 5.5`, the model that wrote them. The handoff asked for `Claude Fable 5.2`, which would have named another model. Say if they should be reworded before the push.
 - `docs/design.md#instruction-layers` (the always-loaded layer) does not mention the about 22 lines the hook adds on an opted-in machine. The plan scoped the design change to Sessions and roots, so I did not change it. Possibly a one-line follow-up.
 - On a resumed session the hook's fresh text is not added (see the live check). Changing the opt-in therefore reaches a resumed session only after its next compaction, or in a new session.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-649 at `9aad3d4e`
+**Dispatch**: resumed (agent a4095bdc7f9e5fece, resume 1 of 3)
+
+Merged main into this branch before the code review, so that the sha reviewed is the one pushed.
+
+- `9aad3d4e` merges `ccd6c96a`, which was main's tip (`git rev-parse origin/main`): pull requests 647, 650 and 651. One conflict, the `docs/design.md` change log. Main's seven rows are kept unchanged, before this branch's row, whose own count stays 1388. A "Main merged into issue 649's branch" row is added, its count the merged file's, 1484. `.agent/knowledge/script_reference.md` merged cleanly, with this branch's rows kept.
+- Main's additions beside this change: background checks, new settings keys, and CI running on main only. None of them touches the user tier, the SessionStart hook or the installer, and this branch's text makes no claim about CI. No clash of meaning.
+- `b7d2d701` (its own commit) adds a `ROOT_READERS` entry for `test_status_line.sh` to `test_script_tests_hook_scope.sh`. Without it that suite failed (421 passed, 1 failed): the new suite copies files from the real checkout. The failure came from the implement pass, which had not run that suite, not from the merge.
+
+Result lines, each run on its own at `b7d2d701`:
+- `test_status_line: 60 passed, 0 failed`
+- `test_session_start_layer: 65 passed, 0 failed`
+- `test_user_tier_guard: 69 passed, 0 failed`
+- `test_user_tier_install: 324 passed, 0 failed`
+- `test_script_tests_hook_scope: 428 passed, 0 failed`
+- `test_skill_paths: 292 passed, 0 failed`
+- `SKIP=validate-script-tests pre-commit run --files docs/design.md`: exit 0, every hook Passed or Skipped (the anchor check Passed).
+
+The full pass is left to the host. Nothing was pushed.
