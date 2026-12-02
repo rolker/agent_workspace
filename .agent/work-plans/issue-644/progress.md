@@ -144,3 +144,14 @@ The plan is thorough, answers every Issue Review action, and rests on verified c
 - [ ] Narrow the backstop's before/after record (or its wording) so another process's ref change is not blamed on the check; test it.
 - [ ] Add `background_checks` to `.agent/projects.local.example` and list it in the files table.
 - [ ] Add the new keys to `_settings.sh`'s header; validate the workspace's check names in the runner.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 08:52 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review is needs-work with four must-fix items, all mechanism)
+**After**: plan
+**Decision**: revise
+
+The Plan Review at a9c4fe93 left four must-fix items and six suggestions. None changes scope. The plan is revised for all ten:
+must-fix 1 (design status: a Now block marked decided for what part (a) builds, a Target block marked decided, not built for the rest), 2 (a check's timeout is cut to the time left in the run, the timer's limit has a margin over the run limit, and a deadline inside a check is tested), 3 (the backstop compares HEAD, the index, working-tree status and the checked-out branch's ref only, words its result "changed during check", and is tested against a ref changed by another process), 4 (`.agent/projects.local.example` documents the new key); suggestions 5 to 10 as written in the review.
