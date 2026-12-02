@@ -598,3 +598,20 @@ Outside reviewers: the cold read's agent, Codex, ran and found one must-fix, fix
 - No leftover processes (ps).
 - Hooks: the merge commit ran with `SKIP=validate-script-tests`, and every other hook passed. Later I ran `pre-commit run --files docs/design.md AGENTS.md` by hand without that SKIP: the design anchors check and the AGENTS.md line budget passed, and no hook failed.
 - The full pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #650 at `1ed1bc1c`
+**Depth**: Standard (reason: late fix re-review of merge commit 32da8acc only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the merge of main 382994aa (pull request 647, issue 644) into the branch at 32da8acc; the branch itself was approved at f5b869a5. For each of the seven files both sides touched, each side's own change (merge-base 43054fe3 to its parent) was compared line for line with the merge's change from the other parent: the only differences are the two resolved key lists (`_PROJECT_FILE_KEYS` and the known-keys assertion, now `... ci_wait background_checks pytest_timeout test_layer_timeout`), main's "and `background_checks`" turned to ", `background_checks`" in the docs/design.md settings sentence, and the one new change-log row. projects.local.example, project_setting.sh, test_script_tests_hook_scope.sh and script_reference.md carry both sides unchanged; the validator keeps both case arms, each closed by `;;`. Change-log counts hold: 1377 and 1447 are each parent's design.md, 1456 the merged file's. Interaction: background_checks.sh reads only its own key through project_file_get; no other known-keys list exists for the project file (_ci_wait_setting.sh's is the workspace file's); single_project/unused_settings lists the two test limits and not background_checks, which every type reads; validate_adapter.sh passes for both types.
+
+Ran, each on its own: test_project_file.sh 815 passed 0 failed; test_project_registry.sh 423/0; test_background_checks.sh 221/0; test_script_tests_hook_scope.sh 414/0; test_ros2_colcon_test_limits.sh 268/0 with 1 skipped (pytest-timeout not installed on this machine, the case names it).
+
+### Findings
+- [ ] No issues found. LGTM.
