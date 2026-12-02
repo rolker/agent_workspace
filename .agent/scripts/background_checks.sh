@@ -1,0 +1,622 @@
+#!/usr/bin/env bash
+# .agent/scripts/background_checks.sh
+# The background-check runner (issue #644, part (a)): runs every background
+# check switched on for each root, unattended, and writes one result file
+# per root for the sit-rep to read. The design is docs/design.md
+# (Background checks); how to write a check is
+# .agent/knowledge/background_checks.md.
+#
+# Usage:
+#   background_checks.sh run [--root <name>] [--check <name>] [--dry-run]
+#   background_checks.sh mark-wrong <root> <check> <id>
+#
+# run: for each root with checks switched on (the workspace, named
+#   `_workspace`, by `background_checks` in .agent/settings.local; each
+#   registered project that is not a parent root by `background_checks` in
+#   .agent/projects.d/<name>), get the root's repos (the workspace: its main
+#   checkout; a project: the main checkout's `adapter --project <name>
+#   repos`, run from the main checkout), run each check
+#   in turn and write <background_results>/<root>/results.json, whole, under
+#   a temporary name renamed into place. One failing check never stops the
+#   rest. --root and --check narrow the run; with --check, the root's other
+#   checks keep their entries from the previous file. --dry-run prints the
+#   roots, their repo lists and checks, and runs and writes nothing.
+#
+# mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
+#   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`.
+#
+# Settings (.agent/settings.local, read by _settings.sh, never sourced):
+#   background_results       the result store directory (required)
+#   background_model         the model name; unset: model checks are skipped
+#   background_model_url     default http://127.0.0.1:11434
+#   background_run_limit     seconds for the whole run, default 7200
+#   background_card_command  prints the card's busy percentage (split on
+#                            blanks, run without a shell); default
+#                            nvidia-smi --query-gpu=utilization.gpu
+#                            --format=csv,noheader,nounits; busy above 20
+#   background_checks        the workspace's checks, or none
+#
+# The check contract (summary; the knowledge note has it whole): a check is
+# an executable .agent/background_checks/<name> (BG_CHECKS_DIR overrides
+# the directory); `<name> describe` prints `needs:`, `timeout:`,
+# `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
+# BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
+# BG_MODEL_URL, runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
+# $BG_OUT/reason) or anything else (failed).
+#
+# Time limits: the run has a deadline (background_run_limit). A check runs
+# under `timeout --kill-after=<grace> <min(its timeout, time left - grace)>`;
+# one cut by the deadline is `failed: run time limit reached`, one cut by
+# its own timeout `failed: timeout after <n>s`, and one not started because
+# less than <floor> seconds would be left for it is
+# `skipped: run time limit reached`. Grace 30 s and floor 60 s; tests
+# shorten them with BG_KILL_GRACE and BG_START_FLOOR.
+#
+# Backstop: before and after each check the runner records, per repo, HEAD,
+# the index (hash of `git ls-files -s`), `git status --porcelain` and the
+# checked-out branch's ref; a difference is `failed: changed during check
+# <repo>`. Other refs (a new branch, refs/bugs) are not compared.
+#
+# Exit codes: 0 done (also "already running", and checks that failed or were
+# skipped: those are in the result files); 1 usage error, or mark-wrong
+# refused or failed; 2 the runner cannot work (background_results unset,
+# the store cannot be created, the registry is malformed).
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+WS_COPY="$(dirname "$(dirname "$SCRIPT_DIR")")"
+# shellcheck source=_settings.sh
+source "$SCRIPT_DIR/_settings.sh"
+# shellcheck source=_project_registry.sh
+source "$SCRIPT_DIR/_project_registry.sh"
+
+# The machine's settings and registry are the main checkout's.
+WS_MAIN="$(registry_main_checkout "$WS_COPY")"
+CHECKS_DIR="${BG_CHECKS_DIR:-$WS_COPY/.agent/background_checks}"
+GRACE="${BG_KILL_GRACE:-30}"
+FLOOR="${BG_START_FLOOR:-60}"
+CARD_BUSY_ABOVE=20
+DEFAULT_TIMEOUT=3600
+DEFAULT_RUN_LIMIT=7200
+DEFAULT_MODEL_URL="http://127.0.0.1:11434"
+DEFAULT_CARD_COMMAND="nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits"
+WORKSPACE_ROOT_NAME="_workspace"
+CHECK_NAME_RE='^[a-z][a-z0-9_]*$'
+
+usage() {
+    sed -n '/^# Usage:/,/^# run:/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
+}
+
+die_usage() { echo "ERROR: $*" >&2; usage; exit 1; }
+
+now_iso() { date '+%Y-%m-%dT%H:%M:%S%:z'; }
+
+is_uint() { [[ "$1" =~ ^[0-9]+$ ]]; }
+
+# The last <n> lines of a file, joined with newlines (empty when absent).
+tail_of() { [ -f "$1" ] && tail -n "${2:-5}" "$1" || true; }
+
+# ---- settings ----
+
+STORE=""
+read_store() {
+    STORE="$(settings_get "$WS_MAIN" background_results)" || {
+        echo "ERROR: background_results is not set in .agent/settings.local (the result store directory; see .agent/settings.local.example)" >&2
+        exit 2
+    }
+    if [[ "$STORE" != /* ]]; then
+        echo "ERROR: background_results must be an absolute or ~/ path, got '$STORE'" >&2
+        exit 2
+    fi
+}
+
+MODEL=""
+MODEL_URL=""
+RUN_LIMIT=""
+CARD_COMMAND=""
+read_settings() {
+    MODEL="$(settings_get "$WS_MAIN" background_model)" || MODEL=""
+    MODEL_URL="$(settings_get "$WS_MAIN" background_model_url)" || MODEL_URL="$DEFAULT_MODEL_URL"
+    MODEL_URL="${MODEL_URL%/}"
+    RUN_LIMIT="$(settings_get "$WS_MAIN" background_run_limit)" || RUN_LIMIT="$DEFAULT_RUN_LIMIT"
+    if ! is_uint "$RUN_LIMIT" || [ "$RUN_LIMIT" -eq 0 ]; then
+        echo "WARNING: background_run_limit '$RUN_LIMIT' is not a positive number of seconds; using $DEFAULT_RUN_LIMIT" >&2
+        RUN_LIMIT="$DEFAULT_RUN_LIMIT"
+    fi
+    CARD_COMMAND="$(settings_get "$WS_MAIN" background_card_command)" || CARD_COMMAND="$DEFAULT_CARD_COMMAND"
+}
+
+# ---- roots ----
+
+# Print one root per line: <name>\t<path>\t<type>\t<check words>.
+# The workspace first, then each registered non-parent project that names
+# checks. A project whose settings file is malformed is skipped with a line
+# on stderr. Exit 2 when the registry is malformed.
+list_roots() {
+    local ws_checks entries name type path value rc
+    if ws_checks="$(settings_get "$WS_MAIN" background_checks)" && [ "$ws_checks" != none ]; then
+        printf '%s\t%s\t%s\t%s\n' "$WORKSPACE_ROOT_NAME" "$WS_MAIN" workspace "$ws_checks"
+    fi
+    entries="$(registry_entries "$WS_MAIN")" || {
+        echo "ERROR: the registry $(registry_file "$WS_MAIN") is malformed (see the lines above); nothing is run" >&2
+        return 2
+    }
+    [ -n "$entries" ] || return 0
+    while IFS=$'\t' read -r name type path; do
+        [ -n "$name" ] || continue
+        [ "$type" = "$REGISTRY_PARENT_TYPE" ] && continue
+        rc=0
+        value="$(project_file_get "$WS_MAIN" "$name" background_checks 2>/dev/null)" || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            echo "WARNING: project '$name': its settings file $(project_file_path "$WS_MAIN" "$name") is invalid (project_setting.sh check $name says why); its checks are not run" >&2
+            continue
+        fi
+        [ "$rc" -eq 0 ] || continue
+        [ "$value" = none ] && continue
+        printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$type" "$value"
+    done <<< "$entries"
+}
+
+# Write the root's repo list (name:path lines) to <file>. On failure print
+# the reason (one line) and return 1.
+write_repos() {
+    local name="$1" path="$2" type="$3" file="$4" err out rc=0
+    if [ "$type" = workspace ]; then
+        printf '%s:%s\n' "$(basename "$path")" "$path" > "$file"
+        return 0
+    fi
+    err="$(mktemp -p "$WORK")"
+    # The main checkout's dispatcher reads the machine's registry; it runs
+    # from the main checkout, which its root guard accepts.
+    out="$(cd "$WS_MAIN" && "$WS_MAIN/.agent/scripts/adapter" --project "$name" repos 2>"$err" 9>&-)" || rc=$?
+    if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+        local msg
+        msg="$(grep -v '^[[:space:]]*$' "$err" | head -n 1)"
+        [ -n "$msg" ] || msg="adapter repos exited $rc with no repos"
+        printf '%s\n' "$msg"
+        return 1
+    fi
+    printf '%s\n' "$out" > "$file"
+}
+
+# ---- pre-skips ----
+
+# describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
+# D_MARK_WRONG. Returns 1 (reason in D_ERROR) when describe fails.
+D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""
+describe_check() {
+    local script="$1" out err rc=0 line key value
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""
+    err="$(mktemp -p "$WORK")"
+    out="$(cd "$WORK" && timeout --kill-after=5 30 "$script" describe </dev/null 2>"$err" 9>&-)" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        D_ERROR="describe failed (exit $rc)"
+        local t
+        t="$(tail_of "$err" 5)"
+        [ -n "$t" ] && D_ERROR="$D_ERROR: $t"
+        return 1
+    fi
+    while IFS= read -r line; do
+        [[ "$line" == *:* ]] || continue
+        key="${line%%:*}"; value="${line#*:}"
+        key="$(_project_file_trim "$key")"; value="$(_project_file_trim "$value")"
+        case "$key" in
+            needs) D_NEEDS="$value" ;;
+            timeout) is_uint "$value" && [ "$value" -gt 0 ] && D_TIMEOUT="$value" ;;
+            summary) D_SUMMARY="$value" ;;
+            mark_wrong) D_MARK_WRONG="$value" ;;
+        esac
+    done <<< "$out"
+    return 0
+}
+
+needs_word() {  # <needs value> <word>
+    local w
+    for w in $1; do [ "$w" = "$2" ] && return 0; done
+    return 1
+}
+
+# Is the model installed? 0 yes; 1 not installed; 2 the server did not answer.
+model_installed() {
+    local tags
+    tags="$(curl -fsS --max-time 10 "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
+    jq -e --arg m "$MODEL" '[.models[]? | (.name, .model) | select(. != null)]
+        | any(. == $m or . == ($m + ":latest"))' <<< "$tags" >/dev/null 2>&1 && return 0
+    jq -e . <<< "$tags" >/dev/null 2>&1 || return 2
+    return 1
+}
+
+# Probe the card. Sets CARD_PCT (the highest number printed) or CARD_NOTE
+# (why the probe failed; the card is then taken as not busy).
+CARD_PCT=""; CARD_NOTE=""
+probe_card() {
+    local -a argv=()
+    local out rc=0 n line
+    CARD_PCT=""; CARD_NOTE=""
+    read -r -a argv <<< "$CARD_COMMAND"
+    if [ "${#argv[@]}" -eq 0 ]; then
+        CARD_NOTE="card probe failed: background_card_command is empty"
+        return 0
+    fi
+    out="$(timeout --kill-after=5 30 "${argv[@]}" </dev/null 2>&1 9>&-)" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        CARD_NOTE="card probe failed (exit $rc): $(printf '%s\n' "$out" | head -n 1)"
+        return 0
+    fi
+    while IFS= read -r line; do
+        n="$(printf '%s' "$line" | grep -oE '[0-9]+' | head -n 1)" || n=""
+        [ -n "$n" ] || continue
+        if [ -z "$CARD_PCT" ] || [ "$n" -gt "$CARD_PCT" ]; then CARD_PCT="$n"; fi
+    done <<< "$out"
+    if [ -z "$CARD_PCT" ]; then
+        CARD_NOTE="card probe failed: no number in its output"
+    fi
+}
+
+# ---- backstop ----
+
+# One line per repo: <name>\t<hash of what a check could write>.
+repo_snapshot() {
+    local repos="$1" name path head idx st sym ref
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        name="${line%%:*}"; path="${line#*:}"
+        head="$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" || head="-"
+        idx="$(git -C "$path" ls-files -s 2>/dev/null | sha256sum | cut -c1-64)"
+        st="$(GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain 2>/dev/null | sha256sum | cut -c1-64)"
+        ref="-"
+        if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
+            ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"
+        fi
+        printf '%s\t%s\n' "$name" "$(printf '%s %s %s %s' "$head" "$idx" "$st" "$ref" | sha256sum | cut -c1-64)"
+    done < "$repos"
+}
+
+# The names of repos whose snapshot differs, comma-separated.
+snapshot_diff() {
+    local before="$1" after="$2"
+    join -t $'\t' -a1 -a2 -e MISSING -o 0,1.2,2.2 <(sort "$before") <(sort "$after") \
+        | awk -F'\t' '$2 != $3 { print $1 }' | paste -sd, - | sed 's/,/, /g'
+}
+
+# ---- recording ----
+
+# Write one check's record to <file>.
+# record <file> <name> <status> <reason> <started> <seconds> [<out dir>] [<card>]
+record() {
+    local file="$1" name="$2" status="$3" reason="$4" started="$5" seconds="$6" out="${7:-}" card="${8:-}"
+    local findings='[]' measure='null' counts='{}'
+    if [ -n "$out" ] && [ "$status" = ran ]; then
+        [ -f "$out/findings.jsonl" ] && findings="$(jq -cs . "$out/findings.jsonl")"
+        [ -f "$out/measure.json" ] && measure="$(jq -c . "$out/measure.json")"
+        [ -f "$out/counts.json" ] && counts="$(jq -c . "$out/counts.json")"
+    fi
+    jq -n --arg status "$status" --arg reason "$reason" --arg started "$started" \
+        --argjson seconds "$seconds" --argjson findings "$findings" \
+        --argjson measure "$measure" --argjson counts "$counts" --arg card "$card" --arg name "$name" '
+        {($name): ({status: $status, reason: $reason, started: $started, seconds: $seconds,
+          findings: $findings, counts: $counts}
+          + (if $measure == null then {} else {measure: $measure} end)
+          + (if $card == "" then {} else {card: $card} end))}' > "$file"
+}
+
+# Check what a check wrote that ran: findings one JSON object per line with
+# a string id, measure an object of numbers, counts an object of numbers.
+# Prints the problem and returns 1.
+output_problem() {
+    local out="$1"
+    if [ -f "$out/findings.jsonl" ]; then
+        if ! jq -cs . "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl is not one JSON object per line"; return 1
+        fi
+        if ! jq -se 'all(type == "object" and (.id | type) == "string")' "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl has a line that is not an object with a string id"; return 1
+        fi
+    fi
+    local f
+    for f in measure counts; do
+        [ -f "$out/$f.json" ] || continue
+        if ! jq -e 'type == "object" and all(.[]; type == "number")' "$out/$f.json" >/dev/null 2>&1; then
+            echo "$f.json is not a JSON object of numbers"; return 1
+        fi
+    done
+    return 0
+}
+
+# ---- one check ----
+
+run_one() {  # <root name> <root path> <repos file> <check> <record file>
+    local root="$1" rpath="$2" repos="$3" check="$4" rec="$5"
+    local started t0 script left budget eff cut_by_deadline=0 out err rc reason status card=""
+    started="$(now_iso)"; t0="$(date +%s)"
+    secs() { echo $(( $(date +%s) - t0 )); }
+
+    if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+        record "$rec" "$check" failed "bad check name" "$started" 0; return 0
+    fi
+    script="$CHECKS_DIR/$check"
+    if [ ! -e "$script" ]; then
+        record "$rec" "$check" failed "no such check" "$started" 0; return 0
+    fi
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        record "$rec" "$check" failed "not executable: $script" "$started" 0; return 0
+    fi
+    left=$(( DEADLINE - $(date +%s) ))
+    budget=$(( left - GRACE ))
+    if [ "$budget" -lt "$FLOOR" ]; then
+        record "$rec" "$check" skipped "run time limit reached" "$started" 0; return 0
+    fi
+    if ! describe_check "$script"; then
+        record "$rec" "$check" failed "$D_ERROR" "$started" "$(secs)"; return 0
+    fi
+    if needs_word "$D_NEEDS" model; then
+        if [ -z "$MODEL" ]; then
+            record "$rec" "$check" skipped "no model set" "$started" "$(secs)"; return 0
+        fi
+        rc=0; model_installed || rc=$?
+        if [ "$rc" -eq 1 ]; then
+            record "$rec" "$check" skipped "model $MODEL not installed" "$started" "$(secs)"; return 0
+        elif [ "$rc" -eq 2 ]; then
+            record "$rec" "$check" skipped "model server not answering at $MODEL_URL" "$started" "$(secs)"; return 0
+        fi
+    fi
+    if needs_word "$D_NEEDS" model || needs_word "$D_NEEDS" card; then
+        probe_card
+        if [ -n "$CARD_PCT" ]; then
+            card="${CARD_PCT}%"
+            if [ "$CARD_PCT" -gt "$CARD_BUSY_ABOVE" ]; then
+                record "$rec" "$check" skipped "card busy (${CARD_PCT}%)" "$started" "$(secs)" "" "$card"; return 0
+            fi
+        else
+            card="$CARD_NOTE"
+        fi
+    fi
+
+    # The time left may have shrunk during describe and the probes.
+    left=$(( DEADLINE - $(date +%s) ))
+    budget=$(( left - GRACE ))
+    if [ "$budget" -lt "$FLOOR" ]; then
+        record "$rec" "$check" skipped "run time limit reached" "$started" "$(secs)" "" "$card"; return 0
+    fi
+    eff="$D_TIMEOUT"
+    if [ "$budget" -lt "$eff" ]; then eff="$budget"; cut_by_deadline=1; fi
+
+    out="$WORK/out.$root.$check"; rm -rf "$out"; mkdir -p "$out"
+    err="$WORK/err.$root.$check"
+    local state="$STORE/$root/state/$check"
+    mkdir -p "$state"
+    repo_snapshot "$repos" > "$WORK/before"
+    rc=0
+    (cd "$out" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" BG_REPOS="$repos" \
+        BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
+        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
+        timeout --kill-after="$GRACE" "$eff" "$script" run </dev/null >/dev/null 2>"$err" 9>&-) || rc=$?
+    repo_snapshot "$repos" > "$WORK/after"
+
+    case "$rc" in
+        0)
+            if reason="$(output_problem "$out")"; then status=ran; reason=""
+            else status=failed; fi
+            ;;
+        75)
+            status=skipped
+            reason="$(head -n 1 "$out/reason" 2>/dev/null || true)"
+            reason="${reason#skipped: }"
+            [ -n "$reason" ] || reason="no reason given (\$BG_OUT/reason is empty)"
+            ;;
+        124|137)
+            status=failed
+            if [ "$cut_by_deadline" -eq 1 ]; then reason="run time limit reached"
+            else reason="timeout after ${eff}s"; fi
+            ;;
+        *)
+            status=failed
+            reason="exit $rc"
+            local t; t="$(tail_of "$err" 5)"
+            [ -n "$t" ] && reason="$reason: $t"
+            ;;
+    esac
+    local changed
+    changed="$(snapshot_diff "$WORK/before" "$WORK/after")"
+    if [ -n "$changed" ]; then
+        status=failed
+        reason="changed during check $changed"
+    fi
+    record "$rec" "$check" "$status" "$reason" "$started" "$(secs)" "$out" "$card"
+}
+
+# ---- one root ----
+
+run_root() {  # <name> <path> <type> <check words>
+    local name="$1" rpath="$2" type="$3" words="$4" started dir repos msg check i=0
+    local -a checks=() seen=()
+    started="$(now_iso)"
+    dir="$STORE/$name"
+    mkdir -p "$dir"
+    rm -f "$dir"/.results.json.tmp.* 2>/dev/null || true
+    for check in $words; do
+        [[ " ${seen[*]-} " == *" $check "* ]] && continue
+        seen+=("$check")
+        if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
+        checks+=("$check")
+    done
+    if [ -n "$ONLY_CHECK" ] && [ "${#checks[@]}" -eq 0 ]; then
+        echo "WARNING: root '$name' does not switch on check '$ONLY_CHECK'; nothing run for it" >&2
+        return 0
+    fi
+    local rdir="$WORK/root.$name"
+    mkdir -p "$rdir"
+    repos="$rdir/repos"
+    if ! msg="$(write_repos "$name" "$rpath" "$type" "$repos")"; then
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "no repo list ($msg)" "$(now_iso)" 0
+        done
+    else
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            run_one "$name" "$rpath" "$repos" "$check" "$rdir/$(printf '%04d' "$i").json"
+        done
+    fi
+    # With --check, the other configured checks keep their old entries.
+    local keep='{}'
+    if [ -n "$ONLY_CHECK" ] && [ -f "$dir/results.json" ]; then
+        keep="$(jq -c --argjson names "$(printf '%s\n' "${seen[@]}" | jq -R . | jq -cs .)" --arg only "$ONLY_CHECK" \
+            '(.checks // {}) | with_entries(select(.key as $k | ($names | index($k)) and $k != $only))' \
+            "$dir/results.json" 2>/dev/null)" || keep='{}'
+    fi
+    local tmp
+    tmp="$(mktemp "$dir/.results.json.tmp.XXXXXX")"
+    {
+        if [ "$i" -gt 0 ]; then cat "$rdir"/[0-9]*.json; fi
+    } | jq -s --arg root "$name" --arg started "$started" --arg finished "$(now_iso)" --argjson keep "$keep" '
+        {schema: 1, root: $root, started: $started, finished: $finished,
+         checks: ($keep + (reduce .[] as $c ({}; . + $c)))}' > "$tmp"
+    mv -f "$tmp" "$dir/results.json"
+}
+
+# ---- subcommands ----
+
+ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
+
+cmd_run() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --root) [ $# -ge 2 ] || die_usage "--root needs a name"; ONLY_ROOT="$2"; shift 2 ;;
+            --check) [ $# -ge 2 ] || die_usage "--check needs a name"; ONLY_CHECK="$2"; shift 2 ;;
+            --dry-run) DRY=1; shift ;;
+            *) die_usage "run: unknown argument '$1'" ;;
+        esac
+    done
+    if [ -n "$ONLY_CHECK" ] && ! [[ "$ONLY_CHECK" =~ $CHECK_NAME_RE ]]; then
+        die_usage "--check '$ONLY_CHECK' is not a check name ([a-z][a-z0-9_]*)"
+    fi
+    read_store
+    read_settings
+    local roots rc=0
+    if [ "$DRY" -eq 1 ]; then
+        roots="$(list_roots)" || exit 2
+        WORK="$(mktemp -d)"
+        trap 'rm -rf "$WORK"' EXIT
+        dry_run "$roots"
+        return 0
+    fi
+    if ! mkdir -p "$STORE" 2>/dev/null; then
+        echo "ERROR: cannot create the result store $STORE" >&2
+        exit 2
+    fi
+    # fd 9 holds the lock; every child is started with it closed, so a
+    # check that leaves a process behind does not keep the lock.
+    exec 9>"$STORE/.lock"
+    if ! flock -n 9; then
+        echo "background checks already running (lock $STORE/.lock held); nothing done"
+        exit 0
+    fi
+    DEADLINE=$(( $(date +%s) + RUN_LIMIT ))
+    roots="$(list_roots)" || rc=$?
+    [ "$rc" -eq 0 ] || exit 2
+    WORK="$(mktemp -d -p "$STORE" .work.XXXXXX)"
+    trap 'rm -rf "$WORK"' EXIT
+    local name path type words found=0
+    while IFS=$'\t' read -r name path type words; do
+        [ -n "$name" ] || continue
+        if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
+        found=1
+        run_root "$name" "$path" "$type" "$words"
+    done <<< "$roots"
+    if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
+        echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
+    fi
+    return 0
+}
+
+dry_run() {
+    local roots="$1" name path type words msg check
+    if [ -z "$roots" ]; then
+        echo "no root has background checks switched on"
+        return 0
+    fi
+    echo "store: $STORE"
+    echo "model: ${MODEL:-(none)} at $MODEL_URL; run limit ${RUN_LIMIT}s"
+    while IFS=$'\t' read -r name path type words; do
+        [ -n "$name" ] || continue
+        if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
+        echo "root $name ($path)"
+        if msg="$(write_repos "$name" "$path" "$type" "$WORK/repos.$name")"; then
+            sed 's/^/  repo /' "$WORK/repos.$name"
+        else
+            echo "  no repo list ($msg)"
+        fi
+        for check in $words; do
+            if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
+            if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+                echo "  check $check: bad check name"
+            elif [ ! -e "$CHECKS_DIR/$check" ]; then
+                echo "  check $check: no such check"
+            elif [ ! -x "$CHECKS_DIR/$check" ]; then
+                echo "  check $check: not executable"
+            elif describe_check "$CHECKS_DIR/$check"; then
+                echo "  check $check: $CHECKS_DIR/$check (needs: ${D_NEEDS:-nothing}; timeout ${D_TIMEOUT}s)${D_SUMMARY:+ $D_SUMMARY}"
+            else
+                echo "  check $check: $D_ERROR"
+            fi
+        done
+    done <<< "$roots"
+}
+
+cmd_mark_wrong() {
+    [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
+    local root="$1" check="$2" id="$3" path type entry script rc=0
+    [[ "$check" =~ $CHECK_NAME_RE ]] || die_usage "'$check' is not a check name ([a-z][a-z0-9_]*)"
+    [ -n "$id" ] || die_usage "the finding id is empty"
+    read_store
+    read_settings
+    if [ "$root" = "$WORKSPACE_ROOT_NAME" ]; then
+        path="$WS_MAIN"; type=workspace
+    else
+        entry="$(registry_lookup "$WS_MAIN" "$root")" || rc=$?
+        if [ "$rc" -eq 2 ]; then echo "ERROR: the registry is malformed" >&2; exit 2; fi
+        if [ "$rc" -ne 0 ]; then echo "ERROR: '$root' is neither $WORKSPACE_ROOT_NAME nor a registered project" >&2; exit 1; fi
+        type="$(cut -f1 <<< "$entry")"; path="$(cut -f2 <<< "$entry")"
+        if [ "$type" = "$REGISTRY_PARENT_TYPE" ]; then
+            echo "ERROR: '$root' is a parent root; its instances are the roots checks run for" >&2; exit 1
+        fi
+    fi
+    script="$CHECKS_DIR/$check"
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        echo "ERROR: no executable check '$check' at $script" >&2; exit 1
+    fi
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "$WORK"' EXIT
+    if ! describe_check "$script"; then
+        echo "ERROR: check '$check': $D_ERROR" >&2; exit 1
+    fi
+    if [ "$D_MARK_WRONG" != yes ]; then
+        echo "ERROR: check '$check' does not take mark-wrong (its describe has no 'mark_wrong: yes')" >&2
+        exit 1
+    fi
+    local repos="$WORK/repos" msg
+    if ! msg="$(write_repos "$root" "$path" "$type" "$repos")"; then
+        echo "ERROR: no repo list for '$root': $msg" >&2; exit 1
+    fi
+    local state="$STORE/$root/state/$check"
+    mkdir -p "$state"
+    rc=0
+    (cd "$WORK" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
+        BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
+        "$script" mark-wrong "$id" </dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "ERROR: check '$check' mark-wrong '$id' failed (exit $rc)" >&2
+        exit 1
+    fi
+}
+
+[ $# -ge 1 ] || { usage; exit 1; }
+sub="$1"; shift
+case "$sub" in
+    run) cmd_run "$@" ;;
+    mark-wrong) cmd_mark_wrong "$@" ;;
+    -h|--help) usage; exit 0 ;;
+    *) die_usage "unknown subcommand '$sub'" ;;
+esac

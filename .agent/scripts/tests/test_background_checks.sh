@@ -1,0 +1,632 @@
+#!/usr/bin/env bash
+# Tests for the background-check runner, .agent/scripts/background_checks.sh
+# (issue #644, part (a)): the settings it reads, the roots and their repo
+# lists (through the real adapter dispatcher), the check contract (describe,
+# run, exit codes, findings, measure, counts, skip reasons), the model and
+# card pre-skips against a fake model server and a stub card command, the
+# per-check and whole-run time limits, the lock, the result file (shape,
+# atomic replacement, a removed check dropping out), the read-only
+# backstop, and mark-wrong.
+#
+# Every fixture is synthetic, built under a mktemp sandbox: a sandbox
+# workspace (a git repository with copies of the real scripts and project
+# types), synthetic projects (alpha, tiered) and fixture checks written by
+# the tests, plus the committed example check in
+# .agent/scripts/tests/fixtures/background_checks/. No test needs a GPU, a
+# model server (a Python http.server on an ephemeral port stands in), the
+# network or systemd.
+#
+# Run: bash .agent/scripts/tests/test_background_checks.sh
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
+EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
+
+unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR
+
+PASS=0
+FAIL=0
+
+assert_eq() {
+    local label="$1" expected="$2" actual="$3"
+    if [[ "$expected" == "$actual" ]]; then
+        echo "  PASS: $label"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL: $label"
+        echo "    expected: ${expected}"
+        echo "    actual:   ${actual}"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
+assert_contains() {
+    local label="$1" needle="$2" haystack="$3"
+    if [[ "$haystack" == *"$needle"* ]]; then
+        echo "  PASS: $label"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL: $label"
+        echo "    needle:   ${needle}"
+        echo "    haystack: ${haystack}"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
+# ---- Sandbox helpers ----
+
+SANDBOX="$(mktemp -d)"
+BG_PIDS=()
+cleanup() {
+    local p
+    for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
+    rm -rf "$SANDBOX"
+}
+trap cleanup EXIT
+
+gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+
+# A sandbox: <dir>/ws (the workspace, a git repository with copies of the
+# real scripts and both project types), <dir>/checks (BG_CHECKS_DIR),
+# <dir>/store (background_results, not created). Prints <dir>.
+make_sandbox() {
+    local d ws
+    d="$(mktemp -d -p "$SANDBOX")"
+    ws="$d/ws"
+    mkdir -p "$ws/.agent/project_types" "$ws/.agent/projects.d" "$d/checks"
+    cp -r "$REAL_ROOT/.agent/scripts" "$ws/.agent/scripts"
+    rm -rf "$ws/.agent/scripts/tests"
+    cp -r "$REAL_ROOT/.agent/project_types/single_project" "$REAL_ROOT/.agent/project_types/ros2_colcon" \
+        "$ws/.agent/project_types/"
+    printf '.agent/projects.local\n.agent/projects.d/\n.agent/settings.local\n' > "$ws/.gitignore"
+    gitq -C "$ws" init --quiet
+    gitq -C "$ws" add -A
+    gitq -C "$ws" commit --quiet -m sandbox
+    cp "$EXAMPLE_CHECK" "$d/checks/example"
+    echo "$d"
+}
+
+# settings <dir> <key=value>... : write the workspace's settings file
+# (background_results=<dir>/store first unless the first argument is
+# --no-store).
+settings() {
+    local d="$1"; shift
+    local f="$d/ws/.agent/settings.local"
+    if [ "${1:-}" = --no-store ]; then
+        shift; : > "$f"
+    else
+        echo "background_results=$d/store" > "$f"
+    fi
+    local kv
+    for kv in "$@"; do echo "$kv" >> "$f"; done
+}
+
+# A check <name> in <dir>/checks: its describe prints <describe> (\n
+# escapes), its run runs <body>.
+mkcheck() {
+    local d="$1" name="$2" describe="$3" body="$4"
+    cat > "$d/checks/$name" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) printf '$describe' ;;
+    run)
+$body
+        ;;
+    *) exit 64 ;;
+esac
+EOF
+    chmod +x "$d/checks/$name"
+}
+
+# A single_project project <name> with a one-commit repository; prints its path.
+make_single_project() {
+    local d="$1" name="$2" checks="$3" p
+    p="$d/projects/$name"
+    mkdir -p "$p"
+    echo "readme" > "$p/README"
+    gitq -C "$p" init --quiet
+    gitq -C "$p" add -A
+    gitq -C "$p" commit --quiet -m init
+    echo "$name single_project $p" >> "$d/ws/.agent/projects.local"
+    echo "background_checks=$checks" > "$d/ws/.agent/projects.d/$name"
+    echo "$p"
+}
+
+# A ros2_colcon project "tiered" (the test_ros2_colcon.sh fixture shape):
+# layers l1, l2, with package repos created as git repos when <populate>
+# is 1. Prints its path.
+make_colcon_project() {
+    local d="$1" checks="$2" populate="$3" proj mdir
+    proj="$d/projects/tiered"
+    mdir="$proj/configs/manifest"
+    mkdir -p "$mdir/repos" "$d/rosroot/fakefox"
+    echo 'export SOURCED_LAYERS="base"' > "$d/rosroot/fakefox/setup.bash"
+    printf 'l1\nl2\n' > "$mdir/layers.txt"
+    printf 'git_url: file:///nonexistent/manifest.git\nbranch: fakefox\ndistro: fakefox\n' > "$mdir/bootstrap.yaml"
+    printf 'repositories:\n  pkg_a:\n    type: git\n    url: file:///nonexistent/pkg_a.git\n    version: fakefox\n  pkg_b:\n    type: git\n    url: file:///nonexistent/pkg_b.git\n    version: fakefox\n' > "$mdir/repos/l1.repos"
+    printf 'repositories:\n  pkg_c:\n    type: git\n    url: file:///nonexistent/pkg_c.git\n    version: fakefox\n' > "$mdir/repos/l2.repos"
+    if [ "$populate" = 1 ]; then
+        local layer pkg dir
+        for pkg in l1:pkg_a l1:pkg_b l2:pkg_c; do
+            layer="${pkg%%:*}"; dir="$proj/layers/main/${layer}_ws/src/${pkg#*:}"
+            mkdir -p "$dir"
+            echo x > "$dir/file"
+            gitq -C "$dir" init --quiet
+            gitq -C "$dir" add -A
+            gitq -C "$dir" commit --quiet -m init
+        done
+    fi
+    echo "tiered ros2_colcon $proj" >> "$d/ws/.agent/projects.local"
+    echo "background_checks=$checks" > "$d/ws/.agent/projects.d/tiered"
+    echo "$proj"
+}
+
+# Run the sandbox's runner from its workspace; extra environment through
+# the caller (VAR=value bg ...).
+bg() {
+    local d="$1"; shift
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" ROS_ROOT_DIR="$d/rosroot" \
+        "$d/ws/.agent/scripts/background_checks.sh" "$@")
+}
+
+# jq over a root's results.json.
+res() {
+    local d="$1" root="$2" filter="$3"
+    jq -r "$filter" "$d/store/$root/results.json" 2>&1
+}
+
+# status and reason of one check, as "<status>: <reason>".
+st() { res "$1" "$2" ".checks[\"$3\"] | \"\(.status): \(.reason)\""; }
+
+# A fake model server answering GET /api/tags with the models given (one
+# name per line). Sets FAKE_URL. Called in the test's own shell (never in
+# $(...), which would wait for the server to close its output).
+FAKE_URL=""
+start_fake_model() {
+    local d="$1" models="$2" portfile
+    portfile="$d/port"
+    printf '%s\n' "$models" > "$d/models"
+    python3 - "$d/models" "$portfile" >/dev/null 2>&1 <<'PY' &
+import http.server, json, sys
+models_file, portfile = sys.argv[1], sys.argv[2]
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/api/tags":
+            names = [l.strip() for l in open(models_file) if l.strip()]
+            body = json.dumps({"models": [{"name": n, "model": n} for n in names]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_response(404); self.end_headers()
+    def log_message(self, *a):
+        pass
+s = http.server.HTTPServer(("127.0.0.1", 0), H)
+open(portfile + ".tmp", "w").write(str(s.server_address[1]))
+import os; os.rename(portfile + ".tmp", portfile)
+s.serve_forever()
+PY
+    BG_PIDS+=("$!")
+    for _ in $(seq 1 100); do [ -s "$portfile" ] && break; sleep 0.1; done
+    FAKE_URL="http://127.0.0.1:$(cat "$portfile")"
+}
+
+# ---- Settings and roots ----
+
+test_nothing_switched_on() {
+    echo "TEST: nothing switched on: exit 0, no result files"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d"
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "no root directory in the store" "" "$(cd "$d/store" && ls)"
+}
+
+test_absent_store_key() {
+    echo "TEST: background_results absent: exit 2, names the key"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" --no-store background_checks=example
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "exit 2" "2" "$rc"
+    assert_contains "names the key" "background_results is not set" "$out"
+}
+
+test_store_created() {
+    echo "TEST: background_results names a directory that does not exist yet: created, the run goes on"
+    local d rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    [ ! -e "$d/store" ] || echo "  (store existed beforehand)"
+    bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "the workspace's example check ran" "ran: " "$(st "$d" _workspace example)"
+}
+
+test_none_values() {
+    echo "TEST: background_checks=none for the workspace and a project: nothing run"
+    local d
+    d="$(make_sandbox)"
+    settings "$d" background_checks=none
+    make_single_project "$d" alpha none >/dev/null
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "no root directory in the store" "" "$(cd "$d/store" && ls)"
+}
+
+test_workspace_bad_name() {
+    echo "TEST: the workspace's background_checks with a bad word: failed: bad check name, the others run"
+    local d
+    d="$(make_sandbox)"
+    settings "$d" "background_checks=Bad example ../escape"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "Bad" "failed: bad check name" "$(st "$d" _workspace Bad)"
+    assert_eq "../escape" "failed: bad check name" "$(st "$d" _workspace ../escape)"
+    assert_eq "example still ran" "ran: " "$(st "$d" _workspace example)"
+}
+
+test_malformed_project_file_and_registry() {
+    echo "TEST: a project's malformed settings file skips that root only; a malformed registry is exit 2"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    make_single_project "$d" alpha example >/dev/null
+    make_single_project "$d" beta example >/dev/null
+    echo "bogus=1" >> "$d/ws/.agent/projects.d/beta"
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_contains "beta named on stderr" "project 'beta'" "$out"
+    assert_eq "alpha ran" "ran: " "$(st "$d" alpha example)"
+    assert_eq "no file for beta" "no" "$([ -e "$d/store/beta" ] && echo yes || echo no)"
+    echo "not a valid line at all" >> "$d/ws/.agent/projects.local"
+    rc=0; out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "malformed registry: exit 2" "2" "$rc"
+    assert_contains "says the registry is malformed" "is malformed" "$out"
+}
+
+# ---- The contract ----
+
+test_one_root_many_outcomes() {
+    echo "TEST: one root, each outcome: ran with findings, ran with none, skipped, failed, missing, not executable"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" failer 'needs:\n' '        echo "line one" >&2; for i in 1 2 3 4 5 6; do echo "err $i" >&2; done; exit 1'
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    mkcheck "$d" skipper 'needs:\n' '        echo "no items" > "$BG_OUT/reason"; exit 75'
+    mkcheck "$d" noexec 'needs:\n' '        exit 0'
+    chmod -x "$d/checks/noexec"
+    mkcheck "$d" measured 'needs:\n' '        echo "{\"id\":\"x#1\",\"title\":\"t\"}" > "$BG_OUT/findings.jsonl"
+        echo "{\"shown\":1,\"marked_wrong\":0,\"closed_after\":0}" > "$BG_OUT/measure.json"
+        echo "{\"items\":3}" > "$BG_OUT/counts.json"; exit 0'
+    mkcheck "$d" badout 'needs:\n' '        echo "not json" > "$BG_OUT/findings.jsonl"; exit 0'
+    settings "$d" "background_checks=failer example nothing skipper missing noexec measured badout"
+    bg "$d" run >/dev/null 2>&1
+    local reason
+    reason="$(res "$d" _workspace '.checks.failer.reason')"
+    assert_eq "failer: failed" "failed" "$(res "$d" _workspace '.checks.failer.status')"
+    assert_eq "failer: exit code and the last five stderr lines" "exit 1: err 2
+err 3
+err 4
+err 5
+err 6" "$reason"
+    assert_eq "example ran after the failure" "ran: " "$(st "$d" _workspace example)"
+    assert_eq "example: one finding, the workspace repo" "repo:ws" "$(res "$d" _workspace '.checks.example.findings[0].id')"
+    assert_eq "example: its counts" "1" "$(res "$d" _workspace '.checks.example.counts.runs')"
+    assert_eq "nothing: ran" "ran: " "$(st "$d" _workspace nothing)"
+    assert_eq "nothing: empty findings" "0" "$(res "$d" _workspace '.checks.nothing.findings | length')"
+    assert_eq "skipper: skipped with its reason" "skipped: no items" "$(st "$d" _workspace skipper)"
+    assert_eq "missing: failed: no such check" "failed: no such check" "$(st "$d" _workspace missing)"
+    assert_contains "noexec: failed: not executable" "failed: not executable" "$(st "$d" _workspace noexec)"
+    assert_eq "measured: measure kept" "1" "$(res "$d" _workspace '.checks.measured.measure.shown')"
+    assert_eq "measured: counts kept" "3" "$(res "$d" _workspace '.checks.measured.counts.items')"
+    assert_contains "badout: failed, names the file" "failed: findings.jsonl is not one JSON object per line" "$(st "$d" _workspace badout)"
+    # The state directory is kept between runs.
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "example's state kept: second run counts 2" "2" "$(res "$d" _workspace '.checks.example.counts.runs')"
+}
+
+test_model_and_card() {
+    echo "TEST: model and card pre-skips: unset, not installed, installed; card busy; card command broken"
+    local d url
+    d="$(make_sandbox)"
+    mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        echo "{\"id\":\"m\",\"summary\":\"$BG_MODEL@$BG_MODEL_URL\"}" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" cardcheck 'needs: card\n' '        exit 0'
+    mkcheck "$d" plain 'needs:\n' '        exit 0'
+    printf '#!/bin/sh\necho 5\n' > "$d/idle"; printf '#!/bin/sh\necho 3\necho 85\n' > "$d/busy"
+    printf '#!/bin/sh\necho "no card here" >&2\nexit 9\n' > "$d/broken"
+    chmod +x "$d/idle" "$d/busy" "$d/broken"
+    start_fake_model "$d" "other:7b
+m1:latest"
+    url="$FAKE_URL"
+
+    settings "$d" "background_checks=modelcheck plain" "background_card_command=$d/idle" "background_model_url=$url"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "no model set" "skipped: no model set" "$(st "$d" _workspace modelcheck)"
+    assert_eq "a check that needs nothing still runs" "ran: " "$(st "$d" _workspace plain)"
+
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/idle" "background_model_url=$url" background_model=m2
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "model not installed" "skipped: model m2 not installed" "$(st "$d" _workspace modelcheck)"
+
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/idle" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "installed (m1 matches m1:latest): ran" "ran: " "$(st "$d" _workspace modelcheck)"
+    assert_eq "the check got the model and its URL" "m1@$url" "$(res "$d" _workspace '.checks.modelcheck.findings[0].summary')"
+    assert_eq "the card reading is recorded" "5%" "$(res "$d" _workspace '.checks.modelcheck.card')"
+
+    settings "$d" "background_checks=modelcheck cardcheck plain" "background_card_command=$d/busy" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "card busy skips a model check (highest reading)" "skipped: card busy (85%)" "$(st "$d" _workspace modelcheck)"
+    assert_eq "card busy skips a card check" "skipped: card busy (85%)" "$(st "$d" _workspace cardcheck)"
+    assert_eq "card busy leaves a plain check alone" "ran: " "$(st "$d" _workspace plain)"
+
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/broken"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "a broken card command is not busy" "ran: " "$(st "$d" _workspace cardcheck)"
+    assert_contains "and the result says the probe failed" "card probe failed (exit 9): no card here" "$(res "$d" _workspace '.checks.cardcheck.card')"
+
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/idle" "background_model_url=http://127.0.0.1:9" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_contains "no server answering: skipped, names the URL" "skipped: model server not answering at http://127.0.0.1:9" "$(st "$d" _workspace modelcheck)"
+}
+
+# ---- Time limits ----
+
+test_check_timeout() {
+    echo "TEST: a check cut by its own timeout: failed: timeout after <n>s"
+    local d t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" slow 'needs:\ntimeout: 2\n' '        sleep 30'
+    settings "$d" "background_checks=slow example"
+    t0="$(date +%s)"
+    BG_KILL_GRACE=2 bg "$d" run >/dev/null 2>&1
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "slow: timeout" "failed: timeout after 2s" "$(st "$d" _workspace slow)"
+    assert_eq "example ran after it" "ran: " "$(st "$d" _workspace example)"
+    assert_eq "cut near 2 s (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+}
+
+test_run_limit_skips_later_checks() {
+    echo "TEST: whole-run limit: a check is not started with under 60 s left (after the 30 s grace)"
+    local d
+    d="$(make_sandbox)"
+    # Limit 100: at the start 100-30=70 >= 60, so `first` starts; it takes
+    # 12 s, leaving 88-30=58 < 60, so `second` is not started.
+    mkcheck "$d" first 'needs:\n' '        sleep 12'
+    mkcheck "$d" second 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=first second" background_run_limit=100
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "first ran" "ran: " "$(st "$d" _workspace first)"
+    assert_eq "second skipped" "skipped: run time limit reached" "$(st "$d" _workspace second)"
+}
+
+test_deadline_inside_a_check() {
+    echo "TEST: the deadline falls inside a check: cut near the limit, failed: run time limit reached, file written"
+    local d t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" long 'needs:\ntimeout: 3600\n' '        sleep 100'
+    mkcheck "$d" after 'needs:\n' '        exit 0'
+    make_single_project "$d" alpha after >/dev/null
+    settings "$d" "background_checks=long after" background_run_limit=6
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "long: cut by the run limit" "failed: run time limit reached" "$(st "$d" _workspace long)"
+    assert_eq "after: not started" "skipped: run time limit reached" "$(st "$d" _workspace after)"
+    assert_eq "the next root still gets its file" "skipped: run time limit reached" "$(st "$d" alpha after)"
+    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le 9 ] && echo yes || echo no)"
+}
+
+# ---- Lock ----
+
+test_lock_held() {
+    echo "TEST: lock held: a second run exits 0, says so and writes nothing"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    mkdir -p "$d/store"
+    flock "$d/store/.lock" sleep 30 &
+    BG_PIDS+=("$!")
+    for _ in $(seq 1 50); do flock -n "$d/store/.lock" true 2>/dev/null || break; sleep 0.1; done
+    out="$(bg "$d" run 2>&1)" || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_contains "says already running" "already running" "$out"
+    assert_eq "no result written" "no" "$([ -e "$d/store/_workspace" ] && echo yes || echo no)"
+}
+
+# ---- The result file ----
+
+test_result_shape_and_dropout() {
+    echo "TEST: result file: the documented shape; a check removed from the settings drops out"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=example nothing missing"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "shape" "true" "$(res "$d" _workspace '
+        .schema == 1 and .root == "_workspace"
+        and (.started | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}[+-][0-9]{2}:[0-9]{2}$"))
+        and (.finished | type) == "string"
+        and (.checks | type) == "object"
+        and all(.checks[]; (.status | IN("ran", "skipped", "failed"))
+            and (.reason | type) == "string" and (.started | type) == "string"
+            and (.seconds | type) == "number" and (.findings | type) == "array"
+            and (.counts | type) == "object")
+        and all(.checks.example.findings[]; has("id") and has("title") and has("verdict")
+            and has("summary") and (.evidence | type) == "array" and has("first_seen"))')"
+    settings "$d" "background_checks=example"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "only example left" "example" "$(res "$d" _workspace '.checks | keys | join(" ")')"
+}
+
+test_result_atomic() {
+    echo "TEST: result file: a runner killed before the rename leaves the old file whole; the next run cleans up"
+    local d before rc=0
+    d="$(make_sandbox)"
+    settings "$d" "background_checks=example"
+    bg "$d" run >/dev/null 2>&1
+    before="$(cksum < "$d/store/_workspace/results.json")"
+    mkdir -p "$d/killbin"
+    cat > "$d/killbin/mv" <<'EOF'
+#!/usr/bin/env bash
+# Kill the runner (the caller) when it renames a results file into place.
+case "${@: -1}" in
+    */results.json) kill -KILL "$PPID"; exit 1 ;;
+esac
+exec /bin/mv "$@"
+EOF
+    chmod +x "$d/killbin/mv"
+    PATH="$d/killbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "the runner was killed" "137" "$rc"
+    assert_eq "old file unchanged" "$before" "$(cksum < "$d/store/_workspace/results.json")"
+    assert_eq "a temporary file was left" "1" "$(find "$d/store/_workspace" -name '.results.json.tmp.*' | wc -l)"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "the next run removed it" "0" "$(find "$d/store/_workspace" -name '.results.json.tmp.*' | wc -l)"
+    # The killed run had run the check (its state counted it) before the kill.
+    assert_eq "and replaced the file" "3" "$(res "$d" _workspace '.checks.example.counts.runs')"
+}
+
+test_only_check_keeps_others() {
+    echo "TEST: run --check <name> replaces that check's entry and keeps the others"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=example nothing"
+    bg "$d" run >/dev/null 2>&1
+    bg "$d" run --check example >/dev/null 2>&1
+    assert_eq "example run again" "2" "$(res "$d" _workspace '.checks.example.counts.runs')"
+    assert_eq "nothing kept" "ran: " "$(st "$d" _workspace nothing)"
+}
+
+test_dry_run() {
+    echo "TEST: --dry-run lists roots, repos and checks and writes nothing"
+    local d out p
+    d="$(make_sandbox)"
+    settings "$d" "background_checks=example missing"
+    p="$(make_single_project "$d" alpha example)"
+    out="$(bg "$d" run --dry-run 2>&1)"
+    assert_contains "the workspace root" "root _workspace ($d/ws)" "$out"
+    assert_contains "alpha's repo" "repo alpha:$p" "$out"
+    assert_contains "a missing check" "check missing: no such check" "$out"
+    assert_eq "no store created" "no" "$([ -e "$d/store" ] && echo yes || echo no)"
+}
+
+# ---- Repos through the adapter ----
+
+test_repos_single_project() {
+    echo "TEST: a single_project root: BG_REPOS is the adapter's one line"
+    local d p
+    d="$(make_sandbox)"
+    settings "$d"
+    p="$(make_single_project "$d" alpha example)"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "one finding, the project repo" "repo:alpha" "$(res "$d" alpha '[.checks.example.findings[].id] | join(" ")')"
+}
+
+test_repos_many() {
+    echo "TEST: a ros2_colcon root: three package repos reach BG_REPOS through adapter repos"
+    local d
+    d="$(make_sandbox)"
+    settings "$d"
+    make_colcon_project "$d" example 1 >/dev/null
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "three findings, one per repo" "repo:pkg_a repo:pkg_b repo:pkg_c" \
+        "$(res "$d" tiered '[.checks.example.findings[].id] | join(" ")')"
+}
+
+test_repos_adapter_failure() {
+    echo "TEST: adapter repos fails: every check of the root is skipped: no repo list"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d"
+    make_colcon_project "$d" "example nothing" 0 >/dev/null
+    bg "$d" run >/dev/null 2>&1
+    assert_contains "example skipped" "skipped: no repo list (ERROR: no package repos found" "$(st "$d" tiered example)"
+    assert_contains "nothing skipped" "skipped: no repo list (" "$(st "$d" tiered nothing)"
+}
+
+# ---- Backstop ----
+
+test_backstop() {
+    echo "TEST: backstop: a commit, an edit or a staged file during a check is failed: changed during check <repo>"
+    local d p
+    d="$(make_sandbox)"
+    mkcheck "$d" committer 'needs:\n' '        while IFS=: read -r n path; do git -C "$path" -c user.name=t -c user.email=t@example.invalid commit --quiet --allow-empty -m x; done < "$BG_REPOS"'
+    mkcheck "$d" editor 'needs:\n' '        while IFS=: read -r n path; do echo more >> "$path/README"; done < "$BG_REPOS"'
+    mkcheck "$d" stager 'needs:\n' '        while IFS=: read -r n path; do echo new > "$path/NEW"; git -C "$path" add NEW; done < "$BG_REPOS"'
+    settings "$d"
+    p="$(make_single_project "$d" alpha "committer editor stager example")"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "committer" "failed: changed during check alpha" "$(st "$d" alpha committer)"
+    assert_eq "editor" "failed: changed during check alpha" "$(st "$d" alpha editor)"
+    assert_eq "stager" "failed: changed during check alpha" "$(st "$d" alpha stager)"
+    assert_eq "a check that changes nothing, after them" "ran: " "$(st "$d" alpha example)"
+}
+
+test_backstop_other_process() {
+    echo "TEST: backstop: another process creating a branch and a refs/bugs ref during a clean check: ran"
+    local d p marker
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    mkcheck "$d" quiet 'needs:\n' "        touch '$marker.started'
+        for i in \$(seq 1 100); do [ -e '$marker.done' ] && break; sleep 0.1; done"
+    settings "$d"
+    p="$(make_single_project "$d" alpha quiet)"
+    bg "$d" run >/dev/null 2>&1 &
+    local run_pid=$!
+    for _ in $(seq 1 100); do [ -e "$marker.started" ] && break; sleep 0.1; done
+    gitq -C "$p" branch other-session-branch
+    gitq -C "$p" update-ref refs/bugs/x HEAD
+    touch "$marker.done"
+    wait "$run_pid" || true
+    assert_eq "quiet ran" "ran: " "$(st "$d" alpha quiet)"
+}
+
+# ---- mark-wrong ----
+
+test_mark_wrong() {
+    echo "TEST: mark-wrong passes the id to the check; a check without it is a clear error"
+    local d out rc=0
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=example nothing"
+    bg "$d" mark-wrong _workspace example "repo:ws" >/dev/null 2>&1 || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "the id reached the check's state" "repo:ws" "$(cat "$d/store/_workspace/state/example/marked_wrong")"
+    rc=0; out="$(bg "$d" mark-wrong _workspace nothing "x#1" 2>&1)" || rc=$?
+    assert_eq "unsupported: exit 1" "1" "$rc"
+    assert_contains "says it does not take mark-wrong" "does not take mark-wrong" "$out"
+    rc=0; out="$(bg "$d" mark-wrong nosuch example "x#1" 2>&1)" || rc=$?
+    assert_eq "unknown root: exit 1" "1" "$rc"
+}
+
+test_nothing_switched_on
+test_absent_store_key
+test_store_created
+test_none_values
+test_workspace_bad_name
+test_malformed_project_file_and_registry
+test_one_root_many_outcomes
+test_model_and_card
+test_check_timeout
+test_run_limit_skips_later_checks
+test_deadline_inside_a_check
+test_lock_held
+test_result_shape_and_dropout
+test_result_atomic
+test_only_check_keeps_others
+test_dry_run
+test_repos_single_project
+test_repos_many
+test_repos_adapter_failure
+test_backstop
+test_backstop_other_process
+test_mark_wrong
+
+echo ""
+echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
+[[ $FAIL -eq 0 ]]
