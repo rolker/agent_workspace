@@ -2474,3 +2474,18 @@ No open findings.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+No dialog was shown: the owner answered this in advance at the checkpoint of 13:46 ("Q1 May I resolve it the same way and then merge without asking you again?": "Yes, resolve and merge (Recommended)", whose option read "I merge once the merge review finds nothing and the full pass fails only in the known background-checks suite (or passes). If main moves again with the same change-log clash, I repeat this without asking. Anything else new comes back to you."). Both conditions hold:
+
+- The merge review (ae6dc395) of merge commit 8a04ddf2 has no findings, and the Integrated Review at 858245fd has none open.
+- Full pass: failed on e6025115ac6c979dd6acf49bcd63978901e64bd8, contains main f9b6e59703bf577c51cb852c2bb581143c42485c
+
+The pass ran every hook with no SKIP (486 s). One hook failed, the script-test suite, in one suite of 65: `run_script_tests: 1 of 65 suites failed in 473s: test_background_checks.sh`. Its one failing line: "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace", the failure main's own copy shows (Checkpoint 13:39). The other 64 suites and every other hook passed. Main was still f9b6e597 when the pass ended.
