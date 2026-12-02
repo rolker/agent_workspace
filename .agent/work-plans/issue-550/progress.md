@@ -2286,3 +2286,25 @@ Scope: merge commit 9593e318 (parents 1c8494ff and main 382994aa, pull request 6
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `305a1b45`
+**Sources**: 2 (Local Review @ `0b85e400` (covers 305a1b45 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 38650e36. Main moved (pull request 647, issue 644's background-check runner); the host's trial merge with main 382994aa stopped on a conflict in the `docs/design.md` change log, and the fix pass merged 382994aa into the branch as 9593e318 (parents 1c8494ff and 382994aa). `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head 305a1b45, as expected with no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at 305a1b45 returned no open local findings and no candidates; its one dropped entry is still round 2's pre-push review at 10ccde73 (stale), whose one box is F1, closed in 72e6ec70 and confirmed by the integrated review at 38650e36.
+
+The merge resolution checked from the merge commit's combined diff (`git show --cc 9593e318`): the only conflicted file is `docs/design.md`, and its only hunk keeps main's two #644 change-log rows unchanged, then this branch's #550 triggers row unchanged, then one new row for the merge itself (#550, 1454); the merged file is 1454 lines and has no conflict markers. Every other file merged automatically and the combined diff shows no hand edit in them. The PR-mode review at 0b85e400 (committed as 305a1b45) approved the merge with 0 must-fix and 0 suggestions, having also checked that nothing main brought assumes CI on pull requests; its only box, "No issues found. LGTM.", is a no-findings statement, which the sources helper does not list. This triage ran no suite (the host's full pass may be running in this worktree); the fix and review entries report test_validate_workflow 27 passed, test_script_tests_hook_scope 411 passed and `check_design_anchors.sh` passing on the merged tree. The host's full pass on this head is still to come before the merge question.
+
+### Findings
+No open findings: F1 stays closed, the merge of main 382994aa added only the change-log row its convention asks for, and no review, comment or local entry raises anything at this head.
+
+### False positives
+No false positives: no review or comment was dismissed.
