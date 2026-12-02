@@ -14,6 +14,7 @@ failed with no roadmap items, three transport errors in a row), with a
 line on stderr, after writing what it has.
 """
 
+import glob
 import json
 import os
 import shutil
@@ -42,7 +43,7 @@ MARGIN = jd.MARGIN
 COUNT_NAMES = (
     "items_read judged reused settled_by_script not_judged_cap malformed uncited item_errors "
     "no_change_since issue_lists_failed carried_unknown carried_incomplete slug_unchecked "
-    "not_judged_time context_full budget_spent"
+    "not_judged_time context_full budget_spent partial_repos short_answers"
 ).split()
 
 
@@ -95,8 +96,21 @@ def load_repos(work):
                 file=sys.stderr,
             )
             continue
-        repos.append(ev.Repo(name, path, ref, sha, slug))
+        repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path)))
     return repos
+
+
+def is_partial(path):
+    """True when the repo is a partial clone: a promisor pack in its objects."""
+    try:
+        res = rx.run(rx.argv_common_dir(path))
+    except (rx.Refused, rx.TimeUp):
+        return False
+    common = res.out.strip()
+    if res.rc != 0 or not common:
+        return False
+    pack = os.path.join(path, common, "objects", "pack")
+    return bool(glob.glob(os.path.join(glob.escape(pack), "*.promisor")))
 
 
 def repo_of(item_id):
@@ -130,6 +144,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
         self.judge_factory = judge_factory or (lambda e: jd.Judge(self.url, self.model, e))
         self.counts = dict.fromkeys(COUNT_NAMES, 0)
         self.state = None
+        self.evidence = None
         self.items = []
         self.lists = []
 
@@ -211,6 +226,8 @@ class Run:  # pylint: disable=too-many-instance-attributes
         if not repos:
             raise Skip("no repo list")
         evidence = ev.GitEvidence(repos)
+        self.evidence = evidence
+        self.counts["partial_repos"] = sum(1 for r in repos if r.partial)
         self.state = st.State(self.state_dir).load()
         self.read_items(evidence)
         shas = {r.name: r.sha for r in repos}
@@ -276,7 +293,17 @@ class Run:  # pylint: disable=too-many-instance-attributes
             except rx.TimeUp:
                 n = None
             lines.append(
-                "- %s: %s" % (r.name, "%d changes" % n if n is not None else "changes not counted")
+                "- %s: %s%s"
+                % (
+                    r.name,
+                    "%d changes" % n if n is not None else "changes not counted",
+                    (
+                        " (a partial clone: some files' content is not on this machine, so a "
+                        "search there may come back short)"
+                        if r.partial
+                        else ""
+                    ),
+                )
             )
         evidence.deadline = None
         outcome = judge.judge(item, jd.build_prompt(item, lines, item.hint))
@@ -305,6 +332,8 @@ class Run:  # pylint: disable=too-many-instance-attributes
         """Apply new marks, mark gone items, write the three files and save."""
         self.state.apply_marks()
         self._mark_gone()
+        if self.evidence is not None:
+            self.counts["short_answers"] = self.evidence.short_answers
         with open(os.path.join(self.out, "findings.jsonl"), "w", encoding="utf-8") as f:
             for item, rec in self.state.shown(self.items):
                 finding = {

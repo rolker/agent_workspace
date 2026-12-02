@@ -11,7 +11,8 @@ is built by one of the builders below, which put model values only in
 fixed positions. No gh command and no shell is ever started for the model.
 
 How each git command is built (options always come before
-`--end-of-options`; a model value is never in an option position):
+`--end-of-options`; a model value is never in an option position; run()
+starts each as `git --no-pager -C <repo> ...`):
 
   resolve_commit   git -C <repo> rev-parse --verify --quiet --end-of-options <value>^{commit}
                    The model's ref is resolved once; only the sha it prints
@@ -19,8 +20,8 @@ How each git command is built (options always come before
   is_reachable     git -C <repo> rev-list --max-count=1 --end-of-options <sha> ^<default sha>
                    (no output: <sha> is reachable from the default ref, so a
                    stash, a reflog entry or another branch is refused)
-  log_search       git -C <repo> log --first-parent --no-ext-diff --no-textconv
-                       --format=... --max-count=<n> [--since=<our date>]
+  log_search       git -C <repo> log --no-show-signature --first-parent --no-ext-diff
+                       --no-textconv --format=... --max-count=<n> [--since=<our date>]
                        --regexp-ignore-case --extended-regexp --grep=<pattern>
                        --end-of-options <default sha>
                    (git log takes a message pattern only as --grep=, attached,
@@ -28,19 +29,25 @@ How each git command is built (options always come before
   log_recent       the same without --grep
   count_since      git -C <repo> rev-list --count --first-parent [--since=<our date>]
                        --end-of-options <default sha>
-  newest_time      git -C <repo> log --max-count=1 --format=%ct --end-of-options <default sha>
-  show_commit      git -C <repo> show --no-ext-diff --no-textconv --stat --format=...
-                       --end-of-options <sha>
-  show_diff        git -C <repo> show --no-ext-diff --no-textconv --format= --patch
-                       --end-of-options <sha> [-- <path>]
+  newest_time      git -C <repo> log --no-show-signature --max-count=1 --format=%ct
+                       --end-of-options <default sha>
+  show_commit      git -C <repo> show --no-show-signature --no-ext-diff --no-textconv --stat
+                       --format=... --end-of-options <sha>
+  show_diff        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+                       --format= --patch --end-of-options <sha> [-- <path>]
   grep_tree        git -C <repo> grep --no-textconv -n -I -i -E -e <pattern>
                        --end-of-options <default sha>
-  show_blob        git -C <repo> show --no-ext-diff --no-textconv --end-of-options <sha>:<path>
+  show_blob        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+                       --end-of-options <sha>:<path>
                    (the path sits inside the object name, not after --, so it
                    is checked textually first; a tree read prints a symlink's
                    target text and never follows it)
   object_type      git -C <repo> cat-file -t --end-of-options <sha>:<path>
-  blame_lines      git -C <repo> blame --line-porcelain --no-textconv <sha> -- <path>
+  common_dir       git -C <repo> rev-parse --git-common-dir
+                   (no model value: where the objects are, to see whether
+                   the repo is a partial clone)
+  blame_lines      git -C <repo> blame --line-porcelain --no-textconv --no-ignore-revs-file
+                       <sha> -- <path>
                    (fixed values only, never the model's: blame reads the
                    argument after --end-of-options as a revision even after
                    --, so the sha, 40 hex digits we resolved, comes bare)
@@ -51,15 +58,79 @@ tool before it builds argv):
   repos (allow_repos) and <subcommand> in ALLOWED_SUBCOMMANDS;
 - refused anywhere in argv: -c, --output*, --ext-diff, --textconv,
   --exec-path*, -O*, --open-files-in-pager*, --no-index, --contents*,
-  --git-dir*, --work-tree*, --paginate, -p as a git option;
+  --git-dir*, --work-tree*, --config-env*, --paginate, -p as a git option,
+  any abbreviation git would expand to one of those long options, and a
+  bundle of short options holding O;
 - the value after -e, after --end-of-options and after --, and the part
   after --grep=, never starts with `-`;
-- git runs with an environment holding only the names in the env() below:
+- git runs with an environment holding only the names in env() below:
   no global or system config, no replace objects, literal pathspecs, no
-  optional locks, `cat` as pager, and core.fsmonitor=false, diff.external=
-  and core.pager=cat set through GIT_CONFIG_COUNT/KEY/VALUE;
+  optional locks, `cat` as pager, no lazy fetch, and the values of _CONFIG
+  set through GIT_CONFIG_COUNT/KEY/VALUE (command-line scope, so they win
+  over the repo's own config);
 - each call has a time limit (at most 60 s, less when the caller has less)
-  and its output is cut at 200 KB; the process group is killed at the limit.
+  and its output is cut at 200 KB (Result.cut; the caller shows what came
+  as a partial answer); the process group is killed at the limit.
+
+The repo's own config (.git/config and what it includes) is untrusted:
+whoever can write it can set keys that make a read command start a
+program, write a file or reach the network. Git has no switch that ignores
+a repo's own config, so each such key that the allowed subcommands (grep,
+log, show, rev-parse, cat-file, rev-list, blame) read is neutralised one by
+one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
+
+  starts a program
+    core.pager, pager.<cmd>       `git --no-pager`, GIT_PAGER=cat, core.pager=cat
+                                  forced; stdout is a pipe, so git pages
+                                  nothing anyway [T]
+    diff.external,                --no-ext-diff on log and show; diff.external=
+      diff.<driver>.command         forced [T]
+    diff.<driver>.textconv        --no-textconv on log, show, grep and blame [T]
+    core.fsmonitor                core.fsmonitor=false forced (none of these
+                                  commands reads the worktree anyway) [T]
+    gpg.program, gpg.<fmt>.program, gpg.ssh.allowedSignersFile
+      (run by log.showSignature)  --no-show-signature on log and show;
+                                  log.showSignature=false forced; no format
+                                  holds %G [T]
+    core.sshCommand, ssh.variant, core.gitProxy, remote.<name>.url (ext::),
+      remote.<name>.uploadpack, url.<base>.insteadOf, credential.helper,
+      core.askPass, http.*
+      (reached only by a lazy fetch of a partial clone's missing objects)
+                                  GIT_NO_LAZY_FETCH=1; protocol.allow=never
+                                  forced [T]
+    diff.submodule=diff           (runs `git diff` in the submodule)
+                                  diff.submodule=short forced
+    alias.<name>                  never applies: every allowed subcommand is
+                                  a builtin, which no alias overrides
+    core.hooksPath                no allowed subcommand runs a hook
+  writes a file
+    log.showSignature             (gpg and ssh-keygen write temporary files)
+                                  as above [T]
+    a lazy fetch                  (writes a pack) as above [T]
+    gc.auto, maintenance.auto     no allowed subcommand starts gc or
+                                  maintenance
+    index refresh                 GIT_OPTIONAL_LOCKS=0; no allowed subcommand
+                                  writes the index
+    trace2.*Target                read only from system and global config,
+                                  both off; GIT_TRACE* are not in env()
+  reaches the network
+    protocol.*, remote.*, http.*, url.*, promisor.*
+                                  as for a lazy fetch above [T]
+    submodule.recurse             (grep into submodules) submodule.recurse=false
+                                  forced
+  reads a file outside the repo (never shown to the model; listed because
+  the threat names it)
+    blame.ignoreRevsFile          --no-ignore-revs-file on blame [T]
+    include.path, includeIf.*,    read by git; what they set is still
+      core.attributesFile,          overridden by _CONFIG; none of the
+      mailmap.file, diff.orderFile  formats prints a mailmap name, and the
+                                    attributes they read pick only drivers
+                                    that the flags above switch off
+    objects/info/alternates       (a file, not config: a shared clone reads
+                                  objects from another repo) not neutralised
+
+GIT_CONFIG_PARAMETERS, GIT_CONFIG and every other variable of the caller
+are not in env(); `-c` and `--config-env` are refused in argv.
 
 Fixed argument lists with no model input (the readers' `gh issue list`) are
 started by run_fixed_gh_issue_list(), the only gh call in the library.
@@ -93,7 +164,16 @@ _REFUSED_PREFIX = (
     "--config-env",
 )
 
-_CONFIG = (("core.fsmonitor", "false"), ("diff.external", ""), ("core.pager", "cat"))
+# Forced over the repo's own config (the module text says why each).
+_CONFIG = (
+    ("core.fsmonitor", "false"),
+    ("diff.external", ""),
+    ("core.pager", "cat"),
+    ("log.showSignature", "false"),
+    ("diff.submodule", "short"),
+    ("submodule.recurse", "false"),
+    ("protocol.allow", "never"),
+)
 
 
 class Refused(Exception):
@@ -116,7 +196,7 @@ class Result:  # pylint: disable=too-few-public-methods
 
 
 _ALLOWED_REPOS = set()
-# Every process started, as argv lists (tests read it).
+# Every process started, as the argv lists run (tests read it).
 STARTED = []
 
 
@@ -140,6 +220,7 @@ def env():
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_NO_REPLACE_OBJECTS": "1",
         "GIT_LITERAL_PATHSPECS": "1",
+        "GIT_NO_LAZY_FETCH": "1",
         "GIT_CONFIG_COUNT": str(len(_CONFIG)),
     }
     for i, (key, value) in enumerate(_CONFIG):
@@ -214,7 +295,7 @@ def run(argv, timeout=CALL_TIMEOUT):
     timeout = min(CALL_TIMEOUT, timeout)
     if timeout <= 0:
         raise TimeUp("no time left for git %s" % argv[3])
-    return _spawn(argv, timeout, env())
+    return _spawn(["git", "--no-pager"] + argv[1:], timeout, env())
 
 
 def run_fixed_gh_issue_list(slug, limit, timeout=60):
@@ -344,7 +425,7 @@ LOG_FORMAT = "--format=%H%x09%cs%x09%s"
 
 def argv_log(repo, default_sha, max_count, since=None, pattern=None):
     """log of the default ref's first-parent line, optionally a message search."""
-    args = ["--first-parent", "--no-ext-diff", "--no-textconv", LOG_FORMAT]
+    args = ["--no-show-signature", "--first-parent", "--no-ext-diff", "--no-textconv", LOG_FORMAT]
     args.append("--max-count=%d" % int(max_count))
     if since:
         args.append("--since=" + _check_since(since))
@@ -366,7 +447,15 @@ def argv_count_since(repo, default_sha, since=None):
 
 def argv_newest_time(repo, default_sha):
     """The commit time of the default ref's newest change."""
-    return _git(repo, "log", "--max-count=1", "--format=%ct", "--end-of-options", _sha(default_sha))
+    return _git(
+        repo,
+        "log",
+        "--no-show-signature",
+        "--max-count=1",
+        "--format=%ct",
+        "--end-of-options",
+        _sha(default_sha),
+    )
 
 
 def argv_show_commit(repo, sha):
@@ -374,6 +463,7 @@ def argv_show_commit(repo, sha):
     return _git(
         repo,
         "show",
+        "--no-show-signature",
         "--no-ext-diff",
         "--no-textconv",
         "--stat",
@@ -385,7 +475,15 @@ def argv_show_commit(repo, sha):
 
 def argv_show_diff(repo, sha, path=None):
     """A change's diff, optionally of one path."""
-    args = ["--no-ext-diff", "--no-textconv", "--format=", "--patch", "--end-of-options", _sha(sha)]
+    args = [
+        "--no-show-signature",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--format=",
+        "--patch",
+        "--end-of-options",
+        _sha(sha),
+    ]
     if path is not None:
         args += ["--", check_path(path)]
     return _git(repo, "show", *args)
@@ -414,6 +512,7 @@ def argv_show_blob(repo, sha, path):
     return _git(
         repo,
         "show",
+        "--no-show-signature",
         "--no-ext-diff",
         "--no-textconv",
         "--end-of-options",
@@ -426,10 +525,22 @@ def argv_object_type(repo, sha, path):
     return _git(repo, "cat-file", "-t", "--end-of-options", "%s:%s" % (_sha(sha), check_path(path)))
 
 
+def argv_common_dir(repo):
+    """The repo's common git directory (its objects live under it)."""
+    return _git(repo, "rev-parse", "--git-common-dir")
+
+
 def argv_blame(repo, sha, path):
     """Blame of a fixed file (the roadmap) at a resolved sha."""
     return _git(
-        repo, "blame", "--line-porcelain", "--no-textconv", _sha(sha), "--", check_path(path)
+        repo,
+        "blame",
+        "--line-porcelain",
+        "--no-textconv",
+        "--no-ignore-revs-file",
+        _sha(sha),
+        "--",
+        check_path(path),
     )
 
 

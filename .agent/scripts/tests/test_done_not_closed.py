@@ -123,6 +123,32 @@ def make_repo(base, name, files, branch_work=True):
     return repo
 
 
+def sign_commit_on_main(repo, message):
+    """A commit with a gpgsig header on top of main (no signing program
+    needed: the object is written by hand); main moves to it."""
+    parent = git(repo, "rev-parse", "main")
+    tree = git(repo, "rev-parse", "main^{tree}")
+    text = (
+        f"tree {tree}\nparent {parent}\n"
+        "author t <t@example.invalid> 1700000000 +0000\n"
+        "committer t <t@example.invalid> 1900000000 +0000\n"
+        "gpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAdFiEE\n -----END PGP SIGNATURE-----\n"
+        f"\n{message}\n"
+    )
+    env = dict(os.environ)
+    env.update(GIT_ENV)
+    sha = subprocess.run(
+        ["git", "-C", repo, "hash-object", "-t", "commit", "-w", "--stdin"],
+        input=text,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    ).stdout.strip()
+    git(repo, "update-ref", "refs/heads/main", sha)
+    return sha
+
+
 class Fixture:
     """Two repos and a prepared work directory."""
 
@@ -578,7 +604,7 @@ class EvidenceTest(Base):
         # The sha resolved is what later calls use, never the model's text.
         rx.STARTED.clear()
         tl.call(e, "change_text", {"repo": "alpha", "ref": "main~2"})
-        shows = [a for a in rx.STARTED if a[3] == "show"]
+        shows = [a for a in rx.STARTED if a[:2] == ["git", "--no-pager"] and a[4] == "show"]
         self.assertEqual(shows[0][-1], self.fx.frob)
         self.assertNotIn("main~2", " ".join(shows[0]))
 
@@ -626,8 +652,14 @@ class EvidenceTest(Base):
         for key, value in (
             ("diff.external", cmd),
             ("diff.evil.textconv", cmd),
+            ("diff.evil.command", cmd),
             ("core.fsmonitor", cmd),
             ("core.pager", cmd),
+            ("pager.log", cmd),
+            ("pager.show", cmd),
+            ("pager.grep", cmd),
+            ("pager.blame", cmd),
+            ("blame.ignoreRevsFile", "/nonexistent/revs"),
         ):
             git(self.fx.alpha, "config", key, value)
         write(os.path.join(self.fx.alpha, ".git", "info", "attributes"), "* diff=evil\n")
@@ -637,21 +669,127 @@ class EvidenceTest(Base):
         e.read_file("alpha", "frob.txt")
         e.search_files("frobnicator")
         e.search_changes("frob", None)
+        self.assertTrue(e.blame_times("alpha", "docs/roadmap.md"), "blame.ignoreRevsFile not read")
         self.assertFalse(os.path.exists(marker))
         environment = rx.env()
-        self.assertEqual(environment["GIT_CONFIG_COUNT"], "3")
+        n = int(environment["GIT_CONFIG_COUNT"])
         pairs = {
             environment[f"GIT_CONFIG_KEY_{i}"]: environment[f"GIT_CONFIG_VALUE_{i}"]
-            for i in range(3)
+            for i in range(n)
         }
         self.assertEqual(
-            pairs, {"core.fsmonitor": "false", "diff.external": "", "core.pager": "cat"}
+            pairs,
+            {
+                "core.fsmonitor": "false",
+                "diff.external": "",
+                "core.pager": "cat",
+                "log.showSignature": "false",
+                "diff.submodule": "short",
+                "submodule.recurse": "false",
+                "protocol.allow": "never",
+            },
         )
-        for name in ("GIT_LITERAL_PATHSPECS", "GIT_NO_REPLACE_OBJECTS", "GIT_CONFIG_NOSYSTEM"):
+        for name in (
+            "GIT_LITERAL_PATHSPECS",
+            "GIT_NO_REPLACE_OBJECTS",
+            "GIT_CONFIG_NOSYSTEM",
+            "GIT_NO_LAZY_FETCH",
+        ):
             self.assertEqual(environment[name], "1")
         self.assertEqual(environment["GIT_CONFIG_GLOBAL"], "/dev/null")
         self.assertNotIn("HOME", environment)
         self.assertNotIn("GIT_DIR", environment)
+
+    def test_signature_check_runs_nothing(self):
+        """Must-fix 1: a repo's log.showSignature would make log and show run
+        gpg.program on a signed commit; --no-show-signature and the forced
+        log.showSignature=false keep it from running."""
+        marker = os.path.join(self.fx.base, "gpg-ran")
+        fake = os.path.join(self.fx.base, "fakegpg")
+        write(fake, f"#!/bin/sh\necho \"$@\" >> '{marker}'\nexit 1\n")
+        os.chmod(fake, 0o755)
+        signed = sign_commit_on_main(self.fx.alpha, "a signed change frobnicator")
+        git(self.fx.alpha, "config", "gpg.program", fake)
+        git(self.fx.alpha, "config", "log.showSignature", "true")
+        # The fixture works: plain git with this repo config runs the program.
+        git(self.fx.alpha, "show", "--stat", signed)
+        self.assertTrue(os.path.exists(marker), "the fixture's signed commit is verified by git")
+        os.remove(marker)
+        e = self.fx.evidence()
+        e.search_changes("signed", None)
+        e.change_text("alpha", signed)
+        e.change_diff("alpha", signed)
+        e.newest_time("alpha")
+        e.recent_changes("alpha", OLD)
+        e.exists("alpha", "commit", signed)
+        self.assertFalse(os.path.exists(marker), "no signature program ran")
+
+    def partial_clone(self):
+        """A blobless clone of alpha (file://, no network), searched at
+        origin/main in place of alpha."""
+        git(self.fx.alpha, "config", "uploadpack.allowFilter", "true")
+        part = os.path.join(self.fx.base, "part")
+        git(
+            self.fx.base,
+            "clone",
+            "-q",
+            "--filter=blob:none",
+            "--no-checkout",
+            "file://" + self.fx.alpha,
+            part,
+        )
+        self.fx.write_work(
+            "repos.tsv", f"alpha\t{part}\torigin/main\tsynth/alpha\nbeta\t{self.fx.beta}\tmain\t\n"
+        )
+        return part
+
+    def packs(self, repo):
+        return sorted(os.listdir(os.path.join(repo, ".git", "objects", "pack")))
+
+    def test_partial_clone_never_fetches(self):
+        """Must-fix 2: in a partial clone a read of a missing blob would
+        fetch it from the promisor remote (a pack written; an ext:: remote
+        runs a command). Nothing is fetched and nothing runs."""
+        part = self.partial_clone()
+        before = self.packs(part)
+        url = git(part, "config", "remote.origin.url")
+        marker = os.path.join(self.fx.base, "ext-ran")
+        script = os.path.join(self.fx.base, "ext-remote")
+        write(script, f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        os.chmod(script, 0o755)
+        git(part, "config", "remote.origin.url", "ext::" + script)
+        git(part, "config", "protocol.ext.allow", "always")
+        e = self.fx.evidence()
+        tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
+        tl.call(e, "change_text", {"repo": "alpha", "ref": self.fx.frob})
+        self.assertFalse(os.path.exists(marker), "the ext:: remote's command never ran")
+        git(part, "config", "remote.origin.url", url)
+        tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
+        e.search_files("frobnicator")
+        tl.call(e, "change_diff", {"repo": "alpha", "ref": self.fx.frob})
+        self.assertEqual(self.packs(part), before, "no pack fetched")
+
+    def test_partial_clone_answers_say_short(self):
+        """Must-fix 2: a search that could not read every file says so, and
+        the repo is marked a partial clone in the run's counts and prompt."""
+        self.partial_clone()
+        e = self.fx.evidence()
+        self.assertTrue(e.repos["alpha"].partial)
+        self.assertFalse(e.repos["beta"].partial)
+        out = e.search_files("frobnicator")
+        self.assertIn("alpha: some files could not be read", out)
+        self.assertNotIn("no line matches", out)
+        self.assertIn(
+            "partial clone", tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
+        )
+        self.assertIn(
+            "partial clone", tl.call(e, "change_diff", {"repo": "alpha", "ref": self.fx.frob})
+        )
+        self.assertGreaterEqual(e.short_answers, 1)
+        chat = FakeChat(oracle=oracle_for({}))
+        _, _, counts, _ = self.run_check(ListReader([issue(1, "x")]), chat)
+        self.assertEqual(counts["partial_repos"], 1)
+        self.assertIn("alpha: 4 changes (a partial clone", chat.calls[0]["messages"][0]["content"])
 
     def test_ignored_work_plans(self):
         write(
@@ -744,8 +882,8 @@ class WrapperTest(Base):
         a, s = self.fx.alpha, self.fx.sha["alpha"]
         self.assertEqual(
             rx.argv_show_blob(a, s, "docs/roadmap.md"),
-            ["git", "-C", a, "show", "--no-ext-diff", "--no-textconv", "--end-of-options",
-             s + ":docs/roadmap.md"],
+            ["git", "-C", a, "show", "--no-show-signature", "--no-ext-diff", "--no-textconv",
+             "--end-of-options", s + ":docs/roadmap.md"],
         )  # fmt: skip
         g = rx.argv_grep(a, s, "frob")
         self.assertEqual(g[g.index("-e") + 1], "frob")
@@ -1002,7 +1140,7 @@ class LoopTest(Base):
         real = shutil.which("git")
         write(
             os.path.join(stub, "git"),
-            f'#!/bin/sh\nif [ "$3" = grep ]; then sleep 60; fi\nexec {real} "$@"\n',
+            f'#!/bin/sh\nif [ "$4" = grep ]; then sleep 60; fi\nexec {real} "$@"\n',
         )
         os.chmod(os.path.join(stub, "git"), 0o755)
         old = os.environ["PATH"]

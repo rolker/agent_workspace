@@ -10,6 +10,13 @@ Every method takes the time it may use from `self.deadline` (a
 time.monotonic() value the caller sets per item): each git call is capped
 at the time left before it, and a call with no time left is not started
 (readonly_exec.TimeUp).
+
+A repo that is a partial clone (a promisor pack: some objects were never
+downloaded) is read without fetching (readonly_exec sets no lazy fetch), so
+a file whose content is not on this machine cannot be read or searched.
+Such an answer says so ("may be short", or "a partial clone"), and each
+one is counted in short_answers, so a short answer is never read as "not
+there".
 """
 
 import time
@@ -30,12 +37,14 @@ class EvidenceError(Exception):
 class Repo:  # pylint: disable=too-few-public-methods
     """One repo of the root: its name, path, default ref and that ref's sha."""
 
-    def __init__(self, name, path, ref, sha, slug=""):
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, name, path, ref, sha, slug="", partial=False):
         self.name = name
         self.path = path
         self.ref = ref
         self.sha = sha
         self.slug = slug
+        self.partial = partial
 
 
 class EvidenceReader:
@@ -79,6 +88,8 @@ class GitEvidence(EvidenceReader):
         self.order = [r.name for r in repos]
         rx.allow_repos([r.path for r in repos])
         self.deadline = None
+        # Answers that may be short because a partial clone lacks content.
+        self.short_answers = 0
 
     # ---- helpers ----
 
@@ -128,7 +139,23 @@ class GitEvidence(EvidenceReader):
             return None
         if res.rc not in (0, no_match_rc):
             raise EvidenceError("the search failed in %s: %s" % (r.name, _first(res.err)))
+        if r.partial and "unable to read" in res.err:
+            self.short_answers += 1
+            lines.append(
+                "[%s: some files could not be read (a partial clone: their content is not on "
+                "this machine), so this search may be short]" % r.name
+            )
         return res
+
+    def _failed(self, r, res, what):
+        """EvidenceError for a git call that failed, naming a partial clone."""
+        if r.partial:
+            self.short_answers += 1
+            return EvidenceError(
+                "%s in %s, which is a partial clone: its content may not be on this machine "
+                "(%s)" % (what, r.name, _first(res.err))
+            )
+        return EvidenceError("%s in %s: %s" % (what, r.name, _first(res.err)))
 
     # ---- the interface ----
 
@@ -169,12 +196,17 @@ class GitEvidence(EvidenceReader):
     def change_text(self, repo, ref):
         r = self._repo(repo)
         sha = self.resolve(repo, ref)
-        return self._run(rx.argv_show_commit(r.path, sha)).out
+        res = self._run(rx.argv_show_commit(r.path, sha))
+        if res.rc != 0 and not (res.cut or res.timed_out):
+            raise self._failed(r, res, "change %s could not be read" % sha[:12])
+        return res.out
 
     def change_diff(self, repo, ref, path=None):
         r = self._repo(repo)
         sha = self.resolve(repo, ref)
         res = self._run(rx.argv_show_diff(r.path, sha, path))
+        if res.rc != 0 and not (res.cut or res.timed_out):
+            raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
         return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
 
     def search_files(self, pattern, repo=None):
@@ -199,6 +231,10 @@ class GitEvidence(EvidenceReader):
         r = self._repo(repo)
         path = rx.check_path(path)
         kind = self._run(rx.argv_object_type(r.path, r.sha, path))
+        if kind.rc != 0 and r.partial:
+            # No such file, or a blob that was never downloaded: git cannot
+            # tell them apart without fetching.
+            raise self._failed(r, kind, "%s could not be read" % path)
         if kind.rc != 0 or kind.out.strip() != "blob":
             raise EvidenceError("%s has no file %s on its default branch" % (repo, path))
         res = self._run(rx.argv_show_blob(r.path, r.sha, path))
