@@ -2308,3 +2308,16 @@ No open findings: F1 stays closed, the merge of main 382994aa added only the cha
 
 ### False positives
 No false positives: no review or comment was dismissed.
+
+## Local Review
+**Status**: failed
+**When**: 2026-12-02 13:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #651 at `2e16b714`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; 18 files, +1291 -369, CI workflow and ADR files)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+No review ran. Codex failed twice on its usage limit ("You've hit your usage limit ... try again at 2:25 PM"; `cross_model_review.sh --pr 651 --agents codex`, EXIT=1 both runs at 13:26 -05:00). This cold read is not recorded as one that ran; it has to be re-dispatched after 14:25 -05:00, or with Gemini, as the host decides. No other specialist ran (cold-read mode skips 5a-5d), and the lead did not stand in for Codex.
