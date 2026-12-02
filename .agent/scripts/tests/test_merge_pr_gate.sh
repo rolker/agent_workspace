@@ -3689,6 +3689,43 @@ else
     fail "(cw-project-default) (out=${out:0:700})"
 fi
 
+echo "TEST: an invalid project ci_wait refuses with exit 2 before Step 1's roadmap push: nothing pushed or merged (review S5)"
+# The project twin of cw-bad. The control run with a valid value proves the
+# sandbox's Step 1 does push, so "origin unchanged" is not vacuous.
+for cw_proj in 'ci_wait=sometimes' 'ci_wait=never'; do
+    sb="$(make_registered_sandbox with_summary worktree)"
+    pj_wt="$sb/projects/proj_x/worktrees/issue-proj_x-9"
+    pj_bare="$sb/fake_remotes/github.com/owner/proj_x.git"
+    mkdir -p "$pj_wt/docs"
+    printf -- '# Roadmap\n\n- [ ] Something (#9)\n' > "$pj_wt/docs/ROADMAP.md"
+    git -C "$pj_wt" add -A && git -C "$pj_wt" -c user.name=t -c user.email=t@t commit --quiet -m "add roadmap"
+    git -C "$pj_wt" push --quiet origin feature/issue-9
+    pj_fixture="$sb/gh_fixtures/pr_view_$(printf '%s' "$pj_bare" | tr '/' '_')_9.json"
+    jq -c --arg h "$(git -C "$pj_wt" rev-parse HEAD)" '.headRefOid = $h' "$pj_fixture" > "$pj_fixture.tmp" && mv "$pj_fixture.tmp" "$pj_fixture"
+    tip_before=$(git -C "$pj_bare" rev-parse feature/issue-9)
+    mkdir -p "$sb/.agent/projects.d"
+    printf '%s\n' "$cw_proj" > "$sb/.agent/projects.d/proj_x"
+    rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+        GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+        "$sb/.agent/scripts/merge_pr.sh" --pr 9 --type project --report-only 2>&1)" || rc=$?
+    tip_after=$(git -C "$pj_bare" rev-parse feature/issue-9)
+    if [[ "$cw_proj" == 'ci_wait=sometimes' ]]; then
+        if [[ $rc -eq 2 ]] && ! merged_called "$sb" && [[ "$tip_after" == "$tip_before" ]] \
+            && [[ "$out" != *"Roadmap updated"* ]] \
+            && [[ "$out" == *"$sb/.agent/projects.d/proj_x"* ]] \
+            && [[ "$out" == *"Allowed values: wait (the default) or never"*"Nothing was pushed or merged."* ]]; then
+            pass "(cw-project-bad) project PR, invalid ci_wait: exit 2 before Step 1, project origin unchanged, no merge"
+        else
+            fail "(cw-project-bad) (rc=$rc out=${out:0:700})"
+        fi
+    elif [[ "$tip_after" != "$tip_before" ]]; then
+        pass "(cw-project-bad-control) the same sandbox with a valid value: Step 1 pushes its roadmap commit"
+    else
+        fail "(cw-project-bad-control) Step 1 pushed nothing, so cw-project-bad proves nothing (rc=$rc out=${out:0:700})"
+    fi
+done
+
 echo "TEST: a project pull request merged with --repo (a package PR with no manifest) has no known project and waits"
 sb="$(make_registered_sandbox with_summary worktree)"
 mkdir -p "$sb/.agent/projects.d"
