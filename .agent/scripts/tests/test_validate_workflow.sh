@@ -12,7 +12,10 @@
 # show only on main after a merge; this suite is the check before it.
 #
 # Text checks only, no YAML library (CI's Lint job cannot assume one): the
-# blocks are cut out by indentation and compared with the expected text.
+# blocks are cut out by indentation and compared with the expected text;
+# whole-line comments are passed over, never taken as a block's end; single
+# lines (the SKIP list, the matrix) must equal the expected text as a whole
+# line, so a commented-out copy or an appended item does not count.
 # A negative case runs the same checks on sandbox copies with a forbidden
 # trigger added or the cancelling turned off, and expects the failure.
 #
@@ -55,10 +58,13 @@ EXPECTED_SKIP='SKIP: check-commit-identity,no-commit-to-branch,check-branch-upda
 EXPECTED_MATRIX="python-version: ['3.10', '3.14']"
 
 # top_block <file> <key-line regex>: the top-level block whose first line
-# matches, up to (not including) the next non-blank line at column 0;
+# matches, up to (not including) the next non-blank, non-comment line at
+# column 0; whole-line comments (any indentation) are left out, so a
+# column-0 comment inside the block neither ends it nor hides what follows;
 # trailing blank lines dropped.
 top_block() {
     awk -v re="$2" '
+        /^[[:space:]]*#/ { next }
         flag && /^[^[:space:]]/ { exit }
         !flag && $0 ~ re { flag = 1 }
         flag { print }
@@ -66,17 +72,26 @@ top_block() {
 }
 
 # jobs_list <file>: "<id>\t<name>" for each job, the id a two-space child of
-# jobs: and the name the job's first four-space `name:` line.
+# jobs: and the name the job's first four-space `name:` line; a job with no
+# such line is listed as "<id>\t(no name)", never dropped.
 jobs_list() {
     top_block "$1" '^jobs:' | awk '
         /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {
+            if (want) print id "\t(no name)"
             id = $1; sub(/:$/, "", id); want = 1; next
         }
         want && /^    name:/ {
             n = $0; sub(/^    name:[[:space:]]*/, "", n)
             print id "\t" n; want = 0
         }
+        END { if (want) print id "\t(no name)" }
     '
+}
+
+# count_line <file> <text>: how many lines equal <text> once their leading
+# and trailing whitespace is removed (a fixed-string, whole-line match).
+count_line() {
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$1" | grep -cxF -- "$2"
 }
 
 # check_workflow <file>: one "ok|<label>" or "bad|<label>" line per check.
@@ -121,13 +136,13 @@ check_workflow() {
     else
         echo "bad|the jobs differ; got: $(tr '\n\t' '~:' <<<"$got")"
     fi
-    n="$(grep -cF -- "$EXPECTED_SKIP" "$f")"
+    n="$(count_line "$f" "$EXPECTED_SKIP")"
     if [[ "$n" == 1 ]]; then
         echo "ok|the Lint job's SKIP list is unchanged"
     else
         echo "bad|the SKIP line appears $n times (expected 1)"
     fi
-    n="$(grep -cF -- "$EXPECTED_MATRIX" "$f")"
+    n="$(count_line "$f" "$EXPECTED_MATRIX")"
     if [[ "$n" == 1 ]]; then
         echo "ok|the repos-manifest matrix is ['3.10', '3.14']"
     else
@@ -187,6 +202,32 @@ if [[ -f "$WORKFLOW" ]]; then
     copy="$SANDBOX/renamed.yml"
     sed 's/^  validate-documentation:/  validate-docs:/' "$WORKFLOW" > "$copy"
     expect_bad "a renamed job fails" "$copy" "the jobs differ"
+
+    copy="$SANDBOX/nameless.yml"
+    { cat "$WORKFLOW"; printf '  extra-job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n'; } \
+        > "$copy"
+    expect_bad "a job added with no name: line fails" "$copy" "the jobs differ"
+
+    copy="$SANDBOX/skipappend.yml"
+    sed 's/^\([[:space:]]*SKIP: .*\)$/\1,another-hook/' "$WORKFLOW" > "$copy"
+    expect_bad "a hook appended to the SKIP list fails" "$copy" "the SKIP line appears 0 times"
+
+    copy="$SANDBOX/skipcomment.yml"
+    sed 's/^\([[:space:]]*\)\(SKIP: \)/\1# \2/' "$WORKFLOW" > "$copy"
+    expect_bad "a commented-out SKIP line does not count" "$copy" "the SKIP line appears 0 times"
+
+    copy="$SANDBOX/matrixcomment.yml"
+    awk '/^[[:space:]]*python-version: \[/ {
+            ind = $0; sub(/[^[:space:]].*$/, "", ind)
+            print ind "# " substr($0, length(ind) + 1)
+            print ind "python-version: [\x273.10\x27]"; next
+        } { print }' "$WORKFLOW" > "$copy"
+    expect_bad "a commented-out matrix line does not count" "$copy" "the matrix line appears 0 times"
+
+    copy="$SANDBOX/aftercomment.yml"
+    awk '{ print } /^  workflow_dispatch:/ { print "# a column-0 comment inside on:"; print "  release:"; print "    types: [published]" }' \
+        "$WORKFLOW" > "$copy"
+    expect_bad "a trigger added after a column-0 comment inside on: is seen" "$copy" "the on: block differs"
 fi
 
 echo ""
