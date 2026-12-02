@@ -1871,3 +1871,15 @@ Checked before the merge: no pass was run again, the line above is the publish c
 Carried to part 3 (the CI workflow triggers): the proposed rewording of the ADR-0004 cell, the ADR-0005 note, `docs/design.md` 971-973 and the ADR-0004 register row, as the integrated review gives it.
 
 Outside reviewers: Codex (cold read) ran, no must-fix, one suggestion (this one). Gemini and Codex ran in pre-push rounds 1 and 2. Copilot not requested.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan itself says part 3's "own plan revision follows when it starts", and the owner's merge answer on pull request 642 adds work to it; revise is in the host's table)
+**After**: plan
+**Decision**: revise
+
+Pull request 642 (the merge-script part) merged on 2026-12-02; parts 1 (pull request 619) and 2a (pull request 639) merged before it. The issue is still open because part 3, the CI workflow triggers, is not delivered. The owner started this part: "Start 550 in the background." (2026-12-02).
+
+The plan (c7baaaa4) names part 3 in one paragraph only and says its own revision follows when it starts, so proceed is not open. The revision must also carry the owner's answer at pull request 642's findings checkpoint, "Merge now, reword in part 3": the rewording of the ADR-0004 "CI + branch protection" cell, the ADR-0005 note, docs/design.md's lines that echo them and the ADR-0004 register row, as proposed in the integrated review of 2026-12-02 00:20.
