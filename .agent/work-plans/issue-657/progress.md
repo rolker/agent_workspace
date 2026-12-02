@@ -85,3 +85,11 @@ The Issue Review left five open actions, all about how the roadmap edit is carri
 - The two new Path 3 lines promise no more than the issue says: the suite runs on a schedule on a machine of the owner's as a background check, and a failed run shows in the sit-rep. Nothing about opening an issue or holding merges — undoing it: none needed.
 - The issue's "Open points" are not touched: no Path 5 text, no Path 3 line about known failing checks, nothing on the Change log table.
 - The same pull request updates the places that say five: the roadmap's two sentences, the Direction row and the #560 sentence of docs/design.md, the example in the sit-rep skill, and a six-path test case beside the frozen five-path fixture.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-657/plan.md` at `e2b0b4e4`
+
+Documentation change in one PR: the roadmap's Path 3 paragraph and two new Path 3 lines, a Path 6 paragraph with two unchecked lines, and the "five" sentences (roadmap, design.md with a Change log row, sit-rep skill example), plus a six-path test case beside the frozen fixture. The plan gives each sentence's exact text beside his quote for him to veto.
