@@ -79,7 +79,7 @@ see a lot of merge once CI is green statuses while agents are working".
 
 | Line | Check |
 |------|-------|
-| A merge does not wait on CI that the change cannot affect (#550) | `gh-issue 550 closed` |
+| Whether a merge waits for CI is each root's choice, and CI still catches defects (#550) | `gh-issue 550 closed` |
 | A review round that raises only suggestions goes to the merge question, not to another round | |
 | Defects found after a merge are counted, so it is known what a lighter level or a removed step costs | |
 

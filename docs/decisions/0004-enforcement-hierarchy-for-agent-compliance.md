@@ -30,7 +30,7 @@ The enforcement hierarchy from weakest to strongest:
 | Instruction files | Yes | Set expectations |
 | Pre-commit hooks | Yes | Fast local feedback |
 | Environment guardrails | Yes | Prevent common mistakes mechanically |
-| CI + branch protection | No | Enforcement at merge time |
+| CI + branch protection | No | Enforcement at merge time for a root whose `ci_wait` is `wait`; not a merge-time gate for a root that chose `never` (ADR-0005 note, 2026-12). |
 | Container isolation | No | Prevention by construction |
 
 Two principles guide where a rule is implemented:
