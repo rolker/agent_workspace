@@ -66,3 +66,17 @@ Other boxes checked against the code at HEAD (no change on main since f9b6e597):
 - [ ] For box 2, re-test `layers.txt` once more just before the swap-dependent read at adapter.sh:889 rather than caching the first reading across the swap.
 - [ ] For box 3, pass the printed `init` command's values through `mask_url_userinfo` and `printf %q`, with a test that a URL carrying `user:token@` prints masked.
 - [ ] For boxes 5 to 12, confirm each by a stub or small run first and tick a box with the reason when it does not hold.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:58 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: the review's actions change nothing the owner asked for; how the issue is cut into pull requests is the host's)
+**After**: issue-actions
+**Decision**: proceed
+
+The owner started this drive on 2026-12-02: "yes" to "open two issues holding the kept items ..., comment on each of the seven ..., and close the seven. Then the adapter one can be driven first. Shall I?"
+
+### Decisions made (owner may veto)
+- The issue is delivered in two pull requests, as the review recommends. Part 1: boxes 1 to 3 (the flat root read as distro directories and the move the adapter then runs unasked; the second look at `layers.txt` around sync's swap; the token printed in the removed-route refusal). Part 2: boxes 4 to 12. Part 1's pull request says "Part of", part 2's "Closes". Undoing it: fold part 2 into part 1 before it is published.
+- Manifest work: the lighter review level applies (issue 436 is open). One plan review, one code review round, suggestions deferred to one follow-up issue per pull request.
