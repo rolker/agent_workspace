@@ -435,13 +435,14 @@ Status: `decided`
   the header of `_project_registry.sh` and in `.agent/projects.local.example`. Beside it,
   `.agent/settings.local` (per machine, gitignored, read and never sourced by `_settings.sh`) names
   the machine's inbox and sit-rep run record; a script run from a worktree falls back to the main
-  checkout's copy. The workspace's own `ci_wait` ([Merge gate](#merge-gate)) is not there: it is
-  tracked, in `.agent/workspace_settings` (the grammar of a settings file, one key), so every machine
-  has the same value after a pull, and it is read only from the main checkout, never from a worktree
-  copy, which may be the branch under review (issue 550). The registry has no such fallback, except in two scripts that read the main
+  checkout's copy. The registry has no such fallback, except in two scripts that read the main
   checkout's registry the same way: `capture.sh`, so a thought captured from a worktree copy is tagged
   with its project, and `project_setting.sh`, which reads the main checkout's settings files too and
-  refuses to write them from a worktree (#332).
+  refuses to write them from a worktree (#332). The workspace's own `ci_wait`
+  ([Merge gate](#merge-gate)) is in neither file: it is tracked, in `.agent/workspace_settings` (the
+  grammar of a settings file, one key), so every machine has the same value after a pull, and it is
+  read only from the main checkout, never from a worktree copy, which may be the branch under review
+  (issue 550).
 - Registration is `register_project.sh <path>`, run from the main checkout (#332). It writes the
   registry line, always with an absolute path, and the settings file (commands from `--set`, else
   `--detect`, which proposes only a single correct command; a legacy `.sh` is not read), then runs the
