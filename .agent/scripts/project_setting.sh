@@ -31,6 +31,10 @@
 # and so is a path character other than an ASCII letter, a digit, '.', '_',
 # '-' or '/' (the characters every reader handles), named in the refusal.
 #
+# ci_wait (issue 550) takes 'wait' or 'never': whether merge_pr.sh waits for
+# CI on the project's pull requests; absent is 'wait'. ci_wait.sh prints the
+# value in use.
+#
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
 # records lookup lands (#393) only the default combination (project,
