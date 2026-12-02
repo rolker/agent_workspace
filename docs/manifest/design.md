@@ -197,14 +197,17 @@ lacks is the check.
   `cd <root> && <tool> add-distro <x>` for the user to run: the tool's `add-distro` moves the
   root's distro into a directory of its own first (see "A project instance is a system
   directory"), with its own question, and the adapter never runs that move. A flat root whose
-  `resolved/` is gone (deleted by hand, or an `init` cut short) reads by its resolved files as
-  a root with a directory per distro, and there the tool's `add-distro <x> --yes`, run with the
-  tool's real code (issue 652), asks nothing and exits 0: it moves the root's distro into
+  `resolved/` is gone reads by its resolved files as a root with a directory per distro. On a
+  populated flat root with `resolved/` deleted by hand, the tool's `add-distro <x> --yes`, run
+  with the tool's real code (issue 652), asks nothing and exits 0: it moves the root's distro into
   `<root>/<distro>/` and removes every `build/`, `install/` and `log/`; with `state.yaml` gone
   as well it leaves the root half moved (the reserved entries such as `src/` and `build/`
   moved, `config.yaml` switched to a directory per distro, and a named layer left in the root
   with its clone and build output); with `config.yaml` gone it refuses, exit 1, changing
-  nothing. So before `setup --distro <x>` runs `add-distro`, the adapter asks the tool for the
+  nothing. A flat `init` cut short before its resolved files were written reads the same way
+  (its `config.yaml` is written before any clone); no run of the real tool covered that case.
+  An `init --distro-dirs` cut short records a directory per distro in its `config.yaml`. So
+  before `setup --distro <x>` runs `add-distro`, the adapter asks the tool for the
   layout its `config.yaml` records (the `layout` of `status --json`, run in the root with no
   `--distro`, read on exit 0 and on exit 1 as `validate` reads it): only a directory per distro
   goes on to `add-distro`. A flat answer is refused, exit 1, naming the recorded distro and
