@@ -231,3 +231,24 @@ Dismissed: Gemini's two must-fix items (`_rc_shown_word` breaks on a single quot
 - [x] (suggestion) The design text says a flat answer names the recorded distro's `sync --distro <recorded>`. When no distro is recorded, the code prints a bare `sync`; say so — `docs/manifest/design.md:209`
 - [x] (suggestion) The design text groups "an init cut short" with the outcome the real tool showed (asks nothing, exits 0, moves the root). The plan review ran add-distro on the two populated states only, so split the cut-short case from the verified outcome — `docs/manifest/design.md:199`
 - [ ] (suggestion) The `[` override in `test_tool_layout_second_look_across_a_swap` depends on `_rc_tool_layout` testing with `[` rather than `[[`. Note this in the test's comment, so a later switch to `[[` does not silently disable the test — `.agent/scripts/tests/test_ros2_colcon.sh:4621`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-652 at `8e22f436`
+**Addressed**: Local Review (Pre-Push) at `bf2258e7` (2026-12-02 14:29 -05:00)
+**Commits**: 7e638e83, 8ff45006, 5fcea29e, 8e22f436
+
+### Actions
+- [x] (must-fix) The comment on an init cut short now says it reads the layout init was given: flat, or distro-dirs for `init --distro-dirs` (init.py records it in config.yaml, written before any clone) — `.agent/project_types/ros2_colcon/adapter.sh:1347` (7e638e83)
+- [x] (must-fix) The URL source in the refusal's init command is masked only in the part before its path, as the settings check reads it; an `@` in the path is printed as it is. The fault is not in `mask_url_userinfo`: it masks up to the last `@` by design (more, never less, as the tool's `mask_url`, for values the other callers take unchecked), so the call site masks itself and the shared function is unchanged. Tests: a token with an `@` in the path (masked, path kept) and an accepted source with `@` in the path (printed whole); `docs/manifest/design.md:104` says what is masked — `.agent/project_types/ros2_colcon/adapter.sh:786` (8ff45006)
+- [ ] (suggestion) Between status and add-distro, a root changed to flat would still be moved under `--yes` — `.agent/project_types/ros2_colcon/adapter.sh:1460` (left open: deferred by the host to a follow-up issue)
+- [ ] (suggestion) A missing venv `python3` still names `status` as the next step — `.agent/project_types/ros2_colcon/adapter.sh:1443` (left open: deferred by the host to a follow-up issue)
+- [x] (suggestion) With no distro recorded the flat refusal names a bare `sync`; the design text says so — `docs/manifest/design.md:209` (8e22f436)
+- [x] (suggestion) The cut-short init is split from the add-distro outcome the real tool showed, says no real-tool run covered it, and says an `init --distro-dirs` cut short records a directory per distro — `docs/manifest/design.md:199` (5fcea29e)
+- [ ] (suggestion) The `[` override's dependence in `test_tool_layout_second_look_across_a_swap` — `.agent/scripts/tests/test_ros2_colcon.sh:4621` (left open: deferred by the host to a follow-up issue)
+
+### Checks
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: Results: 1775 passed, 0 failed, 0 skipped (run on the code of 8ff45006; the later commits change docs only). No shared function changed, so no other suite was needed. The full pre-commit pass is left to the host.
