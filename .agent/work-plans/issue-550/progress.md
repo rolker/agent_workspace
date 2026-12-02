@@ -1777,3 +1777,19 @@ Checked:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 00:14 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 of the pre-push review approved with no findings and the full pass passed; publish is in the host's table)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on d36f303a, contains main e1cd7e21
+
+The pass ran every hook with no SKIP over the branch's changed files; the script-test suites all passed. It ran while the round 3 review was being written, against the step's "never alongside the review"; the only commit since the pass's head is that review's record commit (8c266fa4), so the code that is pushed is the code that passed.
+
+The pass before this one failed (on 78895027: `test_script_tests_hook_scope.sh`, 389 passed, 1 failed, no ROOT_READERS entry for the new `test_ci_wait_setting.sh`). It went back as finding F1 in the second fix round, recorded in that round's `## Implementation` entry (d36f303a), and was fixed in 049502a7.
+
+Decisions listed to the owner for veto during this part: all review suggestions of rounds 1 and 2 fixed rather than shipped; the locale fix for one assertion of `test_ros2_colcon.sh`, failing on unchanged main on this machine, rides on this branch (43b23cba); the malformed check-runs answer in the `wait` path (`_ci_poll_state`), which predates this work, stays out of this pull request as a follow-up (round 3 review's judgement).
