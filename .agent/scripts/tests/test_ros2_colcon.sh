@@ -5305,6 +5305,25 @@ test_setup_from_manifest() {
     assert_not_contains "a root set up already: no bare relative adapter path" " .agent/scripts/adapter" "$out"
     assert_not_contains "a root set up already: no sync command for the --distro given" "sync --distro fakefox" "$out"
     assert_eq "a root set up already: init not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # The same root with a stopped move (the tool's moving.yaml): both
+    # entry points to the "set up already" refusal give the stopped-move
+    # refusal instead, naming the distro being added (issue 652).
+    printf 'adding: fakefox2\n' > "$root/.repos-manifest/moving.yaml"
+    local margs
+    for margs in "--manifest $sb/m/m.yaml --distro fakefox" "--distro fakefox --role dev"; do
+        rc=0
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(run_fresh setup $margs 2>&1)" || rc=$?
+        assert_eq "moving.yaml, setup $margs: exit 1" "1" "$rc"
+        assert_contains "moving.yaml, setup $margs: the stopped move named" "moving.yaml: the manifest tool's move of this root into a directory per distro was stopped" "$out"
+        assert_contains "moving.yaml, setup $margs: add-distro fakefox2" "/repos-manifest add-distro fakefox2" "$out"
+        assert_not_contains "moving.yaml, setup $margs: not 'set up already'" "is set up already" "$out"
+        assert_not_contains "moving.yaml, setup $margs: no <distro> placeholder" "<distro>" "$out"
+        assert_eq "moving.yaml, setup $margs: tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
+    rm -f "$root/.repos-manifest/moving.yaml"
+    rc=0; out="$(run_fresh setup --distro fakefox --role dev 2>&1)" || rc=$?
+    assert_contains "no moving.yaml, setup --distro fakefox --role dev: 'set up already' as before" "is set up already (it holds .repos-manifest/)" "$out"
     rm -rf "$root"
     # A second record beside the tool's: refused before anything is made.
     for rec in "bootstrap_url=file:///nonexistent/b.yaml" "source=$sb/m/m.yaml"; do

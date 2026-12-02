@@ -225,7 +225,9 @@ lacks is the check.
   after which `setup --distro <x>` refuses as above; no answer (another exit status, no
   document, no `layout`) is refused too, exit 1. While the tool's
   `.repos-manifest/moving.yaml` is there (a move that was stopped), every verb that reads the
-  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it. A session may be started at the root or in a
+  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it; a `setup --manifest ...`, or a
+  `setup --distro` with other arguments, on such a root gets that refusal too, not "set up
+  already". A session may be started at the root or in a
   layer's directory (ADR-0023's rule for a plain subdirectory; `session_root.sh` prints
   `subdir=<layer>`).
 - **The distro.** The directory the call comes from decides (the owner, 2026-11-18). A call

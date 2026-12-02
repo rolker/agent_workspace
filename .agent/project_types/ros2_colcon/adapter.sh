@@ -1968,7 +1968,8 @@ _rc_setup_distro_cmd() {
 
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
-# _rc_setup_from_manifest's two checks. One way on only: adding a distro,
+# _rc_setup_from_manifest's two checks, each run after _rc_tool_usable, so
+# a stopped move never reaches it. One way on only: adding a distro,
 # with <distro> as a placeholder, never the --distro the call gave: on a
 # root with a directory per distro, setup --distro <distro>; on a flat
 # root (_rc_tool_layout not dirs), which refuses setup --distro <other>,
@@ -2002,7 +2003,9 @@ _rc_setup_already_refusal() {
 # refused there; the tool refuses one too). Refused here, before anything
 # is made: a root that holds .repos-manifest/ (set up already: setup with
 # no arguments is the tool's sync; a --distro with other arguments and no
-# --manifest gets the same refusal, exit 1, not "needs --manifest"), and a
+# --manifest gets the same refusal, exit 1, not "needs --manifest"; one the
+# adapter cannot read, a stopped move first, gets _rc_tool_usable's
+# refusal instead), and a
 # project whose settings file or
 # registry line holds what the tool's record replaces (source, source_ref,
 # source_path, bootstrap_url, role=, distro=), which validate would refuse
@@ -2052,6 +2055,9 @@ _rc_setup_from_manifest() {
         # --distro with other arguments but no --manifest, on a root that
         # is set up: the set-up refusal, which names setup --distro alone.
         if [ -n "$distro" ] && [ "$(_rc_route)" = tool ]; then
+            # A root the adapter cannot read (a stopped move first) says
+            # so; "set up already" only for a usable one.
+            _rc_tool_usable || return 1
             _rc_setup_already_refusal
             return 1
         fi
@@ -2079,6 +2085,7 @@ _rc_setup_from_manifest() {
     fi
     root="$(_rc_root)" || return 1
     if [ "$(_rc_route)" = tool ]; then
+        _rc_tool_usable || return 1
         _rc_setup_already_refusal
         return 1
     fi
