@@ -166,11 +166,12 @@ read_settings() {
 
 # Print one root per line: <name>\t<path>\t<type>\t<check words>.
 # The workspace first, then each registered non-parent project that names
-# checks. A project whose settings file is malformed is skipped with a line
-# on stderr. Exit 2 when the registry is malformed.
+# checks. A project whose settings file is malformed is printed with the
+# type `invalid` and no checks (it is not run, and its results file is
+# kept), with a line on stderr. Exit 2 when the registry is malformed.
 list_roots() {
     local ws_checks entries name type path value rc
-    if ws_checks="$(settings_get "$WS_MAIN" background_checks)" && [ "$ws_checks" != none ]; then
+    if ws_checks="$(settings_get "$WS_MAIN" background_checks)" && [ -n "$ws_checks" ] && [ "$ws_checks" != none ]; then
         printf '%s\t%s\t%s\t%s\n' "$WORKSPACE_ROOT_NAME" "$WS_MAIN" workspace "$ws_checks"
     fi
     entries="$(registry_entries "$WS_MAIN")" || {
@@ -185,10 +186,11 @@ list_roots() {
         value="$(project_file_get "$WS_MAIN" "$name" background_checks 2>/dev/null)" || rc=$?
         if [ "$rc" -eq 2 ]; then
             echo "WARNING: project '$name': its settings file $(project_file_path "$WS_MAIN" "$name") is invalid (project_setting.sh check $name says why); its checks are not run" >&2
+            printf '%s\t%s\tinvalid\t\n' "$name" "$path"
             continue
         fi
         [ "$rc" -eq 0 ] || continue
-        [ "$value" = none ] && continue
+        [ -n "$value" ] && [ "$value" != none ] || continue
         printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$type" "$value"
     done <<< "$entries"
 }
@@ -674,6 +676,7 @@ cmd_run() {
     local name path type words found=0
     while IFS=$'\t' read -r name path type words; do
         [ -n "$name" ] || continue
+        [ "$type" = invalid ] && continue
         if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
         found=1
         run_root "$name" "$path" "$type" "$words"
@@ -681,7 +684,26 @@ cmd_run() {
     if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
         echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
     fi
+    if [ -z "$ONLY_ROOT" ] && [ -z "$ONLY_CHECK" ]; then
+        remove_switched_off "$roots"
+    fi
     return 0
+}
+
+# After a whole run: a root in the store that is no longer switched on
+# (none, the key removed, the project unregistered) loses its results file,
+# so no reader shows findings from checks that no longer run. Its state
+# directory is kept for when it is switched on again; a root whose settings
+# file is invalid keeps its file.
+remove_switched_off() {  # <roots>
+    local dir name
+    for dir in "$STORE"/*/; do
+        [ -d "$dir" ] || continue
+        name="$(basename "$dir")"
+        if ! cut -f1 <<< "$1" | grep -qxF -- "$name"; then
+            rm -f "$dir/results.json"
+        fi
+    done
 }
 
 dry_run() {
@@ -699,6 +721,10 @@ dry_run() {
         found=1
         seen=()
         echo "root $name ($path)"
+        if [ "$type" = invalid ]; then
+            echo "  its settings file is invalid; not run"
+            continue
+        fi
         if msg="$(write_repos "$name" "$path" "$type" "$WORK/repos.$name")"; then
             sed 's/^/  repo /' "$WORK/repos.$name"
         else

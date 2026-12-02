@@ -149,4 +149,8 @@ jq . <background_results>/_workspace/results.json
 
 `measure` is there when the check wrote one; `card` when the card was probed (the reading, or why the
 probe failed, in which case the card was taken as not busy). A run killed partway through a root leaves
-that root's previous file; its old date is the sign.
+that root's previous file; its old date is the sign. A check removed from a root's settings drops out
+of the file at the next run. A root with no check left switched on (`none`, the key removed, or the
+project unregistered) loses its file at the next whole run, one without `--root` or `--check`, so a
+reader never shows findings from checks that no longer run; its state directory is kept. A project
+whose settings file is invalid keeps its file.

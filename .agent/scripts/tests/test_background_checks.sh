@@ -1037,6 +1037,29 @@ test_snapshot_diff_collation() {
     assert_eq "only the changed repo reported" "ab" "$out"
 }
 
+test_switched_off_root_loses_its_file() {
+    echo "TEST: a root whose checks are all switched off loses its results file at the next whole run; its state stays"
+    local d
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    make_single_project "$d" alpha example >/dev/null
+    make_single_project "$d" beta example >/dev/null
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "alpha has a file" "yes" "$([ -f "$d/store/alpha/results.json" ] && echo yes || echo no)"
+    echo "background_checks=none" > "$d/ws/.agent/projects.d/alpha"
+    bg "$d" run --root beta >/dev/null 2>&1 || true
+    assert_eq "a --root run leaves alpha's file" "yes" "$([ -f "$d/store/alpha/results.json" ] && echo yes || echo no)"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a whole run removes it" "no" "$([ -e "$d/store/alpha/results.json" ] && echo yes || echo no)"
+    assert_eq "alpha's state is kept" "yes" "$([ -d "$d/store/alpha/state/example" ] && echo yes || echo no)"
+    settings "$d"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "the workspace switched off (key removed): its file goes too" "no" "$([ -e "$d/store/_workspace/results.json" ] && echo yes || echo no)"
+    echo "bogus=1" >> "$d/ws/.agent/projects.d/beta"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a root with an invalid settings file keeps its file" "yes" "$([ -f "$d/store/beta/results.json" ] && echo yes || echo no)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1087,6 +1110,7 @@ ALL_TESTS=(
     test_mark_wrong_without_bg_out
     test_finding_fields_required
     test_snapshot_diff_collation
+    test_switched_off_root_loses_its_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
