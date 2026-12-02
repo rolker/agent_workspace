@@ -443,3 +443,18 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: failed
+**When**: 2026-12-02 15:10 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Verdict**: none (the cold read did not run)
+
+**PR**: #654 at `e084e6e`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; 2660 changed lines)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Codex failed before reviewing: `cross_model_review.sh --pr 654 --agents codex` returned EXIT=1 for codex, "codex exited 1 ... ERROR: You've hit your usage limit ... try again at 7:26 PM." No other agent was substituted, per the handoff. The cold read has not run for this pull request and must be dispatched again once Codex's quota resets.
+
+### Findings
+- [ ] Re-run the cold read (Codex usage limit; retry after 7:26 PM local)
