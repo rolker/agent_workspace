@@ -141,3 +141,21 @@ The roadmap text is faithful to the issue's quotes, adds nothing beyond them, st
 - [ ] Add `.agent/scripts/tests/test_skill_paths.sh` to Files to Change: expected Paths `[1..6]`, its comment, header line 7 and pass/fail messages; run it in Verification.
 - [ ] Keep "a machine of his own" in 1d as the issue wrote it.
 - [ ] Correct the Change log line hint (end of table, about line 1412) and the 1g range (177-180).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 15:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's one must-fix is a file missing from the plan's list, with the exact edit given; it goes to the implementer as a requirement)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at e2b0b4e4 is needs-work with one must-fix and three suggestions, all mechanical, and it confirmed the plan's quotes match the issue exactly, that no open point is pulled in, and that the edited roadmap reads as expected (7 path rows, 19 lines, no format row). They are requirements of the implement pass, not a reason for a second plan round on a documentation change:
+
+- must-fix: `.agent/scripts/tests/test_skill_paths.sh` (about lines 1215-1272, and the header comment near line 7) expects the Path paragraphs to be exactly 1 to 5; it becomes 1 to 6, with its comment and messages, and the suite is run.
+- the Change log row goes at the end of the table, with the file's line count recounted when it is written.
+- step 1d's connecting text says "a machine of his own", as the issue does.
+- step 1g's range is roadmap lines 177-180.
+
+### Decisions made (owner may veto)
+Wording choices in the owner's goal text, each kept as the plan has it and shown to him with the quote: Path 1 only loses the sentence that places the manifest tool under it, and his "from the workspace point of view, it's ready to support project11..." is not added there; the Path 3 paragraph carries his four quoted spans as the issue relays them, with "Project11 is a good example of a complex system to test using tests and CI." in the paragraph and not in the table line; the new heading is "Path 6, the manifest tool". Undoing any of them is an edit of one sentence.
