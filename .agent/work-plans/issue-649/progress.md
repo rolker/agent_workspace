@@ -79,3 +79,18 @@ Files read: `.agent/scripts/user_tier_install.sh`, `.claude/hooks/session_start_
 - [ ] Gate the text and the settings key on one opt-in (a flag on the installer, recorded where `--check` can read it), default off, and never overwrite a `statusLine` that is not ours.
 - [ ] Run the live check before the plan is final: a session started in a folder registered nowhere, with the opt-in installed in a sandbox home, shows the text and, after compaction, still has it. Report what was seen, not what is expected.
 - [ ] Keep the shipped drawing script to the two lines (plus the colour rule) as a function the user's own status line script can call, rather than shipping the owner's whole prompt line.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:01 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the issue review found the issue well-scoped and changes no scope; proceed is in the host's table)
+**After**: issue-actions
+**Decision**: proceed
+
+The issue review (a70d214f) leaves two questions it calls the owner's. How the host carries them, listed for his veto:
+
+- Q1 (ADR-0016 decision 6 says every promoted user-tier entry is inert outside registered roots; a status line in every terminal is not): the plan is written for an opt-in-gated exception, because the owner's own words for the status line are "every terminal, every project" and "part of the user tier, maybe optional". An edited ADR is his decision by name, so the plan gives the exact amendment text and he answers it at the plan checkpoint; the plan also says what changes if he says no (registered roots only). Nothing is implemented before that answer.
+- Q2 (ship only the two work and state lines with their colours, or his whole prompt line): the two lines only, callable from a user's own status line script. His personal prompt line is his and is not shipped. Undoing it: add the rest later.
+
+The review's action items go to the plan as written, the live check included (a session in a folder registered nowhere, opt-in installed in a sandbox home, then compaction) before the plan is final.
