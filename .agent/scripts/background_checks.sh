@@ -78,6 +78,7 @@ GRACE="${BG_KILL_GRACE:-30}"
 FLOOR="${BG_START_FLOOR:-60}"
 CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
+ADAPTER_TIMEOUT=600
 DEFAULT_RUN_LIMIT=7200
 DEFAULT_MODEL_URL="http://127.0.0.1:11434"
 DEFAULT_CARD_COMMAND="nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits"
@@ -169,8 +170,22 @@ write_repos() {
     fi
     err="$(mktemp -p "$WORK")"
     # The main checkout's dispatcher reads the machine's registry; it runs
-    # from the main checkout, which its root guard accepts.
-    out="$(cd "$WS_MAIN" && "$WS_MAIN/.agent/scripts/adapter" --project "$name" repos 2>"$err" 9>&-)" || rc=$?
+    # from the main checkout, which its root guard accepts. It is bounded
+    # by the time left, so a stalled adapter cannot hold the run past its
+    # deadline.
+    local limit t0
+    limit="$(bounded "$ADAPTER_TIMEOUT")"
+    t0="$(date +%s)"
+    out="$(cd "$WS_MAIN" && timeout --kill-after="$GRACE" "$limit" \
+        "$WS_MAIN/.agent/scripts/adapter" --project "$name" repos 2>"$err" 9>&-)" || rc=$?
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ $(( $(date +%s) - t0 )) -ge "$limit" ]; then
+        if [ "$limit" -lt "$ADAPTER_TIMEOUT" ]; then
+            printf 'adapter repos cut at the run time limit (%ss)\n' "$limit"
+        else
+            printf 'adapter repos timed out after %ss\n' "$limit"
+        fi
+        return 1
+    fi
     if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
         local msg
         msg="$(grep -v '^[[:space:]]*$' "$err" | head -n 1)"
@@ -181,6 +196,23 @@ write_repos() {
     printf '%s\n' "$out" > "$file"
 }
 
+# Seconds a step may take: <cap>, or the time left before the run's
+# deadline less the kill grace when that is shorter (at least 1), so the
+# step and its kill end by the deadline. With no deadline (mark-wrong,
+# --dry-run) the cap.
+bounded() {
+    local cap="$1" left
+    if [ "$DEADLINE" -eq 0 ]; then echo "$cap"; return 0; fi
+    left=$(( DEADLINE - $(date +%s) - GRACE ))
+    if [ "$left" -lt "$cap" ]; then cap="$left"; fi
+    if [ "$cap" -lt 1 ]; then cap=1; fi
+    echo "$cap"
+}
+
+# Seconds left for a check to start in: the time to the deadline less the
+# kill grace.
+time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
+
 # ---- pre-skips ----
 
 # describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
@@ -190,7 +222,7 @@ describe_check() {
     local script="$1" out err rc=0 line key value
     D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""
     err="$(mktemp -p "$WORK")"
-    out="$(cd "$WORK" && timeout --kill-after=5 30 "$script" describe </dev/null 2>"$err" 9>&-)" || rc=$?
+    out="$(cd "$WORK" && timeout --kill-after="$GRACE" "$(bounded 30)" "$script" describe </dev/null 2>"$err" 9>&-)" || rc=$?
     if [ "$rc" -ne 0 ]; then
         D_ERROR="describe failed (exit $rc)"
         local t
@@ -221,7 +253,7 @@ needs_word() {  # <needs value> <word>
 # Is the model installed? 0 yes; 1 not installed; 2 the server did not answer.
 model_installed() {
     local tags
-    tags="$(curl -fsS --max-time 10 "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
+    tags="$(curl -fsS --max-time "$(bounded 10)" "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
     jq -e --arg m "$MODEL" '[.models[]? | (.name, .model) | select(. != null)]
         | any(. == $m or . == ($m + ":latest"))' <<< "$tags" >/dev/null 2>&1 && return 0
     jq -e . <<< "$tags" >/dev/null 2>&1 || return 2
@@ -240,7 +272,7 @@ probe_card() {
         CARD_NOTE="card probe failed: background_card_command is empty"
         return 0
     fi
-    out="$(timeout --kill-after=5 30 "${argv[@]}" </dev/null 2>&1 9>&-)" || rc=$?
+    out="$(timeout --kill-after="$GRACE" "$(bounded 30)" "${argv[@]}" </dev/null 2>&1 9>&-)" || rc=$?
     if [ "$rc" -ne 0 ]; then
         CARD_NOTE="card probe failed (exit $rc): $(printf '%s\n' "$out" | head -n 1)"
         return 0
@@ -356,7 +388,7 @@ output_problem() {
 
 run_one() {  # <root name> <root path> <repos file> <check> <record file>
     local root="$1" rpath="$2" repos="$3" check="$4" rec="$5"
-    local started t0 script left budget eff cut_by_deadline=0 out err rc reason status card=""
+    local started t0 script budget eff cut_by_deadline=0 out err rc reason status card=""
     started="$(now_iso)"; t0="$(date +%s)"
     secs() { echo $(( $(date +%s) - t0 )); }
 
@@ -370,8 +402,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     if [ ! -f "$script" ] || [ ! -x "$script" ]; then
         record "$rec" "$check" failed "not executable: $script" "$started" 0; return 0
     fi
-    left=$(( DEADLINE - $(date +%s) ))
-    budget=$(( left - GRACE ))
+    budget="$(time_left)"
     if [ "$budget" -lt "$FLOOR" ]; then
         record "$rec" "$check" skipped "run time limit reached" "$started" 0; return 0
     fi
@@ -402,8 +433,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     fi
 
     # The time left may have shrunk during describe and the probes.
-    left=$(( DEADLINE - $(date +%s) ))
-    budget=$(( left - GRACE ))
+    budget="$(time_left)"
     if [ "$budget" -lt "$FLOOR" ]; then
         record "$rec" "$check" skipped "run time limit reached" "$started" "$(secs)" "" "$card"; return 0
     fi
@@ -486,7 +516,13 @@ run_root() {  # <name> <path> <type> <check words>
     local rdir="$WORK/root.$name"
     mkdir -p "$rdir"
     repos="$rdir/repos"
-    if ! msg="$(write_repos "$name" "$rpath" "$type" "$repos")"; then
+    if [ "$(time_left)" -lt "$FLOOR" ]; then
+        # No check could start: the adapter is not asked for the repos.
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "run time limit reached" "$(now_iso)" 0
+        done
+    elif ! msg="$(write_repos "$name" "$rpath" "$type" "$repos")"; then
         for check in "${checks[@]}"; do
             i=$((i + 1))
             record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "no repo list ($msg)" "$(now_iso)" 0

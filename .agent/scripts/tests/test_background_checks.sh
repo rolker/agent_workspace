@@ -700,6 +700,26 @@ test_backstop_broken_repo() {
     assert_eq "beta: nothing still recorded" "ran: " "$(st "$d" beta nothing)"
 }
 
+test_adapter_repos_bounded() {
+    echo "TEST: adapter repos that hangs is cut by the run's deadline; every root still gets its file"
+    local d slow t0 took
+    d="$(make_sandbox)"
+    cp -r "$d/ws/.agent/project_types/single_project" "$d/ws/.agent/project_types/hangtype"
+    printf '\nadapter_repos() { sleep 100; }\n' >> "$d/ws/.agent/project_types/hangtype/adapter.sh"
+    slow="$d/projects/slow"
+    add_git_repo "$slow"
+    echo "slow hangtype $slow" >> "$d/ws/.agent/projects.local"
+    echo "background_checks=example" > "$d/ws/.agent/projects.d/slow"
+    make_single_project "$d" alpha example >/dev/null
+    settings "$d" background_run_limit=6
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_contains "slow: skipped at the run time limit" "skipped: no repo list (adapter repos cut at the run time limit" "$(st "$d" slow example)"
+    assert_eq "alpha after it still gets its file" "skipped: run time limit reached" "$(st "$d" alpha example)"
+    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le 9 ] && echo yes || echo no)"
+}
+
 test_store_inside_repo() {
     echo "TEST: a store inside a root's repo with status.showUntrackedFiles=all does not trip the backstop"
     local d
@@ -773,6 +793,7 @@ ALL_TESTS=(
     test_exit_124_and_137_are_not_timeouts
     test_backstop_repo_identity
     test_backstop_broken_repo
+    test_adapter_repos_bounded
     test_store_inside_repo
     test_backstop_already_dirty
     test_check_with_bad_previous_file
