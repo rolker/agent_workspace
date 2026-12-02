@@ -3437,6 +3437,31 @@ else
     fail "(cw-unreadable) (rc=$rc out=${out:0:700})"
 fi
 
+echo "TEST: ci_wait=never, a check-runs answer without a check_runs array is no read: the hold stays (review S1)"
+# gh exits 0 but the body says nothing about the review: empty, {}, a null
+# check_runs, or (two pages, as --paginate prints them) a good page and one
+# without the array. Taken as "no runs", each would release the hold.
+for cw_body in empty object null-array page-missing; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    set_ws_ci_wait "$sb" "ci_wait=never"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    case "$cw_body" in
+        empty) write_checkruns "$sb" "$head" "" ;;
+        object) write_checkruns "$sb" "$head" '{}' ;;
+        null-array) write_checkruns "$sb" "$head" '{"check_runs":null}' ;;
+        page-missing) write_checkruns "$sb" "$head" "${CHECKRUNS_NONE}{\"total_count\":0}" ;;
+    esac
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+    if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+        && [[ "$out" == *"could not read the check-runs of \`${head:0:7}\`"*"(CI is not read: ci_wait=never)"* ]] \
+        && [[ "$out" != *"no review in progress"* ]]; then
+        pass "(cw-malformed-$cw_body) ci_wait=never, check-runs answer without the array: refused, hold kept"
+    else
+        fail "(cw-malformed-$cw_body) (rc=$rc out=${out:0:700})"
+    fi
+done
+
 echo "TEST: ci_wait=never, a failed first read of the review commit does not release the hold (twin of ci-34)"
 sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
 set_ws_ci_wait "$sb" "ci_wait=never"

@@ -78,7 +78,7 @@ elif [ "$1" = "api" ]; then
     # Only the ci_wait=never case reaches `gh api` (every other case passes
     # --no-wait): the review commit's check-runs, none running. The never
     # path reads no commit status.
-    echo '{}'; exit 0
+    echo '{"check_runs":[]}'; exit 0
 else exit 1; fi
 EOF
     chmod +x "$1/stubbin/gh"

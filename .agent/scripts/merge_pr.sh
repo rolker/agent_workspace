@@ -1912,15 +1912,20 @@ _ci_excluded_verdicts() {  # stdin: {"check_runs":[...]} -- prints the excluded 
 # The review hold's read under ci_wait=never (issue 550): the check-runs
 # of <sha> only. The commit /status API carries CI statuses and nothing of
 # the review, so a failure there must not leave the hold unread.
+# Only an answer whose every page carries a `check_runs` array is a read:
+# an empty body, `{}`, or a page with a null or missing `check_runs` says
+# nothing about the review, and taking it as "no runs" would release the
+# hold unread.
 _ci_review_poll_state() {  # <sha> -- prints "read|<excluded>", or "error|" when the check-runs could not be read
     local sha="$1" runs_json runs_rc=0 excluded
     runs_json=$(gh api "repos/${PR_REPO_SLUG}/commits/${sha}/check-runs" -X GET --paginate -f per_page=100 2>/dev/null \
-        | jq -c -s '{check_runs: [.[].check_runs[]?]}') || runs_rc=$?
-    if [[ $runs_rc -ne 0 ]]; then
+        | jq -c -s 'if length > 0 and all(.[]; type == "object" and (.check_runs | type) == "array")
+                    then {check_runs: [.[].check_runs[]]}
+                    else error("no check_runs array") end' 2>/dev/null) || runs_rc=$?
+    if [[ $runs_rc -ne 0 ]] || [[ -z "$runs_json" ]]; then
         echo "error|"
         return
     fi
-    [[ -z "$runs_json" ]] && runs_json='{"check_runs":[]}'
     if ! excluded=$(_ci_excluded_verdicts <<<"$runs_json"); then
         echo "error|"
         return
