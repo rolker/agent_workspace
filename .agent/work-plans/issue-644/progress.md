@@ -605,3 +605,22 @@ All five addressed findings are in the code as the Implementation entry says; th
 
 ### Findings
 - [ ] (suggestion) Here the second snapshot can lose its share. A check exits during its grace after the deadline's TERM, before timeout's KILL, and leaves a worker that ignores TERM. The worker then gets a second grace in the leftover stop, so the check ends at DEADLINE - share, and `bounded()` gives the second snapshot share - GRACE < 1. The check is recorded `failed: the backstop's second snapshot was not taken`. The run still ends by its deadline and the status is failed either way, but the header and the Implementation's "stopped within the grace its own KILL would have had" overstate it. KILL the leftovers at once when the run was cut (rc 124/137 at its limit), or soften the wording — `.agent/scripts/background_checks.sh:578`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 12:54 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a76ea506993b9f760, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #647 at `8c51f1ff`
+**Sources**: 2 (Local Review @ `1e281522` (covers 8c51f1ff via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No pull-request reviews or conversation comments; no Copilot review requested. CI at 8c51f1ff: Validate Documentation passed; Lint (pre-commit), Validate Adapter Contract and both repos-manifest test jobs pending. The eleven suggestions of the previous Integrated Review were deferred by the owner (checkpoint 12:31) and are not re-raised. The cold read's six findings: five fixed in `75a3737a`, `9608b9a3`, `4e7a40f3`, `988eebd7`, `f0bef91f`, each with a test that fails on the old code (per the Implementation entry; the convergence review re-ran the suite, 221 passed, 0 failed), and evidence-item validation deferred by the owner to part (b). One open suggestion, checked against the code at the head (`run_bounded`'s leftover stop at lines 573-583 and the `rc=-1` branch at line 664): it is real and class C. Nothing is class A.
+
+### Findings
+- [ ] (C, issue 648, Local Review @ `1e281522`) A check cut by the deadline that exits within its grace and leaves a worker ignoring TERM gives that worker a second grace in the leftover stop, so `bounded()` has under a second for the second snapshot and the check is recorded `failed: the backstop's second snapshot was not taken (run time limit reached)` in place of `failed: run time limit reached`. The status is `failed` either way, the run still ends by its deadline, and the check's findings were not going to be recorded; only the reason is less precise, and only for a deadline-cut check that leaves a TERM-ignoring process. Fix in issue 648: KILL the leftovers at once when the child was cut at its limit, or soften the header's "stopped within the grace its own KILL would have had" — `.agent/scripts/background_checks.sh:578`
+
+### False positives
