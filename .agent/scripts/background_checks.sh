@@ -28,10 +28,15 @@
 #   process group at once (TERM, then KILL after the grace), records it
 #   `failed: interrupted (<signal>)` and the root's checks not yet started
 #   `skipped: run interrupted (<signal>)`, writes that root's file, runs no
-#   later root and exits 128 + the signal number. A check runs in the
+#   later root and exits 128 + the signal number. A check that had already
+#   exited when the signal came (just after, or as, it exited) keeps its own
+#   result, and the backstop's second snapshot is still taken for it, in
+#   the foreground. A check runs in the
 #   background and the runner waits for it, so the signal is handled at
 #   once; describe, the probes and `adapter repos` run in the foreground
-#   and are waited out (each bounded).
+#   and are waited out (each bounded). BG_TEST_SIGNAL_AFTER_WAIT
+#   (<signal>:<file>) is a test hook only: once a wait returns and <file>
+#   exists, the runner removes it and sends itself <signal>.
 #
 # mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
 #   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
@@ -469,11 +474,14 @@ output_problem() {
 # handled at once: on_signal stops the child's process group (timeout leads
 # a group of its own, which a terminal's ^C never reaches). <out> and <err>
 # are files, or - to keep the runner's. Returns the child's exit code and
-# sets RB_MS, its run time in milliseconds.
-RB_MS=0
+# sets RB_MS, its run time in milliseconds, and RB_CUT: 1 when the signal
+# stopped the child while it was still running, 0 when it exited on its own
+# (a signal that came after it exited, or as it exited, does not count).
+RB_MS=0; RB_CUT=0
 run_bounded() {  # <dir> <limit> <out> <err> <command>...
-    local dir="$1" limit="$2" o="$3" e="$4" rc ns0 i
+    local dir="$1" limit="$2" o="$3" e="$4" rc rc2 ns0 i
     shift 4
+    CHILD_CUT=0
     ns0="$(date +%s%N)"
     (
         cd "$dir" || exit 1
@@ -484,6 +492,7 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
     CHILD_PID=$!
     # A signal that came just before the child started.
     if [ -n "$STOP" ]; then
+        CHILD_CUT=1
         kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
     fi
     while :; do
@@ -492,7 +501,17 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
         if [ -n "$STOP" ] && kill -0 "$CHILD_PID" 2>/dev/null; then continue; fi
         break
     done
+    # Test hook only: a signal to the runner once the wait has returned.
+    if [ -n "${BG_TEST_SIGNAL_AFTER_WAIT:-}" ] && [ -e "${BG_TEST_SIGNAL_AFTER_WAIT#*:}" ]; then
+        rm -f "${BG_TEST_SIGNAL_AFTER_WAIT#*:}"
+        kill -s "${BG_TEST_SIGNAL_AFTER_WAIT%%:*}" "$$"
+    fi
     if [ -n "$STOP" ]; then
+        # A signal that interrupted the wait as the child exited leaves the
+        # wait's 128 + n in rc: the child's own code comes from waiting
+        # again (bash keeps it; 127 is an older bash that does not).
+        rc2=0; wait "$CHILD_PID" 2>/dev/null || rc2=$?
+        [ "$rc2" -eq 127 ] || rc="$rc2"
         # What is left of the group (timeout gone, a child that ignores
         # TERM) gets the grace, then KILL.
         for (( i = 0; i < GRACE * 10; i++ )); do
@@ -501,6 +520,7 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
         done
         kill -KILL -- "-$CHILD_PID" 2>/dev/null || true
     fi
+    RB_CUT="$CHILD_CUT"
     CHILD_PID=""
     RB_MS=$(( ($(date +%s%N) - ns0) / 1000000 ))
     return "$rc"
@@ -551,15 +571,25 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 
     check_body "$root" "$rpath" "$repos" "$check" "$script" "$reserve"
 
-    if [ -z "$STOP" ]; then
+    # The second snapshot is taken unless a signal cut the check itself.
+    # Once a signal has come (before the snapshot or during it), it is taken
+    # in the foreground, waited out under its bound, so a check that
+    # finished keeps its result only after the backstop has seen its repos.
+    if [ "$R_CUT" -eq 0 ]; then
         rc=0
         lim="$(bounded "$SNAPSHOT_TIMEOUT")"
-        run_bounded "$WORK" "$lim" "$WORK/after" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+        if [ -z "$STOP" ]; then
+            run_bounded "$WORK" "$lim" "$WORK/after" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+        fi
+        if [ -n "$STOP" ]; then
+            rc=0
+            lim="$(bounded "$SNAPSHOT_TIMEOUT")"
+            timeout --kill-after="$GRACE" "$lim" "$SELF" __snapshot "$repos" \
+                >"$WORK/after" 2>/dev/null </dev/null 9>&- || rc=$?
+        fi
         if [ "$rc" -ne 0 ]; then
-            if [ -z "$STOP" ]; then
-                R_STATUS=failed
-                R_REASON="the backstop's second snapshot did not finish (exit $rc)"
-            fi
+            R_STATUS=failed
+            R_REASON="the backstop's second snapshot did not finish (exit $rc)"
         else
             changed="$(snapshot_diff "$WORK/before" "$WORK/after")"
             if [ -n "$changed" ]; then
@@ -573,12 +603,13 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 
 # Everything between the backstop's two snapshots: describe, the pre-skips
 # and the check's run. Sets R_STATUS, R_REASON, R_OUT (the output directory
-# of a check that ran) and R_CARD.
-R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""
+# of a check that ran), R_CARD and R_CUT (1 when a signal stopped the check
+# while it ran).
+R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0
 check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds kept back>
     local root="$1" rpath="$2" repos="$3" check="$4" script="$5" reserve="$6"
     local budget eff cut_by_deadline=0 out err rc reason status state outcome t
-    R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""
+    R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0
     if ! describe_check "$script"; then
         R_STATUS=failed; R_REASON="$D_ERROR"; return 0
     fi
@@ -633,7 +664,9 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( eff * 1000 )) ]; then
         outcome="cut"
     fi
-    if [ -n "$STOP" ]; then outcome="interrupted"; fi
+    # Interrupted only when the signal stopped the check while it ran: one
+    # that had already exited keeps its own result.
+    if [ "$RB_CUT" -eq 1 ]; then outcome="interrupted"; R_CUT=1; fi
     case "$outcome" in
         0)
             if reason="$(output_problem "$out")"; then status=ran; reason=""
@@ -758,13 +791,29 @@ set_traps() {
 on_signal() {  # <signal name> <exit code>
     STOP="$1"; STOP_RC="$2"
     if [ -n "$CHILD_PID" ]; then
+        # Cut only a child still running: one that already exited (reaped,
+        # or a zombie not yet reaped) keeps its own result. Its group is
+        # stopped either way, for anything it left behind.
+        if child_running "$CHILD_PID"; then CHILD_CUT=1; fi
         kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
     fi
     [ "$IN_RUN" -eq 1 ] || exit "$2"
 }
 
+# Is <pid> a process that has not exited? A zombie (exited, not yet reaped)
+# has; /proc tells it apart where there is one.
+child_running() {  # <pid>
+    local stat
+    kill -0 "$1" 2>/dev/null || return 1
+    if [ -r "/proc/$1/stat" ] && IFS= read -r stat < "/proc/$1/stat" 2>/dev/null; then
+        stat="${stat##*) }"
+        [ "${stat%% *}" != Z ] || return 1
+    fi
+    return 0
+}
+
 ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
-STOP=""; STOP_RC=0; CHILD_PID=""; IN_RUN=0
+STOP=""; STOP_RC=0; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0
 
 cmd_run() {
     while [ $# -gt 0 ]; do

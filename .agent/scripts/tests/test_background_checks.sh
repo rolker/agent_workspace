@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
 EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
-unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR
+unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT
 
 PASS=0
 FAIL=0
@@ -1131,6 +1131,43 @@ test_interrupt_stops_the_run() {
     done
 }
 
+test_signal_after_check_exited() {
+    echo "TEST: a signal that comes once a check has exited keeps the check's result; the backstop still runs"
+    local d marker rc out
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    # finisher writes the finding in <d>/findings and exits 0; the
+    # marker arms the test hook, which signals the runner once the wait for
+    # the check has returned.
+    mkcheck "$d" finisher 'needs:\n' "        cp '$d/findings' \"\$BG_OUT/findings.jsonl\"; touch '$marker'"
+    mkcheck "$d" after 'needs:\n' '        exit 0'
+    settings "$d" "background_checks=finisher after"
+    finding() { printf '{"id":"%s","title":"t","verdict":"v","summary":"s","first_seen":"f","evidence":[]}\n' "$1" > "$d/findings"; }
+    finding old
+    bg "$d" run >/dev/null 2>&1 || true
+    rm -f "$marker"
+    assert_eq "first run: the old finding" "old" "$(res "$d" _workspace '.checks.finisher.findings[0].id')"
+    finding new
+    rc=0; out="$(BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run 2>&1)" || rc=$?
+    assert_eq "the runner exits 143" "143" "$rc"
+    assert_eq "the hook fired" "no" "$([ -e "$marker" ] && echo yes || echo no)"
+    assert_eq "the finished check keeps its result" "ran: " "$(st "$d" _workspace finisher)"
+    assert_eq "its new finding replaces the old" "new" "$(res "$d" _workspace '.checks.finisher.findings[0].id')"
+    assert_eq "the next check is not started" "skipped: run interrupted (TERM)" "$(st "$d" _workspace after)"
+
+    # The backstop's second snapshot is still taken: a check that wrote to
+    # its repo and exited before the signal is still caught.
+    local p
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    settings "$d"
+    p="$(make_single_project "$d" alpha writer)"
+    mkcheck "$d" writer 'needs:\n' "        echo more >> '$p/README'; touch '$marker'"
+    rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "writer: the runner exits 143" "143" "$rc"
+    assert_eq "writer: caught by the backstop" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+}
+
 test_describe_write_seen() {
     echo "TEST: backstop: a write made by describe is seen (the baseline is taken before describe)"
     local d p
@@ -1220,6 +1257,7 @@ ALL_TESTS=(
     test_switched_off_root_loses_its_file
     test_switched_on_root_kept_with_many_roots
     test_interrupt_stops_the_run
+    test_signal_after_check_exited
     test_describe_write_seen
     test_snapshots_inside_the_budget
 )

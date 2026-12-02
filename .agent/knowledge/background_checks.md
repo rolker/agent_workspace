@@ -133,8 +133,9 @@ esac
 A run can be stopped with Ctrl-C (INT) or TERM, which is how systemd stops the timer's job. The
 runner stops the running check's whole process group at once (TERM, then KILL after its grace),
 records it `failed: interrupted (<signal>)` and the root's later checks `skipped: run interrupted
-(<signal>)`, writes that root's file and runs no later root. A check that holds a resource it must
-release cleans up on TERM.
+(<signal>)`, writes that root's file and runs no later root. A check that had already exited when the
+signal came keeps its own result, checked by the backstop as usual. A check that holds a resource it
+must release cleans up on TERM.
 
 Try a check by hand without the timer:
 
