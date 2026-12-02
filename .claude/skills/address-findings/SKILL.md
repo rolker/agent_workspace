@@ -204,9 +204,12 @@ already ran, plus any suite the changes touch). This is not a full
 A dispatched pass whose handoff carries the hook rule (step 3) runs no
 full pre-commit pass over the branch: that pass is the host's, before
 the push (`run-issue` step 7) and again before the merge question when
-code changed or main moved (step 9), and after publish CI checks every
-push it runs on (a gate on the merge only where the root's `ci_wait` is
-`wait`, `run-issue` step 9). Follow the rule as the handoff prints it: run the
+code changed or main moved (step 9). Whether CI also checks the branch's
+pushes after publish depends on the root's own CI setup: where it runs on
+them, it is a gate on the merge only where the root's `ci_wait` is
+`wait` (`run-issue` step 9); where it does not, as for the workspace,
+whose CI runs on `main` after the merge and daily, the host's full pass
+is the check before the merge. Follow the rule as the handoff prints it: run the
 suites that test what you changed, each on its own with
 `bash <worktree>/.agent/scripts/tests/<suite>`, the issue worktree's own
 copy (never `$WS_ROOT`'s, which is the main checkout's): for each script
@@ -273,10 +276,12 @@ dispatched pass whose handoff carries the hook rule, with
 work-plan directory, which `validate-script-tests` excludes either way.
 The checks on a dispatched pass's commits are the host's full pass before
 the push and again before the merge question when code changed or main
-moved, and CI after the push: `make lint` runs every hook on all files on
-pushes to `main`, `feature/**` and `fix/**` and on PRs to main, and
-`merge_pr.sh` waits for it where the root's `ci_wait` is `wait` (the
-default; `$WS_ROOT/.agent/scripts/ci_wait.sh` prints a root's value).
+moved, and CI where the root's own CI setup runs it: the workspace's
+(`make lint`, every hook on all files) runs on `main` after a merge,
+daily and when started by hand, no longer on pull requests; a root whose
+CI runs on its pull requests checks each push too. `merge_pr.sh` waits
+for CI only where the root's `ci_wait` is `wait` (the default;
+`$WS_ROOT/.agent/scripts/ci_wait.sh` prints a root's value).
 
 ### Next step
 
