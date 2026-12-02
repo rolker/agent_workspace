@@ -190,6 +190,10 @@ fi
 # lines do.
 declare -A ROOT_READERS=(
     [test_adapter.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts and both project types into its sandbox
+    # workspace, and runs the committed fixture check under
+    # .agent/scripts/tests/fixtures/ (issue #644).
+    [test_background_checks.sh]=".agent/scripts .agent/project_types"
     # The real gate itself (GATED_FILES) diffs merge-base..HEAD over these
     # paths -- that's a HEAD-side read, not history the branch can't touch,
     # so only progress.md (read via `git show <base>:...`) is git-history:
@@ -258,6 +262,9 @@ declare -A ROOT_READERS=(
     # else it reads is its own mktemp sandbox.
     [test_review_code_convergence.sh]=".claude/skills"
     [test_ros2_colcon.sh]=".agent/scripts .agent/project_types"
+    # Copies the dispatcher, the registry library and the ros2_colcon type
+    # into its sandbox, and runs the type's helper and pytest plugin in place.
+    [test_ros2_colcon_test_limits.sh]=".agent/scripts .agent/project_types"
     # Whole-tree `cp -r $WS_ROOT/.agent` into its sandbox workspace.
     [test_session_root.sh]=".agent/"
     [test_session_start_layer.sh]=".claude/hooks AGENTS.md .agent/scripts .agent/project_types"
@@ -286,6 +293,9 @@ declare -A ROOT_READERS=(
     # Copies the registry helper, the validator, the dispatcher, the lib and
     # both project types into its sandbox workspace (issue #265 part 4).
     [test_validate_workspace_stale.sh]=".agent/scripts .agent/project_types"
+    # Reads the real tracked CI workflow file in place: its triggers, jobs
+    # and matrix are what it pins (issue 550, part 3).
+    [test_validate_workflow.sh]=".github/workflows"
     # Copies the real worktree scripts and the single_project type into its
     # sandbox workspace.
     [test_worktree_create.sh]=".agent/scripts .agent/project_types"

@@ -1,0 +1,1113 @@
+#!/usr/bin/env bash
+# .agent/scripts/background_checks.sh
+# The background-check runner (issue #644, part (a)): runs every background
+# check switched on for each root, unattended, and writes one result file
+# per root for the sit-rep to read. The design is docs/design.md
+# (Background checks); how to write a check is
+# .agent/knowledge/background_checks.md.
+#
+# Usage:
+#   background_checks.sh run [--root <name>] [--check <name>] [--dry-run]
+#   background_checks.sh mark-wrong <root> <check> <id>
+#
+# run: for each root with checks switched on (the workspace, named
+#   `_workspace`, by `background_checks` in .agent/settings.local; each
+#   registered project that is not a parent root by `background_checks` in
+#   .agent/projects.d/<name>), get the root's repos (the workspace: its main
+#   checkout; a project: the main checkout's `adapter --project <name>
+#   repos`, run from the main checkout), run each check
+#   in turn and write <background_results>/<root>/results.json, whole, under
+#   a temporary name renamed into place. One failing check never stops the
+#   rest. --root and --check narrow the run; with --check, the root's other
+#   checks keep their entries from the previous file. --dry-run prints the
+#   roots, their repo lists and checks, and runs and writes nothing (it
+#   runs each check's describe, which must not write). After a whole run (no
+#   --root, no --check) a root no longer switched on loses its results file
+#   (only a real directory directly under the store; a symlink is skipped).
+#
+# Interrupts: HUP, INT or TERM during a run stops the running check's
+#   process group at once (TERM, then KILL after the grace), records it
+#   `failed: interrupted (<signal>)` and the root's checks not yet started
+#   `skipped: run interrupted (<signal>)`, writes that root's file, runs no
+#   later root and exits 128 + the signal number. A check that had already
+#   exited when the signal came (just after, or as, it exited) keeps its own
+#   result, and the backstop's second snapshot is still taken for it, in
+#   the foreground. A check's run and its describe run in the background
+#   and the runner waits for them, so the signal is handled at once (a
+#   describe stopped so is `skipped: run interrupted (<signal>)`); the
+#   probes and `adapter repos` run in the foreground and are waited out
+#   (each bounded). BG_TEST_SIGNAL_AFTER_WAIT
+#   (<signal>:<file>) is a test hook only: once a wait returns and <file>
+#   exists, the runner removes it and sends itself <signal>.
+#
+# Leftovers: describe, run and mark-wrong each run as a process group of
+#   their own; when one exits, whatever is left of its group (a worker it
+#   started in the background) gets TERM, then KILL after the grace, before
+#   the backstop's second snapshot is taken. A check leaves nothing running.
+#
+# mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
+#   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
+#   the check's describe timeout.
+#
+# Settings (.agent/settings.local, read by _settings.sh, never sourced):
+#   background_results       the result store directory (required)
+#   background_model         the model name; unset: model checks are skipped
+#   background_model_url     default http://127.0.0.1:11434
+#   background_run_limit     seconds for the whole run, default 7200
+#   background_card_command  prints the card's busy percentage (split on
+#                            blanks, run without a shell); default
+#                            nvidia-smi --query-gpu=utilization.gpu
+#                            --format=csv,noheader,nounits; busy above 20
+#   background_checks        the workspace's checks, or none
+#
+# The check contract (summary; the knowledge note has it whole): a check is
+# an executable .agent/background_checks/<name> (BG_CHECKS_DIR overrides
+# the directory); `<name> describe` prints `needs:`, `timeout:`,
+# `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
+# BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
+# BG_MODEL_URL, runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
+# $BG_OUT/reason) or anything else (failed). Git's repository-selecting
+# variables (GIT_DIR and the rest of `git rev-parse --local-env-vars`) are
+# removed at the start, for the runner and every check alike.
+#
+# Time limits: the run has a deadline (background_run_limit). A check runs
+# under `timeout --kill-after=<grace> <min(its timeout, time left - grace -
+# what is kept back)>`, what is kept back being the second snapshot's
+# share (twice what the first snapshot took, plus a second) and the grace;
+# one cut by the deadline is `failed: run time limit reached`, one cut by
+# its own timeout `failed: timeout after <n>s` (exit 124 or 137 counts as
+# a cut only when the check lasted its limit; otherwise it is `exit <n>`
+# with its stderr), and one not started because less than <floor> seconds
+# would be left for it is `skipped: run time limit reached`; a root reached
+# then is not asked for its repos. Every step is bounded so that it and its
+# kill end by the deadline: `adapter repos` (600 s) and each backstop
+# snapshot (300 s) are cut at the time left less the grace when that is
+# shorter; describe (30 s), the model probe (10 s) and the card probe (30 s)
+# at the time left less the grace and what is kept back, so the second
+# snapshot always has its share. A step with not even a second left is not
+# started: describe or a probe so is `skipped: run time limit reached`, the
+# second snapshot (only after a slower step than expected) `failed: the
+# backstop's second snapshot was not taken (run time limit reached)`. So
+# the run ends by its deadline (writing the root's file after it takes a
+# moment more). A cut `adapter repos` skips the root's checks with `no repo
+# list (adapter repos cut at the run time limit (<n>s))`. Grace 30 s and
+# floor 60 s, each at least 1; tests shorten them with BG_KILL_GRACE and
+# BG_START_FLOOR.
+#
+# Backstop: before each check's describe and after its run (a check skipped
+# after describe included) the runner records, per repo (told
+# apart by path), HEAD, the index (hash of `git ls-files -s`), `git status
+# --porcelain --untracked-files=normal`, the content of modified tracked
+# files (hash of `git diff`) and the checked-out branch's ref; a
+# difference, a repo gone or a .git broken included, is `failed: changed
+# during check <repo>`. Other refs (a new branch, refs/bugs) are not
+# compared, nor is the content of an untracked file that was already there.
+#
+# Exit codes: 0 done (also "already running", and checks that failed or were
+# skipped: those are in the result files); 1 usage error, or mark-wrong
+# refused or failed; 2 the runner cannot work (background_results unset,
+# the store cannot be created or written, the registry is malformed); 129,
+# 130 or 143 stopped by HUP, INT or TERM.
+
+set -euo pipefail
+
+# Git's repository-selecting variables (GIT_DIR, GIT_WORK_TREE,
+# GIT_INDEX_FILE and the others `git rev-parse --local-env-vars` lists)
+# override `git -C`. Every repo the runner looks at, and every repo a check
+# is given, is named by path, so they are removed for the runner and all it
+# starts (the adapter, the snapshots, the checks). The fixed names cover a
+# git that cannot list them.
+for _git_var in GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS \
+    GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE \
+    GIT_GRAFT_FILE GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX \
+    GIT_SHALLOW_FILE GIT_COMMON_DIR $(git rev-parse --local-env-vars 2>/dev/null || true); do
+    unset "$_git_var"
+done
+unset _git_var
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+WS_COPY="$(dirname "$(dirname "$SCRIPT_DIR")")"
+SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
+# shellcheck source=_settings.sh
+source "$SCRIPT_DIR/_settings.sh"
+# shellcheck source=_project_registry.sh
+source "$SCRIPT_DIR/_project_registry.sh"
+
+# The machine's settings and registry are the main checkout's.
+WS_MAIN="$(registry_main_checkout "$WS_COPY")"
+CHECKS_DIR="${BG_CHECKS_DIR:-$WS_COPY/.agent/background_checks}"
+# Absolute, since each check runs from its own output directory.
+case "$CHECKS_DIR" in /*) ;; *) CHECKS_DIR="$PWD/$CHECKS_DIR" ;; esac
+GRACE="${BG_KILL_GRACE:-30}"
+FLOOR="${BG_START_FLOOR:-60}"
+CARD_BUSY_ABOVE=20
+DEFAULT_TIMEOUT=3600
+ADAPTER_TIMEOUT=600
+SNAPSHOT_TIMEOUT=300
+DEFAULT_RUN_LIMIT=7200
+DEFAULT_MODEL_URL="http://127.0.0.1:11434"
+DEFAULT_CARD_COMMAND="nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits"
+WORKSPACE_ROOT_NAME="_workspace"
+CHECK_NAME_RE='^[a-z][a-z0-9_]*$'
+REASON_MAX=2000
+
+usage() {
+    sed -n '/^# Usage:/,/^# run:/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
+}
+
+die_usage() { echo "ERROR: $*" >&2; usage; exit 1; }
+
+# The store cannot be written: the runner cannot work (exit 2).
+die_store() { echo "ERROR: cannot write the result store $STORE${1:+ ($1)}" >&2; exit 2; }
+
+now_iso() { date '+%Y-%m-%dT%H:%M:%S%:z'; }
+
+# A whole number of at most nine digits (no overflow in arithmetic),
+# matched in the C locale, where [0-9] is the ten ASCII digits only.
+is_uint() { local LC_ALL=C; [[ "$1" =~ ^[0-9]{1,9}$ ]]; }
+
+# A check name: [a-z][a-z0-9_]* in the C locale (another locale's ranges
+# can take é or ²), and not none, which switches checks off.
+is_check_name() { local LC_ALL=C; [[ "$1" =~ $CHECK_NAME_RE ]] && [ "$1" != none ]; }
+
+# A whole number in base 10: 090 is 90 (bash arithmetic reads it as octal).
+dec() { echo $(( 10#$1 )); }
+
+# At least 1: a grace of 0 would turn off the KILL after TERM, and a
+# floor of 0 could start a check with `timeout 0`, which is no limit.
+if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
+if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
+if [ "$GRACE" -lt 1 ]; then GRACE=1; fi
+if [ "$FLOOR" -lt 1 ]; then FLOOR=1; fi
+
+# The last <n> lines of a file, joined with newlines (empty when absent).
+tail_of() { [ -f "$1" ] && tail -n "${2:-5}" "$1" || true; }
+
+# ---- settings ----
+
+STORE=""
+read_store() {
+    STORE="$(settings_get "$WS_MAIN" background_results)" || {
+        echo "ERROR: background_results is not set in .agent/settings.local (the result store directory; see .agent/settings.local.example)" >&2
+        exit 2
+    }
+    if [[ "$STORE" != /* ]]; then
+        echo "ERROR: background_results must be an absolute or ~/ path, got '$STORE'" >&2
+        exit 2
+    fi
+}
+
+MODEL=""
+MODEL_URL=""
+RUN_LIMIT=""
+CARD_COMMAND=""
+read_settings() {
+    MODEL="$(settings_get "$WS_MAIN" background_model)" || MODEL=""
+    MODEL_URL="$(settings_get "$WS_MAIN" background_model_url)" || MODEL_URL="$DEFAULT_MODEL_URL"
+    MODEL_URL="${MODEL_URL%/}"
+    RUN_LIMIT="$(settings_get "$WS_MAIN" background_run_limit)" || RUN_LIMIT="$DEFAULT_RUN_LIMIT"
+    if is_uint "$RUN_LIMIT" && [ "$(dec "$RUN_LIMIT")" -gt 0 ]; then
+        RUN_LIMIT="$(dec "$RUN_LIMIT")"
+    else
+        echo "WARNING: background_run_limit '$RUN_LIMIT' is not a positive number of seconds; using $DEFAULT_RUN_LIMIT" >&2
+        RUN_LIMIT="$DEFAULT_RUN_LIMIT"
+    fi
+    CARD_COMMAND="$(settings_get "$WS_MAIN" background_card_command)" || CARD_COMMAND="$DEFAULT_CARD_COMMAND"
+}
+
+# ---- roots ----
+
+# Print one root per line: <name>\t<path>\t<type>\t<check words>.
+# The workspace first, then each registered non-parent project that names
+# checks. A project whose settings file is malformed is printed with the
+# type `invalid` and no checks (it is not run, and its results file is
+# kept), with a line on stderr. Exit 2 when the registry is malformed.
+list_roots() {
+    local ws_checks entries name type path value rc
+    if ws_checks="$(settings_get "$WS_MAIN" background_checks)" && [ -n "$ws_checks" ] && [ "$ws_checks" != none ]; then
+        printf '%s\t%s\t%s\t%s\n' "$WORKSPACE_ROOT_NAME" "$WS_MAIN" workspace "$ws_checks"
+    fi
+    entries="$(registry_entries "$WS_MAIN")" || {
+        echo "ERROR: the registry $(registry_file "$WS_MAIN") is malformed (see the lines above); nothing is run" >&2
+        return 2
+    }
+    [ -n "$entries" ] || return 0
+    while IFS=$'\t' read -r name type path; do
+        [ -n "$name" ] || continue
+        [ "$type" = "$REGISTRY_PARENT_TYPE" ] && continue
+        rc=0
+        value="$(project_file_get "$WS_MAIN" "$name" background_checks 2>/dev/null)" || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            echo "WARNING: project '$name': its settings file $(project_file_path "$WS_MAIN" "$name") is invalid (project_setting.sh check $name says why); its checks are not run" >&2
+            printf '%s\t%s\tinvalid\t\n' "$name" "$path"
+            continue
+        fi
+        [ "$rc" -eq 0 ] || continue
+        [ -n "$value" ] && [ "$value" != none ] || continue
+        printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$type" "$value"
+    done <<< "$entries"
+}
+
+# Write the root's repo list (name:path lines) to <file>. On failure print
+# the reason (one line) and return 1.
+write_repos() {
+    local name="$1" path="$2" type="$3" file="$4" err out rc=0
+    if [ "$type" = workspace ]; then
+        printf '%s:%s\n' "$(basename "$path")" "$path" > "$file"
+        return 0
+    fi
+    err="$(mktemp -p "$WORK")"
+    # The main checkout's dispatcher reads the machine's registry; it runs
+    # from the main checkout, which its root guard accepts. It is bounded
+    # by the time left, so a stalled adapter cannot hold the run past its
+    # deadline.
+    local limit t0
+    if ! limit="$(bounded "$ADAPTER_TIMEOUT")"; then
+        printf 'adapter repos not started: run time limit reached\n'
+        return 1
+    fi
+    t0="$(date +%s)"
+    out="$(cd "$WS_MAIN" && timeout --kill-after="$GRACE" "$limit" \
+        "$WS_MAIN/.agent/scripts/adapter" --project "$name" repos 2>"$err" 9>&-)" || rc=$?
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ $(( $(date +%s) - t0 )) -ge "$limit" ]; then
+        if [ "$limit" -lt "$ADAPTER_TIMEOUT" ]; then
+            printf 'adapter repos cut at the run time limit (%ss)\n' "$limit"
+        else
+            printf 'adapter repos timed out after %ss\n' "$limit"
+        fi
+        return 1
+    fi
+    if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+        # The first line that is not blank, read in bash: a grep piped into
+        # head can take SIGPIPE under pipefail.
+        local msg="" line
+        while IFS= read -r line || [ -n "$line" ]; do
+            [[ "$line" =~ ^[[:space:]]*$ ]] && continue
+            msg="$line"; break
+        done < "$err"
+        [ -n "$msg" ] || msg="adapter repos exited $rc with no repos"
+        printf '%s\n' "$msg"
+        return 1
+    fi
+    printf '%s\n' "$out" > "$file"
+}
+
+# Seconds a step may take: <cap>, or the time left before the run's
+# deadline, less <kept back> seconds and the kill grace, when that is
+# shorter, so the step and its kill end <kept back> seconds before the
+# deadline. Returns 1 (printing 0) when not even one second is left: the
+# step is then not started, never started with a floor that would let it
+# end past the deadline. With no deadline (mark-wrong, --dry-run) the cap.
+bounded() {  # <cap> [<seconds kept back>]
+    local cap="$1" keep="${2:-0}" left
+    if [ "$DEADLINE" -eq 0 ]; then echo "$cap"; return 0; fi
+    left=$(( DEADLINE - keep - $(date +%s) - GRACE ))
+    if [ "$left" -lt 1 ]; then echo 0; return 1; fi
+    if [ "$left" -lt "$cap" ]; then cap="$left"; fi
+    echo "$cap"
+}
+
+# Seconds left for a check to start in: the time to the deadline less the
+# kill grace.
+time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
+
+# ---- pre-skips ----
+
+# describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
+# D_MARK_WRONG. Returns 1 when describe fails (reason in D_ERROR), or was
+# not started for lack of time or stopped by a signal (D_SKIP set to the
+# skip reason). describe runs through run_bounded, like the check's run:
+# its output goes to a file, so a process it leaves behind cannot hold the
+# runner, and its process group is stopped when it exits. <kept back> is
+# passed to bounded. D_STARTED is 1 once describe was started.
+D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+describe_check() {  # <script> [<seconds kept back>]
+    local script="$1" keep="${2:-0}" out o err rc=0 line key value lim
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+    if ! lim="$(bounded 30 "$keep")"; then
+        D_SKIP="run time limit reached"
+        return 1
+    fi
+    D_STARTED=1
+    err="$(mktemp -p "$WORK")"
+    o="$(mktemp -p "$WORK")"
+    run_bounded "$WORK" "$lim" "$o" "$err" "$script" describe || rc=$?
+    if [ "$RB_CUT" -eq 1 ]; then
+        D_SKIP="run interrupted ($STOP)"
+        return 1
+    fi
+    out="$(cat "$o")"
+    if [ "$rc" -ne 0 ]; then
+        D_ERROR="describe failed (exit $rc)"
+        local t
+        t="$(tail_of "$err" 5)"
+        [ -n "$t" ] && D_ERROR="$D_ERROR: $t"
+        return 1
+    fi
+    while IFS= read -r line; do
+        [[ "$line" == *:* ]] || continue
+        key="${line%%:*}"; value="${line#*:}"
+        key="$(_project_file_trim "$key")"; value="$(_project_file_trim "$value")"
+        case "$key" in
+            needs) D_NEEDS="$value" ;;
+            timeout) if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then D_TIMEOUT="$(dec "$value")"; fi ;;
+            summary) D_SUMMARY="$value" ;;
+            mark_wrong) D_MARK_WRONG="$value" ;;
+        esac
+    done <<< "$out"
+    return 0
+}
+
+needs_word() {  # <needs value> <word>
+    local w
+    local -a ws=()
+    read -r -a ws <<< "$1"
+    for w in ${ws[@]+"${ws[@]}"}; do [ "$w" = "$2" ] && return 0; done
+    return 1
+}
+
+# Is the model installed? 0 yes; 1 not installed; 2 the server did not
+# answer; 3 no time left to ask (<kept back> is passed to bounded).
+model_installed() {  # [<seconds kept back>]
+    local tags lim
+    lim="$(bounded 10 "${1:-0}")" || return 3
+    tags="$(curl -fsS --max-time "$lim" "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
+    jq -e --arg m "$MODEL" '[.models[]? | (.name, .model) | select(. != null)]
+        | any(. == $m or . == ($m + ":latest"))' <<< "$tags" >/dev/null 2>&1 && return 0
+    jq -e . <<< "$tags" >/dev/null 2>&1 || return 2
+    return 1
+}
+
+# Probe the card. Sets CARD_PCT (the highest number its stdout prints, the
+# first number of each line) or CARD_NOTE (why the probe failed; the card
+# is then taken as not busy). Its stderr is never read for numbers.
+# Returns 3 when no time is left to run it (<kept back> is passed to
+# bounded), else 0.
+CARD_PCT=""; CARD_NOTE=""
+probe_card() {  # [<seconds kept back>]
+    local -a argv=()
+    local out rc=0 n line first="" err lim LC_ALL=C
+    CARD_PCT=""; CARD_NOTE=""
+    read -r -a argv <<< "$CARD_COMMAND"
+    if [ "${#argv[@]}" -eq 0 ]; then
+        CARD_NOTE="card probe failed: background_card_command is empty"
+        return 0
+    fi
+    lim="$(bounded 30 "${1:-0}")" || return 3
+    err="$(mktemp -p "$WORK")"
+    out="$(timeout --kill-after="$GRACE" "$lim" "${argv[@]}" </dev/null 2>"$err" 9>&-)" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        # The first line in bash, with no pipe that could take SIGPIPE.
+        first="${out%%$'\n'*}"
+        [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
+        CARD_NOTE="card probe failed (exit $rc): $first"
+        return 0
+    fi
+    while IFS= read -r line; do
+        [[ "$line" =~ ([0-9]+) ]] || continue
+        n="${BASH_REMATCH[1]}"
+        is_uint "$n" || n=999
+        n="$(dec "$n")"
+        if [ -z "$CARD_PCT" ] || [ "$n" -gt "$CARD_PCT" ]; then CARD_PCT="$n"; fi
+    done <<< "$out"
+    if [ -z "$CARD_PCT" ]; then
+        CARD_NOTE="card probe failed: no number in its output"
+    fi
+}
+
+# ---- backstop ----
+
+# One line per repo: <path>\t<name>\t<hash of what a check could write>.
+# Repos are told apart by path: two repos can share a name (ros2_colcon
+# names each package repo by its directory, in every layer).
+repo_snapshot() {
+    local repos="$1" line name path head idx st wt sym ref
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        name="${line%%:*}"; path="${line#*:}"
+        # A repo gone or a .git a check broke is a difference to record,
+        # never a reason for the runner to stop (each git call that fails
+        # leaves a marker in place of its output).
+        if [ ! -d "$path" ]; then
+            printf '%s\t%s\t%s\n' "$path" "$name" "missing"
+            continue
+        fi
+        head="$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" || head="-"
+        idx="$( { git -C "$path" ls-files -s 2>/dev/null || echo "ls-files failed"; } | sha256sum | cut -c1-64)"
+        st="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo "status failed"; } | sha256sum | cut -c1-64)"
+        # The content of modified tracked files (working tree against the
+        # index; the index hash covers staged content), so an edit to a file
+        # that was already modified is seen too.
+        wt="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" diff --no-ext-diff --no-textconv --binary 2>/dev/null || echo "diff failed"; } | sha256sum | cut -c1-64)"
+        ref="-"
+        if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
+            ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"
+        fi
+        printf '%s\t%s\t%s\n' "$path" "$name" "$(printf '%s %s %s %s %s' "$head" "$idx" "$st" "$wt" "$ref" | sha256sum | cut -c1-64)"
+    done < "$repos"
+}
+
+# The repos whose snapshot differs, joined on the path under the C locale
+# (sort and join must collate alike), separated by ", ". Each is named; a
+# name that more than one repo of the root has is followed by its path.
+snapshot_diff() {
+    local before="$1" after="$2"
+    LC_ALL=C join -t $'\t' -a1 -a2 -e MISSING -o 0,1.2,2.2,1.3,2.3 \
+        <(LC_ALL=C sort -u "$before") <(LC_ALL=C sort -u "$after") \
+        | LC_ALL=C awk -F'\t' '
+            NR == FNR { count[$2]++; next }
+            $4 != $5 {
+                n = ($2 != "MISSING") ? $2 : $3
+                out = out (out == "" ? "" : ", ") (count[n] > 1 ? n " (" $1 ")" : n)
+            }
+            END { if (out != "") print out }' "$before" -
+}
+
+# ---- recording ----
+
+# Write one check's record to <file>.
+# record <file> <name> <status> <reason> <started> <seconds> [<out dir>] [<card>]
+# What the check wrote reaches jq as files, never as arguments, so its size
+# is not bounded by the argument list; the reason and the card note are
+# cut to REASON_MAX characters.
+record() {
+    local file="$1" name="$2" status="$3" reason="$4" started="$5" seconds="$6" out="${7:-}" card="${8:-}"
+    local findings=/dev/null measure=/dev/null counts=/dev/null
+    if [ -n "$out" ] && [ "$status" = ran ]; then
+        [ -f "$out/findings.jsonl" ] && findings="$out/findings.jsonl"
+        [ -f "$out/measure.json" ] && measure="$out/measure.json"
+        [ -f "$out/counts.json" ] && counts="$out/counts.json"
+    fi
+    jq -n --arg status "$status" --arg reason "${reason:0:$REASON_MAX}" --arg started "$started" \
+        --argjson seconds "$seconds" --rawfile findings "$findings" \
+        --slurpfile measure "$measure" --slurpfile counts "$counts" \
+        --arg card "${card:0:$REASON_MAX}" --arg name "$name" '
+        {($name): ({status: $status, reason: $reason, started: $started, seconds: $seconds,
+          findings: [$findings | split("\n")[] | select(test("\\S")) | fromjson],
+          counts: ($counts[0] // {})}
+          + (if ($measure | length) == 0 then {} else {measure: $measure[0]} end)
+          + (if $card == "" then {} else {card: $card} end))}' > "$file"
+}
+
+# Check what a check wrote that ran: findings one JSON object per line, each
+# a finding (string id, title, verdict, summary and first_seen, a list
+# evidence, a string url when present), measure an object of numbers,
+# counts an object of numbers.
+# Prints the problem and returns 1.
+output_problem() {
+    local out="$1"
+    if [ -f "$out/findings.jsonl" ]; then
+        # Each line on its own: a pretty-printed object, or two values on
+        # one line, is not one JSON value per line. Blank lines are skipped.
+        if ! jq -Rne 'all(inputs | select(test("\\S")); try (fromjson | true) catch false)' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl is not one JSON object per line"; return 1
+        fi
+        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson;
+                type == "object"
+                and all(.id, .title, .verdict, .summary, .first_seen; type == "string")
+                and (.evidence | type) == "array"
+                and ((has("url") | not) or (.url | type) == "string"))' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl has a line that is not a finding (a string id, title, verdict, summary and first_seen, and a list evidence)"; return 1
+        fi
+    fi
+    local f
+    for f in measure counts; do
+        [ -f "$out/$f.json" ] || continue
+        # -s: the file holds exactly one value (jq -e alone judges the last).
+        if ! jq -se 'length == 1 and (.[0] | type == "object" and all(.[]; type == "number"))' "$out/$f.json" >/dev/null 2>&1; then
+            echo "$f.json is not a JSON object of numbers"; return 1
+        fi
+    done
+    return 0
+}
+
+# ---- running a child ----
+
+# Run <command> from <dir> under `timeout --kill-after=<grace> <limit>`, in
+# the background, and wait for it, so a HUP, INT or TERM to the runner is
+# handled at once: on_signal stops the child's process group (timeout leads
+# a group of its own, which a terminal's ^C never reaches). <out> and <err>
+# are files, or - to keep the runner's. Returns the child's exit code and
+# sets RB_MS, its run time in milliseconds, and RB_CUT: 1 when the signal
+# stopped the child while it was still running, 0 when it exited on its own
+# (a signal that came after it exited, or as it exited, does not count).
+RB_MS=0; RB_CUT=0
+run_bounded() {  # <dir> <limit> <out> <err> <command>...
+    local dir="$1" limit="$2" o="$3" e="$4" rc rc2 ns0 i
+    shift 4
+    CHILD_CUT=0
+    ns0="$(date +%s%N)"
+    (
+        cd "$dir" || exit 1
+        if [ "$o" != - ]; then exec >"$o"; fi
+        if [ "$e" != - ]; then exec 2>"$e"; fi
+        exec timeout --kill-after="$GRACE" "$limit" "$@"
+    ) </dev/null 9>&- &
+    CHILD_PID=$!
+    # A signal that came just before the child started.
+    if [ -n "$STOP" ]; then
+        CHILD_CUT=1
+        kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
+    fi
+    while :; do
+        rc=0; wait "$CHILD_PID" || rc=$?
+        # A signal ends the wait early; wait again for the child itself.
+        if [ -n "$STOP" ] && kill -0 "$CHILD_PID" 2>/dev/null; then continue; fi
+        break
+    done
+    # Test hook only: a signal to the runner once the wait has returned.
+    if [ -n "${BG_TEST_SIGNAL_AFTER_WAIT:-}" ] && [ -e "${BG_TEST_SIGNAL_AFTER_WAIT#*:}" ]; then
+        rm -f "${BG_TEST_SIGNAL_AFTER_WAIT#*:}"
+        kill -s "${BG_TEST_SIGNAL_AFTER_WAIT%%:*}" "$$"
+    fi
+    RB_MS=$(( ($(date +%s%N) - ns0) / 1000000 ))
+    if [ -n "$STOP" ]; then
+        # A signal that interrupted the wait as the child exited leaves the
+        # wait's 128 + n in rc: the child's own code comes from waiting
+        # again (bash keeps it; 127 is an older bash that does not).
+        rc2=0; wait "$CHILD_PID" 2>/dev/null || rc2=$?
+        [ "$rc2" -eq 127 ] || rc="$rc2"
+    fi
+    # What is left of the child's group (a worker it left behind, or a
+    # process that ignores TERM after a signal) is stopped after every run,
+    # not only after a signal: TERM, the grace, then KILL. So nothing a
+    # check started runs on past its record, writes after the backstop's
+    # second snapshot, or holds on after the lock is released.
+    if kill -TERM -- "-$CHILD_PID" 2>/dev/null; then
+        for (( i = 0; i < GRACE * 10; i++ )); do
+            kill -0 -- "-$CHILD_PID" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill -KILL -- "-$CHILD_PID" 2>/dev/null || true
+    fi
+    RB_CUT="$CHILD_CUT"
+    CHILD_PID=""
+    return "$rc"
+}
+
+# ---- one check ----
+
+run_one() {  # <root name> <root path> <repos file> <check> <record file>
+    local root="$1" rpath="$2" repos="$3" check="$4" rec="$5"
+    local started t0 script lim rc=0 reserve changed
+    started="$(now_iso)"; t0="$(date +%s)"
+    secs() { echo $(( $(date +%s) - t0 )); }
+
+    if [ -n "$STOP" ]; then
+        record "$rec" "$check" skipped "run interrupted ($STOP)" "$started" 0; return 0
+    fi
+    if ! is_check_name "$check"; then
+        record "$rec" "$check" failed "bad check name" "$started" 0; return 0
+    fi
+    script="$CHECKS_DIR/$check"
+    if [ ! -e "$script" ]; then
+        record "$rec" "$check" failed "no such check" "$started" 0; return 0
+    fi
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        record "$rec" "$check" failed "not executable: $script" "$started" 0; return 0
+    fi
+    if [ "$(time_left)" -lt "$FLOOR" ]; then
+        record "$rec" "$check" skipped "run time limit reached" "$started" 0; return 0
+    fi
+
+    # The backstop's baseline comes before describe, so a write describe
+    # makes is seen too. Each snapshot is bounded like any child.
+    if ! lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+        record "$rec" "$check" skipped "run time limit reached" "$started" "$(secs)"; return 0
+    fi
+    run_bounded "$WORK" "$lim" "$WORK/before" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "$STOP" ]; then
+            record "$rec" "$check" skipped "run interrupted ($STOP)" "$started" "$(secs)"
+        elif [ "$lim" -lt "$SNAPSHOT_TIMEOUT" ]; then
+            record "$rec" "$check" skipped "run time limit reached" "$started" "$(secs)"
+        else
+            record "$rec" "$check" failed "the backstop's snapshot did not finish (exit $rc)" "$started" "$(secs)"
+        fi
+        return 0
+    fi
+    # Time for the second snapshot and its kill is kept out of describe,
+    # the probes and the check: its share (twice what the first took, and
+    # a second) and the grace. Each of those steps ends that many seconds
+    # before the deadline (a worker the check leaves behind is stopped
+    # within the grace its own kill would have had), so the second snapshot
+    # always has its share and ends by the deadline.
+    reserve=$(( 2 * ((RB_MS + 999) / 1000) + 1 + GRACE ))
+
+    check_body "$root" "$rpath" "$repos" "$check" "$script" "$reserve"
+
+    # The second snapshot is taken unless nothing of the check ran (its
+    # describe not started) or a signal cut the check itself. Once a signal
+    # has come (before the snapshot or during it), it is taken in the
+    # foreground, waited out under its bound, so a check that finished
+    # keeps its result only after the backstop has seen its repos.
+    if [ "$R_TOUCHED" -eq 1 ] && [ "$R_CUT" -eq 0 ]; then
+        rc=0
+        if [ -z "$STOP" ]; then
+            if lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+                run_bounded "$WORK" "$lim" "$WORK/after" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+            else
+                rc=-1
+            fi
+        fi
+        if [ -n "$STOP" ]; then
+            rc=0
+            if lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+                timeout --kill-after="$GRACE" "$lim" "$SELF" __snapshot "$repos" \
+                    >"$WORK/after" 2>/dev/null </dev/null 9>&- || rc=$?
+            else
+                rc=-1
+            fi
+        fi
+        if [ "$rc" -eq -1 ]; then
+            R_STATUS=failed
+            R_REASON="the backstop's second snapshot was not taken (run time limit reached)"
+        elif [ "$rc" -ne 0 ]; then
+            R_STATUS=failed
+            R_REASON="the backstop's second snapshot did not finish (exit $rc)"
+        else
+            changed="$(snapshot_diff "$WORK/before" "$WORK/after")"
+            if [ -n "$changed" ]; then
+                R_STATUS=failed
+                R_REASON="changed during check $changed"
+            fi
+        fi
+    fi
+    record "$rec" "$check" "$R_STATUS" "$R_REASON" "$started" "$(secs)" "$R_OUT" "$R_CARD"
+}
+
+# Everything between the backstop's two snapshots: describe, the pre-skips
+# and the check's run. Sets R_STATUS, R_REASON, R_OUT (the output directory
+# of a check that ran), R_CARD, R_CUT (1 when a signal stopped the check
+# while it ran) and R_TOUCHED (1 once the check's describe was started).
+# Describe, the probes and the run each end <seconds kept back> before the
+# deadline.
+R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
+check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds kept back>
+    local root="$1" rpath="$2" repos="$3" check="$4" script="$5" reserve="$6"
+    local budget eff cut_by_deadline=0 out err rc reason status state outcome t
+    R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
+    rc=0; describe_check "$script" "$reserve" || rc=$?
+    R_TOUCHED="$D_STARTED"
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "$D_SKIP" ]; then
+            R_STATUS=skipped; R_REASON="$D_SKIP"
+        else
+            R_STATUS=failed; R_REASON="$D_ERROR"
+        fi
+        return 0
+    fi
+    if needs_word "$D_NEEDS" model; then
+        if [ -z "$MODEL" ]; then
+            R_STATUS=skipped; R_REASON="no model set"; return 0
+        fi
+        rc=0; model_installed "$reserve" || rc=$?
+        if [ "$rc" -eq 1 ]; then
+            R_STATUS=skipped; R_REASON="model $MODEL not installed"; return 0
+        elif [ "$rc" -eq 2 ]; then
+            R_STATUS=skipped; R_REASON="model server not answering at $MODEL_URL"; return 0
+        elif [ "$rc" -eq 3 ]; then
+            R_STATUS=skipped; R_REASON="run time limit reached"; return 0
+        fi
+    fi
+    if needs_word "$D_NEEDS" model || needs_word "$D_NEEDS" card; then
+        rc=0; probe_card "$reserve" || rc=$?
+        if [ "$rc" -eq 3 ]; then
+            R_STATUS=skipped; R_REASON="run time limit reached"; return 0
+        fi
+        if [ -n "$CARD_PCT" ]; then
+            R_CARD="${CARD_PCT}%"
+            if [ "$CARD_PCT" -gt "$CARD_BUSY_ABOVE" ]; then
+                R_STATUS=skipped; R_REASON="card busy (${CARD_PCT}%)"; return 0
+            fi
+        else
+            R_CARD="$CARD_NOTE"
+        fi
+    fi
+
+    # The time left may have shrunk during the snapshot, describe and the
+    # probes; the second snapshot's share and grace are kept back.
+    budget=$(( $(time_left) - reserve ))
+    if [ "$budget" -lt "$FLOOR" ]; then
+        R_STATUS=skipped; R_REASON="run time limit reached"; return 0
+    fi
+    if [ -n "$STOP" ]; then
+        R_STATUS=skipped; R_REASON="run interrupted ($STOP)"; return 0
+    fi
+    eff="$D_TIMEOUT"
+    if [ "$budget" -lt "$eff" ]; then eff="$budget"; cut_by_deadline=1; fi
+
+    out="$WORK/out.$root.$check"; rm -rf "$out"; mkdir -p "$out" 2>/dev/null || die_store "$out"
+    err="$WORK/err.$root.$check"
+    state="$STORE/$root/state/$check"
+    mkdir -p "$state" 2>/dev/null || die_store "$state"
+    rc=0
+    run_bounded "$out" "$eff" /dev/null "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
+        BG_REPOS="$repos" BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
+        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" "$script" run || rc=$?
+
+    # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
+    # check can exit 124 itself or be killed (out of memory): only one that
+    # lasted its whole limit was cut.
+    outcome="$rc"
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( eff * 1000 )) ]; then
+        outcome="cut"
+    fi
+    # Interrupted only when the signal stopped the check while it ran: one
+    # that had already exited keeps its own result.
+    if [ "$RB_CUT" -eq 1 ]; then outcome="interrupted"; R_CUT=1; fi
+    case "$outcome" in
+        0)
+            if reason="$(output_problem "$out")"; then status=ran; reason=""
+            else status=failed; fi
+            ;;
+        75)
+            status=skipped
+            # Only a regular file is read (a FIFO would block), and only its
+            # first REASON_MAX bytes.
+            reason=""
+            if [ -f "$out/reason" ]; then
+                reason="$( { head -c "$REASON_MAX" "$out/reason" | head -n 1; } 2>/dev/null || true)"
+                reason="${reason#skipped: }"
+                [ -n "$reason" ] || reason="no reason given (\$BG_OUT/reason is empty)"
+            elif [ -e "$out/reason" ] || [ -L "$out/reason" ]; then
+                reason="no reason given (\$BG_OUT/reason is not a regular file)"
+            else
+                reason="no reason given (\$BG_OUT/reason is empty)"
+            fi
+            ;;
+        interrupted)
+            status=failed
+            reason="interrupted ($STOP)"
+            ;;
+        cut)
+            status=failed
+            if [ "$cut_by_deadline" -eq 1 ]; then reason="run time limit reached"
+            else reason="timeout after ${eff}s"; fi
+            ;;
+        *)
+            status=failed
+            reason="exit $rc"
+            t="$(tail_of "$err" 5)"
+            [ -n "$t" ] && reason="$reason: $t"
+            ;;
+    esac
+    R_STATUS="$status"; R_REASON="$reason"; R_OUT="$out"
+}
+
+# ---- one root ----
+
+run_root() {  # <name> <path> <type> <check words>
+    local name="$1" rpath="$2" type="$3" words="$4" started dir repos msg check i=0
+    local -a checks=() seen=() list=()
+    # Split on blanks only: a word such as * is never matched against files.
+    read -r -a list <<< "$words"
+    started="$(now_iso)"
+    dir="$STORE/$name"
+    mkdir -p "$dir" 2>/dev/null || die_store "$dir"
+    rm -f "$dir"/.results.json.tmp.* 2>/dev/null || true
+    for check in ${list[@]+"${list[@]}"}; do
+        [[ " ${seen[*]-} " == *" $check "* ]] && continue
+        seen+=("$check")
+        if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
+        checks+=("$check")
+    done
+    if [ -n "$ONLY_CHECK" ] && [ "${#checks[@]}" -eq 0 ]; then
+        echo "WARNING: root '$name' does not switch on check '$ONLY_CHECK'; nothing run for it" >&2
+        return 0
+    fi
+    local rdir="$WORK/root.$name"
+    mkdir -p "$rdir"
+    repos="$rdir/repos"
+    if [ -n "$STOP" ]; then
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "run interrupted ($STOP)" "$(now_iso)" 0
+        done
+    elif [ "$(time_left)" -lt "$FLOOR" ]; then
+        # No check could start: the adapter is not asked for the repos.
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "run time limit reached" "$(now_iso)" 0
+        done
+    elif ! msg="$(write_repos "$name" "$rpath" "$type" "$repos")"; then
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "no repo list ($msg)" "$(now_iso)" 0
+        done
+    else
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            run_one "$name" "$rpath" "$repos" "$check" "$rdir/$(printf '%04d' "$i").json"
+        done
+    fi
+    # With --check, the other configured checks keep their old entries. The
+    # kept entries go to jq as a file; a previous file that is empty or not
+    # an object keeps nothing.
+    local keep="$rdir/keep.json"
+    echo '{}' > "$keep"
+    if [ -n "$ONLY_CHECK" ] && [ -f "$dir/results.json" ]; then
+        printf '%s\n' "${seen[@]}" > "$rdir/names"
+        jq -c --rawfile names "$rdir/names" --arg only "$ONLY_CHECK" '
+            ($names | split("\n")) as $n
+            | (.checks // {})
+            | with_entries(select(.key as $k | any($n[]; . == $k) and $k != $only))' \
+            "$dir/results.json" > "$keep" 2>/dev/null || echo '{}' > "$keep"
+    fi
+    local tmp
+    tmp="$(mktemp "$dir/.results.json.tmp.XXXXXX" 2>/dev/null)" || die_store "$dir"
+    {
+        if [ "$i" -gt 0 ]; then cat "$rdir"/[0-9]*.json; fi
+    } | jq -s --arg root "$name" --arg started "$started" --arg finished "$(now_iso)" --slurpfile keep "$keep" '
+        {schema: 1, root: $root, started: $started, finished: $finished,
+         checks: (($keep[0] // {}) + (reduce .[] as $c ({}; . + $c)))}' > "$tmp" || die_store "$tmp"
+    mv -f "$tmp" "$dir/results.json" || die_store "$dir/results.json"
+}
+
+# ---- subcommands ----
+
+# Remove the work directory on exit. HUP, INT and TERM stop the process
+# group of the check (or snapshot) running in the background, if any; in a
+# run they set STOP, so the run writes the root it is in and ends with
+# 128 + the signal, and otherwise they exit at once.
+set_traps() {
+    trap 'rm -rf "$WORK"' EXIT
+    trap 'on_signal HUP 129' HUP
+    trap 'on_signal INT 130' INT
+    trap 'on_signal TERM 143' TERM
+}
+
+on_signal() {  # <signal name> <exit code>
+    STOP="$1"; STOP_RC="$2"
+    if [ -n "$CHILD_PID" ]; then
+        # Cut only a child still running: one that already exited (reaped,
+        # or a zombie not yet reaped) keeps its own result. Its group is
+        # stopped either way, for anything it left behind.
+        if child_running "$CHILD_PID"; then CHILD_CUT=1; fi
+        kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
+    fi
+    [ "$IN_RUN" -eq 1 ] || exit "$2"
+}
+
+# Is <pid> a process that has not exited? A zombie (exited, not yet reaped)
+# has; /proc tells it apart where there is one.
+child_running() {  # <pid>
+    local stat
+    kill -0 "$1" 2>/dev/null || return 1
+    if [ -r "/proc/$1/stat" ] && IFS= read -r stat < "/proc/$1/stat" 2>/dev/null; then
+        stat="${stat##*) }"
+        [ "${stat%% *}" != Z ] || return 1
+    fi
+    return 0
+}
+
+ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
+STOP=""; STOP_RC=0; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0
+
+cmd_run() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --root) [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--root needs a name"; ONLY_ROOT="$2"; shift 2 ;;
+            --check) [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--check needs a name"; ONLY_CHECK="$2"; shift 2 ;;
+            --dry-run) DRY=1; shift ;;
+            *) die_usage "run: unknown argument '$1'" ;;
+        esac
+    done
+    if [ -n "$ONLY_CHECK" ] && ! is_check_name "$ONLY_CHECK"; then
+        die_usage "--check '$ONLY_CHECK' is not a check name ([a-z][a-z0-9_]*, not none)"
+    fi
+    read_store
+    read_settings
+    local roots rc=0
+    if [ "$DRY" -eq 1 ]; then
+        roots="$(list_roots)" || exit 2
+        WORK="$(mktemp -d)"
+        set_traps
+        dry_run "$roots"
+        return 0
+    fi
+    mkdir -p "$STORE" 2>/dev/null || die_store
+    # fd 9 holds the lock; every child is started with it closed, so a
+    # check that leaves a process behind does not keep the lock.
+    if ! { exec 9>"$STORE/.lock"; } 2>/dev/null; then die_store "$STORE/.lock"; fi
+    if ! flock -n 9; then
+        echo "background checks already running (lock $STORE/.lock held); nothing done"
+        exit 0
+    fi
+    DEADLINE=$(( $(date +%s) + RUN_LIMIT ))
+    roots="$(list_roots)" || rc=$?
+    [ "$rc" -eq 0 ] || exit 2
+    # A runner killed outright (KILL, power loss) leaves its work directory
+    # behind; the lock is held, so no other run is using one.
+    rm -rf "$STORE"/.work.* 2>/dev/null || true
+    WORK="$(mktemp -d -p "$STORE" .work.XXXXXX 2>/dev/null)" || die_store
+    IN_RUN=1
+    set_traps
+    local name path type words found=0
+    while IFS=$'\t' read -r name path type words; do
+        [ -n "$name" ] || continue
+        # Interrupted: the root in progress was written; the rest keep
+        # their previous files.
+        [ -z "$STOP" ] || break
+        [ "$type" = invalid ] && continue
+        if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
+        found=1
+        run_root "$name" "$path" "$type" "$words"
+    done <<< "$roots"
+    if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
+        echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
+    fi
+    if [ -n "$STOP" ]; then
+        echo "background checks interrupted ($STOP); the root in progress was written, later roots were not run" >&2
+        exit "$STOP_RC"
+    fi
+    if [ -z "$ONLY_ROOT" ] && [ -z "$ONLY_CHECK" ]; then
+        remove_switched_off "$roots"
+    fi
+    return 0
+}
+
+# After a whole run: a root in the store that is no longer switched on
+# (none, the key removed, the project unregistered) loses its results file,
+# so no reader shows findings from checks that no longer run. Its state
+# directory is kept for when it is switched on again; a root whose settings
+# file is invalid keeps its file.
+# The names are matched in bash: under pipefail a producer piped into
+# grep -q can take SIGPIPE once grep matches and quits, and the root would
+# read as switched off.
+remove_switched_off() {  # <roots>
+    local dir name line on=$'\n'
+    while IFS= read -r line; do
+        [ -n "$line" ] && on+="${line%%$'\t'*}"$'\n'
+    done <<< "$1"
+    # Only a real directory directly under the store: a symlink (to a
+    # directory or not) is never followed out of the store.
+    for dir in "$STORE"/*; do
+        [ -L "$dir" ] && continue
+        [ -d "$dir" ] || continue
+        name="$(basename "$dir")"
+        if [[ "$on" != *$'\n'"$name"$'\n'* ]]; then
+            rm -f "$dir/results.json"
+        fi
+    done
+}
+
+dry_run() {
+    local roots="$1" name path type words msg check found=0
+    local -a list=() seen=()
+    if [ -z "$roots" ]; then
+        echo "no root has background checks switched on"
+        return 0
+    fi
+    echo "store: $STORE"
+    echo "model: ${MODEL:-(none)} at $MODEL_URL; run limit ${RUN_LIMIT}s"
+    while IFS=$'\t' read -r name path type words; do
+        [ -n "$name" ] || continue
+        if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
+        found=1
+        seen=()
+        echo "root $name ($path)"
+        if [ "$type" = invalid ]; then
+            echo "  its settings file is invalid; not run"
+            continue
+        fi
+        if msg="$(write_repos "$name" "$path" "$type" "$WORK/repos.$name")"; then
+            sed 's/^/  repo /' "$WORK/repos.$name"
+        else
+            echo "  no repo list ($msg)"
+        fi
+        read -r -a list <<< "$words"
+        for check in ${list[@]+"${list[@]}"}; do
+            # Listed once, as run runs it once.
+            [[ " ${seen[*]-} " == *" $check "* ]] && continue
+            seen+=("$check")
+            if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
+            if ! is_check_name "$check"; then
+                echo "  check $check: bad check name"
+            elif [ ! -e "$CHECKS_DIR/$check" ]; then
+                echo "  check $check: no such check"
+            elif [ ! -f "$CHECKS_DIR/$check" ] || [ ! -x "$CHECKS_DIR/$check" ]; then
+                echo "  check $check: not executable"
+            elif describe_check "$CHECKS_DIR/$check"; then
+                echo "  check $check: $CHECKS_DIR/$check (needs: ${D_NEEDS:-nothing}; timeout ${D_TIMEOUT}s)${D_SUMMARY:+ $D_SUMMARY}"
+            else
+                echo "  check $check: $D_ERROR"
+            fi
+        done
+        if [ -n "$ONLY_CHECK" ] && [[ " ${seen[*]-} " != *" $ONLY_CHECK "* ]]; then
+            echo "  (check $ONLY_CHECK is not switched on for this root)"
+        fi
+    done <<< "$roots"
+    if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
+        echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
+    fi
+}
+
+cmd_mark_wrong() {
+    [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
+    local root="$1" check="$2" id="$3" path type entry script rc=0
+    if ! is_check_name "$check"; then
+        die_usage "'$check' is not a check name ([a-z][a-z0-9_]*, not none)"
+    fi
+    [ -n "$id" ] || die_usage "the finding id is empty"
+    read_store
+    read_settings
+    if [ "$root" = "$WORKSPACE_ROOT_NAME" ]; then
+        path="$WS_MAIN"; type=workspace
+    else
+        entry="$(registry_lookup "$WS_MAIN" "$root")" || rc=$?
+        if [ "$rc" -eq 2 ]; then echo "ERROR: the registry is malformed" >&2; exit 2; fi
+        if [ "$rc" -ne 0 ]; then echo "ERROR: '$root' is neither $WORKSPACE_ROOT_NAME nor a registered project" >&2; exit 1; fi
+        type="$(cut -f1 <<< "$entry")"; path="$(cut -f2 <<< "$entry")"
+        if [ "$type" = "$REGISTRY_PARENT_TYPE" ]; then
+            echo "ERROR: '$root' is a parent root; its instances are the roots checks run for" >&2; exit 1
+        fi
+    fi
+    script="$CHECKS_DIR/$check"
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        echo "ERROR: no executable check '$check' at $script" >&2; exit 1
+    fi
+    WORK="$(mktemp -d)"
+    set_traps
+    if ! describe_check "$script"; then
+        echo "ERROR: check '$check': $D_ERROR" >&2; exit 1
+    fi
+    if [ "$D_MARK_WRONG" != yes ]; then
+        echo "ERROR: check '$check' does not take mark-wrong (its describe has no 'mark_wrong: yes')" >&2
+        exit 1
+    fi
+    local repos="$WORK/repos" msg
+    if ! msg="$(write_repos "$root" "$path" "$type" "$repos")"; then
+        echo "ERROR: no repo list for '$root': $msg" >&2; exit 1
+    fi
+    local state="$STORE/$root/state/$check"
+    mkdir -p "$state" 2>/dev/null || die_store "$state"
+    # Bounded by the check's own timeout, as its run is.
+    rc=0
+    run_bounded "$WORK" "$D_TIMEOUT" - - env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" \
+        BG_REPOS="$repos" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" \
+        BG_MODEL_URL="$MODEL_URL" "$script" mark-wrong "$id" || rc=$?
+    local elapsed_ms="$RB_MS"
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
+        echo "ERROR: check '$check' mark-wrong '$id' timed out after ${D_TIMEOUT}s" >&2
+        exit 1
+    fi
+    if [ "$rc" -ne 0 ]; then
+        echo "ERROR: check '$check' mark-wrong '$id' failed (exit $rc)" >&2
+        exit 1
+    fi
+}
+
+[ $# -ge 1 ] || { usage; exit 1; }
+sub="$1"; shift
+case "$sub" in
+    run) cmd_run "$@" ;;
+    mark-wrong) cmd_mark_wrong "$@" ;;
+    # Internal: the backstop's snapshot of a repo list, run by run_one under
+    # a time bound of its own.
+    __snapshot) [ $# -eq 1 ] || die_usage "__snapshot takes <repos file>"; repo_snapshot "$1" ;;
+    -h|--help) usage; exit 0 ;;
+    *) die_usage "unknown subcommand '$sub'" ;;
+esac

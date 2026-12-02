@@ -190,13 +190,14 @@ against [`.agent/knowledge/principles_review_guide.md`](../.agent/knowledge/prin
 or `nothing`. Each row was checked against the file it names; the four hooks that read local state
 (`check-commit-identity`, `no-commit-to-branch`, `check-branch-updates`, `verify-issue-branch`) are
 skipped in CI (`SKIP` in `.github/workflows/validate.yml`), so they run on the committer's machine
-only.
+only. For the workspace, a `CI` row is caught after the merge: its CI runs on `main` after a merge and
+daily, not on pull requests ([Merge gate](#merge-gate)).
 
 | Rule | Principle or ADR | Enforced by | The check |
 |---|---|---|---|
 | No commit to `main` | Leave a trail; start limits strict | `hook` | `no-commit-to-branch` (`.pre-commit-config.yaml`), local only. GitHub also refuses a direct push: the repository ruleset `require_pr` is active on `main` (`gh api repos/rolker/agent_workspace/rules/branches/main`, 2026-10-09) |
 | Commits carry an agent or owner identity | Leave a trail; start limits strict | `hook` | `.agent/hooks/check-commit-identity.py` fails a commit whose author or committer email, as git will record it (`git var`), is neither the checkout's configured git email (`<local>@<domain>` from the config files, `git -c` ignored, any `+suffix` removed) nor `<local>+<anything>@<domain>`, and fails when that git email is unset; local only |
-| Hooks are not skipped (no `--no-verify`) | Enforce what matters, as simply as possible | `CI` | The Lint job runs `make lint`, which runs every hook on all files; the four local-state hooks above are skipped there. A local `--no-verify` is not detected |
+| Hooks are not skipped (no `--no-verify`) | Enforce what matters, as simply as possible | `CI` | The Lint job runs `make lint`, which runs every hook on all files; the four local-state hooks above are skipped there. It runs on `main` after the merge and daily, not on pull requests (issue 550), so what a missed hook let through shows after the merge. A local `--no-verify` is not detected |
 | Issue number matches the branch | Leave a trail; start limits strict | `nothing` | `.agent/hooks/verify-issue-branch.py` prints the issue's title and state and always returns 0 (its docstring: "Informational only") |
 | A progress entry has the ADR-0013 shape | Leave a trail; start limits strict | `script` | `_progress_entry.sh` validates the heading, the entry type, fences and title in every writer (`progress_append.sh`, `review_progress.sh persist`); editing the file by hand is not checked |
 | Merge only after a current review and a decision summary | Leave a trail; start limits strict | `script` | The gate in `merge_pr.sh` refuses by default on workspace PRs and is report-only for project PRs and for skill PRs (no issue, so no timeline; issue 478). It is local only: the script's own comment says a Merge click on GitHub bypasses it, and the server-side complement is not built. Whether the merge also waits for CI is the root's `ci_wait` ([Merge gate](#merge-gate)) |
@@ -452,7 +453,8 @@ Status: `decided`
   groups the instances of one project, such as one per ROS distro, and has no adapter. The syntax is in
   the header of `_project_registry.sh` and in `.agent/projects.local.example`. Beside it,
   `.agent/settings.local` (per machine, gitignored, read and never sourced by `_settings.sh`) names
-  the machine's inbox and sit-rep run record; a script run from a worktree falls back to the main
+  the machine's inbox and sit-rep run record, and the background-check runner's settings
+  ([Background checks](#background-checks)); a script run from a worktree falls back to the main
   checkout's copy. The registry has no such fallback, except in two scripts that read the main
   checkout's registry the same way: `capture.sh`, so a thought captured from a worktree copy is tagged
   with its project, and `project_setting.sh`, which reads the main checkout's settings files too and
@@ -495,9 +497,16 @@ Status: `decided`
   their removal is a line of the workspace's manifest roadmap), the records
   settings `location`, `location_path` and `tracking` (see [Worktrees](#worktrees), Target),
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
-  [Documentation layers](#documentation-layers)), and `ci_wait`, whether its merges wait for CI
+  [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
-  it waits). A command is split into words and run without a shell, or is `none` for "this
+  it waits), `background_checks`, the background checks run for it (#644, see
+  [Background checks](#background-checks)), and, read by `ros2_colcon` only, the test limits `pytest_timeout` (seconds one pytest test
+  may run, default 1200, through pytest-timeout, never replacing a limit the package sets; gtest and
+  other CTest tests keep CTest's own) and `test_layer_timeout` (seconds one layer's `colcon test` may
+  run, default 14400; past it `run_bounded.py` beside the adapter ends the layer's whole process
+  group and the layer is reported as timed out, apart from failures), each a positive whole number
+  of seconds up to 31536000 (365 days) or `none` (issue 643). A missing pytest-timeout is a warning in `validate` and at test time, never a
+  failure (registration runs `validate`), and none under `pytest_timeout=none`. A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys
   are in the header of `_project_registry.sh`, `project_setting.sh` reads and writes the file, and a
@@ -506,7 +515,8 @@ Status: `decided`
   so settings kept in a git checkout through a link leave that untracked file there. A key the
   project's type never reads is refused the same way: each type lists such keys in
   `.agent/project_types/<type>/unused_settings` (`ros2_colcon`: `build` and `test`, which colcon
-  owns; `single_project`: `bootstrap_url`, `source`, `source_ref` and `source_path`), so no setting
+  owns; `single_project`: `bootstrap_url`, `source`, `source_ref`, `source_path`, `pytest_timeout`
+  and `test_layer_timeout`, since its `test` command runs unbounded as given), so no setting
   is stored and silently ignored. A second list, `.agent/project_types/<type>/registration_refused`
   in the same grammar, names the keys a project of the type can never be registered with (`ros2_colcon`:
   `source`, `source_ref` and `source_path`, which its adapter refuses at use): `register_project.sh`
@@ -986,10 +996,14 @@ Status: `decided`
   all read by one helper, `_ci_wait_setting.sh`; `ci_wait.sh` prints a root's value for the loop.
   Every run prints the value and its source, and a value that is not `wait` or `never` refuses the
   merge with exit 2 before anything is pushed. Under `wait` the script waits for CI on the reviewed
-  head, not on whatever the head has moved to. Under `never` it reads no CI verdict: for a root that
-  chooses it, CI is not a gate on the merge; the workspace backs that with its local full pass before
-  the merge, and a project that chooses it has only what its own CI checks after the merge, if it runs
-  there. Either way a review check-run that is still running (Copilot's; with the automatic rule off,
+  head, not on whatever the head has moved to. Under `never` it reads no CI verdict and does not wait
+  for CI, and CI holds the merge only where the hosting service itself requires the checks; the
+  workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs
+  after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so
+  `ci_wait=wait` no longer works for the workspace (no check registers on its pull requests, and the
+  merge script waits 120 s and refuses) unless the pull-request trigger returns; a project that chooses
+  `never`, without required checks, has only what its own CI checks after the merge, if it runs there.
+  Either way a review check-run that is still running (Copilot's; with the automatic rule off,
   one a person requested by hand) holds the merge unless `--allow-pending-review` is passed; an absent
   or concluded one (a failure or quota notice included) holds nothing, and its conclusion is never
   read as CI. A review state that could not be read holds it too: the script refuses at the CI grace
@@ -1111,6 +1125,80 @@ file, as recorded in the prior-art notes (`prior-art-comparison-2026-10-08/summa
 closing OQ-4, for the owner's confirmation at the merge. `CLAUDE.md` and the other adapter files have
 no budget of their own.
 
+## Background checks
+
+**Now**
+
+Status: `decided`
+
+The owner asked for one unattended job that runs every background check, where a new check is one
+script, whose results the sit-rep reads, for the workspace and for projects of many repos (#644,
+2026-12-02). Where the settings and the result store live were the host's choices (#644 Checkpoint
+2026-12-02 08:46), following where this file already keeps per-machine paths, and the result file's
+shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 builds the runner below; no check is
+installed yet.
+
+- The runner is `.agent/scripts/background_checks.sh` (`run`, `mark-wrong`). It reads the machine's
+  settings and registry from the main checkout and runs nothing for a root that has not switched
+  checks on. The workspace is a root, `_workspace` in the store, switched on by `background_checks` in
+  `.agent/settings.local`; each registered project that is not a parent root is switched on by
+  `background_checks` in its settings file `.agent/projects.d/<name>` (`_project_registry.sh`
+  checks each name). A parent root is never run; its instances are. A project whose settings file is
+  malformed is left out of the run with a line on stderr (the script's header).
+- Settings in `.agent/settings.local` (documented in `.agent/settings.local.example`): `background_results`,
+  the result store, required; `background_model` and `background_model_url`, which the runner passes
+  to a check and probes (`/api/tags`) for a check that needs the model; `background_run_limit`, the
+  whole run's deadline (7200 s by default); `background_card_command`, the card probe (busy above
+  20%). Nothing is written into a project repo.
+- A root's repos: the workspace's main checkout, or the project's adapter's existing `repos` verb, so
+  no verb is added (ADR-0011). For `ros2_colcon` that verb lists the package repos under each layer's
+  `src/`, not a repository at the project root or the manifest's, so an item done only there is not
+  seen; the gap is named, and no verb is added for it inside #644. When the
+  verb fails, each check of the root is recorded `skipped: no repo list (<message>)`.
+- A check is an executable `.agent/background_checks/<name>` with a `describe` (needs, timeout,
+  summary, whether it takes `mark-wrong`), a `run` given the root, its repo list, an output directory,
+  a state directory kept between runs and the model settings, and an optional `mark-wrong <id>`. Exit 0
+  is ran (also with nothing found), 75 skipped with a reason, anything else failed. The contract is in
+  [`.agent/knowledge/background_checks.md`](../.agent/knowledge/background_checks.md).
+- Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
+  found". The runner skips a check before it starts when less than 60 seconds of the run would be left
+  for it, when no model is set or the model is not installed, or when the card is busy; it cuts a
+  check at its own timeout or at the run's deadline, whichever comes first, and bounds the `repos`
+  verb, `describe`, the probes and the snapshots by the time left too, so the run ends by its
+  deadline. One failing check never stops the rest, a lock keeps two runs apart, and what a check
+  leaves running is stopped when it exits; HUP, INT or TERM stops it at once and writes the root in progress.
+- The result file is `<background_results>/<root>/results.json`, `schema: 1`, with the run's start
+  and end and, per check, its status, reason, start, seconds, findings, counts and measure. It is
+  written under a temporary name and renamed after the root's last check, so a reader never sees half
+  a file and a run killed partway leaves the previous one, whose date shows it is old. A check removed
+  from the settings drops out at the next run, and a root with no check left switched on loses its file
+  at the next whole run (its state directory stays), so no finding outlives the check that made it.
+- Read-only: a check never writes to a repo or a forge. The runner's backstop compares, for each repo
+  by path, `HEAD`, the index, the working-tree status, the content of modified tracked files and the
+  checked-out branch's ref before the check's `describe` and after its run (both snapshots bounded
+  and counted inside the check's time), and records a difference as `failed: changed
+  during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
+  since a fetch or another session moves them, nor is an edit to an untracked file already there.
+
+**Target**
+
+Status: `decided, not built`
+
+The rest of #644 (owner's request, 2026-12-02), one pull request each; each item moves to `Now` in
+the pull request that builds it.
+
+- Proposed: the first check, done-and-never-closed (part (b)), reads a root's open issues and roadmap
+  rows through an item reader (GitHub issues first; a local-file reader needs no change outside the
+  reader), finds evidence through git alone across every repo of the root, asks the local model for a
+  verdict, keeps its judgements in its state directory so an unchanged item is not judged again, takes
+  `mark-wrong`, and counts findings shown, marked wrong and closed afterwards. Every process it starts
+  goes through one wrapper that allows only read commands.
+- Proposed: the sit-rep reads the result file for its root and shows findings, failed and skipped
+  checks, a run older than two days and the three counts under Problems (part (c)).
+- Proposed: a systemd user timer runs the job nightly, catches up a missed night, and is killed at
+  `background_run_limit` plus a 600-second margin, so the runner ends first (part (d)); the job stays
+  off until the owner enables it.
+
 ## Decision register
 
 **Now**
@@ -1136,8 +1224,8 @@ no section of this file carries that ADR.
 | [0001](decisions/0001-adopt-architecture-decision-records.md) | Record decisions as short dated ADRs in `docs/decisions/`; accepted ADRs are history, superseded and not edited. Its trigger is scoped by ADR-0017 | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0002](decisions/0002-worktree-isolation-over-branch-switching.md) | All feature work happens in git worktrees, not by switching branches; the worktree scripts take `--type workspace\|project` | superseded in practice: project worktrees live under the registered root's own `worktrees/` (or `worktrees=`); the `worktrees/project/<repo>/` fallback is gone (#265 part 4), so only a registered project has worktrees; `--type` is derived from the cwd when omitted | [Worktrees](#worktrees) | yes 2026-10-09 |
 | [0003](decisions/0003-workspace-infrastructure-is-project-agnostic.md) | The workspace stays project-agnostic for a single-repo project | superseded by ADR-0011, which carries the doctrine forward | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
-| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough; CI is a merge-time gate only for a root whose `ci_wait` is `wait` (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
-| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first; whether a merge waits for CI is each root's choice (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough; the merge script waits for CI only for a root whose `ci_wait` is `wait`, and the workspace's CI runs after the merge and on a schedule (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first; whether a merge waits for CI is each root's choice, and the workspace's CI runs after the merge and on a schedule (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
 | [0006](decisions/0006-adopt-agents-md-as-shared-instruction-file.md) | `AGENTS.md` holds the shared rules and each framework gets a thin adapter file | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0007](decisions/0007-retain-make-with-dependency-tracking.md) | Keep Make as the task runner, with stamp files for setup dependencies | in force (its "key behaviours" list describes the ROS fork's bootstrap/manifest/layer chain; here the stamps are setup-dev, then git-bug and repos-manifest (no project stamp since #295), and make test does not depend on build) | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-10-27 |
@@ -1331,7 +1419,15 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
+| 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
+| 2026-12-02 | Registry and adapters | `ros2_colcon` bounds its tests (issue 643): the settings bullet names `pytest_timeout` (one pytest test, default 1200 s, through a pytest plugin that sets a default only where nothing else does) and `test_layer_timeout` (one layer's `colcon test`, default 14400 s, its process group ended by `run_bounded.py`), the missing-pytest-timeout warning (in `validate` and at test time, never a failure), and that `single_project` lists both as unused | #643 | 1377 |
+| 2026-12-02 | Change log | Main merged into issue 643's branch after #644 part 1 landed (pull request 647): the rows of both sides are kept, #644's two (already on main) before #643's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names `background_checks` and then the two test limits; this row's count is the merged file's | #643 | 1456 |
+| 2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand, never on a pull request (issue 550, the triggers part): the Merge gate says so and that `ci_wait=wait` no longer works for the workspace unless the pull-request trigger returns; the Rules paragraph and the Hooks row say a `CI` row is caught after the merge; the 0004 and 0005 register rows carry the ADR notes' new wording | #550 | 1375 |
+| 2026-12-02 | Change log | Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1454 |
+| 2026-12-02 | Change log | Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1464 |
 | 2026-12-02 | Sessions and roots | An optional status line in the user tier (issue 649, owner: registered folders only): `user_tier_install.sh --status-line` records the opt-in, adds `statusLine` when the user has none and two rules for `agent_status.sh`; the `SessionStart` hook prints the instruction text in the workspace checkout and under registered roots on an opted-in machine and nowhere else, so ADR-0016 decision 6 stands unchanged; the live check's result on compaction, resume and sub-agents. The hook bullet's "prints nothing outside every registered root and the workspace checkout" stays true. Sessions and roots grows by 18 lines, past the 60-line prompt already: the mechanics stay in the `user_tier_install.sh` header and the four scripts' headers | #649 | 1388 |
+| 2026-12-02 | Change log | Main merged into issue 649's branch after #644 part (a), #643 and #550 landed (pull requests 647, 650 and 651): the rows of both sides are kept, main's seven (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1484 |
 
 ## Glossary
 

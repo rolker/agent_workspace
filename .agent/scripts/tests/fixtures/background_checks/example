@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# A trivial background check, a test fixture only (issue #644): it is never
+# installed in .agent/background_checks/. test_background_checks.sh runs it
+# through background_checks.sh end to end, and
+# .agent/knowledge/background_checks.md shows it as the example of the
+# check contract. It reports each repo of the root as one finding (the
+# repo's HEAD commit as evidence), keeps a run count in its state
+# directory, and records mark-wrong ids there.
+set -euo pipefail
+case "${1:-}" in
+    describe)
+        printf 'needs:\ntimeout: 60\nsummary: one finding per repo, naming its HEAD\nmark_wrong: yes\n' ;;
+    run)
+        runs=$(( $(cat "$BG_STATE/runs" 2>/dev/null || echo 0) + 1 ))
+        echo "$runs" > "$BG_STATE/runs"
+        while IFS=: read -r name path; do
+            head="$(git -C "$path" rev-parse --short HEAD)"
+            jq -nc --arg n "$name" --arg h "$head" --arg d "$(date +%F)" \
+                '{id: ("repo:" + $n), title: $n, verdict: "seen", summary: ("HEAD is " + $h),
+                  evidence: [{repo: $n, ref: $h, note: "HEAD"}], first_seen: $d}'
+        done < "$BG_REPOS" > "$BG_OUT/findings.jsonl"
+        jq -n --argjson r "$runs" '{runs: $r}' > "$BG_OUT/counts.json" ;;
+    mark-wrong)
+        echo "${2:?an id}" >> "$BG_STATE/marked_wrong" ;;
+    *)
+        echo "usage: example describe|run|mark-wrong <id>" >&2; exit 64 ;;
+esac

@@ -960,7 +960,8 @@ for sk in implement address-findings; do
         && "$conv" == *"A suite that reaches a script only through another script or an import is left to the host's full pass."* \
         && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; the host's pass covers both."* \
         && "$conv" == *"In your entry, name each suite you ran with its result line, and say the full pass was left to the host."* \
-        && "$conv" == *"the host runs the full pass before the push and again before the merge question when code changed or main moved, and CI checks every push"* \
+        && "$conv" == *"the host runs the full pass before the push and again before the merge question when code changed or main moved, and CI checks \`main\` after the merge"* \
+        && "$conv" != *"CI checks every push"* \
         && "$conv" != *"full pass once before the push"* \
         && "$conv" != *"pre-commit run --files"* && "$conv" != *".venv/bin/pre-commit"* \
         && "$conv" != *"run_script_tests.sh"* && "$conv" != *"suites_for_files.sh"* \

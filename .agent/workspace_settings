@@ -1,4 +1,5 @@
 # Whether a merge of a workspace pull request waits for CI (issue 550):
 # wait (the default) or never. Read from the main checkout by merge_pr.sh
 # and ci_wait.sh; see .agent/scripts/_ci_wait_setting.sh.
+# The workspace's CI runs on no pull request, so no check registers on one and `wait` here would make the merge script wait 120 s and refuse; `wait` needs the pull-request trigger back in `validate.yml`.
 ci_wait=never

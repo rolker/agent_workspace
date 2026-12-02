@@ -160,6 +160,28 @@
 #                           workspace's own value is the tracked
 #                           .agent/workspace_settings, read by the same
 #                           helper (_ci_wait_setting.sh). Every type reads it.
+#     background_checks     which background checks run for this root
+#                           (issue #644): check names separated by blanks,
+#                           each [a-z][a-z0-9_]*, or 'none' alone. Read by
+#                           background_checks.sh (the runner), so every type
+#                           reads it; a parent root's file is not read (its
+#                           instances are the roots checks run for).
+#     pytest_timeout        <seconds> | none        the time limit of one
+#                           pytest test under `adapter test` (issue 643),
+#                           a positive whole number, at most 31536000
+#                           (365 days). Absent is the adapter's default
+#                           (1200). Reaches pytest only
+#                           (ament_python and ament_cmake_pytest tests),
+#                           through pytest-timeout, and never replaces a
+#                           limit the package sets itself; gtest and other
+#                           CTest tests keep CTest's own. Read by
+#                           ros2_colcon only.
+#     test_layer_timeout    <seconds> | none        the time limit of one
+#                           layer's `colcon test` (issue 643), a positive
+#                           whole number, at most 31536000. Absent is the adapter's default
+#                           (14400). Past it the layer's whole process
+#                           group is ended and the layer reported as timed
+#                           out. Read by ros2_colcon only.
 # - records combinations (docs/design.md, Worktrees Target): valid are
 #   (project, project), (project, untracked), (outside, untracked),
 #   (outside, repo); refused are (outside, project), (project, repo),
@@ -852,7 +874,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1055,6 +1077,36 @@ _project_file_value_error() {
             # .agent/workspace_settings is read through it too
             # (_ci_wait_setting.sh), so the two never disagree on a value.
             case "$value" in wait|never) ;; *) echo "ci_wait must be 'wait' or 'never', got '$value'"; return 1 ;; esac
+            ;;
+        background_checks)
+            [ "$value" = "none" ] && return 0
+            local -a names=()
+            local n
+            read -r -a names <<< "$value"
+            for n in "${names[@]}"; do
+                if [ "$n" = none ]; then
+                    echo "background_checks takes 'none' alone or a list of check names, not both, got '$value'"
+                    return 1
+                fi
+                if ! _project_matches_in_c "$n" '^[a-z][a-z0-9_]*$'; then
+                    echo "background_checks must be 'none' or check names separated by blanks, each a lower-case letter then lower-case letters, digits or '_' (a file under .agent/background_checks/), got '$n'"
+                    return 1
+                fi
+            done
+            ;;
+        pytest_timeout|test_layer_timeout)
+            if [ "$value" != none ] && ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then
+                echo "$key must be a positive whole number of seconds or 'none', got '$value'"
+                return 1
+            fi
+            # At most 31536000 (365 days): far beyond any test run. Without
+            # a cap, a value of hundreds of digits passed here and then the
+            # layer helper refused it (its deadline overflows a float) and
+            # the pytest plugin read it as infinity. No bound: `none`.
+            if [ "$value" != none ] && { [ "${#value}" -gt 8 ] || [ "$value" -gt 31536000 ]; }; then
+                echo "$key must be at most 31536000 seconds (365 days), or 'none' for no limit, got '$value'"
+                return 1
+            fi
             ;;
     esac
     return 0

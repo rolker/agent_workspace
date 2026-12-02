@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1583,6 +1583,46 @@ test_dashboard_retired_shapes() {
     assert_not_contains "the .sh is not an orphan settings file" "settings file .agent/projects.d/alpha.sh belongs to no registered project" "$out"
 }
 
+test_test_limit_keys() {
+    echo "TEST: pytest_timeout and test_layer_timeout (issue 643): a positive whole number or 'none' for ros2_colcon; refused for single_project"
+    local sb rc_dir f out rc k v
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    rc_dir="$(mktemp -d -p "$SANDBOX")/rc"
+    mkdir -p "$rc_dir"
+    echo "rc ros2_colcon $rc_dir" >> "$sb/.agent/projects.local"
+    f="$(pfile "$sb" rc)"
+    for k in pytest_timeout test_layer_timeout; do
+        for v in 1 1200 none; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k=$v: exit 0" "0" "$rc"
+            assert_eq "get $k: $v" "$v" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        for v in 0 -5 1.5 abc 012 NONE; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k='$v': refused (exit 2)" "2" "$rc"
+            assert_contains "set $k='$v': the rule named" "$k must be a positive whole number of seconds or 'none'" "$out"
+            assert_eq "set $k='$v': stored value kept" "none" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        rc=0; out="$(ps_run "$sb" set rc "$k=31536000" 2>&1)" || rc=$?
+        assert_eq "set $k=31536000 (the cap): exit 0" "0" "$rc"
+        for v in 31536001 99999999999 "1$(printf '0%.0s' $(seq 1 400))"; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k=${v:0:12}...: above the cap, refused (exit 2)" "2" "$rc"
+            assert_contains "set $k=${v:0:12}...: the cap named" "$k must be at most 31536000 seconds (365 days), or 'none' for no limit" "$out"
+            assert_eq "set $k=${v:0:12}...: stored value kept" "31536000" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        ps_run "$sb" set rc "$k=none" >/dev/null 2>&1
+        rc=0; out="$(ps_run "$sb" set alpha "$k=60" 2>&1)" || rc=$?
+        assert_eq "single_project set $k: exit 1" "1" "$rc"
+        assert_contains "single_project set $k: says why" "which the workspace runs as given and does not bound" "$out"
+    done
+    printf 'pytest_timeout=\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check rc 2>&1)" || rc=$?
+    assert_eq "empty pytest_timeout: check exits 2" "2" "$rc"
+    assert_contains "empty value named" "$f:1: empty value for 'pytest_timeout'" "$out"
+}
+
 test_type_unused_settings_refused() {
     echo "TEST: a key the project's type never reads is refused by set, fails check and stops the adapter; ros2_colcon reads install"
     local sb rc_dir f out rc stub real
@@ -1732,6 +1772,38 @@ test_bootstrap_url_precedence() {
     assert_eq "no key: the retired files give nothing" "" "$out"
     out="$(BOOTSTRAP_URL="https://env.example/b.yaml" run_url "https://file.example/b.yaml")"
     assert_eq "environment override first" "https://env.example/b.yaml" "$out"
+}
+
+# The background_checks key (issue #644): set and get accept check names or
+# none on either type, and each name is checked; a hand-written bad one
+# fails check like any invalid value.
+test_background_checks_key() {
+    echo "TEST: background_checks: names or none accepted on both types, a bad name refused"
+    local sb out rc f
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+    rc=0; out="$(ps_run "$sb" set alpha "background_checks=done_check other_2" 2>&1)" || rc=$?
+    assert_eq "set of two names exits 0" "0" "$rc"
+    assert_eq "get returns them" "done_check other_2" "$(ps_run "$sb" get alpha background_checks)"
+    rc=0; ps_run "$sb" set alpha background_checks=none >/dev/null 2>&1 || rc=$?
+    assert_eq "none accepted" "0" "$rc"
+    assert_eq "get none" "none" "$(ps_run "$sb" get alpha background_checks)"
+    local v
+    for v in "Bad" "1st" "done-check" "../escape" "a/b" "none done_check" "ok \$(x)"; do
+        rc=0; out="$(ps_run "$sb" set alpha "background_checks=$v" 2>&1)" || rc=$?
+        assert_eq "refused: '$v'" "2" "$rc"
+        assert_contains "refusal names the key: '$v'" "background_checks" "$out"
+    done
+    assert_eq "the refusals left the stored value" "none" "$(ps_run "$sb" get alpha background_checks)"
+    printf 'background_checks=Bad_name\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written bad name fails check: exit 2" "2" "$rc"
+    assert_contains "named with file:line" "$f:1: background_checks must be 'none' or check names" "$out"
+    # A ros2_colcon project reads it too (not in its unused_settings).
+    echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
+    rc=0; out="$(ps_run "$sb" set beta background_checks=done_check 2>&1)" || rc=$?
+    assert_eq "ros2_colcon accepts it" "0" "$rc"
 }
 
 test_source_keys() {
@@ -1992,6 +2064,7 @@ test_command_leading_dash_is_the_command
 test_relative_script_path
 test_none_values
 test_ci_wait_key
+test_test_limit_keys
 test_shared_fallback_is_loud
 test_missing_test_command_names_the_setting
 test_malformed_file_stops_dispatcher
@@ -2007,6 +2080,7 @@ test_env_inherited_commands_ignored
 test_settings_command_gets_no_config_environment
 test_bootstrap_url_precedence
 test_source_keys
+test_background_checks_key
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
