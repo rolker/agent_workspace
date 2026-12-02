@@ -2431,3 +2431,23 @@ So: the fix pass merges that main sha into the branch and keeps both sides' chan
 - [x] The full pass's trial merge with main f9b6e597 stopped on a conflict in `docs/design.md`: `git fetch origin main`, then main f9b6e597 (pull request 650, issue 643, test time limits for colcon projects) merged into the branch with `--no-ff` as merge commit 8a04ddf2 (parents edafef5f and f9b6e597). The conflict was only in the change log. The 2026-12-02 rows are now, in order: #644 Background checks (1428) and #644 merge row (1447), both already on main; #643 Registry and adapters (1377) and #643 merge row (1456), main's, unchanged; this branch's #550 triggers row (1375) and its first merge row (1454), unchanged; then a new row "Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's" (#550, 1464; `wc -l` of the merged file, which is main's 1456 plus this branch's net 7 plus the row). No clash of meaning: main's change adds the `pytest_timeout` and `test_layer_timeout` keys to the Registry and adapters settings text and says nothing about CI or pull requests; this branch's text speaks only of the workspace's CI. Auto-merged files checked: `test_script_tests_hook_scope.sh` has main's `test_ros2_colcon_test_limits.sh` and `test_background_checks.sh` entries and this branch's `test_validate_workflow.sh` entry; `script_reference.md` differs from main only in this branch's `run_script_tests.sh` row — `docs/design.md:1404-1410`
 
 Checks run on the merged tree, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 419 passed, 0 failed`), `SKIP=validate-script-tests pre-commit run --files docs/design.md` (every hook that applies passed, "Check docs/design.md anchors resolve (issue #335)" among them). Commits made with `SKIP=validate-script-tests`; the merge commit's hooks checked the conflict file only. The full pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #651 at `e6025115`
+**Depth**: Light (reason: narrow check of merge commit 8a04ddf2 per handoff; no cross-model reviewers, no specialist fan-out)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked:
+- `git diff edafef5f 8a04ddf2` matches main's own change since the old merge base (382994aa..f9b6e597), and `git diff f9b6e597 8a04ddf2` matches this branch's own change, except for index hashes, hunk offsets and context lines; the only extra line is the new change-log row.
+- `docs/design.md` change log: every row of both parents is present unchanged (sorted row comparison, none missing); one row is new; #643's two rows come before #550's, as that row says; its count 1464 equals `wc -l` at 8a04ddf2 and at e6025115; no conflict markers; `check_design_anchors.sh` exits 0.
+- `test_script_tests_hook_scope.sh` holds both entries (`test_validate_workflow.sh` from this branch, `test_ros2_colcon_test_limits.sh` from main): 419 passed, 0 failed. `test_validate_workflow.sh`: 27 passed, 0 failed.
+- Main's added lines (work plans excluded) mention CI only in settings-key lists (`ci_wait`) and the change-log row; nothing says or assumes CI runs on pull requests or branch pushes.
+- e6025115 changes only `progress.md` relative to the merge.
+
+### Findings
+No issues found.
