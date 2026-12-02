@@ -190,13 +190,14 @@ against [`.agent/knowledge/principles_review_guide.md`](../.agent/knowledge/prin
 or `nothing`. Each row was checked against the file it names; the four hooks that read local state
 (`check-commit-identity`, `no-commit-to-branch`, `check-branch-updates`, `verify-issue-branch`) are
 skipped in CI (`SKIP` in `.github/workflows/validate.yml`), so they run on the committer's machine
-only.
+only. For the workspace, a `CI` row is caught after the merge: its CI runs on `main` after a merge and
+daily, not on pull requests ([Merge gate](#merge-gate)).
 
 | Rule | Principle or ADR | Enforced by | The check |
 |---|---|---|---|
 | No commit to `main` | Leave a trail; start limits strict | `hook` | `no-commit-to-branch` (`.pre-commit-config.yaml`), local only. GitHub also refuses a direct push: the repository ruleset `require_pr` is active on `main` (`gh api repos/rolker/agent_workspace/rules/branches/main`, 2026-10-09) |
 | Commits carry an agent or owner identity | Leave a trail; start limits strict | `hook` | `.agent/hooks/check-commit-identity.py` fails a commit whose author or committer email, as git will record it (`git var`), is neither the checkout's configured git email (`<local>@<domain>` from the config files, `git -c` ignored, any `+suffix` removed) nor `<local>+<anything>@<domain>`, and fails when that git email is unset; local only |
-| Hooks are not skipped (no `--no-verify`) | Enforce what matters, as simply as possible | `CI` | The Lint job runs `make lint`, which runs every hook on all files; the four local-state hooks above are skipped there. A local `--no-verify` is not detected |
+| Hooks are not skipped (no `--no-verify`) | Enforce what matters, as simply as possible | `CI` | The Lint job runs `make lint`, which runs every hook on all files; the four local-state hooks above are skipped there. It runs on `main` after the merge and daily, not on pull requests (issue 550), so what a missed hook let through shows after the merge. A local `--no-verify` is not detected |
 | Issue number matches the branch | Leave a trail; start limits strict | `nothing` | `.agent/hooks/verify-issue-branch.py` prints the issue's title and state and always returns 0 (its docstring: "Informational only") |
 | A progress entry has the ADR-0013 shape | Leave a trail; start limits strict | `script` | `_progress_entry.sh` validates the heading, the entry type, fences and title in every writer (`progress_append.sh`, `review_progress.sh persist`); editing the file by hand is not checked |
 | Merge only after a current review and a decision summary | Leave a trail; start limits strict | `script` | The gate in `merge_pr.sh` refuses by default on workspace PRs and is report-only for project PRs and for skill PRs (no issue, so no timeline; issue 478). It is local only: the script's own comment says a Merge click on GitHub bypasses it, and the server-side complement is not built. Whether the merge also waits for CI is the root's `ci_wait` ([Merge gate](#merge-gate)) |
@@ -977,10 +978,14 @@ Status: `decided`
   all read by one helper, `_ci_wait_setting.sh`; `ci_wait.sh` prints a root's value for the loop.
   Every run prints the value and its source, and a value that is not `wait` or `never` refuses the
   merge with exit 2 before anything is pushed. Under `wait` the script waits for CI on the reviewed
-  head, not on whatever the head has moved to. Under `never` it reads no CI verdict: for a root that
-  chooses it, CI is not a gate on the merge; the workspace backs that with its local full pass before
-  the merge, and a project that chooses it has only what its own CI checks after the merge, if it runs
-  there. Either way a review check-run that is still running (Copilot's; with the automatic rule off,
+  head, not on whatever the head has moved to. Under `never` it reads no CI verdict and does not wait
+  for CI, and CI holds the merge only where the hosting service itself requires the checks; the
+  workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs
+  after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so
+  `ci_wait=wait` no longer works for the workspace (no check registers on its pull requests, and the
+  merge script waits 120 s and refuses) unless the pull-request trigger returns; a project that chooses
+  `never`, without required checks, has only what its own CI checks after the merge, if it runs there.
+  Either way a review check-run that is still running (Copilot's; with the automatic rule off,
   one a person requested by hand) holds the merge unless `--allow-pending-review` is passed; an absent
   or concluded one (a failure or quota notice included) holds nothing, and its conclusion is never
   read as CI. A review state that could not be read holds it too: the script refuses at the CI grace
@@ -1201,8 +1206,8 @@ no section of this file carries that ADR.
 | [0001](decisions/0001-adopt-architecture-decision-records.md) | Record decisions as short dated ADRs in `docs/decisions/`; accepted ADRs are history, superseded and not edited. Its trigger is scoped by ADR-0017 | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0002](decisions/0002-worktree-isolation-over-branch-switching.md) | All feature work happens in git worktrees, not by switching branches; the worktree scripts take `--type workspace\|project` | superseded in practice: project worktrees live under the registered root's own `worktrees/` (or `worktrees=`); the `worktrees/project/<repo>/` fallback is gone (#265 part 4), so only a registered project has worktrees; `--type` is derived from the cwd when omitted | [Worktrees](#worktrees) | yes 2026-10-09 |
 | [0003](decisions/0003-workspace-infrastructure-is-project-agnostic.md) | The workspace stays project-agnostic for a single-repo project | superseded by ADR-0011, which carries the doctrine forward | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
-| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough; CI is a merge-time gate only for a root whose `ci_wait` is `wait` (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
-| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first; whether a merge waits for CI is each root's choice (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough; the merge script waits for CI only for a root whose `ci_wait` is `wait`, and the workspace's CI runs after the merge and on a schedule (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first; whether a merge waits for CI is each root's choice, and the workspace's CI runs after the merge and on a schedule (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
 | [0006](decisions/0006-adopt-agents-md-as-shared-instruction-file.md) | `AGENTS.md` holds the shared rules and each framework gets a thin adapter file | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0007](decisions/0007-retain-make-with-dependency-tracking.md) | Keep Make as the task runner, with stamp files for setup dependencies | in force (its "key behaviours" list describes the ROS fork's bootstrap/manifest/layer chain; here the stamps are setup-dev, then git-bug and repos-manifest (no project stamp since #295), and make test does not depend on build) | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-10-27 |
@@ -1400,6 +1405,9 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
 | 2026-12-02 | Registry and adapters | `ros2_colcon` bounds its tests (issue 643): the settings bullet names `pytest_timeout` (one pytest test, default 1200 s, through a pytest plugin that sets a default only where nothing else does) and `test_layer_timeout` (one layer's `colcon test`, default 14400 s, its process group ended by `run_bounded.py`), the missing-pytest-timeout warning (in `validate` and at test time, never a failure), and that `single_project` lists both as unused | #643 | 1377 |
 | 2026-12-02 | Change log | Main merged into issue 643's branch after #644 part 1 landed (pull request 647): the rows of both sides are kept, #644's two (already on main) before #643's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names `background_checks` and then the two test limits; this row's count is the merged file's | #643 | 1456 |
+| 2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand, never on a pull request (issue 550, the triggers part): the Merge gate says so and that `ci_wait=wait` no longer works for the workspace unless the pull-request trigger returns; the Rules paragraph and the Hooks row say a `CI` row is caught after the merge; the 0004 and 0005 register rows carry the ADR notes' new wording | #550 | 1375 |
+| 2026-12-02 | Change log | Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1454 |
+| 2026-12-02 | Change log | Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1464 |
 
 ## Glossary
 
