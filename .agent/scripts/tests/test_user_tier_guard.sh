@@ -15,6 +15,15 @@
 #      refuse; the promoted hook must write no log line. The guard fires
 #      before any gh/git/network call, so this needs no `gh` auth and no
 #      network.
+#   3. The optional status line (issue 649), which is not in the manifest:
+#      its allow-rules and `statusLine` come from the installer's opt-in.
+#      With the opt-in file present in the sandbox home, the SessionStart
+#      hook, agent_status.sh, status_line_lines.sh and
+#      status_line_command.sh, run from the unregistered repo, print
+#      nothing on stdout and write nothing; agent_status.sh says on stderr
+#      that it is not used there. The SessionStart hook's one branch (it
+#      prints the status line text in the workspace checkout and under
+#      registered roots on an opted-in machine) keeps the same rule.
 #
 # Hermetic: HOME, the workspace copy, and the registry all live under one
 # `mktemp -d` sandbox, which honours TMPDIR.
@@ -413,6 +422,54 @@ for rel in "${SHIMS[@]}"; do
         fail "$rel did not refuse from an unregistered repo (rc=$rc out=${out:0:200})"
     fi
 done
+
+# ------------------------------------- the optional status line (#649) ---
+# The opt-in file present, and a session file for the session id used, so
+# a script that ignored the scope would have something to draw or write.
+SL_OPT_IN="$FAKE_HOME/.claude/agent-workspace-status-line"
+SL_AS="$WSC/.agent/scripts/agent_status.sh"
+printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
+    "$WSC" "$SL_AS" "$SL_AS" "$SL_AS" > "$SL_OPT_IN"
+mkdir -p "$FAKE_HOME/.claude/agent-status"
+printf 'the work\nWORKING: x\n' > "$FAKE_HOME/.claude/agent-status/guard-session"
+sl_payload="$(jq -cn --arg c "$OUTSIDE" '{session_id: "guard-session", cwd: $c, workspace: {current_dir: $c, project_dir: $c}, model: {display_name: "m"}}')"
+sl_home_state() { find "$FAKE_HOME" -printf '%p %s %T@\n' | sort; }
+
+home_before="$(sl_home_state)"
+out=$(cd "$OUTSIDE" && HOME="$FAKE_HOME" bash "$WSC/.claude/hooks/session_start_project_layer.sh" \
+    <<< "$(jq -n --arg cwd "$OUTSIDE" '{hook_event_name: "SessionStart", cwd: $cwd}')" 2>&1); rc=$?
+[[ "$rc" -eq 0 && -z "$out" && "$(sl_home_state)" == "$home_before" \
+   && -z "$(git -C "$OUTSIDE" status --porcelain --ignored)" ]] \
+    && pass "opted in: the SessionStart hook is silent in an unregistered repo, writing nothing" \
+    || fail "opted in: the SessionStart hook in an unregistered repo (rc=$rc out=${out:0:200})"
+
+for s in status_line_lines.sh status_line_command.sh; do
+    home_before="$(sl_home_state)"
+    out=$(cd "$OUTSIDE" && HOME="$FAKE_HOME" bash "$WSC/.agent/scripts/$s" <<< "$sl_payload" 2>&1); rc=$?
+    [[ "$rc" -eq 0 && -z "$out" && "$(sl_home_state)" == "$home_before" \
+       && -z "$(git -C "$OUTSIDE" status --porcelain --ignored)" ]] \
+        && pass "opted in: $s draws nothing for an unregistered repo, writing nothing" \
+        || fail "opted in: $s for an unregistered repo (rc=$rc out=${out:0:200})"
+done
+
+home_before="$(sl_home_state)"
+out=$(cd "$OUTSIDE" && HOME="$FAKE_HOME" CLAUDE_CODE_SESSION_ID=guard-session \
+    bash "$SL_AS" "other work" "DONE: d" 2>"$SANDBOX/sl-err"); rc=$?
+err="$(cat "$SANDBOX/sl-err")"
+[[ "$rc" -eq 0 && -z "$out" && "$(sl_home_state)" == "$home_before" \
+   && "$err" == *"status line: not used outside the workspace checkout and registered roots"* \
+   && -z "$(git -C "$OUTSIDE" status --porcelain --ignored)" ]] \
+    && pass "opted in: agent_status.sh in an unregistered repo writes nothing, stdout empty, and says why on stderr" \
+    || fail "opted in: agent_status.sh in an unregistered repo (rc=$rc out=$out err=$err)"
+
+# ...and the same scripts do act inside a registered root (so the cases
+# above can fail for the right reason).
+out=$(cd "$PROOT" && HOME="$FAKE_HOME" CLAUDE_CODE_SESSION_ID=guard-session \
+    bash "$SL_AS" "root work" "DONE: d" 2>&1); rc=$?
+[[ "$rc" -eq 0 && "$(sed -n 1p "$FAKE_HOME/.claude/agent-status/guard-session")" == "root work" ]] \
+    && pass "opted in: agent_status.sh writes inside a registered root" \
+    || fail "opted in: agent_status.sh inside a registered root (rc=$rc out=$out)"
+rm -rf "$SL_OPT_IN" "$FAKE_HOME/.claude/agent-status"
 
 echo ""
 echo "test_user_tier_guard: $PASS passed, $FAIL failed"
