@@ -2996,6 +2996,22 @@ test_source_without_tool_root_refused() {
     assert_contains "a token in the URL: the git form masked" \
         "init 'https://***@example.invalid/m.git' --manifest-ref v1 --manifest-path manifest.yaml --distro <distro> [--role <role>]" "$out"
     assert_not_contains "a token in the URL: the token printed nowhere" "s3cr3tT0ken" "$out"
+    # A token and an '@' in the path: only the part before the path masked.
+    rc=0; out="$(ACTIVE_PROJECT_ROOT="$fresh" ACTIVE_PROJECT_NAME=tiered WORKSPACE_ROOT="$sb" \
+        ACTIVE_PROJECT_SOURCE='https://user:s3cr3tT0ken@example.invalid/team/repo@v2.git' ACTIVE_PROJECT_SOURCE_REF=v1 \
+        bash -c 'source "$1/.agent/scripts/_project_registry.sh"; source "$1/.agent/project_types/ros2_colcon/adapter.sh"
+            _rc_refuse_removed_source bootstrap' _ "$sb" 2>&1)" || rc=$?
+    assert_contains "a token and an '@' in the path: the path kept, the token masked" \
+        "init 'https://***@example.invalid/team/repo@v2.git' --manifest-ref v1" "$out"
+    assert_not_contains "a token and an '@' in the path: the token printed nowhere" "s3cr3tT0ken" "$out"
+    # An '@' in the path of a source the settings file accepts: printed
+    # whole, as the command to run (issue 652).
+    printf 'source=https://example.invalid/team/repo@v2.git\nsource_ref=v1\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(run_adapter "$sb" setup 2>&1)" || rc=$?
+    assert_eq "an '@' in the path: refused, exit 1" "1" "$rc"
+    assert_contains "an '@' in the path: the URL printed whole" \
+        "init https://example.invalid/team/repo@v2.git --manifest-ref v1 --manifest-path manifest.yaml --distro <distro> [--role <role>]" "$out"
+    assert_not_contains "an '@' in the path: nothing masked" "***" "$out"
     printf 'source=%s\n' "$sb/m.yaml" > "$sb/.agent/projects.d/tiered"
     # The registry line's distro and role go into the init command, and
     # the unset names them as fields to remove; without them, placeholders

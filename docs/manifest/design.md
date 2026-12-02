@@ -103,7 +103,8 @@ For a URL `source`, `init` is given the manifest as a file in a git repo: the UR
 `--manifest-ref <source_ref>` and `--manifest-path <source_path>` (`manifest.yaml` when it
 is unset), which the refusal prints in its `init` command, each value one shell word (in
 single quotes when it holds a character the shell would read) and the URL with any user name
-and password masked. The tool records them and reads the
+and password in the part before its path masked (an `@` in its path is printed as it is). The
+tool records them and reads the
 file from the repo afresh at every `sync`, `status` and `show`, so no clone is kept by hand and
 the root cannot go on using an old manifest without a word, as the removed route could not.
 A `source_ref` that is a commit is not read yet (see "What the tool has to give"); the refusal

@@ -754,8 +754,8 @@ _rc_route() {
 # pass the route they read once ($1), so the refusal and the branch they
 # take answer from one reading (issue 599); with none, it is read here.
 # Each value in a printed command is a shell word (_rc_shown_word), the
-# source with its user name and password masked (mask_url_userinfo, from
-# the dispatcher's _project_registry.sh); the placeholders (<manifest>,
+# source with any user name and password before its path masked (an '@'
+# in its path is printed as it is); the placeholders (<manifest>,
 # <distro>, [--role <role>]) are printed as they are.
 _rc_refuse_removed_source() {
     local name root init line="" route="${1:-}" distro_w role_w
@@ -782,8 +782,18 @@ _rc_refuse_removed_source() {
     echo "Set the root up with the manifest tool, from a manifest that lists its distros (add --distro-dirs for a directory per distro): in $root, run $init" >&2
     if [[ "$ACTIVE_PROJECT_SOURCE" =~ ^(https?|file):// ]]; then
         # The git form: the tool reads the file from its repo at every sync.
-        local git_form
-        git_form="$(_rc_shown_word "$(mask_url_userinfo "$ACTIVE_PROJECT_SOURCE")")"
+        # Only an '@' in the part before the path is masked, as the
+        # settings check reads it (_project_file_value_error, source):
+        # mask_url_userinfo masks up to the last '@', which for an https
+        # source with '@' in its path (one the check accepts) would print
+        # a wrong command. A value with an '@' before the path is refused
+        # by that check before the adapter runs, and masked here as well.
+        local git_form src_rest src_auth src_shown="$ACTIVE_PROJECT_SOURCE"
+        src_rest="${ACTIVE_PROJECT_SOURCE#*://}"
+        src_auth="${src_rest%%/*}"
+        [[ "$src_auth" == *@* ]] \
+            && src_shown="${ACTIVE_PROJECT_SOURCE%%://*}://***@${src_auth##*@}${src_rest:${#src_auth}}"
+        git_form="$(_rc_shown_word "$src_shown")"
         [ -n "${ACTIVE_PROJECT_SOURCE_REF:-}" ] && git_form="$git_form --manifest-ref $(_rc_shown_word "$ACTIVE_PROJECT_SOURCE_REF")"
         git_form="$git_form --manifest-path $(_rc_shown_word "${ACTIVE_PROJECT_SOURCE_PATH:-manifest.yaml}")"
         echo "For this URL source, init reads the manifest from its repo, afresh at every sync, so no clone is kept by hand: in $root, run ${init/"<manifest>"/"$git_form"}" >&2
