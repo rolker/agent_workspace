@@ -148,6 +148,12 @@
 #                           are named only by the root roadmap's
 #                           `| Sub-roadmap | Root |` table (ADR-0022), never
 #                           here. Every type reads these keys.
+#     background_checks     which background checks run for this root
+#                           (issue #644): check names separated by blanks,
+#                           each [a-z][a-z0-9_]*, or 'none' alone. Read by
+#                           background_checks.sh (the runner), so every type
+#                           reads it; a parent root's file is not read (its
+#                           instances are the roots checks run for).
 # - records combinations (docs/design.md, Worktrees Target): valid are
 #   (project, project), (project, untracked), (outside, untracked),
 #   (outside, repo); refused are (outside, project), (project, repo),
@@ -840,7 +846,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap background_checks "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1037,6 +1043,22 @@ _project_file_value_error() {
             ;;
         goals|design|roadmap)
             _project_document_value_error "$key" "$value" || return 1
+            ;;
+        background_checks)
+            [ "$value" = "none" ] && return 0
+            local -a names=()
+            local n
+            read -r -a names <<< "$value"
+            for n in "${names[@]}"; do
+                if [ "$n" = none ]; then
+                    echo "background_checks takes 'none' alone or a list of check names, not both, got '$value'"
+                    return 1
+                fi
+                if ! _project_matches_in_c "$n" '^[a-z][a-z0-9_]*$'; then
+                    echo "background_checks must be 'none' or check names separated by blanks, each a lower-case letter then lower-case letters, digits or '_' (a file under .agent/background_checks/), got '$n'"
+                    return 1
+                fi
+            done
             ;;
     esac
     return 0

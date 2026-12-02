@@ -31,6 +31,11 @@
 # and so is a path character other than an ASCII letter, a digit, '.', '_',
 # '-' or '/' (the characters every reader handles), named in the refusal.
 #
+# background_checks (issue #644) names the background checks the runner,
+# background_checks.sh, runs for the project: check names separated by
+# blanks (quote the argument: `set <name> "background_checks=a b"`), or
+# 'none'.
+#
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
 # records lookup lands (#393) only the default combination (project,

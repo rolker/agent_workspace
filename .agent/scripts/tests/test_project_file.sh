@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap background_checks" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1691,6 +1691,38 @@ test_bootstrap_url_precedence() {
     assert_eq "environment override first" "https://env.example/b.yaml" "$out"
 }
 
+# The background_checks key (issue #644): set and get accept check names or
+# none on either type, and each name is checked; a hand-written bad one
+# fails check like any invalid value.
+test_background_checks_key() {
+    echo "TEST: background_checks: names or none accepted on both types, a bad name refused"
+    local sb out rc f
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+    rc=0; out="$(ps_run "$sb" set alpha "background_checks=done_check other_2" 2>&1)" || rc=$?
+    assert_eq "set of two names exits 0" "0" "$rc"
+    assert_eq "get returns them" "done_check other_2" "$(ps_run "$sb" get alpha background_checks)"
+    rc=0; ps_run "$sb" set alpha background_checks=none >/dev/null 2>&1 || rc=$?
+    assert_eq "none accepted" "0" "$rc"
+    assert_eq "get none" "none" "$(ps_run "$sb" get alpha background_checks)"
+    local v
+    for v in "Bad" "1st" "done-check" "../escape" "a/b" "none done_check" "ok \$(x)"; do
+        rc=0; out="$(ps_run "$sb" set alpha "background_checks=$v" 2>&1)" || rc=$?
+        assert_eq "refused: '$v'" "2" "$rc"
+        assert_contains "refusal names the key: '$v'" "background_checks" "$out"
+    done
+    assert_eq "the refusals left the stored value" "none" "$(ps_run "$sb" get alpha background_checks)"
+    printf 'background_checks=Bad_name\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written bad name fails check: exit 2" "2" "$rc"
+    assert_contains "named with file:line" "$f:1: background_checks must be 'none' or check names" "$out"
+    # A ros2_colcon project reads it too (not in its unused_settings).
+    echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
+    rc=0; out="$(ps_run "$sb" set beta background_checks=done_check 2>&1)" || rc=$?
+    assert_eq "ros2_colcon accepts it" "0" "$rc"
+}
+
 test_source_keys() {
     echo "TEST: source, source_ref, source_path (#436): values, the cross-key rules, set/unset judged as the whole file"
     local sb rc_dir f out rc v
@@ -1963,6 +1995,7 @@ test_env_inherited_commands_ignored
 test_settings_command_gets_no_config_environment
 test_bootstrap_url_precedence
 test_source_keys
+test_background_checks_key
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
