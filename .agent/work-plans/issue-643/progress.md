@@ -448,3 +448,21 @@ None.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 12:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #650 at `9947943f`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; 2521+/15- across 17 files)
+**Must-fix**: 1 | **Suggestions**: 3
+
+Codex ran (43 s, 2594-byte findings: 4 must-fix, 1 suggestion). Lead's judgement: one must-fix confirmed; two of Codex's must-fix kept as suggestions; one dropped (Ctrl-Z then TERM to a stopped adapter stays pending until `fg`/CONT, which is ordinary job-control behaviour and what build_and_test.md describes, not a hang the PR adds).
+
+### Findings
+- [ ] (must-fix) A relative TMPDIR makes `mktemp` return a relative status path (confirmed: `TMPDIR=reltmp mktemp` gives `reltmp/tmp.*`); the subshell cds into the layer before the helper writes it, so the verdict is lost (a timeout reported as an ordinary failure) or a file is written in the layer tree. Make the path absolute before the cd — `.agent/project_types/ros2_colcon/adapter.sh:2275`
+- [ ] (suggestion) After the group KILL, `proc.wait()` has no bound; a leader stuck in uninterruptible I/O keeps the helper and the adapter waiting past the limit. Bound the final reap and report a process that could not be reaped — `.agent/project_types/ros2_colcon/run_bounded.py:284`
+- [ ] (suggestion) The EXIT trap's `kill_strays` sends KILL to every recorded self/child pid, including ones `assert_gone` already confirmed gone, whose pids may since be reused; the file already skips leader.pid for this reason. Drop a pid file once its process is confirmed gone, or kill only unconfirmed ones — `.agent/scripts/tests/test_ros2_colcon_test_limits.sh:81`
+- [ ] (suggestion) The layer bound ends colcon's process group only; a test process that starts its own session or group escapes it. Say so in the layer-limit description — `.agent/knowledge/build_and_test.md:60`
