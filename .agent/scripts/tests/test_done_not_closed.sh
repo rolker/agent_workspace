@@ -9,9 +9,10 @@
 # Covered: a run that shows a finding in results.json (so it passed the
 # runner's output_problem), a second run with nothing changed making no
 # model request, mark-wrong through the runner, skip reasons (no model set,
-# no issue list), and a ros2_colcon project whose root is a repository of
-# its own (`_root` added, the package repos searched, issues read only from
-# repos the account can push to).
+# no issue list), a ros2_colcon project whose root is a repository of its
+# own (`_root` added, the package repos searched, issues read only from
+# repos the account can push to), and one inside an enclosing repository
+# (no `_root`).
 #
 # Every fixture is synthetic, under a mktemp sandbox: a sandbox workspace
 # (a git repository with copies of the real scripts, project types and
@@ -251,6 +252,7 @@ test_finding_then_no_request_then_mark_wrong() {
     out="$(head -n 1 "$d/requests.jsonl")"
     assert_contains "the roadmap row went to the model" "Roadmap row: Widget cache" "$out"
     assert_not_contains "a finished row did not" "Shipped thing" "$(cat "$d/requests.jsonl")"
+    assert_not_contains "no _root: the repo list already holds the root" "- _root:" "$out"
     assert_eq "the checkout is untouched (work branch, clean)" "work " \
         "$(git -C "$p" rev-parse --abbrev-ref HEAD) $(git -C "$p" status --porcelain)"
 
@@ -298,11 +300,14 @@ test_skip_reasons() {
     assert_eq "no model request" "0" "$(requests "$d")"
 }
 
-test_colcon_root_repo() {
-    echo "TEST: a ros2_colcon project whose root is a repository: _root added, package repos searched, issues only where the account can push"
-    local d proj mdir dir layer pkg
-    d="$(make_sandbox)"
-    proj="$d/projects/tiered"
+# A ros2_colcon project <name> (the test_ros2_colcon.sh fixture shape):
+# package repos pkg_a (origin synth/upstream) and pkg_c (origin synth/pkgc)
+# in layers l1 and l2. <root> own: the project root is a repository of its
+# own (origin synth/<name>); enclosed: it sits inside an enclosing
+# repository instead.
+make_colcon_project() {
+    local d="$1" name="$2" root="$3" proj mdir dir layer pkg pkgname slug
+    proj="$d/projects/$name"
     mdir="$proj/configs/manifest"
     mkdir -p "$mdir/repos" "$d/rosroot/fakefox"
     echo 'export SOURCED_LAYERS="base"' > "$d/rosroot/fakefox/setup.bash"
@@ -311,35 +316,55 @@ test_colcon_root_repo() {
     printf 'repositories:\n  pkg_a:\n    type: git\n    url: file:///nonexistent/pkg_a.git\n    version: fakefox\n' > "$mdir/repos/l1.repos"
     printf 'repositories:\n  pkg_c:\n    type: git\n    url: file:///nonexistent/pkg_c.git\n    version: fakefox\n' > "$mdir/repos/l2.repos"
     for pkg in l1:pkg_a:synth/upstream l2:pkg_c:synth/pkgc; do
-        IFS=: read -r layer name slug <<< "$pkg"
-        dir="$proj/layers/main/${layer}_ws/src/$name"
+        IFS=: read -r layer pkgname slug <<< "$pkg"
+        dir="$proj/layers/main/${layer}_ws/src/$pkgname"
         mkdir -p "$dir"
-        echo "$name widget" > "$dir/file"
+        echo "$pkgname widget" > "$dir/file"
         gitq -C "$dir" init --quiet
         gitq -C "$dir" add -A
-        gitq -C "$dir" commit --quiet -m "init $name"
+        gitq -C "$dir" commit --quiet -m "init $pkgname"
         gitq -C "$dir" remote add origin "https://github.com/$slug.git"
     done
-    printf 'layers/\n' > "$proj/.gitignore"
-    echo "root readme" > "$proj/README"
-    gitq -C "$proj" init --quiet
-    gitq -C "$proj" add -A
-    gitq -C "$proj" commit --quiet -m "root init"
-    gitq -C "$proj" remote add origin "https://github.com/synth/tiered.git"
-    echo "tiered ros2_colcon $proj" >> "$d/ws/.agent/projects.local"
-    echo "background_checks=done_not_closed" > "$d/ws/.agent/projects.d/tiered"
+    if [ "$root" = own ]; then
+        printf 'layers/\n' > "$proj/.gitignore"
+        echo "root readme" > "$proj/README"
+        gitq -C "$proj" init --quiet
+        gitq -C "$proj" add -A
+        gitq -C "$proj" commit --quiet -m "root init"
+        gitq -C "$proj" remote add origin "https://github.com/synth/$name.git"
+    else
+        # The root sits inside an enclosing repository, not its own.
+        printf '*/layers/\n' > "$d/projects/.gitignore"
+        gitq -C "$d/projects" init --quiet
+        gitq -C "$d/projects" add -A
+        gitq -C "$d/projects" commit --quiet -m "enclosing"
+    fi
+    echo "$name ros2_colcon $proj" >> "$d/ws/.agent/projects.local"
+    echo "background_checks=done_not_closed" > "$d/ws/.agent/projects.d/$name"
+}
+
+# The model's one answer, not done, as a script file.
+script_not_done() {
+    python3 - "$1" <<'PY'
+import json, sys
+say = lambda t: {"message": {"role": "assistant", "content": t}}
+json.dump([say("enough"), say(json.dumps({"verdict": "not done", "evidence": "none", "cited": []}))],
+          open(sys.argv[1], "w"))
+PY
+}
+
+test_colcon_root_repo() {
+    echo "TEST: a ros2_colcon project whose root is a repository: _root added, package repos searched, issues only where the account can push"
+    local d
+    d="$(make_sandbox)"
+    make_colcon_project "$d" tiered own
     echo WRITE > "$d/gh/perm-synth_tiered"
     echo READ > "$d/gh/perm-synth_upstream"
     echo ADMIN > "$d/gh/perm-synth_pkgc"
     printf '[{"number":1,"title":"Root item","body":"b","url":"u1","createdAt":"2025-12-01T00:00:00Z","comments":[]}]\n' > "$d/gh/issues-synth_tiered"
     printf '[{"number":2,"title":"Upstream item","body":"b","url":"u2","createdAt":"2025-12-01T00:00:00Z","comments":[]}]\n' > "$d/gh/issues-synth_upstream"
     printf '[]\n' > "$d/gh/issues-synth_pkgc"
-    python3 - "$d/script.json" <<'PY'
-import json, sys
-say = lambda t: {"message": {"role": "assistant", "content": t}}
-json.dump([say("enough"), say(json.dumps({"verdict": "not done", "evidence": "none", "cited": []}))],
-          open(sys.argv[1], "w"))
-PY
+    script_not_done "$d/script.json"
     start_server "$d" "$d/script.json"
     settings "$d" background_model=m1 "background_model_url=$SERVER_URL"
     bg "$d" run --root tiered >/dev/null 2>&1
@@ -358,10 +383,29 @@ PY
         "$(res "$d" tiered '.checks.done_not_closed.counts | "\(.items_read) \(.judged)"')"
 }
 
+test_colcon_root_not_own_repo() {
+    echo "TEST: a ros2_colcon project inside an enclosing repository: no _root, the package repos searched"
+    local d first
+    d="$(make_sandbox)"
+    make_colcon_project "$d" nested enclosed
+    echo ADMIN > "$d/gh/perm-synth_pkgc"
+    printf '[{"number":3,"title":"Package item","body":"b","url":"u3","createdAt":"2025-12-01T00:00:00Z","comments":[]}]\n' > "$d/gh/issues-synth_pkgc"
+    script_not_done "$d/script.json"
+    start_server "$d" "$d/script.json"
+    settings "$d" background_model=m1 "background_model_url=$SERVER_URL"
+    bg "$d" run --root nested >/dev/null 2>&1
+    assert_eq "ran" "ran: " "$(st "$d" nested)"
+    first="$(head -n 1 "$d/requests.jsonl")"
+    assert_not_contains "no _root: the root is not the top of its own repository" "- _root:" "$first"
+    assert_contains "the package repos are searched" "- pkg_c:" "$first"
+    assert_contains "the package repo's issue was judged" "Package item" "$first"
+}
+
 ALL_TESTS=(
     test_finding_then_no_request_then_mark_wrong
     test_skip_reasons
     test_colcon_root_repo
+    test_colcon_root_not_own_repo
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
