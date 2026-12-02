@@ -4,7 +4,7 @@
 
 https://github.com/rolker/agent_workspace/issues/550
 
-## Status of the parts (revised 2026-12-02, fifth revision: Part 3 planned in full)
+## Status of the parts (revised 2026-12-02, sixth revision: answers the plan review of `3577dd91`)
 
 | Part | State |
 |---|---|
@@ -12,6 +12,12 @@ https://github.com/rolker/agent_workspace/issues/550
 | 2a. Full local pass before the merge question, no Copilot request, `**CI**: none`, standing rules | **Delivered**: pull request 639. |
 | 2b. The merge script reads each root's `ci_wait` (`wait` or `never`); the workspace's value is `never` in the tracked `.agent/workspace_settings` | **Delivered**: pull request 642, merged 2026-12-02 (main is at `43054fe3`). |
 | 3. The CI workflow triggers, with the ADR rewording the owner deferred to it | **This plan: one pull request, `Closes #550`.** |
+
+This revision answers the plan review of `3577dd91` (needs-work): F1 the
+Done-when wait measurement is a plan step (step 7); F2 the hook scope is
+decided (step 3a); F3 `address-findings:207-209` and a wider search; F4
+verification order; F5 the `wait` coupling is written down; F6 the Serves
+line; F7 and F8 go to the owner (end of this file).
 
 The earlier plan text for parts 1 to 2b is in the history of this file (commit
 `c7baaaa4` and before); it is not repeated here.
@@ -99,14 +105,20 @@ silent, and passing `--no-wait` merges.
   2026-12-02; the list is the contract, re-grep at implementation):
   - `.claude/skills/address-findings/SKILL.md:275-278` names the old
     triggers ("on pushes to `main`, `feature/**` and `fix/**` and on PRs to
-    main").
+    main"), and `:207-209` (the sentence runs over three lines, which is why
+    the first grep missed it) says "after publish CI checks every push it
+    runs on (a gate on the merge only where the root's `ci_wait` is
+    `wait`...)": false for the workspace once no pull-request push starts CI.
   - `.agent/scripts/dispatch_phase.sh:86` (header) and `:625` (the hook
     rule sent to every dispatched workspace pass: "and CI checks every
     push"); pinned by `test_dispatch_phase.sh:963`.
   - `.agent/scripts/tests/run_script_tests.sh:156` ("CI checks every
     push"), `.pre-commit-config.yaml:94` (comment: "on every push"),
     `.agent/knowledge/script_reference.md:65` ("CI ... checks every push").
-  - `.claude/skills/run-issue/SKILL.md:1499-1500` (the reason given for not
+  - `.claude/skills/run-issue/SKILL.md:1488-1489` (found by the second
+    search: "so the head those phases correlate on contains the fix and CI
+    checks it, step 9": true only where the root's pull requests run CI)
+    and `:1499-1500` (the reason given for not
     pushing record-only commits: "each push starts CI runs"). The rule
     stays; its stated reason is true only for a root whose pull requests run
     CI.
@@ -115,6 +127,23 @@ silent, and passing `--no-wait` merges.
     under the rules table that defines the `CI` value (186-192), the Merge
     gate bullet (971-973), the ADR-0004 and ADR-0005 register rows (1121,
     1122), the change log.
+- **The second search (2026-12-02, line-joined and in other words)**: the
+  patterns `CI (checks|runs|on each|on every)`, `check-runs`,
+  `(every|each|on every|on each) push`, `pull_request` and `feature/**`
+  across `.claude`, `.agent/scripts`, `.agent/knowledge`, `docs`,
+  `AGENTS.md`, `README.md` and `.pre-commit-config.yaml` (excluding work
+  plans, progress files and test files, which the Tests section covers),
+  plus a read of every hit's neighbouring lines. New: `run-issue:1488-1489`
+  (above) and the pre-commit comment at `:94-95` ("runs it on all files on
+  every push", already in the table). Everything else found is scoped to
+  `ci_wait` = `wait`, is about the sit-rep's or the merge script's own
+  check-run reads, or is a "CI checks" in the ADR text already rewritten.
+  `ADR-0014:72` ("never push, the host owns every push") is not about CI.
+  The list is the contract; re-run both searches at implementation.
+- **Branches cut before the merge** still carry the old `validate.yml`, so
+  their pushes keep starting CI until main is merged in (run-issue step 8),
+  and their `**CI**` reads `all-pass` or `failures-noted`, not `none`, for a
+  while. Harmless; stated so it is not a surprise.
 - Verified true as they stand (scoped by `ci_wait.sh` or about `wait` roots
   only), so not edited: `run-issue` steps 4, 9 and 11 (lines 523,
   1030-1100, 1605-1612: "where this root's `ci_wait` is `wait`", the
@@ -161,6 +190,11 @@ silent, and passing `--no-wait` merges.
    the merge-time statement first, then where CI runs.
 3. **Texts made false by the triggers** (Ask First: instruction files; named
    in the table below and approved at the plan checkpoint, **Q2**):
+   - `address-findings/SKILL.md:207-209`: "and after publish CI checks
+     every push it runs on (a gate on the merge only where the root's
+     `ci_wait` is `wait`, `run-issue` step 9)" becomes "and CI checks `main`
+     after the merge (where the root's `ci_wait` is `wait`, CI on each push
+     is also a gate on the merge, `run-issue` step 9)".
    - `address-findings/SKILL.md:275-278`: the sentence ends "and CI after
      the merge: the workspace's CI runs on `main` after a merge and daily,
      no longer on pull requests, and `merge_pr.sh` waits for CI only where
@@ -170,12 +204,21 @@ silent, and passing `--no-wait` merges.
      `test_dispatch_phase.sh:963` pins the old words and changes with it.
    - `run_script_tests.sh:156`, `.pre-commit-config.yaml:94` (comment
      only), `script_reference.md:65`: the same two words.
+   - `run-issue/SKILL.md:1488-1489`: "contains the fix and CI checks it,
+     step 9" becomes "contains the fix, and CI checks it where the root's
+     pull requests run CI, step 9".
    - `run-issue/SKILL.md:1499`: "because each push starts CI runs" becomes
      "because each push can start CI runs (the workspace's start none now;
      a root whose pull requests run CI still pays for each) and on
      2026-11-13 most pushes ... carried records only"; the rule is
      unchanged. `test_skill_paths.sh:1061` pins the rule's heading, not the
      reason; re-checked at implementation.
+   - `.agent/workspace_settings` (a comment line, F5): "The workspace's CI
+     runs on no pull request, so no check registers on one and `wait` here
+     would make the merge script wait 120 s and refuse; `wait` needs the
+     pull-request trigger back in `validate.yml`." (`test_ci_wait_setting.sh`
+     pins the value `never`, not the comment; re-read at implementation that
+     the setting's parser ignores the line.)
    - `docs/design.md` (ADR-0017, same change): the "Hooks are not skipped"
      row (199) says the Lint job runs on `main` after the merge and daily,
      not on pull requests, so a missed `--no-verify` shows after the merge;
@@ -183,6 +226,23 @@ silent, and passing `--no-wait` merges.
      the merge, on `main` and daily, for the workspace; Merge gate bullet
      971-973 and the register rows 1121-1122 as in the next section; a
      change-log row.
+3a. **The hook scope (F2, decided)**: `\.github/workflows/` joins the
+   `files:` regex of the `validate-script-tests` hook
+   (`.pre-commit-config.yaml:109`, now `...|\.github/PULL_REQUEST_TEMPLATE)`,
+   which does not cover it); the guard `test_script_tests_hook_scope.sh`
+   gets the directory prefix `.github/workflows` in the new suite's
+   `ROOT_READERS` entry (`[test_validate_workflow.sh]=".github/workflows"`,
+   a directory-shaped prefix, not a `LITERAL_FILE_PREFIXES` entry; its probe
+   and the `git ls-files` check then cover `validate.yml`); the header scope
+   list of `run_script_tests.sh` (lines 143-146, which names
+   `.github/PULL_REQUEST_TEMPLATE.md`) gains `.github/workflows/`; the hook
+   comment in `.pre-commit-config.yaml` (lines 80-90) holds no list of
+   paths, so it gains one clause only if the implementer finds a list there.
+   Read from the files on 2026-12-02: the regex at `:109`, the guard's
+   `ROOT_READERS` (`:191`) and `LITERAL_FILE_PREFIXES` (`:321`). Without it
+   the new suite's entry fails the guard, and a commit that edits only
+   `validate.yml` would map to no suite. A hook configuration edit (Ask
+   First, **Q2**).
 4. **The check that the file says what O3 approved.** A new hermetic suite
    (below) pins the `on:` block, the jobs and the matrix, because no CI
    runs on this pull request to prove the file and a broken file would show
@@ -193,14 +253,68 @@ silent, and passing `--no-wait` merges.
    one-off, not a test dependency) and `actionlint` if present on the
    machine (say if absent); the new suite.
 6. **Verification after merge, by the host** (recorded in `progress.md`,
-   and on the issue when it closes): (a) the push-to-main run of
-   `validate.yml` starts and shows its four jobs (`gh run list --workflow
-   validate.yml --branch main --limit 3`); (b) one manual run on `main`
-   (`gh workflow run validate.yml --ref main`) starts and ends green, proving
-   `workflow_dispatch`; (c) the scheduled trigger is proved by the first
-   daily run: the next day's sit-rep line (`ci_main=`) names a run dated
-   after the merge, and the host notes it on the issue. The issue closes at
+   and on the issue when it closes), in this order (F4): (a) the
+   push-to-main run of `validate.yml` starts and shows its four jobs
+   (`gh run list --workflow validate.yml --branch main --limit 3`), and the
+   host **waits until it has finished**; (b) only then one manual run on
+   `main` (`gh workflow run validate.yml --ref main`) starts and ends green,
+   proving `workflow_dispatch`: a manual run started earlier would sit in
+   the same concurrency group (`validate-refs/heads/main`) and cancel the
+   push run, so the merge commit's own run would prove only that it
+   started; (c) the scheduled trigger is proved by the first daily run,
+   read by its event, not by the latest verdict: `gh run list --workflow
+   validate.yml --event schedule --limit 1` names a run dated after the
+   merge (the sit-rep's `ci_main=` names whichever run is newest, which may
+   be a later push). The host notes it on the issue; the issue closes at
    merge (`Closes #550`); (c) does not hold the close (D3).
+7. **The Done-when's waits, measured and posted (F1; the clause is met, not
+   dropped).** The issue's Done-when says "the median wait for a docs-only
+   PR and for a code PR is measured before and after". One signed comment
+   on issue 550 (the AI signature of AGENTS.md) carries both numbers, a
+   table of docs-only and code, median and the count behind it. **Who and
+   when**: the host posts it from this session, **before the merge**,
+   because the pull request says `Closes #550` and closes the issue at
+   merge; the "after" numbers it then holds are the ones known before the
+   merge (below), and the first scheduled run, read the next day, is a
+   follow-up line on the already-closed issue (D3). **Wait before a merge**
+   means the time CI took on the pull request's final head, which is what
+   `merge_pr.sh` waited for under `wait`.
+   - **Before**: the workspace's pull requests merged before pull request
+     642 (merged 2026-12-02 14:52 UTC, which already had `ci_wait=never` in
+     its own text but was merged under the old file), over the 30 days
+     before it, merged from 2026-11-02:
+     `gh pr list -R rolker/agent_workspace -s merged -L 300 --json number,mergedAt,headRefOid,files`
+     filtered to `mergedAt` in that window; for each, the run of the
+     `validate.yml` pull-request event on the final head:
+     `gh run list -R rolker/agent_workspace --workflow validate.yml --event pull_request --commit <headRefOid> --json databaseId,createdAt,updatedAt,conclusion`
+     (the newest one on that head; wait = `updatedAt - createdAt`). A pull
+     request is **docs-only** when every file it changed is under
+     `docs/`, `.agent/work-plans/`, `.agent/knowledge/`, or is a Markdown
+     file; **code** is every other (any `.sh`, `.py`, `.yml`, `.github/`,
+     `.claude/`, `.pre-commit-config.yaml` or `.agent/scripts/` file).
+     Pull requests with no `validate.yml` pull-request run on the final head
+     (a head that was only a progress-record commit, where CI's walk-back is
+     the only reading) are counted separately and said so. The run list is
+     limited to what GitHub still keeps; if it cannot reach 2026-11-02 the
+     comment says which period it covers.
+   - **After**: pull requests merged since `ci_wait=never` took effect
+     (merged 2026-12-02 14:52 UTC, with pull request 642). At the time of
+     the comment there will be very few, probably only this one and the
+     other work of the day, so the comment says so and gives what is known
+     instead of a median: the merge script's wait for CI is none (it reads
+     no CI verdict under `never`, shown by the merge line `CI wait:
+     never`), and the cost moved to the host's local full pass before the
+     merge, whose duration is on the timeline (the `run-issue` step 9 pass
+     time; the host quotes the figure from `progress.md`). If five or more
+     workspace pull requests have merged since by the time of the comment,
+     the same two `gh` queries give a median for them too.
+   - **Where the catch rate is looked at again**: the roadmap's Path 3
+     line "Defects found after a merge are counted, so it is known what a
+     lighter level or a removed step costs" (`docs/roadmap.md:84`). It has
+     no issue; the comment names the line, and this plan opens nothing. The
+     count is made at the next sit-rep that finds the Path 3 line due, from
+     red-main runs on `main` after a merge (`sitrep_ci_main.sh`).
+   Undoing it costs one deleted comment (D7).
 
 ## Final text of the ADR sentences (to approve by name, **Q1**)
 
@@ -227,7 +341,7 @@ for it CI holds nothing.
   before the merge, and a project that chooses it has only what its own CI
   checks after the merge, if it runs there." become:
 
-  > Under `never` it reads no CI verdict and does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks; the workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs after the merge, on a push to `main`, daily, and when started by hand, never on a pull request; a project that chooses it, without required checks, has only what its own CI checks after the merge, if it runs there.
+  > Under `never` it reads no CI verdict and does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks; the workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so `ci_wait=wait` no longer works for the workspace (no check registers on its pull requests, and the merge script waits 120 s and refuses) unless the pull-request trigger returns; a project that chooses `never`, without required checks, has only what its own CI checks after the merge, if it runs there.
 
 - **`docs/design.md`, ADR-0004 register row (1121)**: "CI is a merge-time
   gate only for a root whose `ci_wait` is `wait` (note, 2026-12)" becomes
@@ -257,15 +371,11 @@ dispatched pass runs these):
   job ids and their `name:` lines are as before; the matrix is `['3.10',
   '3.14']`; the `SKIP` list of the Lint job is unchanged. A negative case
   runs the same checks on a sandbox copy with `pull_request` added and
-  expects the failure. `chmod +x`; it needs a `ROOT_READERS` entry in
-  `test_script_tests_hook_scope.sh` (a suite that reads the real root; the
-  merge-script part's `test_ci_wait_setting.sh` hit this in its round 2),
-  and whether `.github/workflows/` is inside the hook's `files:` scope
-  (`.pre-commit-config.yaml`, guarded by that same suite) so a commit that
-  edits only `validate.yml` runs it locally is read at implementation; if it
-  is not, the scope gains `.github/workflows/` (a config edit, named here)
-  or the suite is left to the host's pass and CI's all-files run, and the
-  entry says which.
+  expects the failure. `chmod +x`; it needs a `ROOT_READERS` entry
+  in `test_script_tests_hook_scope.sh` (`.github/workflows`, a
+  directory-shaped prefix; step 3a decides the hook scope: `.github/workflows/`
+  joins the `files:` regex, so a commit that edits `validate.yml` runs this
+  suite locally). The scope guard's own run covers the new regex.
 - **`test_dispatch_phase.sh`**: the assertion at 963 changes to the new
   handoff words; add the negative (`!= *"CI checks every push"*`).
 - **`test_skill_paths.sh`**: a case that `address-findings` no longer names
@@ -287,19 +397,21 @@ dispatched pass runs these):
 | `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md` | the "CI + branch protection" cell, text above (Q1) |
 | `docs/decisions/0005-layered-enforcement-strategy.md` | the note, text above (Q1) |
 | `docs/design.md` | rules row 199, paragraph 186-192, Merge gate bullet 971-973, register rows 1121-1122, change log row |
-| `.claude/skills/address-findings/SKILL.md` | lines 275-278 (Q2) |
-| `.claude/skills/run-issue/SKILL.md` | the reason at 1499 (Q2) |
+| `.claude/skills/address-findings/SKILL.md` | lines 207-209 and 275-278 (Q2) |
+| `.claude/skills/run-issue/SKILL.md` | the clause at 1488-1489 and the reason at 1499 (Q2) |
+| `.agent/workspace_settings` | one comment line: `wait` needs the pull-request trigger back (Q2) |
+| `.pre-commit-config.yaml` | the `validate-script-tests` `files:` regex gains `\.github/workflows/` (hook configuration, Q2), and the comment at 94 |
 | `.agent/scripts/dispatch_phase.sh` | header 86 and handoff 625 (the text sent to agents; Q2) |
-| `.agent/scripts/tests/run_script_tests.sh`, `.pre-commit-config.yaml` | comment lines 156 and 94 only |
+| `.agent/scripts/tests/run_script_tests.sh` | comment line 156 and the header scope list 143-146 |
 | `.agent/knowledge/script_reference.md` | line 65 wording |
-| `.agent/scripts/tests/test_validate_workflow.sh` (new), `test_script_tests_hook_scope.sh`, `test_dispatch_phase.sh`, `test_skill_paths.sh` | as under Tests |
+| `.agent/scripts/tests/test_validate_workflow.sh` (new), `test_script_tests_hook_scope.sh` (the `ROOT_READERS` entry), `test_dispatch_phase.sh`, `test_skill_paths.sh` | as under Tests |
 | Not edited, checked: `triage-reviews`, `host_standing_rules.md`, `orchestrator`, `merge_pr.sh`, `sitrep_ci_main.sh`, `sitrep/SKILL.md`, `docs/roadmap.md`, `principles_review_guide.md` rows 39-40 (they cite ADR-0004/0005's layering, which the note leaves as is) | |
 
 ## Serves
 
-README `## Workspace goals`: "A safeguard has to earn its cost" and "Light
-touch" (a wait that finds nothing the local pass does not is removed, the
-check kept after the merge); `docs/design.md#merge-gate` and
+README `## Workspace goals`, "Quality of the work": "A safeguard has to
+earn its cost" (a wait that finds nothing the local pass does not is
+removed, the check kept after the merge); `docs/design.md#merge-gate` and
 `docs/design.md#rules`; roadmap Path 3 ("less waiting for the same care").
 
 ## Design Picture
@@ -337,6 +449,8 @@ request (ADR-0017).
 | No PR CI | `**CI**: none` on every workspace pull request; already read as "no check ran" | Checked, no edit |
 | No PR CI | a defect reaches `main` before CI sees it | Known and accepted (A, O1); the local full pass and the red-main line are the answer |
 | A feature-branch run | by hand only: `gh workflow run validate.yml --ref <branch>` | In the design bullet |
+| The workspace's `ci_wait=wait` | stops working (no check registers) | One comment in `.agent/workspace_settings` and a clause in the Merge gate bullet (F5) |
+| The issue closes at merge | the Done-when's waits and the catch-rate look-again | Step 7: a signed comment before the merge; the roadmap line named |
 | An old checkout elsewhere | its merge waits 120 s then refuses | The ordering condition, Q3 |
 
 ## Decisions made here (listed for veto; each with what undoing costs)
@@ -347,15 +461,36 @@ request (ADR-0017).
 - **D4** the check of the file is a text-pinning suite with no YAML library. Undo: replace one suite.
 - **D5** no change to `sitrep_ci_main.sh` or the sit-rep (they already count the three events). Undo: n/a.
 - **D6** the record-only-commit rule keeps its rule and loses only its stale reason.
+- **D7** (F1) the Done-when's wait clause is met by a signed comment on the issue before the merge (before = pull requests merged 2026-11-02 to 2026-12-01 by `gh` run records; after = the merge script's wait is none, plus the host's local pass time; a median only if five or more pull requests have merged since). The catch rate is looked at again on the roadmap's Path 3 line; no issue opened. Undo: delete the comment.
+- **D8** (F2) `.github/workflows/` joins the `validate-script-tests` hook's `files:` scope; the new suite gets a `ROOT_READERS` entry; the two scope lists are updated. Undo: one regex alternative and one entry.
+- **D9** (F4) the manual run on `main` starts only after the push run finished; the scheduled trigger is proved with `gh run list --event schedule`.
+- **D10** (F5) a comment line in `.agent/workspace_settings` and a clause in the Merge gate bullet say `ci_wait=wait` no longer works for the workspace.
 
 ## Questions for the owner at the plan checkpoint
 
 - **Q1 (his, by name)**: approve the ADR-0004 cell and the ADR-0005 note exactly as written above (both changes combined), plus the two design echoes. An edited decision record is his decision.
-- **Q2 (yes/no)**: approve editing the named instruction files and the handoff text (`address-findings` and `run-issue` skills, `dispatch_phase.sh`'s hook-rule text), and the workflow file itself within O3 as listed.
+- **Q2 (yes/no)**: approve editing the named instruction files and the handoff text (`address-findings` and `run-issue` skills, `dispatch_phase.sh`'s hook-rule text), the workflow file itself within O3 as listed, and the hook configuration (`.github/workflows/` added to the `validate-script-tests` hook's `files:` in `.pre-commit-config.yaml`) and the setting file's comment line (`.agent/workspace_settings`).
 - **Q3 (his, one command)**: has the other machine pulled main (`ci_wait.sh --root workspace --source` there prints `never`)? If not, it must before this part merges, or its first merge after it waits 120 s and needs `--no-wait`.
+
+## Points shown to the owner with the ADR text (not plan changes)
+
+- **F7**: the ADR sentence "CI holds the merge only where the hosting
+  service itself requires the checks" is right at the ADR's level, but in
+  `merge_pr.sh` the mechanism is a refusal, not a wait: `gh pr merge`
+  refuses while a required check is pending, the script retries once and
+  ends "Merge failed", after it has pushed its record. And "a project that
+  chooses it ... has only what its own CI checks after the merge" leaves
+  out a project whose CI runs on pull requests: that result is still shown
+  in the dialog, only not waited for. Both are the text you approved in 642,
+  kept unchanged here unless you say otherwise.
+- **F8**: branches cut before this merge still carry the old workflow, so
+  their pushes keep starting CI until main is merged into them, and their
+  `**CI**` line reads pass or failures instead of none for a while.
+  Harmless.
 
 ## Estimated Scope
 
 A single pull request, `Closes #550`: one workflow file, four short text
-edits, two ADR sentences, design edits, one new hermetic suite and two small
-test edits. It is the last part of the issue.
+edits, two ADR sentences, design edits, one new hermetic suite, a hook-scope
+change and two small test edits, and one signed measurement comment on the
+issue before the merge. It is the last part of the issue.
