@@ -745,3 +745,44 @@ The Plan Review at 9f1c3e9d left four must-fix items and nine suggestions for pa
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `8a760fb8`
 
 Part (b) revised for the thirteen plan-review findings and the checkpoint's four decisions: wrapper against option injection with the threat stated, part-merged issues judged, `BG_DEADLINE` exported by the runner with request timeouts and an early stop that keeps the night's findings, a `.sh` that runs the Python tests, and the suggestion fixes (finished test, date round trip, pylint scope, context budget, push-access slugs, comments outside the fingerprint, `_root` only with `own_repo=yes`, cross-repo roadmap rows, no `gh` in the wrapper). Parts (c) and (d) unchanged.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 13:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #644 — Nightly background checks with a local model: one runner, a check contract, and the done-and-never-closed check first
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `8a760fb8`
+**Branch**: `feature/issue-644`
+
+Second review of part (b), after the revision for the Plan Review at `9f1c3e9d` and the Checkpoint's four decisions. The four earlier must-fix items are resolved in the plan text and agree with the code: F1, the wrapper's placement rules, leading-dash refusal, ref verification and the extra refusal tests (plan lines 72-75, 115); F2, part-merged issues judged with a hint (line 58); F3, `BG_DEADLINE` from `check_body` (where `eff` is computed, `background_checks.sh:739-749`), a 120 s request timeout and the 600 s stop (lines 83, 97, 109); F4, `test_done_not_closed_unit.sh` (line 116; `test_review_viewer.sh` exists as the model). Suggestions 5 to 13 are taken in; the `FINISHED` line quoted matches `sitrep_carried.sh:282`, `own_repo=` exists in `sitrep_root.sh`, and `ROOT_READERS` is in `test_script_tests_hook_scope.sh`. Local git is 2.53, so `--end-of-options` is available to every allowed subcommand.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One check, its readers, two runner changes; split point named |
+| Issue alignment | Good | Serves: Goals "Quality of the work", "Trust, control and information", "Flexibility"; `docs/design.md#background-checks`. Part-merged issues now judged; owner vetoes listed |
+| File targeting | Good | Runner, settings, tests, hook-scope, knowledge note, design all listed |
+| Consequences | Good | `BG_DEADLINE` and field-rule consequences each have a row |
+| Principle alignment | Needs work | "Know whether it works": the time rule's worst case omits tool time, so one hostile item can lose every night (F1) |
+| ADR compliance | Good | 0009, 0010, 0011, 0016, 0017 as before |
+| ROS conventions | N/A | Workspace plan |
+
+### Findings
+
+1. **[Principle alignment] must-fix** — The worst-case item (540 s) counts the 180 s loop bound "tested between requests" plus three model requests, but not tool execution: a round may hold up to 30 tool calls of up to 60 s each, and the citation check runs one `exists` per `cited` entry (unbounded) at 60 s each. Issue text can steer the model to slow searches (a backtracking `git grep -e` pattern such as `\(a*\)*\1`, or wide searches across a many-repo root), so one item can run about 30 minutes, past the 600 s margin; the runner cuts the check, the night's findings are dropped, and because the item stays unjudged and oldest-judged it goes first and does the same every night. Test the item's wall bound before each tool call, cap each git call's timeout at the item's remaining time, bound the number of citations checked, recompute the worst case, and add a test with a slow tool.
+2. **[Principle alignment] suggestion** — `rev-parse --verify <value>^{commit}` accepts any commit the repo can name: `refs/stash` and `stash@{n}`, reflog entries, other local branches, `:/<text>` (searched across all refs), and replaced objects via `refs/replace`. Reads stay inside the repo, but uncommitted stashed work can reach the model and the finding's summary. Pass the sha `rev-parse` prints, not the model's string, require it reachable from the default ref (as the citation check already does), and set `GIT_NO_REPLACE_OBJECTS=1`.
+3. **[Principle alignment] suggestion** — Global and system config are switched off, but each repo's own `.git/config` is still read, and the blanket `-c` refusal stops the wrapper adding its own overrides. A tracked `.gitattributes` cannot start a command alone (drivers come only from config), so this is defence in depth: put `--no-ext-diff --no-textconv` in the fixed argv of `show`, `log -p`, `diff` and `blame`; set `core.fsmonitor=false`, `diff.external=` and `core.pager=cat` through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` (added to the allowed environment names); and set `GIT_LITERAL_PATHSPECS=1` so a path after `--` cannot use pathspec magic (`:(attr:...)`, `:(top)`, `:/`).
+4. **[File targeting] suggestion** — The placement rules do not fit two of the planned commands: `read_file` is `git show <ref>:<path>`, where the path sits inside the object name and not after `--`, and a change search in `git log` takes its pattern as `--grep=<p>` (or `-G`), not `-e`. Say how these are built (the verified sha plus a lexically checked path; the pattern attached to `--grep=`), and that options always come before `--end-of-options <ref>` (the plan's `git log <ref> --first-parent` order would not work after it).
+5. **[File targeting] suggestion** — The path rule resolves against the checkout's filesystem, but reads are at the default ref: a file at the ref but absent from the checked-out branch is refused, and the symlink test checks the wrong tree. Make the check lexical (relative, no `..`, no leading `/` or `:`); a tree read never follows a symlink, it prints the link's target text.
+
+### Summary
+
+The revision resolves all four earlier must-fix items and the nine suggestions, and its claims about the runner and helpers hold. One new problem: the time rule added for the earlier F3 leaves tool execution out of the worst case, so a single hostile or slow item can make the runner cut the check every night. The wrapper's rules close the option-injection threat; the remaining wrapper points are hardening an implementer can settle.
+
+### Recommended Actions
+
+- [ ] Count tool and citation time inside the per-item bound, recompute the worst case, test with a slow tool (F1)
+- [ ] Settle F2 to F5 in the plan or while implementing
