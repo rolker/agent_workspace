@@ -491,3 +491,19 @@ Codex ran (43 s, 2594-byte findings: 4 must-fix, 1 suggestion). Lead's judgement
 - `test_ros2_colcon_test_limits.sh`: `=== Results: 268 passed, 0 failed, 1 skipped ===` five times (once before commit, three times after, once under load with 20 busy loops on 20 CPUs). The skip is the real-pytest-timeout case. Against the previous helper and adapter, 6 failed (the new cases). No leftover processes (ps).
 - `test_skill_paths.sh`: `289 passed, 0 failed` (knowledge text changed).
 - The full pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac4c3c9d29ac54ba9, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #650 at `f5b869a5`
+**Depth**: Deep (reason: fix re-review of the four findings of the review at `9947943f` and commits 083b8c08, e283bb95)
+**Must-fix**: 0 | **Suggestions**: 0
+
+All four are fixed as claimed. Status path made absolute before the subshell's cd (adapter.sh:2276), with a relative-TMPDIR test that reports the timeout and writes nothing in the layer. The wait after the group KILL is bounded (REAP_WAIT 10 s, `unreaped`, 126) on the end_group and finally paths; the other reaps happen only after waitid saw the leader exit, so they return at once; the adapter reports `unreaped` as a failure. USR2 read from the request list is equivalent to the removed flag, checked directly on the timeout grace: USR2 KILLs at once (0.3 s), INT twice at once (0.6 s), USR1 twice keeps the full grace (5.0 s); the suite's USR1x3, USR2 and two-signal cases pass. gone() drops a confirmed pid file; the build_and_test.md sentence matches the helper (only colcon's group is ended).
+
+### Findings
+- [ ] No issues found. LGTM.
