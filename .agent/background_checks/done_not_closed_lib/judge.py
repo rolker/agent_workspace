@@ -27,6 +27,7 @@ A request is cut at REQUEST_TIMEOUT by model.chat whatever the server does.
 
 import json
 import time
+import unicodedata
 
 import model as model_client
 import tools as tool_table
@@ -222,7 +223,7 @@ class Judge:  # pylint: disable=too-many-instance-attributes
             out["error"] = str(e)
             return out
         out["model_verdict"] = verdict["verdict"]
-        out["evidence"] = verdict["evidence"][:SUMMARY_CHARS]
+        out["evidence"] = clean_text(verdict["evidence"])[:SUMMARY_CHARS]
         out["cited"] = self._verify(verdict["cited"], item)
         out["verdict"] = verdict["verdict"]
         if verdict["verdict"] != "not done" and not out["cited"]:
@@ -298,7 +299,9 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                     continue
                 ref = self.evidence.exists(c["repo"], c["kind"], c["ref"], since)
                 if ref:
-                    good.append({"repo": c["repo"], "ref": ref, "note": c["note"][:300]})
+                    good.append(
+                        {"repo": c["repo"], "ref": ref, "note": clean_text(c["note"])[:300]}
+                    )
         finally:
             self.evidence.deadline = None
         return good
@@ -319,6 +322,14 @@ def _cut(text, size):
 class ContextFull(Exception):
     """The prompt is larger than num_ctx holds (by the client-side bound, or
     the server's count): never judge from it."""
+
+
+def clean_text(text):
+    """text with each control character (C0, DEL, C1) and line or paragraph
+    separator made a space: what the model writes is shown on one line."""
+    return "".join(
+        " " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c for c in str(text or "")
+    )
 
 
 def prompt_size(messages, tools=None, schema=None):

@@ -1549,6 +1549,28 @@ class RunTest(Base):
         with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
             self.assertNotIn("gone", json.load(f)["items"]["synth/alpha#1"])
 
+    def test_control_characters_stripped(self):
+        """Suggestion: the model's summary and notes (and the item's title)
+        reach findings.jsonl with no control character or line break."""
+        nasty = "one\ntwo\r\x1b[31mred\x00\x7f\x85  \tend"
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": nasty}]
+
+        def answer(messages, schema):
+            if schema is None:
+                return say("enough")
+            return verdict("done", nasty, cite)
+
+        _, findings, _, _ = self.run_check(
+            self.reader([issue(1, "FROB\x1b]8;;x\x07 title")]), FakeChat(oracle=answer)
+        )
+        f = findings[0]
+        for text in (f["summary"], f["evidence"][0]["note"], f["title"]):
+            self.assertFalse(
+                any(ord(c) < 32 or 127 <= ord(c) < 160 or c in "  " for c in text),
+                repr(text),
+            )
+        self.assertEqual(f["summary"], "one two  [31mred      end")
+
     def test_finding_shape(self):
         cite = [{"repo": "alpha", "kind": "commit", "ref": self.fx.frob, "note": "adds it"}]
         chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))

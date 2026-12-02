@@ -351,13 +351,15 @@ class Run:  # pylint: disable=too-many-instance-attributes
             self.counts["short_answers"] = self.evidence.short_answers
         with open(os.path.join(self.out, "findings.jsonl"), "w", encoding="utf-8") as f:
             for item, rec in self.state.shown(self.items):
+                # Cleaned again here: a state written before the judge
+                # cleaned them may still hold control characters.
                 finding = {
                     "id": item.id,
-                    "title": item.title,
+                    "title": jd.clean_text(item.title),
                     "verdict": rec["verdict"],
-                    "summary": (rec.get("evidence") or "")[: jd.SUMMARY_CHARS],
+                    "summary": jd.clean_text(rec.get("evidence"))[: jd.SUMMARY_CHARS],
                     "evidence": [
-                        {"repo": c["repo"], "ref": c["ref"], "note": c["note"]}
+                        {"repo": c["repo"], "ref": c["ref"], "note": jd.clean_text(c["note"])}
                         for c in rec.get("cited") or []
                     ],
                     "first_seen": rec["shown_first"],
