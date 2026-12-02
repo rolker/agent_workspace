@@ -720,6 +720,21 @@ test_adapter_repos_bounded() {
     assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le 9 ] && echo yes || echo no)"
 }
 
+test_glob_words() {
+    echo "TEST: check names and needs words are not glob-expanded against the current directory"
+    local d out
+    d="$(make_sandbox)"
+    mkcheck "$d" globneeds 'needs: *\n' '        exit 0'
+    touch "$d/ws/model" "$d/ws/zzz"
+    settings "$d" "background_checks=* globneeds"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "* is a bad check name" "failed: bad check name" "$(st "$d" _workspace '*')"
+    assert_eq "zzz was never a check" "null" "$(res "$d" _workspace '.checks.zzz')"
+    assert_eq "needs: * is not needs: model" "ran: " "$(st "$d" _workspace globneeds)"
+    out="$(bg "$d" run --dry-run 2>&1)" || true
+    assert_contains "--dry-run: * listed as a bad name" "check *: bad check name" "$out"
+}
+
 test_store_inside_repo() {
     echo "TEST: a store inside a root's repo with status.showUntrackedFiles=all does not trip the backstop"
     local d
@@ -794,6 +809,7 @@ ALL_TESTS=(
     test_backstop_repo_identity
     test_backstop_broken_repo
     test_adapter_repos_bounded
+    test_glob_words
     test_store_inside_repo
     test_backstop_already_dirty
     test_check_with_bad_previous_file

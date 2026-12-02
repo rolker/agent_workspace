@@ -246,7 +246,9 @@ describe_check() {
 
 needs_word() {  # <needs value> <word>
     local w
-    for w in $1; do [ "$w" = "$2" ] && return 0; done
+    local -a ws=()
+    read -r -a ws <<< "$1"
+    for w in ${ws[@]+"${ws[@]}"}; do [ "$w" = "$2" ] && return 0; done
     return 1
 }
 
@@ -498,12 +500,14 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 
 run_root() {  # <name> <path> <type> <check words>
     local name="$1" rpath="$2" type="$3" words="$4" started dir repos msg check i=0
-    local -a checks=() seen=()
+    local -a checks=() seen=() list=()
+    # Split on blanks only: a word such as * is never matched against files.
+    read -r -a list <<< "$words"
     started="$(now_iso)"
     dir="$STORE/$name"
     mkdir -p "$dir"
     rm -f "$dir"/.results.json.tmp.* 2>/dev/null || true
-    for check in $words; do
+    for check in ${list[@]+"${list[@]}"}; do
         [[ " ${seen[*]-} " == *" $check "* ]] && continue
         seen+=("$check")
         if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
@@ -613,6 +617,7 @@ cmd_run() {
 
 dry_run() {
     local roots="$1" name path type words msg check
+    local -a list=()
     if [ -z "$roots" ]; then
         echo "no root has background checks switched on"
         return 0
@@ -628,7 +633,8 @@ dry_run() {
         else
             echo "  no repo list ($msg)"
         fi
-        for check in $words; do
+        read -r -a list <<< "$words"
+        for check in ${list[@]+"${list[@]}"}; do
             if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
             if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
                 echo "  check $check: bad check name"
