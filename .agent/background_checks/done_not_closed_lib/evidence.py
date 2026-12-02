@@ -238,12 +238,10 @@ class GitEvidence(EvidenceReader):
             res = self._search(r, rx.argv_grep(r.path, r.sha, pattern), lines, 1)
             if res is None:
                 continue
-            prefix = r.sha + ":"
-            for line in res.out.splitlines():
-                if line.startswith(prefix):
-                    line = line[len(prefix) :]
-                if line.startswith(IGNORED_PREFIXES):
+            for path, number, text in grep_records(res.out, r.sha + ":"):
+                if path.startswith(IGNORED_PREFIXES):
                     continue
+                line = "%s:%s:%s" % (_shown_path(path), number, text)
                 lines.append("%s:%s" % (r.name, line[:240]))
         if not lines:
             return "no line matches %r" % pattern
@@ -339,6 +337,34 @@ class GitEvidence(EvidenceReader):
             elif text.startswith("author-time "):
                 out[line] = int(parts[1])
         return out
+
+
+def grep_records(out, prefix):
+    """(path, line number, text) of each whole record of `git grep -z -n`
+    output: `<prefix><path>NUL<number>NUL<text>LF`. The path is literal
+    (it may hold any byte but NUL, a line break included) and the text holds
+    no line break, so the fields are read in turn; a record cut short is
+    left out."""
+    records, pos = [], 0
+    while True:
+        a = out.find("\0", pos)
+        if a < 0:
+            break
+        b = out.find("\0", a + 1)
+        c = out.find("\n", b + 1) if b >= 0 else -1
+        if b < 0 or c < 0:
+            break
+        path = out[pos:a]
+        if path.startswith(prefix):
+            path = path[len(prefix) :]
+        records.append((path, out[a + 1 : b], out[b + 1 : c]))
+        pos = c + 1
+    return records
+
+
+def _shown_path(path):
+    """A path for the model's eyes: each control character made `?`."""
+    return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in path)
 
 
 def _whole_lines(text):

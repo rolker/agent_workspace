@@ -214,11 +214,13 @@ stash, reflog entry or other branch). Git runs as `git --no-pager` with no globa
 replace objects, literal pathspecs, no lazy fetch (`GIT_NO_LAZY_FETCH=1`), no protocol allowed
 (`GIT_ALLOW_PROTOCOL=none`, which a repo's `protocol.<name>.allow` cannot override and which holds
 alone on git before 2.44, where `GIT_NO_LAZY_FETCH` does not exist), `--no-ext-diff
---no-textconv --no-show-signature`, and `core.fsmonitor=false`, `diff.external=`, `core.pager=cat`,
-`log.showSignature=false`, `diff.submodule=short`, `submodule.recurse=false` and `protocol.allow=never`
-set through `GIT_CONFIG_COUNT`, which wins over the repo's own config. A repo's own config is untrusted
-too: git has no switch that ignores it, so the module's header lists each key that could make an
-allowed command start a program, write a file or reach the network, and how each is neutralised.
+--no-textconv --no-show-signature --no-color`, and `core.fsmonitor=false`, `diff.external=`,
+`core.pager=cat`, `log.showSignature=false`, `diff.submodule=short`, `submodule.recurse=false`,
+`protocol.allow=never` and `core.quotePath=false` set through `GIT_CONFIG_COUNT`, which wins over the
+repo's own config. A search reads `git grep -z`, so every path in it is literal and a work plan with
+an unusual name is still left out. A repo's own config is untrusted too: git has no switch that
+ignores it, so the module's header lists each key that could make an allowed command start a program,
+write a file or reach the network, or change what a result looks like, and how each is neutralised.
 A merge commit's text and diff are against its first parent (`--diff-merges=first-parent`), so a
 merged pull request shows what it brought. The guarantees are tested on git 2.53 and written for 2.43
 (Ubuntu 24.04) and later; the header says what changes on 2.43 and that none holds below 2.31.

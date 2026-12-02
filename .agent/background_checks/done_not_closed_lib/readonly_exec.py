@@ -45,8 +45,9 @@ starts each as `git --no-pager -C <repo> ...`):
                    first-parent line is, shows what it brought to the default
                    ref: its diff against its first parent; git show's own
                    default, the combined diff, is empty for a clean merge)
-  grep_tree        git -C <repo> grep --no-color --no-textconv -n -I -i -E -e <pattern>
+  grep_tree        git -C <repo> grep --no-color --no-textconv -z -n -I -i -E -e <pattern>
                        --end-of-options <default sha>
+                   (-z: each path is literal, ended by a NUL, never quoted)
   show_blob        git -C <repo> show --no-show-signature --no-color --no-ext-diff --no-textconv
                        --end-of-options <sha>:<path>
                    (the path sits inside the object name, not after --, so it
@@ -124,6 +125,9 @@ one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
                                   a builtin, which no alias overrides
     core.hooksPath                no allowed subcommand runs a hook
   changes what a result looks like
+    core.quotePath                core.quotePath=false forced, so a stat names
+                                  a non-ASCII path as it is; grep reads -z
+                                  output, so every path there is literal [T]
     color.ui, color.<cmd>         --no-color on log, show and grep (blame's
                                   --line-porcelain has none): escape codes
                                   would defeat the `<sha>:` strip and the
@@ -216,6 +220,7 @@ _CONFIG = (
     ("diff.submodule", "short"),
     ("submodule.recurse", "false"),
     ("protocol.allow", "never"),
+    ("core.quotePath", "false"),
 )
 
 
@@ -581,6 +586,7 @@ def argv_grep(repo, default_sha, pattern):
         "grep",
         "--no-color",
         "--no-textconv",
+        "-z",
         "-n",
         "-I",
         "-i",

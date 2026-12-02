@@ -723,6 +723,7 @@ class EvidenceTest(Base):
                 "diff.submodule": "short",
                 "submodule.recurse": "false",
                 "protocol.allow": "never",
+                "core.quotePath": "false",
             },
         )
         for name in (
@@ -892,6 +893,32 @@ class EvidenceTest(Base):
         self.assertIn("beta:beta.txt:1:widget cache", outs[0])
         self.assertNotIn("work-plans", outs[0])
         self.assertNotIn(self.fx.sha["beta"], outs[0])
+
+    def test_unusual_paths_filtered_and_literal(self):
+        """Suggestion (round 2): git quotes a path holding a non-ASCII byte,
+        a quote or a control character ("\\303\\251"), so such a path under
+        .agent/work-plans/ passed the filter. The search reads git's -z
+        output, so every path is literal; a control character in one is
+        shown as `?`."""
+        git(self.fx.beta, "checkout", "-q", "main")
+        plans = os.path.join(self.fx.beta, ".agent", "work-plans")
+        for name in ("été.md", 'q"uote.md', "new\nline.md"):
+            write(os.path.join(plans, name), "widget plan\n")
+        write(os.path.join(self.fx.beta, "café.txt"), "widget here\n")
+        write(os.path.join(self.fx.beta, "two\nlines.txt"), "widget there\n")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "plans with unusual names")
+        e = self.fx.evidence()
+        out = e.search_files("widget", "beta")
+        self.assertNotIn("work-plans", out)
+        self.assertNotIn("plan", out)
+        self.assertIn("beta:café.txt:1:widget here", out)
+        self.assertIn("beta:two?lines.txt:1:widget there", out)
+        self.assertIn("beta:beta.txt:1:widget cache", out)
+        self.assertNotIn("\\303", out)
+        self.assertEqual(e.read_file("beta", "café.txt").splitlines()[0], "1: widget here")
+        text = e.change_text("beta", git(self.fx.beta, "rev-parse", "HEAD"))
+        self.assertIn("café.txt", text, "core.quotePath=false: the stat names it literally")
 
     def merge_on_main(self):
         """A pull request's merge commit on alpha's main (a --no-ff merge of
