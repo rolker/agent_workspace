@@ -163,3 +163,52 @@ must-fix 1 (design status: a Now block marked decided for what part (a) builds, 
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `cea0246c`
 
 Revision after the Plan Review: all four must-fix items (design Now/Target status blocks, run-limit clipping with a timer margin, narrower "changed during check" backstop, projects.local.example key) and six suggestions applied; a "Changes in this revision" section lists each.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 08:54 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #644 — Nightly background checks with a local model: one runner, a check contract, and the done-and-never-closed check first
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `cea0246c`
+**Branch**: `feature/issue-644`
+
+Second review, after the revision for the first Plan Review (at `a9c4fe93`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: four pull requests, part (a) in full and needing no model. |
+| Issue alignment | Good | Every Issue Review action still answered. Serves: "Quality of the work", "Trust, control and information", "Flexibility"; `docs/design.md#registry-and-adapters` (exists) and the new `docs/design.md#background-checks`. |
+| File targeting | Good | `.agent/projects.local.example`, `_settings.sh` header ("Keys in use", line 7) and the `ROOT_READERS` entry in `test_script_tests_hook_scope.sh` (line 191, `test_project_registry.sh` at 243) now listed; all cited files exist. |
+| Consequences | Good | Design Status now fits the key in `docs/design.md` lines 59-72; part (c)'s design places named (Direction row is line 105). |
+| Principle alignment | Good | Run deadline clips each check, the backstop no longer blames a check for another process's refs, workspace check names validated. |
+| ADR compliance | Good | 0011, 0016, 0017, 0013 as before; 0010: part (b) now states whether `_issue_helpers.sh` is reused, default reuse. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier must-fix items
+
+1. Design status: resolved. `Now` block `decided` for what (a) builds, `Target` block `decided, not built` with "Proposed:" items for (b)-(d), matching the Status key.
+2. Run limit: resolved. "Time limits" paragraph clips to `min(check timeout, time left - 30)`, distinguishes the two failure reasons, writes a cut-short root's file, and (d) gets a 600 s margin; test with the deadline inside a check is in step 8.
+3. Backstop: resolved. Compares HEAD, index hash, porcelain status and the checked-out branch's ref; result "changed during check" with no cause; test with another process creating a branch and a `refs/bugs/*` ref.
+4. `projects.local.example`: resolved (step 6 and the files table).
+
+### Findings
+
+1. **[Principle alignment] suggestion** — Step 1 still reads `timeout --kill-after=30 <check timeout>` while "Time limits" says the clipped `min(...)`; follow "Time limits". Step 1 also lists `mkdir -p <background_results>` before reading the key; the key must be read (exit 2 when absent) first.
+2. **[Principle alignment] suggestion** — The floor under which a check is skipped rather than started is not given a value; pick one (for example 60 s) and use it in the whole-run-limit test.
+3. **[Consequences] suggestion** — The `Now` block cites the owner's request for the runner, but the settings home and result location were host decisions (Checkpoint 08:46); cite that checkpoint and mark them for the owner's veto, as the change log does elsewhere (design.md line 1205).
+4. **[File targeting] suggestion** — `background_checks` needs a value validator in `_project_registry.sh` beside the key (the plan says "validate each word"); `test_project_file.sh` covers the refusal.
+5. **[Issue alignment] suggestion** — For (d): `TimeoutStartSec` is written at install time from `background_run_limit`; a later change to the key leaves the unit stale. `status` could compare the two.
+
+### Summary
+
+All four earlier must-fix items are resolved in the plan text and match the code cited (`_PROJECT_FILE_KEYS` at `_project_registry.sh:843`, `_settings.sh` header, `adapter_repos` in `ros2_colcon/adapter.sh:2280`, `resolve_default_branch`, the Status key). The revision introduced only small inconsistencies an implementer can settle. Ready for part (a).
+
+### Recommended Actions
+
+- [ ] Use the clipped timeout of "Time limits" in step 1 and read the key before `mkdir -p`.
+- [ ] Give the skip floor a value.
+- [ ] Cite the host checkpoint for host-made choices in the `Now` block.
