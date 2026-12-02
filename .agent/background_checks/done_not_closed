@@ -24,7 +24,9 @@
 #   slugs.tsv         slug and ok | denied | unchecked: issues are read only
 #                     from repos the signed-in account can push to
 #   roadmap.md, roadmap.tsv, roadmap_repo.tsv
-#                     the root's roadmap at its repo's default ref, its
+#                     the root's roadmap at its repo's default ref (read by
+#                     readonly_exec.py read-file: the wrapper's environment,
+#                     no lazy fetch, no protocol), its
 #                     status-table rows (roadmap_issue_rows), and the repo
 #                     name and path that hold it
 #   carried.txt       sitrep_carried.sh's output (stale rows, part-merged
@@ -109,11 +111,16 @@ prepare() {
     fi
     if [ -n "$best" ]; then
         rel="${roadmap_default#"$best_path"/}"
-        # A regular file only (mode 100644 or 100755), never a symlink.
-        if [[ "$(git -C "$best_path" ls-tree "$best_ref" -- "$rel" 2>/dev/null)" =~ ^100[0-7]{3}\ blob\  ]]; then
-            git -C "$best_path" cat-file blob "$best_ref:$rel" > "$work/roadmap.md"
+        # A regular file only (mode 100644 or 100755), never a symlink, read
+        # by the library's wrapper: the same environment and forced config
+        # as the model's tools (no lazy fetch, no protocol, no pager).
+        if python3 -I -B "$LIB/readonly_exec.py" read-file "$best_path" "$best_ref" "$rel" \
+                > "$work/roadmap.md" 2>/dev/null; then
             roadmap_issue_rows "$work/roadmap.md" > "$work/roadmap.tsv"
             printf '%s\t%s\n' "$best" "$rel" > "$work/roadmap_repo.tsv"
+        else
+            echo "roadmap $rel in $best: not read at $best_ref" >&2
+            rm -f "$work/roadmap.md"
         fi
     fi
 

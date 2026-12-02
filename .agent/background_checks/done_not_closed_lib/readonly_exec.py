@@ -173,6 +173,15 @@ refuses the second. Below 2.31 none of the guarantees above holds.
 
 Fixed argument lists with no model input (the readers' `gh issue list`) are
 started by run_fixed_gh_issue_list(), the only gh call in the library.
+
+The shim reads the roadmap through this module too, so that read has the
+same environment and forced config (no lazy fetch, no protocol, no pager):
+`python3 -I -B readonly_exec.py read-file <repo> <ref> <path>` prints the
+file at <ref> when it is a regular file (mode 100644 or 100755, never a
+symlink), and exits 1 otherwise (read_fixed_file). Its values are the
+shim's own (a repo of BG_REPOS, its default ref, the roadmap's path), never
+the model's; its ls-tree is the one git subcommand outside
+ALLOWED_SUBCOMMANDS, and no tool reaches it.
 """
 
 import os
@@ -180,6 +189,7 @@ import re
 import selectors
 import signal
 import subprocess
+import sys
 import time
 
 # The subcommands the builders below use, and no other.
@@ -357,6 +367,42 @@ def run(argv, timeout=CALL_TIMEOUT):
     if timeout <= 0:
         raise TimeUp("no time left for git %s" % argv[3])
     return _spawn(["git", "--no-pager"] + argv[1:], timeout, env())
+
+
+FIXED_FILE_LIMIT = 8 * 1024 * 1024
+_REGULAR_FILE = re.compile(r"^100[0-7]{3} blob [0-9a-f]+\t")
+
+
+def read_fixed_file(repo, ref, path, timeout=CALL_TIMEOUT):
+    """The text of a regular file at ref in repo (the shim's roadmap read,
+    fixed values only), or None. Each git call runs with env()."""
+    if not os.path.isabs(repo) or not isinstance(ref, str) or not ref or ref[0] == "-":
+        raise Refused("not a fixed read: %r %r" % (repo, ref))
+    path = check_path(path)
+    end = time.monotonic() + timeout
+
+    def git(*args):
+        left = end - time.monotonic()
+        if left <= 0:
+            raise TimeUp("no time left to read %s" % path)
+        return _spawn(
+            ["git", "--no-pager", "-C", repo] + list(args),
+            left,
+            env(),
+            limit_bytes=FIXED_FILE_LIMIT,
+        )
+
+    res = git("rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
+    sha = res.out.strip()
+    if res.rc != 0 or not SHA_RE.match(sha):
+        return None
+    res = git("ls-tree", "--end-of-options", sha, "--", path)
+    if res.rc != 0 or not _REGULAR_FILE.match(res.out):
+        return None
+    res = git("cat-file", "blob", "%s:%s" % (sha, path))
+    if res.rc != 0 or res.cut or res.timed_out:
+        return None
+    return res.out
 
 
 def run_fixed_gh_issue_list(slug, limit, timeout=CALL_TIMEOUT):
@@ -643,3 +689,23 @@ def _check_since(since):
     if not _SINCE_RE.match(since):
         raise Refused("not a date the check wrote: %r" % since)
     return since
+
+
+def _main(argv):
+    """`read-file <repo> <ref> <path>`: read_fixed_file for the shim."""
+    if len(argv) != 5 or argv[1] != "read-file":
+        print("usage: readonly_exec.py read-file <repo> <ref> <path>", file=sys.stderr)
+        return 64
+    try:
+        text = read_fixed_file(argv[2], argv[3], argv[4])
+    except (Refused, TimeUp) as e:
+        print("readonly_exec: %s" % e, file=sys.stderr)
+        return 1
+    if text is None:
+        return 1
+    sys.stdout.write(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main(sys.argv))

@@ -994,6 +994,61 @@ class EvidenceTest(Base):
         self.assertIn("[beta: the search failed:", out)
         self.assertNotIn("no line matches", out)
 
+    def read_roadmap(self, repo, ref, path, environ=None):
+        """The shim's roadmap read: readonly_exec.py read-file, as the shim
+        runs it."""
+        return subprocess.run(
+            ["python3", "-I", "-B", os.path.join(LIB, "readonly_exec.py"), "read-file", repo, ref,
+             path],
+            capture_output=True, text=True, env=environ, check=False,
+        )  # fmt: skip
+
+    def test_shim_roadmap_read_never_fetches(self):
+        """Suggestion (round 2): the shim read the roadmap with plain git
+        (ls-tree, cat-file) outside the wrapper's environment, so in a
+        partial clone it could lazy-fetch. It reads through readonly_exec
+        (read-file): a regular file reads; a symlink or a missing path does
+        not; a partial clone's missing blob fetches nothing and runs no
+        ext:: command, even on a git with no GIT_NO_LAZY_FETCH."""
+        res = self.read_roadmap(self.fx.alpha, "main", "docs/roadmap.md")
+        self.assertEqual((res.returncode, res.stdout), (0, ROADMAP))
+        self.assertEqual(self.read_roadmap(self.fx.alpha, "main", "link-out").returncode, 1)
+        self.assertEqual(self.read_roadmap(self.fx.alpha, "main", "nope.md").returncode, 1)
+        self.assertEqual(self.read_roadmap(self.fx.alpha, "--all", "README").returncode, 1)
+        part = self.partial_clone()
+        before = self.packs(part)
+        marker = os.path.join(self.fx.base, "ext-ran")
+        script = os.path.join(self.fx.base, "ext-remote")
+        write(script, f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        os.chmod(script, 0o755)
+        git(part, "config", "remote.origin.url", "ext::" + script)
+        git(part, "config", "protocol.ext.allow", "always")
+        res = self.read_roadmap(part, "origin/main", "docs/roadmap.md")
+        self.assertEqual(res.returncode, 1)
+        self.assertFalse(os.path.exists(marker), "the ext:: remote's command never ran")
+        # The second layer alone: GIT_NO_LAZY_FETCH taken out, as on git 2.43.
+        real_env = rx.env
+
+        def without_no_lazy_fetch():
+            e = real_env()
+            del e["GIT_NO_LAZY_FETCH"]
+            return e
+
+        rx.env = without_no_lazy_fetch
+        self.addCleanup(setattr, rx, "env", real_env)
+        self.assertIsNone(rx.read_fixed_file(part, "origin/main", "docs/roadmap.md"))
+        self.assertFalse(os.path.exists(marker), "the ext:: remote's command never ran")
+        self.assertEqual(self.packs(part), before, "no pack fetched")
+        # The fixture works: the shim's former plain read runs the command.
+        git(part, "cat-file", "blob", "origin/main:docs/roadmap.md", check=False)
+        self.assertTrue(os.path.exists(marker), "plain git cat-file lazy-fetches through ext::")
+        shim = os.path.join(ROOT, ".agent", "background_checks", "done_not_closed")
+        with open(shim, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('readonly_exec.py" read-file', text)
+        self.assertNotIn("ls-tree", text.split("python_lib()")[1])
+        self.assertNotIn("cat-file", text.split("python_lib()")[1])
+
     def merge_on_main(self):
         """A pull request's merge commit on alpha's main (a --no-ff merge of
         a branch adding merged.txt, main having moved meanwhile)."""

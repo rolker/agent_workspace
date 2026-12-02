@@ -175,7 +175,9 @@ directory with the tracked helpers, so each rule stays in one place: the default
 (`_resolve_default_branch.sh`; a repo whose default branch does not resolve is not searched, never
 read at HEAD), its GitHub slug (`extract_gh_slug`), the roadmap's rows at the default branch
 (`sitrep_root.sh`'s `roadmap_default`, `_roadmap_issue_rows.sh`) and the stale rows and part-merged
-issues (`sitrep_carried.sh`).
+issues (`sitrep_carried.sh`). The roadmap itself is read through the library's wrapper
+(`readonly_exec.py read-file`, a regular file only), with the same environment and forced config as
+the model's tools, so that read cannot fetch either.
 
 What it reads:
 
