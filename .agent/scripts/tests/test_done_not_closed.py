@@ -865,6 +865,34 @@ class EvidenceTest(Base):
         e = self.fx.evidence()
         self.assertNotIn("work-plans", e.search_files("widget"))
 
+    def test_repo_color_config_puts_no_escape_codes(self):
+        """Suggestion (round 2): a repo's color.ui=always or color.grep=always
+        would put ANSI codes in results, defeating the `<sha>:` strip and the
+        .agent/work-plans/ filter on search output; --no-color keeps them out."""
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(
+            os.path.join(self.fx.beta, ".agent", "work-plans", "issue-1", "plan.md"),
+            "widget plan\n",
+        )
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "a widget plan")
+        plan = git(self.fx.beta, "rev-parse", "HEAD")
+        for key in ("color.ui", "color.grep", "color.diff", "color.decorate", "color.blame"):
+            git(self.fx.beta, "config", key, "always")
+        e = self.fx.evidence()
+        outs = [
+            e.search_files("widget", "beta"),
+            e.search_changes("widget", None, "beta"),
+            e.change_text("beta", plan),
+            e.change_diff("beta", plan),
+            e.read_file("beta", "beta.txt"),
+        ]
+        for out in outs:
+            self.assertNotIn("\x1b", out)
+        self.assertIn("beta:beta.txt:1:widget cache", outs[0])
+        self.assertNotIn("work-plans", outs[0])
+        self.assertNotIn(self.fx.sha["beta"], outs[0])
+
     def merge_on_main(self):
         """A pull request's merge commit on alpha's main (a --no-ff merge of
         a branch adding merged.txt, main having moved meanwhile)."""
@@ -1034,8 +1062,8 @@ class WrapperTest(Base):
         a, s = self.fx.alpha, self.fx.sha["alpha"]
         self.assertEqual(
             rx.argv_show_blob(a, s, "docs/roadmap.md"),
-            ["git", "-C", a, "show", "--no-show-signature", "--no-ext-diff", "--no-textconv",
-             "--end-of-options", s + ":docs/roadmap.md"],
+            ["git", "-C", a, "show", "--no-show-signature", "--no-color", "--no-ext-diff",
+             "--no-textconv", "--end-of-options", s + ":docs/roadmap.md"],
         )  # fmt: skip
         g = rx.argv_grep(a, s, "frob")
         self.assertEqual(g[g.index("-e") + 1], "frob")

@@ -20,7 +20,7 @@ starts each as `git --no-pager -C <repo> ...`):
   is_reachable     git -C <repo> rev-list --max-count=1 --end-of-options <sha> ^<default sha>
                    (no output: <sha> is reachable from the default ref, so a
                    stash, a reflog entry or another branch is refused)
-  log_search       git -C <repo> log --no-show-signature --first-parent --no-ext-diff
+  log_search       git -C <repo> log --no-show-signature --no-color --first-parent --no-ext-diff
                        --no-textconv --format=... --max-count=<n> [--since=<our date>]
                        --regexp-ignore-case --extended-regexp --grep=<pattern>
                        --end-of-options <default sha>
@@ -29,25 +29,25 @@ starts each as `git --no-pager -C <repo> ...`):
   log_recent       the same without --grep
   count_since      git -C <repo> rev-list --count --first-parent [--since=<our date>]
                        --end-of-options <default sha>
-  newest_time      git -C <repo> log --no-show-signature --max-count=1 --format=%ct
+  newest_time      git -C <repo> log --no-show-signature --no-color --max-count=1 --format=%ct
                        --end-of-options <sha>
                    (the default ref's newest change, or a cited commit's time)
-  path_time        git -C <repo> log --no-show-signature --max-count=1 --format=%ct
+  path_time        git -C <repo> log --no-show-signature --no-color --max-count=1 --format=%ct
                        --end-of-options <default sha> -- <path>
                    (when a cited file last changed on the default ref)
-  show_commit      git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+  show_commit      git -C <repo> show --no-show-signature --no-color --no-ext-diff --no-textconv
                        --diff-merges=first-parent --stat --format=...
                        --end-of-options <sha>
-  show_diff        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+  show_diff        git -C <repo> show --no-show-signature --no-color --no-ext-diff --no-textconv
                        --diff-merges=first-parent --format= --patch
                        --end-of-options <sha> [-- <path>]
                    (a merge commit, as every merged pull request on the
                    first-parent line is, shows what it brought to the default
                    ref: its diff against its first parent; git show's own
                    default, the combined diff, is empty for a clean merge)
-  grep_tree        git -C <repo> grep --no-textconv -n -I -i -E -e <pattern>
+  grep_tree        git -C <repo> grep --no-color --no-textconv -n -I -i -E -e <pattern>
                        --end-of-options <default sha>
-  show_blob        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+  show_blob        git -C <repo> show --no-show-signature --no-color --no-ext-diff --no-textconv
                        --end-of-options <sha>:<path>
                    (the path sits inside the object name, not after --, so it
                    is checked textually first; a tree read prints a symlink's
@@ -58,9 +58,11 @@ starts each as `git --no-pager -C <repo> ...`):
                    the repo is a partial clone)
   blame_lines      git -C <repo> blame --line-porcelain --no-textconv --no-ignore-revs-file
                        <sha> -- <path>
-                   (fixed values only, never the model's: blame reads the
-                   argument after --end-of-options as a revision even after
-                   --, so the sha, 40 hex digits we resolved, comes bare)
+                   (--line-porcelain prints no color, and blame has no
+                   --no-color. Fixed values only, never the model's: blame
+                   reads the argument after --end-of-options as a revision
+                   even after --, so the sha, 40 hex digits we resolved,
+                   comes bare)
 
 Rules run() enforces whatever the caller (they are checked again in each
 tool before it builds argv):
@@ -121,6 +123,11 @@ one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
     alias.<name>                  never applies: every allowed subcommand is
                                   a builtin, which no alias overrides
     core.hooksPath                no allowed subcommand runs a hook
+  changes what a result looks like
+    color.ui, color.<cmd>         --no-color on log, show and grep (blame's
+                                  --line-porcelain has none): escape codes
+                                  would defeat the `<sha>:` strip and the
+                                  .agent/work-plans/ filter [T]
   writes a file
     log.showSignature             (gpg and ssh-keygen write temporary files)
                                   as above [T]
@@ -474,7 +481,14 @@ LOG_FORMAT = "--format=%H%x09%cs%x09%s"
 
 def argv_log(repo, default_sha, max_count, since=None, pattern=None):
     """log of the default ref's first-parent line, optionally a message search."""
-    args = ["--no-show-signature", "--first-parent", "--no-ext-diff", "--no-textconv", LOG_FORMAT]
+    args = [
+        "--no-show-signature",
+        "--no-color",
+        "--first-parent",
+        "--no-ext-diff",
+        "--no-textconv",
+        LOG_FORMAT,
+    ]
     args.append("--max-count=%d" % int(max_count))
     if since:
         args.append("--since=" + _check_since(since))
@@ -500,6 +514,7 @@ def argv_newest_time(repo, default_sha):
         repo,
         "log",
         "--no-show-signature",
+        "--no-color",
         "--max-count=1",
         "--format=%ct",
         "--end-of-options",
@@ -513,6 +528,7 @@ def argv_path_time(repo, default_sha, path):
         repo,
         "log",
         "--no-show-signature",
+        "--no-color",
         "--max-count=1",
         "--format=%ct",
         "--end-of-options",
@@ -528,6 +544,7 @@ def argv_show_commit(repo, sha):
         repo,
         "show",
         "--no-show-signature",
+        "--no-color",
         "--no-ext-diff",
         "--no-textconv",
         "--diff-merges=first-parent",
@@ -542,6 +559,7 @@ def argv_show_diff(repo, sha, path=None):
     """A change's diff, optionally of one path."""
     args = [
         "--no-show-signature",
+        "--no-color",
         "--no-ext-diff",
         "--no-textconv",
         "--diff-merges=first-parent",
@@ -561,6 +579,7 @@ def argv_grep(repo, default_sha, pattern):
     return _git(
         repo,
         "grep",
+        "--no-color",
         "--no-textconv",
         "-n",
         "-I",
@@ -579,6 +598,7 @@ def argv_show_blob(repo, sha, path):
         repo,
         "show",
         "--no-show-signature",
+        "--no-color",
         "--no-ext-diff",
         "--no-textconv",
         "--end-of-options",
