@@ -281,6 +281,9 @@ declare -A ROOT_READERS=(
     [test_skill_paths.sh]=".agent/ .claude/ AGENTS.md Makefile"
     # Whole-tree `cp -r $WS_ROOT/.agent` into its sandbox workspace.
     [test_skill_prefix.sh]=".agent/"
+    # Copies the registry library, the status line scripts and the project
+    # types into its sandbox workspace (issue 649).
+    [test_status_line.sh]=".agent/scripts .agent/project_types"
     [test_sync_gitbug.sh]=".agent/project_types"
     # Reads are manifest-driven (.agent/user_tier_scripts.txt), which
     # includes .claude/hooks/log-tool-use.sh -- a static prefix list can't
