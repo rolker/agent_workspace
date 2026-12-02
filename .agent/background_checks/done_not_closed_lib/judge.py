@@ -127,11 +127,13 @@ def parse_verdict(content):
     """The verdict object, or Malformed with the reason."""
     if isinstance(content, dict):
         v = content
-    else:
+    elif isinstance(content, str):
         try:
-            v = json.loads(content or "")
+            v = json.loads(content)
         except ValueError as e:
             raise Malformed("not JSON: %s" % e) from e
+    else:
+        raise Malformed("the answer is not text")
     if not isinstance(v, dict):
         raise Malformed("not a JSON object")
     for key in ("verdict", "evidence", "cited"):
@@ -178,7 +180,12 @@ class Judge:  # pylint: disable=too-many-instance-attributes
             schema=schema,
             timeout=self.request_timeout,
         )
-        if (out.get("prompt_eval_count") or 0) >= model_client.NUM_CTX:
+        count = out.get("prompt_eval_count")
+        if (
+            isinstance(count, (int, float))
+            and not isinstance(count, bool)
+            and count >= model_client.NUM_CTX
+        ):
             raise ContextFull()
         return out["message"]
 
@@ -241,7 +248,7 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                         res = res[: TOTAL_CHARS - chars]
                         out["budget_spent"] = True
                     chars += len(res)
-                messages.append({"role": "tool", "tool_name": str(name), "content": res})
+                messages.append({"role": "tool", "tool_name": str(name)[:100], "content": res})
         self.evidence.deadline = None
         return messages
 

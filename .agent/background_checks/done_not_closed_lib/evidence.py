@@ -240,8 +240,8 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_blob(r.path, r.sha, path))
         text = res.out.splitlines()
         try:
-            s = max(1, int(start or 1))
-        except (TypeError, ValueError):
+            s = min(max(1, int(start or 1)), 10**9)
+        except (TypeError, ValueError, OverflowError):
             s = 1
         body = "\n".join(
             "%d: %s" % (n, line) for n, line in enumerate(text[s - 1 : s - 1 + READ_LINES], s)

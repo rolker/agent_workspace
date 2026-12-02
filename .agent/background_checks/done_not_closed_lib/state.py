@@ -132,7 +132,12 @@ class State:
         rec["url"] = item.url
         rec.pop("gone", None)
         if outcome.get("status") != "judged":
+            # Why it was not judged (a transport or item error), for whoever
+            # reads the state; the try time above puts it behind the items
+            # not tried as long, so it does not go first every night.
+            rec["error"] = str(outcome.get("error") or outcome.get("status") or "")[:300]
             return
+        rec.pop("error", None)
         if rec.get("fingerprint") not in (None, item.fingerprint):
             # The title or body changed: a mark made on the old text no
             # longer holds.

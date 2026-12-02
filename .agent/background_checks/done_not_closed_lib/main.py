@@ -256,7 +256,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
             if self.deadline - self.clock() < MARGIN:
                 self.counts["not_judged_time"] = len(due) - idx
                 break
-            outcome = self._judge_one(judge, evidence, repos, newest, item)
+            outcome = self._judge_safely(judge, evidence, repos, newest, item)
             if outcome["status"] == "transport":
                 transport_run += 1
                 last_error = outcome.get("error", "")
@@ -271,6 +271,21 @@ class Run:  # pylint: disable=too-many-instance-attributes
                 )
         self._finish()
         return 0
+
+    def _judge_safely(self, judge, evidence, repos, newest, item):
+        """_judge_one, with anything it raises (a shape nobody foresaw in
+        the model's or the server's output) made an item error: the item is
+        recorded as tried with the reason, and the run goes on. An interrupt
+        (KeyboardInterrupt, SystemExit) is not an Exception and still ends
+        the run."""
+        try:
+            return self._judge_one(judge, evidence, repos, newest, item)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            evidence.deadline = None
+            self.counts["item_errors"] += 1
+            reason = "%s: %s" % (type(e).__name__, e)
+            print("done_not_closed: %s: %s" % (item.id, reason[:300]), file=sys.stderr)
+            return {"status": "error", "error": reason[:300]}
 
     def _judge_one(self, judge, evidence, repos, newest, item):
         since = item.since.timestamp() if item.since else None

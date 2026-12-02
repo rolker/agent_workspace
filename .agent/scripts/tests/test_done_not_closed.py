@@ -1095,6 +1095,30 @@ class LoopTest(Base):
         self.assertIn("must be an object", tool_msgs[2])
         self.assertIn("missing argument", tool_msgs[3])
 
+    def test_odd_shapes_never_raise(self):
+        """Must-fix 3: shapes the model or server may send are handled where
+        they arrive: a tool name that is not a string, a start of Infinity, a
+        verdict content that is neither text nor an object, a prompt count
+        that is not a number."""
+        e = self.fx.evidence()
+        for name in (["search_files"], {"a": 1}, 7, None):
+            self.assertIn("no such tool", tl.call(e, name, {"pattern": "x"}))
+        for start in (float("inf"), float("-inf"), float("nan"), 1e300, "1e999", [1], 10**30):
+            out = tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt", "start": start})
+            self.assertIsInstance(out, str, start)
+            self.assertNotIn("Traceback", out)
+        self.assertIn("1: frob", tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"}))
+        for content in ([1, 2], 5, True, None):
+            with self.assertRaises(jd.Malformed, msg=repr(content)):
+                jd.parse_verdict(content)
+        odd = say("enough")
+        odd["prompt_eval_count"] = "lots"
+        out = self.judge(FakeChat([odd, verdict("not done")])).judge(self.item(), "p")
+        self.assertEqual(out["status"], "judged")
+        odd = tool_call(["search_files"], {"pattern": "x"})
+        out = self.judge(FakeChat([odd, say("ok"), verdict("not done")])).judge(self.item(), "p")
+        self.assertEqual(out["status"], "judged")
+
     def test_malformed_then_good_and_twice(self):
         chat = FakeChat([say("ok"), say("not json"), verdict("not done")])
         out = self.judge(chat).judge(self.item(), "p")
@@ -1265,6 +1289,41 @@ class RunTest(Base):
         self.assertEqual(counts["item_errors"], 3)
         self.assertEqual(findings, [])
         self.assertTrue(os.path.exists(os.path.join(self.fx.state, "items.json")))
+
+    def test_item_error_recorded_and_run_goes_on(self):
+        """Must-fix 3: an item whose judging raises is an item error with a
+        reason; the run goes on to the next item and writes its files, and
+        the item is not first the next night. An interrupt is not caught."""
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        good = oracle_for({"FROB": ("done", cite)})
+
+        def answer(messages, schema):
+            if "BOOM" in messages[0]["content"]:
+                raise RuntimeError("an odd shape")
+            return good(messages, schema)
+
+        reader = self.reader([issue(1, "BOOM one"), issue(2, "FROB two"), issue(3, "three")])
+        rc, findings, counts, _ = self.run_check(reader, FakeChat(oracle=answer))
+        self.assertEqual(rc, 0)
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#2"])
+        self.assertEqual(counts["item_errors"], 1)
+        self.assertEqual(counts["judged"], 2)
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            rec = json.load(f)["items"]["synth/alpha#1"]
+        self.assertIn("RuntimeError: an odd shape", rec["error"])
+        self.assertTrue(rec["tried"])
+        # The next night #1 is due again, but #4 (never tried) goes first.
+        reader.issues = reader.issues + [issue(4, "four")]
+        chat = FakeChat(oracle=answer)
+        self.run_check(reader, chat, max_items=1)
+        self.assertIn("Issue #4", chat.calls[0]["messages"][0]["content"])
+
+        def interrupt(messages, schema):
+            raise KeyboardInterrupt
+
+        reader.issues = [issue(5, "five")]
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_check(reader, FakeChat(oracle=interrupt))
 
     def test_deadline_near_keeps_findings(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]

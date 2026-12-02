@@ -64,6 +64,7 @@ SPECS = [
 ]
 
 NAMES = frozenset(s["function"]["name"] for s in SPECS)
+MAX_LINE = 10**9
 
 
 def _str(args, key, required=True):
@@ -77,10 +78,25 @@ def _str(args, key, required=True):
     return v
 
 
+def line_number(value):
+    """A start line from the model: an integer from 1 to MAX_LINE; 1 for
+    anything else (a string, a list, NaN, Infinity, a bool)."""
+    if isinstance(value, bool):
+        return 1
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 1
+    return min(max(1, n), MAX_LINE)
+
+
 def call(evidence, name, args, since=None):
     """Run one tool call; always returns text."""
-    if name not in NAMES:
-        return "error: no such tool %r; the tools are: %s" % (name, ", ".join(sorted(NAMES)))
+    if not isinstance(name, str) or name not in NAMES:
+        return "error: no such tool %s; the tools are: %s" % (
+            repr(name)[:100],
+            ", ".join(sorted(NAMES)),
+        )
     if isinstance(args, str):
         try:
             args = json.loads(args) if args.strip() else {}
@@ -108,13 +124,7 @@ def _dispatch(evidence, name, args, since):
     repo = _str(args, "repo")
     if name == "read_file":
         path = rx.check_path(_str(args, "path"))
-        start = args.get("start", 1)
-        if not isinstance(start, int) or isinstance(start, bool):
-            try:
-                start = int(start)
-            except (TypeError, ValueError):
-                start = 1
-        return evidence.read_file(repo, path, start)
+        return evidence.read_file(repo, path, line_number(args.get("start", 1)))
     ref = rx.check_value(_str(args, "ref"), "a ref")
     if name == "change_text":
         return evidence.change_text(repo, ref)
