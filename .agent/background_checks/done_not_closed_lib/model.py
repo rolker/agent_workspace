@@ -36,13 +36,17 @@ def chat(url, model, messages, tools=None, schema=None, timeout=REQUEST_TIMEOUT)
     if schema is not None:
         body["format"] = schema
     data = json.dumps(body).encode()
-    parsed = urllib.parse.urlsplit(url)
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError as e:
+        raise TransportError("not a usable URL: %s (%s)" % (url, e)) from e
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise TransportError("not an http URL: %s" % url)
     conn_cls = (
         http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
     )
-    conn = conn_cls(parsed.hostname, parsed.port, timeout=timeout)
+    conn = conn_cls(parsed.hostname, port, timeout=timeout)
     path = (parsed.path.rstrip("/") or "") + "/api/chat"
     box = {}
 

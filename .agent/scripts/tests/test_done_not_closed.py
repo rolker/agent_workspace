@@ -1163,6 +1163,17 @@ class LoopTest(Base):
         msgs += [{"role": "tool", "tool_name": "read_file", "content": "z" * jd.TOTAL_CHARS}]
         self.assertLessEqual(jd.prompt_size(msgs, tl.SPECS, jd.VERDICT_SCHEMA), jd.PROMPT_CHARS)
 
+    def test_bad_url_is_a_transport_error(self):
+        """Suggestion: a bad port (or no host) in BG_MODEL_URL is a transport
+        error with a clear reason, never a traceback."""
+        msgs = [{"role": "user", "content": "x"}]
+        for url in ("http://127.0.0.1:99999", "http://127.0.0.1:port", "http://:80", "ftp://x"):
+            with self.assertRaises(md.TransportError, msg=url) as ctx:
+                md.chat(url, "m1", msgs, timeout=1)
+            self.assertIn(url, str(ctx.exception))
+        out = jd.Judge("http://127.0.0.1:port", "m1", self.fx.evidence()).judge(self.item(), "p")
+        self.assertEqual(out["status"], "transport")
+
     def test_request_that_hangs_is_cut(self):
         srv = FakeChatServer(
             [{"sleep": 5, "message": {"role": "assistant", "content": "late"}}]
