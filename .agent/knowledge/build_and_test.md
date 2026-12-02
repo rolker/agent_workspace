@@ -60,7 +60,9 @@ takes a positive whole number of seconds, at most 31536000 (365 days), or `none`
 - `test_layer_timeout` (default 14400): how long one layer's `colcon test` may run. The adapter runs
   colcon under `.agent/project_types/ros2_colcon/run_bounded.py`, which starts it in a session of
   its own; past the limit it sends TERM to colcon's whole process group, waits 30 s, then sends
-  KILL to the group. The layer is reported as `timed out after N s in layer X`, listed apart from
+  KILL to the group. Only colcon's own process group is ended: a process a test starts in a
+  session or process group of its own (`setsid`, `os.setpgid`) escapes the limit and keeps
+  running. The layer is reported as `timed out after N s in layer X`, listed apart from
   failed layers, the next layers still run, and the run exits non-zero. A colcon that exits with
   any status by itself (124 or 130 included) is an ordinary failure: the helper reports its own
   verdict in a status file the adapter reads.
