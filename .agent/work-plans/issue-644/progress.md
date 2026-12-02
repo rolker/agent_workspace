@@ -89,3 +89,11 @@ The Issue Review left ten open actions. None changes the scope the owner set on 
 - Where the files live follows what docs/design.md already records for per-machine files: the result store's location is a key in `.agent/settings.local` (as `inbox` and `run_record` are), and which checks run for a project is a key in that project's `.agent/projects.d/<name>`. So this is not asked as a design question — undoing it: move one path and one key.
 - The design change (a background runner, its results as a new input of the sit-rep) is the one the owner asked for; the matching docs/design.md section is updated in the pull request that adds each part (ADR-0017).
 - How anyone tells whether it helps: the state file counts findings shown, findings the owner marked wrong, and findings whose item was closed or removed afterwards; the sit-rep shows the three counts, and they are looked at after the first week of nightly runs — undoing it: drop the counts.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 09:40 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `a9c4fe93`
+
+Four pull requests, each "Part of #644": (a) runner, check contract, settings keys, result file and design section (in full); (b) the done-and-never-closed check with readers, state and measure; (c) the sit-rep reads results; (d) systemd user timer. Uses the existing `repos` adapter verb; the model is stubbed by a fake Ollama server in tests.
