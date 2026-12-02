@@ -6,10 +6,15 @@ file that does not parse is an error (StateError), never an empty state.
 mark-wrong only appends one line to marked_wrong.log with one O_APPEND
 write, so it is safe while a run holds the state; the run applies new lines
 at load and again just before its last save, keeping the byte offset it
-has read.
+has read, a hash of the bytes before it, and the time of the last line it
+applied. A log that no longer fits them (truncated, or replaced by other
+text) is read from the start, skipping lines older than the last one
+applied; a mark on a finding already marked on its current text is not
+counted again.
 """
 
 import datetime as dt
+import hashlib
 import json
 import os
 import tempfile
@@ -39,6 +44,8 @@ class State:
         self.items = {}
         self.marked_wrong_total = 0
         self.log_offset = 0
+        self.log_hash = ""
+        self.log_last = 0
 
     # ---- load and save ----
 
@@ -54,6 +61,8 @@ class State:
                 self.items = data["items"]
                 self.marked_wrong_total = int(data.get("marked_wrong_total", 0))
                 self.log_offset = int(data.get("log_offset", 0))
+                self.log_hash = str(data.get("log_hash") or "")
+                self.log_last = int(data.get("log_last", 0))
             except (OSError, ValueError, TypeError) as e:
                 raise StateError("cannot read %s: %s" % (path, e)) from e
         self.apply_marks()
@@ -66,6 +75,8 @@ class State:
             "items": self.items,
             "marked_wrong_total": self.marked_wrong_total,
             "log_offset": self.log_offset,
+            "log_hash": self.log_hash,
+            "log_last": self.log_last,
         }
         try:
             fd, tmp = tempfile.mkstemp(prefix=".items.json.", dir=self.dir)
@@ -77,29 +88,46 @@ class State:
             raise StateError("cannot write the state in %s: %s" % (self.dir, e)) from e
 
     def apply_marks(self):
-        """Apply marked_wrong.log lines past log_offset (whole lines only)."""
+        """Apply marked_wrong.log lines past log_offset (whole lines only);
+        read from the start when the saved offset no longer fits the log."""
         path = os.path.join(self.dir, LOG)
         try:
             with open(path, "rb") as f:
-                f.seek(self.log_offset)
                 data = f.read()
         except FileNotFoundError:
             return
         except OSError as e:
             raise StateError("cannot read %s: %s" % (path, e)) from e
-        end = data.rfind(b"\n")
+        start = self.log_offset
+        replay = not 0 <= start <= len(data) or (
+            self.log_hash and _digest(data[:start]) != self.log_hash
+        )
+        if replay:
+            start = 0
+        end = data.rfind(b"\n", start)
         if end < 0:
+            if replay:
+                self.log_offset, self.log_hash = 0, _digest(b"")
             return
-        for raw in data[: end + 1].splitlines():
+        for raw in data[start : end + 1].splitlines():
             parts = raw.decode("utf-8", "replace").split(" ", 1)
             if len(parts) != 2:
                 continue
+            try:
+                when = int(parts[0])
+            except ValueError:
+                when = 0
+            if replay and when < self.log_last:
+                continue
+            self.log_last = max(self.log_last, when)
             rec = self.items.get(parts[1])
             if rec is None:
                 continue
+            if rec.get("wrong_fingerprint") != rec.get("fingerprint"):
+                self.marked_wrong_total += 1
             rec["wrong_fingerprint"] = rec.get("fingerprint")
-            self.marked_wrong_total += 1
-        self.log_offset += end + 1
+        self.log_offset = end + 1
+        self.log_hash = _digest(data[: end + 1])
 
     # ---- the rules ----
 
@@ -208,6 +236,10 @@ class State:
             "marked_wrong": self.marked_wrong_total,
             "closed_after": sum(1 for r in shown if r.get("gone")),
         }
+
+
+def _digest(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def append_mark(directory, item_id, now=None):

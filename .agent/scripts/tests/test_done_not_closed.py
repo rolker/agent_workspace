@@ -38,6 +38,7 @@ import judge as jd  # noqa: E402
 import main as mn  # noqa: E402
 import model as md  # noqa: E402
 import readonly_exec as rx  # noqa: E402
+import state as st  # noqa: E402
 import tools as tl  # noqa: E402
 from fake_chat_server import FakeChatServer  # noqa: E402
 
@@ -1609,6 +1610,55 @@ class RunTest(Base):
             size = len(f.read())
         with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["log_offset"], size)
+
+    def test_mark_log_truncated_or_replaced(self):
+        """Suggestion: a saved offset that no longer fits marked_wrong.log
+        (truncated, or replaced by other text) makes the run read the log
+        from the start: new marks apply, old ones are not applied or
+        counted twice."""
+
+        def fresh():
+            s = st.State(self.fx.state)
+            s.items = {
+                f"synth/alpha#{n}": {"fingerprint": f"fp{n}", "verdict": "done"} for n in (1, 2, 3)
+            }
+            return s
+
+        log = os.path.join(self.fx.state, "marked_wrong.log")
+        s = fresh()
+        st.append_mark(self.fx.state, "synth/alpha#1", now=1000)
+        st.append_mark(self.fx.state, "synth/alpha#2", now=1001)
+        s.apply_marks()
+        s.save()
+        self.assertEqual(s.marked_wrong_total, 2)
+        # #2's text changes: its mark no longer holds.
+        s.items["synth/alpha#2"]["fingerprint"] = "fp2-edited"
+        s.save()
+        # Truncated, then one new mark: shorter than the saved offset.
+        with open(log, "w", encoding="utf-8"):
+            pass
+        st.append_mark(self.fx.state, "synth/alpha#3", now=1002)
+        s = st.State(self.fx.state).load()
+        self.assertEqual(s.items["synth/alpha#3"].get("wrong_fingerprint"), "fp3")
+        self.assertEqual(s.marked_wrong_total, 3)
+        s.save()
+        # Replaced by other text at least as long as the offset: the old
+        # lines (older than the last mark applied) are not applied again.
+        with open(log, "w", encoding="utf-8") as f:
+            f.write("1000 synth/alpha#1\n1001 synth/alpha#2\n1002 synth/alpha#3\n")
+        st.append_mark(self.fx.state, "synth/alpha#1", now=1003)
+        s = st.State(self.fx.state).load()
+        self.assertNotEqual(
+            s.items["synth/alpha#2"].get("wrong_fingerprint"), "fp2-edited", "an old mark replayed"
+        )
+        self.assertEqual(s.marked_wrong_total, 3, "a mark already applied is not counted again")
+        # A saved offset that is not a number is read from the start too.
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["log_offset"] = -5
+        write(os.path.join(self.fx.state, "items.json"), json.dumps(data))
+        s = st.State(self.fx.state).load()
+        self.assertEqual(s.marked_wrong_total, 3)
 
     def test_measure_three_nights(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
