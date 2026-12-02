@@ -229,3 +229,20 @@ Both must-fixes from the first review are answered against the code, the owner's
 - [ ] Check or soften the sub-agent claim before it goes into `docs/design.md`.
 - [ ] Draw-script scope from `.workspace.project_dir` first; state the status line command's cost outside scope and order its checks cheapest first.
 - [ ] Align the guard case with D5's stderr note; give D9's message and test one non-space character.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:23 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The owner's answers, verbatim, to the plan dialog for the plan at 440a6d63 (second plan review 14da8d86, ready):
+
+- Q1 "Go ahead with the plan, including E1, E2 and the E3 text?" (E1: the session-start hook gains one branch that prints the instruction text on an opted-in machine, inside the workspace or a registered project only; E2: the installer's `--status-line` opt-in writes the status line setting and two permission rules into the user's Claude settings and removes exactly those when undone, never overwriting a status line setting that is someone's own; E3: the new instruction text): "Yes, proceed (Recommended)".
+- Q2 "May the implementer run that one test session?" (one short real Claude session with his existing login and a scratch settings file, to learn whether the hook's text survives a compaction and a resume; it writes one transcript under the real `~/.claude/projects` plus the CLI's usual bookkeeping; the transcript is left in place): "Yes, run it (Recommended)".
+
+Directions for the implementation, from the second plan review's suggestions (host decisions, listed for his veto): 1 the status line command's cost outside scope stated and bounded by a test, cheapest checks first; 2 the live check gains the outcome "the hook runs but the model does not quote the sentinel", which goes to the owner as the fallback question, and the plan's "one write" is worded as a transcript plus the CLI's bookkeeping; 3 "sub-agents do not receive the SessionStart text" is checked in the live check or worded as expected, never stated as fact in `docs/design.md`; 4 the drawing script decides scope from the folder the session started in before the current folder; 5 the guard test asserts empty stdout, no file written and the stderr note; 6 the refusal for a checkout path with a space or shell character gives the path, the reason and that the rest of the tier still installs, tested for a space and for one other character; 7 a note at a `--force` takeover that the other checkout's two allow-rules stay behind.
+
+If the live check shows the text does not reach the model or does not survive, the implementation stops before any code and the result goes to the owner.
