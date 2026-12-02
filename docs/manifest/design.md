@@ -169,6 +169,14 @@ alias), is handed to `init` as given, the path and the ref straight after it (`i
 --manifest-path <file> [--manifest-ref <ref>] --distro ...`), and `init` reads the file
 from the repo afresh at every `sync`. A location is printed with its user name and password
 masked; the tool keeps it as given in `.repos-manifest/config.yaml`, which the dry run says.
+The same rule tells a location from a file name with `--manifest-path` and without it, so a
+value with nothing after its `:` (`user@host:`) is no location either way, never told to add
+`--manifest-path` and then to drop it. Registration's dry run checks the form of the location
+only (that rule, the scheme, and the `--manifest-path` value) and leaves the rest of the URL to
+`init`, whose refusal rolls the registration back: a location `init` refuses for its host,
+user, path or characters (an empty host, `ssh://host` with no path, an invisible character)
+passes the dry run. Making the dry run refuse all of them needs the tool to check a location
+without fetching (a change to the tool, its own pull request).
 A value of `--manifest-path` or `--manifest-ref` that starts with `-` is refused, and so is a
 URL or git location without `--manifest-path` (one that names nothing on the disk; a regular
 file of that name is read as the file, and a directory or anything else there is refused as not

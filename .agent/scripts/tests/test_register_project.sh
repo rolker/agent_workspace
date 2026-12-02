@@ -999,6 +999,21 @@ for dry in "" --dry-run; do
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest org/sys.git: no such file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
 done
 
+echo "TEST: --manifest with nothing after the location's ':' (user@host:, host:) is not a location by either rule: never told to add --manifest-path and then to drop it (issue 652)"
+for loc in "user@example.invalid:" "example.invalid:"; do
+    for dry in "" --dry-run; do
+        out="$(mreg "$MG" --manifest "$loc" --distro fakefox $dry)"; rc=$?
+        check "$loc without --manifest-path ${dry:-(real run)}: no such file, not told to add --manifest-path, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $3: no such file"* && "$2" != *"add --manifest-path"* ]] && [ ! -e "$4" ] && [ ! -s "$5" ]' _ "$rc" "$out" "$loc" "$MG" "$MLOG"
+        out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+        check "$loc with --manifest-path ${dry:-(real run)}: refused as no repo location, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $3 with --manifest-path: --manifest is then the git repo"* ]] && [ ! -e "$4" ] && [ ! -s "$5" ]' _ "$rc" "$out" "$loc" "$MG" "$MLOG"
+    done
+done
+out="$(mreg "$MG" --manifest "./a://b" --distro fakefox --dry-run)"; rc=$?
+check "./a://b (a '/' before the ':': a path by the tool's rule), no such file: said so" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest ./a://b: no such file"* ]]' _ "$rc" "$out"
+
 echo "TEST: --manifest naming an existing directory that looks like a git location (a:b): 'not a regular file', not the URL message (issue 652)"
 mkdir -p "$SANDBOX/colon/a:b"
 for dry in "" --dry-run; do

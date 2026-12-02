@@ -91,7 +91,11 @@
 #                  [--manifest-ref R] ...). They need --manifest;
 #                  --manifest-ref needs --manifest-path. The location is
 #                  printed with its user name and password masked; the
-#                  tool keeps it as given in .repos-manifest/config.yaml
+#                  tool keeps it as given in .repos-manifest/config.yaml.
+#                  The dry run checks the location's form only (that
+#                  rule, the scheme, the --manifest-path form); the rest
+#                  of the URL is init's, whose refusal rolls the
+#                  registration back
 #   --parent, --distro, --role, --worktrees, --default-instance
 #                  the registry's trailing fields (_project_registry.sh
 #                  header); --worktrees is written as an absolute path.
@@ -898,20 +902,18 @@ root_is_empty() {
     done
     return 0
 }
-# Without --manifest-path, a location that is not a local file but looks
-# like a URL or a git location (scheme://..., [user@]host:path, an ssh
-# alias): refused, naming --manifest-path. Checked only for an argument
-# that names nothing on the disk (a regular file is read as the file, and
-# anything else there is refused as not a regular file). manifest_is_url is defined below
-# and resolved when this is called.
-manifest_is_remote() {
-    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]] || manifest_is_url "$1"
-}
-# With --manifest-path (issue 615), the repo's location by the manifest
+# A URL or git location, the one rule for both uses (issue 652): with
+# --manifest-path (issue 615) the repo's location, and without it a
+# location refused naming --manifest-path (checked only for an argument
+# that names nothing on the disk: a regular file is read as the file, and
+# anything else there is refused as not a regular file). By the manifest
 # tool's own rule (_colon_before_slash in its manifest.py): a ':' before
-# the first '/' is a URL, so [user@]host:path and an ssh alias count;
-# a host before that ':' and something after it, as the tool requires
-# (it refuses ':', ':x' and 'gh:').
+# the first '/' is a URL, so scheme://..., [user@]host:path and an ssh
+# alias count; a host before that ':' and something after it, as the
+# tool requires (it refuses ':', ':x', 'gh:' and 'user@host:'), so such
+# a value is never told to add --manifest-path and then to drop it. This
+# is the location's form only: the rest of the URL is init's (see the
+# M_PATH branch below).
 manifest_is_url() {
     [[ "$1" =~ ^[^/:]+:. ]]
 }
@@ -1003,7 +1005,7 @@ if [ -n "$MANIFEST" ]; then
         # nothing, ...): said so, before any reading of it as a location.
         echo "ERROR: --manifest $_m_shown is not a regular file" >&2
         final refused "give --manifest a manifest file" 1
-    elif manifest_is_remote "$MANIFEST"; then
+    elif manifest_is_url "$MANIFEST"; then
         echo "ERROR: --manifest $_m_shown: a URL or git location is read as a git repo, and the manifest file in it is named with --manifest-path <file in the repo> [--manifest-ref <branch or tag>]" >&2
         echo "A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file (docs/manifest/design.md, \"The tool route\")" >&2
         final refused "add --manifest-path <file in the repo> for a manifest kept in a git repo, or give --manifest a file on the local disk" 1
