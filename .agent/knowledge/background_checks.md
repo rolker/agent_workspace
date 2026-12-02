@@ -27,7 +27,8 @@ language works; the file must be a regular executable file.
 
 ## The contract
 
-`<check> describe` prints `key: value` lines, all optional:
+`<check> describe` prints `key: value` lines, all optional. It must not write anything: `--dry-run`
+runs it with no backstop around it (in a real run the backstop's first snapshot comes before it).
 
 | Key | Value |
 |---|---|
@@ -92,10 +93,10 @@ A check reads; it never writes to a repo or a forge. It does not commit, check o
 or edit a file in a repo, and does not close, edit or comment on an issue or pull request. Part (b)
 enforces this inside the check, through one process wrapper that allows only read commands.
 
-The runner adds a backstop that does not rely on the check: before and after each check it records,
-for each repo (told apart by its path), `HEAD`, the index, `git status --porcelain` (untracked files
-in normal mode, whatever the repo's setting), the content of modified tracked files (`git diff`) and
-the checked-out branch's ref. A difference, a repo removed or its `.git` broken included, is recorded
+The runner adds a backstop that does not rely on the check: before the check's `describe` and after
+its `run` (or after a skip decided once `describe` ran) it records, for each repo (told apart by its
+path), `HEAD`, the index, `git status --porcelain` (untracked files in normal mode, whatever the repo's
+setting), the content of modified tracked files (`git diff`) and the checked-out branch's ref. A difference, a repo removed or its `.git` broken included, is recorded
 `failed: changed during check <repo>` (with the path when two repos share the name). It names no
 cause: another process working in the repo at the same time can produce it too. Other refs (a new
 branch, `refs/bugs`) are not compared, since a fetch or another session moves them, and neither is the

@@ -1108,6 +1108,42 @@ test_interrupt_stops_the_run() {
     done
 }
 
+test_describe_write_seen() {
+    echo "TEST: backstop: a write made by describe is seen (the baseline is taken before describe)"
+    local d p
+    d="$(make_sandbox)"
+    settings "$d"
+    p="$(make_single_project "$d" alpha "describer")"
+    # describe writes into the project's repo; run writes nothing.
+    cat > "$d/checks/describer" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) echo more >> "$p/README"; printf 'needs:\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/describer"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "describer" "failed: changed during check alpha" "$(st "$d" alpha describer)"
+}
+
+test_snapshots_inside_the_budget() {
+    echo "TEST: slow snapshots count inside the check's budget: the run still ends by its deadline"
+    local d realgit t0 took
+    d="$(make_sandbox)"
+    realgit="$(command -v git)"
+    mkdir -p "$d/slowgit"
+    printf '#!/usr/bin/env bash\ncase " $* " in *" ls-files "*) sleep 3 ;; esac\nexec %s "$@"\n' "$realgit" > "$d/slowgit/git"
+    chmod +x "$d/slowgit/git"
+    mkcheck "$d" long 'needs:\ntimeout: 3600\n' '        sleep 100'
+    settings "$d" "background_checks=long" background_run_limit=20
+    t0="$(date +%s)"
+    PATH="$d/slowgit:$PATH" BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "long: cut by the run limit" "failed: run time limit reached" "$(st "$d" _workspace long)"
+    assert_eq "the run ended by its limit (took ${took}s)" "yes" "$([ "$took" -le 20 ] && echo yes || echo no)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1160,6 +1196,8 @@ ALL_TESTS=(
     test_snapshot_diff_collation
     test_switched_off_root_loses_its_file
     test_interrupt_stops_the_run
+    test_describe_write_seen
+    test_snapshots_inside_the_budget
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

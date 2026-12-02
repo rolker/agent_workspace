@@ -1128,7 +1128,8 @@ installed yet.
   at the next whole run (its state directory stays), so no finding outlives the check that made it.
 - Read-only: a check never writes to a repo or a forge. The runner's backstop compares, for each repo
   by path, `HEAD`, the index, the working-tree status, the content of modified tracked files and the
-  checked-out branch's ref before and after each check, and records a difference as `failed: changed
+  checked-out branch's ref before the check's `describe` and after its run (both snapshots bounded
+  and counted inside the check's time), and records a difference as `failed: changed
   during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
   since a fetch or another session moves them, nor is an edit to an untracked file already there.
 
@@ -1370,7 +1371,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1337 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
-| 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1427 |
+| 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
 
 ## Glossary
 
