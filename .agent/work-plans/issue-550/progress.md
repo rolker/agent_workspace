@@ -2089,7 +2089,7 @@ Checked: `validate.yml` parses (PyYAML; triggers push main, schedule `17 6 * * *
 
 ### Findings
 - [x] (suggestion) The new suite's pins have gaps: the SKIP and matrix greps match a substring anywhere, so a hook appended to SKIP or a commented-out line still passes; `top_block` stops at a column-0 comment, which can hide an added trigger after it. Anchor both lines as line 136 does, let `top_block` pass `#` lines, add a negative case for an appended SKIP hook (Gemini, Codex) — `.agent/scripts/tests/test_validate_workflow.sh:60-66,124-135`
-- [ ] (suggestion) The `gh pr checks <N> --watch` example finds no checks on a workspace pull request now and exits non-zero, which the example reads as "abort the merge"; one clause saying so — `.agent/knowledge/agent_wait_patterns.md:26-35`
+- [x] (suggestion) The `gh pr checks <N> --watch` example finds no checks on a workspace pull request now and exits non-zero, which the example reads as "abort the merge"; one clause saying so — `.agent/knowledge/agent_wait_patterns.md:26-35`
 
 ## Checkpoint
 **Status**: complete
