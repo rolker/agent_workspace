@@ -587,3 +587,21 @@ Deferred to later parts of this issue: items 1 and 2 (the unit's `TimeoutStopSec
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 289 passed, 0 failed` (the knowledge text changed).
 - `/home/roland/agent_workspace/.venv/bin/shellcheck -S warning` on `background_checks.sh` and `test_background_checks.sh`: clean.
 - The full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 12:53 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a565794936a445a07, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #647 at `1e281522`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Scope: the cold read's six findings and the fix diff de17d042..1e281522. Round 3 by the skill's count (PR-mode Local Reviews since the pull request's start: 33f184e9's, the cold read's, this one). Cross-model: skipped (round-3 convergence check, per handoff). Claude adversarial: not dispatched separately; the lead read the fix diff in full and the code around it.
+
+All five addressed findings are in the code as the Implementation entry says; the evidence-validation one stays deferred to part (b). (1) `run_bounded`'s group stop after every run aims at `-$CHILD_PID`, the group `timeout` makes (setpgid unless --foreground). While any member lives, Linux does not reuse that number, so the kill can reach a stranger only if every member is gone and the pid wraps round to a new group leader in the microseconds between the reap and the kill. If `cd` or `exec timeout` fails, no such group exists and the kill gets ESRCH. It is never the runner's own group. `describe` writes to a file through run_bounded and is read back with `cat`; a describe cut by a signal is `skipped: run interrupted`. (2) The unset list holds only repository-selecting variables, plus `GIT_CONFIG_PARAMETERS`/`GIT_CONFIG_COUNT` (a caller's `-c` config), which nothing in the runner, the adapter or a check needs, since each reaches its repo by path. (3) The reserve arithmetic is traced below; `RB_MS` is now taken before the group-stop wait, so the reserve is not inflated by it. Every `bounded()` call site handles the new return 1. The script header, the knowledge note and docs/design.md match the code. design.md's "less than 60 seconds" is now after the kept-back time, as the knowledge note says. `bash .agent/scripts/tests/test_background_checks.sh`: 221 passed, 0 failed (run by the reviewer). shellcheck -S warning clean on both files.
+
+### Findings
+- [ ] (suggestion) Here the second snapshot can lose its share. A check exits during its grace after the deadline's TERM, before timeout's KILL, and leaves a worker that ignores TERM. The worker then gets a second grace in the leftover stop, so the check ends at DEADLINE - share, and `bounded()` gives the second snapshot share - GRACE < 1. The check is recorded `failed: the backstop's second snapshot was not taken`. The run still ends by its deadline and the status is failed either way, but the header and the Implementation's "stopped within the grace its own KILL would have had" overstate it. KILL the leftovers at once when the run was cut (rc 124/137 at its limit), or soften the wording — `.agent/scripts/background_checks.sh:578`
