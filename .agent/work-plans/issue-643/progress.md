@@ -86,3 +86,34 @@ The owner started this drive on 2026-12-02 ("yes" to "start issue 643 through th
 - Both limits (per test, per layer) are settings a project can change, each with a default, as the issue's own text proposes ("a limit the project can set"). The plan names the default numbers and what each is based on, and errs long: a default that kills an honest run is worse than a slow failure. Undoing it: remove the keys and their lines in `docs/design.md`; fixed defaults stay.
 - `single_project` is left unbounded: its `test=` command is the owner's own, and a limit he did not choose would kill it. The plan records this as a decision, with no code. Undoing it: a later issue adds a bound there.
 - The plan cites `check_branch_updates.sh` as the precedent for `timeout -k`; the issue's sentence that the adapter already bounds its git calls is wrong (review, verified by the reviewer).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 10:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-643/plan.md` at `bc38a8a6`
+
+Layer bound first: `timeout -k` around each layer's `colcon test` (group kill, tested with a surviving child), a distinct "timed out after N s in layer X" report kept apart from failures, remaining layers still run. Then a per-test bound through a small pytest plugin that sets a default only when no limit is set, so a package's own limit is kept; a missing `pytest-timeout` is a warning at test time and a `validate` finding. Two settings keys, `test_timeout` (default 1200 s) and `test_layer_timeout` (default 14400 s), each a positive integer or `none`; `docs/design.md#registry-and-adapters` updated in the same change.
+
+### Decisions made (owner may veto)
+- Key names `test_timeout` and `test_layer_timeout`, value a positive integer or `none`. Undo: rename in `_project_registry.sh`, the adapter, design.md and tests (small, mechanical).
+- Defaults 1200 s per test and 14400 s per layer, chosen long (ament_cmake's default CTest limit is 60 s, launch tests run 1 to 3 minutes; the observed layer's other packages took 13 s). Undo: change two constants and one design.md line.
+- `single_project` left unbounded; both keys are in its `unused_settings`, so setting them there is refused. No code beyond that list. Undo: a later issue adds a bound and removes the entries.
+- Per-test limit delivered by a ~15-line plugin file (`pytest_default_timeout.py`) enabled with `PYTEST_PLUGINS` and `PYTHONPATH` for the colcon call only, because pytest-timeout 2.3.1's precedence (read from the downloaded wheel: marker, then `--timeout`, then `PYTEST_TIMEOUT`, then ini) means every simple route overrides a package's own ini limit. Undo: delete the file and use `PYTEST_TIMEOUT=<N>`; a package's ini limit is then replaced by the default (markers still win).
+- Missing `timeout` command: run unbounded with a visible warning (the `check_branch_updates.sh` precedent is silent). Undo: drop one line.
+- Grace before SIGKILL 30 s, overridable by an environment variable (needed so tests are fast). Undo: constant.
+- A timeout makes `adapter test` return 1 like a failure; only the message and the separate summary line differ. Undo: not applicable unless the exit-code contract changes (ADR-0011).
+- An exit of 124 or 137 counts as a timeout only when elapsed time reached the limit. Undo: drop the elapsed check.
+- Missing plugin makes `adapter validate` non-zero (a finding), unless `test_timeout=none`. Undo: change it to a warning line.
+- pytest-timeout's own method left at its default (signal); the layer bound's group kill is the backstop for children.
+
+### Could not verify
+- The default numbers against a real honest run: no ROS install or registered project's test timings on this machine.
+- That colcon passes `PYTEST_PLUGINS`/`PYTHONPATH` through to the `ament_python` pytest subprocess and to ament_cmake pytest runs: no colcon here; the test checks only what the adapter puts in the fake colcon's environment. The implementer should confirm on the ROS machine.
+- That `timeout`'s group kill reaches a child under a real colcon event loop: tested only with a fake; children that call `setsid` escape the group.
+- `config._env_timeout` is private to pytest-timeout 2.3.1; newer versions were not read (only 2.3.1 was fetched). If it changes, the per-test bound stops applying silently to `validate`; the layer bound still holds.
+- The issue text's claim that the adapter uses `timeout -k` is wrong (corrected in the plan; precedent is `check_branch_updates.sh`).
+
+---
+**Authored-By**: `Claude Code Agent`
+**Model**: `claude-sonnet-5-5`
