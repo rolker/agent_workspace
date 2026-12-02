@@ -2217,3 +2217,25 @@ Scope: the one finding of the Integrated Review at faf12574 and the fix diff e96
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7562759f54700b87, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #651 at `c6565bc8`
+**Sources**: 2 (Local Review @ `10a5c518` (covers c6565bc8 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: the CI-trigger part of issue 550, entries after the integrated review at faf12574. `fetch_pr_reviews.sh --pr 651` again found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on head c6565bc8, as expected now that the workflow has no pull_request or branch-push trigger. No Copilot review was requested. `review_progress.sh sources` at c6565bc8 returned no open local findings and no candidates; its one dropped entry is round 2's pre-push review at 10ccde73, stale because `test_validate_workflow.sh` changed since, and its one box is the finding closed below.
+
+The previous integrated review's one finding (F1, the loose matches in the workflow suite) is closed, confirmed from the diff faf12574..c6565bc8, which touches only `test_validate_workflow.sh` and progress.md (72e6ec70): `jobs_list` now takes every line at two spaces' indent in the jobs block as a job, with a shared `job_id` that reads a quoted id or the text before the first colon, so an inline comment or a quoted id is listed; a new `job_block` cuts one job's lines, and the SKIP line, the matrix line and the two `python-version: '3.10'` lines are each counted inside the job that owns them and over the whole file; five negative cases pin it (inline-comment id, quoted id, SKIP moved, matrix moved, Python 3.10 moved out of Lint). The workflow file itself is unchanged. The PR-mode re-review at 10a5c518 (committed as c6565bc8) approved it with 0 must-fix and 0 suggestions; its only box, "No issues found. LGTM.", is a no-findings statement, not a finding, and the sources helper does not list it. Suites were not re-run by this triage (the host's full pass is running in this worktree); the implementation and re-review entries report test_validate_workflow 27 passed, 0 failed, under gawk and mawk.
+
+### Findings
+No open findings: F1 is closed by 72e6ec70 and no review, comment or local entry raises anything else at this head.
+
+### False positives
+No false positives: no review or comment was dismissed.
