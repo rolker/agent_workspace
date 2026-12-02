@@ -184,7 +184,7 @@ lacks is the check.
   `config.yaml` (it looks for the file once more before it reads a directory per distro, so a
   `sync` replacing `resolved/` between its looks is not misread). The root holds one distro, the one the `# distro:` line of that file's head
   comment names (the tool writes it at the head of every resolved file); `(none)`, a file with
-  no such line and a layer named `worktrees` (its directory would be the default worktrees
+  no such line, a file that cannot be read (said so, not read as one with no such line) and a layer named `worktrees` (its directory would be the default worktrees
   directory) are refused, naming the file. A layer is built in `<root>/<layer>`, the unnamed
   layer in the root, and the tool's build writes `<root>/setup.bash`. Every call, from any
   directory, is for that one distro: the distro-directory rule below is not applied (a

@@ -68,7 +68,8 @@
 # is not misread), still reading no config.yaml. Such a root holds one
 # distro, the one the `# distro:` line of that file's head comment names
 # (the tool writes it in every resolved file); `(none)` is refused, as the
-# adapter takes the ROS underlay from the distro. A layer's directory is
+# adapter takes the ROS underlay from the distro, and so is a file that
+# cannot be read (said so, never read as one with no such line). A layer's directory is
 # <root>/<layer>, the unnamed layer's <root>; the distro rule below
 # chooses that one distro for every call (_rc_tool_flat_select). A flat
 # root gains a second distro by the tool's own add-distro run in the root,
@@ -1145,7 +1146,8 @@ _rc_tool_distro_select() {
 # is not applied (a directory under the root is a layer's), and rule 1a
 # is read only to refuse a package worktree whose distro= names another
 # distro ($2 the calling directory, $3 the registered worktrees
-# directory, physical). Refused, naming the file: no `# distro:` line,
+# directory, physical). Refused, naming the file: a file that cannot be
+# read, no `# distro:` line,
 # `(none)`, a name the adapter does not read, and, but for --sync (the
 # way out once the manifest renames it), a layer named worktrees (its
 # directory would be <root>/worktrees, the default worktrees
@@ -1160,6 +1162,13 @@ _rc_tool_flat_select() {
         [ "$mode" = --sync ] && return 0
         echo "ERROR: $root/.repos-manifest has no resolved/, only what the manifest tool set aside while replacing it (.resolved.new-* or .resolved.old-*): a sync is running, or one was stopped before it finished" >&2
         echo "Once no sync is running, run: $(_rc_tool_sync_step) (it writes resolved/ again), then the call again" >&2
+        return 1
+    fi
+    # A file that cannot be read is said so before the awk, whose silence
+    # would otherwise read as no '# distro:' line.
+    if [ ! -r "$file" ]; then
+        echo "ERROR: $file cannot be read (permissions); the adapter reads the distro of a root with no directory per distro from its '# distro:' line" >&2
+        echo "Fix its permissions (the manifest tool's sync writes it readable), then the call again" >&2
         return 1
     fi
     d="$(_rc_tool_flat_distro)"

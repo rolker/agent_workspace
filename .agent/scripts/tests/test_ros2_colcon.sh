@@ -3267,6 +3267,18 @@ test_tool_flat_root() {
     rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
     assert_eq "flat: a '# distro:' line after the first layer is not the head comment's" "1" "$rc"
     cp "$sb/layers.aside" "$file"
+    # A layers.txt that cannot be read is refused as such, never reported
+    # as having no '# distro:' line (issue 652).
+    if [ "$(id -u)" -ne 0 ]; then
+        chmod 000 "$file"
+        rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
+        assert_eq "flat: unreadable layers.txt: refused" "1" "$rc"
+        assert_contains "flat: unreadable layers.txt, named as unreadable" "$file cannot be read (permissions)" "$out"
+        assert_not_contains "flat: unreadable layers.txt: not called a missing line" "no '# distro:' line" "$out"
+        chmod 644 "$file"
+    else
+        echo "  SKIP: the unreadable layers.txt case (running as root, which reads any file)"
+    fi
     # A layer named worktrees: refused, naming it.
     echo worktrees >> "$file"
     rc=0; out="$(run_tool "$sb" "$root" env 2>&1)" || rc=$?
