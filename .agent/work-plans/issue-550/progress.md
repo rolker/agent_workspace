@@ -1673,3 +1673,27 @@ Checked and sound: no path skips the CI wait unless the root's value is `never` 
 - [x] (suggestion) Plan asked for the same assertions in project and workspace sandboxes; a project-kind invalid `ci_wait` through `merge_pr.sh` (exit 2, nothing pushed) is not tested — `.agent/scripts/tests/test_merge_pr_gate.sh:3351`
 - [x] (suggestion) The inserted `workspace_settings` sentence now precedes "The registry has no such fallback", so "such fallback" reads as referring to it; move the sentence after the registry one — `docs/design.md:438-441`
 - [x] (suggestion) Scoping the whole re-fetch CI bullet to `wait` also drops, under `never`, its rule that a failed check-run fetch is never said as "no CI"; keep that reporting rule for both values — `.claude/skills/run-issue/SKILL.md:1074`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 23:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `43b23cba`
+**Addressed**: Local Review (Pre-Push) at `dc6e862a` (2026-12-01 22:58 -05:00)
+**Commits**: bea5c39c, 3cf49cde, 94861880, 02c4c44d, 736d1b2e, 2c2f48e8, 3d304a1f, 43b23cba
+
+### Actions
+- [x] S1 fail closed on a ci_wait that is neither wait nor never: refused with exit 2 right after the read, before Step 1 pushes, and the CI wait's last branch is now `elif never` plus an `else` that exits 2 (unreachable while the early check holds); tests cw-odd '' and 'Never' (the pre-pass code exited 0 on both) — `.agent/scripts/merge_pr.sh` (bea5c39c)
+- [x] S2 under never the hold reads only the check-runs (`_ci_review_poll_state`; the excluded-run filter is shared with `_ci_poll_state` as `_ci_excluded_verdicts`); tests cw-status-fails-finished/-running — `.agent/scripts/merge_pr.sh` (3cf49cde)
+- [x] S3 no walk and no own commit: the hold reads HEAD_NOW, else the reviewed head; test cw-no-walk-newer, with a gh-stub fixture for the later `--json headRefOid` read — `.agent/scripts/merge_pr.sh` (94861880)
+- [x] S4 no review SHA at all: refused at once with a message naming why, nothing polled; test cw-no-sha — `.agent/scripts/merge_pr.sh` (02c4c44d)
+- [x] S5 project-kind invalid ci_wait through merge_pr.sh: exit 2, project origin unchanged, no merge, with a control run proving Step 1 pushes in that sandbox — `.agent/scripts/tests/test_merge_pr_gate.sh` (736d1b2e)
+- [x] S6 the workspace ci_wait sentence moved after "The registry has no such fallback"; the main-branch sentences are unchanged again — `docs/design.md` (2c2f48e8)
+- [x] S7 the re-fetch CI bullet's reporting rule (a failed check-run fetch never said as no CI or passed) holds under both values; only its holds are scoped to wait; the skill-paths pin updated and a new pin added — `.claude/skills/run-issue/SKILL.md` (3d304a1f)
+- [x] Host decision, not from the review: the add-distro assertion lists the root with `LC_ALL=C ls -A`, so it no longer depends on the locale's collation — `.agent/scripts/tests/test_ros2_colcon.sh` (43b23cba)
+
+### Checks
+- The S1-S4 tests were also run against the pre-fix scripts: all six fail there (cw-odd x2, cw-status-fails x2, cw-no-walk-newer, cw-no-sha), so each pins its change.
+- Suites run, each on its own (four at a time through xargs -P 4): test_merge_pr_gate.sh 246 passed, 0 failed; test_merge_pr.sh 187 passed, 0 failed; test_merge_pr_root_resolution.sh 6 passed, 0 failed; test_merge_pr_skill.sh 138 passed, 0 failed; test_checkpoint_269.sh 43 passed, 0 failed; test_project_documents.sh 204 passed, 0 failed; test_dispatch_phase.sh 244 passed, 0 failed; test_package_issue_loop.sh 228 passed, 0 failed; test_records_write_gate.sh 68 passed, 0 failed; test_worktree_main_root.sh 250 passed, 0 failed; test_user_tier_guard.sh 64 passed, 0 failed; test_project_registry.sh 423 passed, 0 failed; test_skill_paths.sh 289 passed, 0 failed; test_ros2_colcon.sh 1689 passed, 0 failed, 0 skipped (under LC_ALL=en_US.UTF-8).
+- Every commit used SKIP=validate-script-tests; every other hook ran. The full pre-commit pass is left to the host.
