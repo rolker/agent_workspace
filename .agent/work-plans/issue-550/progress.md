@@ -2378,3 +2378,23 @@ The one box is valid and stays a suggestion. Read against the file: lines 138 an
 
 ### False positives
 No false positives: Gemini's five other points were judged not valid in its own entry (7abee5fb) and are not re-listed here.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:44 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner's answer, verbatim, to the dialog for pull request 651 ("Q1 What should happen with pull request 651?"), which showed both points below: "Merge now (Recommended)". The option's text: "Merges with F1 known to be main's own failure and F2 left as is. Issue 550 closes. I then watch the first CI run on main, which will also show what GitHub makes of the failing suite."
+
+Full pass: failed on 0b85e400fd219d132106dc5f9ddba5fc9f4f769b, contains main 382994aac2ce9ef684c245003161b49160128e12
+
+F1, as shown to him. The pass ran every hook with no SKIP (408 s). One hook failed, the script-test suite, in one suite of 64: `run_script_tests: 1 of 64 suites failed in 401s: test_background_checks.sh`, which main brought with pull request 647 (issue 644) and this branch does not change. Its failing lines: "FAIL: long: cut by the run limit / expected: failed: run time limit reached / actual: skipped: run time limit reached" and "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace" (219 passed, 2 failed). Run alone in this worktree: 220 passed, 1 failed (the second). Run twice on a clean detached copy of main 382994aa with none of this branch: failed both times (the second failure both times, the first once). The other 63 suites passed, `test_validate_workflow.sh` and `test_script_tests_hook_scope.sh` included; every other hook passed. This is the second full-pass failure in a row before the merge question (the first was the trial merge's conflict), so the answer was the owner's.
+
+F2, deferred by this answer: the one open box of the Integrated Review at 6b3d3bcc (the two removed-trigger checks in `test_validate_workflow.sh` lines 138 and 143 also read comment lines; a loud failure, no such comment today).
+
+Outside reviewers on the cold read: Codex failed twice on its usage limit, nothing read; Gemini (through agy) ran in its place, six points, one kept (F2), five judged not valid against the code. Copilot: not requested, by the standing rule.
+
+He was told that a machine whose workspace checkout has not pulled main since pull request 642 must pull before its next merge.
