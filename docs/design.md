@@ -282,6 +282,24 @@ no git repository that holds no `.claude` and no `.mcp.json`.
   its own hook commands by their path (the `claude plugin` commands drop any marker in the file), so
   install is repeatable, `--check` tells another checkout's hooks from the user's own, and
   `--uninstall` removes only its own commands (`user_tier_install.sh` header).
+- An optional status line, by owner opt-in (#649): `user_tier_install.sh --status-line` records one
+  file, `~/.claude/agent-workspace-status-line`, sets `statusLine` in `~/.claude/settings.json` only
+  when the user has none, and adds two permission rules for `agent_status.sh`, recorded in that file
+  and not in the manifest. In the workspace checkout and under registered roots, the `SessionStart`
+  hook then prints a short instruction text (`.agent/status_line_instructions.md`: keep this
+  terminal's two status lines current), `agent_status.sh` writes one small file per session under
+  `~/.claude/agent-status/`, and the status line draws them with a colour per state
+  (`status_line_lines.sh`, which a user's own status line script can call). Everywhere else all of it
+  does nothing, as ADR-0016 decision 6 asks (one scope function, `_status_line_scope.sh`), so a folder
+  gets the status line once it is registered; widening that would need its own decision record. The
+  draw script runs on every redraw of every session on an opted-in machine; outside the scope it reads
+  files only (no git call, no write). Without the opt-in nothing is installed and the hook prints what
+  it did before; `--status-line-no-text` installs all but the text, for a user whose own `CLAUDE.md`
+  already says it (`--status-line` refuses there). `--no-status-line` and `--uninstall` remove what the
+  opt-in added; a `statusLine` or a `CLAUDE.md` that is the user's is never changed. In a live check
+  (Claude Code 2.1.334) the hook's text reached the model, was put back after a compaction (the hook
+  runs again on `compact`), and was still there after a resume; a sub-agent did not receive it, so
+  only a terminal's main session updates its line.
 - Registration is done from the workspace, or from a session in the folder itself (ADR-0021,
   superseding ADR-0016 decision 5): `register_project.sh`, run from the workspace's main checkout,
   registers a project and, when the user tier is installed from that checkout, checks it reaches the new root
@@ -1313,6 +1331,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
+| 2026-12-02 | Sessions and roots | An optional status line in the user tier (issue 649, owner: registered folders only): `user_tier_install.sh --status-line` records the opt-in, adds `statusLine` when the user has none and two rules for `agent_status.sh`; the `SessionStart` hook prints the instruction text in the workspace checkout and under registered roots on an opted-in machine and nowhere else, so ADR-0016 decision 6 stands unchanged; the live check's result on compaction, resume and sub-agents. The hook bullet's "prints nothing outside every registered root and the workspace checkout" stays true. Sessions and roots grows by 18 lines, past the 60-line prompt already: the mechanics stay in the `user_tier_install.sh` header and the four scripts' headers | #649 | 1388 |
 
 ## Glossary
 
