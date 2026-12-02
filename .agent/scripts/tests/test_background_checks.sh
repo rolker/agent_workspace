@@ -907,6 +907,44 @@ test_parent_root_and_root_filter() {
     assert_contains "says it is a parent root" "is a parent root" "$out"
 }
 
+# ---- Review round 2 (pre-push review of 2026-12-02 10:01) ----
+
+test_grace_zero_clamped() {
+    echo "TEST: BG_KILL_GRACE=0 is read as 1: a check that ignores TERM is still killed"
+    local d t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 2\n' '        trap "" TERM; while :; do sleep 0.2; done'
+    settings "$d" "background_checks=stubborn"
+    t0="$(date +%s)"
+    BG_KILL_GRACE=0 timeout 25 bash -c 'cd "$1/ws" && BG_CHECKS_DIR="$1/checks" "$1/ws/.agent/scripts/background_checks.sh" run' _ "$d" >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "stubborn: cut at its timeout" "failed: timeout after 2s" "$(st "$d" _workspace stubborn)"
+    assert_eq "killed soon after (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+}
+
+test_empty_root_and_check() {
+    echo "TEST: run --root \"\" and --check \"\" are refused"
+    local d out rc=0
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    out="$(bg "$d" run --root "" 2>&1)" || rc=$?
+    assert_eq "--root '': exit 1" "1" "$rc"
+    assert_contains "says --root needs a name" "--root needs a name" "$out"
+    rc=0; out="$(bg "$d" run --check "" 2>&1)" || rc=$?
+    assert_eq "--check '': exit 1" "1" "$rc"
+    assert_contains "says --check needs a name" "--check needs a name" "$out"
+    assert_eq "nothing was run" "no" "$([ -e "$d/store/_workspace" ] && echo yes || echo no)"
+}
+
+test_relative_checks_dir() {
+    echo "TEST: a relative BG_CHECKS_DIR is read from the directory the runner starts in"
+    local d
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    (cd "$d/ws" && BG_CHECKS_DIR=../checks "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 || true
+    assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -948,6 +986,9 @@ ALL_TESTS=(
     test_work_dirs_cleaned
     test_dry_run_listing
     test_parent_root_and_root_filter
+    test_grace_zero_clamped
+    test_empty_root_and_check
+    test_relative_checks_dir
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

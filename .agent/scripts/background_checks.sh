@@ -84,6 +84,8 @@ source "$SCRIPT_DIR/_project_registry.sh"
 # The machine's settings and registry are the main checkout's.
 WS_MAIN="$(registry_main_checkout "$WS_COPY")"
 CHECKS_DIR="${BG_CHECKS_DIR:-$WS_COPY/.agent/background_checks}"
+# Absolute, since each check runs from its own output directory.
+case "$CHECKS_DIR" in /*) ;; *) CHECKS_DIR="$PWD/$CHECKS_DIR" ;; esac
 GRACE="${BG_KILL_GRACE:-30}"
 FLOOR="${BG_START_FLOOR:-60}"
 CARD_BUSY_ABOVE=20
@@ -113,8 +115,12 @@ is_uint() { [[ "$1" =~ ^[0-9]{1,9}$ ]]; }
 # A whole number in base 10: 090 is 90 (bash arithmetic reads it as octal).
 dec() { echo $(( 10#$1 )); }
 
+# At least 1: a grace of 0 would turn off the KILL after TERM, and a
+# floor of 0 could start a check with `timeout 0`, which is no limit.
 if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
 if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
+if [ "$GRACE" -lt 1 ]; then GRACE=1; fi
+if [ "$FLOOR" -lt 1 ]; then FLOOR=1; fi
 
 # The last <n> lines of a file, joined with newlines (empty when absent).
 tail_of() { [ -f "$1" ] && tail -n "${2:-5}" "$1" || true; }
@@ -605,8 +611,8 @@ ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
 cmd_run() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --root) [ $# -ge 2 ] || die_usage "--root needs a name"; ONLY_ROOT="$2"; shift 2 ;;
-            --check) [ $# -ge 2 ] || die_usage "--check needs a name"; ONLY_CHECK="$2"; shift 2 ;;
+            --root) [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--root needs a name"; ONLY_ROOT="$2"; shift 2 ;;
+            --check) [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--check needs a name"; ONLY_CHECK="$2"; shift 2 ;;
             --dry-run) DRY=1; shift ;;
             *) die_usage "run: unknown argument '$1'" ;;
         esac
