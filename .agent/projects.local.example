@@ -124,6 +124,12 @@
 #                         set it on each machine (one without it waits).
 #                         `.agent/scripts/ci_wait.sh --project <name>`
 #                         prints the value in use.
+#   background_checks     which background checks the nightly runner
+#                         (.agent/scripts/background_checks.sh, issue #644)
+#                         runs for this project: check names separated by
+#                         blanks (each a file in .agent/background_checks/),
+#                         or 'none'. Unset is off. Every type reads it; a
+#                         parent root's instances carry it, not the parent.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
 # contain '#'). An unknown or duplicate key or an empty value is an error,

@@ -435,7 +435,8 @@ Status: `decided`
   groups the instances of one project, such as one per ROS distro, and has no adapter. The syntax is in
   the header of `_project_registry.sh` and in `.agent/projects.local.example`. Beside it,
   `.agent/settings.local` (per machine, gitignored, read and never sourced by `_settings.sh`) names
-  the machine's inbox and sit-rep run record; a script run from a worktree falls back to the main
+  the machine's inbox and sit-rep run record, and the background-check runner's settings
+  ([Background checks](#background-checks)); a script run from a worktree falls back to the main
   checkout's copy. The registry has no such fallback, except in two scripts that read the main
   checkout's registry the same way: `capture.sh`, so a thought captured from a worktree copy is tagged
   with its project, and `project_setting.sh`, which reads the main checkout's settings files too and
@@ -478,9 +479,10 @@ Status: `decided`
   their removal is a line of the workspace's manifest roadmap), the records
   settings `location`, `location_path` and `tracking` (see [Worktrees](#worktrees), Target),
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
-  [Documentation layers](#documentation-layers)), and `ci_wait`, whether its merges wait for CI
+  [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
-  it waits). A command is split into words and run without a shell, or is `none` for "this
+  it waits), and `background_checks`, the background checks run for it (#644, see
+  [Background checks](#background-checks)). A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys
   are in the header of `_project_registry.sh`, `project_setting.sh` reads and writes the file, and a
@@ -1098,6 +1100,80 @@ file, as recorded in the prior-art notes (`prior-art-comparison-2026-10-08/summa
 closing OQ-4, for the owner's confirmation at the merge. `CLAUDE.md` and the other adapter files have
 no budget of their own.
 
+## Background checks
+
+**Now**
+
+Status: `decided`
+
+The owner asked for one unattended job that runs every background check, where a new check is one
+script, whose results the sit-rep reads, for the workspace and for projects of many repos (#644,
+2026-12-02). Where the settings and the result store live were the host's choices (#644 Checkpoint
+2026-12-02 08:46), following where this file already keeps per-machine paths, and the result file's
+shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 builds the runner below; no check is
+installed yet.
+
+- The runner is `.agent/scripts/background_checks.sh` (`run`, `mark-wrong`). It reads the machine's
+  settings and registry from the main checkout and runs nothing for a root that has not switched
+  checks on. The workspace is a root, `_workspace` in the store, switched on by `background_checks` in
+  `.agent/settings.local`; each registered project that is not a parent root is switched on by
+  `background_checks` in its settings file `.agent/projects.d/<name>` (`_project_registry.sh`
+  checks each name). A parent root is never run; its instances are. A project whose settings file is
+  malformed is left out of the run with a line on stderr (the script's header).
+- Settings in `.agent/settings.local` (documented in `.agent/settings.local.example`): `background_results`,
+  the result store, required; `background_model` and `background_model_url`, which the runner passes
+  to a check and probes (`/api/tags`) for a check that needs the model; `background_run_limit`, the
+  whole run's deadline (7200 s by default); `background_card_command`, the card probe (busy above
+  20%). Nothing is written into a project repo.
+- A root's repos: the workspace's main checkout, or the project's adapter's existing `repos` verb, so
+  no verb is added (ADR-0011). For `ros2_colcon` that verb lists the package repos under each layer's
+  `src/`, not a repository at the project root or the manifest's, so an item done only there is not
+  seen; the gap is named, and no verb is added for it inside #644. When the
+  verb fails, each check of the root is recorded `skipped: no repo list (<message>)`.
+- A check is an executable `.agent/background_checks/<name>` with a `describe` (needs, timeout,
+  summary, whether it takes `mark-wrong`), a `run` given the root, its repo list, an output directory,
+  a state directory kept between runs and the model settings, and an optional `mark-wrong <id>`. Exit 0
+  is ran (also with nothing found), 75 skipped with a reason, anything else failed. The contract is in
+  [`.agent/knowledge/background_checks.md`](../.agent/knowledge/background_checks.md).
+- Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
+  found". The runner skips a check before it starts when less than 60 seconds of the run would be left
+  for it, when no model is set or the model is not installed, or when the card is busy; it cuts a
+  check at its own timeout or at the run's deadline, whichever comes first, and bounds the `repos`
+  verb, `describe`, the probes and the snapshots by the time left too, so the run ends by its
+  deadline. One failing check never stops the rest, a lock keeps two runs apart, and what a check
+  leaves running is stopped when it exits; HUP, INT or TERM stops it at once and writes the root in progress.
+- The result file is `<background_results>/<root>/results.json`, `schema: 1`, with the run's start
+  and end and, per check, its status, reason, start, seconds, findings, counts and measure. It is
+  written under a temporary name and renamed after the root's last check, so a reader never sees half
+  a file and a run killed partway leaves the previous one, whose date shows it is old. A check removed
+  from the settings drops out at the next run, and a root with no check left switched on loses its file
+  at the next whole run (its state directory stays), so no finding outlives the check that made it.
+- Read-only: a check never writes to a repo or a forge. The runner's backstop compares, for each repo
+  by path, `HEAD`, the index, the working-tree status, the content of modified tracked files and the
+  checked-out branch's ref before the check's `describe` and after its run (both snapshots bounded
+  and counted inside the check's time), and records a difference as `failed: changed
+  during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
+  since a fetch or another session moves them, nor is an edit to an untracked file already there.
+
+**Target**
+
+Status: `decided, not built`
+
+The rest of #644 (owner's request, 2026-12-02), one pull request each; each item moves to `Now` in
+the pull request that builds it.
+
+- Proposed: the first check, done-and-never-closed (part (b)), reads a root's open issues and roadmap
+  rows through an item reader (GitHub issues first; a local-file reader needs no change outside the
+  reader), finds evidence through git alone across every repo of the root, asks the local model for a
+  verdict, keeps its judgements in its state directory so an unchanged item is not judged again, takes
+  `mark-wrong`, and counts findings shown, marked wrong and closed afterwards. Every process it starts
+  goes through one wrapper that allows only read commands.
+- Proposed: the sit-rep reads the result file for its root and shows findings, failed and skipped
+  checks, a run older than two days and the three counts under Problems (part (c)).
+- Proposed: a systemd user timer runs the job nightly, catches up a missed night, and is killed at
+  `background_run_limit` plus a 600-second margin, so the runner ends first (part (d)); the job stays
+  off until the owner enables it.
+
 ## Decision register
 
 **Now**
@@ -1318,7 +1394,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
+| 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
 | 2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand, never on a pull request (issue 550, the triggers part): the Merge gate says so and that `ci_wait=wait` no longer works for the workspace unless the pull-request trigger returns; the Rules paragraph and the Hooks row say a `CI` row is caught after the merge; the 0004 and 0005 register rows carry the ADR notes' new wording | #550 | 1375 |
+| 2026-12-02 | Change log | Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's | #550 | 1454 |
 
 ## Glossary
 

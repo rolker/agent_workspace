@@ -7,6 +7,11 @@
 # `#` lines and anything that is not `key=value` are ignored. Keys in use:
 #   inbox       the file capture.sh appends one-line thoughts to
 #   run_record  the file the sit-rep skill appends one dated line per run to
+#   background_results, background_model, background_model_url,
+#   background_run_limit, background_card_command, background_checks
+#               the background-check runner's settings (issue #644; each
+#               one in .agent/settings.local.example and the header of
+#               background_checks.sh)
 #
 # The file is READ, never sourced: a value such as `$(cmd)` is returned as
 # text and never executed.

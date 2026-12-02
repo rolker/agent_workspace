@@ -15,6 +15,7 @@ version-controlled and apply whichever projects are registered
 - **[Build & Test](build_and_test.md)**: a project's settings file (`project_setting.sh`), the `make` targets and the project-type adapter they dispatch through (ADR-0011); moved from `AGENTS.md`.
 - **[GitHub CLI Patterns](github_cli_patterns.md)**: The PR wrapper, `--body-file`, looking up URLs, `-R` in scratchpad clones, merging from worktrees; moved from `AGENTS.md`.
 - **[git-bug-first Pattern](git_bug_usage.md)**: The issue-read and issue-write helpers, sync behaviour and git-bug CLI notes; moved from `AGENTS.md`. ADR-0010 is the decision record.
+- **[Background Checks](background_checks.md)**: How to write a check for the nightly background-check runner (`background_checks.sh`): switching checks on per root, the contract, the skip reasons, the read-only rule and the result file.
 - **[Script Reference](script_reference.md)**: Every script in `.agent/scripts/` with its purpose; moved from `AGENTS.md`. Add a row when you add a script.
 - **[Inspiration Registry](inspiration_registry.yml)**: Tracked external projects for the `/inspiration-tracker` skill. Per-project digests are created alongside this file on first run.
 

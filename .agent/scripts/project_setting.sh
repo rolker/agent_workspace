@@ -35,6 +35,11 @@
 # CI on the project's pull requests; absent is 'wait'. ci_wait.sh prints the
 # value in use.
 #
+# background_checks (issue #644) names the background checks the runner,
+# background_checks.sh, runs for the project: check names separated by
+# blanks (quote the argument: `set <name> "background_checks=a b"`), or
+# 'none'.
+#
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
 # records lookup lands (#393) only the default combination (project,
