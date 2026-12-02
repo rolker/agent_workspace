@@ -412,3 +412,20 @@ Merge 7843a754: both settings are whole in all four code/doc files (`_PROJECT_FI
 ### Findings
 - [ ] (suggestion) `cut -f1 <<< "$1" | grep -qxF` under pipefail: if the root names pass the pipe buffer (about 4 KB) and grep -q exits early, cut takes SIGPIPE, the test reads as "not found" and a switched-on root's results.json is removed; match in bash (a loop or `grep -qxF` on a here-string) — `.agent/scripts/background_checks.sh:837`
 - [ ] (suggestion) A signal that lands after the check has exited but before the outcome is read marks a check that finished `failed: interrupted`, dropping its complete output; decide on the exit code (and test `[ -n "$STOP" ]` only when the wait was cut) — `.agent/scripts/background_checks.sh:631`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+The owner's answer: "Publish (Recommended)".
+
+The host's full pass ran on e4eeecd2 before the dialog and failed in one suite: `run_script_tests: 1 of 63 suites failed in 224s: test_review_viewer.sh`. The failing lines:
+
+    FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line)
+    AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display ":0"); review in chat instead (see --help)
+
+Every other hook passed. This is the failure of issue 637 (two test suites fail on pickerel on main): the same test fails the same way in the main checkout, and this branch changes no review-viewer file. The owner was shown this and chose to publish; CI runs every suite after the push.
