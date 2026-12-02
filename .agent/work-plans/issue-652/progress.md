@@ -80,3 +80,11 @@ The owner started this drive on 2026-12-02: "yes" to "open two issues holding th
 ### Decisions made (owner may veto)
 - The issue is delivered in two pull requests, as the review recommends. Part 1: boxes 1 to 3 (the flat root read as distro directories and the move the adapter then runs unasked; the second look at `layers.txt` around sync's swap; the token printed in the removed-route refusal). Part 2: boxes 4 to 12. Part 1's pull request says "Part of", part 2's "Closes". Undoing it: fold part 2 into part 1 before it is published.
 - Manifest work: the lighter review level applies (issue 436 is open). One plan review, one code review round, suggestions deferred to one follow-up issue per pull request.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 14:03 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-652/plan.md` at `41027e12`
+
+Two named parts in one plan. Part 1 (implement now): boxes 1 to 3. Step 0 confirms the tool half of box 1 with the real tool in a temporary root. The adapter then asks the tool for the layout through `status --json` (the tool's own parsed `layout`) only on the path about to run `add-distro`, and refuses unless the answer is a directory per distro. Box 2 adds a second `layers.txt` test before `echo dirs`, with a test seam. Box 3 masks and quotes the `init` command in the removed-route refusal. Part 2 (boxes 4 to 12) is planned in one or two lines per box.
