@@ -292,3 +292,24 @@ The fix pass merges ccd6c96a1c703514ef42c1fb05935765557f5ca9 into the branch, ke
 - `bash .agent/scripts/tests/test_ros2_colcon.sh` on aca0bb16: Results: 1775 passed, 0 failed, 0 skipped.
 - `SKIP=validate-script-tests pre-commit run --files docs/design.md docs/manifest/design.md`: every hook passed or had no files; "Check docs/design.md anchors resolve" passed. The full pre-commit pass is left to the host.
 - The three open suggestions of the Local Review (Pre-Push) entry stay open.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass and full-pass fix, no second round)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on 9f4a77e5f1a2df05609fc9a36c18ac9eb096e355, contains main ccd6c96a1c703514ef42c1fb05935765557f5ca9
+
+Run in the issue's worktree with `pre-commit run --files` over the branch's changed files: exit 0, every hook passed or had no files, the script-tests suite hook included.
+
+The one code review round (81fe5aa9) had two must-fix items, both fixed by the one fix pass (7e638e83, 8ff45006), which also corrected two sentences in `docs/manifest/design.md` that the host raised from suggestions (5fcea29e, 8e22f436). The trial merge with main then conflicted in `docs/design.md`; main ccd6c96a was merged in as aca0bb16, both sides kept. No second review round reads the fix pass or the merge: the cold read, this pass and CI on main after the merge do.
+
+### Suggestions left open, deferred to one follow-up issue at the merge
+- `.agent/project_types/ros2_colcon/adapter.sh` (the `add-distro --yes` call in `_rc_tool_setup_distro`, 1460 at the review): the gap between the `status` call and `add-distro --yes` can only be closed inside the tool, under its lock. Already noted in issue 653's half-move box on the owner's yes.
+- `.agent/project_types/ros2_colcon/adapter.sh` (1443 at the review): when the venv's `python3` is missing, the printed next step ("... status") does not help; it should name `make install-repos-manifest`.
+- `.agent/scripts/tests/test_ros2_colcon.sh` (4621 at the review): the `[` override works only while `_rc_tool_layout` tests with `[` and not `[[`; a comment should say so.
+
+Outside reviewers: Gemini ran in the review round, its two must-fix claims checked by running the code and rejected; Codex failed once on a usage limit, ran on a retry and found the masking must-fix. Copilot was not requested.
