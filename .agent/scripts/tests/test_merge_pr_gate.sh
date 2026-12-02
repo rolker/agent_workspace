@@ -77,6 +77,11 @@ if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
         mf="${base}.mergeable_${n}.json"
         [ -f "$mf" ] || mf="${base}.mergeable.json"
         if [ -f "$mf" ]; then cat "$mf"; else d="${GH_MERGEABLE_DEFAULT:-UNKNOWN}"; [ "$d" = "FAIL" ] && { echo "error connecting to api.github.com" >&2; exit 1; }; printf '{"mergeable":"%s","mergeStateStatus":"%s"}\n' "$d" "$d"; fi
+    elif [ "$jsonflds" = "headRefOid" ] && [ -f "${base}.head_now.json" ]; then
+        # merge_pr.sh's later read of the current head alone (HEAD_NOW with
+        # no worktree to fetch in): <base>.head_now.json, when present,
+        # answers it with a head newer than the reviewed one.
+        cat "${base}.head_now.json"
     else
         cat "$f"
     fi
@@ -3489,6 +3494,25 @@ if merged_called "$sb" && [[ "$out" == *"checking only for a review still in pro
     pass "(cw-no-walk) ci_wait=never with no worktree: reads only the reviewed head, merges"
 else
     fail "(cw-no-walk) (out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, no worktree and nothing committed by this run: the hold reads the newer current head, as wait does (review S3)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
+set_ws_ci_wait "$sb" "ci_wait=never"
+cw_newer="def5678def5678def5678def5678def5678def56"
+printf '{"headRefOid":"%s"}\n' "$cw_newer" > "$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.head_now.json"
+write_checkruns "$sb" "$cw_newer" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_checkruns "$sb" "$HEAD_SHA" "$CHECKRUNS_NONE"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"checking only for a review still in progress on \`${cw_newer:0:7}\`"* ]] \
+    && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${cw_newer:0:7}\`"* ]] \
+    && only_review_reads "$sb" "$cw_newer"; then
+    pass "(cw-no-walk-newer) ci_wait=never, no worktree, no own commit: reads the current head; its running review refuses"
+else
+    fail "(cw-no-walk-newer) (rc=$rc out=${out:0:700})"
 fi
 
 echo "TEST: ci_wait=wait explicit, key absent and file absent each wait as before"

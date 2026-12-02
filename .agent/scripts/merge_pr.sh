@@ -2089,8 +2089,9 @@ _wait_for_mergeable() {  # prints the settled `mergeable` value; rc 1 on timeout
 # moves CI_TARGET_SHA to an ancestor whose check-runs say nothing about
 # this head's review (#300 rounds 4-5). Prints nothing with no HEAD_NOW, no
 # local worktree to walk in, or a parent that cannot be read: the caller
-# supplies its fallback (the CI target under ci_wait=wait, the reviewed
-# head under ci_wait=never, issue 550).
+# supplies its fallback (the CI target under ci_wait=wait; under
+# ci_wait=never, issue 550, HEAD_NOW when this run committed nothing, else
+# the reviewed head).
 _ci_review_sha_before_own_pushes() {
     local hold n=0 own k
     [[ -n "$HEAD_NOW" && -n "$_ci_wt" ]] || return 0
@@ -2346,10 +2347,18 @@ elif [[ "$CI_WAIT" == never ]]; then
     # CI): one read of the review SHA's check-runs per poll
     # (_ci_review_poll_state), a failed read retried until the grace
     # deadline and then refused as review-unreadable. Its fallback, when the
-    # walk cannot run, is the reviewed head, never HEAD_NOW, which can be
+    # walk cannot run: HEAD_NOW when this run committed nothing (then it
+    # cannot be this run's own commit, and it is the newer head, the one
+    # `wait` reads too), else the reviewed head, since HEAD_NOW can then be
     # this run's own record commit.
     _ci_review_sha="$(_ci_review_sha_before_own_pushes)"
-    [[ -z "$_ci_review_sha" ]] && _ci_review_sha="$HEAD_REVIEWED"
+    if [[ -z "$_ci_review_sha" ]]; then
+        if [[ "${#_RUN_COMMITTED_SHAS[@]}" -eq 0 && -n "$HEAD_NOW" ]]; then
+            _ci_review_sha="$HEAD_NOW"
+        else
+            _ci_review_sha="$HEAD_REVIEWED"
+        fi
+    fi
     echo "  ci_wait=never for this root; checking only for a review still in progress on \`${_ci_review_sha:0:7}\`"
     _ci_start=$(date +%s)
     _ci_deadline=$((_ci_start + MERGE_PR_CI_TIMEOUT_SECONDS))
