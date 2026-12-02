@@ -337,3 +337,27 @@ Not verified: a real colcon run (no ROS here); whether colcon itself can exit 12
 - `test_register_session_root.sh`: `100 passed, 0 failed`
 - `test_ros2_colcon.sh`: `=== Results: 1689 passed, 0 failed, 0 skipped ===` (after the fix above; its first run failed that one assertion)
 - `adapter.sh`, `run_bounded.py` and the plugin are outside `.agent/scripts/`; no other suite names them. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac4c3c9d29ac54ba9, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-643 at `25cde3b6`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff, round 2 fix pass; new signal/status-file/TSTP mechanism)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+Round 1's ten boxes: all fixed as claimed and tested (validate warning, stubs gone from the four suites, adapter-pid signals, status-file verdict, ROOT_READERS, stdin /dev/null, try/finally plus huge-limit refusal, interrupt wins during the grace, nested pytest through config.option, the none warning, Ctrl-Z). Docs (build_and_test.md, design.md, plan) match the code.
+
+### Findings
+- [ ] (must-fix) A stopped helper cannot be stopped: the adapter's handler sends USR1/USR2 but no CONT, so with the helper stopped by TSTP while the adapter runs (adapter group orphaned, or TSTP ignored), an INT/TERM leaves the adapter waiting on it forever — reproduced (TSTP then INT to the group, no CONT: hung). Send `kill -s CONT` to the helper after each USR1/USR2 and add the no-CONT case to `test_verb_ctrl_z` — `adapter.sh:1746`, `adapter.sh:1748`, `adapter.sh:2303`
+- [ ] (suggestion) The status file's staging sibling `<file>.tmp` is predictable (the path is in the helper's argv) in shared /tmp, and an unwritable path ends in a traceback (rc 1, reproduced); the adapter reads only after the helper exits, so write the mktemp file in place (or use a private `mktemp -d`) and catch OSError with a one-line message (Gemini 2, Codex 1; the FIFO hang needs fs.protected_fifos=0, which is 1 here) — `run_bounded.py:281-287`, `adapter.sh:2272`
+- [ ] (suggestion) Settings accept limits the runtime cannot use: a 400-digit value passes `set`, then the helper refuses it (125, every layer "failed") and the plugin turns it into inf; a >4300-digit value raises ValueError (int_max_str_digits) past the OverflowError guard. Cap the value in the validator and catch ValueError, ASCII digits only, in `seconds()` (Gemini 3/6, Codex 3) — `_project_registry.sh:1074-1078`, `run_bounded.py:84-110`
+- [ ] (suggestion) `proc.poll()` reaps the leader before the last group signal, so the pgid is no longer reserved; detecting the exit with `os.waitid(P_PID, pid, WEXITED|WNOWAIT)` and reaping only after the last killpg keeps it reserved (Codex 2, Gemini 7) — `run_bounded.py:212,253,274`
+- [ ] (suggestion) `select.select` raises ValueError for a wakeup fd >= 1024 (many inherited fds); use `selectors`/`poll` (Codex 4) — `run_bounded.py:184`
+- [ ] (suggestion) The suite's EXIT `kill_strays` sends KILL to every recorded pid, including leaders of runs reaped long before (pid reuse); skip `leader.pid` as `check_no_strays` does (Codex 5) — `test_ros2_colcon_test_limits.sh:74-80`
+- [ ] (suggestion) The tool-route warning (`_rc_tool_validate`, once per distro) has no test, and `test_ros2_colcon.sh` filters the warning line rather than pinning it; set `pytest_timeout=none` for that exact-output case or assert the line count, and add a tool-route case (Gemini 8) — `test_ros2_colcon.sh:3903`, `adapter.sh:1587`
