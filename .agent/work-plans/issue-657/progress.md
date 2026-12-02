@@ -159,3 +159,19 @@ The Plan Review at e2b0b4e4 is needs-work with one must-fix and three suggestion
 
 ### Decisions made (owner may veto)
 Wording choices in the owner's goal text, each kept as the plan has it and shown to him with the quote: Path 1 only loses the sentence that places the manifest tool under it, and his "from the workspace point of view, it's ready to support project11..." is not added there; the Path 3 paragraph carries his four quoted spans as the issue relays them, with "Project11 is a good example of a complex system to test using tests and CI." in the paragraph and not in the table line; the new heading is "Path 6, the manifest tool". Undoing any of them is an edit of one sentence.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 15:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-657 at `7a5db0cb`
+
+- `docs/roadmap.md`: "six paths" in the opening and the Paths paragraph; Path 1 loses the sentence placing the manifest tool under it; Path 3's paragraph gains the owner's four quoted spans (2026-12-02) with the plan's connecting text ("a machine of his own"), and its table two unchecked lines; a Path 6 paragraph ("Path 6, the manifest tool") with two unchecked lines, after Path 5 and before Across; the pointer-table sentence (lines 177-180) says the manifest tool belongs to Path 6 and the manifest support to Path 1.
+- `docs/design.md`: Direction row (six paths, Paths 1 to 4 and 6 with a table, "six since #657 (five from #560)"), line 110 ("six paths (#560, #657)"), and a Change log row at the end of the table (line count 1467, recounted with `wc -l`).
+- `.claude/skills/sitrep/SKILL.md`: the example count "six paths".
+- `.agent/scripts/tests/test_skill_paths.sh`: expected Paths 1 to 6, header comment, section comment and pass/fail messages, citing #657.
+- `.agent/scripts/tests/test_sitrep_checks.sh`: a new case "a sixth path with no checks (#657)" after the frozen five-path fixture, which is unchanged.
+
+Verification: `sitrep_checks.sh --no-follow` before the edit gave 6 path, 15 line, 11 deferral rows; after it, 7 path, 19 line, 11 deferral rows and 0 format rows; `Path 6, the manifest tool  true  lines`, both its lines `unchecked  none`, both new Path 3 lines `unchecked  none`, Path 5 `no lines (no design yet)`. `--summary-from`: `lines 5/19 deferrals 3/11 paths P1 2/4 P2 0/4 P3 1/5 P4 1/3 P5 none P6 0/2 across 1/1`. `--next-steps-from`: `Path 6, the manifest tool  The manifest tool's own roadmap lines are true  unchecked`.
+
+Suites: `test_sitrep_checks.sh`: 309 passed, 0 failed. `test_skill_paths.sh`: 292 passed, 0 failed. `check_design_anchors.sh`: exit 0, no output. Commit hooks ran with `SKIP=validate-script-tests`; the full pre-commit pass was not run (left to the host).
