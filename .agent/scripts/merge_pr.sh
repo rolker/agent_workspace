@@ -1902,6 +1902,32 @@ _ci_count_workflows() {  # reads the actions/workflows JSON on stdin; prints the
           end' "${MERGE_PR_CI_WORKFLOW_LEAVE_OUT[@]}" 2>/dev/null || echo "unknown"
 }
 
+_ci_excluded_verdicts() {  # stdin: {"check_runs":[...]} -- prints the excluded review run's verdicts, comma-joined (conclusion=<c>, or status=<s> while it runs); rc nonzero when jq cannot read it
+    jq -r --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
+        '[(.check_runs // [])[] | select(.name == $x)
+          | if .conclusion == null then "status=" + (.status // "in_progress") else "conclusion=" + .conclusion end]
+         | join(",")' 2>/dev/null
+}
+
+# The review hold's read under ci_wait=never (issue 550): the check-runs
+# of <sha> only. The commit /status API carries CI statuses and nothing of
+# the review, so a failure there must not leave the hold unread.
+_ci_review_poll_state() {  # <sha> -- prints "read|<excluded>", or "error|" when the check-runs could not be read
+    local sha="$1" runs_json runs_rc=0 excluded
+    runs_json=$(gh api "repos/${PR_REPO_SLUG}/commits/${sha}/check-runs" -X GET --paginate -f per_page=100 2>/dev/null \
+        | jq -c -s '{check_runs: [.[].check_runs[]?]}') || runs_rc=$?
+    if [[ $runs_rc -ne 0 ]]; then
+        echo "error|"
+        return
+    fi
+    [[ -z "$runs_json" ]] && runs_json='{"check_runs":[]}'
+    if ! excluded=$(_ci_excluded_verdicts <<<"$runs_json"); then
+        echo "error|"
+        return
+    fi
+    echo "read|${excluded}"
+}
+
 _ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none pending failed success error; excluded is a comma-joined list of the excluded run's verdicts (conclusion=<c>, or status=<s> while it is still running), empty when the excluded run is absent
     # "error" (issue #284 review) is distinct from "none": a nonzero `gh
     # api` exit (rate limit, network, 5xx, auth) or unparseable JSON is a
@@ -1936,10 +1962,7 @@ _ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none
     # A null conclusion means the run hasn't finished, so report its
     # `status` (queued / in_progress) rather than inventing a
     # `conclusion=pending` the API never returned (#300 review).
-    excluded=$(jq -r --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
-        '[(.check_runs // [])[] | select(.name == $x)
-          | if .conclusion == null then "status=" + (.status // "in_progress") else "conclusion=" + .conclusion end]
-         | join(",")' <<<"$runs_json" 2>/dev/null || echo "")
+    excluded=$(_ci_excluded_verdicts <<<"$runs_json" || echo "")
     runs_json=$(jq -c --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
         '{check_runs: [(.check_runs // [])[] | select(.name != $x)]}' <<<"$runs_json" 2>/dev/null || echo '{"check_runs":[]}')
     registered=$(jq -n --argjson r "$runs_json" --argjson s "$status_json" \
@@ -2318,10 +2341,10 @@ elif [[ "$CI_WAIT" == never && "$ALLOW_PENDING_REVIEW" == true ]]; then
     echo "  ci_wait=never for this root and --allow-pending-review: nothing to wait for (no CI verdict, no review hold)"
 elif [[ "$CI_WAIT" == never ]]; then
     # ci_wait=never (issue 550): no CI verdict is read — no workflow count,
-    # no check-run of any commit but the review SHA's. The pending-review
-    # hold stays (it guards a review a person requested, not CI): one read
-    # of the review SHA per poll, the CI part of the answer ignored (and
-    # its "CI failed" line silenced), a failed read retried until the grace
+    # no commit status, no check-run of any commit but the review SHA's. The
+    # pending-review hold stays (it guards a review a person requested, not
+    # CI): one read of the review SHA's check-runs per poll
+    # (_ci_review_poll_state), a failed read retried until the grace
     # deadline and then refused as review-unreadable. Its fallback, when the
     # walk cannot run, is the reviewed head, never HEAD_NOW, which can be
     # this run's own record commit.
@@ -2336,7 +2359,7 @@ elif [[ "$CI_WAIT" == never ]]; then
     _ci_head_excluded_last=""
     while :; do
         if [[ -n "$_ci_review_sha" ]]; then
-            _ci_head_out=$(_ci_poll_state "$_ci_review_sha" 2>/dev/null)
+            _ci_head_out=$(_ci_review_poll_state "$_ci_review_sha")
         else
             # No SHA to read at all: unresolved, as a failed read is.
             _ci_head_out="error|"

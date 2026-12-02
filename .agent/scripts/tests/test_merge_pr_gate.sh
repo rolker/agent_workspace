@@ -3448,6 +3448,35 @@ else
     fail "(cw-first-read-fails) (polls=$polls out=${out:0:700})"
 fi
 
+echo "TEST: ci_wait=never, the hold reads only the check-runs: a failing commit status API changes nothing (review S2)"
+for cw_case in finished running; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    set_ws_ci_wait "$sb" "ci_wait=never"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    write_api_exit "$sb" "$(status_path "$head")" 1
+    if [[ "$cw_case" == finished ]]; then
+        write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY"
+    else
+        write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+    fi
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+    ok=false
+    if ! grep -q '/status' "$sb/gh_calls.log" 2>/dev/null && [[ "$out" != *"could not read the check-runs"* ]]; then
+        if [[ "$cw_case" == finished ]]; then
+            merged_called "$sb" && [[ "$out" == *"no review in progress on \`${head:0:7}\`"* ]] && ok=true
+        else
+            ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+                && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${head:0:7}\`"* ]] && ok=true
+        fi
+    fi
+    if [[ "$ok" == true ]]; then
+        pass "(cw-status-fails-$cw_case) ci_wait=never: no commit status read; the review $cw_case decides"
+    else
+        fail "(cw-status-fails-$cw_case) (rc=$rc out=${out:0:700})"
+    fi
+done
+
 echo "TEST: ci_wait=never, no local worktree to walk in: the hold reads the reviewed head"
 sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
 git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
