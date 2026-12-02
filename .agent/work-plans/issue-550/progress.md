@@ -1697,3 +1697,25 @@ Checked and sound: no path skips the CI wait unless the root's value is `never` 
 - The S1-S4 tests were also run against the pre-fix scripts: all six fail there (cw-odd x2, cw-status-fails x2, cw-no-walk-newer, cw-no-sha), so each pins its change.
 - Suites run, each on its own (four at a time through xargs -P 4): test_merge_pr_gate.sh 246 passed, 0 failed; test_merge_pr.sh 187 passed, 0 failed; test_merge_pr_root_resolution.sh 6 passed, 0 failed; test_merge_pr_skill.sh 138 passed, 0 failed; test_checkpoint_269.sh 43 passed, 0 failed; test_project_documents.sh 204 passed, 0 failed; test_dispatch_phase.sh 244 passed, 0 failed; test_package_issue_loop.sh 228 passed, 0 failed; test_records_write_gate.sh 68 passed, 0 failed; test_worktree_main_root.sh 250 passed, 0 failed; test_user_tier_guard.sh 64 passed, 0 failed; test_project_registry.sh 423 passed, 0 failed; test_skill_paths.sh 289 passed, 0 failed; test_ros2_colcon.sh 1689 passed, 0 failed, 0 skipped (under LC_ALL=en_US.UTF-8).
 - Every commit used SKIP=validate-script-tests; every other hook ran. The full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 23:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `78895027`
+**Base**: origin/main
+**Depth**: Deep (reason: merge-gate enforcement script `merge_pr.sh`; whole-part classification kept for the fix round; scope: the merge-script part, fix round 40c2641d..43b23cba, then the whole part fb05d4c7..43b23cba)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (shellcheck --severity=warning on merge_pr.sh, _ci_wait_setting.sh, ci_wait.sh and the three touched suites: clean), governance and plan drift (fix round touches no ADR; design.md change is a sentence move; no new script, so no script_reference row owed), Claude adversarial (no must-fix), cross-model (gemini: complete, 1 must-fix claimed; codex: complete, 1 must-fix claimed; both judged by the lead as below). No suite run.
+
+Round 1 closed: S1 early exit 2 plus fail-closed `else` (cw-odd); S2 `_ci_review_poll_state` reads check-runs only (cw-status-fails-*); S3 HEAD_NOW when nothing committed (cw-no-walk-newer); S4 immediate refusal on no SHA (cw-no-sha); S5 project twin with a control run (cw-project-bad); S6 sentence moved; S7 reporting rule under both values, pinned in test_skill_paths.sh. `wait` unchanged: `_ci_excluded_verdicts` is the old jq program verbatim, called with the same `|| echo ""`; the `wait` branch condition and fallback are as before for every value past the early check. 43b23cba is a test-only locale fix.
+
+Dismissed: gemini's swallowed rc 2 of `ci_wait_project_of_root` (round 1: a malformed registry stops the script earlier, and the fallback is `wait`, the safe side); its ADR-0004 edit objection (owner approved, O-1); `ci_wait.sh` ignoring an empty flag beside a valid one (no wrong action); the run-issue "no CI" clause wording (the never paragraph already says results are said as they are); extra path-error test coverage (nit).
+
+### Findings
+- [ ] (suggestion) `_ci_review_poll_state` takes an empty body, `{}` or a page with null or missing `check_runs` as a clean read (verified: each gives `{"check_runs":[]}` rc 0), which clears the never-path review hold, a held one included; return `error|` unless every page carries a `check_runs` array, add a test, and change the skill suite's gh stub from `{}` to `{"check_runs":[]}` (codex) — `.agent/scripts/merge_pr.sh:1918`
+- [ ] (suggestion) Stale stub comment: the never path no longer reads the commit status since 3cf49cde — `.agent/scripts/tests/test_merge_pr_skill.sh:79`
