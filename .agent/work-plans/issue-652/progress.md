@@ -340,3 +340,20 @@ The merge aca0bb16 (main ccd6c96a): `git diff ccd6c96a HEAD -- docs/design.md` s
 - [ ] (suggestion, this triage) The merge of main ccd6c96a added no change-log row, though the change log's rule is one row per change to the file with the document's line count after it, and every earlier merge into an issue branch that touched the log added a "Change log | Main merged into issue N's branch ..." row (#644, #643, #550 twice, #551, #488, #459, #429). The last row (#652) says 1458, the branch file before the merge; the file is now 1466. Add the row (count 1467 with it), or the #652 row gets its count fixed at the merge — `docs/design.md:1412`
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 14:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #655 at `a622870c`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Codex ran on the title, URL and final diff (EXIT=0). Its one must-fix was checked against the code and the tool at the head and reclassed as a suggestion: the gap is a concurrent outside change between two commands, the tool never writes a distro-dirs to flat change (add_distro.py only goes flat to dirs; only a fresh init writes flat), add-distro has no option to state an expected layout (cli.py: --yes only), and before this PR add-distro --yes ran with no check at all. The first script run refused (no Closes keyword, as part 1 of 2) and was re-run with --issue 652.
+
+### Findings
+- [ ] (suggestion) Codex 1: the status --json layout check and add-distro --yes are two processes; an outside restore that turns a distro-dirs root flat between them would still be moved. Closing it needs the tool to take an expected layout on add-distro (a tool change, not this adapter) — `.agent/project_types/ros2_colcon/adapter.sh:1472`
+- [ ] (suggestion) Codex 2: the URL form replaces the first literal `<manifest>` in the whole init string, so a resolver path holding a directory named `<manifest>` would be rewritten; the replacement predates this PR (same line on main) and needs that directory name; build the command from an explicit manifest slot — `.agent/project_types/ros2_colcon/adapter.sh:799`
+- [ ] (suggestion) Codex 3: _RC_LAYOUT_READER drops recorded distro names outside [a-z0-9_]+ that the tool accepts (manifest.py NAME allows '-', e.g. ros-jazzy), so the flat refusal names no distro and a bare sync; nothing is destroyed and nothing false is said, but naming the recorded name and the adapter's rule would save a round trip — `.agent/project_types/ros2_colcon/adapter.sh:1337`
