@@ -204,3 +204,48 @@ Revised in place. Interrupt: the bounded colcon runs in the background (`_rc_nof
 ---
 **Authored-By**: `Claude Code Agent`
 **Model**: `claude-sonnet-5-5`
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #643 — adapter test can hang forever: no time limit on a Python test or on a layer's colcon test run
+**Plan**: `.agent/work-plans/issue-643/plan.md` at `f2b0bbc2`
+**Branch**: `feature/issue-643`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Still one PR, same nine files. |
+| Issue alignment | Good | All seven items of the review at `242b1f09` taken (3a + interrupt test; real call shape; 124/137 tests by pid and `kill -0`, "GNU coreutils or uutils"; public `PYTEST_TIMEOUT` route; Serves line; `PYTHONPATH`-replaced failure documented; "one pytest test"). Nothing changed that was not asked for. Serves, as checked: "README goal section "Quality of the work" (its bullet "A safeguard has to earn its cost"); design section `docs/design.md#registry-and-adapters`" — README line 33 and design.md line 426 exist. |
+| File targeting | Good | Unchanged and correct. |
+| Consequences | Good | Unchanged. |
+| Principle alignment | Needs work | Test what breaks / verify before claiming: the grace SIGKILL and the trap's "wait for timeout" do not do on this machine what step 3/3a say (findings 1, 2); the plugin crashes pytest when pytest-timeout is not loaded (finding 3). |
+| ADR compliance | Good | 0011, 0003, 0009, 0017, 0004/0005 as before; the host's decisions (key names, defaults, validate finding, public route) applied consistently. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+Tried in a scratch model of the planned test verb (bash 5.3.9, uutils `timeout` 0.10.0 at /usr/bin/timeout, GNU `gnutimeout` 9.7 for comparison; adapter under `setsid`, the plan's `_rc_nofd bash -c 'echo $$ >"$1"; shift; exec "$@"' _ pidfile timeout -k ...` wrapper, fake colcon with a background child, signal sent to the adapter's group):
+
+1. **[Step 3, 3a, 8 — must change]** uutils `timeout` sends the grace SIGKILL to its child only, not to the group; GNU sends it to the group. `timeout -k 1 1 bash -c 'trap "" TERM; sleep 1000 & ...; hang'`: uutils exit 137, the `sleep` child still alive; `gnutimeout` exit 137, child gone. A child spawned after the `trap '' TERM` dies at the first TERM either way, so the planned 137 test passes only if its fake spawns the child before ignoring TERM, and then pins nothing. Step 3's "then SIGKILLs it after the grace" is false for Ubuntu 26.04's default `timeout`. Resolution: after the bounded run ends with 124/137, or after an interrupt, the adapter itself sends `kill -KILL -- -<timeout pid>` (timeout is its group's leader, so the pid is the pgid; ignore failure); the 137 test's fake sets `trap '' TERM` before spawning its child so the child inherits it.
+2. **[Step 3a — must change]** "It then `wait`s for `timeout`" does not hold when TERM or HUP reaches the adapter's group: the backgrounded subshell (`$!`, not `timeout`; `timeout` is a grandchild) is in the adapter's group, dies of the signal at once, and `wait` returns 143/129 while `timeout` runs on. Observed with a TERM-ignoring fake: the adapter exited at once with `timeout`, colcon and the child all alive; even with an obedient fake, on HUP `timeout` was still alive when the trap's `wait` returned. INT works as planned (the background subshell has INT ignored): wait returned 124 after the 3 s grace. Resolution: the trap waits on `timeout`'s pid itself (poll `kill -0` bounded by grace plus a margin), then the group kill of finding 1; the TERM/HUP tests use a TERM-ignoring fake so they would catch this.
+3. **[Step 5 — must change]** The plugin's `config.getini("timeout")` raises `ValueError: unknown configuration value: 'timeout'` (pytest INTERNALERROR, every test of the package errors) whenever pytest-timeout is not loaded in that pytest — another python than the one step 6 probes, or a package with `-p no:timeout`. Observed with pytest 9.0.2, both cases. Resolution: the plugin does nothing unless `config.pluginmanager.hasplugin("timeout")`, and use `config.getoption("timeout", None)`; add that case to the stub-config tests.
+4. **[Step 8 — suggestion]** A test that starts the adapter with `&` from a non-interactive bash starts it with INT ignored, and bash cannot trap a signal ignored on entry: my first INT run ran on to the full limit (`wait` 124 after 98 s). Start it with `env --default-signal=INT setsid ...` (both uutils and GNU `env` have it here) or from Python, and say so in the test.
+5. **[Step 3a — suggestion]** Pid-file race: with INT sent immediately after the background start, 2 of 5 runs had the background subshell die before writing the pid file and the trap waited its full bound (5 s here) for a file that never came. Stop the wait also when `$!` is gone; read with `[ -s ]` (the file can exist empty); remove the file before each layer starts, not only in the trap, so a stale pid from an earlier layer is never signalled.
+6. **[Step 3a — suggestion]** A background command of a non-interactive bash gets stdin from /dev/null; colcon's stdin changes from the caller's. Likely harmless for tests; state it, or keep stdin with an explicit `0<&0`.
+7. **[Step 5 — confirmed]** The public route works: pytest-timeout 2.4.0 (wheel read in the scratchpad, not installed) reads `PYTEST_TIMEOUT` only in its plain `pytest_configure` via `get_env_settings` (option, then the variable, then ini), so a `tryfirst` configure that sets it runs first. Real run, pytest 9.0.2 with the extracted 2.4.0 on `PYTHONPATH` and the plan's plugin via `PYTEST_PLUGINS`: no limit, failed at the default (2 s); ini `timeout = 4`, failed at 4 s.
+
+### Summary
+
+The revision answers every item of the first review, and the `PYTEST_TIMEOUT` route works with pytest-timeout 2.4.0. The interrupt mechanism ends the run for INT, but on Ubuntu 26.04's uutils `timeout` the grace SIGKILL misses grandchildren, and on TERM/HUP to the group the adapter returns before `timeout` is done. Three small changes before implementation.
+
+### Recommended Actions
+
+- [ ] Kill `timeout`'s process group from the adapter after a timeout or interrupt; make the 137 fake's child inherit `trap '' TERM` (finding 1).
+- [ ] In the trap, wait on `timeout`'s pid, not only `$!`; use a TERM-ignoring fake in the TERM/HUP tests (finding 2).
+- [ ] Guard the plugin with `hasplugin("timeout")` and test it (finding 3).
+- [ ] Optional: launch the interrupt test with INT at its default; harden the pid-file wait; note stdin (findings 4-6).
