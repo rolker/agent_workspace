@@ -685,3 +685,37 @@ From the pre-push review (37f02c53), unchanged:
 (The pre-push review's suggestion on `register_project.sh:947` is the cold read's must-fix, now fixed.)
 
 Outside reviewers: Gemini ran in the review round and as the cold read, and found things of substance in both; Codex failed on a usage limit in the review round and is skipped for 2026-12-02. Copilot was not requested.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 16:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #658 at `d58ea384`
+**Sources**: 4 (Local Review (Pre-Push) @ `c8104588`, stale; Local Review @ `8d7abd21` (Gemini cold read), stale; this triage's own reading of the fix `ab2bafb4`; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Pull request 658 has no reviews, no inline comments and no conversation comments; no check ran on `d58ea384` (none expected here). Copilot was not requested. The `sources` helper keeps no local finding at this head: both earlier entries are stale, as `ab2bafb4` touches `register_project.sh`; their open boxes were checked against the head here and are carried below.
+
+Reading of `ab2bafb4` (the cold read's must-fix fix, read by no review before this one): sound, no must-fix.
+- The refusal fires only when `cd` into the nearest existing directory of the root fails; `pwd -P` after a successful `cd` is never empty, so the `-z` guard is belt and braces. `cd` fails there only without search permission, and then `mkdir` and `init` fail there too, so no registration that worked before is refused now.
+- Nothing is written before it: the only earlier side effect is the registry lock file, taken by every real-run refusal and skipped in a dry run (`register_project.sh:529`). The dry run and the real run take the same branch and print the same refusal.
+- The test locks `<holder>/locked` (chmod 000), checks both runs exit 1 with STATUS=refused, the named directory, an empty tool log and no registry line, then restores 755 and checks nothing was made; skipped as root. The rows match the new message, which the old code never printed, so they fail on it. Run here: `test_register_project.sh` 450 passed, 0 failed, the three new rows among them.
+- The exit trap (`chmod -R u+rwx "$SANDBOX"; rm -rf "$SANDBOX"`) cannot remove anything outside the sandbox: `rm -rf` does not follow links, and the recursive chmod does not follow them either (checked with this machine's chmod, uutils 0.10.0: a link to a 644 file outside stayed 644, a locked directory inside was opened). With `SANDBOX` empty (mktemp failed) both commands get `""` and do nothing.
+- The header (`register_project.sh:66-71`) and `docs/manifest/design.md:149-151` say what the code does.
+
+The three earlier must-fix fixes hold at the head: `.claude/skills/onboard-project/SKILL.md:304` reads "registration and the adapter's `setup` take one `--distro`"; `docs/manifest/design.md:157-161` describes the adapter's absolute name as given, the relative existing file's directory resolved physically with its basename kept, matching `adapter.sh:2115-2117`; and the walk refusal above. The pre-push suggestion on `register_project.sh:947` is that same must-fix and is closed by it.
+
+### Findings
+- [ ] (suggestion, Local Review @ `8d7abd21` and Local Review (Pre-Push) @ `c8104588`) `adapter setup --manifest a:b` treats only a regular file as local, so an existing directory or dangling link of that name goes to `init` as a location, where registration refuses it as not a regular file; check `-e`/`-L` before the colon rule — `.agent/project_types/ros2_colcon/adapter.sh:2118`
+- [ ] (suggestion, Local Review @ `8d7abd21`) "With one distro the root stays flat" can be read as overriding `--distro-dirs` when the user asks for it; add "unless the user asks for `--distro-dirs`" — `.claude/skills/onboard-project/SKILL.md:309`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `cd '<root>' && "$WS_ROOT/..."` with the `|| echo .` fallback resolves the fallback inside the root; drop the cd (`--project` is enough) or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:373`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `[ ! -r ]` is also true when a concurrent sync has removed `layers.txt`, and the message then says "(permissions)"; test `-e` first — `.agent/project_types/ros2_colcon/adapter.sh:1179`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) the `example.invalid:` row, and the `a:b|a:b` row in `test_ros2_colcon.sh`, also pass on the old code (guards, not proof) — `.agent/scripts/tests/test_register_project.sh:1003`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `$margs` carries `$sb` unquoted, so a sandbox path with a space would split — `.agent/scripts/tests/test_ros2_colcon.sh:5313`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) "asks one yes before anything is fetched" could add the yes per extra distro, to keep in step with the skill — `docs/design.md:571`
+
+### False positives
+- (Gemini, in Local Review @ `8d7abd21`) the new `cd '<root>' && "$WS_ROOT/.agent/scripts/adapter"` breaks without `~/.claude/agent-workspace-root` — ruled there: every snippet in the skill shares the fallback, and onboarding runs in the root, so the `cd` changes no directory; not re-ruled here.
