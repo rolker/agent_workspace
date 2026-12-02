@@ -1168,6 +1168,48 @@ test_signal_after_check_exited() {
     assert_eq "writer: caught by the backstop" "failed: changed during check alpha" "$(st "$d" alpha writer)"
 }
 
+test_leftover_worker_stopped() {
+    echo "TEST: a worker a check leaves behind is stopped when the check exits, before the second snapshot"
+    local d p pidfile worker
+    d="$(make_sandbox)"
+    settings "$d"
+    p="$(make_single_project "$d" alpha leaver)"
+    pidfile="$d/worker.pid"
+    # run starts a worker in the background that writes to the repo two
+    # seconds later, and exits 0 at once.
+    mkcheck "$d" leaver 'needs:\n' "        sh -c 'echo \$\$ > \"$pidfile\"; sleep 2; echo leaked >> \"$p/README\"' & sleep 0.3; exit 0"
+    bg "$d" run >/dev/null 2>&1 || true
+    sleep 3
+    worker="$(cat "$pidfile" 2>/dev/null || true)"
+    assert_eq "the worker is gone" "no" "$([ -n "$worker" ] && kill -0 "$worker" 2>/dev/null && echo yes || echo no)"
+    [ -z "$worker" ] || kill "$worker" 2>/dev/null || true
+    assert_eq "nothing was written after the check" "no" "$(grep -q leaked "$p/README" && echo yes || echo no)"
+    assert_eq "leaver ran" "ran: " "$(st "$d" alpha leaver)"
+}
+
+test_describe_leftover_does_not_hold_the_run() {
+    echo "TEST: a process describe leaves behind holding its output does not hold the run"
+    local d t0 took left
+    d="$(make_sandbox)"
+    cat > "$d/checks/holder" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) sleep 23 & echo \$! > "$d/holder.pid"; printf 'needs:\\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/holder"
+    settings "$d" background_checks=holder
+    t0="$(date +%s)"
+    bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the run did not wait for it (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "holder ran" "ran: " "$(st "$d" _workspace holder)"
+    left="$(cat "$d/holder.pid" 2>/dev/null || true)"
+    assert_eq "the describe leftover is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
+    [ -z "$left" ] || kill "$left" 2>/dev/null || true
+}
+
 test_describe_write_seen() {
     echo "TEST: backstop: a write made by describe is seen (the baseline is taken before describe)"
     local d p
@@ -1258,6 +1300,8 @@ ALL_TESTS=(
     test_switched_on_root_kept_with_many_roots
     test_interrupt_stops_the_run
     test_signal_after_check_exited
+    test_leftover_worker_stopped
+    test_describe_leftover_does_not_hold_the_run
     test_describe_write_seen
     test_snapshots_inside_the_budget
 )

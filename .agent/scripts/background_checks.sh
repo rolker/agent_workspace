@@ -31,12 +31,18 @@
 #   later root and exits 128 + the signal number. A check that had already
 #   exited when the signal came (just after, or as, it exited) keeps its own
 #   result, and the backstop's second snapshot is still taken for it, in
-#   the foreground. A check runs in the
-#   background and the runner waits for it, so the signal is handled at
-#   once; describe, the probes and `adapter repos` run in the foreground
-#   and are waited out (each bounded). BG_TEST_SIGNAL_AFTER_WAIT
+#   the foreground. A check's run and its describe run in the background
+#   and the runner waits for them, so the signal is handled at once (a
+#   describe stopped so is `skipped: run interrupted (<signal>)`); the
+#   probes and `adapter repos` run in the foreground and are waited out
+#   (each bounded). BG_TEST_SIGNAL_AFTER_WAIT
 #   (<signal>:<file>) is a test hook only: once a wait returns and <file>
 #   exists, the runner removes it and sends itself <signal>.
+#
+# Leftovers: describe, run and mark-wrong each run as a process group of
+#   their own; when one exits, whatever is left of its group (a worker it
+#   started in the background) gets TERM, then KILL after the grace, before
+#   the backstop's second snapshot is taken. A check leaves nothing running.
 #
 # mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
 #   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
@@ -279,13 +285,24 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 # ---- pre-skips ----
 
 # describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
-# D_MARK_WRONG. Returns 1 (reason in D_ERROR) when describe fails.
-D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""
+# D_MARK_WRONG. Returns 1 when describe fails (reason in D_ERROR) or was
+# stopped by a signal (D_SKIP set to the skip reason). describe runs
+# through run_bounded, like the check's run: its output goes to a file, so
+# a process it leaves behind cannot hold the runner, and its process group
+# is stopped when it exits.
+D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""
 describe_check() {
-    local script="$1" out err rc=0 line key value
-    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""
+    local script="$1" out o err rc=0 line key value lim
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""
     err="$(mktemp -p "$WORK")"
-    out="$(cd "$WORK" && timeout --kill-after="$GRACE" "$(bounded 30)" "$script" describe </dev/null 2>"$err" 9>&-)" || rc=$?
+    o="$(mktemp -p "$WORK")"
+    lim="$(bounded 30)"
+    run_bounded "$WORK" "$lim" "$o" "$err" "$script" describe || rc=$?
+    if [ "$RB_CUT" -eq 1 ]; then
+        D_SKIP="run interrupted ($STOP)"
+        return 1
+    fi
+    out="$(cat "$o")"
     if [ "$rc" -ne 0 ]; then
         D_ERROR="describe failed (exit $rc)"
         local t
@@ -506,14 +523,20 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
         rm -f "${BG_TEST_SIGNAL_AFTER_WAIT#*:}"
         kill -s "${BG_TEST_SIGNAL_AFTER_WAIT%%:*}" "$$"
     fi
+    RB_MS=$(( ($(date +%s%N) - ns0) / 1000000 ))
     if [ -n "$STOP" ]; then
         # A signal that interrupted the wait as the child exited leaves the
         # wait's 128 + n in rc: the child's own code comes from waiting
         # again (bash keeps it; 127 is an older bash that does not).
         rc2=0; wait "$CHILD_PID" 2>/dev/null || rc2=$?
         [ "$rc2" -eq 127 ] || rc="$rc2"
-        # What is left of the group (timeout gone, a child that ignores
-        # TERM) gets the grace, then KILL.
+    fi
+    # What is left of the child's group (a worker it left behind, or a
+    # process that ignores TERM after a signal) is stopped after every run,
+    # not only after a signal: TERM, the grace, then KILL. So nothing a
+    # check started runs on past its record, writes after the backstop's
+    # second snapshot, or holds on after the lock is released.
+    if kill -TERM -- "-$CHILD_PID" 2>/dev/null; then
         for (( i = 0; i < GRACE * 10; i++ )); do
             kill -0 -- "-$CHILD_PID" 2>/dev/null || break
             sleep 0.1
@@ -522,7 +545,6 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
     fi
     RB_CUT="$CHILD_CUT"
     CHILD_PID=""
-    RB_MS=$(( ($(date +%s%N) - ns0) / 1000000 ))
     return "$rc"
 }
 
@@ -611,7 +633,12 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     local budget eff cut_by_deadline=0 out err rc reason status state outcome t
     R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0
     if ! describe_check "$script"; then
-        R_STATUS=failed; R_REASON="$D_ERROR"; return 0
+        if [ -n "$D_SKIP" ]; then
+            R_STATUS=skipped; R_REASON="$D_SKIP"
+        else
+            R_STATUS=failed; R_REASON="$D_ERROR"
+        fi
+        return 0
     fi
     if needs_word "$D_NEEDS" model; then
         if [ -z "$MODEL" ]; then

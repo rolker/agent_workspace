@@ -103,6 +103,11 @@ branch, `refs/bugs`) are not compared, since a fetch or another session moves th
 content of an untracked file that was already there. A forge write that goes around the wrapper cannot
 be seen by the runner; the contract and code review cover it.
 
+A check leaves nothing running. `describe`, `run` and `mark-wrong` each run as a process group of their
+own, and when one exits the runner stops whatever is left of that group (TERM, then KILL after its
+grace) before the second snapshot, so a worker started in the background cannot write after the
+backstop has looked.
+
 ## Example
 
 The test fixture `.agent/scripts/tests/fixtures/background_checks/example` is a whole check. It
