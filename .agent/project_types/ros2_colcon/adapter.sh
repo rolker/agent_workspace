@@ -1344,7 +1344,9 @@ print(SEP.join(("layout", layout, " ".join(names))))
 # _RC_TOOL_CONFIG_WHY (what went wrong, for a message) and returns 1: an
 # exit other than 0 and 1, no format-1 document, no layout of those two.
 # It never sees a stopped move (_rc_tool_usable refuses moving.yaml
-# first); an init cut short always has config.yaml, and reads flat.
+# first). An init cut short has config.yaml, written before any clone,
+# with the layout that init was given: flat, or distro-dirs for an
+# init --distro-dirs (the tool's init.py records LAYOUT_DISTRO_DIRS then).
 _rc_tool_config_layout() {
     local root bin py doc lines rc=0 prc=0 rest
     _RC_TOOL_CONFIG_LAYOUT=""
