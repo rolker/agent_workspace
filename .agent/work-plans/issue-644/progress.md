@@ -804,3 +804,45 @@ The Plan Review at 8a760fb8 is needs-work with one must-fix and four suggestions
 - F3: `--no-ext-diff --no-textconv` in the fixed arguments; `core.fsmonitor=false`, `diff.external=` and `core.pager=cat` through `GIT_CONFIG_COUNT`/`KEY`/`VALUE`; `GIT_LITERAL_PATHSPECS=1`.
 - F4: each git command's construction is written down and tested: `git show <sha>:<path>`, `git log --grep=<p>`, and options before `--end-of-options <ref>`.
 - F5: the path check is textual (no resolving against the checked-out files); a read from a git tree does not follow a symlink.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-644 at `5fbccbfd`
+
+Part (b): the done-and-never-closed check, its readers, state, mark-wrong, the measure, and the two runner changes. Parts (c) and (d) not built.
+
+- `354c7974` runner: `output_problem` requires each `evidence` entry to be an object of string `repo`, `ref`, `note`, and `first_seen` a real `YYYY-MM-DD` date (strptime, mktime, strftime round trip), the field named; `check_body` exports `BG_DEADLINE`; header, knowledge contract table, design `Now` text; tests for each bad case and both deadline cases.
+- `48e61c4d` `.agent/background_checks/done_not_closed` (shim on the tracked helpers) and `done_not_closed_lib/` (`main`, `items`, `evidence`, `readonly_exec`, `tools`, `model`, `judge`, `state`); setting `background_max_items` in `_settings.sh` and `settings.local.example`.
+- `16514f33`, `5fbccbfd` `test_done_not_closed.py` (61 tests, through `test_done_not_closed_unit.sh`), `test_done_not_closed.sh` (real runner and shim), `fixtures/background_checks/fake_chat_server.py`, `ROOT_READERS` entries.
+- `c5c4aa2f` knowledge note section on the check; design: first-check item moved to `Now`, Change log row (file 1456 lines).
+
+F1 to F5 (owner's checkpoint), each with a test in `test_done_not_closed.py`:
+- F1: the item wall (180 s) is tested before every request and every tool call; each git call is capped at the item's time left (`GitEvidence.deadline`); at most 5 citations checked within 30 s. Worst item, in `judge.py`: 20 (prompt counts) + 180 + 120 + 2 x 120 + 30 = 590 s; margin 620 s before `BG_DEADLINE`. Tests `test_slow_tool_ends_in_time` (a git that sleeps 60 s on grep: the item ends at its wall, the run exits 0 with the other item's finding), `test_time_bound`, `test_at_most_max_cites_checked`, `test_worst_case_numbers`, `test_deadline_near_keeps_findings`.
+- F2: a model ref is resolved once (`rev-parse --verify --end-of-options <v>^{commit}`), must be reachable from the default ref (`rev-list --max-count=1 <sha> ^<default>`), and only the sha is used after; `GIT_NO_REPLACE_OBJECTS=1`. Tests `test_ref_resolved_once_and_reachable_only` (other branch, stash, `refs/stash`, reflog refused; later argv holds the sha, not the text), `test_replace_objects_ignored`.
+- F3: `--no-ext-diff --no-textconv` in `show`, `log`, `grep` (`blame` has `--no-textconv`); `core.fsmonitor=false`, `diff.external=`, `core.pager=cat` via `GIT_CONFIG_COUNT/KEY/VALUE`; `GIT_LITERAL_PATHSPECS=1`. Tests `test_repo_config_cannot_run_a_command` (repo config with diff.external, a textconv driver, fsmonitor and pager each set to touch a marker: never touched), `test_literal_pathspecs`.
+- F4: every command form written down in `readonly_exec.py`'s header and built by one builder each. Test `test_argv_forms` (`git show <sha>:<path>`, `git log --grep=<p>` with no `-e`, options before `--end-of-options <ref>`, each form run against the fixture).
+- F5: `check_path` is textual (relative, no `..`, no leading `/`, `:` or `-`); reads are `git show <sha>:<path>`. Tests `test_path_check_is_textual` (a file only at the default ref reads), `test_symlink_read_from_tree` (prints the link target).
+
+Suites run (each on its own):
+- `test_background_checks.sh`: `=== Results: 233 passed, 0 failed ===`
+- `test_done_not_closed_unit.sh`: `Ran 61 tests in 8.594s` `OK`
+- `test_done_not_closed.sh`: `=== Results: 36 passed, 0 failed ===`
+- `test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 426 passed, 0 failed`
+- `test_skill_paths.sh`: `test_skill_paths: 289 passed, 0 failed`
+- `test_sitrep_checks.sh` (names `_settings.sh`): `test_sitrep_checks: 305 passed, 0 failed`
+- `test_capture.sh` (names `settings.local.example`): `test_capture: 41 passed, 0 failed`
+black, flake8 and pylint pass on the new Python files (pre-commit `--files`); shellcheck on the shim and suites. The full pre-commit pass is left to the host.
+
+Departures from the plan:
+- Margin 620 s, not 600: recomputed for F1 with the prompt's change counts (20 s) and the citation budget (30 s).
+- The shim runs `python3 -I -B`: the plan's `env PYTHONDONTWRITEBYTECODE=1 python3 -I` writes bytecode, since `-I` ignores `PYTHON*` variables (the chain test caught it); `main.py` also sets `sys.dont_write_bytecode`.
+- Order is never-tried first, then longest since tried (not since judged), so an item left unjudged (malformed, transport) does not take the head of every night.
+- `slugs.tsv` keeps every slug with `ok`, `denied` or `unchecked`; only `ok` is read.
+- A symlink is never refused by resolving on disk (F5 replaces that rule): a tree read prints its target.
+- `git blame` takes the resolved sha bare before `--` (it reads the argument after `--end-of-options` as a revision even past `--`); only fixed values reach it.
+- A row whose Issue cell names any issue is never a roadmap item (same outcome as the plan's rule: its issue is read when open and the root's).
+- A standing finding whose item was edited is not shown until judged on the new text.
+
+Gaps: not run against a real model or server (the owner's to switch on); no `--dry-run` run separately (the chain suite drives the real runner); the library files map to every suite in `suites_for_files.sh` (no code names them); `context_full` uses `prompt_eval_count >= num_ctx` as the plan says, untested against a real server's truncation; no `script_reference.md` row, as no script was added under `.agent/scripts/` other than tests.
