@@ -1718,4 +1718,4 @@ Dismissed: gemini's swallowed rc 2 of `ci_wait_project_of_root` (round 1: a malf
 
 ### Findings
 - [ ] (suggestion) `_ci_review_poll_state` takes an empty body, `{}` or a page with null or missing `check_runs` as a clean read (verified: each gives `{"check_runs":[]}` rc 0), which clears the never-path review hold, a held one included; return `error|` unless every page carries a `check_runs` array, add a test, and change the skill suite's gh stub from `{}` to `{"check_runs":[]}` (codex) — `.agent/scripts/merge_pr.sh:1918`
-- [ ] (suggestion) Stale stub comment: the never path no longer reads the commit status since 3cf49cde — `.agent/scripts/tests/test_merge_pr_skill.sh:79`
+- [x] (suggestion) Stale stub comment: the never path no longer reads the commit status since 3cf49cde — `.agent/scripts/tests/test_merge_pr_skill.sh:79`

@@ -76,7 +76,8 @@ elif [ "$1" = "pr" ] && [ "$2" = "comment" ]; then
 elif [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo 0; exit 0
 elif [ "$1" = "api" ]; then
     # Only the ci_wait=never case reaches `gh api` (every other case passes
-    # --no-wait): the review commit's check-runs and status, none running.
+    # --no-wait): the review commit's check-runs, none running. The never
+    # path reads no commit status.
     echo '{}'; exit 0
 else exit 1; fi
 EOF
