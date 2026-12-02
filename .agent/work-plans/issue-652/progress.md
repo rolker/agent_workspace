@@ -505,3 +505,53 @@ Also: run `test_register_session_root.sh` with the register suites for commits 5
 - Registration's dry run stays a preview of the location's form and says so; it does not copy the tool's URL rules. Making it refuse everything `init` refuses needs a tool command that checks a location without fetching, a pull request of its own. Undoing it: that tool command, later.
 - The hyphenated distro name is closed with no code change, for the reason in direction 2.
 - Proceed on a needs-work plan review with its items as directions, no second plan review (the lighter level allows one).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 15:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-652 at `656bf568`
+
+Part 2 (issue boxes 4 to 12 and issue 656's change-log row), the plan brought in line with the checkpoint's five directions in its first commit (94fbc027). Each box's fault was first shown by its new test failing on the unchanged code.
+
+- Box 11 (45eb7318): an unreadable flat `layers.txt` was reported as having no `# distro:` line (confirmed with `chmod 000`). `_rc_tool_flat_select` now tests `-r` first and says "cannot be read (permissions)". Test in test_tool_flat_root; skipped with a message when run as root.
+- Box 12 (67ef271a): a `.worktree-repos` that was a dangling link, a directory or a named pipe fell through as no record (confirmed). Any existing entry that is not a regular file is now refused by name without being read, so a pipe never reaches `head`. Test rows: dangling link, directory, FIFO under `timeout 20`, and a link to a regular file still read.
+- Box 10 (66f77ca6): `.agent/projects.local.example` said to run `init` by hand for a manifest in a git repo. It now names `--manifest <repo url> --manifest-path <file> [--manifest-ref ...]`. No test reads that text; it was checked against register's usage text.
+- Box 6 (e0d67891): registering under a parent that holds `.repos-manifest` passed the dry run, and the real run then registered and rolled back (confirmed). The dry run now walks the physical parents (`pwd -P` from the nearest existing directory) to `/`, like the tool's `find_system`. Test rows: dry and real runs refuse and write nothing, including a root reached through a link into the holder's tree; a sibling passes.
+- Box 8 (27ca40ad): an existing directory `a:b` given as `--manifest` got the URL message (confirmed). Anything on disk by that name is now refused as not a regular file before the URL check. A missing `a:b` keeps the URL message.
+- Box 7 (1e966cff): `adapter setup --manifest <relative non-file>` reached `init` relative to the root (confirmed with the stub's argument log). A path by the tool's own rule (no `:` before the first `/`) is now made absolute from the calling directory, lexically. A location such as `a:b` is passed as given.
+- Box 4 (399e9df1): with `moving.yaml` present, both "set up already" entry points printed that message and a `<distro>` placeholder (confirmed). Each now runs `_rc_tool_usable` first, so the stopped-move refusal names `add-distro fakefox2`. The case with no `moving.yaml` is unchanged.
+- Box 9 (84d49d46), direction 1: `user@host:` was told to add `--manifest-path` and then to drop it (confirmed). Both uses now go through `manifest_is_url`. There is no bash mirror of the tool's other URL rules. design.md and the register header say the dry run checks the location's form only and leaves the rest of the URL to `init`, whose refusal rolls the registration back. The box's second half is to be ticked with that reason.
+- Box 5 (0c9879b8), direction 4: when the user names several distros, the onboard-project skill sets up the first with `--distro-dirs`. After `STATUS=registered` it adds each other distro with the adapter's `setup --distro <next>`. Each of those fetches repos and has its own yes, which the first yes does not cover. A single distro stays flat. Tests: a real-tool adapter test (`test_tool_real_distro_dirs_then_setup_distro`) and a text check in test_skill_paths.sh.
+- Issue 656, hyphenated distro name (direction 2): no code change. The adapter accepts only `^[a-z0-9_]+$` as a distro name everywhere else, and `_rc_tool_flat_select` refuses a `# distro:` line with a hyphen. Naming such a distro in the flat refusal would point at a root that the next call refuses. For the host to carry to issue 656; neither issue was edited or commented on.
+- Issue 656, change log (656bf568): added the missing row "Main merged into issue 652's branch" (aca0bb16 of main ccd6c96a, count 1466, the merged file's at the time) and this part's row (count 1468 = `wc -l docs/design.md` at that commit).
+
+Suites, each run in full with bash at 656bf568:
+- test_ros2_colcon 1810 passed, 0 failed, 0 skipped
+- test_register_project 447/0
+- test_register_session_root 100/0
+- test_skill_paths 293/0
+- test_adapter 267/0
+- test_project_file 815/0
+- test_project_registry 423/0
+- test_ros2_colcon_test_limits 268/0, 1 skipped
+- test_background_checks 221/0
+- test_worktree_create 113/0
+- test_project_integration_audit 286/0
+- test_merge_pr_skill 138/0
+- test_merge_pr 187/0
+- test_fresh_clone_no_project 26/0
+- test_validate_workspace_stale 126/0
+- test_script_tests_hook_scope 419/0
+- test_session_root 105/0
+- test_design_anchors 82/0
+- test_sitrep_checks 305/0
+- test_sitrep_root 93/0
+- test_discover_governance 32/0
+- test_project_documents 204/0
+- test_update_roadmap 26/0
+- test_real_case_path 10/0
+
+The full pre-commit pass is left to the host.
+
+Differs from the plan's order: box 6 (the plan's commit 8) was committed before boxes 8, 7 and 4 (commits 5 to 7). Each commit stands alone.
