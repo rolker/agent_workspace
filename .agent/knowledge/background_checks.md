@@ -164,8 +164,8 @@ jq . <background_results>/_workspace/results.json
 `.agent/background_checks/done_not_closed` (issue #644 part (b)) looks for work that was done and
 never closed. For each open issue and roadmap note of a root, a local model with read-only tools reads
 the root's repos at their default branches and answers done, partly done or not done. Only "done" and
-"partly done" become findings, and only with a citation the code has verified (a commit on the repo's
-default branch, or a file that exists there). `describe` says `needs: model card`, `timeout: 3000` and
+"partly done" become findings, and only with a citation the code has verified as evidence that the
+work was done since the item was written (the rule is under "Citations" below). `describe` says `needs: model card`, `timeout: 3000` and
 `mark_wrong: yes`. Switch it on with `background_checks=done_not_closed`; `background_max_items`
 (default 60) caps the items the model judges per night.
 
@@ -182,8 +182,10 @@ What it reads:
 - Open issues through `gh issue list`, only from repos the signed-in account can push to (`gh repo
   view` answers ADMIN, MAINTAIN or WRITE), so a third-party repo of a manifest does not fill the
   night; a failed permission lookup leaves that repo out for the night (`slug_unchecked`). A list as
-  long as its limit (1000) is not complete: nothing in that repo is taken as closed. Comments are shown
-  to the model but are not part of an item's fingerprint.
+  long as its limit (1000) is not complete: nothing in that repo is taken as closed. Each list may take
+  180 seconds, less when `BG_DEADLINE` (less the time to write the files) is nearer; the roadmap's
+  blame and the newest-change lookups are bounded the same way. Comments are shown to the model but
+  are not part of an item's fingerprint.
 - Roadmap status-table rows with no issue and a status that is not finished (the sit-rep's finished
   test), and bullets under a `To Consider` or `Unphased` heading. A row that names an issue is never an
   item: its issue is read when it is open and one of the root's, a closed one is a stale row the
@@ -202,16 +204,45 @@ manifest repository that is not the root stays a known gap.
 The wrapper. Anyone can file an issue, so an item's text is untrusted; it steers the model, and every
 pattern, ref and path the model gives reaches git on this machine. The model's tools never write,
 reach the network, run a command or read outside the root's repos. Every process a tool call can
-cause is started by `readonly_exec.run`: only `git -C <a repo of the root>` with `grep log show diff
-rev-parse cat-file ls-tree rev-list for-each-ref blame`, never a shell and never `gh`. A model value
-goes only after `-e`, `--grep=`, `--end-of-options` or `--`, never starts with `-`, and a path is
+cause is started by `readonly_exec.run`: only `git -C <a repo of the root>` with `grep log show
+rev-parse cat-file rev-list blame`, never a shell and never `gh`. A model value goes only after `-e`,
+`--grep=`, `--end-of-options` or `--`, never starts with `-` (an abbreviation git would expand to a
+refused option is refused too), and a path is
 checked as text (relative, no `..`); files are read from git trees, which print a symlink's target and
 never follow it. A ref is resolved once to a sha that must be reachable from the default branch (no
-stash, reflog entry or other branch). Git runs with no global or system config, no replace objects,
-literal pathspecs, `--no-ext-diff --no-textconv`, and `core.fsmonitor=false`, `diff.external=` and
-`core.pager=cat` set through `GIT_CONFIG_COUNT`; each call is capped at 60 seconds (less when the item
-has less) and 200 KB. The module's header lists how each command is built. The model's answer is
-untrusted too: it is parsed against a schema and each citation is checked in code.
+stash, reflog entry or other branch). Git runs as `git --no-pager` with no global or system config, no
+replace objects, literal pathspecs, no lazy fetch (`GIT_NO_LAZY_FETCH=1`), `--no-ext-diff
+--no-textconv --no-show-signature`, and `core.fsmonitor=false`, `diff.external=`, `core.pager=cat`,
+`log.showSignature=false`, `diff.submodule=short`, `submodule.recurse=false` and `protocol.allow=never`
+set through `GIT_CONFIG_COUNT`, which wins over the repo's own config. A repo's own config is untrusted
+too: git has no switch that ignores it, so the module's header lists each key that could make an
+allowed command start a program, write a file or reach the network, and how each is neutralised.
+Each call is capped at 60 seconds (less when the item has less) and 200 KB; a result cut at 200 KB
+reaches the model as a partial answer that says so. The module's header lists how each command is
+built. The model's answer is untrusted too: it is parsed against a schema, each citation is checked
+in code, control characters and line breaks in its summary and notes are made spaces before they are
+written, and a shape nobody foresaw in its output or the server's makes that item an item error (its
+reason kept in the state) while the run goes on.
+
+Citations. A finding's citation must be evidence that the work was done since the item was written:
+
+- a commit is named by its id (hex, 7 or more digits; `HEAD` or a branch name never verifies), is
+  reachable from the default branch, and was committed after the item was written;
+- a file exists at the default branch, is not under `.agent/work-plans/` (records the review loop
+  writes itself), and was last changed on the default branch after the item was written.
+
+With no date for the item nothing verifies. At most five citations are checked, within 30 seconds.
+
+A repo git refuses (one another user owns: the check reads no global config, so a `safe.directory`
+entry there is not seen, and the isolation is kept) or whose default branch does not resolve is not
+searched: `counts.json` counts it in `repos_not_searched`, stderr names it with the reason, and when no
+repo is left the skip reason is `no repo searchable (<repo>: <why>; ...)`.
+
+A repo that is a partial clone (some objects never downloaded) is read without fetching, so a file
+whose content is not on the machine cannot be read or searched. A search there that could not read
+every file says "may be short", a read or diff that fails names the partial clone, the prompt marks
+the repo, and `counts.json` holds `partial_repos` and `short_answers`, so a short answer is not read
+as "not there".
 
 Time: each item has a 180-second wall for its tool rounds, tested before every request and every tool
 call, and each git call is capped at the item's remaining time. The worst an item can take is 590
@@ -223,9 +254,13 @@ State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_
 judged again when it is new, its title or body changed, the check's version changed, or its last answer
 was not done (or not judged) and a repo's default branch moved. `mark-wrong <id>` takes a finding
 shown now and appends one line (safe while a run is going); the finding stays hidden until the item
-closes or its title or body changes. The measure counts findings shown, marked wrong and closed
+closes or its title or body changes. The run keeps the byte offset it has read in the log, with a hash
+of the bytes before it: a log truncated or replaced is read again from the start, skipping lines older
+than the last one applied. The measure counts findings shown, marked wrong and closed
 afterwards; `counts.json` says what each item came to (judged, reused, malformed, uncited,
-not_judged_time and the rest).
+item_errors, context_full, not_judged_time and the rest). An item is `context_full` when its prompt
+is larger than the model's context holds, by a bound the check computes before sending (about three
+characters a token) or by the server's own count.
 
 ## The result file
 
