@@ -273,3 +273,22 @@ CONFLICT (content): Merge conflict in docs/design.md
 (read with `git merge-tree --write-tree --name-only HEAD origin/main`; no trial worktree was made.) A pass run in the issue's worktree on fcfcb2a8 alone, main not merged in, exited 0 with every hook passed; it does not stand, since main is not in it.
 
 The fix pass merges ccd6c96a1c703514ef42c1fb05935765557f5ca9 into the branch, keeps both sides in `docs/design.md`, and changes nothing else.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-652 at `aca0bb16`
+**Addressed**: Checkpoint (After: publish, Decision: address) at 2026-12-02 14:39 -05:00 — the trial merge with main ccd6c96a conflicting in `docs/design.md`
+**Commits**: aca0bb16 (merge of ccd6c96a1c703514ef42c1fb05935765557f5ca9)
+
+### Actions
+- [x] (must-fix) Merge main ccd6c96a into the branch, keeping both sides in `docs/design.md` — `docs/design.md:1409` (aca0bb16). One hunk conflicted: the change log, where main added three #550 rows (the triggers part, pull request 651, and two "Main merged into issue 550's branch" rows) and this branch added its #652 row at the same place. Both kept word for word, main's three (already on main) before #652's, as earlier merges ordered them. Main's other `docs/design.md` changes (the Rules paragraph, the Hooks row, the Merge gate `never` text, the 0004 and 0005 register rows) merged without conflict, as did the branch's tool-route bullet.
+
+### Checks
+- `git diff ccd6c96a HEAD --stat`: 6 files, only this branch's: `.agent/project_types/ros2_colcon/adapter.sh`, `.agent/scripts/tests/test_ros2_colcon.sh`, `.agent/work-plans/issue-652/plan.md`, `.agent/work-plans/issue-652/progress.md`, `docs/design.md` (4 +-: the tool-route bullet and the #652 row), `docs/manifest/design.md`; 904 insertions, 24 deletions. Nothing of main's is lost.
+- Neither the branch's lines in `docs/design.md` nor its `docs/manifest/design.md` text mentions CI or pull requests, so main's change makes none of them untrue.
+- `bash .agent/scripts/tests/test_ros2_colcon.sh` on aca0bb16: Results: 1775 passed, 0 failed, 0 skipped.
+- `SKIP=validate-script-tests pre-commit run --files docs/design.md docs/manifest/design.md`: every hook passed or had no files; "Check docs/design.md anchors resolve" passed. The full pre-commit pass is left to the host.
+- The three open suggestions of the Local Review (Pre-Push) entry stay open.
