@@ -147,9 +147,8 @@ import signal
 import subprocess
 import time
 
-ALLOWED_SUBCOMMANDS = frozenset(
-    "grep log show diff rev-parse cat-file ls-tree rev-list for-each-ref blame".split()
-)
+# The subcommands the builders below use, and no other.
+ALLOWED_SUBCOMMANDS = frozenset("grep log show rev-parse cat-file rev-list blame".split())
 CALL_TIMEOUT = 60
 OUTPUT_LIMIT = 200 * 1024
 SHA_RE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -167,6 +166,9 @@ _REFUSED_PREFIX = (
     "--work-tree",
     "--config-env",
 )
+# Long options refused also when abbreviated: git expands an unambiguous
+# prefix (`--outp=x` is `--output=x`), so any prefix of one is refused.
+_REFUSED_LONG = tuple(sorted({o for o in _REFUSED_EXACT | set(_REFUSED_PREFIX) if o[:2] == "--"}))
 
 # Forced over the repo's own config (the module text says why each).
 _CONFIG = (
@@ -285,12 +287,24 @@ def check_argv(argv):
                 raise Refused("a value may not start with '-': %s" % a)
         elif a in _REFUSED_EXACT or any(a.startswith(p) for p in _REFUSED_PREFIX):
             raise Refused("argument refused: %s" % a)
+        elif _abbreviates_refused(a):
+            raise Refused("argument refused (an abbreviation): %s" % a)
+        elif a[:1] == "-" and a[:2] != "--" and "O" in a[1:]:
+            raise Refused("argument refused (a bundle holding -O): %s" % a)
         elif a.startswith("--grep=") and a[len("--grep=") :].startswith("-"):
             raise Refused("a pattern may not start with '-'")
         if a in ("--end-of-options", "--") and prev != "-e":
             after_end = True
         prev = a
     return list(argv)
+
+
+def _abbreviates_refused(arg):
+    """True when arg is a long option git could expand to a refused one."""
+    if arg[:2] != "--" or len(arg) <= 2:
+        return False
+    name = arg.split("=", 1)[0]
+    return any(long.startswith(name) for long in _REFUSED_LONG)
 
 
 def run(argv, timeout=CALL_TIMEOUT):
