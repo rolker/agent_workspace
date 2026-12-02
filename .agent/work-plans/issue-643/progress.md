@@ -507,3 +507,23 @@ All four are fixed as claimed. Status path made absolute before the subshell's c
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2c3fe8cfc4cbc976, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #650 at `f5b869a`
+**Sources**: 3 (Local Review (Codex cold read) @ `9947943f`, Local Review (PR-mode re-review) @ `f5b869a5`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The pull request still has no reviews and no conversation comments. The Codex cold read at `9947943f` raised 1 must-fix (relative TMPDIR loses the status file) and 3 suggestions (unbounded reap after KILL, `kill_strays` pid reuse, the layer bound ends colcon's own group only); the Implementation at `e283bb95` (commits 083b8c08, e283bb95) fixed all four, and the PR-mode re-review at `f5b869a5` confirmed each and approved with no findings. Spot-checked here: `adapter.sh:2275-2278` makes the status path absolute before the subshell's cd; `run_bounded.py` `REAP_WAIT = 10` bounds the post-KILL wait. `review_progress.sh sources` at head `f5b869a` returned no open local findings and no dropped entries. The Implementation states plainly that a real process in uninterruptible sleep was not tested (the bounded reap is tested with a patched wait); that is a stated test limit, not an open finding. CI on `f5b869a5` when read: Validate Documentation and Validate Adapter Contract passed; Lint (pre-commit) and the two repos-manifest test jobs still running (ci_wait is never).
+
+### Findings
+None.
+
+### False positives
+None.
