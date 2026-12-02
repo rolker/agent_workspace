@@ -427,3 +427,57 @@ Pull request 655 (part 1 of 2, boxes 1 to 3) merged as fd83ef95 on the owner's a
 **Plan**: `.agent/work-plans/issue-652/plan.md` at `c2483f42`
 
 Part 1 marked delivered (pull request 655, fd83ef95). Part 2 planned in full as eleven commits (issue boxes 4 to 12 plus two boxes of issue 656: the hyphenated distro name and the change-log row), each with a confirm step, fix and test; the riskiest are boxes 9, 4, 6 and 12, in that order. Box 9 was settled against the tool's own check (`check_git_location`, run on this branch): `https:///x`, `ssh://host`, `user@host:` and a control character after `gh:` are all refused by init, so the dry run must refuse them; the plan mirrors the simple rules in bash and tests them with the tool as oracle, leaving the invisible-Unicode set to init. No box was found not to hold. Open for the plan review: box 9 mirror versus asking the tool.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 15:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #652 — ros2_colcon adapter and registration from a manifest: defects and untrue sentences kept from the triage of deferred suggestions
+**Plan**: `.agent/work-plans/issue-652/plan.md` at `c2483f42`
+**Branch**: `feature/issue-652`
+
+Part 2 only (part 1 delivered in pull request 655). Commit numbers below are the plan table's "Commit" column; box numbers are the issue's.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Eleven commits over eight files fit one code review round only if commit 9's bash mirror is cut (finding 1); otherwise commit 9 is the one to move to a later pull request. |
+| Issue alignment | Needs work | Every box is covered and each has a confirm step. Commit 1 (656's hyphen box) does not hold as a useful change (finding 2). |
+| File targeting | Good | `test_register_session_root.sh` also registers with `--manifest` and should be run for commits 5, 8 and 9 (suggestion). |
+| Consequences | Good | design.md sentences ride with each commit; change-log row last. |
+| Principle alignment | Needs work | "A safeguard has to earn its cost" and "Only what's needed" against commit 9's mirror; "Test what breaks" against commit 10's text check (finding 4). Serves: "Quality of the work" (`README.md#quality-of-the-work`, anchor at README.md:33) and `docs/manifest/design.md#the-tool-route` (:134): checked, present. |
+| ADR compliance | Good | ADR-0017 (design text with each commit), ADR-0013, ADR-0022 (no tool change; finding 1 keeps it so). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment / Scope] Commit 9 (box 9): keep the one URL rule, drop the bash mirror of the tool's URL checks.** The defect the box states is the contradiction: run here, `user@host:` gives `manifest_is_remote`=true and `manifest_is_url`=false, so it is told to add `--manifest-path` and then to drop it. Part (a), one rule, fixes that. Part (b) mirrors a subset of `_Checker.url_path`/`ssh_address`/`authority` (manifest.py:299-410), which also refuses the `<transport>::<address>` form, misplaced brackets and a `%` anywhere in an ssh url; the planned list leaves these out, so the mirror is partial on day one (run here: the tool refuses `ext::sh`; `manifest_is_url` accepts it). The oracle table checks only rows chosen by hand, so it catches a tool rule loosened, never a rule added: it does not keep the copy from drifting. The real run already refuses each of these at init and rolls back, and the dry run passes an unreachable repo or a missing `--manifest-path` the same way, so this is a dry-run preview gap, not harm; R:951's comment already says "the rest of the URL is init's". Resolution: (a) alone, plus one design.md sentence that the dry run checks the scheme and `--manifest-path`, and init the rest of the location. If the owner wants the dry run to match init, the way is to ask the tool through a command that checks a location without fetching (a tool change under ADR-0022, its own pull request), not a module import of `check_git_location` and not a bash copy.
+2. **[Issue alignment] Commit 1 (656, hyphenated distro): widening `_RC_LAYOUT_READER` to the tool's NAME rule names a distro the adapter refuses everywhere else.** The adapter's distro rule is `^[a-z0-9_]+$` at A:464, A:1025, A:1133, A:1176 (`_rc_tool_flat_select`: "invalid ROS distro name" for a `# distro:` line), A:1413 (`setup --distro`) and A:850; a ROS distro is `/opt/ros/<name>`. Printing `sync --distro ros-jazzy` leads to a root whose next call is refused at A:1176. Resolution: tick 656's box with that reason and change nothing, or, if anything, say in the flat refusal that the recorded distro is not one the adapter can use; do not widen the filter.
+3. **[Principle alignment] Commit 3 (box 12): `-e || -L` then `head` blocks on a FIFO.** With the gate widened, a `.worktree-repos` that is a named pipe reaches `head -n1` and hangs the call (today `-f` skips it). Resolution: keep reading only a regular file; refuse any other existing entry (`-e || -L` but not `-f`) by name without reading it ("is not a regular file"), and let `head` fail only for an unreadable regular file. The test adds the FIFO row (`mkfifo`) with a timeout.
+4. **[Principle alignment] Commit 10 (box 5): the text check is no test of the sequence; test the sequence.** A grep that two sentences are in SKILL.md shows they are there, not that they work. The sequence itself is testable and has no test: the existing stub test (ii) covers `add-distro` on a distro-dirs root, and the real-tool tests init distro-dirs with one distro only (`test_tool_real_init_and_sync`, test_ros2_colcon.sh:5446). Run here with the real tool (scratchpad, manifest listing fakefox and fakefox2): `init --distro-dirs --distro fakefox` exit 0; `status --json` (no `--distro`) exit 0, `layout` distro-dirs, `recorded_distros` [fakefox]; `add-distro fakefox2 --yes` exit 0, both distro directories and resolves present. So the sequence works through the tool on a fresh root; add the adapter half (`setup --distro fakefox2` after that init) as a real-tool test beside test_tool_real_init_and_sync. The skill text must also say whether the one yes covers the later `setup --distro <next>` calls, each of which fetches repos; the plan's wording ("after the yes for the first setup") leaves it open.
+5. **[File targeting] Commit 8 (box 6): walk the physical path, as `find_system` does.** `find_system` (system.py:334) walks `Path(os.getcwd())` and every parent to `/`, with `os.path.lexists`: physical, and it does not stop early. R's `abs_path` (R:685) gives a physical path only when the root exists; for a new root it is lexical, so a `dirname` walk of `/a/link/new` (link to `<system>/sub`) checks `/a`, not `<system>`, and the dry run passes where init refuses. Resolution: resolve the nearest existing ancestor with `pwd -P` and walk from there, `-e || -L` on each `.repos-manifest`, to `/`; add a test row with a link in the path.
+
+### Answers to the host's six points
+
+1. Box 9: see finding 1. The mirror is not right; one URL rule plus a stated residual is. Asking the tool is right only through a tool command (not available today; the dry run already requires the tool installed at R:~995, so calling it would add no dependency).
+2. Box 6: the check sits inside `if [ -n "$MANIFEST" ]`, so only registrations that run init are affected; init under such a parent always refuses today (run here: init in `<system>/inner` gives "a system is already set up in <system>"), so nothing that works is refused. No worktree or test sandbox registers a manifest root under a holder (test_register_project.sh:865's `mroots/setup` is used only as a root; no `.repos-manifest` in `$HOME`, `/tmp`, `/` or the workspace). The walk must be physical and run to `/` (finding 5).
+3. Box 4: `_rc_tool_usable` (A:1207) returns 0 on a usable root, so the "set up already" text is unchanged there; on an unusable one both old and new paths return 1, and the new text (stopped move naming `adding:`, or `_rc_tool_unusable`'s "fix or remove") is truer than "set up already". Registration never reaches these calls (it refuses a root holding `.repos-manifest` first). No new refusal, no worse message found.
+4. Box 5: the sequence works on a fresh root through the tool (run above) and through part 1's guard (status's `layout` is distro-dirs right after init); a text check is not a real test (finding 4).
+5. Box 12: the reading is right: A:123-124 and design.md:266 speak of `.worktree-repos`. `-e || -L` refuses nothing that works today (no code writes a directory or link there; no test builds one), but opens a hang on a FIFO (finding 3).
+6. Hyphen: does not work in the rest of the adapter (finding 2).
+
+### Summary
+
+Nine of the eleven commits are sound as planned. Drop commit 1 (tick 656's box), cut commit 9 to its one URL rule, and tighten commits 3, 8 and 10 as above; the result fits one code review round.
+
+### Recommended Actions
+
+- [ ] Commit 9: one URL rule only; design.md says what the dry run leaves to init; no bash mirror, no oracle table (finding 1)
+- [ ] Commit 1: tick 656's hyphen box with the reason (the adapter's distro rule), no code change (finding 2)
+- [ ] Commit 3: refuse a non-regular `.worktree-repos` without reading it; FIFO test row (finding 3)
+- [ ] Commit 10: real-tool adapter test of init distro-dirs then `setup --distro <next>`; skill says whether the one yes covers the adds (finding 4)
+- [ ] Commit 8: physical walk from the nearest existing ancestor to `/`; test with a link in the path (finding 5)
+- [ ] Suggestion: run `test_register_session_root.sh` with commits 5, 8 and 9
