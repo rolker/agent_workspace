@@ -51,11 +51,18 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 INPUT="$(cat 2>/dev/null)" || exit 0
 [[ -n "$INPUT" ]] || exit 0
-FIELDS="$(jq -r '[(.session_id // "" | tostring),
-                  (.workspace.project_dir // .workspace.current_dir // .cwd // "" | tostring)]
-                 | @tsv' <<< "$INPUT" 2>/dev/null)" || exit 0
-IFS=$'\t' read -r SID DIR <<< "$FIELDS"
-[[ -n "${SID:-}" && -n "${DIR:-}" ]] || exit 0
+# Each value NUL-ended and read back as it is: an empty value keeps its
+# place, a backslash stays one, and an empty string falls back to the next
+# folder as a missing one does. field() is the first of its alternatives
+# that is neither null nor "".
+mapfile -d '' -t F < <(jq -j '
+    def field(f): [f | select(. != null) | tostring | gsub("\u0000"; "")]
+                  | map(select(. != "")) | (.[0] // "");
+    field(.session_id), "\u0000",
+    field(.workspace.project_dir, .workspace.current_dir, .cwd), "\u0000"' <<< "$INPUT" 2>/dev/null)
+SID="${F[0]:-}"
+DIR="${F[1]:-}"
+[[ -n "$SID" && -n "$DIR" ]] || exit 0
 [[ "$SID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || exit 0
 
 STATUS_DIR="$HOME/.claude/agent-status"

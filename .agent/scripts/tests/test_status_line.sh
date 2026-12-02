@@ -257,6 +257,19 @@ out="$(draw status_line_lines.sh "$(payload c1 "$OUTSIDE" "$PROOT")")"
 [[ -z "$out" ]] && pass "started outside, now in a root: not drawn" || fail "current_dir won over project_dir ($out)"
 out="$(draw status_line_lines.sh "$(jq -cn --arg c "$WSC" '{session_id: "c1", cwd: $c}')")"
 [[ "$out" == *"the work"* ]] && pass "with no workspace object, .cwd decides" || fail ".cwd fallback"
+# Fields are read as they are: an empty string falls back as a missing
+# value does, and a backslash in a folder name stays one.
+out="$(draw status_line_lines.sh "$(jq -cn --arg c "$WSC" '{session_id: "c1", cwd: $c, workspace: {project_dir: "", current_dir: $c}}')")"
+[[ "$out" == *"the work"* ]] && pass "an empty project_dir falls back to current_dir" || fail "empty project_dir did not fall back ($out)"
+out="$(draw status_line_lines.sh "$(jq -cn --arg c "$WSC" '{session_id: "", cwd: $c}')")"; rc=$?
+[[ "$rc" -eq 0 && -z "$out" ]] && pass "an empty session_id: prints nothing (the folder is not read as the id)" || fail "empty session_id (out=$out)"
+BS_DIR="$WSC/back\\slash"
+mkdir -p "$BS_DIR"
+printf 'the work\nWORKING: x\n' > "$STATUS_DIR/c2"
+out="$(draw status_line_lines.sh "$(payload c2 "$BS_DIR")")"
+[[ "$out" == *"the work"* && "$(cat "$STATUS_DIR/.c2.dir")" == "$BS_DIR" ]] \
+    && pass "a folder with a backslash: in scope, drawn, recorded with one backslash" \
+    || fail "backslash folder (out=$out record=$(cat "$STATUS_DIR/.c2.dir" 2>/dev/null))"
 
 # ----------------------------------------------- status_line_command.sh ---
 out="$(draw status_line_command.sh "$(payload c1 "$PROOT" "$PROOT/src")")"
@@ -265,6 +278,14 @@ out="$(draw status_line_command.sh "$(payload c1 "$PROOT" "$PROOT/src")")"
     || fail "status_line_command.sh ($(cat -v <<< "$out"))"
 out="$(draw status_line_command.sh "$(payload c1 "$OUTSIDE")")"; rc=$?
 [[ "$rc" -eq 0 && -z "$out" ]] && pass "status_line_command.sh outside the scope prints nothing" || fail "command outside scope ($out)"
+out="$(draw status_line_command.sh "$(jq -cn --arg p "$PROOT" '{session_id: "c1", cwd: "", workspace: {project_dir: $p, current_dir: ""}, model: {display_name: "Test Model"}}')")"
+[[ "$(sed -n 1p <<< "$out")" == "demo  Test Model" ]] \
+    && pass "status_line_command.sh: an empty current folder keeps its place (the model is not read as the folder)" \
+    || fail "status_line_command.sh with empty fields ($(cat -v <<< "$out"))"
+out="$(draw status_line_command.sh "$(payload c1 "$PROOT" "$BS_DIR")")"
+[[ "$(sed -n 1p <<< "$out")" == 'back\slash  Test Model' ]] \
+    && pass "status_line_command.sh: a backslash in the folder name is printed once" \
+    || fail "status_line_command.sh backslash ($(sed -n 1p <<< "$out"))"
 out="$(draw status_line_command.sh 'not json')"; rc=$?
 [[ "$rc" -eq 0 && -z "$out" ]] && pass "status_line_command.sh on garbage prints nothing, exit 0" || fail "command on garbage (rc=$rc)"
 

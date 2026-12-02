@@ -30,17 +30,23 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 INPUT="$(cat 2>/dev/null)" || exit 0
 [[ -n "$INPUT" ]] || exit 0
-FIELDS="$(jq -r '[(.workspace.project_dir // .workspace.current_dir // .cwd // "" | tostring),
-                  (.workspace.current_dir // .cwd // "" | tostring),
-                  (.model.display_name // .model.id // "" | tostring)]
-                 | @tsv' <<< "$INPUT" 2>/dev/null)" || exit 0
-IFS=$'\t' read -r SCOPE_DIR CUR_DIR MODEL <<< "$FIELDS"
-[[ -n "${SCOPE_DIR:-}" ]] || exit 0
+# Each value NUL-ended and read back as it is (as in status_line_lines.sh):
+# an empty value keeps its place, a backslash stays one, and "" falls back
+# as a missing value does.
+mapfile -d '' -t F < <(jq -j '
+    def field(f): [f | select(. != null) | tostring | gsub("\u0000"; "")]
+                  | map(select(. != "")) | (.[0] // "");
+    field(.workspace.project_dir, .workspace.current_dir, .cwd), "\u0000",
+    field(.workspace.current_dir, .cwd), "\u0000",
+    field(.model.display_name, .model.id), "\u0000"' <<< "$INPUT" 2>/dev/null)
+SCOPE_DIR="${F[0]:-}"
+CUR_DIR="${F[1]:-}"
+MODEL="${F[2]:-}"
+[[ -n "$SCOPE_DIR" ]] || exit 0
 status_line_in_scope "$WS_ROOT" "$SCOPE_DIR" || exit 0
 
 NAME="$(basename "${CUR_DIR:-$SCOPE_DIR}")"
 LINE="${NAME//[[:cntrl:]]/}"
-MODEL="${MODEL:-}"
 [[ -n "$MODEL" ]] && LINE="$LINE  ${MODEL//[[:cntrl:]]/}"
 printf '%s\n' "$LINE"
 printf '%s' "$INPUT" | bash "$SCRIPTS/status_line_lines.sh" 2>/dev/null || true

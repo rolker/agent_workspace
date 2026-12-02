@@ -348,7 +348,7 @@ Cross-model: Gemini ran with findings (its three must-fix items are judged as be
 ### Findings
 - [x] (suggestion) agent_status.sh decides scope from $PWD, but the line is drawn by the session's start folder; a session whose shell is outside writes nothing and exits 0 (only a stderr note), so the line goes stale. Exit non-zero, or say to cd back — `.agent/scripts/agent_status.sh:117`
 - [x] (suggestion) the hook's workspace-checkout branch open-codes the prefix test instead of calling status_line_in_scope, although design.md says there is one scope function — `.claude/hooks/session_start_project_layer.sh:115`
-- [ ] (suggestion) the draw scripts parse fields with @tsv + IFS=tab read: empty fields collapse, so values shift, and backslashes double; jq's // does not skip "". Contrived for Claude Code's payload; a NUL- or newline-delimited read fixes it — `.agent/scripts/status_line_command.sh:33`, `.agent/scripts/status_line_lines.sh:93`
+- [x] (suggestion) the draw scripts parse fields with @tsv + IFS=tab read: empty fields collapse, so values shift, and backslashes double; jq's // does not skip "". Contrived for Claude Code's payload; a NUL- or newline-delimited read fixes it — `.agent/scripts/status_line_command.sh:33`, `.agent/scripts/status_line_lines.sh:93`
 - [ ] (suggestion) --status-line together with --status-line-no-text silently means no-text, neither refused nor tested — `.agent/scripts/user_tier_install.sh:278`
 
 ## Checkpoint
