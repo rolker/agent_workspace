@@ -204,6 +204,11 @@ declare -A ROOT_READERS=(
     # Runs the real identity scripts, the shared helper and the
     # commit-identity hook in place against temp repos (issue #455).
     [test_commit_identity.sh]=".agent/scripts .agent/hooks"
+    # Copies the ci_wait reader, ci_wait.sh and the registry helper and the
+    # single_project type into its sandbox workspace, and reads the real
+    # tracked .agent/workspace_settings in place: the workspace's own
+    # ci_wait value is under test (issue 550).
+    [test_ci_wait_setting.sh]=".agent/scripts .agent/project_types .agent/workspace_settings"
     # Real read is `git -C "$SCRIPT_DIR" rev-parse --git-common-dir` then
     # `${...%/.git}/.venv/bin/python3` -- a real repo root, but .venv/ is
     # git-ignored (never part of a commit diff), so there is nothing a
@@ -319,7 +324,7 @@ done
 # descendant appended before the regex check (see assert_prefix_covered).
 LITERAL_FILE_PREFIXES=(
     "AGENTS.md" "Makefile" ".agent/user_tier_scripts.txt"
-    ".github/PULL_REQUEST_TEMPLATE.md"
+    ".github/PULL_REQUEST_TEMPLATE.md" ".agent/workspace_settings"
 )
 is_literal_file_prefix() {
     local p="$1" f

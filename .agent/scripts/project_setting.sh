@@ -31,6 +31,10 @@
 # and so is a path character other than an ASCII letter, a digit, '.', '_',
 # '-' or '/' (the characters every reader handles), named in the refusal.
 #
+# ci_wait (issue 550) takes 'wait' or 'never': whether merge_pr.sh waits for
+# CI on the project's pull requests; absent is 'wait'. ci_wait.sh prints the
+# value in use.
+#
 # background_checks (issue #644) names the background checks the runner,
 # background_checks.sh, runs for the project: check names separated by
 # blanks (quote the argument: `set <name> "background_checks=a b"`), or

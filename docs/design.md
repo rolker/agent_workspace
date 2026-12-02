@@ -199,7 +199,7 @@ only.
 | Hooks are not skipped (no `--no-verify`) | Enforce what matters, as simply as possible | `CI` | The Lint job runs `make lint`, which runs every hook on all files; the four local-state hooks above are skipped there. A local `--no-verify` is not detected |
 | Issue number matches the branch | Leave a trail; start limits strict | `nothing` | `.agent/hooks/verify-issue-branch.py` prints the issue's title and state and always returns 0 (its docstring: "Informational only") |
 | A progress entry has the ADR-0013 shape | Leave a trail; start limits strict | `script` | `_progress_entry.sh` validates the heading, the entry type, fences and title in every writer (`progress_append.sh`, `review_progress.sh persist`); editing the file by hand is not checked |
-| Merge only after a current review and a decision summary | Leave a trail; start limits strict | `script` | The gate in `merge_pr.sh` refuses by default on workspace PRs and is report-only for project PRs and for skill PRs (no issue, so no timeline; issue 478). It is local only: the script's own comment says a Merge click on GitHub bypasses it, and the server-side complement is not built |
+| Merge only after a current review and a decision summary | Leave a trail; start limits strict | `script` | The gate in `merge_pr.sh` refuses by default on workspace PRs and is report-only for project PRs and for skill PRs (no issue, so no timeline; issue 478). It is local only: the script's own comment says a Merge click on GitHub bypasses it, and the server-side complement is not built. Whether the merge also waits for CI is the root's `ci_wait` ([Merge gate](#merge-gate)) |
 | The owner decides every merge; the loop pauses at a merge checkpoint and no phase merges on its own judgment | Leave a trail; start limits strict | `review only` | `run-issue/SKILL.md` step 11 stops the loop at the `merge` checkpoint and passes the gate-relaxing flags only on the owner's answer; `merge_pr.sh` does not check who runs it (its gate checks the review and the decision summary, not the person), so a reviewer checks the host against the skill |
 | The host answers a checkpoint only with the answers the `/orchestrator` table allows it, and never does a phase's work | Ask about what matters, and show how much | `review only` | Each `## Checkpoint` entry records `**Decided-by**: owner` or `host (<reason>)`; `dispatch_phase.sh` routes on `**After**` and `**Decision**` only and does not read who decided, so a reviewer checks host answers against the table |
 | Every project type implements every adapter verb | Put each thing at the level it applies to | `hook` | `validate_adapter.sh` (`validate-adapter-contract`), also its own CI job |
@@ -439,7 +439,11 @@ Status: `decided`
   checkout's copy. The registry has no such fallback, except in two scripts that read the main
   checkout's registry the same way: `capture.sh`, so a thought captured from a worktree copy is tagged
   with its project, and `project_setting.sh`, which reads the main checkout's settings files too and
-  refuses to write them from a worktree (#332).
+  refuses to write them from a worktree (#332). The workspace's own `ci_wait`
+  ([Merge gate](#merge-gate)) is in neither file: it is tracked, in `.agent/workspace_settings` (the
+  grammar of a settings file, one key), so every machine has the same value after a pull, and it is
+  read only from the main checkout, never from a worktree copy, which may be the branch under review
+  (issue 550).
 - Registration is `register_project.sh <path>`, run from the main checkout (#332). It writes the
   registry line, always with an absolute path, and the settings file (commands from `--set`, else
   `--detect`, which proposes only a single correct command; a legacy `.sh` is not read), then runs the
@@ -474,8 +478,10 @@ Status: `decided`
   their removal is a line of the workspace's manifest roadmap), the records
   settings `location`, `location_path` and `tracking` (see [Worktrees](#worktrees), Target),
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
-  [Documentation layers](#documentation-layers)), and `background_checks`, the background checks run
-  for it (#644, see [Background checks](#background-checks)). A command is split into words and run without a shell, or is `none` for "this
+  [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
+  ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
+  it waits), and `background_checks`, the background checks run for it (#644, see
+  [Background checks](#background-checks)). A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys
   are in the header of `_project_registry.sh`, `project_setting.sh` reads and writes the file, and a
@@ -957,11 +963,22 @@ Status: `decided`
 - A review at an earlier commit still counts when only bookkeeping changed since: that issue's
   `.agent/work-plans/issue-N/` files and the roadmap. `_bookkeeping.sh` holds that one rule; the merge
   gate, the CI target and `review_progress.sh sources` all use it.
-- The script then waits for CI on the reviewed head, not on whatever the head has moved to. A review
-  check-run that is still running (Copilot's; with the automatic rule off, one a person requested by
-  hand) holds the merge unless `--allow-pending-review` is passed; an absent or concluded one
-  (a failure or quota notice included) holds nothing, and its conclusion is never read as CI. A review state that could not be read holds it too: the script
-  refuses at the CI grace deadline rather than merge past a review it never saw.
+- Whether the script then waits for CI is each root's choice, its `ci_wait`: `wait`, the default, or
+  `never` (issue 550). The workspace's value is the tracked `.agent/workspace_settings` of the main
+  checkout, a project's the key `ci_wait` in its per-machine `.agent/projects.d/<name>` (a package pull
+  request takes the value of the project its package worktree names; one with no such worktree waits),
+  all read by one helper, `_ci_wait_setting.sh`; `ci_wait.sh` prints a root's value for the loop.
+  Every run prints the value and its source, and a value that is not `wait` or `never` refuses the
+  merge with exit 2 before anything is pushed. Under `wait` the script waits for CI on the reviewed
+  head, not on whatever the head has moved to. Under `never` it reads no CI verdict: for a root that
+  chooses it, CI is not a gate on the merge; the workspace backs that with its local full pass before
+  the merge, and a project that chooses it has only what its own CI checks after the merge, if it runs
+  there. Either way a review check-run that is still running (Copilot's; with the automatic rule off,
+  one a person requested by hand) holds the merge unless `--allow-pending-review` is passed; an absent
+  or concluded one (a failure or quota notice included) holds nothing, and its conclusion is never
+  read as CI. A review state that could not be read holds it too: the script refuses at the CI grace
+  deadline rather than merge past a review it never saw. `--no-wait` skips the CI wait and that hold
+  for one merge.
 - The gate enforces by default on workspace pull requests: a gap refuses with exit 1 and no entry.
   Project and package pull requests are report-only: the gap is printed and recorded as a
   `## Merge (report-only)` entry and the merge goes ahead. For a package issue the gate reads the
@@ -973,7 +990,7 @@ Status: `decided`
 - A skill worktree's pull request (`skill/<name>-<timestamp>`: `research`, `inspiration-tracker`,
   `onboard-project`) goes through `merge_pr.sh` too (owner's choice G1, issue 478). It has no issue, so
   it is report-only like a project pull request: condition (a) is read only from an issue's timeline
-  and is always unmet, (b) is checked, CI is still awaited, and the `## Merge (report-only)` record (or
+  and is always unmet, (b) is checked, CI is awaited as its root's `ci_wait` says, and the `## Merge (report-only)` record (or
   `## Merge (unreviewed)` with `--force-unreviewed`) goes on the pull request with the reason "skill
   pull request: no issue timeline"; nothing is committed on the skill branch. The roadmap step says it
   has no issue to mark done. The worktree removed is the one git reports on the pull request's head
@@ -1177,8 +1194,8 @@ no section of this file carries that ADR.
 | [0001](decisions/0001-adopt-architecture-decision-records.md) | Record decisions as short dated ADRs in `docs/decisions/`; accepted ADRs are history, superseded and not edited. Its trigger is scoped by ADR-0017 | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0002](decisions/0002-worktree-isolation-over-branch-switching.md) | All feature work happens in git worktrees, not by switching branches; the worktree scripts take `--type workspace\|project` | superseded in practice: project worktrees live under the registered root's own `worktrees/` (or `worktrees=`); the `worktrees/project/<repo>/` fallback is gone (#265 part 4), so only a registered project has worktrees; `--type` is derived from the cwd when omitted | [Worktrees](#worktrees) | yes 2026-10-09 |
 | [0003](decisions/0003-workspace-infrastructure-is-project-agnostic.md) | The workspace stays project-agnostic for a single-repo project | superseded by ADR-0011, which carries the doctrine forward | [Registry and adapters](#registry-and-adapters) | yes 2026-10-09 |
-| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough | in force | [Rules](#rules) | yes 2026-10-27 |
-| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0004](decisions/0004-enforcement-hierarchy-for-agent-compliance.md) | A rule that matters is enforced at more than one layer; instruction files alone are not enough; CI is a merge-time gate only for a root whose `ci_wait` is `wait` (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
+| [0005](decisions/0005-layered-enforcement-strategy.md) | CI is the enforcement layer, pre-commit hooks the local mirror, framework hooks the early feedback; new rules go CI-first; whether a merge waits for CI is each root's choice (note, 2026-12) | in force | [Rules](#rules) | yes 2026-10-27 |
 | [0006](decisions/0006-adopt-agents-md-as-shared-instruction-file.md) | `AGENTS.md` holds the shared rules and each framework gets a thin adapter file | in force | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0007](decisions/0007-retain-make-with-dependency-tracking.md) | Keep Make as the task runner, with stamp files for setup dependencies | in force (its "key behaviours" list describes the ROS fork's bootstrap/manifest/layer chain; here the stamps are setup-dev, then git-bug and repos-manifest (no project stamp since #295), and make test does not depend on build) | [Decision register](#decision-register) | yes 2026-10-27 |
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-10-27 |
@@ -1371,7 +1388,9 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Documentation layers | The Direction row: the sit-rep's problems include carried work gone stale, read by `sitrep_carried.sh` (issue 632): roadmap rows whose issues are all closed, and open issues with a part merged | #632 | 1337 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch three times (merge commits ee52cabb, b545966a and 22202012, pull request 636; ee52cabb left this file unchanged): the rows of both sides are kept, the rows main gained since (#625, a flat root for one distro, and #550 part 2a, the review loop makes no Copilot request, already on main) before #632's, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1347 |
 | 2026-12-01 | Change log | Main merged into issue 632's branch a fourth time, after #625 part 2 landed (pull request 640): the rows of both sides are kept, #625's part 2 row (already on main) before #632's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #632 | 1351 |
+| 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
 | 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
 
 ## Glossary
 

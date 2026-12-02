@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap background_checks" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1352,6 +1352,49 @@ test_relative_script_path() {
     assert_contains "script ran with its words" "PROJECT_SCRIPT_RAN one two" "$out"
 }
 
+test_ci_wait_key() {
+    echo "TEST: ci_wait (issue 550): set, get, list, unset; only 'wait' or 'never'; a bad, duplicate or empty value is refused"
+    local sb out rc f
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+
+    rc=0; out="$(ps_run "$sb" set alpha ci_wait=never 2>&1)" || rc=$?
+    assert_eq "set ci_wait=never: exit 0" "0" "$rc"
+    rc=0; out="$(ps_run "$sb" get alpha ci_wait 2>&1)" || rc=$?
+    assert_eq "get ci_wait: exit 0" "0" "$rc"
+    assert_eq "get ci_wait: never" "never" "$out"
+    rc=0; out="$(ps_run "$sb" list alpha 2>&1)" || rc=$?
+    assert_eq "list: exit 0" "0" "$rc"
+    assert_contains "list shows ci_wait" "ci_wait=never" "$out"
+    rc=0; out="$(ps_run "$sb" set alpha ci_wait=wait 2>&1)" || rc=$?
+    assert_eq "set ci_wait=wait: exit 0" "0" "$rc"
+    assert_eq "get after re-set: wait" "wait" "$(ps_run "$sb" get alpha ci_wait 2>&1)"
+
+    rc=0; out="$(ps_run "$sb" set alpha ci_wait=sometimes 2>&1)" || rc=$?
+    assert_eq "set ci_wait=sometimes: refused as an invalid result (exit 2)" "2" "$rc"
+    assert_contains "set: the allowed values named" "ci_wait must be 'wait' or 'never', got 'sometimes'" "$out"
+    assert_eq "refused set leaves the stored value" "wait" "$(ps_run "$sb" get alpha ci_wait 2>&1)"
+
+    rc=0; out="$(ps_run "$sb" unset alpha ci_wait 2>&1)" || rc=$?
+    assert_eq "unset ci_wait: exit 0" "0" "$rc"
+    rc=0; out="$(ps_run "$sb" get alpha ci_wait 2>&1)" || rc=$?
+    assert_eq "get after unset: absent (exit 1)" "1" "$rc"
+
+    printf 'ci_wait=sometimes\n' | write_pfile "$sb" alpha
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "hand-written bad value: exit 2" "2" "$rc"
+    assert_contains "bad value named with file:line" "$f:1: ci_wait must be 'wait' or 'never', got 'sometimes'" "$out"
+    printf 'ci_wait=never\nci_wait=wait\n' | write_pfile "$sb" alpha
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "duplicate ci_wait: exit 2" "2" "$rc"
+    assert_contains "duplicate named" "$f:2: duplicate key 'ci_wait'" "$out"
+    printf 'ci_wait=\n' | write_pfile "$sb" alpha
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "empty ci_wait: exit 2" "2" "$rc"
+    assert_contains "empty value named" "$f:1: empty value for 'ci_wait'" "$out"
+}
+
 test_none_values() {
     echo "TEST: build=none, test=none and install=none are recorded no-ops (exit 0)"
     local sb out rc
@@ -1980,6 +2023,7 @@ test_build_test_install_from_file
 test_command_leading_dash_is_the_command
 test_relative_script_path
 test_none_values
+test_ci_wait_key
 test_shared_fallback_is_loud
 test_missing_test_command_names_the_setting
 test_malformed_file_stops_dispatcher

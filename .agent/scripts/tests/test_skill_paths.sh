@@ -921,9 +921,13 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
     'The pass runs on the exact head that will be pushed' \
     'a run that was cut off has not passed' \
     'that skill'"'"'s step 2 takes it as its open finding until a fix pass'"'"'s `## Implementation` with `**Status**: complete` follows that checkpoint (a `partial` or `failed` one leaves it open, so a retry still fixes it).'
-has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint" \
-    'After publish, CI on each push is the check on a fix pass'"'"'s commits' \
-    'confirmed before the merge checkpoint, never assumed'
+# Issue 550, the merge-script part: that check holds where the root's
+# ci_wait is wait, read with ci_wait.sh, never from memory.
+has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint, where the root's ci_wait is wait" \
+    'Where this root'"'"'s `ci_wait` is `wait`, after publish CI on each push is the check on a fix pass'"'"'s commits' \
+    'confirmed before the merge checkpoint, never assumed' \
+    '"$WS_ROOT/.agent/scripts/ci_wait.sh" --root workspace --source' \
+    'Never write a root'"'"'s choice into this skill'"'"'s reasoning from memory; read it.'
 # Issue 550 part 2a (owner, 2026-11-30, O1, P1, P2): the host's full pass
 # runs again before the merge question and on his merge answer, on the
 # branch trial-merged with main, and records what it read so the next check
@@ -1037,8 +1041,13 @@ has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is
     'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
 has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint, and a fetch warning is pending on every re-fetch" \
     'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
-    'On every re-fetch, whatever triage recorded, a `Warning: Failed to fetch CI check-runs` on its stderr means CI is not known and is treated as `pending`, never as no CI and never as CI finished.' \
+    'there that warning is treated as `pending`, never as CI finished.' \
     'only a head on which still no check ran, read without that warning, is said in the dialog as no CI, never as CI passed.'
+# Issue 550 review S7: the reporting half of that rule holds under both
+# ci_wait values; only the holds are scoped to `wait`.
+has "$RI" "run-issue step 9: a failed check-run fetch is never said as no CI or as passed, whatever the root's ci_wait" \
+    'On every re-fetch, whatever triage recorded and whatever this root'"'"'s `ci_wait`, a `Warning: Failed to fetch CI check-runs` on its stderr means CI is not known: it is never said in the dialog as no CI and never as CI passed.' \
+    'a failed check-run fetch as not known, as that bullet says'
 # A host-written publish after a fix of the pass before the merge question
 # does not reset that pass's failure (issue 550 part 2a, pre-push review M2).
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest full-pass-fix publish does not reset a failure of the pass before the merge question" \

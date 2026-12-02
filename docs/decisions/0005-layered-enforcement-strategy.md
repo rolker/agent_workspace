@@ -40,6 +40,8 @@ New rules should be implemented CI-first. If the feedback loop is too slow, add 
 pre-commit hook. If it can be caught even earlier, add a framework hook. Never
 implement a rule *only* in a framework hook.
 
+Note (2026-12, issue 550): whether a merge waits for CI is each root's choice (`ci_wait`: `wait`, the default, or `never`). For a root that chooses `never`, CI is not a gate on the merge: the workspace backs that with its local full pass before the merge; a project that chooses it has only what its own CI checks after the merge, if it runs there. The layering is otherwise unchanged.
+
 ## Consequences
 
 **Positive:**

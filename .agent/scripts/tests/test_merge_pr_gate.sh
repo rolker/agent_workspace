@@ -77,6 +77,11 @@ if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
         mf="${base}.mergeable_${n}.json"
         [ -f "$mf" ] || mf="${base}.mergeable.json"
         if [ -f "$mf" ]; then cat "$mf"; else d="${GH_MERGEABLE_DEFAULT:-UNKNOWN}"; [ "$d" = "FAIL" ] && { echo "error connecting to api.github.com" >&2; exit 1; }; printf '{"mergeable":"%s","mergeStateStatus":"%s"}\n' "$d" "$d"; fi
+    elif [ "$jsonflds" = "headRefOid" ] && [ -f "${base}.head_now.json" ]; then
+        # merge_pr.sh's later read of the current head alone (HEAD_NOW with
+        # no worktree to fetch in): <base>.head_now.json, when present,
+        # answers it with a head newer than the reviewed one.
+        cat "${base}.head_now.json"
     else
         cat "$f"
     fi
@@ -147,7 +152,7 @@ make_sandbox() {  # <progress-body|""> [with_summary]
     local sb bare
     sb="$(mktemp -d -p "$SANDBOX")"
     mkdir -p "$sb/.agent/scripts" "$sb/stubbin" "$sb/gh_fixtures"
-    for f in _bookkeeping.sh merge_pr.sh worktree_remove.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
+    for f in _bookkeeping.sh merge_pr.sh _ci_wait_setting.sh ci_wait.sh worktree_remove.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
         cp "$REAL_ROOT/.agent/scripts/$f" "$sb/.agent/scripts/"
     done
     printf '#!/usr/bin/env bash\nexit 1\n' > "$sb/stubbin/git-bug"; chmod +x "$sb/stubbin/git-bug"
@@ -3349,6 +3354,455 @@ if [[ "$out" == *"would have refused"*"review coverage could not be confirmed: h
     pass "(g12) PR head not present locally: worded as unconfirmed, not stale"
 else
     fail "(g12) (out=${out:0:400})"
+fi
+
+# ============================== ci_wait: each root's choice of CI wait (issue 550) =====
+# The workspace's value is the main checkout's tracked .agent/workspace_settings,
+# a project's its .agent/projects.d/<name>. Every sandbox above has neither,
+# so every case above runs on the default `wait`. Under `never` no CI verdict
+# is read (no workflow count, no check-run but the review commit's) and the
+# pending-review hold stays.
+set_ws_ci_wait() { printf '%s\n' "$2" > "$1/.agent/workspace_settings"; }  # <sb> <content>
+only_review_reads() {  # <sb> <sha>: no workflow count; every commit read is <sha>'s
+    local log="$1/gh_calls.log"
+    grep -q 'actions/workflows' "$log" 2>/dev/null && return 1
+    grep -E '^api repos/[^ ]*/commits/' "$log" 2>/dev/null | grep -vqF "/commits/$2/" && return 1
+    return 0
+}
+WS_NEVER_SRC="ci_wait=never (.agent/workspace_settings in the main checkout)"
+
+for cw_case in red running none-no-workflow workflows-lookup-fails; do
+    echo "TEST: ci_wait=never, workspace — merges with CI $cw_case; reads no CI verdict (issue 550)"
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    set_ws_ci_wait "$sb" "ci_wait=never"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    case "$cw_case" in
+        red) write_checkruns "$sb" "$head" "$CHECKRUNS_FAILED"; write_workflows "$sb" "$(workflows_json 1)" ;;
+        running) write_checkruns "$sb" "$head" "$CHECKRUNS_PENDING"; write_workflows "$sb" "$(workflows_json 1)" ;;
+        none-no-workflow) write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"; write_workflows "$sb" "$(workflows_json 0)" ;;
+        workflows-lookup-fails) write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"; write_workflows_exit "$sb" 1 ;;
+    esac
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+    if merged_called "$sb" && [[ "$out" == *"$WS_NEVER_SRC"* ]] \
+        && [[ "$out" == *"ci_wait=never for this root; checking only for a review still in progress on \`${head:0:7}\`"* ]] \
+        && [[ "$out" == *"no review in progress on \`${head:0:7}\`; CI not read (ci_wait=never)"* ]] \
+        && [[ "$out" != *"Waiting for CI on"* ]] && [[ "$out" != *"CI failed"* ]] && [[ "$out" != *"CI target:"* ]] \
+        && grep -qF "api repos//commits/${head}/check-runs" "$sb/gh_calls.log" \
+        && only_review_reads "$sb" "$head"; then
+        pass "(cw-$cw_case) ci_wait=never: merged; only the review commit's check-runs read, no workflow count"
+    else
+        fail "(cw-$cw_case) (head=${head:0:7} calls=$(grep -c '' "$sb/gh_calls.log" 2>/dev/null) out=${out:0:700})"
+    fi
+done
+
+echo "TEST: ci_wait=never keeps the review hold: a review in progress refuses; --allow-pending-review merges reading nothing"
+sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+set_ws_ci_wait "$sb" "ci_wait=never"
+head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${head:0:7}\`"*"(CI is not read: ci_wait=never)"* ]] \
+    && only_review_reads "$sb" "$head"; then
+    pass "(cw-hold) ci_wait=never, review running: refused, nothing merged"
+else
+    fail "(cw-hold) (rc=$rc out=${out:0:700})"
+fi
+sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+set_ws_ci_wait "$sb" "ci_wait=never"
+head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_mergeable_fixture "$sb" "MERGEABLE"
+out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" --allow-pending-review 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=never for this root and --allow-pending-review: nothing to wait for"* ]] \
+    && ! grep -q 'commits/\|actions/workflows' "$sb/gh_calls.log"; then
+    pass "(cw-hold-allow) ci_wait=never + --allow-pending-review: merged, no check-run or workflow read at all"
+else
+    fail "(cw-hold-allow) (out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, an unreadable review state refuses at the grace deadline"
+sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+set_ws_ci_wait "$sb" "ci_wait=never"
+head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+write_checkruns_exit "$sb" "$head" 1
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"could not read the check-runs of \`${head:0:7}\`"*"(CI is not read: ci_wait=never)"* ]]; then
+    pass "(cw-unreadable) ci_wait=never, review state unreadable: refused at the grace deadline"
+else
+    fail "(cw-unreadable) (rc=$rc out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, a check-runs answer without a check_runs array is no read: the hold stays (review S1)"
+# gh exits 0 but the body says nothing about the review: empty, {}, a null
+# check_runs, or (two pages, as --paginate prints them) a good page and one
+# without the array. Taken as "no runs", each would release the hold.
+for cw_body in empty object null-array page-missing; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    set_ws_ci_wait "$sb" "ci_wait=never"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    case "$cw_body" in
+        empty) write_checkruns "$sb" "$head" "" ;;
+        object) write_checkruns "$sb" "$head" '{}' ;;
+        null-array) write_checkruns "$sb" "$head" '{"check_runs":null}' ;;
+        page-missing) write_checkruns "$sb" "$head" "${CHECKRUNS_NONE}{\"total_count\":0}" ;;
+    esac
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+    if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+        && [[ "$out" == *"could not read the check-runs of \`${head:0:7}\`"*"(CI is not read: ci_wait=never)"* ]] \
+        && [[ "$out" != *"no review in progress"* ]]; then
+        pass "(cw-malformed-$cw_body) ci_wait=never, check-runs answer without the array: refused, hold kept"
+    else
+        fail "(cw-malformed-$cw_body) (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: ci_wait=never, a failed first read of the review commit does not release the hold (twin of ci-34)"
+sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+set_ws_ci_wait "$sb" "ci_wait=never"
+head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+write_checkruns_exit "$sb" "$head" 1 1
+write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=5 run_merge_wait "$sb" 2>&1)" || rc=$?
+polls=$(grep -cF "api repos//commits/${head}/check-runs" "$sb/gh_calls.log" 2>/dev/null || true)
+if ! merged_called "$sb" && [[ "$polls" -ge 2 ]] \
+    && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${head:0:7}\`"* ]]; then
+    pass "(cw-first-read-fails) ci_wait=never: a failed first read, then a running review: refused"
+else
+    fail "(cw-first-read-fails) (polls=$polls out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, the hold reads only the check-runs: a failing commit status API changes nothing (review S2)"
+for cw_case in finished running; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    set_ws_ci_wait "$sb" "ci_wait=never"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    write_api_exit "$sb" "$(status_path "$head")" 1
+    if [[ "$cw_case" == finished ]]; then
+        write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY"
+    else
+        write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+    fi
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+    ok=false
+    if ! grep -q '/status' "$sb/gh_calls.log" 2>/dev/null && [[ "$out" != *"could not read the check-runs"* ]]; then
+        if [[ "$cw_case" == finished ]]; then
+            merged_called "$sb" && [[ "$out" == *"no review in progress on \`${head:0:7}\`"* ]] && ok=true
+        else
+            ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+                && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${head:0:7}\`"* ]] && ok=true
+        fi
+    fi
+    if [[ "$ok" == true ]]; then
+        pass "(cw-status-fails-$cw_case) ci_wait=never: no commit status read; the review $cw_case decides"
+    else
+        fail "(cw-status-fails-$cw_case) (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: ci_wait=never, no local worktree to walk in: the hold reads the reviewed head"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
+set_ws_ci_wait "$sb" "ci_wait=never"
+write_checkruns "$sb" "$HEAD_SHA" "$CHECKRUNS_FAILED"
+write_mergeable_fixture "$sb" "MERGEABLE"
+out="$(GH_MERGE_EXIT=1 MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"checking only for a review still in progress on \`${HEAD_SHA:0:7}\`"* ]] \
+    && only_review_reads "$sb" "$HEAD_SHA"; then
+    pass "(cw-no-walk) ci_wait=never with no worktree: reads only the reviewed head, merges"
+else
+    fail "(cw-no-walk) (out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, no worktree and nothing committed by this run: the hold reads the newer current head, as wait does (review S3)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
+set_ws_ci_wait "$sb" "ci_wait=never"
+cw_newer="def5678def5678def5678def5678def5678def56"
+printf '{"headRefOid":"%s"}\n' "$cw_newer" > "$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.head_now.json"
+write_checkruns "$sb" "$cw_newer" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_checkruns "$sb" "$HEAD_SHA" "$CHECKRUNS_NONE"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"checking only for a review still in progress on \`${cw_newer:0:7}\`"* ]] \
+    && [[ "$out" == *"review check-run 'copilot-pull-request-reviewer' still in progress on \`${cw_newer:0:7}\`"* ]] \
+    && only_review_reads "$sb" "$cw_newer"; then
+    pass "(cw-no-walk-newer) ci_wait=never, no worktree, no own commit: reads the current head; its running review refuses"
+else
+    fail "(cw-no-walk-newer) (rc=$rc out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=never, no head readable at all: refuses at once, no poll of an empty SHA (review S4)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
+set_ws_ci_wait "$sb" "ci_wait=never"
+fixture="$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.json"
+jq -c 'del(.headRefOid)' "$fixture" > "$fixture.tmp" && mv "$fixture.tmp" "$fixture"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=5 MERGE_PR_CI_GRACE_SECONDS=5 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"could not tell which commit a review of PR #${PR} runs on"*"(CI is not read: ci_wait=never)"* ]] \
+    && [[ "$out" != *"checking only for a review still in progress"* ]] \
+    && ! grep -q 'commits/' "$sb/gh_calls.log" 2>/dev/null; then
+    pass "(cw-no-sha) ci_wait=never, no review SHA: refused at once, nothing polled, no merge"
+else
+    fail "(cw-no-sha) (rc=$rc out=${out:0:700})"
+fi
+
+echo "TEST: ci_wait=wait explicit, key absent and file absent each wait as before"
+for cw_case in explicit no-key no-file; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+    case "$cw_case" in
+        explicit) set_ws_ci_wait "$sb" "ci_wait=wait"; src="ci_wait=wait (.agent/workspace_settings in the main checkout)" ;;
+        no-key) set_ws_ci_wait "$sb" "# no key"; src="ci_wait=wait (default: no ci_wait key in .agent/workspace_settings)" ;;
+        no-file) src="ci_wait=wait (default: no .agent/workspace_settings in the main checkout)" ;;
+    esac
+    write_checkruns "$sb" "$head" "$CHECKRUNS_FAILED"
+    write_workflows "$sb" "$(workflows_json 1)"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+    if ! merged_called "$sb" && [[ $rc -eq 1 ]] && [[ "$out" == *"$src"* ]] \
+        && [[ "$out" == *"Waiting for CI on"* ]] && [[ "$out" == *"ERROR: CI checks failed"* ]] \
+        && [[ "$out" == *"pass --no-wait to skip the CI wait for this merge"*"sets ci_wait=never"* ]]; then
+        pass "(cw-wait-$cw_case) waits for CI as before; the value and its source printed; the hint names flag and setting"
+    else
+        fail "(cw-wait-$cw_case) (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: an invalid workspace ci_wait refuses with exit 2 before Step 1's roadmap push: nothing pushed or merged"
+for cw_bad in 'ci_wait=sometimes' $'ci_wait=never\nci_wait=never' 'ci_wait='; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    wt="$(ci_wt "$sb")"
+    mkdir -p "$wt/docs"
+    printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$wt/docs/ROADMAP.md"
+    git -C "$wt" add -A && git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet -m "add roadmap"
+    git -C "$wt" push --quiet origin feature/issue-7
+    set_pr_head "$sb" "$(git -C "$wt" rev-parse HEAD)"
+    tip_before=$(git -C "${sb}.remote.git" rev-parse feature/issue-7)
+    set_ws_ci_wait "$sb" "$cw_bad"
+    rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
+        MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+        "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --report-only 2>&1)" || rc=$?
+    if [[ $rc -eq 2 ]] && ! merged_called "$sb" \
+        && [[ "$(git -C "${sb}.remote.git" rev-parse feature/issue-7)" == "$tip_before" ]] \
+        && [[ "$out" != *"Roadmap updated"* ]] \
+        && [[ "$out" == *"$sb/.agent/workspace_settings:"* ]] \
+        && [[ "$out" == *"Allowed values: wait (the default) or never"*"Nothing was pushed or merged."* ]]; then
+        pass "(cw-bad '${cw_bad//$'\n'/|}') exit 2 before Step 1: origin unchanged, no roadmap commit, no merge"
+    else
+        fail "(cw-bad '${cw_bad//$'\n'/|}') (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: a ci_wait value that is neither wait nor never fails closed: exit 2 before Step 1, never skips the wait (review S1)"
+# The reader refuses every such value from a file (cw-bad above); this
+# replaces the sandbox's reader so merge_pr.sh itself is the last line.
+for cw_odd in '' 'Never'; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    wt="$(ci_wt "$sb")"
+    mkdir -p "$wt/docs"
+    printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$wt/docs/ROADMAP.md"
+    git -C "$wt" add -A && git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet -m "add roadmap"
+    git -C "$wt" push --quiet origin feature/issue-7
+    set_pr_head "$sb" "$(git -C "$wt" rev-parse HEAD)"
+    tip_before=$(git -C "${sb}.remote.git" rev-parse feature/issue-7)
+    printf '\nci_wait_for() { printf "%%s\\t%%s\\n" "%s" "test override"; }\n' "$cw_odd" >> "$sb/.agent/scripts/_ci_wait_setting.sh"
+    write_checkruns "$sb" "$(git -C "$wt" rev-parse HEAD)" "$CHECKRUNS_FAILED"
+    rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
+        GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+        "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --report-only 2>&1)" || rc=$?
+    if [[ $rc -eq 2 ]] && ! merged_called "$sb" \
+        && [[ "$(git -C "${sb}.remote.git" rev-parse feature/issue-7)" == "$tip_before" ]] \
+        && [[ "$out" != *"Roadmap updated"* ]] && ! grep -q 'commits/\|actions/workflows' "$sb/gh_calls.log" 2>/dev/null \
+        && [[ "$out" == *"resolved to '${cw_odd}' (test override)"*"which is neither wait nor never. Nothing was pushed or merged."* ]]; then
+        pass "(cw-odd '${cw_odd}') unexpected value: exit 2 before Step 1, origin unchanged, nothing read, no merge"
+    else
+        fail "(cw-odd '${cw_odd}') (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: --no-wait is accepted under ci_wait=never too, and skips the review hold"
+sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+set_ws_ci_wait "$sb" "ci_wait=never"
+head=$(git -C "$(ci_wt "$sb")" rev-parse HEAD)
+write_checkruns "$sb" "$head" "$CHECKRUNS_COPILOT_ONLY_RUNNING"
+write_mergeable_fixture "$sb" "MERGEABLE"
+out="$(MERGE_PR_CI_TIMEOUT_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" --no-wait 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"$WS_NEVER_SRC"* ]] && [[ "$out" == *"CI wait skipped (--no-wait)"* ]] \
+    && ! grep -q 'commits/\|actions/workflows' "$sb/gh_calls.log"; then
+    pass "(cw-no-wait) ci_wait=never + --no-wait: merged, nothing read"
+else
+    fail "(cw-no-wait) (out=${out:0:700})"
+fi
+
+echo "TEST: the main checkout's value wins over the branch's when merge_pr.sh runs as the worktree's copy (review M1)"
+for pair in "never wait" "wait never"; do
+    read -r branch_val main_val <<<"$pair"
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
+    wt="$(ci_wt "$sb")"
+    head=$(git -C "$wt" rev-parse HEAD)
+    cp -r "$sb/.agent/scripts" "$wt/.agent/"
+    set_ws_ci_wait "$wt" "ci_wait=$branch_val"
+    set_ws_ci_wait "$sb" "ci_wait=$main_val"
+    write_checkruns "$sb" "$head" "$CHECKRUNS_FAILED"
+    write_workflows "$sb" "$(workflows_json 1)"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(cd "$wt" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+        MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        "$wt/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-roadmap-update --report-only 2>&1)" || true
+    if [[ "$main_val" == wait ]]; then
+        if [[ "$out" == *"ci_wait=wait (.agent/workspace_settings in the main checkout)"* ]] \
+            && [[ "$out" == *"Waiting for CI on"* ]] && ! merged_called "$sb"; then
+            pass "(cw-m1-branch-never) branch says never, main says wait: the worktree copy waits (CI red: refused)"
+        else
+            fail "(cw-m1-branch-never) (out=${out:0:700})"
+        fi
+    else
+        if [[ "$out" == *"$WS_NEVER_SRC"* ]] && [[ "$out" != *"Waiting for CI on"* ]] \
+            && merged_called "$sb" && only_review_reads "$sb" "$head"; then
+            pass "(cw-m1-branch-wait) branch says wait, main says never: the worktree copy does not wait"
+        else
+            fail "(cw-m1-branch-wait) (out=${out:0:700})"
+        fi
+    fi
+done
+
+echo "TEST: a project pull request reads its own projects.d/<name>, by registry name, never the folder's"
+sb="$(make_registered_sandbox with_summary worktree)"
+sed -i 's#^proj_x single_project #regname single_project #' "$sb/.agent/projects.local"
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/regname"
+printf 'ci_wait=wait\n' > "$sb/.agent/projects.d/proj_x"
+pj_head=$(git -C "$sb/projects/proj_x/worktrees/issue-proj_x-9" rev-parse HEAD)
+write_api_fixture "$sb" "repos/owner/proj_x/commits/${pj_head}/check-runs" "$CHECKRUNS_FAILED"
+out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+    GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr 9 --type project --no-roadmap-update 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=never (.agent/projects.d/regname)"* ]] \
+    && [[ "$out" == *"checking only for a review still in progress on \`${pj_head:0:7}\`"* ]] \
+    && [[ "$out" != *"Waiting for CI on"* ]] && only_review_reads "$sb" "$pj_head"; then
+    pass "(cw-project-never) project PR, registry name != folder: its own never read; CI red, merged"
+else
+    fail "(cw-project-never) (out=${out:0:700})"
+fi
+sb="$(make_registered_sandbox with_summary worktree)"
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/proj_x"
+out="$(run_merge_registered "$sb" 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=never (.agent/projects.d/proj_x)"* ]] && [[ "$out" == *"CI wait skipped (--no-wait)"* ]]; then
+    pass "(cw-project-no-wait) project PR, ci_wait=never + --no-wait: accepted, merged"
+else
+    fail "(cw-project-no-wait) (out=${out:0:700})"
+fi
+sb="$(make_registered_sandbox with_summary worktree)"
+out="$(run_merge_registered "$sb" 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=wait (default: no .agent/projects.d/proj_x)"* ]]; then
+    pass "(cw-project-default) project PR with no settings file: wait, the default named"
+else
+    fail "(cw-project-default) (out=${out:0:700})"
+fi
+
+echo "TEST: an invalid project ci_wait refuses with exit 2 before Step 1's roadmap push: nothing pushed or merged (review S5)"
+# The project twin of cw-bad. The control run with a valid value proves the
+# sandbox's Step 1 does push, so "origin unchanged" is not vacuous.
+for cw_proj in 'ci_wait=sometimes' 'ci_wait=never'; do
+    sb="$(make_registered_sandbox with_summary worktree)"
+    pj_wt="$sb/projects/proj_x/worktrees/issue-proj_x-9"
+    pj_bare="$sb/fake_remotes/github.com/owner/proj_x.git"
+    mkdir -p "$pj_wt/docs"
+    printf -- '# Roadmap\n\n- [ ] Something (#9)\n' > "$pj_wt/docs/ROADMAP.md"
+    git -C "$pj_wt" add -A && git -C "$pj_wt" -c user.name=t -c user.email=t@t commit --quiet -m "add roadmap"
+    git -C "$pj_wt" push --quiet origin feature/issue-9
+    pj_fixture="$sb/gh_fixtures/pr_view_$(printf '%s' "$pj_bare" | tr '/' '_')_9.json"
+    jq -c --arg h "$(git -C "$pj_wt" rev-parse HEAD)" '.headRefOid = $h' "$pj_fixture" > "$pj_fixture.tmp" && mv "$pj_fixture.tmp" "$pj_fixture"
+    tip_before=$(git -C "$pj_bare" rev-parse feature/issue-9)
+    mkdir -p "$sb/.agent/projects.d"
+    printf '%s\n' "$cw_proj" > "$sb/.agent/projects.d/proj_x"
+    rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+        GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+        "$sb/.agent/scripts/merge_pr.sh" --pr 9 --type project --report-only 2>&1)" || rc=$?
+    tip_after=$(git -C "$pj_bare" rev-parse feature/issue-9)
+    if [[ "$cw_proj" == 'ci_wait=sometimes' ]]; then
+        if [[ $rc -eq 2 ]] && ! merged_called "$sb" && [[ "$tip_after" == "$tip_before" ]] \
+            && [[ "$out" != *"Roadmap updated"* ]] \
+            && [[ "$out" == *"$sb/.agent/projects.d/proj_x"* ]] \
+            && [[ "$out" == *"Allowed values: wait (the default) or never"*"Nothing was pushed or merged."* ]]; then
+            pass "(cw-project-bad) project PR, invalid ci_wait: exit 2 before Step 1, project origin unchanged, no merge"
+        else
+            fail "(cw-project-bad) (rc=$rc out=${out:0:700})"
+        fi
+    elif [[ "$tip_after" != "$tip_before" ]]; then
+        pass "(cw-project-bad-control) the same sandbox with a valid value: Step 1 pushes its roadmap commit"
+    else
+        fail "(cw-project-bad-control) Step 1 pushed nothing, so cw-project-bad proves nothing (rc=$rc out=${out:0:700})"
+    fi
+done
+
+echo "TEST: a project pull request merged with --repo (a package PR with no manifest) has no known project and waits"
+sb="$(make_registered_sandbox with_summary worktree)"
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/proj_x"
+cp "$sb/gh_fixtures/pr_view_$(printf '%s' "$sb/fake_remotes/github.com/owner/proj_x.git" | tr '/' '_')_9.json" "$sb/gh_fixtures/pr_view_owner_proj_x_9.json"
+out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+    GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr 9 --repo owner/proj_x --no-wait --no-roadmap-update 2>&1)" || true
+if [[ "$out" == *"ci_wait=wait (default: no package worktree here names this repository's project)"* ]]; then
+    pass "(cw-repo-unresolved) --repo project PR: wait, the reason printed"
+else
+    fail "(cw-repo-unresolved) (out=${out:0:700})"
+fi
+
+echo "TEST: a package pull request takes its hosting project's value"
+sb="$(make_sandbox "" "")"
+cont="$(make_pkg_container "$sb" demo "")"
+pkg_pr_fixture "$sb" pkg_a feature/issue-901 with_summary
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/demo"
+pkg_head=$(git -C "$cont/l1_ws/src/pkg_a" rev-parse HEAD)
+write_api_fixture "$sb" "repos/owner/pkg_a/commits/${pkg_head}/check-runs" "$CHECKRUNS_FAILED"
+out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=1 \
+    GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr owner/pkg_a#901 --no-roadmap-update 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=never (.agent/projects.d/demo)"* ]] \
+    && [[ "$out" == *"ci_wait=never for this root; checking only for a review"* ]] \
+    && ! grep -q 'actions/workflows' "$sb/gh_calls.log"; then
+    pass "(cw-package-never) package PR: the hosting project's never read; no workflow count; merged"
+else
+    fail "(cw-package-never) (out=${out:0:700})"
+fi
+sb="$(make_sandbox "" "")"
+cont="$(make_pkg_container "$sb" demo "")"
+pkg_pr_fixture "$sb" pkg_a feature/issue-901 with_summary
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/demo"
+out="$(run_pkg_merge "$sb" owner/pkg_a#901)" || true
+if merged_called "$sb" && [[ "$out" == *"ci_wait=never (.agent/projects.d/demo)"* ]] && [[ "$out" == *"CI wait skipped (--no-wait)"* ]]; then
+    pass "(cw-package-no-wait) package PR, ci_wait=never + --no-wait: accepted, merged"
+else
+    fail "(cw-package-no-wait) (out=${out:0:700})"
+fi
+sb="$(make_sandbox "" "")"
+mkdir -p "$sb/fake_remotes/github.com/owner"
+git init --bare --quiet "$sb/fake_remotes/github.com/owner/pkg_a.git"
+pkg_pr_fixture "$sb" pkg_a feature/issue-901 with_summary
+out="$(run_pkg_merge "$sb" owner/pkg_a#901)" || true
+if [[ "$out" == *"ci_wait=wait (default: no package worktree here names this repository's project)"* ]]; then
+    pass "(cw-package-unresolved) package-repository PR with no package worktree: wait, the reason printed"
+else
+    fail "(cw-package-unresolved) (out=${out:0:700})"
 fi
 
 echo ""

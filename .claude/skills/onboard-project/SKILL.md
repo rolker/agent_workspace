@@ -106,6 +106,20 @@ Sessions and roots). `project_setting.sh set` refuses to
 write any other project's file from here (at a parent root, it writes only
 its instances').
 
+The file may also hold `ci_wait` (issue 550): whether `merge_pr.sh` waits
+for CI on this project's pull requests, `wait` (absent, the default) or
+`never`. Onboarding does not ask it; it is the project's choice, set when
+the project makes it (`project_setting.sh set <settings-name>
+ci_wait=never`), per machine like every key there, so a machine without it
+waits. A project has no local full pass: with `never`, what its own CI
+checks after the merge, if it runs there, is its only check. The report
+shows the value in use:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/ci_wait.sh" --project <settings-name> --source
+```
+
 ## Steps
 
 ### 1. Resolve the project
@@ -852,6 +866,7 @@ Report, each line saying whether it is done or still to do:
 - instructions: <value, or not set>
 - records: <location, tracking> (<default, provisional | stored>)
 - goals, design, roadmap: <each: its stored value, none, or not set (the readers use <path> | find nothing)>
+- ci_wait: <the line `ci_wait.sh --project <settings-name> --source` prints>
 
 ### Done
 - <item> — <PR link | setting stored | exclude line added>

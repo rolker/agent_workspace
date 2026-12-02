@@ -148,6 +148,18 @@
 #                           are named only by the root roadmap's
 #                           `| Sub-roadmap | Root |` table (ADR-0022), never
 #                           here. Every type reads these keys.
+#     ci_wait               wait | never            whether merge_pr.sh waits
+#                           for CI on this project's pull requests before
+#                           merging (issue 550). Absent is 'wait'. 'never'
+#                           reads no CI verdict (a review check-run still in
+#                           progress still holds the merge); a project has
+#                           no local full pass, so with 'never' its CI, if
+#                           it runs after the merge, is its only check.
+#                           Per machine like every key here: set it on each
+#                           machine (a machine without it waits). The
+#                           workspace's own value is the tracked
+#                           .agent/workspace_settings, read by the same
+#                           helper (_ci_wait_setting.sh). Every type reads it.
 #     background_checks     which background checks run for this root
 #                           (issue #644): check names separated by blanks,
 #                           each [a-z][a-z0-9_]*, or 'none' alone. Read by
@@ -846,7 +858,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap background_checks "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1043,6 +1055,12 @@ _project_file_value_error() {
             ;;
         goals|design|roadmap)
             _project_document_value_error "$key" "$value" || return 1
+            ;;
+        ci_wait)
+            # One check for both stores: the workspace's tracked
+            # .agent/workspace_settings is read through it too
+            # (_ci_wait_setting.sh), so the two never disagree on a value.
+            case "$value" in wait|never) ;; *) echo "ci_wait must be 'wait' or 'never', got '$value'"; return 1 ;; esac
             ;;
         background_checks)
             [ "$value" = "none" ] && return 0

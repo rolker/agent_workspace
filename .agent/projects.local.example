@@ -116,6 +116,14 @@
 #                         unset, readers use docs/roadmap.md, docs/ROADMAP.md
 #                         or ROADMAP.md, and docs/design.md; goals has no
 #                         default. Every type reads these keys.
+#   ci_wait               wait | never  (optional; absent is wait): whether
+#                         merge_pr.sh waits for CI on this project's pull
+#                         requests. A project has no local full pass: with
+#                         never, what its own CI checks after the merge, if
+#                         it runs there, is its only check. Per machine, so
+#                         set it on each machine (one without it waits).
+#                         `.agent/scripts/ci_wait.sh --project <name>`
+#                         prints the value in use.
 #   background_checks     which background checks the nightly runner
 #                         (.agent/scripts/background_checks.sh, issue #644)
 #                         runs for this project: check names separated by
