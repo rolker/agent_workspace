@@ -4583,6 +4583,45 @@ test_tool_distros_counts_each_name_globbed() {
     assert_eq "no resolved/: no distro and no literal pattern" "" "$out"
 }
 
+# _rc_tool_layout across a sync's swap of a flat resolve (issue 652): the
+# swap lands between the first look at resolved/layers.txt (resolved/ set
+# aside) and the test of resolved/ (the new one in place). The test's `[`
+# makes the swap happen right after the first look, so no timing is
+# involved: flat, never dirs. Without the swap, a set-aside resolve alone
+# is flat-aside, and nothing at all is dirs.
+test_tool_layout_second_look_across_a_swap() {
+    echo "TEST: tool route: _rc_tool_layout reads flat when a sync's swap lands between its first look and its test of resolved/ (issue 652)"
+    local sb root sys out
+    sb="$(make_sandbox)"
+    root="$(mktemp -d -p "$SANDBOX")/toolsys"
+    sys="$root/.repos-manifest"
+    mkdir -p "$sys/.resolved.old-4242-abcd1234" "$sys/.resolved.new-4242-abcd1234"
+    printf '# distro: fakefox\ncore\n' > "$sys/.resolved.old-4242-abcd1234/layers.txt"
+    printf '# distro: fakefox\ncore\n' > "$sys/.resolved.new-4242-abcd1234/layers.txt"
+    out="$(ACTIVE_PROJECT_ROOT="$root" bash -c 'set -euo pipefail
+        swapped=""
+        [() {
+            if [[ -z "$swapped" && "$1" == -f && "$2" == */.repos-manifest/resolved/layers.txt ]]; then
+                swapped=1
+                local rc=0
+                builtin [ "$@" || rc=$?
+                mv "${2%/resolved/layers.txt}/.resolved.new-4242-abcd1234" "${2%/layers.txt}"
+                return "$rc"
+            fi
+            builtin [ "$@"
+        }
+        source "$1/.agent/project_types/ros2_colcon/adapter.sh"; _rc_tool_layout' _ "$sb")"
+    assert_eq "a swap after the first look: flat" "flat" "$out"
+    assert_eq "the swap happened: resolved/layers.txt in place" "true" \
+        "$([ -f "$sys/resolved/layers.txt" ] && echo true || echo false)"
+    rm -rf "$sys/resolved"
+    out="$(ACTIVE_PROJECT_ROOT="$root" bash -c 'set -euo pipefail; source "$1/.agent/project_types/ros2_colcon/adapter.sh"; _rc_tool_layout' _ "$sb")"
+    assert_eq "no swap, a resolve set aside: flat-aside" "flat-aside" "$out"
+    rm -rf "$sys"/.resolved.*
+    out="$(ACTIVE_PROJECT_ROOT="$root" bash -c 'set -euo pipefail; source "$1/.agent/project_types/ros2_colcon/adapter.sh"; _rc_tool_layout' _ "$sb")"
+    assert_eq "nothing resolved: dirs" "dirs" "$out"
+}
+
 # Round 3, suggestion 2: from a top-level directory the tool has no
 # resolve for, the message says so; a link to a distro's directory is
 # that distro (the calling directory is physical).
@@ -5956,6 +5995,7 @@ mr_test test_tool_distro_rule_never_moves_on
 mr_test test_tool_set_aside_resolve_is_a_distro
 mr_test test_tool_distro_listed_once_beside_its_set_aside
 mr_test test_tool_distros_counts_each_name_globbed
+mr_test test_tool_layout_second_look_across_a_swap
 mr_test test_tool_distro_list_read_to_the_end
 mr_test test_tool_not_a_distro_directory
 mr_test test_tool_links_are_not_candidates

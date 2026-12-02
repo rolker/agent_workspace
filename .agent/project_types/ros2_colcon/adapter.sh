@@ -886,6 +886,14 @@ _rc_tool_layout() {
             fi
         done
     fi
+    # A second look before "dirs": a sync's swap of a flat resolve that
+    # lands between the first look (resolved/ set aside) and the test of
+    # resolved/ above (the new one in place) leaves resolved/layers.txt
+    # there, and the root is flat.
+    if [ -f "$sys/resolved/layers.txt" ]; then
+        echo flat
+        return 0
+    fi
     echo dirs
 }
 
