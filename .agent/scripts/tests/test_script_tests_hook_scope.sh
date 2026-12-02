@@ -190,6 +190,10 @@ fi
 # lines do.
 declare -A ROOT_READERS=(
     [test_adapter.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts and both project types into its sandbox
+    # workspace, and runs the committed fixture check under
+    # .agent/scripts/tests/fixtures/ (issue #644).
+    [test_background_checks.sh]=".agent/scripts .agent/project_types"
     # The real gate itself (GATED_FILES) diffs merge-base..HEAD over these
     # paths -- that's a HEAD-side read, not history the branch can't touch,
     # so only progress.md (read via `git show <base>:...`) is git-history:

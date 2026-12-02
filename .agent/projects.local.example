@@ -124,6 +124,12 @@
 #                         set it on each machine (one without it waits).
 #                         `.agent/scripts/ci_wait.sh --project <name>`
 #                         prints the value in use.
+#   background_checks     which background checks the nightly runner
+#                         (.agent/scripts/background_checks.sh, issue #644)
+#                         runs for this project: check names separated by
+#                         blanks (each a file in .agent/background_checks/),
+#                         or 'none'. Unset is off. Every type reads it; a
+#                         parent root's instances carry it, not the parent.
 #   pytest_timeout        <seconds> | none  (optional; ros2_colcon only):
 #                         the limit of one pytest test under `make test`;
 #                         absent is 1200. Needs python3-pytest-timeout.

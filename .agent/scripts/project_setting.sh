@@ -35,6 +35,11 @@
 # CI on the project's pull requests; absent is 'wait'. ci_wait.sh prints the
 # value in use.
 #
+# background_checks (issue #644) names the background checks the runner,
+# background_checks.sh, runs for the project: check names separated by
+# blanks (quote the argument: `set <name> "background_checks=a b"`), or
+# 'none'.
+#
 # pytest_timeout and test_layer_timeout (issue 643, ros2_colcon only) take a
 # positive whole number of seconds, at most 31536000 (365 days), or
 # 'none': the limit of one pytest test
