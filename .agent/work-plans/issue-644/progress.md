@@ -531,3 +531,17 @@ No pull-request reviews or conversation comments; no Copilot review requested. C
 - [ ] (C, Local Review @ `0456c82e`) In `mark-wrong` (`IN_RUN=0`) a signal exits at once and the EXIT trap removes `$WORK` (the check's `BG_REPOS`) while the check is still handling TERM. Only on an interactive ^C of a mark-wrong the owner started, which he sees fail; no check implements mark-wrong until part (b). Wait out the grace as a run does — `.agent/scripts/background_checks.sh:800`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:31 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner's answer: "Defer all eleven (Recommended)". The option read: "The three go into the plan for the timer and the checker. The eight go into one follow-up issue, which I open. Then the cold read runs and the merge question comes back to you."
+
+So this answer defers the eleven open suggestions of the Integrated Review for pull request 647; it is not yet the say to merge. The cold read (step 9a) has not run for this pull request; it is dispatched next, and the merge question goes back to the owner after it and after the full pass.
+
+Deferred to later parts of this issue: items 1 and 2 (the unit's `TimeoutStopSec` and `KillMode=mixed`, and a cap on the snapshot retaken after a signal) to part (d); item 10 (validating `evidence` items and `first_seen`) to part (b). Deferred to one follow-up issue, opened by the host on this answer: items 3, 4, 5, 6, 7, 8, 9 and 11.
