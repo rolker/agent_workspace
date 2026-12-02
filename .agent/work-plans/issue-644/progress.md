@@ -222,3 +222,30 @@ All four earlier must-fix items are resolved in the plan text and match the code
 **Decision**: proceed
 
 The Plan Review at cea0246c is "ready": the four must-fix items of the first review are resolved, and it leaves five suggestions. They go to the implement handoff as directions: (1) step 1 uses the cut-down time limit and reads the `background_results` key before creating the directory; (2) a check is skipped, not started, when under 60 seconds of the run are left, and the run-limit test uses that value; (3) the design section's Now block cites the 08:46 checkpoint for where the settings and the result store live and marks them open to the owner's veto; (4) `_project_registry.sh` checks each name in a project's `background_checks` value, tested in `test_project_file.sh`; (5) is for part (d) and stays in the plan. The first pull request is part (a) only.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 09:24 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Branch**: feature/issue-644 at `1dc5775e`
+
+Part (a) only, in two commits (`bc44a158`, `1dc5775e`):
+
+- `.agent/scripts/background_checks.sh` (new): `run [--root] [--check] [--dry-run]` and `mark-wrong <root> <check> <id>`. Reads `background_results` before creating the store (exit 2 when absent), then `flock -n`; roots are `_workspace` (by `background_checks` in `.agent/settings.local`) and each non-parent registered project (by `background_checks` in its settings file); repos from the main checkout's `adapter --project <name> repos`; model and card pre-skips; each check under `timeout --kill-after=30 min(own timeout, time left - 30)`, not started with under 60 s left (host direction 1 and 2); backstop on HEAD, index, porcelain status and the checked-out branch's ref; `results.json` written under a temporary name and renamed.
+- `_project_registry.sh`: `background_checks` key with a value check of each name (direction 4); headers of it and `project_setting.sh`, `.agent/projects.local.example`, `_settings.sh` "Keys in use", `.agent/settings.local.example`.
+- `docs/design.md`: new `## Background checks` (Now `decided`, citing the 2026-12-02 08:46 checkpoint for the settings home and result location and marking them for the owner's veto, direction 3; Target `decided, not built` for (b) to (d)), two sentences in Registry and adapters, change-log row.
+- `.agent/knowledge/background_checks.md` (new, indexed in the knowledge README), `script_reference.md` row.
+- Tests: `test_background_checks.sh` (new), the committed fixture check `.agent/scripts/tests/fixtures/background_checks/example`, a case in `test_project_file.sh`, the allowlist entry in `test_script_tests_hook_scope.sh`.
+
+Departures from the plan:
+- A model server that does not answer `/api/tags` is `skipped: model server not answering at <url>`, a reason beside `model <name> not installed`, so a stopped server is not reported as a missing model.
+- The card reading (or why its probe failed) is a `card` string in the check's record, not in `counts`, since the contract keeps `counts` to numbers.
+- `describe` gains an optional `mark_wrong: yes`, which is how `mark-wrong` tells a check without it ("clear error").
+- `BG_KILL_GRACE` and `BG_START_FLOOR` (defaults 30 and 60) let the deadline-inside-a-check test run in seconds; the run-limit skip test uses the defaults.
+- With `--check`, the root's other checks keep their entries from the previous file.
+
+Gaps:
+- Verify item: `ros2_colcon`'s `repos` lists only package repos under each layer's `src/`, not a repository at the project root or the manifest's; named in the design section, no verb added.
+- `mark-wrong` does not take the runner's lock; the knowledge note tells a check to keep its state writes safe against a concurrent run (part (b)).
+
+Suites run, each on its own: test_background_checks.sh `=== Results: 81 passed, 0 failed ===`; test_project_file.sh `=== Results: 723 passed, 0 failed ===`; test_project_registry.sh `=== Results: 423 passed, 0 failed ===`; test_script_tests_hook_scope.sh `395 passed, 0 failed`; test_skill_paths.sh `288 passed, 0 failed`; and every other suite naming a changed script: test_adapter 267/0, test_capture 41/0, test_design_anchors 82/0, test_discover_governance 32/0, test_dispatch_phase 244/0, test_fresh_clone_no_project 26/0, test_gh_create_issue 88/0, test_gh_create_pr 113/0, test_merge_pr_gate 213/0, test_merge_pr 187/0, test_merge_pr_skill 132/0, test_precommit_hook_path 19/0, test_project_documents 204/0, test_project_integration_audit 286/0, test_pr_status 3/0, test_register_project 426/0, test_ros2_colcon 1689/0, test_session_start_layer 52/0, test_sitrep_checks 305/0, test_sitrep_root 93/0, test_user_tier_guard 64/0, test_validate_workspace_stale 126/0, test_worktree_create 113/0, test_worktree_enter_stderr 35/0, test_worktree_main_root 250/0, test_worktree_remove 136/0 (passed/failed). Also `check_design_anchors.sh` exit 0, `validate_workspace.py` passed, shellcheck `--severity=warning` clean. The full pre-commit pass was left to the host.
