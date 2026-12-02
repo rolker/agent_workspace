@@ -246,3 +246,62 @@ The owner's answers, verbatim, to the plan dialog for the plan at 440a6d63 (seco
 Directions for the implementation, from the second plan review's suggestions (host decisions, listed for his veto): 1 the status line command's cost outside scope stated and bounded by a test, cheapest checks first; 2 the live check gains the outcome "the hook runs but the model does not quote the sentinel", which goes to the owner as the fallback question, and the plan's "one write" is worded as a transcript plus the CLI's bookkeeping; 3 "sub-agents do not receive the SessionStart text" is checked in the live check or worded as expected, never stated as fact in `docs/design.md`; 4 the drawing script decides scope from the folder the session started in before the current folder; 5 the guard test asserts empty stdout, no file written and the stderr note; 6 the refusal for a checkout path with a space or shell character gives the path, the reason and that the rest of the tier still installs, tested for a space and for one other character; 7 a note at a `--force` takeover that the other checkout's two allow-rules stay behind.
 
 If the live check shows the text does not reach the model or does not survive, the implementation stops before any code and the result goes to the owner.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-649 at `7b4e53a8`
+
+### Step 1, the live check (before any code): outcome (a)
+
+One real session on the owner's login, run from a scratch folder registered nowhere, with `--settings <scratch>/settings.json --setting-sources ""`. The settings file's only hook was a `SessionStart` command that printed `SENTINEL-649: the harbour lamp code is bc24d0658886.` (a random code). Claude Code 2.1.334. One session id, `7a238069-1d87-4c86-9db4-e47a029be38f`, run three times with `claude -p`: the start, a resume that ran `/compact`, and a resume that asked the question. No retries were needed.
+
+- The route adds the hook: the stream shows `hook_started` and `hook_response` for `SessionStart:startup`, with the sentinel as stdout.
+- The text reaches the model: asked to quote the line, the model returned it exactly.
+- Compaction: `/compact` worked in `-p` (`compact_boundary`, manual, 19085 to 3791 tokens), and `SessionStart:compact` fired. In the transcript, a new `hook_success` attachment from `SessionStart:compact` comes after the boundary. In the next turn the model named it as "SessionStart:compact hook success: SENTINEL-649: ..." in its context. The summary also quoted the code, because the first turn had quoted it, so a quote alone would not prove the point. The attachment and the model's own account of where the line came from do.
+- Resume: `SessionStart:resume` ran on both resumes, but no new attachment was recorded. A resumed session keeps the hook text already in its history: the startup text before the compaction, then the compact text. The text is present after a resume, but the hook's fresh output is not added then. So a resumed session sees changed text (for example after `--no-status-line`) only after its next compaction.
+- Sub-agent: the model called the Agent tool once (general-purpose) with a prompt that did not contain the sentinel. The sub-agent answered `NONE`, and its own transcript has no mention of the code. This is one sample. It is recorded in `docs/design.md` as the live check's result with the version, not as a general fact.
+- Transcript, left in place: `/home/roland/.claude/projects/-tmp-claude-1000--home-roland-agent-workspace-d5c2870c-49b5-4462-866d-ec9a1a627ef6-scratchpad-live649-1IIH57-work/7a238069-1d87-4c86-9db4-e47a029be38f.jsonl` (with `.../7a238069-.../subagents/agent-a25fefac385544fb2.jsonl`). Nothing else under `~/.claude` was written by me; no credentials were copied.
+
+### What changed (one pull request's worth, four commits)
+
+- `490ca018` New code: `_status_line_scope.sh` (one scope function: the workspace checkout, else `registry_resolve_session_dir`; any error false), `agent_status.sh`, `status_line_lines.sh`, `status_line_command.sh`, the instruction text `.agent/status_line_instructions.md` (the plan's text, unchanged), and the new suite `test_status_line.sh`.
+- `ee70a999` The hook's one branch: on an opted-in machine with `text=on`, the block comes after the layer under a registered root and is printed alone in the workspace checkout. It is never printed elsewhere. Without the opt-in, or with `text=off`, the output is the same as before, byte for byte (tested). Header comments of the hook and the guard test updated.
+- `b30ce647` Installer: `--status-line`, `--status-line-no-text` (modifiers of install), and `--no-status-line` (a mode). It writes the record file with the full key list. `statusLine` is classified by `.type` and `.command` through `dir_class`. The opt-in's rules are excluded from the orphan check and checked as drift when recorded. `--uninstall` and `--no-status-line` each make one rewrite, and the record is deleted only after it. Header and usage text updated.
+- `7b4e53a8` `docs/design.md#sessions-and-roots`: the plan's bullet (adapted) plus a change-log row (1388 lines, checked). `script_reference.md`: rows for the four scripts and for `user_tier_install.sh`, which had no row before.
+
+### The checkpoint's seven directions
+
+1. The draw scripts check the opt-in file, then the session file, then jq, then the scope. The cost outside the scope is stated in the headers and the design. A test checks that outside the scope they make no git call (git shim), write nothing under HOME, and finish within 5 s.
+2. Covered by the live check's outcomes above. The result was (a), so there was no fallback question.
+3. The sub-agent claim was checked live (one sample). It is worded as the live check's result.
+4. The draw scripts take scope from `.workspace.project_dir`, then `.workspace.current_dir`, then `.cwd`. Tested both ways.
+5. The guard test asserts empty stdout, an unchanged HOME and an unchanged repository, and the stderr note from `agent_status.sh`.
+6. The refusal gives the path, the reason, and that the rest of the tier still installs without the flag. Tested for a space and for `$`.
+7. A `--force` takeover prints a note listing the other checkout's allow-rules that stay behind. Tested.
+
+### Suites (each run on its own at `7b4e53a8`, TMPDIR in my scratch folder)
+
+- `test_status_line.sh`: `test_status_line: 60 passed, 0 failed` (new)
+- `test_session_start_layer.sh`: `test_session_start_layer: 65 passed, 0 failed`
+- `test_user_tier_guard.sh`: `test_user_tier_guard: 69 passed, 0 failed`
+- `test_user_tier_install.sh`: `test_user_tier_install: 324 passed, 0 failed`
+- These suites also name the installer: `test_fresh_clone_no_project.sh` `=== Results: 26 passed, 0 failed ===`, `test_plugin_manifest.sh` `12 passed, 0 failed`, `test_plugin_acceptance_helpers.sh` `31 passed, 0 failed`, `test_project_integration_audit.sh` `286 passed, 0 failed`, `test_sitrep_checks.sh` `305 passed, 0 failed`, `test_register_project.sh` `426 passed, 0 failed`, `test_skill_paths.sh` `289 passed, 0 failed` (I changed knowledge text).
+- No new script lacks a suite. The full pass is left to the host. Every commit used `SKIP=validate-script-tests`; `--no-verify` was never used.
+
+### Deviations from the plan, with reasons (mechanism choices, listed for veto)
+
+- **A `statusLine` of another or a dead checkout**: the plan says "refused". Install leaves it in place with a note naming it and `--force`, and exits 0; `--check` reports drift (exit 1). This follows the installer's existing rule for another checkout's hook commands, which a plain install leaves and reports. The record gains a third `statusline=` value, `other`, for this case.
+- **The refusals for a non-literal path and for hand-written `CLAUDE.md` text** exit 1 before anything is written, the installer's existing "refuse before writing" order. Direction 6's "the rest of the tier still installs" is met by the message saying so: it names the command without the flag. The run itself does not install the rest.
+- A plain install whose record names another checkout (only reachable with `--force`, or with a stale file) moves the opt-in to this checkout. `--no-status-line` refuses a record made by another checkout, and `--uninstall` leaves such a record with a note.
+- The record carries two `#` comment lines saying what it is and how to remove it.
+- `agent_status.sh` also refuses an empty work line and a session id that is not a plain file name. A control character inside a line becomes a space.
+- `--uninstall` and `--no-status-line` leave `~/.claude/agent-status/` in place: its files prune themselves after 7 days, and a hand-made script may share the folder.
+- The `claude plugin` rewrite-stub case is called a regression guard only, in the test and in the commit (F8).
+
+### For the owner
+
+- The commit trailers say `Co-Authored-By: Claude Opus 5.5`, the model that wrote them. The handoff asked for `Claude Fable 5.2`, which would have named another model. Say if they should be reworded before the push.
+- `docs/design.md#instruction-layers` (the always-loaded layer) does not mention the about 22 lines the hook adds on an opted-in machine. The plan scoped the design change to Sessions and roots, so I did not change it. Possibly a one-line follow-up.
+- On a resumed session the hook's fresh text is not added (see the live check). Changing the opt-in therefore reaches a resumed session only after its next compaction, or in a new session.
