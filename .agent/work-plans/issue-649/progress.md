@@ -384,3 +384,27 @@ No full pass at this checkpoint: the answer changes the code.
 
 ### Checks
 Suites run one at a time (TMPDIR in the session scratchpad), each passed: test_status_line: 72 passed, 0 failed; test_session_start_layer: 68 passed, 0 failed; test_user_tier_guard: 69 passed, 0 failed; test_user_tier_install: 327 passed, 0 failed; test_script_tests_hook_scope: 428 passed, 0 failed. The other suites that name a changed file, and test_skill_paths for the knowledge edit, also passed: test_skill_paths 292, test_plugin_manifest 12, test_fresh_clone_no_project 26, test_project_integration_audit 286, test_plugin_acceptance_helpers 31, test_register_project 426, test_sitrep_checks 305 (0 failed each). shellcheck --severity=warning: clean on every changed script. Commits with SKIP=validate-script-tests; the full pass is left to the host. Not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a23eff09eee60005b, resume 1 of 3)
+
+**Branch**: feature/issue-649 at `450be57f` (code head `a0a12d98`)
+**Base**: origin/main
+**Depth**: Deep (reason: convergence check of the round 1 fix diff cf021389..a0a12d98, per handoff; whole-diff tier Deep)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Round 1's four suggestions are all closed.
+- S1 (29cc3b10): the draw script writes the `.<session id>.dir` record only after the opt-in test, the session id check and a passed scope test. A sandbox run confirmed no record outside the scope and none for the id `../evil`. agent_status.sh's 7-day prune removes old records too (checked by hand). The three outcomes and the no-record-outside-scope case each have a test.
+- S2 (e09b634b): the hook calls `status_line_in_scope` in both branches. With no opt-in, a fresh sandbox run compared it with origin/main's hook: byte-identical in a root, the checkout, a subfolder, an outside folder, a missing folder, and with a broken registry. A draw without the opt-in writes nothing.
+- S3 (d7557034): fields are read NUL-ended. Tests cover empty fields and a backslash.
+- S4 (a0a12d98): the two modifiers are refused together in either order (exit 2), with a test.
+
+Suites, each run on its own, all passed: test_status_line (72), test_user_tier_guard (69), test_session_start_layer (68), test_user_tier_install (327). shellcheck --severity=warning: clean. Cross-model: skipped (round-2 convergence check, per handoff).
+
+### Findings
+- [ ] No issues found. LGTM.
