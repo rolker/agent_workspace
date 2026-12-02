@@ -846,3 +846,32 @@ Departures from the plan:
 - A standing finding whose item was edited is not shown until judged on the new text.
 
 Gaps: not run against a real model or server (the owner's to switch on); no `--dry-run` run separately (the chain suite drives the real runner); the library files map to every suite in `suites_for_files.sh` (no code names them); `context_full` uses `prompt_eval_count >= num_ctx` as the plan says, untested against a real server's truncation; no `script_reference.md` row, as no script was added under `.agent/scripts/` other than tests.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `fef7ee78`
+**Base**: origin/main
+**Depth**: Deep (reason: security-relevant: a read-only exec wrapper driven by untrusted issue text and model output; 4309 added lines in 20 files)
+**Must-fix**: 4 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Part (b) only; parts (c) and (d) absent by plan. F1 to F5 from the owner's checkpoint are each in the code with a test. The adversarial pass reproduced findings 1 to 4 against scratch repos; the wrapper held against option injection, pathspec magic, symlinks, revision syntax, inherited GIT_* variables and repo-config diff/textconv/filter/fsmonitor/pager drivers. Cross-model: gemini failed twice (empty response, a tool auto-denied in headless mode); codex failed (usage limit). Tests: test_done_not_closed_unit.sh (61 OK), test_done_not_closed.sh (36/0), test_script_tests_hook_scope.sh (434/0), test_background_checks.sh 232/1 then 233/0 on rerun (the failing test, "the deadline falls inside a check", is not touched by this branch and is timing-sensitive under load). Pre-commit lint hooks clean on the changed files.
+
+### Findings
+- [ ] (must-fix) Repo config `log.showSignature=true` makes the wrapper's git log/show run gpg.program (or ssh-keygen), which writes temp files and may reach a keyserver; add `--no-show-signature` to log/show argv and `log.showSignature=false` to _CONFIG — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:96`
+- [ ] (must-fix) In a partial (blobless) clone, read_file/search_files lazy-fetch from the promisor remote (network plus a pack written; an `ext::` remote runs a command); set `GIT_NO_LAZY_FETCH=1` in env() and `protocol.allow=never` in _CONFIG, and say in the note that such a repo's searches come back short — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:129`
+- [ ] (must-fix) Unexpected shapes in model output raise uncaught exceptions that end the run before _finish (non-string tool name: unhashable in `name not in NAMES`; `start` of Infinity: OverflowError; verdict content neither str nor dict: TypeError; non-numeric prompt_eval_count); the item is never recorded and goes first every night; check types and catch per item as item_errors with the try recorded — `.agent/background_checks/done_not_closed_lib/tools.py:82`, `tools.py:112`, `judge.py:132`, `judge.py:181`
+- [ ] (must-fix) Output cut at 200 KB is mishandled: the killed git's rc -9 makes a broad but valid search_files fail ("the search failed ... no message"), and read_file past the cut returns empty text with a wrong line count; treat `res.cut` as partial with a marker — `.agent/background_checks/done_not_closed_lib/evidence.py:129`, `evidence.py:204`
+- [ ] (suggestion) The citation check is weak: `HEAD`, any old commit, README.md or a `.agent/work-plans/` file verifies; accept only shas or paths seen in this item's tool results, commits after `since`, and not under IGNORED_PREFIXES — `.agent/background_checks/done_not_closed_lib/evidence.py:215`
+- [ ] (suggestion) context_full relies on `prompt_eval_count >= num_ctx`, but Ollama drops old messages or truncates and reports only newly evaluated (uncached) tokens, so an overflow that drops the item text may go undetected; bound the prompt size client-side as well — `.agent/background_checks/done_not_closed_lib/judge.py:181`
+- [ ] (suggestion) Model `note` and `summary` pass control characters and newlines into findings.jsonl; strip C0/C1 here before part (c) renders them — `.agent/background_checks/done_not_closed_lib/main.py:314`
+- [ ] (suggestion) check_argv's refusal list ignores git's long-option abbreviations (`--open-files=`, `--outp=`, `--ext-d`); no builder places a model value there, so it is defence in depth only; also drop the unused `diff`, `ls-tree`, `for-each-ref` from ALLOWED_SUBCOMMANDS — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:75`
+- [ ] (suggestion) `GIT_CONFIG_GLOBAL=/dev/null` drops the owner's safe.directory entries, so a repo owned by another user shows only "default ref does not resolve"; pass safe.directory for the allowed repos through GIT_CONFIG_COUNT — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:134`
+- [ ] (suggestion) gh issue list (60 s per slug, 1000 issues with comments), blame and newest_time run before the first MARGIN test and are not counted against BG_DEADLINE; a large repo's list may also time out every night — `.agent/background_checks/done_not_closed_lib/main.py:156`
+- [ ] (suggestion) A saved log_offset past the end of a truncated or replaced marked_wrong.log means new marks are never applied; reset when it exceeds the file size — `.agent/background_checks/done_not_closed_lib/state.py:84`
+- [ ] (suggestion) A bad port in BG_MODEL_URL raises ValueError from `parsed.port` (a traceback, not a TransportError) — `.agent/background_checks/done_not_closed_lib/model.py:45`
+- [ ] (suggestion) "the deadline falls inside a check" in test_background_checks.sh failed once under load (long: skipped instead of failed) and passed on rerun; not this branch's test, worth a follow-up for flakiness — `.agent/scripts/tests/test_background_checks.sh:419`
