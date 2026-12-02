@@ -84,7 +84,8 @@ concurrent run.
 ## Skip reasons
 
 The runner decides some before the check starts, in this order: `run time limit reached` (less than 60
-seconds of the run would be left for it), `no model set`, `model <name> not installed` (the model
+seconds of the run would be left for it, after the time kept back for the backstop's second snapshot
+and the kill grace; also when describe or a probe had no time left to start), `no model set`, `model <name> not installed` (the model
 server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`. A
 check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run
 time limit (<n>s)` as the message when the adapter was still listing at the deadline. The check

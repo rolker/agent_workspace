@@ -1134,9 +1134,9 @@ installed yet.
   found". The runner skips a check before it starts when less than 60 seconds of the run would be left
   for it, when no model is set or the model is not installed, or when the card is busy; it cuts a
   check at its own timeout or at the run's deadline, whichever comes first, and bounds the `repos`
-  verb, `describe` and the probes by the time left too, so every root's file is written before the
-  deadline. One failing check never stops the rest, and a lock keeps two runs apart. HUP, INT or
-  TERM stops the running check's process group at once and writes the root in progress.
+  verb, `describe`, the probes and the snapshots by the time left too, so the run ends by its
+  deadline. One failing check never stops the rest, a lock keeps two runs apart, and what a check
+  leaves running is stopped when it exits; HUP, INT or TERM stops it at once and writes the root in progress.
 - The result file is `<background_results>/<root>/results.json`, `schema: 1`, with the run's start
   and end and, per check, its status, reason, start, seconds, findings, counts and measure. It is
   written under a temporary name and renamed after the root's last check, so a reader never sees half

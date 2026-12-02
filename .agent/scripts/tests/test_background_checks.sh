@@ -393,11 +393,13 @@ test_run_limit_skips_later_checks() {
     echo "TEST: whole-run limit: a check is not started with under 60 s left (after the 30 s grace)"
     local d
     d="$(make_sandbox)"
-    # Limit 100: at the start 100-30=70 >= 60, so `first` starts; it takes
-    # 12 s, leaving 88-30=58 < 60, so `second` is not started.
+    # Limit 130: at the start 130-30=100, less the 33 s kept back for the
+    # second snapshot (its 3 s share and the 30 s grace), is 67 >= 60, so
+    # `first` starts; it takes 12 s, leaving `second` about 100-12-33=55 <
+    # 60, so `second` is not started.
     mkcheck "$d" first 'needs:\n' '        sleep 12'
     mkcheck "$d" second 'needs:\n' '        exit 0'
-    settings "$d" "background_checks=first second" background_run_limit=100
+    settings "$d" "background_checks=first second" background_run_limit=130
     bg "$d" run >/dev/null 2>&1
     assert_eq "first ran" "ran: " "$(st "$d" _workspace first)"
     assert_eq "second skipped" "skipped: run time limit reached" "$(st "$d" _workspace second)"
@@ -766,15 +768,16 @@ test_glob_words() {
 }
 
 test_run_limit_leading_zero() {
-    echo "TEST: background_run_limit=0108 is 108 seconds, not an octal error (8 is no octal digit)"
+    echo "TEST: background_run_limit=0128 is 128 seconds, not an octal error (8 is no octal digit)"
     local d out rc=0
     d="$(make_sandbox)"
-    settings "$d" background_checks=example background_run_limit=0108
+    # 128 leaves the check 128-30-33=65 >= 60 seconds (see the test above).
+    settings "$d" background_checks=example background_run_limit=0128
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
     out="$(bg "$d" run --dry-run 2>&1)" || true
-    assert_contains "--dry-run shows 108 s" "run limit 108s" "$out"
+    assert_contains "--dry-run shows 128 s" "run limit 128s" "$out"
 }
 
 test_unwritable_store() {
@@ -1289,6 +1292,32 @@ test_snapshots_inside_the_budget() {
     assert_eq "the run ended by its limit (took ${took}s)" "yes" "$([ "$took" -le 20 ] && echo yes || echo no)"
 }
 
+test_second_snapshot_kept_inside_the_deadline() {
+    echo "TEST: describe near the deadline leaves the second snapshot its time: the run ends by its deadline"
+    local d realgit t0 took
+    d="$(make_sandbox)"
+    realgit="$(command -v git)"
+    mkdir -p "$d/slowgit"
+    # Each snapshot takes 5 s and ignores TERM (only the KILL after the
+    # grace stops it early); describe ignores TERM and would take 60 s.
+    printf '#!/usr/bin/env bash\ncase " $* " in *" ls-files "*) trap "" TERM; sleep 5 ;; esac\nexec %s "$@"\n' "$realgit" > "$d/slowgit/git"
+    chmod +x "$d/slowgit/git"
+    cat > "$d/checks/slowdesc" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+    describe) trap '' TERM; sleep 60; printf 'needs:\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/slowdesc"
+    settings "$d" "background_checks=slowdesc" background_run_limit=40
+    t0="$(date +%s)"
+    PATH="$d/slowgit:$PATH" BG_KILL_GRACE=3 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the run ended by its limit (took ${took}s)" "yes" "$([ "$took" -le 40 ] && echo yes || echo no)"
+    assert_eq "describe was cut, the second snapshot finished" "failed: describe failed (exit 137)" "$(st "$d" _workspace slowdesc)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1349,6 +1378,7 @@ ALL_TESTS=(
     test_switched_off_skips_symlinks
     test_describe_write_seen
     test_snapshots_inside_the_budget
+    test_second_snapshot_kept_inside_the_deadline
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

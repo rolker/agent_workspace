@@ -72,20 +72,27 @@
 #
 # Time limits: the run has a deadline (background_run_limit). A check runs
 # under `timeout --kill-after=<grace> <min(its timeout, time left - grace -
-# the second snapshot's share)>`, the share being twice what the first
-# snapshot took plus a second;
+# what is kept back)>`, what is kept back being the second snapshot's
+# share (twice what the first snapshot took, plus a second) and the grace;
 # one cut by the deadline is `failed: run time limit reached`, one cut by
 # its own timeout `failed: timeout after <n>s` (exit 124 or 137 counts as
 # a cut only when the check lasted its limit; otherwise it is `exit <n>`
 # with its stderr), and one not started because less than <floor> seconds
 # would be left for it is `skipped: run time limit reached`; a root reached
-# then is not asked for its repos. `adapter repos` (600 s), describe (30
-# s), the model probe (10 s) and the card probe (30 s) are each cut at the
-# time left less the grace when that is shorter, so the run ends by its
-# deadline; a cut `adapter repos` skips the root's checks with `no repo
-# list (adapter repos cut at the run time limit (<n>s))`. Each backstop
-# snapshot is bounded the same way (300 s). Grace 30 s and floor 60 s, each
-# at least 1; tests shorten them with BG_KILL_GRACE and BG_START_FLOOR.
+# then is not asked for its repos. Every step is bounded so that it and its
+# kill end by the deadline: `adapter repos` (600 s) and each backstop
+# snapshot (300 s) are cut at the time left less the grace when that is
+# shorter; describe (30 s), the model probe (10 s) and the card probe (30 s)
+# at the time left less the grace and what is kept back, so the second
+# snapshot always has its share. A step with not even a second left is not
+# started: describe or a probe so is `skipped: run time limit reached`, the
+# second snapshot (only after a slower step than expected) `failed: the
+# backstop's second snapshot was not taken (run time limit reached)`. So
+# the run ends by its deadline (writing the root's file after it takes a
+# moment more). A cut `adapter repos` skips the root's checks with `no repo
+# list (adapter repos cut at the run time limit (<n>s))`. Grace 30 s and
+# floor 60 s, each at least 1; tests shorten them with BG_KILL_GRACE and
+# BG_START_FLOOR.
 #
 # Backstop: before each check's describe and after its run (a check skipped
 # after describe included) the runner records, per repo (told
@@ -255,7 +262,10 @@ write_repos() {
     # by the time left, so a stalled adapter cannot hold the run past its
     # deadline.
     local limit t0
-    limit="$(bounded "$ADAPTER_TIMEOUT")"
+    if ! limit="$(bounded "$ADAPTER_TIMEOUT")"; then
+        printf 'adapter repos not started: run time limit reached\n'
+        return 1
+    fi
     t0="$(date +%s)"
     out="$(cd "$WS_MAIN" && timeout --kill-after="$GRACE" "$limit" \
         "$WS_MAIN/.agent/scripts/adapter" --project "$name" repos 2>"$err" 9>&-)" || rc=$?
@@ -283,15 +293,17 @@ write_repos() {
 }
 
 # Seconds a step may take: <cap>, or the time left before the run's
-# deadline less the kill grace when that is shorter (at least 1), so the
-# step and its kill end by the deadline. With no deadline (mark-wrong,
-# --dry-run) the cap.
-bounded() {
-    local cap="$1" left
+# deadline, less <kept back> seconds and the kill grace, when that is
+# shorter, so the step and its kill end <kept back> seconds before the
+# deadline. Returns 1 (printing 0) when not even one second is left: the
+# step is then not started, never started with a floor that would let it
+# end past the deadline. With no deadline (mark-wrong, --dry-run) the cap.
+bounded() {  # <cap> [<seconds kept back>]
+    local cap="$1" keep="${2:-0}" left
     if [ "$DEADLINE" -eq 0 ]; then echo "$cap"; return 0; fi
-    left=$(( DEADLINE - $(date +%s) - GRACE ))
+    left=$(( DEADLINE - keep - $(date +%s) - GRACE ))
+    if [ "$left" -lt 1 ]; then echo 0; return 1; fi
     if [ "$left" -lt "$cap" ]; then cap="$left"; fi
-    if [ "$cap" -lt 1 ]; then cap=1; fi
     echo "$cap"
 }
 
@@ -302,18 +314,23 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 # ---- pre-skips ----
 
 # describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
-# D_MARK_WRONG. Returns 1 when describe fails (reason in D_ERROR) or was
-# stopped by a signal (D_SKIP set to the skip reason). describe runs
-# through run_bounded, like the check's run: its output goes to a file, so
-# a process it leaves behind cannot hold the runner, and its process group
-# is stopped when it exits.
-D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""
-describe_check() {
-    local script="$1" out o err rc=0 line key value lim
-    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""
+# D_MARK_WRONG. Returns 1 when describe fails (reason in D_ERROR), or was
+# not started for lack of time or stopped by a signal (D_SKIP set to the
+# skip reason). describe runs through run_bounded, like the check's run:
+# its output goes to a file, so a process it leaves behind cannot hold the
+# runner, and its process group is stopped when it exits. <kept back> is
+# passed to bounded. D_STARTED is 1 once describe was started.
+D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+describe_check() {  # <script> [<seconds kept back>]
+    local script="$1" keep="${2:-0}" out o err rc=0 line key value lim
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+    if ! lim="$(bounded 30 "$keep")"; then
+        D_SKIP="run time limit reached"
+        return 1
+    fi
+    D_STARTED=1
     err="$(mktemp -p "$WORK")"
     o="$(mktemp -p "$WORK")"
-    lim="$(bounded 30)"
     run_bounded "$WORK" "$lim" "$o" "$err" "$script" describe || rc=$?
     if [ "$RB_CUT" -eq 1 ]; then
         D_SKIP="run interrupted ($STOP)"
@@ -349,10 +366,12 @@ needs_word() {  # <needs value> <word>
     return 1
 }
 
-# Is the model installed? 0 yes; 1 not installed; 2 the server did not answer.
-model_installed() {
-    local tags
-    tags="$(curl -fsS --max-time "$(bounded 10)" "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
+# Is the model installed? 0 yes; 1 not installed; 2 the server did not
+# answer; 3 no time left to ask (<kept back> is passed to bounded).
+model_installed() {  # [<seconds kept back>]
+    local tags lim
+    lim="$(bounded 10 "${1:-0}")" || return 3
+    tags="$(curl -fsS --max-time "$lim" "$MODEL_URL/api/tags" 2>/dev/null)" || return 2
     jq -e --arg m "$MODEL" '[.models[]? | (.name, .model) | select(. != null)]
         | any(. == $m or . == ($m + ":latest"))' <<< "$tags" >/dev/null 2>&1 && return 0
     jq -e . <<< "$tags" >/dev/null 2>&1 || return 2
@@ -362,18 +381,21 @@ model_installed() {
 # Probe the card. Sets CARD_PCT (the highest number its stdout prints, the
 # first number of each line) or CARD_NOTE (why the probe failed; the card
 # is then taken as not busy). Its stderr is never read for numbers.
+# Returns 3 when no time is left to run it (<kept back> is passed to
+# bounded), else 0.
 CARD_PCT=""; CARD_NOTE=""
-probe_card() {
+probe_card() {  # [<seconds kept back>]
     local -a argv=()
-    local out rc=0 n line first="" err LC_ALL=C
+    local out rc=0 n line first="" err lim LC_ALL=C
     CARD_PCT=""; CARD_NOTE=""
     read -r -a argv <<< "$CARD_COMMAND"
     if [ "${#argv[@]}" -eq 0 ]; then
         CARD_NOTE="card probe failed: background_card_command is empty"
         return 0
     fi
+    lim="$(bounded 30 "${1:-0}")" || return 3
     err="$(mktemp -p "$WORK")"
-    out="$(timeout --kill-after="$GRACE" "$(bounded 30)" "${argv[@]}" </dev/null 2>"$err" 9>&-)" || rc=$?
+    out="$(timeout --kill-after="$GRACE" "$lim" "${argv[@]}" </dev/null 2>"$err" 9>&-)" || rc=$?
     if [ "$rc" -ne 0 ]; then
         # The first line in bash, with no pipe that could take SIGPIPE.
         first="${out%%$'\n'*}"
@@ -592,7 +614,9 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 
     # The backstop's baseline comes before describe, so a write describe
     # makes is seen too. Each snapshot is bounded like any child.
-    lim="$(bounded "$SNAPSHOT_TIMEOUT")"
+    if ! lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+        record "$rec" "$check" skipped "run time limit reached" "$started" "$(secs)"; return 0
+    fi
     run_bounded "$WORK" "$lim" "$WORK/before" /dev/null "$SELF" __snapshot "$repos" || rc=$?
     if [ "$rc" -ne 0 ]; then
         if [ -n "$STOP" ]; then
@@ -604,29 +628,43 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
         fi
         return 0
     fi
-    # Time for the second snapshot is kept out of the check's budget: twice
-    # what the first took, and a second.
-    reserve=$(( 2 * ((RB_MS + 999) / 1000) + 1 ))
+    # Time for the second snapshot and its kill is kept out of describe,
+    # the probes and the check: its share (twice what the first took, and
+    # a second) and the grace. Each of those steps ends that many seconds
+    # before the deadline (a worker the check leaves behind is stopped
+    # within the grace its own kill would have had), so the second snapshot
+    # always has its share and ends by the deadline.
+    reserve=$(( 2 * ((RB_MS + 999) / 1000) + 1 + GRACE ))
 
     check_body "$root" "$rpath" "$repos" "$check" "$script" "$reserve"
 
-    # The second snapshot is taken unless a signal cut the check itself.
-    # Once a signal has come (before the snapshot or during it), it is taken
-    # in the foreground, waited out under its bound, so a check that
-    # finished keeps its result only after the backstop has seen its repos.
-    if [ "$R_CUT" -eq 0 ]; then
+    # The second snapshot is taken unless nothing of the check ran (its
+    # describe not started) or a signal cut the check itself. Once a signal
+    # has come (before the snapshot or during it), it is taken in the
+    # foreground, waited out under its bound, so a check that finished
+    # keeps its result only after the backstop has seen its repos.
+    if [ "$R_TOUCHED" -eq 1 ] && [ "$R_CUT" -eq 0 ]; then
         rc=0
-        lim="$(bounded "$SNAPSHOT_TIMEOUT")"
         if [ -z "$STOP" ]; then
-            run_bounded "$WORK" "$lim" "$WORK/after" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+            if lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+                run_bounded "$WORK" "$lim" "$WORK/after" /dev/null "$SELF" __snapshot "$repos" || rc=$?
+            else
+                rc=-1
+            fi
         fi
         if [ -n "$STOP" ]; then
             rc=0
-            lim="$(bounded "$SNAPSHOT_TIMEOUT")"
-            timeout --kill-after="$GRACE" "$lim" "$SELF" __snapshot "$repos" \
-                >"$WORK/after" 2>/dev/null </dev/null 9>&- || rc=$?
+            if lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+                timeout --kill-after="$GRACE" "$lim" "$SELF" __snapshot "$repos" \
+                    >"$WORK/after" 2>/dev/null </dev/null 9>&- || rc=$?
+            else
+                rc=-1
+            fi
         fi
-        if [ "$rc" -ne 0 ]; then
+        if [ "$rc" -eq -1 ]; then
+            R_STATUS=failed
+            R_REASON="the backstop's second snapshot was not taken (run time limit reached)"
+        elif [ "$rc" -ne 0 ]; then
             R_STATUS=failed
             R_REASON="the backstop's second snapshot did not finish (exit $rc)"
         else
@@ -642,14 +680,18 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 
 # Everything between the backstop's two snapshots: describe, the pre-skips
 # and the check's run. Sets R_STATUS, R_REASON, R_OUT (the output directory
-# of a check that ran), R_CARD and R_CUT (1 when a signal stopped the check
-# while it ran).
-R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0
+# of a check that ran), R_CARD, R_CUT (1 when a signal stopped the check
+# while it ran) and R_TOUCHED (1 once the check's describe was started).
+# Describe, the probes and the run each end <seconds kept back> before the
+# deadline.
+R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
 check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds kept back>
     local root="$1" rpath="$2" repos="$3" check="$4" script="$5" reserve="$6"
     local budget eff cut_by_deadline=0 out err rc reason status state outcome t
-    R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0
-    if ! describe_check "$script"; then
+    R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
+    rc=0; describe_check "$script" "$reserve" || rc=$?
+    R_TOUCHED="$D_STARTED"
+    if [ "$rc" -ne 0 ]; then
         if [ -n "$D_SKIP" ]; then
             R_STATUS=skipped; R_REASON="$D_SKIP"
         else
@@ -661,15 +703,20 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
         if [ -z "$MODEL" ]; then
             R_STATUS=skipped; R_REASON="no model set"; return 0
         fi
-        rc=0; model_installed || rc=$?
+        rc=0; model_installed "$reserve" || rc=$?
         if [ "$rc" -eq 1 ]; then
             R_STATUS=skipped; R_REASON="model $MODEL not installed"; return 0
         elif [ "$rc" -eq 2 ]; then
             R_STATUS=skipped; R_REASON="model server not answering at $MODEL_URL"; return 0
+        elif [ "$rc" -eq 3 ]; then
+            R_STATUS=skipped; R_REASON="run time limit reached"; return 0
         fi
     fi
     if needs_word "$D_NEEDS" model || needs_word "$D_NEEDS" card; then
-        probe_card
+        rc=0; probe_card "$reserve" || rc=$?
+        if [ "$rc" -eq 3 ]; then
+            R_STATUS=skipped; R_REASON="run time limit reached"; return 0
+        fi
         if [ -n "$CARD_PCT" ]; then
             R_CARD="${CARD_PCT}%"
             if [ "$CARD_PCT" -gt "$CARD_BUSY_ABOVE" ]; then
@@ -681,7 +728,7 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     fi
 
     # The time left may have shrunk during the snapshot, describe and the
-    # probes; the second snapshot's share is kept back.
+    # probes; the second snapshot's share and grace are kept back.
     budget=$(( $(time_left) - reserve ))
     if [ "$budget" -lt "$FLOOR" ]; then
         R_STATUS=skipped; R_REASON="run time limit reached"; return 0
