@@ -1127,8 +1127,11 @@ installed yet.
   verb fails, each check of the root is recorded `skipped: no repo list (<message>)`.
 - A check is an executable `.agent/background_checks/<name>` with a `describe` (needs, timeout,
   summary, whether it takes `mark-wrong`), a `run` given the root, its repo list, an output directory,
-  a state directory kept between runs and the model settings, and an optional `mark-wrong <id>`. Exit 0
-  is ran (also with nothing found), 75 skipped with a reason, anything else failed. The contract is in
+  a state directory kept between runs, the model settings and `BG_DEADLINE` (the epoch second the
+  runner will cut it, so it can stop in time and keep its findings), and an optional `mark-wrong <id>`.
+  Exit 0 is ran (also with nothing found), 75 skipped with a reason, anything else failed. A finding's
+  fields are checked (each evidence entry an object of string `repo`, `ref` and `note`; `first_seen` a
+  real `YYYY-MM-DD` date), and one that breaks them fails the check. The contract is in
   [`.agent/knowledge/background_checks.md`](../.agent/knowledge/background_checks.md).
 - Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
   found". The runner skips a check before it starts when less than 60 seconds of the run would be left

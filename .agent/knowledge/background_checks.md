@@ -48,6 +48,7 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `BG_STATE` | a directory kept between runs, private to this root and check |
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
+| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less the grace and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
 
 Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
 `git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and
@@ -66,14 +67,16 @@ What a check writes into `$BG_OUT`:
 
 - `findings.jsonl`: one JSON object per line (a pretty-printed object fails; blank lines are skipped),
   for the findings to show now. Each has `id` (a string, the item's identity), `title`, `verdict` (a
-  short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`), optionally `url`,
-  and `first_seen` (a date).
+  short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`, each entry an
+  object whose three fields are strings), optionally `url` (a string), and `first_seen` (a real date
+  written `YYYY-MM-DD`: `2026-02-31`, `2026-2-3` and `yesterday` fail).
 - `measure.json` (optional): `{shown, marked_wrong, closed_after}`, running totals of how the check is
   doing.
 - `counts.json` (optional): any other numbers, as an object of numbers.
 
-A file that does not parse, or a `measure.json` or `counts.json` holding anything but one object of
-numbers, fails the check, named in the reason.
+A file that does not parse, a finding whose fields break these rules, or a `measure.json` or
+`counts.json` holding anything but one object of numbers, fails the check, the file or field named in
+the reason.
 
 `<check> mark-wrong <id>` (optional, when `describe` says `mark_wrong: yes`) records that the owner
 judged a finding wrong. It gets the same environment as `run`, without `BG_OUT`, runs under the

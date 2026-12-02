@@ -1022,6 +1022,63 @@ test_finding_fields_required() {
     assert_eq "example's findings pass" "ran: " "$(st "$d" _workspace example)"
 }
 
+test_evidence_and_first_seen_validated() {
+    echo "TEST: each evidence entry is an object with a string repo, ref and note; first_seen is a real YYYY-MM-DD date"
+    local d name ev fs
+    d="$(make_sandbox)"
+    # <name> writes one finding with the evidence list <ev> and first_seen <fs>.
+    badcheck() {
+        local name="$1" ev="$2" fs="$3"
+        printf '{"id":"a","title":"t","verdict":"v","summary":"s","evidence":%s,"first_seen":"%s"}\n' "$ev" "$fs" > "$d/$name.jsonl"
+        mkcheck "$d" "$name" 'needs:\n' "        cp '$d/$name.jsonl' \"\$BG_OUT/findings.jsonl\""
+    }
+    badcheck evnotobj '["abc"]' 2026-12-02
+    badcheck evnonote '[{"repo":"r","ref":"abc"}]' 2026-12-02
+    badcheck evnumref '[{"repo":"r","ref":12,"note":"n"}]' 2026-12-02
+    badcheck fsword '[]' yesterday
+    badcheck fsrange '[]' 2026-13-40
+    badcheck fsfeb '[]' 2026-02-31
+    badcheck fsshort '[]' 2026-2-3
+    badcheck good '[{"repo":"r","ref":"abc1234","note":"n"}]' 2024-02-29
+    settings "$d" "background_checks=evnotobj evnonote evnumref fsword fsrange fsfeb fsshort good example"
+    bg "$d" run >/dev/null 2>&1 || true
+    for name in evnotobj evnonote evnumref; do
+        assert_eq "$name: failed, names evidence" \
+            "failed: findings.jsonl has a finding whose evidence holds an entry that is not an object with a string repo, ref and note" \
+            "$(st "$d" _workspace "$name")"
+    done
+    for name in fsword fsrange fsfeb fsshort; do
+        assert_eq "$name: failed, names first_seen" \
+            "failed: findings.jsonl has a finding whose first_seen is not a date written YYYY-MM-DD" \
+            "$(st "$d" _workspace "$name")"
+    done
+    assert_eq "a good entry and a leap day pass" "ran: " "$(st "$d" _workspace good)"
+    assert_eq "the example check stays valid" "ran: " "$(st "$d" _workspace example)"
+}
+
+test_bg_deadline_exported() {
+    echo "TEST: BG_DEADLINE is the epoch second the runner cuts the check: within its timeout, or the run's cut when that is sooner"
+    local d t0 v
+    d="$(make_sandbox)"
+    mkcheck "$d" deadline 'needs:\ntimeout: 500\n' '        echo "$BG_DEADLINE" > "$BG_STATE/deadline"'
+    settings "$d" "background_checks=deadline"
+    t0="$(date +%s)"
+    bg "$d" run >/dev/null 2>&1
+    v="$(cat "$d/store/_workspace/state/deadline/deadline" 2>&1)"
+    assert_eq "a whole number" "yes" "$([[ "$v" =~ ^[0-9]+$ ]] && echo yes || echo no)"
+    assert_eq "within the check's timeout from now (t0=$t0, value $v)" "yes" \
+        "$([[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt "$t0" ] && [ "$v" -le $(( $(date +%s) + 500 )) ] && [ "$v" -ge $(( t0 + 490 )) ] && echo yes || echo no)"
+
+    # A run limit of 200 s: the effective limit is 200 less the grace (30)
+    # and what is kept back (at least 31 s), well under the declared 500.
+    settings "$d" "background_checks=deadline" background_run_limit=200
+    t0="$(date +%s)"
+    bg "$d" run >/dev/null 2>&1
+    v="$(cat "$d/store/_workspace/state/deadline/deadline" 2>&1)"
+    assert_eq "the run's cut, not the declared timeout (t0=$t0, value $v)" "yes" \
+        "$([[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt "$t0" ] && [ "$v" -le $(( t0 + 200 - 30 - 31 + 2 )) ] && echo yes || echo no)"
+}
+
 test_snapshot_diff_collation() {
     echo "TEST: snapshot_diff under en_US.UTF-8: identical snapshots whose lines sort apart from their keys show no change"
     local d out
@@ -1168,7 +1225,7 @@ test_signal_after_check_exited() {
     mkcheck "$d" finisher 'needs:\n' "        cp '$d/findings' \"\$BG_OUT/findings.jsonl\"; touch '$marker'"
     mkcheck "$d" after 'needs:\n' '        exit 0'
     settings "$d" "background_checks=finisher after"
-    finding() { printf '{"id":"%s","title":"t","verdict":"v","summary":"s","first_seen":"f","evidence":[]}\n' "$1" > "$d/findings"; }
+    finding() { printf '{"id":"%s","title":"t","verdict":"v","summary":"s","first_seen":"2026-12-02","evidence":[]}\n' "$1" > "$d/findings"; }
     finding old
     bg "$d" run >/dev/null 2>&1 || true
     rm -f "$marker"
@@ -1367,6 +1424,8 @@ ALL_TESTS=(
     test_skip_reason_regular_file
     test_mark_wrong_without_bg_out
     test_finding_fields_required
+    test_evidence_and_first_seen_validated
+    test_bg_deadline_exported
     test_snapshot_diff_collation
     test_switched_off_root_loses_its_file
     test_switched_on_root_kept_with_many_roots
