@@ -2151,3 +2151,24 @@ The pass ran every hook with no SKIP over the branch's changed files, after the 
 Round 2 (e965bfba) left one suggestion, which the host does not send to another round and carries to the owner with the merge question: `test_validate_workflow.sh` still matches a few things loosely (a job whose id line carries an inline comment or is quoted is not listed; the SKIP and python-version lines are counted anywhere in the file, not inside the Lint job) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`. The decided triggers are pinned exactly. Undoing the host's choice: one more fix pass and review round.
 
 Outside reviewers, round 2: Gemini (through agy) ran, 8 suggestions, one kept in the finding above and seven dropped with reasons; Codex ran, a short answer with one real point, the same finding.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #651 at `c0a15eee`
+**Sources**: 2 (Local Review (Pre-Push) @ `10ccde73` (covers c0a15eee via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: the CI-trigger part of issue 550 only (entries after the owner's `plan` `proceed` checkpoint of 2026-12-02 12:32). `fetch_pr_reviews.sh --pr 651` found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks, with no warning on the check-runs fetch: no check ran on this head, and none will, because this pull request removes the pull_request and branch-push triggers from the workflow. No Copilot review was requested. `review_progress.sh sources` at head c0a15eee returned one open local finding (round 2's suggestion, review at 10ccde73, covering the head through bookkeeping-only commits), no candidates and no dropped entries. Round 1's two suggestions were fixed in fe9f9c1f and 75f290ff and closed by round 2. The host's full pass passed on e965bfba, which contains main 43054fe3.
+
+Round 2's suggestion is valid and stays a suggestion. Reproduced at this head: a workflow with a fifth job whose id line is `  extra-job: # added` passes the suite (22 passed, 0 failed), because `jobs_list` matches only an id line ending at the colon (line 79); a quoted id is missed the same way; the SKIP and `python-version: '3.10'` counts (lines 139-156) read the whole file, not the Lint job. These gaps leave the jobs-and-SKIP pin, which keeps the sit-rep's per-job reading continuous, slightly open; the owner's decided triggers (the `on:` block, one `on:` key, no pull_request, no feature/** or fix/**, no path filter, the concurrency block) are pinned exactly and are untouched by it. Not must-fix: no silent wrong action follows from the gap in the ordinary case, and the edits that slip through are a deliberate job or step change that a review of that change would see. Carried to the owner with the merge question, as the host's publish checkpoint says: fix now (one fix pass and one review round) or merge and track it as a follow-up.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `10ccde73`, for the owner's decision: fix now or follow-up) The workflow suite still matches some things loosely: a job whose id line carries an inline comment or a quoted id is not listed, so a fifth job added that way passes (reproduced at c0a15eee: 22 passed); the SKIP and `python-version: '3.10'` lines are counted over the whole file, not inside the Lint job, so moving them between jobs passes. Fix direction if taken: let the id-line pattern accept an optional quoted id and a trailing comment, and cut the SKIP and Python 3.10 checks to the job blocks that own them — `.agent/scripts/tests/test_validate_workflow.sh`
+
+### False positives
+No false positives: no review or comment was dismissed.
