@@ -313,3 +313,30 @@ The one code review round (81fe5aa9) had two must-fix items, both fixed by the o
 - `.agent/scripts/tests/test_ros2_colcon.sh` (4621 at the review): the `[` override works only while `_rc_tool_layout` tests with `[` and not `[[`; a comment should say so.
 
 Outside reviewers: Gemini ran in the review round, its two must-fix claims checked by running the code and rejected; Codex failed once on a usage limit, ran on a retry and found the masking must-fix. Copilot was not requested.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #655 at `a622870c`
+**Sources**: 2 (Local Review (Pre-Push) @ `bf2258e7`, stale: code changed since, its boxes carried by the Checkpoint at 9f4a77e5; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No reviews, inline comments or conversation comments on the pull request. No check ran on the head: pull requests no longer start CI (pull request 651); CI runs on main after the merge. Copilot was not requested.
+
+The review round's two must-fix items hold at the head:
+- 7e638e83: the comment above `_rc_tool_config_layout` (`.agent/project_types/ros2_colcon/adapter.sh:1357`) now says an init cut short has the layout init was given, flat or distro-dirs for `init --distro-dirs`.
+- 8ff45006: the refusal's git-form init command (`adapter.sh:783-796`) masks only an `@` in the authority (`src_auth="${src_rest%%/*}"`), so `https://user:tok@host/team/repo@v2.git` prints `https://***@host/team/repo@v2.git`; tests at `.agent/scripts/tests/test_ros2_colcon.sh:2999-3012` cover a token with `@` in the path and an accepted source with `@` in the path; `docs/manifest/design.md:106` says what is masked.
+
+The merge aca0bb16 (main ccd6c96a): `git diff ccd6c96a HEAD -- docs/design.md` shows only the branch's tool-route bullet and its #652 change-log row; main's three #550 rows are kept word for word before it. Nothing of main's is lost. One gap, below: no change-log row for the merge itself.
+
+### Findings
+- [ ] (suggestion, carried from Local Review (Pre-Push) @ `bf2258e7`; deferred by the host to a follow-up issue) Between the `status` call and `add-distro --yes`, a root changed to a flat config would still be moved; only the tool can close this under its lock (already noted in issue 653's half-move box) — `.agent/project_types/ros2_colcon/adapter.sh` (`_rc_tool_setup_distro`, the `add-distro --yes` call, 1460 at the review)
+- [ ] (suggestion, carried from Local Review (Pre-Push) @ `bf2258e7`; deferred by the host to a follow-up issue) When the venv's `python3` is missing, the printed next step ("... status") reports nothing there; name `make install-repos-manifest` for that cause — `.agent/project_types/ros2_colcon/adapter.sh` (1443 at the review)
+- [ ] (suggestion, carried from Local Review (Pre-Push) @ `bf2258e7`; deferred by the host to a follow-up issue) The `[` override in `test_tool_layout_second_look_across_a_swap` works only while `_rc_tool_layout` tests with `[`, not `[[`; a comment should say so — `.agent/scripts/tests/test_ros2_colcon.sh` (4621 at the review)
+- [ ] (suggestion, this triage) The merge of main ccd6c96a added no change-log row, though the change log's rule is one row per change to the file with the document's line count after it, and every earlier merge into an issue branch that touched the log added a "Change log | Main merged into issue N's branch ..." row (#644, #643, #550 twice, #551, #488, #459, #429). The last row (#652) says 1458, the branch file before the merge; the file is now 1466. Add the row (count 1467 with it), or the #652 row gets its count fixed at the merge — `docs/design.md:1412`
+
+### False positives
