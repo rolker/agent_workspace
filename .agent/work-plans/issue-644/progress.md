@@ -737,3 +737,11 @@ The Plan Review at 9f1c3e9d left four must-fix items and nine suggestions for pa
 - For a root of many repos, issues are read only from the repos the signed-in account can push to, so a third-party upstream repo's issues do not fill the night; the model may still search every repo of the root for evidence (owner, 2026-12-02) — undoing it: change one filter, or add a setting that names the repos.
 - A finding the owner marked wrong stays wrong until the item is closed or its title or body changes. Comments are shown to the model but are not part of the fingerprint, so a bot's or the review loop's comment does not bring a rejected finding back — undoing it: put comments back into the fingerprint.
 - A roadmap row whose issue cell names an issue of another repository is not sent to the model unless that repository is one of the root's — undoing it: one condition.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:23 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `8a760fb8`
+
+Part (b) revised for the thirteen plan-review findings and the checkpoint's four decisions: wrapper against option injection with the threat stated, part-merged issues judged, `BG_DEADLINE` exported by the runner with request timeouts and an early stop that keeps the night's findings, a `.sh` that runs the Python tests, and the suggestion fixes (finished test, date round trip, pylint scope, context budget, push-access slugs, comments outside the fingerprint, `_root` only with `own_repo=yes`, cross-repo roadmap rows, no `gh` in the wrapper). Parts (c) and (d) unchanged.
