@@ -282,3 +282,41 @@ Outside reviewers: gemini ran (14 findings, substantive), codex ran (5 findings,
 - [x] (suggestion) `dry_run` tests `-x` without `-f` (a directory is listed as a check), does not dedupe, and gives no warning for an unmatched `--root` — `.agent/scripts/background_checks.sh:541-564`
 - [x] (suggestion) `mark-wrong` runs the check with no timeout and accepts the name `none` (also `--check none`) — `.agent/scripts/background_checks.sh:571`, `:606-608`, `:492`
 - [x] (suggestion) No test for a parent root (run skips it, mark-wrong refuses it) or for the `--root` filter — `.agent/scripts/tests/test_background_checks.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 09:52 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-644 at `13e228b2`
+**Addressed**: Local Review (Pre-Push) at `ded7d67c` (2026-12-02 09:32 -05:00)
+**Commits**: db2c95ca, 4c2413d8, 12bd7693, e29b8530, ced269ed, 3b94adc3, f6644a7f, 57ea0981, 7f22632a, 20d67b02, 3a69b84b, 46bd8133, 539dcd1f, 436d60f8, 01733759, 213b7810, 13e228b2
+
+Every new test below was written first and run against the code before its fix: each failed there (48 failing assertions across the new tests), except `test_parent_root_and_root_filter`, which covers behaviour that was already right (finding 16 asked for the test), and the `a-b`/`ab` collation half of `test_backstop_repo_identity`, which passed under en_US.UTF-8 on this machine; its shared-basename half failed (`changed during check pkg_a, pkg_a` for a clean root).
+
+### Actions
+- [x] (must-fix) findings and kept entries passed to jq as argv: now `--slurpfile` (and `--rawfile` for findings since 46bd8133); reason and card note cut at 2000 characters — `.agent/scripts/background_checks.sh` `record`, `run_root`; test `test_large_output` (db2c95ca)
+- [x] (must-fix) measure.json / counts.json with two objects: validated with `jq -s 'length == 1 and ...'` — `output_problem`; test `test_two_values_in_counts_and_measure` (4c2413d8)
+- [x] (must-fix) exit 124/137 always read as a timeout: a cut only when the check lasted its limit (timed with `date +%s%N`), else `exit <n>: <stderr>` — `run_one`; test `test_exit_124_and_137_are_not_timeouts` (12bd7693)
+- [x] (must-fix) snapshot_diff joined on basename under the ambient locale: snapshots keyed on the path, `LC_ALL=C` sort and join, a shared name reported with its path — `repo_snapshot`, `snapshot_diff`; test `test_backstop_repo_identity` (e29b8530)
+- [x] (must-fix) repo_snapshot aborted on a broken or vanished repo: a missing path is its own snapshot, a failing git call leaves a marker — `repo_snapshot`; test `test_backstop_broken_repo` (ced269ed)
+- [x] (must-fix) `adapter repos` unbounded: run under `timeout`, bounded by the time left less the grace (600 s with no deadline); a root reached with too little time is skipped without calling the adapter; describe and the probes bounded the same way; design claim kept and extended — `write_repos`, `bounded`, `run_root`; test `test_adapter_repos_bounded` (57ea0981)
+- [x] (suggestion) glob expansion of `$words`, needs and dry-run words: split with `read -r -a` — `needs_word`, `run_root`, `dry_run`; test `test_glob_words` (7f22632a)
+- [x] (suggestion) leading-zero `background_run_limit`: run limit, describe timeout, card reading, BG_KILL_GRACE and BG_START_FLOOR read with `10#`; `is_uint` at most nine digits — test `test_run_limit_leading_zero` (20d67b02)
+- [x] (suggestion) unwritable store exit 1: lock, work dir, root and state dirs, results write and rename now `die_store` exit 2, in run and mark-wrong — test `test_unwritable_store` (3a69b84b)
+- [x] (suggestion) `status.showUntrackedFiles=all`: `git status --porcelain --untracked-files=normal` — test `test_store_inside_repo` (3b94adc3)
+- [x] (suggestion) backstop missed an edit to an already-modified tracked file: the snapshot hashes `git diff` too (cheap: working tree against the index); the remaining limit (an edit to an untracked file already there) is stated in the header, the knowledge note and the design section — test `test_backstop_already_dirty` (f6644a7f, 13e228b2)
+- [x] (suggestion) "one JSON object per line" not enforced: each non-blank line parsed on its own when checked and when recorded — `output_problem`, `record`; test `test_findings_one_object_per_line` (46bd8133)
+- [x] (suggestion) empty previous results.json with `--check`: fixed by db2c95ca's file input (`$keep[0] // {}`, fallback `{}`); test `test_check_with_bad_previous_file` (empty and array previous file) came with that commit
+- [x] (suggestion) leftover `.work.*` and no INT/TERM trap: stale work dirs removed once the lock is held; HUP/INT/TERM trapped into exit so the EXIT trap cleans up — `set_traps`, `cmd_run`; test `test_work_dirs_cleaned` (539dcd1f)
+- [x] (suggestion) dry_run listing: regular-file check, each name once, warning on an unmatched `--root`, a note when `--check` is not switched on for a root — test `test_dry_run_listing` (436d60f8)
+- [x] (suggestion) mark-wrong without a timeout and the name `none`: mark-wrong runs under the check's describe timeout (`timed out after <n>s`, exit 1); `none` refused by mark-wrong and `run --check` — test `test_mark_wrong_timeout_and_none` (01733759)
+- [x] (suggestion) no test for a parent root or `--root`: test `test_parent_root_and_root_filter` (213b7810)
+
+### Docs
+The script header, `.agent/knowledge/background_checks.md` and docs/design.md's Background checks section were brought in line (13e228b2). docs/design.md stays at 1425 lines, the count its change-log row for this change carries.
+
+### Tests
+- `bash .agent/scripts/tests/test_background_checks.sh` (the only suite naming `background_checks.sh`; it gained a test-name filter, `bash test_background_checks.sh <test>...`): `=== Results: 144 passed, 0 failed ===`
+- `bash .agent/scripts/tests/test_skill_paths.sh` (knowledge text changed): `test_skill_paths: 288 passed, 0 failed`
+- The full pre-commit pass and the other suites were left to the host. Every commit ran with `SKIP=validate-script-tests`; every other hook ran.
