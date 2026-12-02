@@ -2398,3 +2398,21 @@ F2, deferred by this answer: the one open box of the Integrated Review at 6b3d3b
 Outside reviewers on the cold read: Codex failed twice on its usage limit, nothing read; Gemini (through agy) ran in its place, six points, one kept (F2), five judged not valid against the code. Copilot: not requested, by the standing rule.
 
 He was told that a machine whose workspace checkout has not pulled main since pull request 642 must pull before its next merge.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:46 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Not merged. Between the owner's "Merge now" and the merge, main moved from 382994aa to f9b6e597c (pull request 650, issue 643, test time limits for colcon projects), and the pass for the merge could not run:
+
+Full pass: failed on 3abb2fc02c5e490f3a1fe7df6b394f1a9d870b3c, trial-merged with main f9b6e59703bf577c51cb852c2bb581143c42485c
+
+The trial merge exited non-zero with one unmerged file, `docs/design.md` (the change log at its end, rows added by both sides at the same place); `.agent/scripts/tests/test_script_tests_hook_scope.sh` merged automatically. No hook or suite ran.
+
+The checkpoint was shown to him again with that failure. His answer, verbatim, to "Q1 May I resolve it the same way and then merge without asking you again?": "Yes, resolve and merge (Recommended)". The option's text, which is the authorization: "I merge once the merge review finds nothing and the full pass fails only in the known background-checks suite (or passes). If main moves again with the same change-log clash, I repeat this without asking. Anything else new comes back to you."
+
+So: the fix pass merges that main sha into the branch and keeps both sides' change-log rows, a narrow review of the merge follows, then the full pass; the host then merges under this answer if the review has no finding and the pass passes or fails only in `test_background_checks.sh` (main's, from pull request 647).
