@@ -155,3 +155,11 @@ The plan is thorough, answers every Issue Review action, and rests on verified c
 
 The Plan Review at a9c4fe93 left four must-fix items and six suggestions. None changes scope. The plan is revised for all ten:
 must-fix 1 (design status: a Now block marked decided for what part (a) builds, a Target block marked decided, not built for the rest), 2 (a check's timeout is cut to the time left in the run, the timer's limit has a margin over the run limit, and a deadline inside a check is tested), 3 (the backstop compares HEAD, the index, working-tree status and the checked-out branch's ref only, words its result "changed during check", and is tested against a ref changed by another process), 4 (`.agent/projects.local.example` documents the new key); suggestions 5 to 10 as written in the review.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 08:53 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `cea0246c`
+
+Revision after the Plan Review: all four must-fix items (design Now/Target status blocks, run-limit clipping with a timer margin, narrower "changed during check" backstop, projects.local.example key) and six suggestions applied; a "Changes in this revision" section lists each.
