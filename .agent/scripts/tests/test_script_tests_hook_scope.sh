@@ -270,6 +270,9 @@ declare -A ROOT_READERS=(
     # else it reads is its own mktemp sandbox.
     [test_review_code_convergence.sh]=".claude/skills"
     [test_ros2_colcon.sh]=".agent/scripts .agent/project_types"
+    # Copies the dispatcher, the registry library and the ros2_colcon type
+    # into its sandbox, and runs the type's helper and pytest plugin in place.
+    [test_ros2_colcon_test_limits.sh]=".agent/scripts .agent/project_types"
     # Whole-tree `cp -r $WS_ROOT/.agent` into its sandbox workspace.
     [test_session_root.sh]=".agent/"
     [test_session_start_layer.sh]=".claude/hooks AGENTS.md .agent/scripts .agent/project_types"

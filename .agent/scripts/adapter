@@ -310,6 +310,10 @@ ACTIVE_PROJECT_SOURCE=""
 ACTIVE_PROJECT_SOURCE_REF=""
 # shellcheck disable=SC2034
 ACTIVE_PROJECT_SOURCE_PATH=""
+# shellcheck disable=SC2034
+ACTIVE_PROJECT_PYTEST_TIMEOUT=""
+# shellcheck disable=SC2034
+ACTIVE_PROJECT_TEST_LAYER_TIMEOUT=""
 if [ -n "$ACTIVE_PROJECT_NAME" ]; then
     ACTIVE_PROJECT_FILE="$(project_file_path "$WORKSPACE_ROOT" "$ACTIVE_PROJECT_NAME")"
     if ! _PF_ENTRIES="$(project_file_entries "$WORKSPACE_ROOT" "$ACTIVE_PROJECT_NAME")"; then
@@ -337,6 +341,10 @@ if [ -n "$ACTIVE_PROJECT_NAME" ]; then
     ACTIVE_PROJECT_SOURCE_REF="$(_project_file_value_of "$_PF_ENTRIES" source_ref || true)"
     # shellcheck disable=SC2034
     ACTIVE_PROJECT_SOURCE_PATH="$(_project_file_value_of "$_PF_ENTRIES" source_path || true)"
+    # shellcheck disable=SC2034
+    ACTIVE_PROJECT_PYTEST_TIMEOUT="$(_project_file_value_of "$_PF_ENTRIES" pytest_timeout || true)"
+    # shellcheck disable=SC2034
+    ACTIVE_PROJECT_TEST_LAYER_TIMEOUT="$(_project_file_value_of "$_PF_ENTRIES" test_layer_timeout || true)"
 fi
 
 # --- Retired settings files are not silent (issue #265 part 4) ---
