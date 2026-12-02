@@ -357,3 +357,28 @@ Codex ran on the title, URL and final diff (EXIT=0). Its one must-fix was checke
 - [ ] (suggestion) Codex 1: the status --json layout check and add-distro --yes are two processes; an outside restore that turns a distro-dirs root flat between them would still be moved. Closing it needs the tool to take an expected layout on add-distro (a tool change, not this adapter) — `.agent/project_types/ros2_colcon/adapter.sh:1472`
 - [ ] (suggestion) Codex 2: the URL form replaces the first literal `<manifest>` in the whole init string, so a resolver path holding a directory named `<manifest>` would be rewritten; the replacement predates this PR (same line on main) and needs that directory name; build the command from an explicit manifest slot — `.agent/project_types/ros2_colcon/adapter.sh:799`
 - [ ] (suggestion) Codex 3: _RC_LAYOUT_READER drops recorded distro names outside [a-z0-9_]+ that the tool accepts (manifest.py NAME allows '-', e.g. ros-jazzy), so the flat refusal names no distro and a bare sync; nothing is destroyed and nothing false is said, but naming the recorded name and the adapter's rule would save a round trip — `.agent/project_types/ros2_colcon/adapter.sh:1337`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #655 at `a622870c`
+**Sources**: 3 (Integrated Review @ `a622870c` (covers the local head 4f258b87 via bookkeeping); Local Review @ `a622870c` (Codex cold read, covers 4f258b87 via bookkeeping); CI rollup)
+**Cross-source confirmations**: 1
+**CI**: none
+
+Second triage. No reviews, inline comments or conversation comments on the pull request; no check ran on the head (pull requests no longer start CI); no Copilot review was requested. No code changed since the first triage: `git diff a622870c HEAD` touches only this issue's progress.md.
+
+The reclassing of Codex's must-fix (the gap between `status --json` and `add-distro --yes`) to a suggestion is upheld. No path in the tool or the adapter turns a root the tool just reported as distro-dirs flat a moment later. The tool's writers of config.yaml are three: `init` (`init.py`), which builds the system directory aside and refuses when `.repos-manifest/` exists (`init.py:267`), so it never rewrites a set-up root; the move (`add_distro.py` `plan_move`/`_write_config`), which goes flat to distro-dirs only; and `_record_and_sync`, which writes `wanted`, built from the layout already recorded plus the new distro. `cli.py` has no other command that writes it. In the adapter (`.agent/project_types/ros2_colcon/adapter.sh`), nothing runs between `_rc_tool_config_layout` (1453) and `add-distro "$x" --yes` (1472) but echo, and the adapter's own init route refuses a root that holds `.repos-manifest/` (1960). What is left is an outside actor in that window (a hand restore of config.yaml, or removing `.repos-manifest/` and running init flat), which no check in the adapter can close: add-distro takes no expected layout (`cli.py:311`, `--yes` only), and before this pull request `add-distro --yes` ran with no check at all. The first triage's suggestion 1 and Codex 1 are that one gap, recorded once below.
+
+### Findings
+- [ ] (cross-confirmed: Integrated Review @ `a622870c` carrying Local Review (Pre-Push) @ `bf2258e7` + Local Review @ `a622870c` Codex 1; suggestion, Codex's must-fix reclassed, upheld here) Between the tool's `status --json` layout read and `add-distro --yes`, an outside change that turns the root flat would still be moved, with no question under --yes. Closing it needs the tool's add-distro to take an expected layout and check it under its lock (a tool change; issue 653's half-move box notes it) — `.agent/project_types/ros2_colcon/adapter.sh:1472`
+- [ ] (suggestion, Integrated Review @ `a622870c`, from Local Review (Pre-Push) @ `bf2258e7`) When the venv's `python3` is missing, the printed next step ("Deal with what the tool reports (... status)") runs a status that reports nothing about it; name `make install-repos-manifest` for that cause — `.agent/project_types/ros2_colcon/adapter.sh:1455`
+- [ ] (suggestion, Integrated Review @ `a622870c`, from Local Review (Pre-Push) @ `bf2258e7`) The `[` function override in `test_tool_layout_second_look_across_a_swap` works only while `_rc_tool_layout` tests with `[`, not `[[`; a comment should say so — `.agent/scripts/tests/test_ros2_colcon.sh:4637`
+- [ ] (suggestion, Integrated Review @ `a622870c`) The merge of main ccd6c96a added no change-log row; the last row (#652) says 1458 lines, the file is now 1466. Add the merge row (1467 with it), or fix the #652 row's count at the merge — `docs/design.md:1412`
+- [ ] (suggestion, Local Review @ `a622870c` Codex 2; older than this pull request) The URL form replaces the first literal `<manifest>` in the whole init string, so a resolver path holding a directory named `<manifest>` would be rewritten; build the command from an explicit manifest slot — `.agent/project_types/ros2_colcon/adapter.sh:799`
+- [ ] (suggestion, Local Review @ `a622870c` Codex 3) `_RC_LAYOUT_READER`'s filter `[a-z0-9_]+` drops recorded distro names the tool accepts (with `-`, e.g. ros-jazzy), so the flat refusal names no distro and a bare sync; nothing is destroyed and nothing false is said, but naming the recorded name would save a round trip — `.agent/project_types/ros2_colcon/adapter.sh:1337`
+
+### False positives
