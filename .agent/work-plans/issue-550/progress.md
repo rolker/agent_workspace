@@ -2248,7 +2248,7 @@ No false positives: no review or comment was dismissed.
 **After**: merge
 **Decision**: address
 
-Full pass: failed on c6565bc86a2f0b1d5c1f0e7f1b3d0a9c2e4f6a8b, trial-merged with main 382994aac2ce9ef684c245003161b49160128e12
+Full pass: failed on c6565bc88fd58435d3e417cbd9b784c4fcadc812, trial-merged with main 382994aac2ce9ef684c245003161b49160128e12
 
 (The head named is the branch head c6565bc8 the trial worktree was made from.) Main moved while the fix round ran: pull request 647 (issue 644, the background-check runner) merged. The trial merge of the branch with main 382994aa did not complete, so no hook or suite ran: `git merge --no-ff --no-edit 382994aa` exited 1 with one unmerged file, `docs/design.md`. `.agent/knowledge/script_reference.md` and `.agent/scripts/tests/test_script_tests_hook_scope.sh` merged automatically.
 
