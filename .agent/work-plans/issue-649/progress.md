@@ -329,3 +329,24 @@ Result lines, each run on its own at `b7d2d701`:
 - `SKIP=validate-script-tests pre-commit run --files docs/design.md`: exit 0, every hook Passed or Skipped (the anchor check Passed).
 
 The full pass is left to the host. Nothing was pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-649 at `61d5a473` (code head `b7d2d701`)
+**Base**: origin/main
+**Depth**: Deep (reason: installer that writes ~/.claude/settings.json and a SessionStart hook change; 16 files, +2389 -12)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Checked: no opt-in, the old (origin/main) and new hook give byte-identical output in a registered root, the checkout, a subfolder and an outside folder, and with a broken registry. With the opt-in, the block prints in the root and the checkout and not outside. agent_status.sh refusals checked by hand (no session id, a bad session id, a wrong prefix, outside the scope). Outside the scope, the draw command took about 26 ms per run against the main registry, with no git call (a test bounds it). Suites run one at a time, each passed: test_status_line (60), test_user_tier_guard (69), test_session_start_layer (65), test_script_tests_hook_scope (428), test_user_tier_install (324). shellcheck --severity=warning: clean. Plan deviation judged: install leaves another or a dead checkout's statusLine in place with a note (exit 0, --check drift until --force) instead of refusing. Kept as acceptable; the owner decides.
+Cross-model: Gemini ran with findings (its three must-fix items are judged as below: two contrived, one the deviation above). Codex failed: usage limit until 14:25.
+
+### Findings
+- [ ] (suggestion) agent_status.sh decides scope from $PWD, but the line is drawn by the session's start folder; a session whose shell is outside writes nothing and exits 0 (only a stderr note), so the line goes stale. Exit non-zero, or say to cd back — `.agent/scripts/agent_status.sh:117`
+- [ ] (suggestion) the hook's workspace-checkout branch open-codes the prefix test instead of calling status_line_in_scope, although design.md says there is one scope function — `.claude/hooks/session_start_project_layer.sh:115`
+- [ ] (suggestion) the draw scripts parse fields with @tsv + IFS=tab read: empty fields collapse, so values shift, and backslashes double; jq's // does not skip "". Contrived for Claude Code's payload; a NUL- or newline-delimited read fixes it — `.agent/scripts/status_line_command.sh:33`, `.agent/scripts/status_line_lines.sh:93`
+- [ ] (suggestion) --status-line together with --status-line-no-text silently means no-text, neither refused nor tested — `.agent/scripts/user_tier_install.sh:278`
