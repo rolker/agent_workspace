@@ -2,9 +2,14 @@ name: Workspace Validation
 
 "on":
   push:
-    branches: [main, 'feature/**', 'fix/**']
-  pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate-scripts:

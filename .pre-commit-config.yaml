@@ -106,7 +106,7 @@ repos:
         pass_filenames: true
         require_serial: true
         # yamllint disable-line rule:line-length
-        files: ^(\.agent/|\.claude/|\.claude-plugin/|AGENTS\.md$|Makefile$|\.pre-commit-config\.yaml$|\.github/PULL_REQUEST_TEMPLATE)
+        files: ^(\.agent/|\.claude/|\.claude-plugin/|AGENTS\.md$|Makefile$|\.pre-commit-config\.yaml$|\.github/PULL_REQUEST_TEMPLATE|\.github/workflows/)
         exclude: ^\.agent/work-plans/
 
   - repo: https://github.com/shellcheck-py/shellcheck-py

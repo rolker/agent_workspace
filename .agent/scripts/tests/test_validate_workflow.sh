@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Pins the workspace's CI workflow, .github/workflows/validate.yml, to what
+# the owner approved (issue 550, part 3): CI runs on a push to main, daily on
+# a schedule, and when started by hand; no pull-request trigger, no
+# feature-branch or fix-branch push trigger, no path filters; a newer run on
+# the same ref cancels the older one; the four jobs, their names, the Lint
+# job's SKIP list and the Python versions (3.10, and 3.10 with 3.14 in the
+# repos-manifest matrix) are unchanged, so the sit-rep's per-workflow
+# reading stays continuous.
+#
+# No CI runs on a workspace pull request, so a broken trigger block would
+# show only on main after a merge; this suite is the check before it.
+#
+# Text checks only, no YAML library (CI's Lint job cannot assume one): the
+# blocks are cut out by indentation and compared with the expected text.
+# A negative case runs the same checks on sandbox copies with a forbidden
+# trigger added or the cancelling turned off, and expects the failure.
+#
+# Hermetic: reads the real tracked workflow file; writes only its own
+# mktemp sandbox.
+# Run: bash .agent/scripts/tests/test_validate_workflow.sh
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+WORKFLOW_REL=".github/workflows/validate.yml"
+WORKFLOW="$REAL_ROOT/$WORKFLOW_REL"
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+
+EXPECTED_ON='"on":
+  push:
+    branches: [main]
+  schedule:
+    - cron: '"'17 6 * * *'"'
+  workflow_dispatch:'
+
+EXPECTED_CONCURRENCY='concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true'
+
+# job id <TAB> its name: line's value, in file order.
+EXPECTED_JOBS='validate-scripts	Lint (pre-commit)
+validate-adapter-contract	Validate Adapter Contract
+validate-repos-manifest	repos-manifest tests (#267 prototype) (Python ${{ matrix.python-version }})
+validate-documentation	Validate Documentation'
+
+EXPECTED_SKIP='SKIP: check-commit-identity,no-commit-to-branch,check-branch-updates,verify-issue-branch'
+EXPECTED_MATRIX="python-version: ['3.10', '3.14']"
+
+# top_block <file> <key-line regex>: the top-level block whose first line
+# matches, up to (not including) the next non-blank line at column 0;
+# trailing blank lines dropped.
+top_block() {
+    awk -v re="$2" '
+        flag && /^[^[:space:]]/ { exit }
+        !flag && $0 ~ re { flag = 1 }
+        flag { print }
+    ' "$1" | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}'
+}
+
+# jobs_list <file>: "<id>\t<name>" for each job, the id a two-space child of
+# jobs: and the name the job's first four-space `name:` line.
+jobs_list() {
+    top_block "$1" '^jobs:' | awk '
+        /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {
+            id = $1; sub(/:$/, "", id); want = 1; next
+        }
+        want && /^    name:/ {
+            n = $0; sub(/^    name:[[:space:]]*/, "", n)
+            print id "\t" n; want = 0
+        }
+    '
+}
+
+# check_workflow <file>: one "ok|<label>" or "bad|<label>" line per check.
+check_workflow() {
+    local f="$1" got n
+    got="$(top_block "$f" '^"?on"?:')"
+    if [[ "$got" == "$EXPECTED_ON" ]]; then
+        echo "ok|the on: block is exactly push to main, a daily schedule and workflow_dispatch"
+    else
+        echo "bad|the on: block differs from the approved triggers; got: $(tr '\n' '~' <<<"$got")"
+    fi
+    n="$(grep -cE '^"?on"?:' "$f")"
+    if [[ "$n" == 1 ]]; then
+        echo "ok|exactly one top-level on: key"
+    else
+        echo "bad|$n top-level on: keys (expected 1)"
+    fi
+    if grep -qE 'pull_request' "$f"; then
+        echo "bad|the file names pull_request"
+    else
+        echo "ok|no pull_request trigger"
+    fi
+    if grep -qE "feature/\*\*|fix/\*\*" "$f"; then
+        echo "bad|the file names a feature/** or fix/** branch"
+    else
+        echo "ok|no feature/** or fix/** branch"
+    fi
+    if grep -qE '^[[:space:]]*paths(-ignore)?:' "$f"; then
+        echo "bad|the file has a path filter"
+    else
+        echo "ok|no path filter"
+    fi
+    got="$(top_block "$f" '^concurrency:')"
+    if [[ "$got" == "$EXPECTED_CONCURRENCY" ]]; then
+        echo "ok|concurrency: group validate-\${{ github.ref }}, cancel-in-progress true"
+    else
+        echo "bad|the concurrency block differs; got: $(tr '\n' '~' <<<"$got")"
+    fi
+    got="$(jobs_list "$f")"
+    if [[ "$got" == "$EXPECTED_JOBS" ]]; then
+        echo "ok|the four job ids and their names are unchanged"
+    else
+        echo "bad|the jobs differ; got: $(tr '\n\t' '~:' <<<"$got")"
+    fi
+    n="$(grep -cF -- "$EXPECTED_SKIP" "$f")"
+    if [[ "$n" == 1 ]]; then
+        echo "ok|the Lint job's SKIP list is unchanged"
+    else
+        echo "bad|the SKIP line appears $n times (expected 1)"
+    fi
+    n="$(grep -cF -- "$EXPECTED_MATRIX" "$f")"
+    if [[ "$n" == 1 ]]; then
+        echo "ok|the repos-manifest matrix is ['3.10', '3.14']"
+    else
+        echo "bad|the matrix line appears $n times (expected 1)"
+    fi
+    n="$(grep -cE "^[[:space:]]*python-version: '3\.10'[[:space:]]*$" "$f")"
+    if [[ "$n" == 2 ]]; then
+        echo "ok|the Lint and adapter-contract jobs set up Python 3.10"
+    else
+        echo "bad|python-version '3.10' appears $n times (expected 2)"
+    fi
+}
+
+echo "Test 1: the real $WORKFLOW_REL"
+if [[ ! -f "$WORKFLOW" ]]; then
+    fail "$WORKFLOW_REL not found"
+else
+    git -C "$REAL_ROOT" ls-files --error-unmatch -- "$WORKFLOW_REL" >/dev/null 2>&1 \
+        && pass "$WORKFLOW_REL is tracked" || fail "$WORKFLOW_REL is not tracked"
+    while IFS='|' read -r verdict label; do
+        if [[ "$verdict" == ok ]]; then pass "$label"; else fail "$label"; fi
+    done < <(check_workflow "$WORKFLOW")
+fi
+
+# expect_bad <label> <file> <needle>: the checks on <file> report a bad line
+# containing <needle>.
+expect_bad() {
+    local label="$1" f="$2" needle="$3" out
+    out="$(check_workflow "$f")"
+    if grep -F -- "bad|" <<<"$out" | grep -qF -- "$needle"; then
+        pass "$label"
+    else
+        fail "$label (no bad line naming '$needle'; got: $(tr '\n' '~' <<<"$out"))"
+    fi
+}
+
+echo "Test 2: negative cases on sandbox copies"
+if [[ -f "$WORKFLOW" ]]; then
+    copy="$SANDBOX/pr.yml"
+    awk '{ print } /^  workflow_dispatch:/ { print "  pull_request:"; print "    branches: [main]" }' \
+        "$WORKFLOW" > "$copy"
+    expect_bad "a pull_request trigger added fails the on: block" "$copy" "the on: block differs"
+    expect_bad "a pull_request trigger added is named" "$copy" "names pull_request"
+
+    copy="$SANDBOX/branch.yml"
+    sed "s|branches: \[main\]|branches: [main, 'feature/**', 'fix/**']|" "$WORKFLOW" > "$copy"
+    expect_bad "a feature/** push trigger added is named" "$copy" "feature/** or fix/**"
+
+    copy="$SANDBOX/paths.yml"
+    awk '{ print } /^    branches: \[main\]/ { print "    paths: [\"docs/**\"]" }' "$WORKFLOW" > "$copy"
+    expect_bad "a path filter added is named" "$copy" "path filter"
+
+    copy="$SANDBOX/nocancel.yml"
+    sed 's/cancel-in-progress: true/cancel-in-progress: false/' "$WORKFLOW" > "$copy"
+    expect_bad "cancel-in-progress turned off fails" "$copy" "concurrency block differs"
+
+    copy="$SANDBOX/renamed.yml"
+    sed 's/^  validate-documentation:/  validate-docs:/' "$WORKFLOW" > "$copy"
+    expect_bad "a renamed job fails" "$copy" "the jobs differ"
+fi
+
+echo ""
+echo "test_validate_workflow: ${PASS} passed, ${FAIL} failed"
+[[ $FAIL -eq 0 ]]
