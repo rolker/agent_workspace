@@ -24,6 +24,7 @@ one is counted in short_answers, so a short answer is never read as "not
 there".
 """
 
+import re
 import time
 
 import readonly_exec as rx
@@ -32,8 +33,12 @@ SEARCH_LINES = 40
 CUT_TEXT = "%d KB" % (rx.OUTPUT_LIMIT // 1024)
 READ_LINES = 120
 # Files that record an idea rather than do the work: a work plan names the
-# item it plans, so a search hit there is never evidence.
+# item it plans (and the review loop writes these records itself), so a
+# search hit or a citation there is never evidence.
 IGNORED_PREFIXES = (".agent/work-plans/",)
+# A cited commit is named by its id (as search_changes prints it), never by
+# a ref name such as HEAD or a branch.
+COMMIT_ID = re.compile(r"^[0-9a-f]{7,64}$")
 
 
 class EvidenceError(Exception):
@@ -80,9 +85,10 @@ class EvidenceReader:
         """Lines of a file at the default ref."""
         raise NotImplementedError
 
-    def exists(self, repo, kind, ref):
+    def exists(self, repo, kind, ref, since):
         """The citation's verified form (commit: its sha; file: its path),
-        or None when it does not exist on the default ref."""
+        or None when it is not evidence of work done since `since` (epoch
+        seconds, the item's written time; None: nothing verifies)."""
         raise NotImplementedError
 
 
@@ -277,18 +283,46 @@ class GitEvidence(EvidenceReader):
             return body + "\n[%s: only its first %d lines could be read]" % (why, len(text))
         return body + "\n[%d lines in the file]" % len(text)
 
-    def exists(self, repo, kind, ref):
+    def exists(self, repo, kind, ref, since):
+        """A citation is evidence that the work was done since the item was
+        written. A commit: an id (hex, 7 or more digits) reachable from the
+        default ref, committed after `since`. A file: a path that is a file
+        at the default ref, not under IGNORED_PREFIXES, last changed (on the
+        default ref's history) after `since`. With no `since` nothing
+        verifies. Returns the verified form (12 digits of the sha, or the
+        path) or None."""
+        if since is None:
+            return None
         try:
             r = self._repo(repo)
             if kind == "commit":
-                return self.resolve(repo, ref)[:12]
+                if not isinstance(ref, str) or not COMMIT_ID.match(ref):
+                    return None
+                sha = self.resolve(repo, ref)
+                when = self._time(rx.argv_newest_time(r.path, sha))
+                return sha[:12] if when is not None and when > since else None
             if kind == "file":
                 path = rx.check_path(ref)
+                if path.startswith(IGNORED_PREFIXES):
+                    return None
                 res = self._run(rx.argv_object_type(r.path, r.sha, path))
-                return path if res.rc == 0 and res.out.strip() == "blob" else None
+                if res.rc != 0 or res.out.strip() != "blob":
+                    return None
+                when = self._time(rx.argv_path_time(r.path, r.sha, path))
+                return path if when is not None and when > since else None
         except (EvidenceError, rx.Refused, rx.TimeUp):
             return None
         return None
+
+    def _time(self, argv):
+        """The epoch seconds a %ct log prints, or None."""
+        res = self._run(argv)
+        if res.rc != 0:
+            return None
+        try:
+            return int(res.out.strip())
+        except ValueError:
+            return None
 
     def blame_times(self, repo, path):
         """Line number to author time (epoch seconds) of a fixed file at the

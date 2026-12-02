@@ -3,7 +3,9 @@
 The model's output is untrusted like the item text that steered it: its
 tool calls go through tools.call (argument checks, the read-only wrapper),
 its verdict is parsed against VERDICT_SCHEMA in code, and each citation is
-verified through EvidenceReader.exists before a finding can be shown.
+verified through EvidenceReader.exists before a finding can be shown: it
+must be evidence of work done since the item was written (a commit newer
+than the item, or a file changed after it, never a work plan).
 Nothing the model writes is passed to a shell.
 
 Time per item (the F1 rule of the plan review): the item's wall limit
@@ -210,7 +212,7 @@ class Judge:  # pylint: disable=too-many-instance-attributes
             return out
         out["model_verdict"] = verdict["verdict"]
         out["evidence"] = verdict["evidence"][:SUMMARY_CHARS]
-        out["cited"] = self._verify(verdict["cited"])
+        out["cited"] = self._verify(verdict["cited"], item)
         out["verdict"] = verdict["verdict"]
         if verdict["verdict"] != "not done" and not out["cited"]:
             out["verdict"] = "uncited"
@@ -271,9 +273,11 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                 error = str(e)
         raise Malformed(error)
 
-    def _verify(self, cited):
-        """The cited entries that check out, as {repo, ref, note}; at most
-        MAX_CITES are checked, within CITE_BUDGET seconds."""
+    def _verify(self, cited, item):
+        """The cited entries that check out (EvidenceReader.exists: evidence
+        of work done since the item was written), as {repo, ref, note}; at
+        most MAX_CITES are checked, within CITE_BUDGET seconds."""
+        since = item.since.timestamp() if item.since else None
         self.evidence.deadline = self.clock() + self.cite_budget
         good = []
         try:
@@ -281,7 +285,7 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                 c = _cited_entry(c)
                 if c is None:
                     continue
-                ref = self.evidence.exists(c["repo"], c["kind"], c["ref"])
+                ref = self.evidence.exists(c["repo"], c["kind"], c["ref"], since)
                 if ref:
                     good.append({"repo": c["repo"], "ref": ref, "note": c["note"][:300]})
         finally:

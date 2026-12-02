@@ -30,7 +30,11 @@ starts each as `git --no-pager -C <repo> ...`):
   count_since      git -C <repo> rev-list --count --first-parent [--since=<our date>]
                        --end-of-options <default sha>
   newest_time      git -C <repo> log --no-show-signature --max-count=1 --format=%ct
-                       --end-of-options <default sha>
+                       --end-of-options <sha>
+                   (the default ref's newest change, or a cited commit's time)
+  path_time        git -C <repo> log --no-show-signature --max-count=1 --format=%ct
+                       --end-of-options <default sha> -- <path>
+                   (when a cited file last changed on the default ref)
   show_commit      git -C <repo> show --no-show-signature --no-ext-diff --no-textconv --stat
                        --format=... --end-of-options <sha>
   show_diff        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
@@ -446,7 +450,7 @@ def argv_count_since(repo, default_sha, since=None):
 
 
 def argv_newest_time(repo, default_sha):
-    """The commit time of the default ref's newest change."""
+    """The commit time of a resolved sha (the default ref's: its newest change)."""
     return _git(
         repo,
         "log",
@@ -455,6 +459,21 @@ def argv_newest_time(repo, default_sha):
         "--format=%ct",
         "--end-of-options",
         _sha(default_sha),
+    )
+
+
+def argv_path_time(repo, default_sha, path):
+    """The commit time of the last change to a path on the default ref."""
+    return _git(
+        repo,
+        "log",
+        "--no-show-signature",
+        "--max-count=1",
+        "--format=%ct",
+        "--end-of-options",
+        _sha(default_sha),
+        "--",
+        check_path(path),
     )
 
 

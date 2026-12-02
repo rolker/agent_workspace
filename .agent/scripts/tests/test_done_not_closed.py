@@ -573,14 +573,45 @@ class EvidenceTest(Base):
 
     def test_citations(self):
         e = self.fx.evidence()
-        self.assertEqual(e.exists("alpha", "commit", self.fx.frob), self.fx.frob[:12])
-        self.assertIsNone(e.exists("alpha", "commit", "deadbeef"))
-        self.assertIsNone(e.exists("alpha", "commit", "#5"))
-        self.assertEqual(e.exists("alpha", "file", "frob.txt"), "frob.txt")
-        self.assertIsNone(e.exists("alpha", "file", "work-only.txt"), "not at the default ref")
-        self.assertIsNone(e.exists("alpha", "file", "docs"), "a directory is not a file")
-        self.assertIsNone(e.exists("gamma", "file", "frob.txt"))
-        self.assertIsNone(e.exists("alpha", "pull", "5"))
+        old = dt.datetime(2020, 1, 1, tzinfo=UTC).timestamp()
+        self.assertEqual(e.exists("alpha", "commit", self.fx.frob, old), self.fx.frob[:12])
+        self.assertIsNone(e.exists("alpha", "commit", "deadbeef", old))
+        self.assertIsNone(e.exists("alpha", "commit", "#5", old))
+        self.assertEqual(e.exists("alpha", "file", "frob.txt", old), "frob.txt")
+        self.assertIsNone(e.exists("alpha", "file", "work-only.txt", old), "not at the default ref")
+        self.assertIsNone(e.exists("alpha", "file", "docs", old), "a directory is not a file")
+        self.assertIsNone(e.exists("gamma", "file", "frob.txt", old))
+        self.assertIsNone(e.exists("alpha", "pull", "5", old))
+
+    def test_citation_is_evidence_since_the_item(self):
+        """Suggestion: a citation shows work done since the item was
+        written: a commit id reachable from the default ref and newer than
+        the item; a file at the default ref last changed after the item, not
+        under the records the loop writes. HEAD, an old commit, an old file
+        and a work-plan file do not verify."""
+        git(self.fx.alpha, "checkout", "-q", "main")
+        write(os.path.join(self.fx.alpha, "new.txt"), "the new work\n")
+        plan = os.path.join(".agent", "work-plans", "issue-5", "plan.md")
+        write(os.path.join(self.fx.alpha, plan), "plan\n")
+        git(self.fx.alpha, "add", "-A")
+        env = dict(os.environ)
+        env.update(GIT_ENV)
+        env["GIT_COMMITTER_DATE"] = "2090-01-01T00:00:00Z"
+        subprocess.run(
+            ["git", "-C", self.fx.alpha, "commit", "-q", "-m", "new work"], env=env, check=True
+        )
+        new = git(self.fx.alpha, "rev-parse", "HEAD")
+        e = self.fx.evidence()
+        since = time.time() + 60  # the item is newer than every fixture commit but `new`
+        self.assertEqual(e.exists("alpha", "commit", new, since), new[:12])
+        self.assertEqual(e.exists("alpha", "commit", new[:9], since), new[:12])
+        for ref in ("HEAD", "main", "main~0", self.fx.frob, self.fx.frob[:10]):
+            self.assertIsNone(e.exists("alpha", "commit", ref, since), ref)
+        self.assertEqual(e.exists("alpha", "file", "new.txt", since), "new.txt")
+        for path in ("README", "frob.txt", plan, "./" + plan):
+            self.assertIsNone(e.exists("alpha", "file", path, since), path)
+        self.assertIsNone(e.exists("alpha", "commit", new, None), "no item date: no verification")
+        self.assertIsNone(e.exists("alpha", "file", "new.txt", None))
 
     def test_ref_resolved_once_and_reachable_only(self):
         """F2: a ref from the model is resolved once; only the sha is used,
@@ -721,7 +752,8 @@ class EvidenceTest(Base):
         e.change_diff("alpha", signed)
         e.newest_time("alpha")
         e.recent_changes("alpha", OLD)
-        e.exists("alpha", "commit", signed)
+        e.exists("alpha", "commit", signed, 0)
+        e.exists("alpha", "file", "frob.txt", 0)
         self.assertFalse(os.path.exists(marker), "no signature program ran")
 
     def partial_clone(self):
