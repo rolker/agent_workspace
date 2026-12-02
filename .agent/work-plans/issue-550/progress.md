@@ -2030,3 +2030,45 @@ The plan is 400379f7; its second review (e796bf39) is needs-work with one must-f
 Directions carried into the implement handoff, from the second plan review: (1) must-fix: the "before" wait in the issue comment is the CI run on each pull request's last code commit, called the CI time a code push cost, not the run on the final head; (2) the "after" half cites no record that does not exist: this pull request's own local full pass is timed, and nothing claims the sit-rep counts defects; (3) the docs-only and code classes do not overlap and the comment says both ran the same jobs; (4) the corrected sentence at address-findings 207-209 does not depend on the root, since that skill also runs in projects; and the two implementer notes on the new suite (its text names `.github/workflows/validate.yml`; it uses a scanned root-finding idiom).
 
 Mechanism question that reached the owner: Q2 as first asked listed four file edits by name; only the trigger change itself was his.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 12:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-550 at `52b9522e`
+
+Part 3, the CI workflow triggers, as plan `400379f7` gives it with the owner's 2026-12-02 directions. Commits: 64746648, 205a419b, 790e0559, 52b9522e.
+
+- `.github/workflows/validate.yml`: `on:` is `push` to `main`, `schedule` `17 6 * * *` and `workflow_dispatch`; no `pull_request`, no `feature/**` or `fix/**`, no `paths`; top-level `concurrency` `validate-${{ github.ref }}` with `cancel-in-progress: true`. Jobs, names, `SKIP` list and Python versions unchanged. YAML parse checked with `yaml.safe_load`; `actionlint` is absent on this machine (64746648).
+- New `test_validate_workflow.sh`: pins the `on:` block, one `on:` key, no `pull_request`, no `feature/**`/`fix/**`, no path filter, the `concurrency` block, the four job ids and names, the `SKIP` line, the matrix and the two `python-version: '3.10'` lines; negative cases on sandbox copies (pull_request added, feature/** added, a path filter, cancel-in-progress false, a renamed job). It names `.github/workflows/validate.yml` in code and finds the root with `$SCRIPT_DIR/../../..`. Run against the old workflow it fails 4 checks. `.github/workflows/` joins the `validate-script-tests` hook's `files:`; the guard's `ROOT_READERS` gets `[test_validate_workflow.sh]=".github/workflows"`; `run_script_tests.sh`'s header scope list names the directory. `suites_for_files.sh -- .github/workflows/validate.yml` now selects test_checkpoint_269, test_sitrep_ci_main, test_validate_workflow (64746648, one commit because pre-commit refuses while its config is unstaged).
+- ADR-0004 cell and ADR-0005 note: the plan's text, checked character for character against the plan's quotes. `docs/design.md`: Merge gate bullet (the plan's text, checked the same way), the Rules paragraph and the Hooks row, the 0004 and 0005 register rows, a change-log row (1375 lines); `check_design_anchors.sh` passes (205a419b).
+- Texts: address-findings step 4 and step 5 worded root-neutrally (direction 3); run-issue step 10's clause and the record-only reason; `dispatch_phase.sh` header and the workspace hook rule now say "CI checks `main` after the merge"; `test_dispatch_phase.sh` pins the new words and the absence of "CI checks every push"; comments in `run_script_tests.sh` and `.pre-commit-config.yaml`; the `script_reference.md` row; `test_skill_paths.sh` pins the new address-findings and run-issue words and that neither names `feature/**`, "CI checks every push" or "each push starts CI runs" (790e0559).
+- `.agent/workspace_settings`: one comment line, the plan's F5 text; the parser still reads `ci_wait=never` (52b9522e).
+
+### Departures from the plan
+- address-findings step 5 (old lines 275-278): the plan's replacement opened with "and CI after the merge" for every root. Reworded so it holds in a root whose pull requests run CI too, for the same reason as direction 3: "and CI where the root's own CI setup runs it: the workspace's ... runs on `main` after a merge, daily and when started by hand, no longer on pull requests; a root whose CI runs on its pull requests checks each push too."
+- Nothing in the changed text follows step 7's measurement method, quotes a `CI wait: never` line, gives `Full pass:` a duration, or says the sit-rep counts defects (direction 2; checked by grep of the diff). plan.md is not edited.
+
+### Found, not changed (outside this part's scope)
+- `docs/roadmap.md:515` (an agent-identity CI check "rejecting PRs") and `:587` (a CI-failure watcher reading `gh run list` for the branches of active worktrees), and `docs/fork_parity.md:176` (the CI pull-request author check port): backlog ideas that assume CI runs on pull requests or feature branches; each would now need the trigger back or a manual run.
+- `.agent/knowledge/agent_wait_patterns.md:26-35`: its generic `gh pr checks <N> --watch` example finds no checks on a workspace pull request now (second plan review, optional; no skill references it).
+
+### Suites run (each on its own; full pass left to the host)
+- test_validate_workflow.sh: `test_validate_workflow: 17 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 403 passed, 0 failed`
+- test_dispatch_phase.sh: `test_dispatch_phase: 244 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 292 passed, 0 failed`
+- test_run_script_tests.sh: `test_run_script_tests: 170 passed, 0 failed`
+- test_sitrep_ci_main.sh: `Results: 131 passed, 0 failed`
+- test_ci_wait_setting.sh: `test_ci_wait_setting: 50 passed, 0 failed`
+- test_review_code_convergence.sh: `test_review_code_convergence: 54 passed, 0 failed`
+- test_records_write_gate.sh: `test_records_write_gate: 68 passed, 0 failed`
+- test_package_issue_loop.sh: `test_package_issue_loop: 228 passed, 0 failed`
+- test_sitrep_carried.sh: `test_sitrep_carried:78 passed, 0 failed`
+- test_ros2_colcon.sh: `=== Results: 1689 passed, 0 failed, 0 skipped ===`
+- test_checkpoint_269.sh: `test_checkpoint_269: 43 passed, 0 failed`
+- test_progress_read.sh: `OK`
+- test_review_viewer.sh: `OK`
+- test_plugin_manifest.sh: `test_plugin_manifest: 12 passed, 0 failed`
+
+Not run (left to the host's full pass): test_merge_pr.sh, test_merge_pr_gate.sh, test_merge_pr_skill.sh (they read `.agent/workspace_settings`, which gained only a comment). No CI runs on this branch once it carries the edited workflow, so the host's full pass is the check before the merge. Nothing pushed; nothing posted on GitHub; no workflow run started.
