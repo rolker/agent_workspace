@@ -1883,3 +1883,11 @@ Outside reviewers: Codex (cold read) ran, no must-fix, one suggestion (this one)
 Pull request 642 (the merge-script part) merged on 2026-12-02; parts 1 (pull request 619) and 2a (pull request 639) merged before it. The issue is still open because part 3, the CI workflow triggers, is not delivered. The owner started this part: "Start 550 in the background." (2026-12-02).
 
 The plan (c7baaaa4) names part 3 in one paragraph only and says its own revision follows when it starts, so proceed is not open. The revision must also carry the owner's answer at pull request 642's findings checkpoint, "Merge now, reword in part 3": the rewording of the ADR-0004 "CI + branch protection" cell, the ADR-0005 note, docs/design.md's lines that echo them and the ADR-0004 register row, as proposed in the integrated review of 2026-12-02 00:20.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 11:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `3577dd91`
+
+Revision for the last part of the issue (the CI workflow triggers), as one pull request that closes it; the delivered parts (619, 639, 642) are marked and kept short. `validate.yml` becomes push to main, one daily cron, manual run, with a cancelling concurrency group (owner answer O3, no path filters, Python 3.10 and 3.14 kept); no change to the sit-rep script (it already counts push, schedule and manual runs). Carries the deferred ADR rewording with this part's clause combined, in full text for approval by name, plus the texts the triggers make false (address-findings, the dispatch handoff, comments, design) and a new text-pinning suite for the workflow file. O3's words hold no "pulled on every machine" condition: it is the host's 2026-12-01 ordering; met on this machine, the other machine is listed as a question. Questions: Q1 ADR wording, Q2 instruction-file edits, Q3 other machine pulled.
