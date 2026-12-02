@@ -2172,3 +2172,17 @@ Round 2's suggestion is valid and stays a suggestion. Reproduced at this head: a
 
 ### False positives
 No false positives: no review or comment was dismissed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:08 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one open finding is a valid suggestion the triage reproduced at the head; address at findings is in the host's table)
+**After**: findings
+**Decision**: address
+
+The integrated review of pull request 651 (faf12574) has one open box: `test_validate_workflow.sh` still matches some things loosely (a job whose id line has an inline comment or a quoted id is not listed, reproduced with a fifth job `  extra-job: # added` still passing; the SKIP and Python 3.10 lines are counted anywhere in the file, not inside the Lint job) — `.agent/scripts/tests/test_validate_workflow.sh` lines 79 and 139-156.
+
+The host had said at the publish checkpoint that it would carry this to the owner with the merge question. It sends it to a fix pass instead, listed for his veto: the fix is small and confined to the new suite, the suite is the only guard on the workflow file now that pull requests start no CI, and a merge answer given at a findings checkpoint would have the cold read still to run behind it, so he could be asked twice. After the fix the loop comes back to the merge checkpoint with the cold read done first, and he is asked once. Undoing it: nothing; the cost is one fix pass, one narrow review and a triage before the merge question.
+
+No full pass at this checkpoint: the answer changes the code, and the pass runs again before the merge question.
