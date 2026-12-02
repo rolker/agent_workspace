@@ -5427,7 +5427,7 @@ EOF
     assert_eq "add-distro fakefox2 on the flat root: exit 0" "0" "$rc"
     assert_contains "add-distro: the move named" "Moved distro fakefox into $root/fakefox/." "$out"
     assert_eq "add-distro: the root holds a directory per distro" ".repos-manifest fakefox fakefox2" \
-        "$(cd "$root" && ls -A | tr '\n' ' ' | sed 's/ $//')"
+        "$(cd "$root" && LC_ALL=C ls -A | tr '\n' ' ' | sed 's/ $//')"
     assert_eq "add-distro: fakefox's clone is the one moved (the untracked file survives)" "left by a person" \
         "$(cat "$root/fakefox/core/src/pkg_a/marker.txt" 2>/dev/null)"
     assert_eq "add-distro: fakefox's build output removed" "false false" \
