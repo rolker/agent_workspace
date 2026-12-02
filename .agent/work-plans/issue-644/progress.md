@@ -448,3 +448,13 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 - [ ] (suggestion, deferrable, Local Review @ `7843a754`) `check_body` sets `outcome=interrupted` whenever `$STOP` is set, even when the check had already exited. Two windows: a signal after `wait` returned (lines 490-631, a few ms incl. the `date` fork), and a signal that interrupts `wait` just as the child exits, where `run_bounded` breaks with the wait's 128+n code rather than the child's. Either way a check that finished is recorded `failed: interrupted` and, since `record` reads findings only for `ran`, its findings are not written and that root's previous entry for the check is replaced. Not silent (the status says interrupted, the runner exits 129/130/143, the next run reruns it), so safe to defer; the fix is to re-`wait "$CHILD_PID"` for the child's real status in `run_bounded` and mark interrupted only when the child did not exit on its own — `.agent/scripts/background_checks.sh:631`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (two open findings, both real and small; the host may send findings back for fixes)
+**After**: findings
+**Decision**: address
+
+The Integrated Review for pull request 647 left two open findings and no blocking defect. Both are fixed now, not deferred: `background_checks.sh:837` can silently delete a switched-on root's results file (a silent failure, so not a nit), and `:631` records a check that finished as interrupted and drops its findings. Each fix comes with a test that fails before it.
