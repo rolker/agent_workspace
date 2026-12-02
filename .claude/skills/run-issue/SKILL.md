@@ -1034,10 +1034,11 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 It prints `wait` or `never` and where the value came from. Never write a
 root's choice into this skill's reasoning from memory; read it. Under
 `wait`, every CI hold below applies. Under `never`, `merge_pr.sh` reads
-no CI verdict, so the loop holds nothing for CI either: the CI bullet of
-the re-fetch, the CI paragraph after it and the pending-CI precondition in
-step 11 do not apply, and a CI result the re-fetch shows is still said in
-the dialog as it is (a failure quoted, below), never as passed. A non-zero
+no CI verdict, so the loop holds nothing for CI either: the holds in the
+CI bullet of the re-fetch, the CI paragraph after it and the pending-CI
+precondition in step 11 do not apply, and a CI result the re-fetch shows
+is still said in the dialog as it is (a failure quoted, below; a failed
+check-run fetch as not known, as that bullet says), never as passed. A non-zero
 exit (an invalid setting) is said to the owner at the next checkpoint:
 `merge_pr.sh` refuses the same setting with exit 2 before it pushes
 anything.
@@ -1071,10 +1072,11 @@ Two checks on its output:
   triage keeps its `review_id` and is not read again (GitHub gives no
   edit time). That triage lists it, so the next fetch finds it read:
   each review sends the host back to triage at most once.
-- **CI** (where this root's `ci_wait` is `wait`). On every re-fetch,
-  whatever triage recorded, a
-  `Warning: Failed to fetch CI check-runs` on its stderr means CI is not
-  known and is treated as `pending`, never as no CI and never as CI
+- **CI.** On every re-fetch, whatever triage recorded and whatever this
+  root's `ci_wait`, a `Warning: Failed to fetch CI check-runs` on its
+  stderr means CI is not known: it is never said in the dialog as no CI
+  and never as CI passed. The rest of this bullet holds where `ci_wait`
+  is `wait`: there that warning is treated as `pending`, never as CI
   finished. After an `## Integrated Review` that recorded `**CI**:
   pending`, do not present the checkpoint while CI is still running.
   After one that recorded `**CI**: none`, read `ci_checks` in this
