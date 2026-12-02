@@ -963,3 +963,20 @@ Round-1 must-fixes: all four fixed, and each test fails without its fix (checked
 - `bash .agent/scripts/tests/test_skill_paths.sh`: 292 passed, 0 failed
 - `bash .agent/scripts/tests/test_script_tests_hook_scope.sh` (names the shim): 439 passed, 0 failed
 - black, flake8, pylint and shellcheck ran as commit hooks on the changed files. The full pre-commit pass is left to the host. docs/design.md is unchanged (its bullet stays true).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 15:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `b37065bf`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; the one suggestion is an edge case no nightly run is likely to meet
+
+Scope: the round-2 entry's findings and `git diff cc567977 90167435`, plus merge b37065bf. Both must-fix tests fail without their fix (checked in a scratch copy of the tree: without `--diff-merges=first-parent`, test_merge_commit_diff_is_its_first_parent_diff fails with "no changes in <sha>"; without GIT_ALLOW_PROTOCOL, test_no_protocol_even_without_no_lazy_fetch and test_shim_roadmap_read_never_fetches fail because the ext:: command ran). GIT_ALLOW_PROTOCOL=none: on git 2.53, `ls-remote` refuses both ext:: and file:// ("transport ... not allowed"); an allow-list naming no real protocol refuses every transport, and local object reads still work (the test resolves and searches in the partial clone). read-file: only the shim calls it; it checks an absolute repo, a ref not starting with `-` (passed after --end-of-options), check_path on the path, requires a 100xxx blob from ls-tree, and cuts at 8 MB, returning failure on a cut. grep -z parsing: a path holds no NUL and a text line no newline, so the fields cannot shift (a NUL inside a line past -I's 8000-byte probe stays in the text); a cut record is dropped. "Shown" tracking: entries come only from git's output, never from the model's arguments, and a search pattern echoed in "no line matches" adds none; commit-message or file-content text can mark a real path as shown (a message line with " | ", an added line "++ b/x"), but exists() must still find it a change since the item, so it fails closed. Merge b37065bf: the Change log keeps main's #652 row, then this branch's three rows, then the new merge row, whose count 1478 equals `wc -l docs/design.md`; main's side has no row removed, and the other merged files are identical to main's. Tests: test_done_not_closed_unit.sh (89, OK), test_done_not_closed.sh (36/0). Static analysis: not run here (shellcheck not installed; black, flake8 and pylint ran as commit hooks per the Implementation entry). Cross-model: skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] (suggestion) A path with a space comes out of git diff as `+++ b/a b.txt<TAB>`, so change_diff records "a b.txt\t" as shown and a citation of that file seen only through a diff is refused (fails closed: "uncited"); strip a trailing tab — `.agent/background_checks/done_not_closed_lib/evidence.py:265`
