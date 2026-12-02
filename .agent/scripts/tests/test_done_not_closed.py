@@ -1,0 +1,1321 @@
+"""Unit tests for the done-and-never-closed check (issue #644, part (b)).
+
+The library is .agent/background_checks/done_not_closed_lib/. Every
+fixture is synthetic, built in a temporary directory: git repos `alpha`
+and `beta` (a default branch `main` while another branch is checked out),
+a stub `gh` first on PATH, and a fake model (a scripted callable, or
+fixtures/background_checks/fake_chat_server.py on a free local port). No
+test needs a GPU, a model server, the network or systemd.
+
+Run through test_done_not_closed_unit.sh (run_script_tests.sh runs only
+test_*.sh files).
+"""
+
+# pylint: disable=too-many-public-methods,too-many-lines,attribute-defined-outside-init
+# pylint: disable=too-many-instance-attributes,too-many-arguments,consider-using-with
+# pylint: disable=too-few-public-methods
+
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+LIB = os.path.join(ROOT, ".agent", "background_checks", "done_not_closed_lib")
+sys.path.insert(0, LIB)
+sys.path.insert(0, os.path.join(HERE, "fixtures", "background_checks"))
+
+import evidence as ev  # noqa: E402
+import items as it  # noqa: E402
+import judge as jd  # noqa: E402
+import main as mn  # noqa: E402
+import model as md  # noqa: E402
+import readonly_exec as rx  # noqa: E402
+import tools as tl  # noqa: E402
+from fake_chat_server import FakeChatServer  # noqa: E402
+
+UTC = dt.timezone.utc
+OLD = "2020-01-01T00:00:00Z"
+FUTURE = "2099-01-01T00:00:00Z"
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
+
+
+def git(repo, *args, check=True):
+    env = dict(os.environ)
+    env.update(GIT_ENV)
+    p = subprocess.run(
+        ["git", "-C", repo] + list(args), capture_output=True, text=True, env=env, check=False
+    )
+    if check and p.returncode != 0:
+        raise RuntimeError(f"git {args}: {p.stderr}")
+    return p.stdout.strip()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+ROADMAP = """# Roadmap
+
+| Item | Issue | Status |
+|---|---|---|
+| Frobnicator export | | planned |
+| Dash row | - | planned |
+| Has an issue | #3 | planned |
+| Other repo's issue | other/elsewhere#9 | planned |
+| Finished row | | **Done** |
+| Doneness meter | | planned |
+
+## Later
+
+### To Consider
+
+- **Widget cache**: keep widgets
+  between runs.
+- **Widget cache**: a second note with the same title.
+
+```
+- **Not a bullet**: inside a fence
+```
+
+## Decided
+
+- **Not considered**: under another heading.
+
+## unphased
+
+- plain bullet with no bold lead
+"""
+
+
+def make_repo(base, name, files, branch_work=True):
+    """A repo with one commit per entry of files ((message, {path: text}))
+    on main, then a checked-out branch `work` with one more commit."""
+    repo = os.path.join(base, name)
+    os.makedirs(repo)
+    git(repo, "init", "-q", "-b", "main")
+    for message, content in files:
+        for path, text in content.items():
+            write(os.path.join(repo, path), text)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", message)
+    if branch_work:
+        git(repo, "checkout", "-q", "-b", "work")
+        write(os.path.join(repo, "work-only.txt"), "only on the work branch\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "work branch change frobnicator")
+    return repo
+
+
+class Fixture:
+    """Two repos and a prepared work directory."""
+
+    def __init__(self):
+        self.base = tempfile.mkdtemp(prefix="dnc-test-")
+        self.alpha = make_repo(
+            self.base,
+            "alpha",
+            [
+                ("init", {"README": "alpha\n", "docs/roadmap.md": ROADMAP}),
+                (
+                    "Add the frobnicator export (#5)\n\nCloses #5. Part of #7.",
+                    {"frob.txt": "frobnicator export lives here\n"},
+                ),
+            ],
+        )
+        os.symlink("/etc/hostname", os.path.join(self.alpha, "link-out"))
+        git(self.alpha, "checkout", "-q", "main")
+        git(self.alpha, "add", "link-out")
+        git(self.alpha, "commit", "-q", "-m", "a link")
+        write(os.path.join(self.alpha, "main-later.txt"), "on main, not on work\n")
+        git(self.alpha, "add", "-A")
+        git(self.alpha, "commit", "-q", "-m", "main later")
+        git(self.alpha, "checkout", "-q", "work")
+        self.beta = make_repo(self.base, "beta", [("beta init", {"beta.txt": "widget cache\n"})])
+        self.out = os.path.join(self.base, "out")
+        self.work = os.path.join(self.out, "work")
+        self.state = os.path.join(self.base, "state")
+        os.makedirs(self.work)
+        os.makedirs(self.state)
+        self.write_repos()
+        self.write_work("slugs.tsv", "synth/alpha\tok\nsynth/beta\tdenied\n")
+        self.write_work("carried.txt", "carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=0\n")
+        self.write_work("pr_source.txt", "synth/alpha\n")
+        self.sha = {
+            "alpha": git(self.alpha, "rev-parse", "main"),
+            "beta": git(self.beta, "rev-parse", "main"),
+        }
+        self.frob = git(self.alpha, "rev-parse", "main~2")
+
+    def write_repos(self, extra=""):
+        self.write_work(
+            "repos.tsv",
+            f"alpha\t{self.alpha}\tmain\tsynth/alpha\nbeta\t{self.beta}\tmain\tsynth/beta\n{extra}",
+        )
+
+    def write_work(self, name, text):
+        write(os.path.join(self.work, name), text)
+
+    def evidence(self):
+        repos = mn.load_repos(self.work)
+        return ev.GitEvidence(repos)
+
+    def cleanup(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def reset_out(self):
+        for name in ("findings.jsonl", "measure.json", "counts.json", "reason"):
+            p = os.path.join(self.out, name)
+            if os.path.exists(p):
+                os.remove(p)
+
+
+def issue(number, title, body="", created=OLD, comments=None):
+    return {
+        "number": number,
+        "title": title,
+        "body": body,
+        "url": f"https://example.invalid/synth/alpha/issues/{number}",
+        "createdAt": created,
+        "comments": comments or [],
+    }
+
+
+class ListReader(it.ItemsReader):
+    """GitHubIssuesReader over a stub runner (no process), changeable per night."""
+
+    def __init__(self, issues=None, fail=False, limit=1000):
+        self.issues = issues or []
+        self.fail = fail
+        self.limit = limit
+        self.asked = []
+
+    def runner(self, slug, limit):
+        self.asked.append(slug)
+        if self.fail:
+            return rx.Result(1, "", "gh: authentication required")
+        data = self.issues if slug == "synth/alpha" else []
+        return rx.Result(0, json.dumps(data), "")
+
+    def list(self, repos):
+        return it.GitHubIssuesReader(limit=self.limit, runner=self.runner).list(repos)
+
+
+class FileItemsReader(it.ItemsReader):
+    """The second reader (test only): items from a local JSON file, as
+    issues kept outside GitHub would be. Nothing outside items.py changes."""
+
+    def __init__(self, path):
+        self.path = path
+
+    @property
+    def issues(self):
+        with open(self.path, encoding="utf-8") as f:
+            return json.load(f)
+
+    @issues.setter
+    def issues(self, value):
+        write(self.path, json.dumps(value))
+
+    def list(self, repos):
+        out = it.ItemList(counts={"issue_lists_failed": 0})
+        for slug in repos:
+            if slug != "synth/alpha":
+                out.complete_repos.add(slug)
+                continue
+            out.items += [it.issue_item(slug, i) for i in self.issues]
+            out.complete_repos.add(slug)
+        return out
+
+
+class FakeChat:
+    """A scripted model: entries are response dicts, or callables of the
+    messages; with an oracle, answers by markers in the prompt."""
+
+    def __init__(self, script=None, oracle=None):
+        self.script = list(script or [])
+        self.oracle = oracle
+        self.calls = []
+
+    def __call__(self, url, model, messages, tools=None, schema=None, timeout=0):
+        self.calls.append({"messages": list(messages), "tools": tools, "schema": schema})
+        if self.script:
+            entry = self.script.pop(0)
+            if callable(entry):
+                entry = entry(messages)
+            if isinstance(entry, Exception):
+                raise entry
+            return entry
+        if self.oracle is not None:
+            return self.oracle(messages, schema)
+        raise md.TransportError("script exhausted")
+
+
+def say(text):
+    return {"message": {"role": "assistant", "content": text}, "prompt_eval_count": 50}
+
+
+def tool_call(name, args):
+    return {
+        "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"function": {"name": name, "arguments": args}}],
+        },
+        "prompt_eval_count": 50,
+    }
+
+
+def verdict(v, evidence="seen", cited=None):
+    return say(json.dumps({"verdict": v, "evidence": evidence, "cited": cited or []}))
+
+
+def oracle_for(answers):
+    """answers: marker in the prompt -> (verdict, cited)."""
+
+    def answer(messages, schema):
+        if schema is None:
+            return say("I have seen enough.")
+        prompt = messages[0]["content"]
+        for marker, (v, cited) in answers.items():
+            if marker in prompt:
+                return verdict(v, f"because of {marker}", cited)
+        return verdict("not done", "nothing found")
+
+    return answer
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.fx = Fixture()
+        self.addCleanup(self.fx.cleanup)
+        rx.STARTED.clear()
+
+    def run_check(self, reader, chat, deadline=None, max_items=None, wall=None, model="m1"):
+        environ = {
+            "BG_OUT": self.fx.out,
+            "BG_STATE": self.fx.state,
+            "BG_MODEL": model,
+            "BG_MODEL_URL": "http://127.0.0.1:9",
+        }
+        if deadline is not None:
+            environ["BG_DEADLINE"] = str(deadline)
+        if max_items is not None:
+            environ["BG_MAX_ITEMS"] = str(max_items)
+
+        def factory(evidence):
+            j = jd.Judge("http://127.0.0.1:9", model, evidence, chat=chat)
+            if wall is not None:
+                j.item_wall = wall
+            return j
+
+        self.fx.reset_out()
+        run = mn.Run(environ, issues_reader=reader, judge_factory=factory)
+        rc = run.run()
+        return rc, self.findings(), self.read_json("counts.json"), self.read_json("measure.json")
+
+    def findings(self):
+        p = os.path.join(self.fx.out, "findings.jsonl")
+        if not os.path.exists(p):
+            return None
+        with open(p, encoding="utf-8") as f:
+            return [json.loads(line) for line in f if line.strip()]
+
+    def read_json(self, name):
+        p = os.path.join(self.fx.out, name)
+        if not os.path.exists(p):
+            return None
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+
+    def reason(self):
+        with open(os.path.join(self.fx.out, "reason"), encoding="utf-8") as f:
+            return f.read().strip()
+
+    def no_roadmap(self):
+        for name in ("roadmap_repo.tsv", "roadmap.tsv", "roadmap.md"):
+            p = os.path.join(self.fx.work, name)
+            if os.path.exists(p):
+                os.remove(p)
+
+    def with_roadmap(self):
+        rows = subprocess.run(
+            [
+                "bash",
+                "-c",
+                'source "$1/.agent/scripts/_roadmap_issue_rows.sh"; roadmap_issue_rows "$2"',
+                "_",
+                ROOT,
+                os.path.join(self.fx.alpha, "docs", "roadmap.md"),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.fx.write_work("roadmap.tsv", rows)
+        self.fx.write_work("roadmap.md", ROADMAP)
+        self.fx.write_work("roadmap_repo.tsv", "alpha\tdocs/roadmap.md\n")
+
+
+# ---- readers ----
+
+
+class ReaderTest(Base):
+    def test_github_reader_complete_incomplete_failed(self):
+        r = ListReader(
+            [issue(1, "One", "body", comments=[{"author": {"login": "x"}, "body": "c"}])]
+        )
+        lst = r.list(["synth/alpha", "synth/beta"])
+        self.assertEqual([i.id for i in lst.items], ["synth/alpha#1"])
+        self.assertEqual(lst.complete_repos, {"synth/alpha", "synth/beta"})
+        self.assertIn("Comments:", lst.items[0].text)
+        self.assertEqual(lst.items[0].since, dt.datetime(2020, 1, 1, tzinfo=UTC))
+        r = ListReader([issue(1, "One"), issue(2, "Two")], limit=2)
+        lst = r.list(["synth/alpha"])
+        self.assertEqual(len(lst.items), 2)
+        self.assertEqual(lst.complete_repos, set(), "a list as long as its limit is not complete")
+        lst = ListReader(fail=True).list(["synth/alpha"])
+        self.assertEqual(lst.counts["issue_lists_failed"], 1)
+        self.assertEqual(lst.complete_repos, set())
+        self.assertIn("authentication required", lst.errors[0])
+
+    def test_github_reader_through_stub_gh(self):
+        stub = os.path.join(self.fx.base, "bin")
+        os.makedirs(stub)
+        write(
+            os.path.join(stub, "gh"),
+            f"#!/bin/sh\necho \"$@\" >> '{self.fx.base}/gh.log'\n"
+            f"echo '[{json.dumps(issue(4, 'Stubbed'))}]'\n",
+        )
+        os.chmod(os.path.join(stub, "gh"), 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        try:
+            lst = it.GitHubIssuesReader().list(["synth/alpha"])
+        finally:
+            os.environ["PATH"] = old
+        self.assertEqual([i.id for i in lst.items], ["synth/alpha#4"])
+        with open(os.path.join(self.fx.base, "gh.log"), encoding="utf-8") as f:
+            self.assertEqual(
+                f.read().split(),
+                "issue list -R github.com/synth/alpha --state open --limit 1000 --json "
+                "number,title,body,url,createdAt,comments".split(),
+            )
+        with self.assertRaises(rx.Refused):
+            rx.run_fixed_gh_issue_list("synth/alpha --web", 10)
+
+    def test_comment_not_in_fingerprint(self):
+        a = it.issue_item("synth/alpha", issue(1, "T", "B"))
+        b = it.issue_item("synth/alpha", issue(1, "T", "B", comments=[{"body": "bot says"}]))
+        c = it.issue_item("synth/alpha", issue(1, "T", "B edited"))
+        self.assertEqual(a.fingerprint, b.fingerprint)
+        self.assertNotEqual(a.fingerprint, c.fingerprint)
+
+    def test_roadmap_reader(self):
+        self.with_roadmap()
+        evidence = self.fx.evidence()
+        rows = ["\t".join(r) for r in mn.read_tsv(os.path.join(self.fx.work, "roadmap.tsv"))]
+        times = evidence.blame_times("alpha", "docs/roadmap.md")
+        lst = it.RoadmapReader("alpha", rows, ROADMAP, times).list()
+        ids = [i.id for i in lst.items]
+        self.assertEqual(
+            ids,
+            [
+                "roadmap:alpha:frobnicator export",
+                "roadmap:alpha:dash row",
+                "roadmap:alpha:doneness meter",
+                "roadmap:alpha:widget cache",
+                "roadmap:alpha:widget cache~2",
+                "roadmap:alpha:plain bullet with no bold lead",
+            ],
+        )
+        self.assertIn("between runs.", lst.items[3].text, "continuation lines are part of a note")
+        self.assertIsNotNone(lst.items[0].since, "a row's date comes from blame")
+        self.assertEqual(lst.complete_repos, {"alpha"})
+
+    def test_finished_matches_sitrep_carried(self):
+        statuses = [
+            "done",
+            "**Done**",
+            "_done_",
+            "✅ Done",
+            "doneness",
+            "declined",
+            "subsumed by x",
+            "planned",
+            "Done-ish",
+            "not done",
+            "~~done~~",
+            "done2",
+        ]
+        roadmap = "| Item | Issue | Status |\n|---|---|---|\n" + "".join(
+            f"| row{n} | #1 | {s} |\n" for n, s in enumerate(statuses)
+        )
+        path = os.path.join(self.fx.base, "rm.md")
+        write(path, roadmap)
+        stub = os.path.join(self.fx.base, "ghbin")
+        closed = [
+            {
+                "number": 1,
+                "title": "t",
+                "state": "CLOSED",
+                "stateReason": "COMPLETED",
+                "closedAt": "2026-01-01T00:00:00Z",
+                "url": "u",
+            }
+        ]
+        write(
+            os.path.join(stub, "gh"),
+            '#!/bin/sh\ncase "$*" in\n'
+            f"  *'issue list'*) echo '{json.dumps(closed)}' ;;\n"
+            "  *) echo '[]' ;;\nesac\n",
+        )
+        os.chmod(os.path.join(stub, "gh"), 0o755)
+        env = dict(os.environ)
+        env["PATH"] = stub + os.pathsep + env["PATH"]
+        out = subprocess.run(
+            [
+                os.path.join(ROOT, ".agent", "scripts", "sitrep_carried.sh"),
+                "--repo",
+                "synth/alpha",
+                "--roadmap",
+                path,
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        ).stdout
+        stale = {line.split("\t")[1] for line in out.splitlines() if line.startswith("stale_row=")}
+        self.assertIn("carried=ok", out)
+        for n, s in enumerate(statuses):
+            finished_here = bool(it.FINISHED.match(s))
+            finished_there = f"row{n}" not in stale
+            self.assertEqual(finished_here, finished_there, s)
+
+    def test_read_carried(self):
+        p = os.path.join(self.fx.base, "carried.txt")
+        write(
+            p,
+            "carried=incomplete (a list hit its limit)\nstale_row=3\tx\tplanned\t#1 t\t2026-01-01\t"
+            "COMPLETED\npart_merged_issue=#7 Seven\t#5 #6\tThe rest stays open.\n",
+        )
+        state, stale, hints = it.read_carried(p)
+        self.assertEqual(state, "incomplete")
+        self.assertEqual(len(stale), 1)
+        self.assertIn("#5 #6", hints[7])
+        self.assertIn("The rest stays open.", hints[7])
+        self.assertEqual(it.read_carried(os.path.join(self.fx.base, "absent"))[0], "unknown")
+
+
+# ---- evidence ----
+
+
+class EvidenceTest(Base):
+    def test_changes_search_and_read_at_default_ref(self):
+        e = self.fx.evidence()
+        self.assertEqual(e.recent_changes("alpha", "2000-01-01T00:00:00Z"), 4)
+        self.assertEqual(e.recent_changes("alpha", "2090-01-01T00:00:00Z"), 0)
+        out = e.search_changes("frobnicator", None)
+        self.assertIn(f"alpha {self.fx.frob[:12]}", out)
+        self.assertNotIn("work branch", out, "only the default ref is searched")
+        out = e.search_files("widget|frobnicator")
+        self.assertIn("alpha:frob.txt:1:", out)
+        self.assertIn("beta:beta.txt:1:", out)
+        self.assertNotIn("work-only", out)
+        text = e.read_file("alpha", "main-later.txt")
+        self.assertIn("on main, not on work", text, "read at the default ref, though HEAD differs")
+        self.assertFalse(os.path.exists(os.path.join(self.fx.alpha, "main-later.txt")))
+        self.assertIn("Part of #7", e.change_text("alpha", self.fx.frob[:10]))
+        self.assertIn("+frobnicator export", e.change_diff("alpha", self.fx.frob, "frob.txt"))
+
+    def test_citations(self):
+        e = self.fx.evidence()
+        self.assertEqual(e.exists("alpha", "commit", self.fx.frob), self.fx.frob[:12])
+        self.assertIsNone(e.exists("alpha", "commit", "deadbeef"))
+        self.assertIsNone(e.exists("alpha", "commit", "#5"))
+        self.assertEqual(e.exists("alpha", "file", "frob.txt"), "frob.txt")
+        self.assertIsNone(e.exists("alpha", "file", "work-only.txt"), "not at the default ref")
+        self.assertIsNone(e.exists("alpha", "file", "docs"), "a directory is not a file")
+        self.assertIsNone(e.exists("gamma", "file", "frob.txt"))
+        self.assertIsNone(e.exists("alpha", "pull", "5"))
+
+    def test_ref_resolved_once_and_reachable_only(self):
+        """F2: a ref from the model is resolved once; only the sha is used,
+        and it must be reachable from the default ref."""
+        e = self.fx.evidence()
+        work = git(self.fx.alpha, "rev-parse", "work")
+        with self.assertRaises(ev.EvidenceError):
+            e.resolve("alpha", "work")
+        with self.assertRaises(ev.EvidenceError):
+            e.resolve("alpha", work)
+        self.assertIn(
+            "not on alpha's default branch",
+            tl.call(e, "change_text", {"repo": "alpha", "ref": "work"}),
+        )
+        # A stash (uncommitted work) and a reflog entry of another branch.
+        write(os.path.join(self.fx.alpha, "README"), "stashed secret\n")
+        git(self.fx.alpha, "stash", "push", "-q", "-m", "s")
+        self.assertIn("error:", tl.call(e, "change_text", {"repo": "alpha", "ref": "stash@{0}"}))
+        self.assertIn("error:", tl.call(e, "change_text", {"repo": "alpha", "ref": "refs/stash"}))
+        self.assertIn("error:", tl.call(e, "change_text", {"repo": "alpha", "ref": "work@{0}"}))
+        # The sha resolved is what later calls use, never the model's text.
+        rx.STARTED.clear()
+        tl.call(e, "change_text", {"repo": "alpha", "ref": "main~2"})
+        shows = [a for a in rx.STARTED if a[3] == "show"]
+        self.assertEqual(shows[0][-1], self.fx.frob)
+        self.assertNotIn("main~2", " ".join(shows[0]))
+
+    def test_replace_objects_ignored(self):
+        """F2: GIT_NO_REPLACE_OBJECTS=1, so refs/replace cannot swap a change."""
+        tree = git(self.fx.alpha, "rev-parse", f"{self.fx.frob}^{{tree}}")
+        fake = git(self.fx.alpha, "commit-tree", tree, "-m", "REPLACED MESSAGE")
+        git(self.fx.alpha, "replace", self.fx.frob, fake)
+        e = self.fx.evidence()
+        out = e.change_text("alpha", self.fx.frob)
+        self.assertIn("Add the frobnicator export", out)
+        self.assertNotIn("REPLACED", out)
+
+    def test_symlink_read_from_tree(self):
+        """F5: a tree read prints the link's target text, never the file."""
+        e = self.fx.evidence()
+        out = e.read_file("alpha", "link-out")
+        self.assertIn("/etc/hostname", out)
+        with open("/etc/hostname", encoding="utf-8") as f:
+            host = f.read().strip()
+        if host and host != "/etc/hostname":
+            self.assertNotIn(f"1: {host}\n", out)
+
+    def test_path_check_is_textual(self):
+        """F5: no resolving against the checkout: a file only at the default
+        ref reads; `..`, absolute and pathspec-magic paths are refused."""
+        self.assertEqual(rx.check_path("./docs//roadmap.md"), "docs/roadmap.md")
+        for bad in ("../x", "a/../../x", "/etc/passwd", ":(top)x", ":/x", "-x", "", "a\nb", "a\0b"):
+            with self.assertRaises(rx.Refused, msg=bad):
+                rx.check_path(bad)
+        e = self.fx.evidence()
+        self.assertIn("1: on main", e.read_file("alpha", "main-later.txt"))
+
+    def test_literal_pathspecs(self):
+        """F3: GIT_LITERAL_PATHSPECS=1: a glob after -- matches nothing."""
+        e = self.fx.evidence()
+        self.assertIn("no changes", e.change_diff("alpha", self.fx.frob, "*.txt"))
+        self.assertIn("frobnicator", e.change_diff("alpha", self.fx.frob, "frob.txt"))
+
+    def test_repo_config_cannot_run_a_command(self):
+        """F3: a repo's own config (diff.external, a textconv driver,
+        core.fsmonitor, core.pager) runs nothing."""
+        marker = os.path.join(self.fx.base, "ran")
+        cmd = f"touch {marker}"
+        for key, value in (
+            ("diff.external", cmd),
+            ("diff.evil.textconv", cmd),
+            ("core.fsmonitor", cmd),
+            ("core.pager", cmd),
+        ):
+            git(self.fx.alpha, "config", key, value)
+        write(os.path.join(self.fx.alpha, ".git", "info", "attributes"), "* diff=evil\n")
+        e = self.fx.evidence()
+        e.change_diff("alpha", self.fx.frob)
+        e.change_text("alpha", self.fx.frob)
+        e.read_file("alpha", "frob.txt")
+        e.search_files("frobnicator")
+        e.search_changes("frob", None)
+        self.assertFalse(os.path.exists(marker))
+        environment = rx.env()
+        self.assertEqual(environment["GIT_CONFIG_COUNT"], "3")
+        pairs = {
+            environment[f"GIT_CONFIG_KEY_{i}"]: environment[f"GIT_CONFIG_VALUE_{i}"]
+            for i in range(3)
+        }
+        self.assertEqual(
+            pairs, {"core.fsmonitor": "false", "diff.external": "", "core.pager": "cat"}
+        )
+        for name in ("GIT_LITERAL_PATHSPECS", "GIT_NO_REPLACE_OBJECTS", "GIT_CONFIG_NOSYSTEM"):
+            self.assertEqual(environment[name], "1")
+        self.assertEqual(environment["GIT_CONFIG_GLOBAL"], "/dev/null")
+        self.assertNotIn("HOME", environment)
+        self.assertNotIn("GIT_DIR", environment)
+
+    def test_ignored_work_plans(self):
+        write(
+            os.path.join(self.fx.beta, ".agent", "work-plans", "issue-1", "plan.md"),
+            "widget plan\n",
+        )
+        git(self.fx.beta, "checkout", "-q", "main")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "a plan")
+        e = self.fx.evidence()
+        self.assertNotIn("work-plans", e.search_files("widget"))
+
+
+# ---- the wrapper ----
+
+
+class WrapperTest(Base):
+    def assert_refused(self, argv):
+        before = list(rx.STARTED)
+        status = git(self.fx.alpha, "status", "--porcelain")
+        with self.assertRaises(rx.Refused, msg=argv):
+            rx.run(argv)
+        self.assertEqual(rx.STARTED, before, f"no process started for {argv}")
+        self.assertEqual(git(self.fx.alpha, "status", "--porcelain"), status)
+
+    def test_refusals(self):
+        self.fx.evidence()
+        a = self.fx.alpha
+        for argv in (
+            ["git", "-C", a, "push"],
+            ["git", "-C", a, "commit", "-m", "x"],
+            ["git", "-C", a, "checkout", "main"],
+            ["git", "-C", a, "fetch"],
+            ["git", "-C", a, "-c", "core.pager=touch x", "log"],
+            ["git", "-C", a, "log", "-c"],
+            ["git", "-C", a, "log", "--output=x"],
+            ["git", "-C", a, "diff", "--no-index", "/etc/passwd", "x"],
+            ["git", "-C", a, "blame", "--contents", "/etc/passwd", "x"],
+            ["git", "-C", a, "grep", "-Otouch x", "-e", "a"],
+            ["git", "-C", a, "grep", "--open-files-in-pager=touch x", "-e", "a"],
+            ["git", "-C", a, "log", "--ext-diff"],
+            ["git", "-C", a, "log", "--textconv"],
+            ["git", "-C", a, "log", "--exec-path=/tmp"],
+            ["git", "-C", a, "log", "--git-dir=/tmp"],
+            ["git", "-C", a, "log", "--work-tree=/tmp"],
+            ["git", "-C", a, "grep", "-e", "-Otouch"],
+            ["git", "-C", a, "log", "--end-of-options", "--output=x"],
+            ["git", "-C", a, "log", "--grep=-x"],
+            ["git", "-C", "/", "log"],
+            ["git", "-C", os.path.dirname(a), "log"],
+            ["gh", "issue", "list"],
+            ["gh", "pr", "view", "1"],
+            ["sh", "-c", "touch x"],
+            ["git", "log"],
+        ):
+            self.assert_refused(argv)
+        self.assertFalse(os.path.exists(os.path.join(self.fx.alpha, "x")))
+
+    def test_model_values_refused_through_tools(self):
+        e = self.fx.evidence()
+        marker = os.path.join(self.fx.base, "pwned")
+        before = len(rx.STARTED)
+        for name, args in (
+            ("search_files", {"pattern": f"-Otouch {marker}"}),
+            ("search_files", {"pattern": f"--open-files-in-pager=touch {marker}"}),
+            ("search_changes", {"pattern": f"--output={marker}"}),
+            ("change_text", {"repo": "alpha", "ref": f"--output={marker}"}),
+            ("change_text", {"repo": "alpha", "ref": "-Otouch"}),
+            ("change_diff", {"repo": "alpha", "ref": "--no-index"}),
+            ("change_diff", {"repo": "alpha", "ref": self.fx.frob, "path": "--contents"}),
+            ("read_file", {"repo": "alpha", "path": "../beta/beta.txt"}),
+            ("read_file", {"repo": "alpha", "path": "/etc/passwd"}),
+            ("read_file", {"repo": "alpha", "path": "-x"}),
+            ("read_file", {"repo": "nowhere", "path": "README"}),
+        ):
+            out = tl.call(e, name, args)
+            self.assertTrue(out.startswith("error:"), (name, args, out))
+        self.assertEqual(len(rx.STARTED), before, "nothing started for a refused value")
+        self.assertIn("error:", tl.call(e, "change_text", {"repo": "alpha", "ref": "nosuchref"}))
+        self.assertFalse(os.path.exists(marker))
+
+    def test_tool_table_has_no_write(self):
+        self.assertEqual(
+            tl.NAMES, {"search_changes", "change_text", "change_diff", "search_files", "read_file"}
+        )
+        self.assertNotIn("gh", {a[0] for a in rx.STARTED})
+
+    def test_argv_forms(self):
+        """F4: how each git command is built."""
+        a, s = self.fx.alpha, self.fx.sha["alpha"]
+        self.assertEqual(
+            rx.argv_show_blob(a, s, "docs/roadmap.md"),
+            ["git", "-C", a, "show", "--no-ext-diff", "--no-textconv", "--end-of-options",
+             s + ":docs/roadmap.md"],
+        )  # fmt: skip
+        g = rx.argv_grep(a, s, "frob")
+        self.assertEqual(g[g.index("-e") + 1], "frob")
+        self.assertLess(g.index("--no-textconv"), g.index("--end-of-options"))
+        self.assertEqual(g[g.index("--end-of-options") + 1], s)
+        log = rx.argv_log(a, s, 40, since="2020-01-01T00:00:00Z", pattern="frob")
+        self.assertIn("--grep=frob", log)
+        self.assertNotIn("-e", log)
+        self.assertEqual(log[-2:], ["--end-of-options", s])
+        self.assertTrue(all(x.startswith("-") for x in log[4:-2]), "options before the ref")
+        self.assertIn("--no-ext-diff", log)
+        d = rx.argv_show_diff(a, s, "frob.txt")
+        self.assertEqual(d[-4:], ["--end-of-options", s, "--", "frob.txt"])
+        self.assertIn("--no-textconv", d)
+        r = rx.argv_resolve_commit(a, "main~1")
+        self.assertEqual(r[-2:], ["--end-of-options", "main~1^{commit}"])
+        self.assertEqual(rx.argv_is_reachable(a, s, s)[-3:], ["--end-of-options", s, "^" + s])
+        self.assertEqual(rx.argv_object_type(a, s, "x")[-2:], ["--end-of-options", s + ":x"])
+        b = rx.argv_blame(a, s, "docs/roadmap.md")
+        self.assertEqual(b[-3:], [s, "--", "docs/roadmap.md"])
+        with self.assertRaises(rx.Refused):
+            rx.argv_show_blob(a, "main", "x")
+        with self.assertRaises(rx.Refused):
+            rx.argv_log(a, s, 1, since="--all")
+        # Each form runs against the fixture.
+        self.fx.evidence()
+        for argv in (
+            rx.argv_show_blob(a, s, "frob.txt"),
+            g,
+            rx.argv_log(a, s, 40, pattern="frob"),
+            rx.argv_show_diff(a, self.fx.frob, "frob.txt"),
+            r,
+            b,
+            rx.argv_count_since(a, s, "2020-01-01T00:00:00Z"),
+            rx.argv_show_commit(a, s),
+            rx.argv_newest_time(a, s),
+        ):
+            res = rx.run(argv)
+            self.assertEqual(res.rc, 0, (argv, res.err))
+            self.assertTrue(res.out.strip(), argv)
+
+    def test_timeout_and_output_cut(self):
+        stub = os.path.join(self.fx.base, "slowbin")
+        write(os.path.join(stub, "git"), "#!/bin/sh\nyes frobnicator\n")
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        self.fx.evidence()
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        try:
+            res = rx.run(["git", "-C", self.fx.alpha, "log"], timeout=5)
+            self.assertTrue(res.cut)
+            self.assertEqual(len(res.out), rx.OUTPUT_LIMIT)
+            write(os.path.join(stub, "git"), "#!/bin/sh\nsleep 30\n")
+            t0 = time.monotonic()
+            res = rx.run(["git", "-C", self.fx.alpha, "log"], timeout=1)
+            self.assertTrue(res.timed_out)
+            self.assertLess(time.monotonic() - t0, 5)
+            with self.assertRaises(rx.TimeUp):
+                rx.run(["git", "-C", self.fx.alpha, "log"], timeout=0)
+        finally:
+            os.environ["PATH"] = old
+
+
+# ---- the loop ----
+
+
+class LoopTest(Base):
+    def judge(self, chat, **kw):
+        j = jd.Judge("http://x", "m1", self.fx.evidence(), chat=chat, **kw)
+        return j
+
+    def item(self, text="Add the frobnicator export", since=OLD):
+        return it.issue_item("synth/alpha", issue(5, "Frob", text, created=since))
+
+    def test_tool_round_then_verdict_over_http(self):
+        cite = [{"repo": "alpha", "kind": "commit", "ref": self.fx.frob[:9], "note": "adds it"}]
+        srv = FakeChatServer(
+            [
+                tool_call("search_changes", {"pattern": "frobnicator"}),
+                say("enough"),
+                verdict("done", "it is there", cite),
+            ]
+        ).start()
+        self.addCleanup(srv.stop)
+        j = jd.Judge(srv.url, "m1", self.fx.evidence())
+        out = j.judge(self.item(), "prompt")
+        self.assertEqual(out["verdict"], "done")
+        self.assertEqual(
+            out["cited"], [{"repo": "alpha", "ref": self.fx.frob[:12], "note": "adds it"}]
+        )
+        self.assertEqual(len(srv.requests), 3)
+        self.assertIn("tools", srv.requests[0])
+        tool_msg = srv.requests[1]["messages"][-1]
+        self.assertEqual(tool_msg["role"], "tool")
+        self.assertIn(self.fx.frob[:12], tool_msg["content"])
+        self.assertNotIn("tools", srv.requests[2])
+        self.assertEqual(srv.requests[2]["format"], jd.VERDICT_SCHEMA)
+        self.assertEqual(srv.requests[0]["options"]["num_ctx"], 32768)
+        self.assertEqual(srv.requests[0]["model"], "m1")
+
+    def test_round_bound(self):
+        def always_a_tool(messages, schema):
+            if schema is None:
+                return tool_call("search_files", {"pattern": "x"})
+            return verdict("not done")
+
+        chat = FakeChat(oracle=always_a_tool)
+        out = self.judge(chat).judge(self.item(), "p")
+        self.assertEqual(out["rounds"], jd.MAX_ROUNDS)
+        self.assertEqual(out["verdict"], "not done")
+        self.assertEqual(len(chat.calls), jd.MAX_ROUNDS + 1)
+        self.assertIsNone(chat.calls[-1]["tools"], "tools withheld for the verdict")
+
+    def test_call_bound_and_string_arguments(self):
+        many = {
+            "message": {
+                "role": "assistant",
+                "tool_calls": [
+                    {"function": {"name": "search_files", "arguments": '{"pattern": "frob"}'}}
+                ]
+                * 35,
+            },
+            "prompt_eval_count": 5,
+        }
+        chat = FakeChat([many, verdict("not done")])
+        out = self.judge(chat).judge(self.item(), "p")
+        self.assertEqual(out["calls"], jd.MAX_CALLS)
+        msgs = chat.calls[-1]["messages"]
+        tool_msgs = [m for m in msgs if m["role"] == "tool"]
+        self.assertEqual(len(tool_msgs), 35)
+        self.assertIn("alpha:frob.txt", tool_msgs[0]["content"], "a string argument is parsed")
+        self.assertIn("limit is reached", tool_msgs[-1]["content"])
+
+    def test_size_and_total_bounds(self):
+        big = "x" * 9000
+
+        class Big(ev.GitEvidence):
+            def search_files(self, pattern, repo=None):
+                return big
+
+        e = Big(mn.load_repos(self.fx.work))
+        chat = FakeChat(
+            [tool_call("search_files", {"pattern": "a"})] * 9 + [say("ok"), verdict("not done")]
+        )
+        out = jd.Judge("u", "m1", e, chat=chat).judge(self.item(), "p")
+        sizes = [len(m["content"]) for m in chat.calls[-1]["messages"] if m["role"] == "tool"]
+        self.assertTrue(all(s <= jd.RESULT_CHARS for s in sizes))
+        self.assertLessEqual(sum(sizes), jd.TOTAL_CHARS)
+        two = tool_call("search_files", {"pattern": "a"})
+        two["message"]["tool_calls"] *= 2
+        chat = FakeChat([two] * 10 + [verdict("not done")])
+        out = jd.Judge("u", "m1", e, chat=chat).judge(self.item(), "p")
+        self.assertTrue(out["budget_spent"])
+        self.assertEqual(out["rounds"], jd.TOTAL_CHARS // (2 * jd.RESULT_CHARS))
+
+    def test_time_bound(self):
+        now = [0.0]
+        chat = FakeChat(
+            [
+                lambda m: (
+                    now.__setitem__(0, now[0] + 100),
+                    tool_call("search_files", {"pattern": "a"}),
+                )[1]
+            ]
+            * 5
+            + [verdict("not done")]
+        )
+        out = self.judge(chat, clock=lambda: now[0]).judge(self.item(), "p")
+        self.assertEqual(out["rounds"], 2, "the wall bound is tested before each request")
+        tool_msgs = [m for m in chat.calls[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("limit is reached", tool_msgs[-1]["content"], "and before each tool call")
+
+    def test_context_full_is_unjudged(self):
+        full = say("x")
+        full["prompt_eval_count"] = md.NUM_CTX
+        out = self.judge(FakeChat([full])).judge(self.item(), "p")
+        self.assertEqual(out["status"], "context_full")
+
+    def test_request_that_hangs_is_cut(self):
+        srv = FakeChatServer(
+            [{"sleep": 5, "message": {"role": "assistant", "content": "late"}}]
+        ).start()
+        self.addCleanup(srv.stop)
+        t0 = time.monotonic()
+        with self.assertRaises(md.TransportError):
+            md.chat(srv.url, "m1", [{"role": "user", "content": "x"}], timeout=1)
+        self.assertLess(time.monotonic() - t0, 3)
+        j = jd.Judge(srv.url, "m1", self.fx.evidence())
+        j.request_timeout = 1
+        srv.script = [{"sleep": 3, "message": {"role": "assistant", "content": "late"}}]
+        self.assertEqual(j.judge(self.item(), "p")["status"], "transport")
+
+    def test_unknown_tool_and_bad_arguments(self):
+        chat = FakeChat(
+            [
+                tool_call("delete_everything", {}),
+                tool_call("read_file", "not json"),
+                tool_call("read_file", ["a"]),
+                tool_call("read_file", {"repo": "alpha"}),
+                say("done"),
+                verdict("not done"),
+            ]
+        )
+        out = self.judge(chat).judge(self.item(), "p")
+        self.assertEqual(out["status"], "judged")
+        tool_msgs = [m["content"] for m in chat.calls[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("no such tool", tool_msgs[0])
+        self.assertIn("not JSON", tool_msgs[1])
+        self.assertIn("must be an object", tool_msgs[2])
+        self.assertIn("missing argument", tool_msgs[3])
+
+    def test_malformed_then_good_and_twice(self):
+        chat = FakeChat([say("ok"), say("not json"), verdict("not done")])
+        out = self.judge(chat).judge(self.item(), "p")
+        self.assertEqual(out["verdict"], "not done")
+        self.assertIn("not usable (not JSON", chat.calls[-1]["messages"][-1]["content"])
+        chat = FakeChat(
+            [say("ok"), say('{"verdict": "maybe", "evidence": "", "cited": []}'), say("{}")]
+        )
+        out = self.judge(chat).judge(self.item(), "p")
+        self.assertEqual(out["status"], "malformed")
+
+    def test_citations_dropped_and_uncited(self):
+        cited = [
+            {"repo": "alpha", "kind": "commit", "ref": "1234567", "note": "made up pull request"},
+            {"repo": "alpha", "kind": "pull_request", "ref": "#5", "note": "bad kind"},
+            "not an object",
+            {"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "the file"},
+        ]
+        out = self.judge(FakeChat([say("ok"), verdict("done", "x", cited)])).judge(self.item(), "p")
+        self.assertEqual(out["verdict"], "done")
+        self.assertEqual(out["cited"], [{"repo": "alpha", "ref": "frob.txt", "note": "the file"}])
+        out = self.judge(FakeChat([say("ok"), verdict("partly done", "x", cited[:2])])).judge(
+            self.item(), "p"
+        )
+        self.assertEqual(out["verdict"], "uncited")
+        self.assertEqual(out["model_verdict"], "partly done")
+
+    def test_at_most_max_cites_checked(self):
+        cited = [
+            {"repo": "alpha", "kind": "file", "ref": f"nope{n}", "note": "n"} for n in range(20)
+        ]
+        cited.append({"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "late"})
+        j = self.judge(FakeChat([say("ok"), verdict("done", "x", cited)]))
+        rx.STARTED.clear()
+        out = j.judge(self.item(), "p")
+        self.assertEqual(out["verdict"], "uncited", "the 21st citation is never checked")
+        self.assertLessEqual(len(rx.STARTED), jd.MAX_CITES)
+
+    def test_slow_tool_ends_in_time(self):
+        """F1: a slow git call is capped at the item's remaining time; the
+        item ends in time and the run exits 0 with its findings."""
+        stub = os.path.join(self.fx.base, "slowgit")
+        real = shutil.which("git")
+        write(
+            os.path.join(stub, "git"),
+            f'#!/bin/sh\nif [ "$3" = grep ]; then sleep 60; fi\nexec {real} "$@"\n',
+        )
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        cite = [{"repo": "alpha", "kind": "commit", "ref": self.fx.frob, "note": "adds it"}]
+        slow_first = [tool_call("search_files", {"pattern": "(a*)*b"})]
+
+        def answer(messages, schema):
+            if schema is None:
+                return say("enough")
+            if "SLOW" in messages[0]["content"]:
+                return verdict("not done")
+            return verdict("done", "the frobnicator export is there", cite)
+
+        chat = FakeChat(slow_first, oracle=answer)
+        reader = ListReader([issue(1, "SLOW item", "SLOW"), issue(2, "Frob", "frobnicator export")])
+        t0 = time.monotonic()
+        rc, findings, counts, _ = self.run_check(reader, chat, wall=2)
+        took = time.monotonic() - t0
+        self.assertEqual(rc, 0)
+        self.assertLess(took, 15, f"the slow tool was cut at the item's wall (took {took:.1f}s)")
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#2"])
+        self.assertEqual(counts["judged"], 2)
+        slow_msgs = [m["content"] for m in chat.calls[1]["messages"] if m["role"] == "tool"]
+        self.assertTrue(
+            any(
+                "ran out of time" in c or "no time left" in c or "limit is reached" in c
+                for c in slow_msgs
+            ),
+            slow_msgs,
+        )
+
+    def test_worst_case_numbers(self):
+        self.assertEqual(jd.ITEM_WORST, 20 + 180 + 120 + 2 * 120 + 30)
+        self.assertEqual(jd.MARGIN, jd.ITEM_WORST + 30)
+        self.assertEqual(mn.MARGIN, jd.MARGIN)
+
+
+# ---- runs, state and mark-wrong ----
+
+
+class RunTest(Base):
+    def reader(self, issues=None, fail=False, limit=1000):
+        return ListReader(issues, fail, limit)
+
+    def test_skip_reasons(self):
+        rc, *_ = self.run_check(self.reader(), FakeChat(), model="")
+        self.assertEqual((rc, self.reason()), (75, "no model set"))
+        self.fx.write_work("repos.tsv", "")
+        rc, *_ = self.run_check(self.reader(), FakeChat())
+        self.assertEqual((rc, self.reason()), (75, "no repo list"))
+        self.fx.write_repos()
+        rc, *_ = self.run_check(self.reader(), FakeChat())
+        self.assertEqual((rc, self.reason()), (75, "no items"))
+        self.fx.write_work("slugs.tsv", "")
+        rc, *_ = self.run_check(self.reader([issue(1, "x")]), FakeChat())
+        self.assertEqual((rc, self.reason()), (75, "no issue list"))
+
+    def test_every_list_failed_fails(self):
+        rc, findings, *_ = self.run_check(self.reader(fail=True), FakeChat())
+        self.assertEqual(rc, 1)
+        self.assertIsNone(findings)
+        self.with_roadmap()
+        rc, *_ = self.run_check(self.reader(fail=True), FakeChat(oracle=oracle_for({})))
+        self.assertEqual(rc, 0, "roadmap items carry the run when every list failed")
+
+    def test_bad_ref_dropped_and_state_unreadable(self):
+        self.fx.write_repos(f"gamma\t{self.fx.beta}\tnosuchbranch\t\n")
+        rc, _, counts, _ = self.run_check(
+            self.reader([issue(1, "x")]), FakeChat(oracle=oracle_for({}))
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(counts["judged"], 1)
+        write(os.path.join(self.fx.state, "items.json"), "{not json")
+        rc, *_ = self.run_check(self.reader([issue(1, "x")]), FakeChat(oracle=oracle_for({})))
+        self.assertEqual(rc, 1, "a state that does not parse fails the run, never empties it")
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{not json")
+
+    def test_slug_filter(self):
+        reader = self.reader([issue(1, "x")])
+        self.fx.write_work(
+            "slugs.tsv", "synth/alpha\tok\nsynth/beta\tunchecked\nsynth/gamma\tdenied\n"
+        )
+        _, _, counts, _ = self.run_check(reader, FakeChat(oracle=oracle_for({})))
+        self.assertEqual(reader.asked, ["synth/alpha"], "only repos the account can push to")
+        self.assertEqual(counts["slug_unchecked"], 1)
+
+    def test_part_merged_hint_and_carried_counts(self):
+        self.fx.write_work(
+            "carried.txt",
+            "carried=incomplete (x)\nstale_row=3\tx\tplanned\t#1 t\t2026-01-01\tCOMPLETED\n"
+            "part_merged_issue=#7 Seven\t#5\tThe export stays open.\n",
+        )
+        chat = FakeChat(oracle=oracle_for({}))
+        _, _, counts, _ = self.run_check(self.reader([issue(7, "Seven"), issue(8, "Eight")]), chat)
+        first = [c["messages"][0]["content"] for c in chat.calls if c["schema"] is None]
+        seven = [p for p in first if "Issue #7" in p][0]
+        self.assertIn("The export stays open.", seven)
+        self.assertNotIn("stays open", [p for p in first if "Issue #8" in p][0])
+        self.assertEqual(counts["carried_incomplete"], 1)
+        self.assertEqual(counts["settled_by_script"], 1)
+        self.fx.write_work("carried.txt", "carried=unknown (gh failed)\n")
+        _, _, counts, _ = self.run_check(self.reader([issue(7, "Seven")]), chat)
+        self.assertEqual(counts["carried_unknown"], 1)
+
+    def test_no_change_since(self):
+        chat = FakeChat()
+        _, findings, counts, _ = self.run_check(
+            self.reader([issue(1, "Future", created=FUTURE)]), chat
+        )
+        self.assertEqual(counts["no_change_since"], 1)
+        self.assertEqual(chat.calls, [])
+        self.assertEqual(findings, [])
+
+    def test_three_transport_errors_stop(self):
+        chat = FakeChat([md.TransportError("refused")] * 3)
+        reader = self.reader([issue(n, f"i{n}") for n in range(1, 6)])
+        rc, findings, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(rc, 1)
+        self.assertEqual(counts["item_errors"], 3)
+        self.assertEqual(findings, [])
+        self.assertTrue(os.path.exists(os.path.join(self.fx.state, "items.json")))
+
+    def test_deadline_near_keeps_findings(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB a"), issue(2, "b"), issue(3, "c")])
+        rc, findings, *_ = self.run_check(reader, chat)
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#1"])
+        # Edit 1 and add 4: two items due; the deadline is near.
+        reader.issues = [
+            issue(1, "FROB a", "edited"),
+            issue(2, "b"),
+            issue(3, "c"),
+            issue(4, "FROB d"),
+        ]
+        n_calls = len(chat.calls)
+        rc, findings, counts, _ = self.run_check(reader, chat, deadline=time.time() + mn.MARGIN - 5)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(chat.calls), n_calls, "no item starts")
+        self.assertEqual(counts["not_judged_time"], 2)
+        self.assertEqual(findings, [], "an edited item shows only once judged on its new text")
+        self.assertTrue(os.path.exists(os.path.join(self.fx.out, "measure.json")))
+        rc, findings, counts, _ = self.run_check(reader, chat, max_items=1)
+        self.assertEqual(counts["not_judged_cap"], 1)
+        self.assertEqual(counts["judged"], 1)
+        judged_first = [c for c in chat.calls[n_calls:] if c["schema"] is None][0]
+        self.assertIn("Issue #4", judged_first["messages"][0]["content"], "never tried goes first")
+
+    def test_state_table(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB"), issue(2, "other")])
+        _, findings, counts, _ = self.run_check(reader, chat)
+        self.assertEqual((counts["judged"], counts["reused"]), (2, 0))
+        n = len(chat.calls)
+        _, findings, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(len(chat.calls), n, "unchanged: no request")
+        self.assertEqual((counts["judged"], counts["reused"]), (0, 2))
+        self.assertEqual(len(findings), 1)
+        reader.issues = [
+            issue(1, "FROB", comments=[{"body": "a bot"}]),
+            issue(2, "other", comments=[{"body": "x"}]),
+        ]
+        self.run_check(reader, chat)
+        self.assertEqual(len(chat.calls), n, "a new comment changes nothing")
+        reader.issues = [issue(1, "FROB"), issue(2, "other", "edited body")]
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(counts["judged"], 1, "a fingerprint change is judged again")
+        # A repo moves: the not-done item is judged again, the done one not.
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "new.txt"), "new\n")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "beta moves")
+        n = len(chat.calls)
+        _, _, counts, _ = self.run_check(reader, chat)
+        prompts = [c["messages"][0]["content"] for c in chat.calls[n:] if c["schema"] is None]
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("Issue #2", prompts[0])
+        # A repo added counts as moved once.
+        extra = make_repo(self.fx.base, "gamma", [("g", {"g.txt": "g\n"})], branch_work=False)
+        self.fx.write_repos(f"gamma\t{extra}\tmain\t\n")
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(counts["judged"], 1)
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(counts["judged"], 0)
+        # A check version change judges everything again.
+        old = jd.CHECK_VERSION
+        jd.CHECK_VERSION = old + 1
+        self.addCleanup(setattr, jd, "CHECK_VERSION", old)
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(counts["judged"], 2)
+
+    def mark(self, item_id):
+        return mn.mark_wrong({"BG_STATE": self.fx.state}, item_id)
+
+    def test_mark_wrong(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB"), issue(2, "other")])
+        self.run_check(reader, chat)
+        self.assertEqual(self.mark("synth/alpha#2"), 1, "not a shown finding")
+        self.assertEqual(self.mark("synth/alpha#99"), 1, "unknown")
+        self.assertEqual(self.mark("synth/alpha#1"), 0)
+        self.assertEqual(self.mark("synth/alpha#1"), 1, "already marked")
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(findings, [], "hidden while unchanged")
+        self.assertEqual(measure["marked_wrong"], 1)
+        reader.issues = [issue(1, "FROB", comments=[{"body": "review loop"}]), issue(2, "other")]
+        _, findings, _, _ = self.run_check(reader, chat)
+        self.assertEqual(findings, [], "still hidden after a new comment")
+        reader.issues = [issue(1, "FROB", "edited"), issue(2, "other")]
+        _, findings, _, _ = self.run_check(reader, chat)
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#1"], "back after an edit")
+        self.assertEqual(self.mark("synth/alpha#1"), 0)
+        reader.issues = [issue(2, "other")]
+        self.run_check(reader, chat)
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            rec = json.load(f)["items"]["synth/alpha#1"]
+        self.assertTrue(rec.get("gone"))
+        self.assertNotIn("wrong_fingerprint", rec, "closing clears the mark")
+
+    def test_mark_during_run_not_lost(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        reader = self.reader([issue(1, "FROB"), issue(2, "other")])
+        self.run_check(reader, FakeChat(oracle=oracle_for({"FROB": ("done", cite)})))
+        reader.issues = [issue(1, "FROB"), issue(2, "other", "edited")]
+
+        def mark_then_answer(messages):
+            # The owner marks #1 while the night's run is judging #2.
+            self.assertEqual(self.mark("synth/alpha#1"), 0)
+            return say("ok")
+
+        chat = FakeChat([mark_then_answer, verdict("not done")])
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(findings, [])
+        self.assertEqual(measure["marked_wrong"], 1)
+        with open(os.path.join(self.fx.state, "marked_wrong.log"), "rb") as f:
+            size = len(f.read())
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["log_offset"], size)
+
+    def test_measure_three_nights(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite), "HALF": ("partly done", cite)}))
+        reader = self.reader([issue(1, "FROB one"), issue(2, "HALF two"), issue(3, "three")])
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(len(findings), 2)
+        self.assertEqual(measure, {"shown": 2, "marked_wrong": 0, "closed_after": 0})
+        self.assertEqual(findings[0]["first_seen"], dt.date.today().isoformat())
+        self.assertEqual(findings[1]["verdict"], "partly done")
+        self.mark("synth/alpha#2")
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(measure, {"shown": 2, "marked_wrong": 1, "closed_after": 0})
+        reader.issues = [issue(2, "HALF two"), issue(3, "three")]
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(measure, {"shown": 2, "marked_wrong": 1, "closed_after": 1})
+        self.assertEqual(findings, [])
+
+    def test_incomplete_list_keeps_items(self):
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB"), issue(2, "x")], limit=1000)
+        self.run_check(reader, chat)
+        reader.issues = [issue(2, "x")]
+        reader.limit = 1
+        self.run_check(reader, chat)
+        with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+            self.assertNotIn("gone", json.load(f)["items"]["synth/alpha#1"])
+
+    def test_finding_shape(self):
+        cite = [{"repo": "alpha", "kind": "commit", "ref": self.fx.frob, "note": "adds it"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        self.with_roadmap()
+        _, findings, counts, _ = self.run_check(self.reader([issue(1, "FROB " + "y" * 900)]), chat)
+        f = findings[0]
+        self.assertEqual(
+            sorted(f), ["evidence", "first_seen", "id", "summary", "title", "url", "verdict"]
+        )
+        self.assertEqual(
+            f["evidence"], [{"repo": "alpha", "ref": self.fx.frob[:12], "note": "adds it"}]
+        )
+        self.assertLessEqual(len(f["summary"]), 600)
+        self.assertEqual(counts["items_read"], 7, "one issue and six roadmap items")
+        roadmap_prompt = [
+            c["messages"][0]["content"]
+            for c in chat.calls
+            if "Roadmap row: Dash row" in c["messages"][0]["content"]
+        ]
+        self.assertTrue(roadmap_prompt)
+
+
+class SecondReaderTest(RunTest):
+    """The same run, state and output tests over FileItemsReader."""
+
+    def reader(self, issues=None, fail=False, limit=1000):
+        if fail or limit != 1000:
+            return ListReader(issues, fail, limit)
+        r = FileItemsReader(
+            os.path.join(self.fx.base, f"items-{len(os.listdir(self.fx.base))}.json")
+        )
+        r.issues = issues or []
+        r.asked = []
+        return r
+
+    def test_slug_filter(self):
+        """FileItemsReader reads no slug list; the filter is GitHub's."""
+
+    def test_incomplete_list_keeps_items(self):
+        """A local file is always read whole."""
+
+
+if __name__ == "__main__":
+    unittest.main()
