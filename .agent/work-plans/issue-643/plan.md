@@ -20,7 +20,7 @@ comment near line 1996). The precedent is `.agent/scripts/check_branch_updates.s
 process-group kill (`kill_process_group`), a second precedent for killing a group.
 
 Not verifiable from a workspace session (no ROS machine): that a real colcon event loop
-delivers the `timeout` group kill to real tests, and a real colcon-to-pytest run with the
+delivers the helper's group kill to real tests, and a real colcon-to-pytest run with the
 plugin. What the plan relies on instead is colcon-core's source as read in the plan review
 (step 5) and fake-colcon tests; the open items are listed in the progress entry.
 
@@ -57,59 +57,48 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    the time the observed hang took. Both err long on purpose (a default that kills an
    honest run is worse than a slow failure); a project that knows better sets a tighter
    number. These are estimates: no ROS install here to measure the slowest honest test.
-3. **Layer bound (first; needs no dependency).** `timeout` (GNU coreutils or uutils,
-   which Ubuntu 26.04 ships) cannot run a shell function, so the call is
-   `_rc_nofd timeout -k <grace> "$limit" colcon test ...`, which keeps the git-variable
-   scrub and the fake `colcon` on PATH in tests. It replaces the `_rc_colcon test` call in
-   `adapter_test` when `timeout` exists and the limit is not `none` (grace 30 s,
-   overridable by an environment variable so tests are fast). `timeout` runs the command
-   in its own process group and, on expiry, signals that group, then SIGKILLs it after
-   the grace; that is what reaches a hung test's children, and a test pins it (a child
-   that outlives its parent must be gone). If `timeout` is missing, run unbounded and
-   print one visible warning (the precedent falls back silently; a safeguard that fails
-   silently is this issue's subject).
-   **Consequence that this step must handle (step 3a):** the same new process group means
-   a terminal Ctrl-C, or any caller that signals the adapter's group, no longer reaches
-   colcon (reproduced in the plan review with this machine's `timeout`).
-3a. **Interrupt still stops the run.** The bounded colcon runs in the background and the
-   adapter `wait`s on it, so bash runs a trap at once instead of after the child ends.
-   - The pid to signal is `timeout`'s own, not a subshell's (`_rc_nofd` is a subshell and
-     TERM to it would leave `timeout` and colcon running). The background command is
-     `_rc_nofd bash -c 'echo $$ >"$1"; shift; exec "$@"' _ <pidfile> timeout -k ...
-     colcon test ...`, so the pid file holds `timeout`'s pid (`exec` keeps it). The trap
-     reads it, waiting a short bounded time if it is not written yet.
-   - Traps on INT, TERM and HUP are set while the bounded colcon runs and the caller's
-     are put back afterwards, the build's way (`adapter.sh` ~1985-2010: `trap -p` saved,
-     handlers installed per signal, restored when the run ends or when a signal arrives).
-     Each sends TERM, never INT, to the `timeout` pid (verified in the review: `timeout`
-     forwards a TERM to its whole group, the child is gone, exit 124; forwarding INT
-     left a bash background child alive; and a background job of a non-interactive bash
-     starts with INT ignored, so INT would not be passed on anyway). It then `wait`s for
-     `timeout` so the grace SIGKILL still fires for a parent that ignores TERM, removes
-     the pid file, sets an `interrupted` flag, and the verb stops: no further layers,
-     `ERROR: interrupted in layer <X>; remaining layers not run` on stderr (not "tests
-     failed", not "timed out", since `timeout` also exits 124 after a TERM, so the flag
-     decides, not the status), and a non-zero status of 128 plus the signal's number.
-     The caller's own handler for the signal is then re-run by re-sending the signal, as
-     the build does.
-   - How this relates to the build trap: the build's handler runs only after its pipeline
-     ends, and its comment says "Ctrl-C and `timeout` signal the whole process group, the
-     tool included". That comment is true for the build as it is (the tool is a foreground
-     child in the adapter's group; `timeout` there means a `timeout` wrapped around the
-     whole adapter, which signals its child's group), so it is left as is. It stays true
-     only while nothing in the group moves into its own group: the test verb's `timeout`
-     does, which is why the test verb cannot rely on group delivery and uses the
-     background-and-wait handler. The plan adds no change to the build code or comment;
-     a sentence in the test verb's own comment states the difference.
-4. **Distinct report.** Exit 124 (`timeout`'s) or 137 (killed by the grace SIGKILL), with
-   the `interrupted` flag clear, maps to
-   `ERROR: timed out after <N> s in layer <X>` on stderr, and the layer joins a
-   `timed_out` list, not `failed`. Remaining layers still run. The end summary names the
-   two lists separately (`Tests failed in layers:` unchanged, plus `Tests timed out in
-   layers: X (after N s)`), and the verb returns 1 if either is non-empty, so the
-   exit-code contract (ADR-0011) is unchanged and only the message is new. A colcon that
-   exits 124 or 137 by itself within the limit is an ordinary failure: the report counts
-   a timeout only when the elapsed time reached the limit; a test covers both sides.
+3. **Layer bound (first; needs no dependency): one small Python helper** (host's binding
+   direction after the second plan review, which found that Ubuntu 26.04's uutils
+   `timeout` sends its grace SIGKILL to its child only where GNU's kills the group, that
+   the subshell between the adapter and `timeout` made the adapter's `wait` return early
+   on TERM/HUP, and a race on the planned pid file). No `timeout(1)` is used, so the GNU
+   and uutils difference does not arise. The helper,
+   `.agent/project_types/ros2_colcon/run_bounded.py <limit|none> <grace> -- <command>...`,
+   standard library only, run as `python3 -I` (the `python3` on PATH, as the adapter runs
+   its other Python):
+   - starts the command with `start_new_session=True`, stdin, stdout and stderr the
+     caller's, unchanged;
+   - when the limit passes: TERM to the whole process group, the grace period, then KILL
+     to the group; exit 124;
+   - on INT, TERM or HUP to itself (each not ignored on entry): the same TERM, grace,
+     KILL, and exit 128 plus the signal's number; a second signal during the grace
+     sends KILL at once;
+   - when the command ends by itself: whatever is left in its group gets the same TERM,
+     grace, KILL (decision: a normal exit clears the group too, so nothing a test started
+     outlives the run; a test pins it); exit with the command's status (128 plus the
+     number when a signal ended it);
+   - `none` waits without a limit and still forwards signals.
+   The adapter runs it for each layer's `colcon test` in one subshell that `exec`s it
+   (`cd`, the git-variable scrub of `_rc_nofd`, then `exec python3 -I ...`), so the helper
+   is the adapter's direct child in the adapter's process group: a Ctrl-C or a signal to
+   the adapter's group reaches it (a test pins the parent and the group), and the helper
+   ends colcon's session. The limit is `test_layer_timeout` (default 14400 s), the grace
+   30 s, overridable by `RC_TEST_LAYER_GRACE` so tests are fast.
+3a. **Interrupt still stops the run.** While the helper runs, the adapter traps INT, TERM
+   and HUP, recording the signal (bash runs the trap once the foreground helper returns,
+   so the adapter does not end before the helper has cleaned up); the caller's traps are
+   put back afterwards, the build's way. The helper's exit status 129, 130 or 143, or a
+   recorded signal, means interrupted: no later layer runs,
+   `ERROR: interrupted (SIG<X>) in layer <L>; remaining layers not run` on stderr, the
+   caller's traps are restored and the signal is sent again to the adapter (as the build
+   does), else the verb returns 128 plus the number.
+4. **Distinct report.** The helper's exit 124 alone means a timeout (the helper is ours;
+   no elapsed-time guard: whether colcon itself can exit 124 is not verified here, and the
+   helper's report would then call that a timeout). It maps to
+   `ERROR: timed out after <N> s in layer <X>` on stderr and a `timed_out` list kept apart
+   from `failed`. Remaining layers still run. The end summary names the two lists
+   separately (`Tests failed in layers:` unchanged, plus `Tests timed out in layers:`),
+   and the verb returns 1 if either is non-empty (ADR-0011 exit-code contract unchanged).
 5. **Per-test bound.** Option precedence, read from the pytest-timeout wheels (2.3.1 in
    the first pass; the review read 2.2.0 and 2.4.0, Ubuntu 26.04's, with the same
    result): the `--timeout` option, then `PYTEST_TIMEOUT`, then the ini `timeout`; a
@@ -118,17 +107,21 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    `--pytest-args` / `PYTEST_ADDOPTS` routes would silently override it (and colcon's
    pytest step overwrites `PYTEST_ADDOPTS` whenever it has arguments of its own, which
    also rules that route out). To keep a package's own limit, the adapter ships a small
-   pytest plugin, `.agent/project_types/ros2_colcon/pytest_default_timeout.py`: a
+   pytest plugin, `.agent/project_types/ros2_colcon/pytest_plugin/pytest_default_timeout.py`: a
    `pytest_configure(config)` with `tryfirst=True` that sets
    `os.environ["PYTEST_TIMEOUT"]` to the adapter's number only when
-   `config.getoption("timeout")` is None, `PYTEST_TIMEOUT` is unset and
+   pytest-timeout is loaded in that pytest
+   (`config.pluginmanager.hasplugin("timeout")`; otherwise it does nothing, since
+   `getini("timeout")` would stop pytest with INTERNALERROR),
+   `config.getoption("timeout", None)` is None, `PYTEST_TIMEOUT` is unset and
    `config.getini("timeout")` is empty. pytest-timeout's own configure then reads the
    variable, by its documented precedence. Public interfaces only, no private
    attribute. **Cost, stated in the docs and the decisions list:** the variable is set
    in the pytest process, so it also reaches subprocesses a test starts (a test that
    runs pytest inside pytest gets the default too). The adapter enables the plugin for
    the colcon call only: `PYTEST_PLUGINS=pytest_default_timeout`, `PYTHONPATH` with the
-   plugin's directory prefixed, and the number in a variable the plugin reads. Markers and
+   plugin's own directory (`ros2_colcon/pytest_plugin/`, so nothing else of the adapter
+   lands on `PYTHONPATH`) prefixed, and the number in a variable the plugin reads. Markers and
    ini limits a package sets stay in force; a test with none gets the default.
    Reaching pytest, from colcon-core's source as the review read it: the pytest step
    builds its environment from the caller's and prepends to `PYTHONPATH`
@@ -157,37 +150,34 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    its remedy, the variable reaching test subprocesses, and that interrupts stop the run.
    `project_setting.sh` usage comment and the `_project_registry.sh` header list the keys.
    `script_reference.md` only if a script's own description changes.
-8. **Tests** (no ROS, no network), in `.agent/scripts/tests/test_ros2_colcon.sh` (it
-   already puts a stub `colcon` on PATH via `make_toolchain_stubs`) and
-   `test_project_file.sh` (keys). A fake's background child writes its pid to a file; the
-   tests check it with `kill -0 "$(cat pidfile)"`, never `pgrep -f` (a pattern also
-   matches the test's own command line):
-   - keys: integer and `none` accepted; `0`, negative, `1.5`, `abc`, empty refused with
-     the message; `single_project` refuses both; the known-keys text updated.
-   - layer bound, exit 124: a fake `colcon` that sleeps and spawns a background child;
-     with `test_layer_timeout=2` and a 1 s grace the run ends in seconds, prints
-     `timed out after 2 s in layer <X>`, exits non-zero, the child pid is gone.
-   - layer bound, exit 137: same, with the fake's parent running `trap '' TERM` so the
-     grace SIGKILL fires; same assertions, child gone.
-   - interrupt: the adapter runs under `setsid` in its own group with a hung fake; the
-     test sends INT to the adapter's group (and a second case TERM, and one HUP); the
-     run ends promptly, the fake's child pid is gone, a second layer's fake never runs
-     (marker file absent), the exit is non-zero, the message says interrupted, not
-     timed out.
-   - two layers, one hangs and one fails: both reported separately, both ran, exit 1.
-   - an honest fast run is unchanged (exit 0, same final line).
-   - `timeout` missing from PATH: the run proceeds, one warning, no failure.
-   - plugin present/absent via a scratch `pytest_timeout.py` on `PYTHONPATH`: absent gives
-     the warning and no `PYTEST_PLUGINS` in the environment the fake colcon records;
-     present sets it; `pytest_timeout=none` gives neither.
-   - plugin file: against a stub config, no limit set (variable set to the default),
-     `--timeout` given, `PYTEST_TIMEOUT` set, ini `timeout` set (each kept, variable not
-     changed). If a real `pytest-timeout` is importable, one extra case runs real pytest
-     on a temp test with a sleep, once with no limit (killed at the default) and once with
-     an ini limit (the ini limit applies); otherwise that case prints a skipped line
-     (reported as skipped).
-   - `validate` finding when the plugin is missing, none when present or `none`.
-   Run the two files singly with `bash`; the full pre-commit suite pass is left to CI.
+8. **Tests** (no ROS, no network, a fake `colcon` on PATH). Keys in `test_project_file.sh`;
+   the helper and the verb in a new suite `.agent/scripts/tests/test_ros2_colcon_test_limits.sh`
+   (the 5700-line `test_ros2_colcon.sh` keeps its one test-verb case). A fake's background
+   child writes its pid to a file; checked with `kill -0`, never `pgrep -f`. Limits 1 to
+   3 s, grace 1 s, every wait in the suite bounded, and a check for stray processes at the
+   end:
+   - keys: integer and `none` accepted; `0`, negative, `1.5`, `abc`, empty refused;
+     `single_project` refuses both; the known-keys text updated.
+   - helper: a hang that obeys TERM; one whose fake sets `trap '' TERM` before starting
+     its child (KILL path, group kill); `none`; exit status passed through (and 128+n for
+     a signal); a child left behind by a command that exits normally is gone; INT, TERM,
+     HUP to the helper; a second signal during the grace.
+   - verb: a layer that times out, then a layer that passes: both reported, exit 1; an
+     ordinary failing layer reported as a failure, not a timeout; `test_layer_timeout=none`;
+     the helper's parent and group are the adapter's.
+   - interrupt: INT, TERM and HUP to the adapter's group (launched with
+     `env --default-signal=INT setsid`, since a non-interactive bash starts `&` jobs with
+     INT ignored), each with an obedient fake and one that ignores TERM: the run ends,
+     the child is gone, the second layer's marker is absent, exit non-zero, the message
+     says interrupted.
+   - plugin present/absent via a stub `pytest_timeout` module on `PYTHONPATH`: warning and
+     no `PYTEST_PLUGINS` when absent, set when present, neither with `pytest_timeout=none`;
+     `validate` finding when absent.
+   - plugin file: stub config (no limit set, `--timeout`, `PYTEST_TIMEOUT`, ini set, not
+     loaded); a real pytest run with the plugin and no pytest-timeout must not stop with
+     INTERNALERROR; a real pytest-timeout case runs only when it is importable, else it is
+     reported as skipped.
+   Each suite run singly with `bash`; the full pre-commit pass is left to the host and CI.
 9. **Plan sync.** Edit this file to match landed code (the skill's "During
    implementation" rule).
 
@@ -195,26 +185,28 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
 
 | File | Change |
 |------|--------|
-| `.agent/project_types/ros2_colcon/adapter.sh` | `adapter_test`: layer bound (background run, waited on), interrupt traps, timeout report, timed-out list, plugin detection and env; `adapter_validate`: plugin finding; default constants. The build code and its comment are not changed |
-| `.agent/project_types/ros2_colcon/pytest_default_timeout.py` | New: default per-test limit only when none is set, through pytest-timeout's public interface |
+| `.agent/project_types/ros2_colcon/adapter.sh` | `adapter_test`: layer bound through the helper, interrupt traps, timeout report, timed-out list, plugin detection and env; `adapter_validate` (both routes): plugin finding; default constants. The build code and its comment are not changed |
+| `.agent/project_types/ros2_colcon/run_bounded.py` | New: the layer bound (own session, TERM, grace, KILL to the group; 124; 128+n on interrupt) |
+| `.agent/project_types/ros2_colcon/pytest_plugin/pytest_default_timeout.py` | New: default per-test limit only when none is set and pytest-timeout is loaded, through its public interface |
 | `.agent/scripts/_project_registry.sh` | Two keys in `_PROJECT_FILE_KEYS`, value check, header text |
 | `.agent/scripts/adapter` | Read the two keys into `ACTIVE_PROJECT_*` |
 | `.agent/project_types/single_project/unused_settings` | List both keys with a reason |
 | `.agent/scripts/project_setting.sh` | Usage comment names the keys |
 | `docs/design.md` | `#registry-and-adapters` settings list, unused-settings sentence, change-log row |
 | `.agent/knowledge/build_and_test.md` | ros2_colcon test limits and the plugin requirement |
-| `.agent/scripts/tests/test_ros2_colcon.sh`, `test_project_file.sh` | Step 8 cases |
+| `.agent/scripts/tests/test_ros2_colcon_test_limits.sh` (new), `test_project_file.sh` | Step 8 cases |
+| `.agent/knowledge/script_reference.md` | Only if it lists files outside `.agent/scripts/` |
 
 ## Prior Art
 
 - `check_branch_updates.sh` `fetch_limit` / `bounded_git`: `timeout -k`, value check,
-  `command -v timeout` guard. Taken; its silent unbounded fallback not taken.
+  `command -v timeout` guard. Value check taken; `timeout(1)` itself not used (step 3).
 - `validate_workspace.py` `kill_process_group`: confirms the group is the right unit; not
   reused (Python, other caller).
 - `ci_wait` key: how a per-project setting is declared, validated, read. Taken.
 - The build's interrupt trap (`adapter.sh` ~1985-2010): the pattern for saving and
-  restoring the caller's INT/TERM/HUP handlers and re-sending the signal. Taken; the test
-  verb differs by backgrounding the child and sending TERM to `timeout`.
+  restoring the caller's INT/TERM/HUP handlers and re-sending the signal. Taken; in the
+  test verb the helper, not the adapter, ends the colcon's process group.
 - pytest-timeout source: precedence (step 5). Its `thread` method ends with
   `os._exit(1)` and would leave children, so the layer bound's group kill stays the
   backstop; the method is left at pytest-timeout's default.
