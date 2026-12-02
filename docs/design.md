@@ -1116,19 +1116,19 @@ installed yet.
 - Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
   found". The runner skips a check before it starts when less than 60 seconds of the run would be left
   for it, when no model is set or the model is not installed, or when the card is busy; it cuts a
-  check at its own timeout or at the run's deadline, whichever comes first, so every root's file is
-  written before the deadline. One failing check never stops the rest, and a lock keeps two runs
-  apart.
+  check at its own timeout or at the run's deadline, whichever comes first, and bounds the `repos`
+  verb, `describe` and the probes by the time left too, so every root's file is written before the
+  deadline. One failing check never stops the rest, and a lock keeps two runs apart.
 - The result file is `<background_results>/<root>/results.json`, `schema: 1`, with the run's start
   and end and, per check, its status, reason, start, seconds, findings, counts and measure. It is
   written under a temporary name and renamed after the root's last check, so a reader never sees half
   a file and a run killed partway leaves the previous one, whose date shows it is old. A check removed
   from the settings drops out at the next run.
-- Read-only: a check never writes to a repo or a forge. The runner's backstop compares, for each repo,
-  `HEAD`, the index, the working-tree status and the checked-out branch's ref before and after each
-  check, and records a difference as `failed: changed during check <repo>`, naming no cause (another
-  process in the repo can produce it). Other refs are not compared, since a fetch or another session
-  moves them.
+- Read-only: a check never writes to a repo or a forge. The runner's backstop compares, for each repo
+  by path, `HEAD`, the index, the working-tree status, the content of modified tracked files and the
+  checked-out branch's ref before and after each check, and records a difference as `failed: changed
+  during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
+  since a fetch or another session moves them, nor is an edit to an untracked file already there.
 
 **Target**
 

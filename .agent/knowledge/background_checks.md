@@ -22,8 +22,8 @@ settings.
   all. The other settings (`background_model`, `background_model_url`, `background_run_limit`,
   `background_card_command`) are in `.agent/settings.local.example`.
 
-A check name is a lower-case letter followed by lower-case letters, digits or `_`. Any language works;
-the file must be executable.
+A check name is a lower-case letter followed by lower-case letters, digits or `_`, and not `none`. Any
+language works; the file must be a regular executable file.
 
 ## The contract
 
@@ -53,32 +53,38 @@ The exit code says what happened:
 - `0` ran, also when it found nothing. An empty or absent `findings.jsonl` is "ran, nothing found",
   which is not the same as skipped.
 - `75` skipped. The first line of `$BG_OUT/reason` says why (`no items`, `no issue list`, ...).
-- anything else, or a timeout: failed. The last five lines of stderr are kept as the reason.
+- anything else: failed, `exit <n>` with the last five lines of stderr as the reason (cut at 2000
+  characters). A check cut at its timeout is `timeout after <n>s` instead; exit 124 or 137 from a
+  check that had not reached its limit is an ordinary `exit <n>`.
 
 What a check writes into `$BG_OUT`:
 
-- `findings.jsonl`: one JSON object per line, for the findings to show now. Each has `id` (a string, the
-  item's identity), `title`, `verdict` (a short word the check owns), `summary`, `evidence` (a list of
-  `{repo, ref, note}`), optionally `url`, and `first_seen` (a date).
+- `findings.jsonl`: one JSON object per line (a pretty-printed object fails; blank lines are skipped),
+  for the findings to show now. Each has `id` (a string, the item's identity), `title`, `verdict` (a
+  short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`), optionally `url`,
+  and `first_seen` (a date).
 - `measure.json` (optional): `{shown, marked_wrong, closed_after}`, running totals of how the check is
   doing.
 - `counts.json` (optional): any other numbers, as an object of numbers.
 
-A file that does not parse fails the check, named in the reason.
+A file that does not parse, or a `measure.json` or `counts.json` holding anything but one object of
+numbers, fails the check, named in the reason.
 
 `<check> mark-wrong <id>` (optional, when `describe` says `mark_wrong: yes`) records that the owner
-judged a finding wrong. It gets the same environment as `run`, without `BG_OUT`, and is called through
-`background_checks.sh mark-wrong <root> <check> <id>`. It may run while a nightly run is in progress,
-so a check that takes it keeps its state writes safe against a concurrent run.
+judged a finding wrong. It gets the same environment as `run`, without `BG_OUT`, runs under the
+check's `timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id>`. It may
+run while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
+concurrent run.
 
 ## Skip reasons
 
 The runner decides some before the check starts, in this order: `run time limit reached` (less than 60
 seconds of the run would be left for it), `no model set`, `model <name> not installed` (the model
 server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`. A
-check whose root has no repo list gets `no repo list (<message>)`. The check itself says the rest, such
-as `no items` (the root has no issues and no roadmap rows) and `no issue list` (no issue reader fits
-the root).
+check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run
+time limit (<n>s)` as the message when the adapter was still listing at the deadline. The check
+itself says the rest, such as `no items` (the root has no issues and no roadmap rows) and
+`no issue list` (no issue reader fits the root).
 
 ## Read-only
 
@@ -87,11 +93,14 @@ or edit a file in a repo, and does not close, edit or comment on an issue or pul
 enforces this inside the check, through one process wrapper that allows only read commands.
 
 The runner adds a backstop that does not rely on the check: before and after each check it records,
-for each repo, `HEAD`, the index, `git status --porcelain` and the checked-out branch's ref. A
-difference is recorded `failed: changed during check <repo>`. It names no cause: another process
-working in the repo at the same time can produce it too. Other refs (a new branch, `refs/bugs`) are
-not compared, since a fetch or another session moves them. A forge write that goes around the wrapper
-cannot be seen by the runner; the contract and code review cover it.
+for each repo (told apart by its path), `HEAD`, the index, `git status --porcelain` (untracked files
+in normal mode, whatever the repo's setting), the content of modified tracked files (`git diff`) and
+the checked-out branch's ref. A difference, a repo removed or its `.git` broken included, is recorded
+`failed: changed during check <repo>` (with the path when two repos share the name). It names no
+cause: another process working in the repo at the same time can produce it too. Other refs (a new
+branch, `refs/bugs`) are not compared, since a fetch or another session moves them, and neither is the
+content of an untracked file that was already there. A forge write that goes around the wrapper cannot
+be seen by the runner; the contract and code review cover it.
 
 ## Example
 

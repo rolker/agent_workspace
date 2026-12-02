@@ -48,15 +48,24 @@
 # Time limits: the run has a deadline (background_run_limit). A check runs
 # under `timeout --kill-after=<grace> <min(its timeout, time left - grace)>`;
 # one cut by the deadline is `failed: run time limit reached`, one cut by
-# its own timeout `failed: timeout after <n>s`, and one not started because
-# less than <floor> seconds would be left for it is
-# `skipped: run time limit reached`. Grace 30 s and floor 60 s; tests
-# shorten them with BG_KILL_GRACE and BG_START_FLOOR.
+# its own timeout `failed: timeout after <n>s` (exit 124 or 137 counts as
+# a cut only when the check lasted its limit; otherwise it is `exit <n>`
+# with its stderr), and one not started because less than <floor> seconds
+# would be left for it is `skipped: run time limit reached`; a root reached
+# then is not asked for its repos. `adapter repos` (600 s), describe (30
+# s), the model probe (10 s) and the card probe (30 s) are each cut at the
+# time left less the grace when that is shorter, so the run ends by its
+# deadline; a cut `adapter repos` skips the root's checks with `no repo
+# list (adapter repos cut at the run time limit (<n>s))`. Grace 30 s and
+# floor 60 s; tests shorten them with BG_KILL_GRACE and BG_START_FLOOR.
 #
-# Backstop: before and after each check the runner records, per repo, HEAD,
-# the index (hash of `git ls-files -s`), `git status --porcelain` and the
-# checked-out branch's ref; a difference is `failed: changed during check
-# <repo>`. Other refs (a new branch, refs/bugs) are not compared.
+# Backstop: before and after each check the runner records, per repo (told
+# apart by path), HEAD, the index (hash of `git ls-files -s`), `git status
+# --porcelain --untracked-files=normal`, the content of modified tracked
+# files (hash of `git diff`) and the checked-out branch's ref; a
+# difference, a repo gone or a .git broken included, is `failed: changed
+# during check <repo>`. Other refs (a new branch, refs/bugs) are not
+# compared, nor is the content of an untracked file that was already there.
 #
 # Exit codes: 0 done (also "already running", and checks that failed or were
 # skipped: those are in the result files); 1 usage error, or mark-wrong
