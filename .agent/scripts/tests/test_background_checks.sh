@@ -1060,6 +1060,54 @@ test_switched_off_root_loses_its_file() {
     assert_eq "a root with an invalid settings file keeps its file" "yes" "$([ -f "$d/store/beta/results.json" ] && echo yes || echo no)"
 }
 
+# Start the sandbox's runner in the background with SIGINT at its default
+# (a background job of a script starts with it ignored, and a shell cannot
+# trap a signal ignored at entry). Sets RUNNER_PID.
+RUNNER_PID=""
+start_runner() {
+    local d="$1"; shift
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec python3 -c \
+        'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' \
+        "$d/ws/.agent/scripts/background_checks.sh" "$@") >/dev/null 2>&1 &
+    RUNNER_PID=$!
+}
+
+# Stop any process left running `sleep <n>` (a check's child that outlived
+# the runner); prints how many there were.
+stop_leftover_sleeps() {
+    local n=0 p
+    for p in $(pgrep -x -f "sleep $1" || true); do kill "$p" 2>/dev/null || true; n=$((n + 1)); done
+    echo "$n"
+}
+
+test_interrupt_stops_the_run() {
+    echo "TEST: INT or TERM during a check stops it and the run at once; finished checks are written"
+    local d marker sig code t0 took rc
+    for sig in INT TERM; do
+        d="$(make_sandbox)"
+        marker="$d/marker"
+        mkcheck "$d" waiter 'needs:\n' "        touch '$marker'; sleep 37"
+        mkcheck "$d" after 'needs:\n' '        exit 0'
+        settings "$d" "background_checks=example waiter after"
+        make_single_project "$d" alpha example >/dev/null
+        start_runner "$d" run
+        for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
+        t0="$(date +%s)"
+        kill "-$sig" "$RUNNER_PID"
+        rc=0; wait "$RUNNER_PID" || rc=$?
+        took=$(( $(date +%s) - t0 ))
+        code=130; [ "$sig" = TERM ] && code=143
+        assert_eq "$sig: the runner exits $code" "$code" "$rc"
+        assert_eq "$sig: at once (took ${took}s)" "yes" "$([ "$took" -lt 10 ] && echo yes || echo no)"
+        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover_sleeps 37)"
+        assert_eq "$sig: the finished check is written" "ran: " "$(st "$d" _workspace example)"
+        assert_eq "$sig: the cut check" "failed: interrupted ($sig)" "$(st "$d" _workspace waiter)"
+        assert_eq "$sig: the check not started" "skipped: run interrupted ($sig)" "$(st "$d" _workspace after)"
+        assert_eq "$sig: the next root is not run" "no" "$([ -e "$d/store/alpha/results.json" ] && echo yes || echo no)"
+        assert_eq "$sig: no work directory left" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
+    done
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1111,6 +1159,7 @@ ALL_TESTS=(
     test_finding_fields_required
     test_snapshot_diff_collation
     test_switched_off_root_loses_its_file
+    test_interrupt_stops_the_run
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

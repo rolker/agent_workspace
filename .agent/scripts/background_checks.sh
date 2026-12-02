@@ -20,7 +20,18 @@
 #   a temporary name renamed into place. One failing check never stops the
 #   rest. --root and --check narrow the run; with --check, the root's other
 #   checks keep their entries from the previous file. --dry-run prints the
-#   roots, their repo lists and checks, and runs and writes nothing.
+#   roots, their repo lists and checks, and runs and writes nothing (it
+#   runs each check's describe, which must not write). After a whole run (no
+#   --root, no --check) a root no longer switched on loses its results file.
+#
+# Interrupts: HUP, INT or TERM during a run stops the running check's
+#   process group at once (TERM, then KILL after the grace), records it
+#   `failed: interrupted (<signal>)` and the root's checks not yet started
+#   `skipped: run interrupted (<signal>)`, writes that root's file, runs no
+#   later root and exits 128 + the signal number. A check runs in the
+#   background and the runner waits for it, so the signal is handled at
+#   once; describe, the probes and `adapter repos` run in the foreground
+#   and are waited out (each bounded).
 #
 # mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
 #   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
@@ -70,7 +81,8 @@
 # Exit codes: 0 done (also "already running", and checks that failed or were
 # skipped: those are in the result files); 1 usage error, or mark-wrong
 # refused or failed; 2 the runner cannot work (background_results unset,
-# the store cannot be created or written, the registry is malformed).
+# the store cannot be created or written, the registry is malformed); 129,
+# 130 or 143 stopped by HUP, INT or TERM.
 
 set -euo pipefail
 
@@ -439,6 +451,50 @@ output_problem() {
     return 0
 }
 
+# ---- running a child ----
+
+# Run <command> from <dir> under `timeout --kill-after=<grace> <limit>`, in
+# the background, and wait for it, so a HUP, INT or TERM to the runner is
+# handled at once: on_signal stops the child's process group (timeout leads
+# a group of its own, which a terminal's ^C never reaches). <out> and <err>
+# are files, or - to keep the runner's. Returns the child's exit code and
+# sets RB_MS, its run time in milliseconds.
+RB_MS=0
+run_bounded() {  # <dir> <limit> <out> <err> <command>...
+    local dir="$1" limit="$2" o="$3" e="$4" rc ns0 i
+    shift 4
+    ns0="$(date +%s%N)"
+    (
+        cd "$dir" || exit 1
+        if [ "$o" != - ]; then exec >"$o"; fi
+        if [ "$e" != - ]; then exec 2>"$e"; fi
+        exec timeout --kill-after="$GRACE" "$limit" "$@"
+    ) </dev/null 9>&- &
+    CHILD_PID=$!
+    # A signal that came just before the child started.
+    if [ -n "$STOP" ]; then
+        kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
+    fi
+    while :; do
+        rc=0; wait "$CHILD_PID" || rc=$?
+        # A signal ends the wait early; wait again for the child itself.
+        if [ -n "$STOP" ] && kill -0 "$CHILD_PID" 2>/dev/null; then continue; fi
+        break
+    done
+    if [ -n "$STOP" ]; then
+        # What is left of the group (timeout gone, a child that ignores
+        # TERM) gets the grace, then KILL.
+        for (( i = 0; i < GRACE * 10; i++ )); do
+            kill -0 -- "-$CHILD_PID" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill -KILL -- "-$CHILD_PID" 2>/dev/null || true
+    fi
+    CHILD_PID=""
+    RB_MS=$(( ($(date +%s%N) - ns0) / 1000000 ))
+    return "$rc"
+}
+
 # ---- one check ----
 
 run_one() {  # <root name> <root path> <repos file> <check> <record file>
@@ -447,6 +503,9 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     started="$(now_iso)"; t0="$(date +%s)"
     secs() { echo $(( $(date +%s) - t0 )); }
 
+    if [ -n "$STOP" ]; then
+        record "$rec" "$check" skipped "run interrupted ($STOP)" "$started" 0; return 0
+    fi
     if ! is_check_name "$check"; then
         record "$rec" "$check" failed "bad check name" "$started" 0; return 0
     fi
@@ -500,14 +559,14 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     local state="$STORE/$root/state/$check"
     mkdir -p "$state" 2>/dev/null || die_store "$state"
     repo_snapshot "$repos" > "$WORK/before"
+    if [ -n "$STOP" ]; then
+        record "$rec" "$check" skipped "run interrupted ($STOP)" "$started" "$(secs)" "" "$card"; return 0
+    fi
     rc=0
-    local ns0 elapsed_ms
-    ns0="$(date +%s%N)"
-    (cd "$out" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" BG_REPOS="$repos" \
-        BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
-        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
-        timeout --kill-after="$GRACE" "$eff" "$script" run </dev/null >/dev/null 2>"$err" 9>&-) || rc=$?
-    elapsed_ms=$(( ($(date +%s%N) - ns0) / 1000000 ))
+    run_bounded "$out" "$eff" /dev/null "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
+        BG_REPOS="$repos" BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
+        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" "$script" run || rc=$?
+    local elapsed_ms="$RB_MS"
     repo_snapshot "$repos" > "$WORK/after"
 
     # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
@@ -517,6 +576,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( eff * 1000 )) ]; then
         outcome="cut"
     fi
+    if [ -n "$STOP" ]; then outcome="interrupted"; fi
     case "$outcome" in
         0)
             if reason="$(output_problem "$out")"; then status=ran; reason=""
@@ -536,6 +596,10 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
             else
                 reason="no reason given (\$BG_OUT/reason is empty)"
             fi
+            ;;
+        interrupted)
+            status=failed
+            reason="interrupted ($STOP)"
             ;;
         cut)
             status=failed
@@ -582,7 +646,12 @@ run_root() {  # <name> <path> <type> <check words>
     local rdir="$WORK/root.$name"
     mkdir -p "$rdir"
     repos="$rdir/repos"
-    if [ "$(time_left)" -lt "$FLOOR" ]; then
+    if [ -n "$STOP" ]; then
+        for check in "${checks[@]}"; do
+            i=$((i + 1))
+            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "run interrupted ($STOP)" "$(now_iso)" 0
+        done
+    elif [ "$(time_left)" -lt "$FLOOR" ]; then
         # No check could start: the adapter is not asked for the repos.
         for check in "${checks[@]}"; do
             i=$((i + 1))
@@ -624,16 +693,27 @@ run_root() {  # <name> <path> <type> <check words>
 
 # ---- subcommands ----
 
-# Remove the work directory on exit, also on HUP, INT and TERM (bash runs
-# the trap once the command in the foreground has ended).
+# Remove the work directory on exit. HUP, INT and TERM stop the process
+# group of the check (or snapshot) running in the background, if any; in a
+# run they set STOP, so the run writes the root it is in and ends with
+# 128 + the signal, and otherwise they exit at once.
 set_traps() {
     trap 'rm -rf "$WORK"' EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    trap 'on_signal HUP 129' HUP
+    trap 'on_signal INT 130' INT
+    trap 'on_signal TERM 143' TERM
+}
+
+on_signal() {  # <signal name> <exit code>
+    STOP="$1"; STOP_RC="$2"
+    if [ -n "$CHILD_PID" ]; then
+        kill -TERM -- "-$CHILD_PID" 2>/dev/null || kill -TERM "$CHILD_PID" 2>/dev/null || true
+    fi
+    [ "$IN_RUN" -eq 1 ] || exit "$2"
 }
 
 ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
+STOP=""; STOP_RC=0; CHILD_PID=""; IN_RUN=0
 
 cmd_run() {
     while [ $# -gt 0 ]; do
@@ -672,10 +752,14 @@ cmd_run() {
     # behind; the lock is held, so no other run is using one.
     rm -rf "$STORE"/.work.* 2>/dev/null || true
     WORK="$(mktemp -d -p "$STORE" .work.XXXXXX 2>/dev/null)" || die_store
+    IN_RUN=1
     set_traps
     local name path type words found=0
     while IFS=$'\t' read -r name path type words; do
         [ -n "$name" ] || continue
+        # Interrupted: the root in progress was written; the rest keep
+        # their previous files.
+        [ -z "$STOP" ] || break
         [ "$type" = invalid ] && continue
         if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
         found=1
@@ -683,6 +767,10 @@ cmd_run() {
     done <<< "$roots"
     if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
         echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
+    fi
+    if [ -n "$STOP" ]; then
+        echo "background checks interrupted ($STOP); the root in progress was written, later roots were not run" >&2
+        exit "$STOP_RC"
     fi
     if [ -z "$ONLY_ROOT" ] && [ -z "$ONLY_CHECK" ]; then
         remove_switched_off "$roots"
@@ -798,12 +886,10 @@ cmd_mark_wrong() {
     mkdir -p "$state" 2>/dev/null || die_store "$state"
     # Bounded by the check's own timeout, as its run is.
     rc=0
-    local ns0 elapsed_ms
-    ns0="$(date +%s%N)"
-    (cd "$WORK" && env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
-        BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
-        timeout --kill-after="$GRACE" "$D_TIMEOUT" "$script" mark-wrong "$id" </dev/null) || rc=$?
-    elapsed_ms=$(( ($(date +%s%N) - ns0) / 1000000 ))
+    run_bounded "$WORK" "$D_TIMEOUT" - - env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" \
+        BG_REPOS="$repos" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" \
+        BG_MODEL_URL="$MODEL_URL" "$script" mark-wrong "$id" || rc=$?
+    local elapsed_ms="$RB_MS"
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
         echo "ERROR: check '$check' mark-wrong '$id' timed out after ${D_TIMEOUT}s" >&2
         exit 1
