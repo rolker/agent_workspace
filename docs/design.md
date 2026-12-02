@@ -480,8 +480,14 @@ Status: `decided`
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
   [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
-  it waits), and `background_checks`, the background checks run for it (#644, see
-  [Background checks](#background-checks)). A command is split into words and run without a shell, or is `none` for "this
+  it waits), `background_checks`, the background checks run for it (#644, see
+  [Background checks](#background-checks)), and, read by `ros2_colcon` only, the test limits `pytest_timeout` (seconds one pytest test
+  may run, default 1200, through pytest-timeout, never replacing a limit the package sets; gtest and
+  other CTest tests keep CTest's own) and `test_layer_timeout` (seconds one layer's `colcon test` may
+  run, default 14400; past it `run_bounded.py` beside the adapter ends the layer's whole process
+  group and the layer is reported as timed out, apart from failures), each a positive whole number
+  of seconds up to 31536000 (365 days) or `none` (issue 643). A missing pytest-timeout is a warning in `validate` and at test time, never a
+  failure (registration runs `validate`), and none under `pytest_timeout=none`. A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys
   are in the header of `_project_registry.sh`, `project_setting.sh` reads and writes the file, and a
@@ -490,7 +496,8 @@ Status: `decided`
   so settings kept in a git checkout through a link leave that untracked file there. A key the
   project's type never reads is refused the same way: each type lists such keys in
   `.agent/project_types/<type>/unused_settings` (`ros2_colcon`: `build` and `test`, which colcon
-  owns; `single_project`: `bootstrap_url`, `source`, `source_ref` and `source_path`), so no setting
+  owns; `single_project`: `bootstrap_url`, `source`, `source_ref`, `source_path`, `pytest_timeout`
+  and `test_layer_timeout`, since its `test` command runs unbounded as given), so no setting
   is stored and silently ignored. A second list, `.agent/project_types/<type>/registration_refused`
   in the same grammar, names the keys a project of the type can never be registered with (`ros2_colcon`:
   `source`, `source_ref` and `source_path`, which its adapter refuses at use): `register_project.sh`
@@ -1391,6 +1398,8 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
 | 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
 | 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
+| 2026-12-02 | Registry and adapters | `ros2_colcon` bounds its tests (issue 643): the settings bullet names `pytest_timeout` (one pytest test, default 1200 s, through a pytest plugin that sets a default only where nothing else does) and `test_layer_timeout` (one layer's `colcon test`, default 14400 s, its process group ended by `run_bounded.py`), the missing-pytest-timeout warning (in `validate` and at test time, never a failure), and that `single_project` lists both as unused | #643 | 1377 |
+| 2026-12-02 | Change log | Main merged into issue 643's branch after #644 part 1 landed (pull request 647): the rows of both sides are kept, #644's two (already on main) before #643's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names `background_checks` and then the two test limits; this row's count is the merged file's | #643 | 1456 |
 
 ## Glossary
 

@@ -3888,6 +3888,31 @@ with open(sys.argv[2], "w") as fh:
     json.dump(doc, fh)' "$3.base" "$3" "$4"
 }
 
+test_tool_validate_pytest_timeout() {
+    echo "TEST: tool route: validate warns, once per distro and without failing, when pytest-timeout is missing (issue 643)"
+    local sb root out rc=0 stub
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    stub="$(mktemp -d -p "$SANDBOX")"
+    mkdir -p "$stub/absent" "$stub/present"
+    echo 'raise ImportError("stub: pytest-timeout absent")' > "$stub/absent/pytest_timeout.py"
+    : > "$stub/present/pytest_timeout.py"
+    out="$(PYTHONPATH="$stub/absent" run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
+    assert_eq "absent: exit 0" "0" "$rc"
+    assert_contains "absent: the warning, with the layer limit" "pytest-timeout is not importable by python3" "$out"
+    assert_contains "absent: the layer limit still applies" "each layer's colcon test is still bounded by test_layer_timeout=14400 s" "$out"
+    assert_eq "absent: once for the one distro" "1" "$(grep -c '^WARNING: pytest-timeout' <<<"$out")"
+    assert_contains "absent: the checkout still passes" "✅ ros2_colcon checkout read against the manifest for distro fakefox" "$out"
+    rc=0; out="$(PYTHONPATH="$stub/present" run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
+    assert_eq "present: exit 0" "0" "$rc"
+    assert_not_contains "present: no warning" "WARNING: pytest-timeout" "$out"
+    printf 'pytest_timeout=none\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(PYTHONPATH="$stub/absent" run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
+    assert_eq "none: exit 0" "0" "$rc"
+    assert_not_contains "none: no warning" "WARNING: pytest-timeout" "$out"
+}
+
 test_tool_validate() {
     echo "TEST: tool route: validate reads repos-manifest status: its exit status decides, its document names what failed"
     local sb root out rc=0 doc step
@@ -3896,6 +3921,9 @@ test_tool_validate() {
     root="$(make_tool_root "$sb" fakefox)"
     doc="$sb/status.json"
     step="cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox"
+    # pytest_timeout=none: no pytest-timeout warning (issue 643) on any
+    # machine, so the output below is exact (test_tool_validate_pytest_timeout).
+    printf 'pytest_timeout=none\n' > "$sb/.agent/projects.d/toolsys"
     out="$(run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
     assert_eq "validate: exit 0" "0" "$rc"
     assert_eq "validate: the success line names the distro, what read it and the counts" \
@@ -5675,6 +5703,7 @@ mr_test test_tool_setup_distro_from_a_plain_directory
 mr_test test_tool_build_runs_the_tool
 mr_test test_tool_test_over_the_resolved_layers
 mr_test test_tool_validate
+mr_test test_tool_validate_pytest_timeout
 mr_test test_tool_repos_pin_and_worktree_verbs
 mr_test test_worktree_env_names_unbuilt_lower_layers
 mr_test test_tool_package_worktree

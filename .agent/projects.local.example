@@ -130,6 +130,12 @@
 #                         blanks (each a file in .agent/background_checks/),
 #                         or 'none'. Unset is off. Every type reads it; a
 #                         parent root's instances carry it, not the parent.
+#   pytest_timeout        <seconds> | none  (optional; ros2_colcon only):
+#                         the limit of one pytest test under `make test`;
+#                         absent is 1200. Needs python3-pytest-timeout.
+#   test_layer_timeout    <seconds> | none  (optional; ros2_colcon only):
+#                         the limit of one layer's colcon test; absent is
+#                         14400.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
 # contain '#'). An unknown or duplicate key or an empty value is an error,

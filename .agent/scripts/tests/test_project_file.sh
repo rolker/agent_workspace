@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1583,6 +1583,46 @@ test_dashboard_retired_shapes() {
     assert_not_contains "the .sh is not an orphan settings file" "settings file .agent/projects.d/alpha.sh belongs to no registered project" "$out"
 }
 
+test_test_limit_keys() {
+    echo "TEST: pytest_timeout and test_layer_timeout (issue 643): a positive whole number or 'none' for ros2_colcon; refused for single_project"
+    local sb rc_dir f out rc k v
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    rc_dir="$(mktemp -d -p "$SANDBOX")/rc"
+    mkdir -p "$rc_dir"
+    echo "rc ros2_colcon $rc_dir" >> "$sb/.agent/projects.local"
+    f="$(pfile "$sb" rc)"
+    for k in pytest_timeout test_layer_timeout; do
+        for v in 1 1200 none; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k=$v: exit 0" "0" "$rc"
+            assert_eq "get $k: $v" "$v" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        for v in 0 -5 1.5 abc 012 NONE; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k='$v': refused (exit 2)" "2" "$rc"
+            assert_contains "set $k='$v': the rule named" "$k must be a positive whole number of seconds or 'none'" "$out"
+            assert_eq "set $k='$v': stored value kept" "none" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        rc=0; out="$(ps_run "$sb" set rc "$k=31536000" 2>&1)" || rc=$?
+        assert_eq "set $k=31536000 (the cap): exit 0" "0" "$rc"
+        for v in 31536001 99999999999 "1$(printf '0%.0s' $(seq 1 400))"; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k=${v:0:12}...: above the cap, refused (exit 2)" "2" "$rc"
+            assert_contains "set $k=${v:0:12}...: the cap named" "$k must be at most 31536000 seconds (365 days), or 'none' for no limit" "$out"
+            assert_eq "set $k=${v:0:12}...: stored value kept" "31536000" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        ps_run "$sb" set rc "$k=none" >/dev/null 2>&1
+        rc=0; out="$(ps_run "$sb" set alpha "$k=60" 2>&1)" || rc=$?
+        assert_eq "single_project set $k: exit 1" "1" "$rc"
+        assert_contains "single_project set $k: says why" "which the workspace runs as given and does not bound" "$out"
+    done
+    printf 'pytest_timeout=\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check rc 2>&1)" || rc=$?
+    assert_eq "empty pytest_timeout: check exits 2" "2" "$rc"
+    assert_contains "empty value named" "$f:1: empty value for 'pytest_timeout'" "$out"
+}
+
 test_type_unused_settings_refused() {
     echo "TEST: a key the project's type never reads is refused by set, fails check and stops the adapter; ros2_colcon reads install"
     local sb rc_dir f out rc stub real
@@ -2024,6 +2064,7 @@ test_command_leading_dash_is_the_command
 test_relative_script_path
 test_none_values
 test_ci_wait_key
+test_test_limit_keys
 test_shared_fallback_is_loud
 test_missing_test_command_names_the_setting
 test_malformed_file_stops_dispatcher
