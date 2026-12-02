@@ -211,7 +211,8 @@ lacks is the check.
   layout its `config.yaml` records (the `layout` of `status --json`, run in the root with no
   `--distro`, read on exit 0 and on exit 1 as `validate` reads it): only a directory per distro
   goes on to `add-distro`. A flat answer is refused, exit 1, naming the recorded distro and
-  its `cd <root> && <tool> sync --distro <recorded>`, which writes the resolved files again,
+  its `cd <root> && <tool> sync --distro <recorded>` (with no distro recorded, a bare
+  `cd <root> && <tool> sync`), which writes the resolved files again,
   after which `setup --distro <x>` refuses as above; no answer (another exit status, no
   document, no `layout`) is refused too, exit 1. While the tool's
   `.repos-manifest/moving.yaml` is there (a move that was stopped), every verb that reads the
