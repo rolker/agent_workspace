@@ -419,3 +419,11 @@ Pull request 655 (part 1 of 2, boxes 1 to 3) merged as fd83ef95 on the owner's a
 
 ### Decisions made (owner may veto)
 - The two small boxes of issue 656 ride with part 2 (the lighter level folds a trivial part into the next real pull request). Undoing it: drop them from the plan before implementation.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 15:12 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-652/plan.md` at `c2483f42`
+
+Part 1 marked delivered (pull request 655, fd83ef95). Part 2 planned in full as eleven commits (issue boxes 4 to 12 plus two boxes of issue 656: the hyphenated distro name and the change-log row), each with a confirm step, fix and test; the riskiest are boxes 9, 4, 6 and 12, in that order. Box 9 was settled against the tool's own check (`check_git_location`, run on this branch): `https:///x`, `ssh://host`, `user@host:` and a control character after `gh:` are all refused by init, so the dry run must refuse them; the plan mirrors the simple rules in bash and tests them with the tool as oracle, leaving the invisible-Unicode set to init. No box was found not to hold. Open for the plan review: box 9 mirror versus asking the tool.
