@@ -405,3 +405,27 @@ Round 2's must-fix and six suggestions are fixed as claimed: CONT follows every 
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+"Publish (Recommended)"
+
+Asked at the publish checkpoint after the round 3 pre-push review approved the branch at 954f5408 with no findings. The host's full pre-commit pass over the branch failed in one suite that the branch does not touch, so the host asked instead of sending it to a fix pass (the rule would have put a review-viewer fix into this pull request):
+
+Full pass: failed on 954f5408014f2a5ffe8db888c7e48eb93101d468, contains main 43054fe3e0b2867b9e04b8f169cfa633f02a20c9
+
+```text
+Run .agent/scripts/tests/ suite ... Failed
+FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line)
+run_script_tests: 1 of 63 suites failed in 227s: test_review_viewer.sh
+```
+
+The other 62 suites and every other hook (shellcheck, black, flake8, pylint) passed. The failure is the no-display failure on this machine filed as issue 637 (two suites fail on pickerel on main). The option he chose read: "Push the branch and open the pull request with F1 named in its body. Issue 637 stays the place F1 is fixed." The other choices offered were the same with a standing waiver until issue 637 is closed, fixing it in this branch, and stop.
+
+Outside reviewers before the push: Gemini and Codex ran in rounds 1 and 2 and found things of substance in both; round 3 had none, by the convergence rule.
