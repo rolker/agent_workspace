@@ -2090,3 +2090,15 @@ Checked: `validate.yml` parses (PyYAML; triggers push main, schedule `17 6 * * *
 ### Findings
 - [ ] (suggestion) The new suite's pins have gaps: the SKIP and matrix greps match a substring anywhere, so a hook appended to SKIP or a commented-out line still passes; `top_block` stops at a column-0 comment, which can hide an added trigger after it. Anchor both lines as line 136 does, let `top_block` pass `#` lines, add a negative case for an appended SKIP hook (Gemini, Codex) — `.agent/scripts/tests/test_validate_workflow.sh:60-66,124-135`
 - [ ] (suggestion) The `gh pr checks <N> --watch` example finds no checks on a workspace pull request now and exits non-zero, which the example reads as "abort the merge"; one clause saying so — `.agent/knowledge/agent_wait_patterns.md:26-35`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 12:50 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 1 approved with two suggestions and no must-fix; both are small, and after this part no CI runs on a pull request, so the suite that pins the workflow file is the only guard on it; address is in the host's table)
+**After**: publish
+**Decision**: address
+
+Round 1 of the pre-push review (0d963522) is approved, Ship recommended, 0 must-fix, 2 suggestions. The host sends both back for one fix pass before publishing, listed for the owner's veto: the new suite `test_validate_workflow.sh` does not pin all it says it pins (the SKIP and matrix checks match a substring anywhere in the file; `top_block` stops at a comment in column 0), and `.agent/knowledge/agent_wait_patterns.md` 26-35 shows a `gh pr checks --watch` example that now finds no checks on a workspace pull request. No full pass was run at this checkpoint: the answer changes the code, so the pass runs on the head that follows the fix. Undoing it: the cost is one fix pass and one narrow review round; nothing is pushed yet.
+
+Outside reviewers, round 1: Gemini (through agy) ran, 6 points, three real ones folded into the first suggestion, three checked and found false; Codex ran, a short answer with one real finding (the substring match on the SKIP list), agreeing with Gemini's first point.
