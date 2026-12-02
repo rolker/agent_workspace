@@ -206,3 +206,28 @@ Differences from the plan and the directions:
 - Step 0 run again by the implementer with the real tool (temporary directory under the session scratchpad, removed): (a) exit 0, every build/install/log removed; (b) exit 0, `core/` left with its build output, config switched to distro-dirs; (c) exit 1, nothing changed. Issue comment: https://github.com/rolker/agent_workspace/issues/652#issuecomment-7355842986
 
 Suites, each run on its own with bash: test_ros2_colcon.sh 1770 passed, 0 failed, 0 skipped; test_adapter.sh 267/0; test_register_project.sh 426/0; test_project_registry.sh 423/0; test_project_file.sh 815/0; test_background_checks.sh 221/0; test_worktree_create.sh 113/0. Commits used SKIP=validate-script-tests. The full pass is left to the host. shellcheck passed on the changed scripts.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-652 at `bf2258e7`
+**Base**: main
+**Depth**: Standard (reason: 6 files, +804 -24, a guard on a destructive path; part 1 of 2, boxes 1 to 3)
+**Must-fix**: 2 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes (the lighter level for manifest work allows this one round only, so the host decides; both must-fix are mechanical)
+
+Specialists: static analysis (shellcheck --severity=warning on adapter.sh and test_ros2_colcon.sh: clean); governance; plan drift (only docs/design.md beyond the plan's files, required by ADR-0017; the `[` override in place of the planned seam is stated in the Implementation entry); Claude adversarial (fresh subagent); cross-model: Gemini completed; Codex first failed on its usage limit, then completed on a retry after the limit reset. Run: test_ros2_colcon.sh, 1770 passed, 0 failed, 0 skipped (vcs present, so the real-tool tests ran). The guard holds: one call site runs add-distro (adapter.sh:1460); the layout reader refuses text before the document, trailing text, a top-level array, format 1.0 or 2, and a `layout` held only in a nested object (probed); a distro-dirs answer on status exit 1 goes on to add-distro (stub test); the status and add-distro both run from `cd "$root"`, so a relative or linked root gives both commands the same directory.
+
+Dismissed: Gemini's two must-fix items (`_rc_shown_word` breaks on a single quote; `&` in `$git_form` under patsub_replacement). Neither reproduces on bash 5.3 or under BASH_COMPAT 50, 51 and 52: `a'b` prints `'a'\''b'` and evaluates back to `a'b`; the replacement is quoted, so `&` stays literal. Also dismissed: Gemini's bare-`layout` reader line (the reader never prints one); Codex's resolver path holding `<manifest>`; Codex's window after the second look (the status guard refuses a flat root that is misread this way).
+
+### Findings
+- [ ] (must-fix) The comment says "an init cut short always has config.yaml, and reads flat"; an `init --distro-dirs` cut short reads distro-dirs (init.py:366 records `LAYOUT_DISTRO_DIRS if distro_dirs`). Say a flat init cut short reads flat — `.agent/project_types/ros2_colcon/adapter.sh:1347`
+- [ ] (must-fix) `mask_url_userinfo` masks up to the last `@`, so an https source with `@` in its path, which the settings file accepts (`_project_registry.sh:977`, and it refuses any `@` in the authority), now prints `init 'https://***@v2.git' ...` for `https://example.invalid/team/repo@v2.git`, a wrong command (it printed correctly before). The design sentence "the URL with any user name and password masked" (`docs/manifest/design.md:104`) is then untrue. Mask only an `@` in the authority, and add a test with `@` in the path — `.agent/project_types/ros2_colcon/adapter.sh:786`
+- [ ] (suggestion) Between status and add-distro, a root changed to a flat config would still be moved under `--yes`. Only the tool can close this under its lock (for example, add-distro refusing to move under `--yes`, or an expected-layout option). It goes with issue 653's tool items (ADR-0022) — `.agent/project_types/ros2_colcon/adapter.sh:1460`
+- [ ] (suggestion) When the venv's python3 is missing, the next step printed is still "Deal with what the tool reports (… status)", which reports nothing there. Name `make install-repos-manifest` as the step for that cause — `.agent/project_types/ros2_colcon/adapter.sh:1443`
+- [ ] (suggestion) The design text says a flat answer names the recorded distro's `sync --distro <recorded>`. When no distro is recorded, the code prints a bare `sync`; say so — `docs/manifest/design.md:209`
+- [ ] (suggestion) The design text groups "an init cut short" with the outcome the real tool showed (asks nothing, exits 0, moves the root). The plan review ran add-distro on the two populated states only, so split the cut-short case from the verified outcome — `docs/manifest/design.md:199`
+- [ ] (suggestion) The `[` override in `test_tool_layout_second_look_across_a_swap` depends on `_rc_tool_layout` testing with `[` rather than `[[`. Note this in the test's comment, so a later switch to `[[` does not silently disable the test — `.agent/scripts/tests/test_ros2_colcon.sh:4621`
