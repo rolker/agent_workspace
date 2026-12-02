@@ -22,7 +22,8 @@
 #   checks keep their entries from the previous file. --dry-run prints the
 #   roots, their repo lists and checks, and runs and writes nothing (it
 #   runs each check's describe, which must not write). After a whole run (no
-#   --root, no --check) a root no longer switched on loses its results file.
+#   --root, no --check) a root no longer switched on loses its results file
+#   (only a real directory directly under the store; a symlink is skipped).
 #
 # Interrupts: HUP, INT or TERM during a run stops the running check's
 #   process group at once (TERM, then KILL after the grace), records it
@@ -934,7 +935,10 @@ remove_switched_off() {  # <roots>
     while IFS= read -r line; do
         [ -n "$line" ] && on+="${line%%$'\t'*}"$'\n'
     done <<< "$1"
-    for dir in "$STORE"/*/; do
+    # Only a real directory directly under the store: a symlink (to a
+    # directory or not) is never followed out of the store.
+    for dir in "$STORE"/*; do
+        [ -L "$dir" ] && continue
         [ -d "$dir" ] || continue
         name="$(basename "$dir")"
         if [[ "$on" != *$'\n'"$name"$'\n'* ]]; then

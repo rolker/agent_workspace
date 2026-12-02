@@ -1131,6 +1131,22 @@ test_interrupt_stops_the_run() {
     done
 }
 
+test_switched_off_skips_symlinks() {
+    echo "TEST: a whole run never follows a symlink in the store; a real directory not switched on still loses its file"
+    local d
+    d="$(make_sandbox)"
+    settings "$d" background_checks=example
+    mkdir -p "$d/store/gone" "$d/outside"
+    echo '{}' > "$d/store/gone/results.json"
+    echo '{}' > "$d/outside/results.json"
+    ln -s "$d/outside" "$d/store/linked"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "the file behind the symlink is kept" "yes" "$([ -f "$d/outside/results.json" ] && echo yes || echo no)"
+    assert_eq "the symlink is kept" "yes" "$([ -L "$d/store/linked" ] && echo yes || echo no)"
+    assert_eq "a real directory not switched on loses its file" "no" "$([ -e "$d/store/gone/results.json" ] && echo yes || echo no)"
+    assert_eq "the switched-on root keeps its file" "ran: " "$(st "$d" _workspace example)"
+}
+
 test_signal_after_check_exited() {
     echo "TEST: a signal that comes once a check has exited keeps the check's result; the backstop still runs"
     local d marker rc out
@@ -1323,6 +1339,7 @@ ALL_TESTS=(
     test_leftover_worker_stopped
     test_describe_leftover_does_not_hold_the_run
     test_git_dir_from_the_caller_ignored
+    test_switched_off_skips_symlinks
     test_describe_write_seen
     test_snapshots_inside_the_budget
 )
