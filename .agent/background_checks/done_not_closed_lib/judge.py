@@ -243,9 +243,9 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                     out["calls"] += 1
                     self.evidence.deadline = end
                     res = tool_table.call(self.evidence, name, args, since=since_text(item))
-                    res = res[:RESULT_CHARS]
+                    res = _cut(res, RESULT_CHARS)
                     if chars + len(res) >= TOTAL_CHARS:
-                        res = res[: TOTAL_CHARS - chars]
+                        res = _cut(res, TOTAL_CHARS - chars)
                         out["budget_spent"] = True
                     chars += len(res)
                 messages.append({"role": "tool", "tool_name": str(name)[:100], "content": res})
@@ -287,6 +287,18 @@ class Judge:  # pylint: disable=too-many-instance-attributes
         finally:
             self.evidence.deadline = None
         return good
+
+
+CUT_MARK = "\n[cut: the rest of this result is not shown]"
+
+
+def _cut(text, size):
+    """text, or its first part and CUT_MARK, at most size characters."""
+    if len(text) <= size:
+        return text
+    if size <= len(CUT_MARK):
+        return text[: max(0, size)]
+    return text[: size - len(CUT_MARK)] + CUT_MARK
 
 
 class ContextFull(Exception):

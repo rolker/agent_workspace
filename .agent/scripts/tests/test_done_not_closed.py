@@ -791,6 +791,32 @@ class EvidenceTest(Base):
         self.assertEqual(counts["partial_repos"], 1)
         self.assertIn("alpha: 4 changes (a partial clone", chat.calls[0]["messages"][0]["content"])
 
+    def test_output_cut_is_a_partial_answer(self):
+        """Must-fix 4: output cut at OUTPUT_LIMIT is a partial answer that
+        says so: never "the search failed", never empty text with a wrong
+        line count."""
+        lines = "".join(f"widget line {n:06d} of the big file\n" for n in range(1, 12001))
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "big.txt"), lines)
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "a big widget file")
+        big = git(self.fx.beta, "rev-parse", "HEAD")
+        e = self.fx.evidence()
+        out = tl.call(e, "search_files", {"pattern": "widget", "repo": "beta"})
+        self.assertFalse(out.startswith("error:"), out[:200])
+        self.assertIn("beta:big.txt:1:widget line 000001", out)
+        self.assertIn("[beta: the output was cut at 200 KB", out)
+        out = tl.call(e, "read_file", {"repo": "beta", "path": "big.txt"})
+        self.assertIn("1: widget line 000001", out)
+        self.assertIn("the file is larger than 200 KB", out)
+        self.assertNotIn("lines in the file]", out)
+        out = tl.call(e, "read_file", {"repo": "beta", "path": "big.txt", "start": 11000})
+        self.assertIn("line 11000 is past the part that could be read", out)
+        self.assertNotIn("lines in the file]", out)
+        out = tl.call(e, "change_diff", {"repo": "beta", "ref": big})
+        self.assertIn("+widget line 000001", out)
+        self.assertIn("[the diff was cut at 200 KB", out)
+
     def test_ignored_work_plans(self):
         write(
             os.path.join(self.fx.beta, ".agent", "work-plans", "issue-1", "plan.md"),

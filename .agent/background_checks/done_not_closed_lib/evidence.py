@@ -11,6 +11,11 @@ time.monotonic() value the caller sets per item): each git call is capped
 at the time left before it, and a call with no time left is not started
 (readonly_exec.TimeUp).
 
+Output past readonly_exec.OUTPUT_LIMIT is cut (git is stopped there): the
+whole lines before the cut are a partial answer, and it says so with a
+marker the model sees ("cut at 200 KB"). A cut is never "the search
+failed", and a file read that was cut never claims a line count.
+
 A repo that is a partial clone (a promisor pack: some objects were never
 downloaded) is read without fetching (readonly_exec sets no lazy fetch), so
 a file whose content is not on this machine cannot be read or searched.
@@ -24,6 +29,7 @@ import time
 import readonly_exec as rx
 
 SEARCH_LINES = 40
+CUT_TEXT = "%d KB" % (rx.OUTPUT_LIMIT // 1024)
 READ_LINES = 120
 # Files that record an idea rather than do the work: a work plan names the
 # item it plans, so a search hit there is never evidence.
@@ -137,6 +143,15 @@ class GitEvidence(EvidenceReader):
         if res.timed_out:
             lines.append("[%s: the search ran out of time]" % r.name)
             return None
+        if res.cut:
+            # git was stopped at the limit (so its exit code says nothing):
+            # what came before the cut is a partial answer.
+            lines.append(
+                "[%s: the output was cut at %s; only the matches before the cut are shown]"
+                % (r.name, CUT_TEXT)
+            )
+            res.out = _whole_lines(res.out)
+            return res
         if res.rc not in (0, no_match_rc):
             raise EvidenceError("the search failed in %s: %s" % (r.name, _first(res.err)))
         if r.partial and "unable to read" in res.err:
@@ -199,7 +214,7 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_commit(r.path, sha))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "change %s could not be read" % sha[:12])
-        return res.out
+        return res.out + _partial_note(res, "the change's text")
 
     def change_diff(self, repo, ref, path=None):
         r = self._repo(repo)
@@ -207,6 +222,8 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_diff(r.path, sha, path))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
+        if res.cut or res.timed_out:
+            return res.out + _partial_note(res, "the diff")
         return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
 
     def search_files(self, pattern, repo=None):
@@ -238,14 +255,26 @@ class GitEvidence(EvidenceReader):
         if kind.rc != 0 or kind.out.strip() != "blob":
             raise EvidenceError("%s has no file %s on its default branch" % (repo, path))
         res = self._run(rx.argv_show_blob(r.path, r.sha, path))
-        text = res.out.splitlines()
+        if res.rc != 0 and not (res.cut or res.timed_out):
+            raise self._failed(r, res, "%s could not be read" % path)
+        partial = res.cut or res.timed_out
+        text = (_whole_lines(res.out) if partial else res.out).splitlines()
         try:
             s = min(max(1, int(start or 1)), 10**9)
         except (TypeError, ValueError, OverflowError):
             s = 1
+        why = "the file is larger than %s" % CUT_TEXT if res.cut else "the read ran out of time"
+        if partial and s > len(text):
+            return "line %d is past the part that could be read (the first %d lines; %s)" % (
+                s,
+                len(text),
+                why,
+            )
         body = "\n".join(
             "%d: %s" % (n, line) for n, line in enumerate(text[s - 1 : s - 1 + READ_LINES], s)
         )
+        if partial:
+            return body + "\n[%s: only its first %d lines could be read]" % (why, len(text))
         return body + "\n[%d lines in the file]" % len(text)
 
     def exists(self, repo, kind, ref):
@@ -276,6 +305,21 @@ class GitEvidence(EvidenceReader):
             elif text.startswith("author-time "):
                 out[line] = int(parts[1])
         return out
+
+
+def _whole_lines(text):
+    """Text cut mid-line, without its last, partial line."""
+    end = text.rfind("\n")
+    return text[: end + 1] if end >= 0 else ""
+
+
+def _partial_note(res, what):
+    """The marker for a cut or timed-out answer, "" for a whole one."""
+    if res.cut:
+        return "\n[%s was cut at %s; what is above is partial]" % (what, CUT_TEXT)
+    if res.timed_out:
+        return "\n[%s ran out of time; what is above is partial]" % what
+    return ""
 
 
 def _first(text):
