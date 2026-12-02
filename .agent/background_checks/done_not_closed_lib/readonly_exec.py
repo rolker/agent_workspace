@@ -35,10 +35,16 @@ starts each as `git --no-pager -C <repo> ...`):
   path_time        git -C <repo> log --no-show-signature --max-count=1 --format=%ct
                        --end-of-options <default sha> -- <path>
                    (when a cited file last changed on the default ref)
-  show_commit      git -C <repo> show --no-show-signature --no-ext-diff --no-textconv --stat
-                       --format=... --end-of-options <sha>
+  show_commit      git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
+                       --diff-merges=first-parent --stat --format=...
+                       --end-of-options <sha>
   show_diff        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
-                       --format= --patch --end-of-options <sha> [-- <path>]
+                       --diff-merges=first-parent --format= --patch
+                       --end-of-options <sha> [-- <path>]
+                   (a merge commit, as every merged pull request on the
+                   first-parent line is, shows what it brought to the default
+                   ref: its diff against its first parent; git show's own
+                   default, the combined diff, is empty for a clean merge)
   grep_tree        git -C <repo> grep --no-textconv -n -I -i -E -e <pattern>
                        --end-of-options <default sha>
   show_blob        git -C <repo> show --no-show-signature --no-ext-diff --no-textconv
@@ -69,9 +75,10 @@ tool before it builds argv):
   after --grep=, never starts with `-`;
 - git runs with an environment holding only the names in env() below:
   no global or system config, no replace objects, literal pathspecs, no
-  optional locks, `cat` as pager, no lazy fetch, and the values of _CONFIG
-  set through GIT_CONFIG_COUNT/KEY/VALUE (command-line scope, so they win
-  over the repo's own config);
+  optional locks, `cat` as pager, no lazy fetch, no protocol allowed
+  (GIT_ALLOW_PROTOCOL), and the values of _CONFIG set through
+  GIT_CONFIG_COUNT/KEY/VALUE (command-line scope, so they win over the
+  repo's own config);
 - each call has a time limit (at most 60 s, less when the caller has less)
   and its output is cut at 200 KB (Result.cut; the caller shows what came
   as a partial answer); the process group is killed at the limit.
@@ -100,8 +107,15 @@ one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
       remote.<name>.uploadpack, url.<base>.insteadOf, credential.helper,
       core.askPass, http.*
       (reached only by a lazy fetch of a partial clone's missing objects)
-                                  GIT_NO_LAZY_FETCH=1; protocol.allow=never
-                                  forced [T]
+                                  GIT_NO_LAZY_FETCH=1 (git 2.44 and later);
+                                  GIT_ALLOW_PROTOCOL=none, which refuses
+                                  every transport whatever the repo's
+                                  protocol.<name>.allow says, and holds alone
+                                  where GIT_NO_LAZY_FETCH does not exist (a
+                                  test runs without it) [T]; protocol.allow=
+                                  never forced too, though a repo's
+                                  protocol.<name>.allow=always overrides it
+                                  for that one protocol [T]
     diff.submodule=diff           (runs `git diff` in the submodule)
                                   diff.submodule=short forced
     alias.<name>                  never applies: every allowed subcommand is
@@ -136,6 +150,16 @@ one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
 GIT_CONFIG_PARAMETERS, GIT_CONFIG and every other variable of the caller
 are not in env(); `-c` and `--config-env` are refused in argv.
 
+Which git: tested on the machine's git (2.53). Written for git 2.43
+(Ubuntu 24.04) and later: everything used exists there but
+GIT_NO_LAZY_FETCH (2.44), so on 2.43 a read of an object a partial clone
+lacks tries a lazy fetch, which GIT_ALLOW_PROTOCOL refuses before any
+transport starts: nothing is fetched, run or written, and the read fails
+(a search of that repo is reported as failed rather than "may be short").
+GIT_CONFIG_COUNT/KEY/VALUE and --diff-merges arrived in git 2.31: an older
+git ignores the first, so the repo's own config is not overridden, and
+refuses the second. Below 2.31 none of the guarantees above holds.
+
 Fixed argument lists with no model input (the readers' `gh issue list`) are
 started by run_fixed_gh_issue_list(), the only gh call in the library.
 """
@@ -153,6 +177,12 @@ CALL_TIMEOUT = 60
 OUTPUT_LIMIT = 200 * 1024
 SHA_RE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9_.][A-Za-z0-9_.-]*$")
+
+# GIT_ALLOW_PROTOCOL is a colon-separated list; when it is set, every
+# protocol not on it is refused, whatever protocol.<name>.allow says. git's
+# documentation does not say what an empty value means, so the list names
+# one protocol that does not exist: no real one is allowed.
+ALLOW_NO_PROTOCOL = "none"
 
 # Arguments refused wherever they stand (exact, or as a prefix).
 _REFUSED_EXACT = frozenset(["-c", "--no-index", "--paginate", "-p", "--ext-diff", "--textconv"])
@@ -227,6 +257,7 @@ def env():
         "GIT_NO_REPLACE_OBJECTS": "1",
         "GIT_LITERAL_PATHSPECS": "1",
         "GIT_NO_LAZY_FETCH": "1",
+        "GIT_ALLOW_PROTOCOL": ALLOW_NO_PROTOCOL,
         "GIT_CONFIG_COUNT": str(len(_CONFIG)),
     }
     for i, (key, value) in enumerate(_CONFIG):
@@ -499,6 +530,7 @@ def argv_show_commit(repo, sha):
         "--no-show-signature",
         "--no-ext-diff",
         "--no-textconv",
+        "--diff-merges=first-parent",
         "--stat",
         "--format=commit %H%ndate %cs%n%n%B",
         "--end-of-options",
@@ -512,6 +544,7 @@ def argv_show_diff(repo, sha, path=None):
         "--no-show-signature",
         "--no-ext-diff",
         "--no-textconv",
+        "--diff-merges=first-parent",
         "--format=",
         "--patch",
         "--end-of-options",

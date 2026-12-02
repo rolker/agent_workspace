@@ -211,12 +211,17 @@ refused option is refused too), and a path is
 checked as text (relative, no `..`); files are read from git trees, which print a symlink's target and
 never follow it. A ref is resolved once to a sha that must be reachable from the default branch (no
 stash, reflog entry or other branch). Git runs as `git --no-pager` with no global or system config, no
-replace objects, literal pathspecs, no lazy fetch (`GIT_NO_LAZY_FETCH=1`), `--no-ext-diff
+replace objects, literal pathspecs, no lazy fetch (`GIT_NO_LAZY_FETCH=1`), no protocol allowed
+(`GIT_ALLOW_PROTOCOL=none`, which a repo's `protocol.<name>.allow` cannot override and which holds
+alone on git before 2.44, where `GIT_NO_LAZY_FETCH` does not exist), `--no-ext-diff
 --no-textconv --no-show-signature`, and `core.fsmonitor=false`, `diff.external=`, `core.pager=cat`,
 `log.showSignature=false`, `diff.submodule=short`, `submodule.recurse=false` and `protocol.allow=never`
 set through `GIT_CONFIG_COUNT`, which wins over the repo's own config. A repo's own config is untrusted
 too: git has no switch that ignores it, so the module's header lists each key that could make an
 allowed command start a program, write a file or reach the network, and how each is neutralised.
+A merge commit's text and diff are against its first parent (`--diff-merges=first-parent`), so a
+merged pull request shows what it brought. The guarantees are tested on git 2.53 and written for 2.43
+(Ubuntu 24.04) and later; the header says what changes on 2.43 and that none holds below 2.31.
 Each call is capped at 60 seconds (less when the item has less) and 200 KB; a result cut at 200 KB
 reaches the model as a partial answer that says so. The module's header lists how each command is
 built. The model's answer is untrusted too: it is parsed against a schema, each citation is checked
@@ -240,7 +245,7 @@ repo is left the skip reason is `no repo searchable (<repo>: <why>; ...)`.
 
 A repo that is a partial clone (some objects never downloaded) is read without fetching, so a file
 whose content is not on the machine cannot be read or searched. A search there that could not read
-every file says "may be short", a read or diff that fails names the partial clone, the prompt marks
+every file says "may be short" (on git before 2.44 such a search fails instead, and says so), a read or diff that fails names the partial clone, the prompt marks
 the repo, and `counts.json` holds `partial_repos` and `short_answers`, so a short answer is not read
 as "not there".
 

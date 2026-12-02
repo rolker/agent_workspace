@@ -865,6 +865,76 @@ class EvidenceTest(Base):
         e = self.fx.evidence()
         self.assertNotIn("work-plans", e.search_files("widget"))
 
+    def merge_on_main(self):
+        """A pull request's merge commit on alpha's main (a --no-ff merge of
+        a branch adding merged.txt, main having moved meanwhile)."""
+        a = self.fx.alpha
+        git(a, "checkout", "-q", "-b", "feat", "main")
+        write(os.path.join(a, "merged.txt"), "merged feature text\n")
+        git(a, "add", "-A")
+        git(a, "commit", "-q", "-m", "the feature")
+        git(a, "checkout", "-q", "main")
+        write(os.path.join(a, "beside.txt"), "main moved\n")
+        git(a, "add", "-A")
+        git(a, "commit", "-q", "-m", "main moved")
+        git(a, "merge", "-q", "--no-ff", "feat", "-m", "Merge pull request #9 from feat")
+        return git(a, "rev-parse", "HEAD")
+
+    def test_merge_commit_diff_is_its_first_parent_diff(self):
+        """Must-fix (round 2): a merge commit's diff is the change it brought
+        to the default ref (against its first parent), not git show's
+        combined diff, which is empty for a clean merge."""
+        merge = self.merge_on_main()
+        e = self.fx.evidence()
+        out = tl.call(e, "change_diff", {"repo": "alpha", "ref": merge})
+        self.assertIn("+merged feature text", out)
+        self.assertNotIn("no changes", out)
+        out = tl.call(e, "change_diff", {"repo": "alpha", "ref": merge, "path": "merged.txt"})
+        self.assertIn("+merged feature text", out)
+        out = tl.call(e, "change_text", {"repo": "alpha", "ref": merge})
+        self.assertIn("Merge pull request #9", out)
+        self.assertIn("merged.txt", out, "the merge's files, against its first parent")
+        self.assertNotIn("beside.txt", out)
+
+    def test_no_protocol_even_without_no_lazy_fetch(self):
+        """Must-fix (round 2): git before 2.44 has no GIT_NO_LAZY_FETCH, and
+        a repo's protocol.<name>.allow=always overrides the forced
+        protocol.allow=never. GIT_ALLOW_PROTOCOL (no protocol allowed) holds
+        alone: with GIT_NO_LAZY_FETCH taken out of the environment, a lazy
+        fetch through an ext:: promisor remote runs nothing, and local
+        object reads still work."""
+        part = self.partial_clone()
+        before = self.packs(part)
+        marker = os.path.join(self.fx.base, "ext-ran")
+        script = os.path.join(self.fx.base, "ext-remote")
+        write(script, f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        os.chmod(script, 0o755)
+        git(part, "config", "remote.origin.url", "ext::" + script)
+        git(part, "config", "protocol.ext.allow", "always")
+        git(part, "config", "protocol.file.allow", "always")
+        real_env = rx.env
+
+        def without_no_lazy_fetch():
+            e = real_env()
+            del e["GIT_NO_LAZY_FETCH"]
+            return e
+
+        rx.env = without_no_lazy_fetch
+        self.addCleanup(setattr, rx, "env", real_env)
+        e = self.fx.evidence()
+        missing = "a" * 40
+        tl.call(e, "change_text", {"repo": "alpha", "ref": missing})
+        tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
+        tl.call(e, "change_diff", {"repo": "alpha", "ref": self.fx.frob})
+        tl.call(e, "search_files", {"pattern": "frobnicator"})
+        e.exists("alpha", "commit", missing, 0)
+        self.assertFalse(os.path.exists(marker), "the ext:: remote's command never ran")
+        self.assertEqual(self.packs(part), before, "no pack fetched")
+        # Local reads still work: the commits and trees are on this machine
+        # (a blobless clone has no file content, so no stat or diff).
+        self.assertEqual(e.resolve("alpha", self.fx.frob[:10]), self.fx.frob)
+        self.assertIn(self.fx.frob[:12], e.search_changes("frob", None))
+
 
 # ---- the wrapper ----
 
