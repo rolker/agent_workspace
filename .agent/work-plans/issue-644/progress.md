@@ -477,3 +477,28 @@ The Integrated Review for pull request 647 left two open findings and no blockin
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 289 passed, 0 failed` (knowledge text changed)
 - shellcheck `--severity=warning` on `background_checks.sh` and `test_background_checks.sh`: clean
 - The full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 11:04 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #647 at `0456c82e`
+**Depth**: Deep (reason: whole diff 3332 lines across 16 files, governance-adjacent scripts; fix-round re-review, tier not lowered)
+**Must-fix**: 0 | **Suggestions**: 11
+
+Fix diff bfaaf052..0456c82e read in full, plus run_bounded, run_one, check_body, on_signal and child_running. Both Integrated Review findings are fixed: `remove_switched_off` matches in bash (the new many-roots test fails 3 of 3 on bfaaf052's function, passes on HEAD, per the adversarial pass), and a check that exited before the signal keeps its result. The CHILD_CUT/RB_CUT logic was traced through every window (signal before `CHILD_PID=$!`, during wait with the child running, as it exits as zombie or reaped, after wait returns, during the re-wait; no /proc falls back to "cut"); no path marks a check that was still running when the runner handled the signal as finished, and no stale CHILD_CUT leaks between calls. The test hook `BG_TEST_SIGNAL_AFTER_WAIT` acts only when the variable is set and its file exists; it can only delete that one path and signal the runner itself. shellcheck --severity=warning clean on all eight changed shell files. Cross-model: gemini and codex completed; their must-fix ratings were judged as suggestions (pre-existing code through three pre-push rounds, each needing a misbehaving check, a concurrent suite run or a near-deadline edge, none silently losing a good result in a normal run). CI at review: Validate Documentation passed; the other jobs pending.
+
+### Findings
+- [ ] (suggestion) After a signal the second snapshot is retaken in the foreground under bounded(300)+GRACE: stop can wait up to ~330 s, a second ^C/TERM waits it out, and past systemd's default 90 s stop timeout the root's results.json is lost; cap it near the first snapshot's RB_MS or take it only when the check ran — `.agent/scripts/background_checks.sh:584`
+- [ ] (suggestion) systemd's default KillMode=control-group sends TERM to the check too; if the check exits before the runner's trap runs, child_running reads it as finished (a TERM handler that exits 0 would be recorded `ran` with partial findings; 12 of 12 scratch trials still recorded interrupted). Use KillMode=mixed in part (d) and say so in the doc — `.agent/scripts/background_checks.sh:797`
+- [ ] (suggestion) The test hook is passed on to checks through `env`; add `-u BG_TEST_SIGNAL_AFTER_WAIT` at both `env` calls (or unset it after reading) — `.agent/scripts/background_checks.sh:656`
+- [ ] (suggestion) A check's descendants are stopped only after a signal: a worker left behind by a check that exited normally keeps running (and can write after the second snapshot), and one holding describe's stdout keeps `$(...)` open past its bound; stop the group after every run_bounded and bound describe the same way (codex) — `.agent/scripts/background_checks.sh:509`
+- [ ] (suggestion) `stop_leftover_sleeps` kills and counts every `sleep 37` on the host, so two concurrent runs of the suite can kill each other's fixture and fail the assertion; scope it to the test's own processes (codex, gemini) — `.agent/scripts/tests/test_background_checks.sh:1100`
+- [ ] (suggestion) A first-snapshot failure when lim < SNAPSHOT_TIMEOUT is recorded `skipped: run time limit reached` whatever its exit code; require 124/137 and RB_MS >= lim as check_body does (gemini) — `.agent/scripts/background_checks.sh:561`
+- [ ] (suggestion) The second snapshot's bounded() subtracts GRACE again; after a deadline-cut check that used its grace the snapshot gets 1 s and the reason becomes "second snapshot did not finish (exit 124)" in place of "run time limit reached" (gemini) — `.agent/scripts/background_checks.sh:580`
+- [ ] (suggestion) STOP is first tested after the model and card probes (up to 40 s more after a signal during describe), and write_repos runs in the foreground (up to its bound) where a signal waits; test STOP after describe and before the probes (gemini) — `.agent/scripts/background_checks.sh:616`
+- [ ] (suggestion) Output validation and the results jq pass run outside the time budget with no size bound; a large valid findings file can overrun the deadline or memory, and a jq failure ends the run through die_store; bound the size and fail the producing check (codex) — `.agent/scripts/background_checks.sh:425`
+- [ ] (suggestion) `output_problem` checks only that `evidence` is an array and `first_seen` a string; validate `{repo, ref, note}` items and a date as the contract says (codex, gemini) — `.agent/scripts/background_checks.sh:444`
+- [ ] (suggestion) In mark-wrong (IN_RUN=0) on_signal exits at once: the EXIT trap removes $WORK (the check's BG_REPOS) while the check is still handling TERM; wait out the grace as a run does (gemini) — `.agent/scripts/background_checks.sh:800`
