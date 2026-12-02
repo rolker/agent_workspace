@@ -88,3 +88,76 @@ The owner started this drive on 2026-12-02: "yes" to "open two issues holding th
 **Plan**: `.agent/work-plans/issue-652/plan.md` at `41027e12`
 
 Two named parts in one plan. Part 1 (implement now): boxes 1 to 3. Step 0 confirms the tool half of box 1 with the real tool in a temporary root. The adapter then asks the tool for the layout through `status --json` (the tool's own parsed `layout`) only on the path about to run `add-distro`, and refuses unless the answer is a directory per distro. Box 2 adds a second `layers.txt` test before `echo dirs`, with a test seam. Box 3 masks and quotes the `init` command in the removed-route refusal. Part 2 (boxes 4 to 12) is planned in one or two lines per box.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 14:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #652 — ros2_colcon adapter and registration from a manifest: defects and untrue sentences kept from the triage of deferred suggestions
+**Plan**: `.agent/work-plans/issue-652/plan.md` at `41027e12`
+**Branch**: `feature/issue-652`
+
+Part 1 (boxes 1 to 3) reviewed in full; part 2 checked only for anything that would mislead its implementer (nothing found).
+
+### What was run
+
+The real tool (this branch's `tools/repos-manifest/src`, the workspace `.venv` Python, `vcs`) in temporary roots under the session scratchpad, with the two-repo, one-named-layer manifest of `test_tool_real_flat_root_add_distro`, each flat root given `core/build`, `core/install`, `core/log` and a root `build/`:
+
+| Root state | `status --json` exit | `layout` printed | time |
+|---|---|---|---|
+| flat, `resolved/` removed | 0 | `flat` | 0.11 s |
+| flat, `resolved/` and `state.yaml` removed | 0 | `flat` | 0.10 s |
+| flat, `config.yaml` removed | 1 | none (no document; "config.yaml: not found") | 0.06 s |
+| `init` cut short (`.repos-manifest/config.yaml` only, flat) | 1 | `flat` | 0.07 s |
+| distro-dirs, nothing resolved for any distro | 0 | `distro-dirs` | 0.10 s |
+| distro-dirs, a repo of the recorded distro missing | 1 | `distro-dirs` | 0.08 s |
+| distro-dirs, manifest in a git repo that can no longer be reached | 1 | `distro-dirs` (the distro's `problem` names the manifest) | 0.07 s |
+| `moving.yaml` present | 1 | none (the stopped-move refusal) | — |
+
+Step 0, `add-distro fakefox2 --yes` on the flat roots:
+- (a) `resolved/` removed, `state.yaml` kept: exit 0, no question; moved `core/`, `src/`, `build/` into `fakefox/` and removed every `build/`, `install/`, `log/`. The tool half of box 1 holds.
+- (b) `resolved/` and `state.yaml` removed: exit 0, no question; moved `src/` and `build/` (the reserved names, `plan_move` adds them whatever is recorded) and changed `config.yaml` to distro-dirs, but left `core/`, its clone and its `build/`, `install/`, `log/` in the root beside `fakefox/` and `fakefox2/`. A half-moved root, not a refusal.
+- (c) `config.yaml` removed: exit 1, "config.yaml: not found", nothing changed.
+
+Also: on a flat root with `resolved/` removed, `sync --distro fakefox2` exits 1 ("this system does not record it (it records: fakefox)"); a bare `sync` exits 0 and writes `resolved/layers.txt` again.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part 1 touches three files (adapter, its test file, `docs/manifest/design.md`), about 150 lines; small enough for the one code review round of the lighter level. |
+| Issue alignment | Needs work | Boxes 1 to 3 covered; the issue review's actions are addressed (split, stub test, `TOOL_ADD_REFUSE` kept, mask and quote). Two parts of box 1's design are wrong against the real tool (findings 1, 2). Serves, as written: "Goal "A safeguard has to earn its cost" and manifest-based project setup, under `docs/design.md#the-design` (manifest section)" (finding 4). |
+| File targeting | Good | `status_stub.py` lives inside the test file (heredoc at test_ros2_colcon.sh:2749), so no file is missing. |
+| Consequences | Good | The flat refusal text and the stub status are listed; the design sentence is listed (finding 3 corrects what it must say). |
+| Principle alignment | Needs work | Verify before claiming: two claims in step 1-2 are refuted by the runs above. Test what breaks: one test missing (finding 1). Only what's needed and Keep one current design: fine. |
+| ADR compliance | Good | ADR-0017 (design text in the same change), ADR-0013, ADR-0022 (tool read only) handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment, must change]** The plan reads a failed `status` as no answer ("Failure of `status` (for example a manifest in a git repo that cannot be fetched offline) refuses"; test (iii) "status fails"). `status` exits 1 whenever any repo of any recorded distro is missing or unusable, or a distro cannot be resolved, and still prints the whole document with `layout` (table above: missing repo, unreachable git manifest, cut-short init all exit 1 with `layout`). `status.py` catches the manifest read's `ManifestError` per distro (`_plan`, status.py:186-193), so the git-manifest example is false. A guard that refuses on exit 1 would block a legitimate `setup --distro <new>` on a distro-dirs root with any missing repo. Resolution: read the document on exit 0 and 1, as `_rc_tool_status` does (A:1455-1459); refuse only when the exit is neither, or the reader finds no format-1 document or no `layout` of `flat`/`distro-dirs`. Add a stub test: `status` exits 1 with a `distro-dirs` document, and `add-distro fakefox2 --yes` still runs. Correct the step 2 sentence.
+2. **[Issue alignment, must change]** The flat-case next step is wrong. Step 1 says print "`cd <root> && <tool> sync --distro <x>`-style next step ... the existing flat refusal text, A:1286-1295, reused". With `<x>` the new distro, `sync --distro <x>` fails on a flat root ("does not record it"), and the existing text interpolates `$_RC_TOOL_DISTRO`, which is empty on this path (layers.txt is gone, so no flat distro was read). What works: the tool's bare `sync` (or `sync --distro <recorded>`, the name taken from the document's `recorded_distros`), which writes `resolved/layers.txt` again, after which the adapter's existing flat refusal (with the add-distro move command) applies. Resolution: the refusal says the root is flat by the tool's own config with no resolved files, names the recorded distro from `recorded_distros`, and gives the sync step through `_rc_tool_sync_step` (or equivalent) for that distro; test (i) asserts that text and not `sync --distro fakefox2`.
+3. **[Principle alignment, must change]** Step 0 (b)'s expected outcome and the open question ("moves nothing and refuses") are refuted: on a root that lost both `layers.txt` and `state.yaml`, `add-distro --yes` still moves the reserved entries (`src`, `build`, `install`, `log`; `plan_move`, add_distro.py:708-711), switches `config.yaml` to distro-dirs, and leaves every unrecorded named layer with its clone and build output in the root. The corrected sentence in the issue and `docs/manifest/design.md` says this, and the guard is still the fix on the adapter side. The half-move itself is a tool defect (question for the owner, below), outside this plan (ADR-0022).
+4. **[Issue alignment, must change]** Serves line: "A safeguard has to earn its cost" is a bullet under the goal section "Quality of the work" (README.md:33-37), not a goal section, and `docs/design.md#the-design` with "(manifest section)" names no section. Name the goal section ("Quality of the work"; arguably "Trust, control and information" for the data loss) and the design section `docs/manifest/design.md#the-tool-route`, which step 6 edits.
+5. **[Suggestion]** `printf %q` of a masked URL prints `https://\*\*\*@host/...`; mask first and either leave the masked URL unquoted or assert on the quoted form, and keep the placeholders (`<manifest>`, `<distro>`, `[--role <role>]`) unquoted so `${init/"<manifest>"/...}` still matches.
+6. **[Suggestion]** The layout reader is a separate small reader (format 1, `layout` in `flat`/`distro-dirs`), not `_RC_STATUS_READER`, which requires one entry for a named distro.
+7. **[Suggestion]** Cost: 0.07-0.11 s on these two-repo roots; it grows with the git calls per repo of every recorded distro (run from the root with no `--distro`) and adds one fetch for a manifest in a git repo. On the path that then runs `add-distro` (which clones) this is acceptable. No cheaper command prints the layout (`show` does not); calling the tool's `read_config` through its Python would be cheaper but binds the adapter to the tool's internals, so `status` stays the right choice.
+8. **[Suggestion]** States the guard never sees: `moving.yaml` is refused earlier by `_rc_tool_usable` (A:1156-1167; `status` would exit 1 with no document there anyway). A cut-short `init` always has `config.yaml` (`make_system_dir` renames it in with `.repos-manifest/`), so `status` reads `flat` and the guard refuses as it should. Say so in the comment; a stub test of the cut-short case is cheap.
+9. **[Suggestion]** The real-tool adapter case: also run (b)'s state through the adapter, since it is the worse outcome.
+
+### Summary
+
+The central choice (ask the tool's `status --json` for the layout only on the path to `add-distro`) holds: it prints `layout` in every state the guard must handle except a missing `config.yaml`, where refusing is right and `add-distro` refuses too. The plan needs its failure rule changed to read the document on exit 1, its flat-case next step changed to the recorded distro's sync, the step 0 (b) expectation and Serves line corrected; then part 1 is ready and fits one review round. Part 2 has nothing misleading.
+
+### Recommended Actions
+
+- [ ] Read the `status` document on exit 0 and 1; refuse only on another exit or no `layout`; add the exit-1 `distro-dirs` stub test; correct step 2's git-manifest sentence.
+- [ ] Flat-case refusal: name the recorded distro (from `recorded_distros`) and give its sync step, not `sync --distro <x>`; do not reuse text that interpolates the empty `$_RC_TOOL_DISTRO`.
+- [ ] Correct step 0 (b) and the open question to the observed half-move; the docs sentence says it.
+- [ ] Fix the Serves line: goal section and `docs/manifest/design.md#the-tool-route`.
+
+### Question for the owner
+
+- `add-distro --yes` on a flat root that lost `layers.txt` and `state.yaml` half-moves it (finding 3). Open a tool issue for `plan_move` to refuse when named layers on disk are not recorded?
