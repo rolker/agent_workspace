@@ -70,10 +70,13 @@ SANDBOX="$(mktemp -d)"
 
 # Every pid file a fake wrote, under the sandbox. A process still alive at
 # the end is a failure (reported by check_no_strays) and is killed here
-# too, so a failing run leaves nothing behind.
+# too, so a failing run leaves nothing behind. A leader.pid is skipped, as
+# in check_no_strays: bounded_wait has already ended each run's group, and
+# that pid may since belong to another process.
 kill_strays() {
     local f p
     while IFS= read -r f; do
+        case "$f" in */leader.pid) continue ;; esac
         p="$(cat "$f" 2>/dev/null)" || continue
         [ -n "$p" ] && kill -KILL "$p" 2>/dev/null || true
     done < <(find "$SANDBOX" -name '*.pid' 2>/dev/null)
@@ -440,6 +443,70 @@ test_helper_huge_limit() {
     assert_eq "nothing ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
 }
 
+test_helper_status_file_unwritable() {
+    echo "TEST: helper: the status file is written in place, no staging file beside it; an unwritable one gives one line, the status unchanged"
+    local d
+    d="$(mktemp -d -p "$SANDBOX")"
+    : >"$d/s"
+    bounded_run 10 python3 -I "$HELPER" --status-file "$d/s" 5 1 -- sh -c 'exit 7'
+    assert_eq "in place: the verdict" "exit 7" "$(cat "$d/s" 2>/dev/null)"
+    assert_eq "in place: nothing else in the directory" "s" "$(ls -A "$d")"
+    bounded_run 10 python3 -I "$HELPER" --status-file "$d/no-such-dir/s" 5 1 -- sh -c 'exit 7'
+    assert_eq "unwritable: the command's status" "7" "$BR_RC"
+    assert_contains "unwritable: one line naming the file" "run_bounded.py: cannot write the status file $d/no-such-dir/s: No such file or directory" "$BR_OUT"
+    assert_not_contains "unwritable: no traceback" "Traceback" "$BR_OUT"
+    assert_eq "unwritable: one line of output" "1" "$(wc -l <<<"$BR_OUT" | tr -d ' ')"
+}
+
+test_helper_digits() {
+    echo "TEST: helper: ASCII digits only, and a number too long for Python's int is refused, not a traceback"
+    local d long
+    d="$(mktemp -d -p "$SANDBOX")"
+    long="$(printf '9%.0s' $(seq 1 5000))"
+    bounded_run 10 python3 -I "$HELPER" "$long" 1 -- touch "$d/ran"
+    assert_eq "5000-digit limit: exit 125" "125" "$BR_RC"
+    assert_not_contains "5000-digit limit: no traceback" "Traceback" "$BR_OUT"
+    bounded_run 10 python3 -I "$HELPER" 5 "$long" -- touch "$d/ran"
+    assert_eq "5000-digit grace: exit 125" "125" "$BR_RC"
+    bounded_run 10 python3 -I "$HELPER" "$(printf '\331\243')" 1 -- touch "$d/ran"
+    assert_eq "an Arabic-Indic digit as the limit: exit 125" "125" "$BR_RC"
+    bounded_run 10 python3 -I "$HELPER" 5 "$(printf '\331\243')" -- touch "$d/ran"
+    assert_eq "an Arabic-Indic digit as the grace: exit 125" "125" "$BR_RC"
+    assert_eq "nothing ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+}
+
+test_helper_high_descriptor() {
+    echo "TEST: helper: works when its own descriptors are 1024 or higher"
+    local d
+    d="$(mktemp -d -p "$SANDBOX")"
+    # Descriptors 3 to 1030 taken (inherited), so the helper's pipe is above 1024.
+    # shellcheck disable=SC2016  # expanded by the inner bash
+    bounded_run 15 bash -c 'ulimit -n 2048 || exit 99; for i in $(seq 3 1030); do eval "exec $i</dev/null"; done; exec "$@"' _ \
+        python3 -I "$HELPER" 1 1 -- "$HANG" "$d"
+    assert_eq "times out as usual: exit 124" "124" "$BR_RC"
+    assert_not_contains "no ValueError" "ValueError" "$BR_OUT"
+    assert_gone "the command is gone" "$d/self.pid"
+}
+
+test_helper_leader_kept_until_last_signal() {
+    echo "TEST: helper: the command stays unreaped (its group's id kept) until the group is ended; a clean exit returns at once"
+    local d start
+    d="$(mktemp -d -p "$SANDBOX")"
+    # shellcheck disable=SC2016  # expanded by the inner sh
+    bounded_start python3 -I "$HELPER" 30 3 -- sh -c 'echo $$ >"$1/self.pid"; trap "" TERM; sleep 300 & echo $! >"$1/child.pid"; exit 0' _ "$d"
+    wait_for "$d/child.pid" 10 || true
+    sleep 1
+    assert_eq "during the grace: the command is a zombie, not reaped" "Z" "$(proc_state "$d/self.pid")"
+    bounded_wait 15
+    assert_eq "then exit 0" "0" "$BR_RC"
+    assert_gone "the child is gone" "$d/child.pid"
+    assert_gone "the command is reaped" "$d/self.pid"
+    start="$(now)"
+    bounded_run 15 python3 -I "$HELPER" 30 30 -- sh -c 'exit 3'
+    assert_eq "clean exit: the status" "3" "$BR_RC"
+    assert_eq "clean exit with a 30 s grace: under 3 s" "yes" "$([ "$(tenths_since "$start")" -lt 30 ] && echo yes || echo no)"
+}
+
 test_helper_ctrl_z() {
     echo "TEST: helper: TSTP stops the command's group and the helper; CONT resumes both; the stopped time does not count"
     local d start
@@ -662,6 +729,18 @@ test_verb_ctrl_z() {
     assert_eq "then INT: exit 130" "130" "$BR_RC"
     assert_gone "the colcon is gone" "$L1/self.pid"
     assert_gone "its child is gone" "$L1/child.pid"
+
+    # TSTP, then INT to the group with no CONT: the adapter continues the
+    # stopped helper when it passes the stop on, so the run still ends.
+    GRACE=1 start_hung_verb hang test_layer_timeout=60
+    kill -s TSTP -- "-$(cat "$BR_DIR/leader.pid")"
+    sleep 0.5
+    assert_eq "no CONT: the colcon is stopped" "T" "$(proc_state "$L1/self.pid")"
+    kill -s INT -- "-$(cat "$BR_DIR/leader.pid")"
+    bounded_wait 10
+    assert_eq "no CONT, then INT: exit 130 (not hung)" "130" "$BR_RC"
+    assert_gone "no CONT: the colcon is gone" "$L1/self.pid"
+    assert_gone "no CONT: its child is gone" "$L1/child.pid"
 }
 
 test_verb_plugin_environment() {
@@ -888,6 +967,10 @@ test_helper_status_file
 test_helper_usr1_usr2
 test_helper_signal_during_grace
 test_helper_huge_limit
+test_helper_status_file_unwritable
+test_helper_digits
+test_helper_high_descriptor
+test_helper_leader_kept_until_last_signal
 test_helper_ctrl_z
 test_verb_timeout_then_pass
 test_verb_failure_is_not_a_timeout

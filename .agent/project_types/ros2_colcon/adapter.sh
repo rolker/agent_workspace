@@ -1737,7 +1737,9 @@ _rc_pytest_timeout_check() {
 # signal, and ask the helper to stop, USR1 (gracefully) the first time and
 # USR2 (at once) after that. A Ctrl-C reaches the helper too, as an INT it
 # counts itself; USR1 never shortens its grace, so one Ctrl-C is one
-# graceful stop and a second one ends the layer at once.
+# graceful stop and a second one ends the layer at once. Each request is
+# followed by CONT: a helper stopped by a Ctrl-Z would otherwise keep the
+# request pending, and the adapter's wait would never return.
 _rc_test_on_signal() {  # <INT|TERM|HUP>
     [ -n "$_rc_test_sig" ] || _rc_test_sig="$1"
     _rc_test_nsig=$((_rc_test_nsig + 1))
@@ -1747,6 +1749,7 @@ _rc_test_on_signal() {  # <INT|TERM|HUP>
     else
         kill -s USR2 "$_rc_test_hpid" 2>/dev/null || true
     fi
+    kill -s CONT "$_rc_test_hpid" 2>/dev/null || true
 }
 
 # --- Contract verbs -------------------------------------------------------
@@ -2300,7 +2303,10 @@ adapter_test() {
         ) </dev/null &
         _rc_test_hpid=$!
         # A signal handled before the line above had no helper to pass on to.
-        [ "$_rc_test_nsig" -eq 0 ] || kill -s USR1 "$_rc_test_hpid" 2>/dev/null || true
+        if [ "$_rc_test_nsig" -ne 0 ]; then
+            kill -s USR1 "$_rc_test_hpid" 2>/dev/null || true
+            kill -s CONT "$_rc_test_hpid" 2>/dev/null || true
+        fi
         # A handled signal ends `wait` early (status 128 plus its number);
         # wait again until it returns with no new signal, which is the
         # helper's own status (bash keeps it once it has reaped the helper).
@@ -2315,8 +2321,11 @@ adapter_test() {
         eval "$traps"
         # The helper's verdict, from its status file: the command's status
         # alone cannot tell a timeout or an interrupt from a colcon that
-        # exited 124 or 130 by itself. No file (the helper did not get as
-        # far): the status stands as an ordinary result.
+        # exited 124 or 130 by itself. An empty file (the helper did not get
+        # as far, or could not write it, which it says in one line): the
+        # status stands as an ordinary result, 0 passed and anything else
+        # failed, unless the adapter recorded a signal itself. The helper
+        # writes the mktemp file in place, after the command has ended.
         verdict="$(cat "$status" 2>/dev/null)" || verdict=""
         rm -f "$status"
         sig="$_rc_test_sig"

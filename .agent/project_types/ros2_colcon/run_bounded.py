@@ -81,13 +81,19 @@ def usage(msg):
     sys.exit(EXIT_USAGE)
 
 
+def ascii_digits(text):
+    """True for one or more ASCII digits (str.isdigit also takes other scripts' digits)."""
+    return text.isascii() and text.isdigit()
+
+
 def seconds(text, what):
     """A whole number of seconds that a float deadline can hold."""
-    value = int(text)
     try:
+        value = int(text)
         float(value)
-    except OverflowError:
-        usage(f"the {what} is too large: {text}")
+    except (OverflowError, ValueError):
+        # ValueError: past Python's limit on digits in a string to int.
+        usage(f"the {what} is too large: {text[:20]}...")
     return value
 
 
@@ -102,11 +108,11 @@ def parse_args(argv):
     limit, grace = argv[0], argv[1]
     if limit == "none":
         limit_s = None
-    elif limit.isdigit() and not limit.startswith("0"):
+    elif ascii_digits(limit) and not limit.startswith("0"):
         limit_s = seconds(limit, "limit")
     else:
         usage(f"the limit must be a positive whole number of seconds or 'none', got {limit!r}")
-    if not grace.isdigit():
+    if not ascii_digits(grace):
         usage(f"the grace must be a whole number of seconds, got {grace!r}")
     return status_file, limit_s, seconds(grace, "grace"), argv[3:]
 
@@ -120,6 +126,41 @@ def group_alive(pgid):
     except PermissionError:
         return True
     return True
+
+
+def leader_exited(pid):
+    """True once the command has exited, without reaping it. While it
+    stays an unreaped zombie its pid, which is its group's id, cannot be
+    given to another process, so a signal to the group cannot reach a
+    stranger."""
+    try:
+        info = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    except ChildProcessError:
+        return True
+    return info is not None
+
+
+def others_in_group(pgid):
+    """True while a process other than the leader is in the group, read
+    from /proc (the unreaped leader alone keeps killpg(pgid, 0)
+    succeeding); None where /proc cannot be read."""
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return None
+    for entry in entries:
+        if not entry.isdigit() or int(entry) == pgid:
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue  # gone meanwhile
+        # pid (comm) state ppid pgrp ...: comm may hold spaces and ")".
+        fields = data[data.rindex(b")") + 2 :].split()
+        if len(fields) > 2 and int(fields[2]) == pgid:
+            return True
+    return False
 
 
 def signal_group(pgid, sig):
@@ -139,7 +180,9 @@ class Bounded:
         os.set_blocking(self.wfd, False)
         os.set_blocking(self.rfd, False)
         signal.set_wakeup_fd(self.wfd, warn_on_full_buffer=False)
-        # Handlers only record the signal: the wakeup fd wakes the select
+        self.poller = select.poll()
+        self.poller.register(self.rfd, select.POLLIN)
+        # Handlers only record the signal: the wakeup fd wakes the poll
         # below, and the main loop acts. SIGCHLD wakes it when the command
         # ends.
         signal.signal(signal.SIGCHLD, lambda s, f: None)
@@ -181,7 +224,9 @@ class Bounded:
         """Wait up to `secs`, waking early on any signal."""
         if secs is not None and secs <= 0:
             return
-        select.select([self.rfd], [], [], secs)
+        # poll, not select: select refuses a descriptor of 1024 or more,
+        # which this pipe gets when the caller passed many descriptors.
+        self.poller.poll(None if secs is None else secs * 1000)
         self.drain()
 
     def suspend_if_asked(self, pgid):
@@ -197,20 +242,37 @@ class Bounded:
         signal_group(pgid, signal.SIGCONT)
         return time.monotonic() - before
 
-    def end_group(self, proc, pgid, grace):
-        """TERM the group, wait up to `grace` for it to empty, KILL it.
+    @staticmethod
+    def only_leader_left(proc, pgid):
+        """The command has exited and nothing else is in its group.
 
-        Returns once the command (our child) is reaped. The group's id
-        stays reserved while any member lives, so signalling it after the
-        leader is reaped reaches only what is left of it. A stopped group
-        is continued, so it can act on the TERM.
+        The command is not reaped here, so its group's id stays its own
+        until the caller reaps it after the last signal to the group.
+        Where /proc cannot be read, the command is reaped here and
+        killpg(pgid, 0) decides; the group's id is then free to be reused
+        once the group empties, so a later signal to it could reach
+        another process in that short window.
+        """
+        if proc.returncode is None and not leader_exited(proc.pid):
+            return False
+        others = others_in_group(pgid)
+        if others is None:
+            proc.poll()
+            return not group_alive(pgid)
+        return not others
+
+    def end_group(self, proc, pgid, grace):
+        """TERM the group, wait up to `grace` for it to empty, KILL it,
+        then reap the command (our child): the reap comes after the last
+        signal to the group. A stopped group is continued, so it can act
+        on the TERM.
         """
         signal_group(pgid, signal.SIGTERM)
         signal_group(pgid, signal.SIGCONT)
         deadline = time.monotonic() + grace
         while True:
-            proc.poll()
-            if proc.returncode is not None and not group_alive(pgid):
+            if self.only_leader_left(proc, pgid):
+                proc.wait()
                 return
             if self.escalate():
                 break
@@ -248,10 +310,12 @@ class Bounded:
                 if self.stop_wanted():
                     self.end_group(proc, pgid, grace)
                     return self.verdict("exit", proc.returncode)
-                # The command ended (poll reaps it): end what it left in
-                # its group. The id stays reserved while any member lives.
-                if proc.poll() is not None:
-                    if group_alive(pgid):
+                # The command ended (not yet reaped): end what it left in
+                # its group, then reap it.
+                if proc.returncode is not None or leader_exited(proc.pid):
+                    if self.only_leader_left(proc, pgid):
+                        proc.wait()
+                    else:
                         self.end_group(proc, pgid, grace)
                     rc = proc.returncode
                     return self.verdict("exit", 128 - rc if rc < 0 else rc)
@@ -273,18 +337,29 @@ class Bounded:
                 self.sleep(1.0 if left is None else min(left, 1.0))
         finally:
             # Any path out, an exception included, leaves no group behind.
-            if proc.returncode is None or group_alive(pgid):
+            # Every other path has reaped the command after its last signal
+            # to the group; nothing is sent to the group after a reap.
+            if proc.returncode is None:
                 signal_group(pgid, signal.SIGKILL)
                 proc.wait()
 
 
 def write_status(path, line):
+    """Write the verdict in place: the caller made the file (mktemp) and
+    reads it only after this process has exited, so no staging file is
+    needed. A file that cannot be written gives one line on stderr; the
+    exit status is unchanged, and the caller then has no verdict (the
+    adapter then reports the layer by that status alone: 0 passes, any
+    other a failure, unless it recorded a signal itself)."""
     if path is None:
         return
-    tmp = f"{path}.tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(line + "\n")
-    os.replace(tmp, path)
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError as exc:
+        sys.stderr.write(
+            f"run_bounded.py: cannot write the status file {path}: {exc.strerror or exc}\n"
+        )
 
 
 def main():
