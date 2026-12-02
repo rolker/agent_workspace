@@ -144,7 +144,10 @@ Registration also sets such a root up itself (issue 503 part 2): `register_proje
 [--fetch-from <prefix>]`, or `register_session_root.sh` with the same options from a session
 in the folder.
 The directory is new, or empty but for a `.claude/` a session may have written there; one that
-holds anything else, or is set up already, is refused. The type is the one whose
+holds anything else, or is set up already, is refused, and so is one inside a directory that
+holds `.repos-manifest` (the tool's `init` looks for a system in its working directory and every
+parent, physically, up to `/`, and refuses there; registration walks the same path, from the
+nearest existing directory of the root resolved through its links), a dry run too. The type is the one whose
 `registration.conf`'s `manifest=` lists the form given (`local-file`, or `git-repo` with
 `--manifest-path`). The adapter's `setup` with those options runs
 `cd <dir> && repos-manifest init <file> [--distro-dirs] --distro <distro> [--role <role>]

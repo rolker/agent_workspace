@@ -902,6 +902,24 @@ check "an existing file named like user@host:path is taken as the file" \
     bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init $3 --distro fakefox"* ]]' _ "$rc" "$out" "$(printf '%q' "$SANDBOX/u@h:m.yaml")"
 rm -f "$SANDBOX/u@h:m.yaml"
 
+echo "TEST: --manifest: a root inside a directory that holds .repos-manifest (a system the tool set up) is refused, a dry run too, also through a link in the path (issue 652)"
+MH="$SANDBOX/mholder"
+mkdir -p "$MH/.repos-manifest" "$MH/outer" "$MH/sub"
+ln -s "$MH/sub" "$SANDBOX/mlink"
+for dry in "" --dry-run; do
+    for _r in "$MH/outer/inner" "$MH/fresh/deeper" "$MH/outer" "$SANDBOX/mlink/inner"; do
+        out="$(mreg "$_r" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
+        check "$_r ${dry:-(real run)}: refused, naming the holder, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"$3 holds .repos-manifest"* && "$2" == *"NEXT=give a directory outside that tree"* ]] && [ ! -s "$4" ] && ! grep -qF -- "$5" "$6" 2>/dev/null && [ ! -e "$7/outer/inner" ] && [ ! -e "$7/fresh" ] && [ ! -e "$7/sub/inner" ]' \
+            _ "$rc" "$out" "$(cd "$MH" && pwd -P)" "$MLOG" "$_r" "$WSM/.agent/projects.local" "$MH"
+    done
+done
+mkdir -p "$SANDBOX/mholder_sib"
+out="$(mreg "$SANDBOX/mholder_sib/new" --manifest "$MD/m.yaml" --distro fakefox --dry-run)"; rc=$?
+check "a sibling directory with no holder above it: the dry run passes" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"holds .repos-manifest"* ]]' _ "$rc" "$out"
+rm -rf "$MH" "$SANDBOX/mlink" "$SANDBOX/mholder_sib"
+
 # ------------------------------- a manifest file in a git repo (issue 615) ---
 echo "TEST: --manifest-path, --manifest-ref: usage errors write nothing and run no tool"
 MG="$SANDBOX/mroots/gitform"

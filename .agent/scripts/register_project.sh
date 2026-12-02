@@ -63,6 +63,10 @@
 #                  name or path, a type whose registration.conf says
 #                  manifest=none, a root that holds .repos-manifest/ (set
 #                  up already: register it without --manifest), a root
+#                  inside a directory that holds .repos-manifest (init
+#                  finds that system in a parent and refuses; the parents
+#                  are walked physically, as init does, from the nearest
+#                  existing directory of the root to /), a root
 #                  that exists and holds anything but .claude, a manifest
 #                  that is not a regular file, a URL or a git location
 #                  (scheme://..., user@host:path) that is not an existing
@@ -927,6 +931,26 @@ if [ -n "$MANIFEST" ]; then
         echo "To add a distro it does not have yet: once it is registered, .agent/scripts/adapter --project $NAME setup --distro <distro> adds it (the manifest tool's add-distro) to a root with a directory per distro; a root with none holds one distro, and the manifest tool's add-distro <distro>, run in the root, moves that one into a directory of its own first (setup --distro then prints that command)" >&2
         final refused "register it: $M_RERUN" 1
     fi
+    # A root inside a system the tool set up already: the tool's init
+    # finds a system in its directory or any parent (find_system walks
+    # the physical working directory up to /), and refuses. The same walk
+    # here, from the nearest existing directory of the root resolved
+    # physically (pwd -P), so a link in the path is followed as init
+    # sees it; the root itself is checked above.
+    _m_up="$PROJECT_ROOT"
+    while [ ! -d "$_m_up" ]; do _m_up="$(dirname -- "$_m_up")"; done
+    _m_up="$(CDPATH='' cd -- "$_m_up" 2>/dev/null && pwd -P)" || _m_up=""
+    if [ -n "$_m_up" ] && [ "$ROOT_EXISTED" -eq 1 ] && [ -d "$PROJECT_ROOT" ]; then
+        _m_up="$(dirname -- "$_m_up")"
+    fi
+    while [ -n "$_m_up" ]; do
+        if [ -e "$_m_up/.repos-manifest" ] || [ -L "$_m_up/.repos-manifest" ]; then
+            echo "ERROR: $_m_up holds .repos-manifest/ (a system the manifest tool set up), and $PROJECT_ROOT is inside it; the manifest tool's init refuses a directory inside a system" >&2
+            final refused "give a directory outside that tree" 1
+        fi
+        [ "$_m_up" = / ] && break
+        _m_up="$(dirname -- "$_m_up")"
+    done
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
         echo "ERROR: $PROJECT_ROOT is there and is not a directory" >&2
         final refused "give a new or empty directory" 1
