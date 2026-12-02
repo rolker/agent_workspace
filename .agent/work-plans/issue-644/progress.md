@@ -279,6 +279,6 @@ Outside reviewers: gemini ran (14 findings, substantive), codex ran (5 findings,
 - [x] (suggestion) "One JSON object per line" is not enforced (a pretty-printed object is accepted); enforce it or reword the note and the reason text — `.agent/scripts/background_checks.sh:310`
 - [x] (suggestion) An empty existing results.json makes `keep` empty and `--argjson keep ""` aborts a `--check` run; guard with `jq -e` / default `{}` — `.agent/scripts/background_checks.sh:464-467`
 - [x] (suggestion) A killed runner leaves `$STORE/.work.*` forever and there is no INT/TERM trap; remove stale work dirs after taking the lock — `.agent/scripts/background_checks.sh:519-520`
-- [ ] (suggestion) `dry_run` tests `-x` without `-f` (a directory is listed as a check), does not dedupe, and gives no warning for an unmatched `--root` — `.agent/scripts/background_checks.sh:541-564`
+- [x] (suggestion) `dry_run` tests `-x` without `-f` (a directory is listed as a check), does not dedupe, and gives no warning for an unmatched `--root` — `.agent/scripts/background_checks.sh:541-564`
 - [ ] (suggestion) `mark-wrong` runs the check with no timeout and accepts the name `none` (also `--check none`) — `.agent/scripts/background_checks.sh:571`, `:606-608`, `:492`
 - [ ] (suggestion) No test for a parent root (run skips it, mark-wrong refuses it) or for the `--root` filter — `.agent/scripts/tests/test_background_checks.sh`

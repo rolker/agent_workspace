@@ -644,8 +644,8 @@ cmd_run() {
 }
 
 dry_run() {
-    local roots="$1" name path type words msg check
-    local -a list=()
+    local roots="$1" name path type words msg check found=0
+    local -a list=() seen=()
     if [ -z "$roots" ]; then
         echo "no root has background checks switched on"
         return 0
@@ -655,6 +655,8 @@ dry_run() {
     while IFS=$'\t' read -r name path type words; do
         [ -n "$name" ] || continue
         if [ -n "$ONLY_ROOT" ] && [ "$name" != "$ONLY_ROOT" ]; then continue; fi
+        found=1
+        seen=()
         echo "root $name ($path)"
         if msg="$(write_repos "$name" "$path" "$type" "$WORK/repos.$name")"; then
             sed 's/^/  repo /' "$WORK/repos.$name"
@@ -663,12 +665,15 @@ dry_run() {
         fi
         read -r -a list <<< "$words"
         for check in ${list[@]+"${list[@]}"}; do
+            # Listed once, as run runs it once.
+            [[ " ${seen[*]-} " == *" $check "* ]] && continue
+            seen+=("$check")
             if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
             if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
                 echo "  check $check: bad check name"
             elif [ ! -e "$CHECKS_DIR/$check" ]; then
                 echo "  check $check: no such check"
-            elif [ ! -x "$CHECKS_DIR/$check" ]; then
+            elif [ ! -f "$CHECKS_DIR/$check" ] || [ ! -x "$CHECKS_DIR/$check" ]; then
                 echo "  check $check: not executable"
             elif describe_check "$CHECKS_DIR/$check"; then
                 echo "  check $check: $CHECKS_DIR/$check (needs: ${D_NEEDS:-nothing}; timeout ${D_TIMEOUT}s)${D_SUMMARY:+ $D_SUMMARY}"
@@ -676,7 +681,13 @@ dry_run() {
                 echo "  check $check: $D_ERROR"
             fi
         done
+        if [ -n "$ONLY_CHECK" ] && [[ " ${seen[*]-} " != *" $ONLY_CHECK "* ]]; then
+            echo "  (check $ONLY_CHECK is not switched on for this root)"
+        fi
     done <<< "$roots"
+    if [ -n "$ONLY_ROOT" ] && [ "$found" -eq 0 ]; then
+        echo "WARNING: root '$ONLY_ROOT' has no background checks switched on; nothing run" >&2
+    fi
 }
 
 cmd_mark_wrong() {

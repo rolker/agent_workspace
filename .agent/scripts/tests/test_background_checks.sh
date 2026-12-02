@@ -842,6 +842,19 @@ test_work_dirs_cleaned() {
     assert_eq "its work directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
 }
 
+test_dry_run_listing() {
+    echo "TEST: --dry-run: a directory is not a check, a repeated name is listed once, an unmatched --root warns"
+    local d out
+    d="$(make_sandbox)"
+    mkdir -p "$d/checks/adir"
+    settings "$d" "background_checks=example adir example"
+    out="$(bg "$d" run --dry-run 2>&1)" || true
+    assert_contains "adir: not executable" "check adir: not executable" "$out"
+    assert_eq "example listed once" "1" "$(grep -c '^  check example:' <<< "$out")"
+    out="$(bg "$d" run --dry-run --root nosuch 2>&1)" || true
+    assert_contains "unmatched --root warns" "WARNING: root 'nosuch' has no background checks switched on" "$out"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -880,6 +893,7 @@ ALL_TESTS=(
     test_findings_one_object_per_line
     test_check_with_bad_previous_file
     test_work_dirs_cleaned
+    test_dry_run_listing
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
