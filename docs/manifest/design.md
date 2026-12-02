@@ -263,8 +263,9 @@ lacks is the check.
   registered worktrees directory is) then chooses that distro, after the distro-directory rule
   and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
   for it, never replaced by another; a worktree made before the field has none and is refused
-  on a root with several distros, as before; a `.worktree-repos` that cannot be read, or whose
-  `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
+  on a root with several distros, as before; a `.worktree-repos` that is there but is not a regular file (a link
+  to nothing, a directory, a named pipe; refused without being read, so a pipe cannot block the
+  call), one that cannot be read, or one whose `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
   directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=` with the directory's name, never read as a distro), and its calls then come from

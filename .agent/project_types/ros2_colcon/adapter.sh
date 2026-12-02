@@ -122,8 +122,10 @@
 #      `adapter session_distro`. A header for another project, or with no
 #      distro= (a worktree made before the field existed), falls through:
 #      such a worktree on a root with several distros is refused, as
-#      before. A .worktree-repos there that cannot be read, or whose
-#      distro= is empty, is refused, never read as no distro recorded.
+#      before. A .worktree-repos there that is not a regular file (a link
+#      to nothing, a directory, a named pipe: refused unread), that cannot
+#      be read, or whose distro= is empty, is refused, never read as no
+#      distro recorded.
 #   2. otherwise (the root itself or a directory in it that rule 1 does
 #      not take, the registered worktrees directory outside a worktree that
 #      records a distro, or, with --project <name>, the workspace checkout or
@@ -997,9 +999,10 @@ _rc_tool_read_layers() {
 # distro=<d>; leaves it empty when there is no manifest, it is another
 # project's, or its header has no distro= field (a worktree made before
 # the field; then _RC_WT_NODISTRO is that worktree's directory, for the
-# refusal's message). A manifest that cannot be read, a distro= that is
-# empty, and one that is not a distro name are refused (returns 1), never
-# read as no distro recorded.
+# refusal's message). A manifest that is not a regular file (refused
+# unread), one that cannot be read, a distro= that is empty, and one that
+# is not a distro name are refused (returns 1), never read as no distro
+# recorded.
 _rc_tool_worktree_distro() {
     local from="$1" wtdir="$2" dir rel header proj d
     _RC_WT_DISTRO=""
@@ -1007,7 +1010,14 @@ _rc_tool_worktree_distro() {
     [ -n "$wtdir" ] && [[ "$from" == "$wtdir"/* ]] || return 0
     rel="${from#"$wtdir"/}"
     dir="$wtdir/${rel%%/*}"
-    [ -f "$dir/.worktree-repos" ] || return 0
+    # Absent: no record. Present but not a regular file (a link to
+    # nothing, a directory, a named pipe): refused by name and never read,
+    # so a pipe cannot block the call.
+    [ -e "$dir/.worktree-repos" ] || [ -L "$dir/.worktree-repos" ] || return 0
+    if [ ! -f "$dir/.worktree-repos" ]; then
+        echo "ERROR: $dir/.worktree-repos is not a regular file (the package worktree's record, which names its distro); recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
+        return 1
+    fi
     if ! header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)"; then
         echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
         return 1

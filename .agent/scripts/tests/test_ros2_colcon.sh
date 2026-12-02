@@ -5029,6 +5029,35 @@ test_tool_worktree_header_distro() {
         assert_eq "one distro, unreadable .worktree-repos: refused, not the one" "1" "$rc"
         chmod 644 "$wt/.worktree-repos"
     fi
+    # An existing .worktree-repos that is not a regular file (a link to
+    # nothing, a directory, a named pipe) is refused by name, unread
+    # (issue 652): never taken as no record, and a pipe never blocks.
+    rm -f "$wt/.worktree-repos"
+    ln -s "$wt/no-such-file" "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos linking to nothing: refused" "1" "$rc"
+    assert_contains "a .worktree-repos linking to nothing: named" "$wt/.worktree-repos is not a regular file" "$out"
+    rm -f "$wt/.worktree-repos"
+    mkdir "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos that is a directory: refused" "1" "$rc"
+    assert_contains "a .worktree-repos that is a directory: named" "$wt/.worktree-repos is not a regular file" "$out"
+    rmdir "$wt/.worktree-repos"
+    if command -v mkfifo >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+        mkfifo "$wt/.worktree-repos"
+        rc=0; out="$(timeout 20 bash -c "$(declare -f run_tool); run_tool \"\$@\"" _ "$sb" "$wt" session_distro 2>&1)" || rc=$?
+        assert_eq "a .worktree-repos that is a named pipe: refused, not blocked (124 is the timeout)" "1" "$rc"
+        assert_contains "a .worktree-repos that is a named pipe: named" "$wt/.worktree-repos is not a regular file" "$out"
+        rm -f "$wt/.worktree-repos"
+    else
+        echo "  SKIP: the named-pipe .worktree-repos case (no mkfifo or no timeout command)"
+    fi
+    # A link to a regular file is read as the file (as before).
+    printf '%s distro=fakefox\n' "$hdr" > "$sb/wtrepos.target"
+    ln -s "$sb/wtrepos.target" "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos linking to a regular file: read" "0 fakefox" "$rc $out"
+    rm -f "$wt/.worktree-repos"
 }
 
 test_tool_rule1_skips_registered_worktrees_dir() {
