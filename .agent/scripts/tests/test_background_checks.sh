@@ -660,6 +660,28 @@ add_git_repo() {
     gitq -C "$1" commit --quiet -m init
 }
 
+test_backstop_repo_identity() {
+    echo "TEST: backstop: repos with one basename and names that collate oddly (a-b, ab) are told apart by path"
+    local d p
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    mkcheck "$d" touchl2 'needs:\n' '        while IFS=: read -r n path; do case "$path" in */l2_ws/src/pkg_a) echo more >> "$path/file" ;; esac; done < "$BG_REPOS"'
+    settings "$d"
+    p="$(make_colcon_project "$d" "nothing touchl2" 1)"
+    add_git_repo "$p/layers/main/l2_ws/src/pkg_a"
+    add_git_repo "$p/layers/main/l1_ws/src/a-b"
+    add_git_repo "$p/layers/main/l1_ws/src/ab"
+    if locale -a 2>/dev/null | grep -qi '^en_US\.utf-\?8$'; then
+        LC_ALL=en_US.UTF-8 bg "$d" run >/dev/null 2>&1 || true
+    else
+        echo "  (en_US.UTF-8 is not installed; the collation part runs under the ambient locale)"
+        bg "$d" run >/dev/null 2>&1 || true
+    fi
+    assert_eq "a check that changes nothing: ran" "ran: " "$(st "$d" tiered nothing)"
+    assert_eq "a change in l2's pkg_a names that repo by its path" \
+        "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)" "$(st "$d" tiered touchl2)"
+}
+
 test_check_with_bad_previous_file() {
     echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
     local d rc=0
@@ -704,6 +726,7 @@ ALL_TESTS=(
     test_large_output
     test_two_values_in_counts_and_measure
     test_exit_124_and_137_are_not_timeouts
+    test_backstop_repo_identity
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done

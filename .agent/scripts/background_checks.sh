@@ -257,9 +257,11 @@ probe_card() {
 
 # ---- backstop ----
 
-# One line per repo: <name>\t<hash of what a check could write>.
+# One line per repo: <path>\t<name>\t<hash of what a check could write>.
+# Repos are told apart by path: two repos can share a name (ros2_colcon
+# names each package repo by its directory, in every layer).
 repo_snapshot() {
-    local repos="$1" name path head idx st sym ref
+    local repos="$1" line name path head idx st sym ref
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%%:*}"; path="${line#*:}"
@@ -270,15 +272,24 @@ repo_snapshot() {
         if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
             ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"
         fi
-        printf '%s\t%s\n' "$name" "$(printf '%s %s %s %s' "$head" "$idx" "$st" "$ref" | sha256sum | cut -c1-64)"
+        printf '%s\t%s\t%s\n' "$path" "$name" "$(printf '%s %s %s %s' "$head" "$idx" "$st" "$ref" | sha256sum | cut -c1-64)"
     done < "$repos"
 }
 
-# The names of repos whose snapshot differs, comma-separated.
+# The repos whose snapshot differs, joined on the path under the C locale
+# (sort and join must collate alike), separated by ", ". Each is named; a
+# name that more than one repo of the root has is followed by its path.
 snapshot_diff() {
     local before="$1" after="$2"
-    join -t $'\t' -a1 -a2 -e MISSING -o 0,1.2,2.2 <(sort "$before") <(sort "$after") \
-        | awk -F'\t' '$2 != $3 { print $1 }' | paste -sd, - | sed 's/,/, /g'
+    LC_ALL=C join -t $'\t' -a1 -a2 -e MISSING -o 0,1.2,2.2,1.3,2.3 \
+        <(LC_ALL=C sort -u "$before") <(LC_ALL=C sort -u "$after") \
+        | LC_ALL=C awk -F'\t' '
+            NR == FNR { count[$2]++; next }
+            $4 != $5 {
+                n = ($2 != "MISSING") ? $2 : $3
+                out = out (out == "" ? "" : ", ") (count[n] > 1 ? n " (" $1 ")" : n)
+            }
+            END { if (out != "") print out }' "$before" -
 }
 
 # ---- recording ----
