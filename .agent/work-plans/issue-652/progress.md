@@ -252,3 +252,24 @@ Dismissed: Gemini's two must-fix items (`_rc_shown_word` breaks on a single quot
 
 ### Checks
 - `bash .agent/scripts/tests/test_ros2_colcon.sh`: Results: 1775 passed, 0 failed, 0 skipped (run on the code of 8ff45006; the later commits change docs only). No shared function changed, so no other suite was needed. The full pre-commit pass is left to the host.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:39 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: a first full-pass failure before publish goes to a fix pass; manifest-work rule, the fix pass for the one review's must-fix is not sent to a second round)
+**After**: publish
+**Decision**: address
+
+The fix pass for the one code review round ended at fcfcb2a8. Main moved while it ran (pull request 651, issue 550, CI runs after the merge, landed as ccd6c96a), so the pass before publish is owed on a trial merge, and the trial merge conflicts:
+
+Full pass: failed on fcfcb2a8ae32dba680568e9ebd23bcb0fe613e98, trial-merged with main ccd6c96a1c703514ef42c1fb05935765557f5ca9
+
+```text
+Auto-merging docs/design.md
+CONFLICT (content): Merge conflict in docs/design.md
+```
+
+(read with `git merge-tree --write-tree --name-only HEAD origin/main`; no trial worktree was made.) A pass run in the issue's worktree on fcfcb2a8 alone, main not merged in, exited 0 with every hook passed; it does not stand, since main is not in it.
+
+The fix pass merges ccd6c96a1c703514ef42c1fb05935765557f5ca9 into the branch, keeps both sides in `docs/design.md`, and changes nothing else.
