@@ -2399,6 +2399,30 @@ RC=0; S="$(bash "$SITREP" --next-steps-from "$SB/rows-five" 2>&1)" || RC=$?
     && "$(sed -n 1p <<< "$S")" == $'Path 1, ROS 2 projects\tnone open' && "$(sed -n 5p <<< "$S")" == $'Path 5, top-level work organisation\tno lines (no design yet)' ]] \
     && pass "(paths) five paths: one next step each" || fail "(paths) five next rc=$RC '$S'"
 
+echo "TEST: a sixth path with no checks (#657)"
+run_rm "$(printf '%s\n' '# R' '' '## Direction' '' '**Paths.** Six paths run in parallel.' '' \
+    '**Path 1, One.** First.' '' '| Line | Check |' '|---|---|' "| A1 | $T |" '' \
+    '**Path 2, Two.** Second.' '' '| Line | Check |' '|---|---|' "| B1 | $F |" '' \
+    '**Path 3, Three.** Third.' '' '| Line | Check |' '|---|---|' "| C1 | $T |" '| C2 | |' "| C3 | $F |" '| C4 | |' '| C5 | |' '' \
+    '**Path 4, Four.** Fourth.' '' '| Line | Check |' '|---|---|' "| D1 | $T |" '' \
+    '**Path 5, Five.** No design yet.' '' \
+    '**Path 6, the manifest tool.** Sixth.' '' '| Line | Check |' '|---|---|' '| F1 | |' '| F2 | |' '' \
+    '**Across the paths.** Shared.' '' '| Line | Check |' '|---|---|' "| X1 | $T |" '' '## Next')"
+got="$(awk -F'\t' '$1 == "path" { print $2 "\t" $3 "\t" $4 }' <<< "$OUT")"
+[[ $RC -eq 0 && "$got" == $'Path 1, One\ttrue\tlines\nPath 2, Two\ttrue\tlines\nPath 3, Three\ttrue\tlines\nPath 4, Four\ttrue\tlines\nPath 5, Five\tunchecked\tno lines (no design yet)\nPath 6, the manifest tool\ttrue\tlines\nAcross the paths\ttrue\tgroup' ]] \
+    && pass "(paths) six paths and Across, in order" || fail "(paths) six rc=$RC got '$got'"
+got="$(awk -F'\t' '$1 == "line" && ($2 == "F1" || $2 == "F2") { print $2 "\t" $3 "\t" $4 }' <<< "$OUT")"
+[[ "$got" == $'F1\tunchecked\tnone\nF2\tunchecked\tnone' ]] \
+    && pass "(paths) Path 6's lines with empty checks are unchecked, none" || fail "(paths) six lines got '$got'"
+printf '%s\n' "$OUT" > "$SB/rows-six"
+RC=0; S="$(bash "$SITREP" --summary-from "$SB/rows-six" 2>&1)" || RC=$?
+[[ $RC -eq 0 && "$S" == "lines 4/11 deferrals 0/0 paths P1 1/1 P2 0/1 P3 1/5 P4 1/1 P5 none P6 0/2 across 1/1" ]] \
+    && pass "(paths) six paths: summary ends P5 none P6 0/2 across 1/1" || fail "(paths) six summary rc=$RC '$S'"
+RC=0; S="$(bash "$SITREP" --next-steps-from "$SB/rows-six" 2>&1)" || RC=$?
+[[ $RC -eq 0 && "$(sed -n 3p <<< "$S")" == $'Path 3, Three\tC2\tunchecked' \
+    && "$(sed -n 6p <<< "$S")" == $'Path 6, the manifest tool\tF1\tunchecked' && "$(sed -n 7p <<< "$S")" == $'Across the paths\tnone open' ]] \
+    && pass "(paths) six paths: Path 6's next step is its first line, unchecked" || fail "(paths) six next rc=$RC '$S'"
+
 echo "TEST: usage"
 RC=0; bash "$SITREP" --bogus >/dev/null 2>&1 || RC=$?
 [[ $RC -eq 2 ]] && pass "(usage) unknown option exits 2" || fail "(usage) rc=$RC"

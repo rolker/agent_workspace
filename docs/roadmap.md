@@ -8,7 +8,7 @@ and keep track of what's relevant while not needing to micromanage."
 
 ## Direction
 
-Where the workspace is going: five paths, each a lasting direction, with the
+Where the workspace is going: six paths, each a lasting direction, with the
 lines that must be true on each, the check that says whether a line is true
 today, and what was set aside on purpose or is kept in view until its issue
 closes. The sit-rep (`/sitrep`) reads this section through
@@ -16,7 +16,7 @@ closes. The sit-rep (`/sitrep`) reads this section through
 section holds no status and no dates, and results stay on the machine that
 ran them.
 
-**Paths.** Five paths run in parallel. In the owner's words (2026-11-10):
+**Paths.** Six paths run in parallel. In the owner's words (2026-11-10):
 "We can do stuff in parallel", and (2026-11-23) "having paths move
 independently so I can push one more as needed". When he asks for a sit-rep,
 he decides which to focus on. The order of work agreed on 2026-11-23: first
@@ -29,9 +29,8 @@ notes, listed as "Design later" in the deferral table.
 ROS2 project like project11". The path's test is the acceptance case below.
 The same test shows whether this workspace can replace the old ROS workspace
 (`ros2_agent_workspace`), and it drives the manifest format; retiring the old
-workspace belongs to this path. The manifest tool and the workspace's
-manifest support have roadmaps of their own, in the pointer table at the end
-of this section.
+workspace belongs to this path. The workspace's manifest support has a
+roadmap of its own, in the pointer table at the end of this section.
 
 **Acceptance case.** Project11 is developed on a second machine against
 ROS 2 Rolling through this workspace. In the owner's words (2026-11-10):
@@ -76,12 +75,23 @@ workflow to not depend on github and to be efficient with how we run tests
 and ci." Path 3 work removes a wait or a review round that does not find
 problems, and keeps the steps that do. The wait in view (2026-11-23): "I do
 see a lot of merge once CI is green statuses while agents are working".
+In the owner's words (2026-12-02): "my goal is to make github ci a
+nice-to-have, but not a critical part of our pipeline", and "We could run
+our own CI there on a schedule and use that as a guard for some of the
+problems that slip by." Issue #550 was, in his words, "the quick fix to
+speed up the dev cycle without putting in place the replacement". The
+replacement is scheduled runs on a machine of his own, through the
+background-check runner (#644), "starting with daily". On projects, in his
+words: "Project11 is a good example of a complex system to test using tests
+and CI."
 
 | Line | Check |
 |------|-------|
 | Whether a merge waits for CI is each root's choice, and CI still catches defects (#550) | `gh-issue 550 closed` |
 | A review round that raises only suggestions goes to the merge question, not to another round | |
 | Defects found after a merge are counted, so it is known what a lighter level or a removed step costs | |
+| The workspace's own test suite runs on a schedule on a machine of the owner's, as a background check, and a failed run shows in the sit-rep | |
+| A project's tests run the same way; project11 is the first | |
 
 **Path 4, kinds of projects and knowledge.** In the owner's words
 (2026-11-23): "supporting various project types that vary in scale and
@@ -107,6 +117,16 @@ glimpse of what other agents are working on to keep a global big picture".
 In his words (2026-11-23): "I think read only is fine with occasional asking
 at my request", and "I'm not sure I want a layer between what I see and do
 now with each project agent." It has no design yet.
+
+**Path 6, the manifest tool.** In the owner's words (2026-12-02): "The one
+thing I do want to track as a path is the repos-manifest completion and
+finally spinning it out in it's own repo." Its detail is in the tool's own
+roadmap, in the pointer table at the end of this section.
+
+| Line | Check |
+|------|-------|
+| The manifest tool's own roadmap lines are true | |
+| The manifest tool lives in its own repository and installs as a package | |
 
 **Across the paths.** The sit-rep reports each path on its own, with its
 lines in no fixed order, and marks work in flight by the path whose line
@@ -176,8 +196,8 @@ the first of `docs/roadmap.md`, `docs/ROADMAP.md` and `ROADMAP.md` (#551).
 
 The parts with a roadmap of their own (ADR-0022): the manifest tool,
 whose checks are relative to its own directory, and the workspace's
-manifest support, whose checks are relative to this root. Both belong to
-Path 1.
+manifest support, whose checks are relative to this root. The manifest
+tool belongs to Path 6 and the workspace's manifest support to Path 1.
 
 | Sub-roadmap | Root |
 |-------------|------|
