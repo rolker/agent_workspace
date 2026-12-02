@@ -458,3 +458,14 @@ Codex failed before reviewing: `cross_model_review.sh --pr 654 --agents codex` r
 
 ### Findings
 - [ ] Re-run the cold read (Codex usage limit; retry after 7:26 PM local)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 15:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the cold read's agent failed before reading anything; one retry with the other agent is in the host's table)
+**After**: phase-failed
+**Decision**: retry
+**Phase**: review-code
+
+The cold read of pull request 654 failed: Codex returned "You've hit your usage limit ... try again at 7:26 PM" before it read the diff, so the entry is **Status**: failed with no findings. The retry is the cold read again (not a plain PR-mode review), naming Gemini, as run-issue step 9a says when Codex was the agent that failed. Gemini has failed in every review on this machine today with an empty response after a headless tool denial; if it fails again, there is no cold read possible today and the merge question goes to the owner saying so.
