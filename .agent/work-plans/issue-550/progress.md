@@ -2255,3 +2255,18 @@ Full pass: failed on c6565bc88fd58435d3e417cbd9b784c4fcadc812, trial-merged with
 The conflict is in the change log at the end of `docs/design.md` (about line 1397 of the merged file): this branch's row "2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand ... | #550 | 1375" against main's two rows for #644 ("Background checks, Registry and adapters ... | #644 | 1428" and "Change log | Main merged into issue 644's branch ... | #644 | 1447"), added at the same place.
 
 The fix pass merges 382994aa into the branch, keeps the rows of both sides (main's, already landed, before this branch's) and adds the change-log row a merge of main gets by this file's own convention. The merge makes the reviews stale, so the loop reviews it before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 2 of 3)
+
+**PR**: #651 at `9593e318`
+**Addressed**: host full pass at c6565bc8 (Checkpoint 2026-12-02 13:16 -05:00)
+**Commits**: 9593e318
+
+### Actions
+- [x] The full pass's trial merge with main 382994aa stopped on a conflict in `docs/design.md`: `git fetch origin main`, then main 382994aa (pull request 647, issue 644 part (a), the background-check runner) merged into the branch with `--no-ff` as merge commit 9593e318 (parents 1c8494ff and 382994aa). The conflict was only in the change log: the rows are now, in order, main's "Background checks, Registry and adapters" row (#644, 1428) and its "Main merged into issue 644's branch" row (#644, 1447), both unchanged, then this branch's "Merge gate, Rules, Decision register" triggers row (#550, 1375), unchanged, then a new row "Main merged into issue 550's branch after #644 part (a) landed (pull request 647): the rows of both sides are kept, #644's (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's" (#550, 1454; `wc -l` of the merged file, which is main's 1447 plus this branch's net 6 plus the row). Where both sides touched the same sections, nothing is untrue beside the other: main's Background checks section says nothing about CI or pull requests, and its Registry and adapters sentence on `ci_wait` describes a project's settings key (absent is `wait`), which this branch's Merge gate also says; this branch's Merge gate, Rules, Hooks and register text names only the workspace's CI. Auto-merged files checked: `.agent/knowledge/script_reference.md` has main's `background_checks.sh` row (line 33) and this branch's `run_script_tests.sh` row, order kept; `test_script_tests_hook_scope.sh` has main's `test_background_checks.sh` and this branch's `test_validate_workflow.sh` ROOT_READERS entries. Nothing needed more than keeping both sides — `docs/design.md:1397-1400`
+
+Checks run on the merged tree, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 411 passed, 0 failed`), `pre-commit run --files docs/design.md` (every hook that applies passed, "Check docs/design.md anchors resolve (issue #335)" among them). Commits made with `SKIP=validate-script-tests`; the merge commit's hooks checked the conflict file only. The full pass is left to the host.
