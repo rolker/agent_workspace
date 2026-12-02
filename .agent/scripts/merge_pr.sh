@@ -40,13 +40,14 @@
 #   1. Roadmap update (commit + push to feature branch before merge) — skipped
 #      for a package-repo PR; the roadmap lives in this repo, not the package repo
 #   1.5. Review-loop merge gate (records a Merge entry; see below)
-#   2. Decide the CI target SHA — the reviewed head (pre-Step-1) when the
+#   2. Under `ci_wait=wait` (below): decide the CI target SHA — the
+#      reviewed head (pre-Step-1) when the
 #      only diff since then is bookkeeping: paths this run committed itself
 #      (the roadmap file, the gate's own progress.md record) or merge-time
 #      document files whoever pushed them (any work-plan dir, the roadmap;
-#      #323), else the actual current head (issue #284); this decision
-#      always runs. Then wait
-#      for CI on that target SHA — --no-wait skips only this CI poll — and
+#      #323), else the actual current head (issue #284). Then wait
+#      for CI on that target SHA — --no-wait skips this CI poll and the
+#      review hold below — and
 #      let mergeability settle, which always runs (#290): this script's own
 #      Step 1 / 1.5 pushes make GitHub recompute mergeability whether or
 #      not CI is waited on. Copilot's review check-run is never CI (#300):
@@ -55,6 +56,9 @@
 #      --allow-pending-review (or --no-wait) opts in. Until the review
 #      commit's check-runs have been read once, the hold is unresolved:
 #      no merge, and a refusal at the CI grace deadline (#323).
+#      Under `ci_wait=never` no CI verdict is read (no target decision, no
+#      workflow count, no check-run but the review commit's); the review
+#      hold above stays, read from the commit before this run's own pushes.
 #   3. Merge the PR (--merge strategy; one retry on a "not mergeable"
 #      refusal, after re-polling mergeability once)
 #   4. Remove the worktree:
@@ -104,10 +108,28 @@
 #       and is counted: a repository with only the hosted reviewer and the
 #       coding agent still gets the 120 s wait and the `--no-wait` hint.
 #
+# Whether the merge waits for CI (issue 550) is each root's choice, the
+# setting `ci_wait`: `wait` (the default) or `never`, read once the PR's
+# kind is known and before Step 1 pushes anything. One path for every kind:
+#   - a workspace PR (a workspace skill PR too): the tracked
+#     .agent/workspace_settings of the main checkout (ROOT_DIR), never the
+#     copy beside this script, which may be the branch under review;
+#   - a project PR (a project skill PR too): .agent/projects.d/<name>,
+#     <name> the --project selection or the registry entry whose root is
+#     the project checkout (never a folder's name);
+#   - a package PR: the project named by its package worktree's manifest;
+#     a package-repository PR with no package worktree here (or a project
+#     PR merged with --repo) has no known project and waits.
+# Every run prints the value and its source. An invalid value, a duplicate
+# or an empty value (or a malformed projects.d file) refuses with exit 2
+# before anything is pushed or merged. `--no-wait` still differs from
+# `never`: it also skips the review hold, for one merge.
+# .agent/scripts/ci_wait.sh prints the same value for the loop.
+#
 # Exit codes:
 #   0 — success
 #   1 — merge failed or dependency missing
-#   2 — invalid arguments
+#   2 — invalid arguments, or a `ci_wait` setting that cannot be read
 
 set -eo pipefail
 
@@ -124,6 +146,9 @@ source "$SCRIPT_DIR/_bookkeeping.sh"
 # records_path: the records gate the gate's timeline lookup passes (issue 429)
 # shellcheck source=_resolve_work_plans_dir.sh
 source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+# ci_wait_for: the root's choice of CI wait (issue 550)
+# shellcheck source=_ci_wait_setting.sh
+source "$SCRIPT_DIR/_ci_wait_setting.sh"
 
 PR_NUMBER=""
 WORKTREE_TYPE=""
@@ -144,11 +169,12 @@ NO_WAIT=false
 ENFORCE_MERGE_GATE=true
 FORCE_UNREVIEWED=false
 # A code-review check-run that is still running (Copilot's, #300) holds the
-# merge by default even when CI is green or absent: merging past an
-# unfinished review is opt-in (--allow-pending-review). --no-wait skips the
-# whole wait and so also opts in. Automatic Copilot review is off on every
-# repository (owner, 2026-11-23; issue 452), so such a run is one the loop
-# requested (run-issue step 9a) or one requested by hand. An absent
+# merge by default even when CI is green or absent, and under
+# `ci_wait=never` too: merging past an unfinished review is opt-in
+# (--allow-pending-review). --no-wait skips the whole wait and so also opts
+# in. Automatic Copilot review is off on every repository (owner,
+# 2026-11-23; issue 452) and the loop requests none (since pull request
+# 639), so such a run is one a person requested by hand. An absent
 # check-run holds nothing, and a concluded one (a failure or a quota notice
 # included) holds nothing either: only a review in flight is waited for.
 ALLOW_PENDING_REVIEW=false
@@ -710,6 +736,72 @@ if [[ "$SKILL_PR" == true ]] && { [[ "$IS_PACKAGE_PR" == true ]] || [[ "${REPO_K
     echo "  skill pull requests are merged only for the workspace or the project repository. Nothing was merged." >&2
     exit 1
 fi
+
+# --- Whether this merge waits for CI: the root's ci_wait (issue 550) ---
+# Read now, with the kind known and before Step 1 pushes anything, so an
+# invalid setting refuses with nothing pushed or merged. Read from the main
+# checkout (ROOT_DIR), never from beside this script (see the header).
+CI_WAIT=""
+CI_WAIT_SOURCE=""
+_ciw_kind=""
+_ciw_name=""
+if [[ "$IS_PACKAGE_PR" == true ]]; then
+    if [[ -n "$PKG_WT_PROJECT" ]]; then
+        _ciw_kind=project; _ciw_name="$PKG_WT_PROJECT"
+    else
+        CI_WAIT_SOURCE="default: the package worktree's manifest names no project"
+    fi
+elif [[ "${REPO_KIND:-}" == "package" ]]; then
+    CI_WAIT_SOURCE="default: no package worktree here names this repository's project"
+elif [[ "$WORKTREE_TYPE" == "workspace" ]]; then
+    _ciw_kind=workspace
+elif [[ "$WORKTREE_TYPE" == "project" ]]; then
+    if [[ -n "$_PROJECT_SEL" ]]; then
+        _ciw_name="$_PROJECT_SEL"
+    elif [[ -n "$PJ_REPO_ROOT" ]]; then
+        _ciw_name="$(ci_wait_project_of_root "$ROOT_DIR" "$PJ_REPO_ROOT" 2>/dev/null)" || _ciw_name=""
+    fi
+    if [[ -n "$_ciw_name" ]]; then
+        _ciw_kind=project
+    else
+        CI_WAIT_SOURCE="default: no registered project has this checkout as its root"
+    fi
+else
+    CI_WAIT_SOURCE="default: this pull request's root is not known"
+fi
+if [[ -n "$_ciw_kind" ]]; then
+    _ciw_rc=0
+    if [[ "$_ciw_kind" == workspace ]]; then
+        _ciw_out="$(ci_wait_for "$ROOT_DIR" workspace)" || _ciw_rc=$?
+    else
+        _ciw_out="$(ci_wait_for "$ROOT_DIR" project "$_ciw_name")" || _ciw_rc=$?
+    fi
+    if [[ $_ciw_rc -ne 0 ]]; then
+        {
+            echo "ERROR: the ci_wait setting for this pull request's root cannot be read (reasons above)."
+            echo "  Allowed values: wait (the default) or never. Fix it (for a project:"
+            echo "  .agent/scripts/project_setting.sh set <name> ci_wait=wait|never) and re-run."
+            echo "  Nothing was pushed or merged."
+        } >&2
+        exit 2
+    fi
+    CI_WAIT="${_ciw_out%%$'\t'*}"
+    CI_WAIT_SOURCE="${_ciw_out#*$'\t'}"
+else
+    CI_WAIT="$CI_WAIT_DEFAULT"
+fi
+# Fail closed: only `wait` and `never` mean anything below. Any other value
+# (empty, or a reader that changed shape) refuses here, before Step 1 pushes,
+# never falls through to a branch that skips the wait.
+if [[ "$CI_WAIT" != wait && "$CI_WAIT" != never ]]; then
+    {
+        echo "ERROR: the ci_wait setting for this pull request's root resolved to '${CI_WAIT}' (${CI_WAIT_SOURCE:-no source}),"
+        echo "  which is neither wait nor never. Nothing was pushed or merged."
+    } >&2
+    exit 2
+fi
+echo "  ci_wait=${CI_WAIT} (${CI_WAIT_SOURCE})"
+unset _ciw_kind _ciw_name _ciw_rc _ciw_out
 
 # --- Capture the reviewed head, before any push this run makes (#284) ---
 # This is the SHA a `## Local Review` / `## Integrated Review` entry
@@ -1705,7 +1797,12 @@ if [[ -z "$HEAD_NOW" ]]; then
     HEAD_NOW=$(jq -r '.headRefOid // empty' <<<"${_ci_now_json:-}" 2>/dev/null || echo "")
 fi
 
-if [[ -z "$HEAD_NOW" ]]; then
+if [[ "$CI_WAIT" == never ]]; then
+    # ci_wait=never (issue 550): no CI verdict is read, so there is no CI
+    # target to decide. HEAD_NOW (fetched above) is all the review hold
+    # below needs.
+    :
+elif [[ -z "$HEAD_NOW" ]]; then
     CI_TARGET_SHA="$HEAD_REVIEWED"
     echo "  ⚠️  could not determine the current PR head — waiting for CI on the reviewed head \`${HEAD_REVIEWED:0:7}\`"
 elif [[ -z "$HEAD_REVIEWED" ]] || [[ "$HEAD_NOW" == "$HEAD_REVIEWED" ]]; then
@@ -1743,8 +1840,10 @@ fi
 # no CI at all (#271: "no checks reported" treated as a hard failure).
 #
 # MERGE_PR_CI_POLL_SECONDS / _GRACE_SECONDS / _TIMEOUT_SECONDS exist so
-# tests can run with zero sleeps. --no-wait skips only this CI poll, for
-# when the user knows CI is green; the mergeability settle below always
+# tests can run with zero sleeps; the review hold under ci_wait=never uses
+# the same three. --no-wait skips this CI poll and the review hold, for one
+# merge (a root that never waits sets ci_wait=never instead, issue 550);
+# the mergeability settle below always
 # runs (#290), since it guards against this script's own pushes, not CI.
 MERGE_PR_CI_POLL_SECONDS="${MERGE_PR_CI_POLL_SECONDS:-10}"
 MERGE_PR_CI_GRACE_SECONDS="${MERGE_PR_CI_GRACE_SECONDS:-120}"
@@ -1803,6 +1902,37 @@ _ci_count_workflows() {  # reads the actions/workflows JSON on stdin; prints the
           end' "${MERGE_PR_CI_WORKFLOW_LEAVE_OUT[@]}" 2>/dev/null || echo "unknown"
 }
 
+_ci_excluded_verdicts() {  # stdin: {"check_runs":[...]} -- prints the excluded review run's verdicts, comma-joined (conclusion=<c>, or status=<s> while it runs); rc nonzero when jq cannot read it
+    jq -r --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
+        '[(.check_runs // [])[] | select(.name == $x)
+          | if .conclusion == null then "status=" + (.status // "in_progress") else "conclusion=" + .conclusion end]
+         | join(",")' 2>/dev/null
+}
+
+# The review hold's read under ci_wait=never (issue 550): the check-runs
+# of <sha> only. The commit /status API carries CI statuses and nothing of
+# the review, so a failure there must not leave the hold unread.
+# Only an answer whose every page carries a `check_runs` array is a read:
+# an empty body, `{}`, or a page with a null or missing `check_runs` says
+# nothing about the review, and taking it as "no runs" would release the
+# hold unread.
+_ci_review_poll_state() {  # <sha> -- prints "read|<excluded>", or "error|" when the check-runs could not be read
+    local sha="$1" runs_json runs_rc=0 excluded
+    runs_json=$(gh api "repos/${PR_REPO_SLUG}/commits/${sha}/check-runs" -X GET --paginate -f per_page=100 2>/dev/null \
+        | jq -c -s 'if length > 0 and all(.[]; type == "object" and (.check_runs | type) == "array")
+                    then {check_runs: [.[].check_runs[]]}
+                    else error("no check_runs array") end' 2>/dev/null) || runs_rc=$?
+    if [[ $runs_rc -ne 0 ]] || [[ -z "$runs_json" ]]; then
+        echo "error|"
+        return
+    fi
+    if ! excluded=$(_ci_excluded_verdicts <<<"$runs_json"); then
+        echo "error|"
+        return
+    fi
+    echo "read|${excluded}"
+}
+
 _ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none pending failed success error; excluded is a comma-joined list of the excluded run's verdicts (conclusion=<c>, or status=<s> while it is still running), empty when the excluded run is absent
     # "error" (issue #284 review) is distinct from "none": a nonzero `gh
     # api` exit (rate limit, network, 5xx, auth) or unparseable JSON is a
@@ -1837,10 +1967,7 @@ _ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none
     # A null conclusion means the run hasn't finished, so report its
     # `status` (queued / in_progress) rather than inventing a
     # `conclusion=pending` the API never returned (#300 review).
-    excluded=$(jq -r --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
-        '[(.check_runs // [])[] | select(.name == $x)
-          | if .conclusion == null then "status=" + (.status // "in_progress") else "conclusion=" + .conclusion end]
-         | join(",")' <<<"$runs_json" 2>/dev/null || echo "")
+    excluded=$(_ci_excluded_verdicts <<<"$runs_json" || echo "")
     runs_json=$(jq -c --arg x "$MERGE_PR_CI_EXCLUDE_CHECK_RUN" \
         '{check_runs: [(.check_runs // [])[] | select(.name != $x)]}' <<<"$runs_json" 2>/dev/null || echo '{"check_runs":[]}')
     registered=$(jq -n --argjson r "$runs_json" --argjson s "$status_json" \
@@ -1954,7 +2081,40 @@ _wait_for_mergeable() {  # prints the settled `mergeable` value; rc 1 on timeout
     done
 }
 
-if [[ "$NO_WAIT" == false ]]; then
+# Which SHA the pending-review hold is read from (#323): the head before
+# this run's own pushes, i.e. the newest commit on the PR branch that this
+# run did not make. Walk back from HEAD_NOW over exactly the SHAs this run
+# committed (_RUN_COMMITTED_SHAS); the first other commit is the one a
+# review runs on. Reading HEAD_NOW itself would wait on a review
+# re-triggered by our own push, deadlocking every merge the script makes;
+# reading the CI target would miss a review running on a host commit the
+# Step 2 exemption covers (gh's headRefOid lagging behind a host push). A
+# host push landing after ours is the head itself and is never walked
+# over. What it must never follow is the bookkeeping WALK-BACK below, which
+# moves CI_TARGET_SHA to an ancestor whose check-runs say nothing about
+# this head's review (#300 rounds 4-5). Prints nothing with no HEAD_NOW, no
+# local worktree to walk in, or a parent that cannot be read: the caller
+# supplies its fallback (the CI target under ci_wait=wait; under
+# ci_wait=never, issue 550, HEAD_NOW when this run committed nothing, else
+# the reviewed head).
+_ci_review_sha_before_own_pushes() {
+    local hold n=0 own k
+    [[ -n "$HEAD_NOW" && -n "$_ci_wt" ]] || return 0
+    hold="$HEAD_NOW"
+    while [[ -n "$hold" && "$n" -le "${#_RUN_COMMITTED_SHAS[@]}" ]]; do
+        own=false
+        for k in ${_RUN_COMMITTED_SHAS[@]+"${_RUN_COMMITTED_SHAS[@]}"}; do
+            [[ "$k" == "$hold" ]] && { own=true; break; }
+        done
+        [[ "$own" == false ]] && break
+        hold=$(git -C "$_ci_wt" rev-parse --verify --quiet "${hold}^" 2>/dev/null || echo "")
+        n=$((n + 1))
+    done
+    [[ -n "$hold" ]] && printf '%s\n' "$hold"
+    return 0
+}
+
+if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
     echo "  Waiting for CI on \`${CI_TARGET_SHA:0:7}\`..."
     # A failed workflows-count lookup must NOT be assumed to mean "zero
     # workflows" (issue #284 review) — that would let a `gh api` outage
@@ -1982,35 +2142,10 @@ if [[ "$NO_WAIT" == false ]]; then
     _ci_grace_deadline=$((_ci_start + MERGE_PR_CI_GRACE_SECONDS))
     _ci_result=""
     _ci_walked=false
-    # Which SHA the pending-review hold is read from (#323): the head before
-    # this run's own pushes, i.e. the newest commit on the PR branch that
-    # this run did not make. Walk back from HEAD_NOW over exactly the SHAs
-    # this run committed (_RUN_COMMITTED_SHAS); the first other commit is
-    # the one a review runs on. Reading HEAD_NOW itself would wait on a
-    # review re-triggered by our own push, deadlocking every merge the
-    # script makes; reading the CI target would miss a review running on a
-    # host commit the Step 2 exemption covers (gh's headRefOid lagging
-    # behind a host push). A host push landing after ours is the head
-    # itself and is never walked over. What it must never follow is the
-    # bookkeeping WALK-BACK below, which moves CI_TARGET_SHA to an ancestor
-    # whose check-runs say nothing about this head's review (#300 rounds
-    # 4-5). With no HEAD_NOW, no local worktree to walk in, or a parent
-    # that cannot be read, it stays CI_TARGET_SHA as Step 2 decided it.
-    _ci_review_sha="$CI_TARGET_SHA"
-    if [[ -n "$HEAD_NOW" && -n "$_ci_wt" ]]; then
-        _ci_hold="$HEAD_NOW"
-        _ci_hold_n=0
-        while [[ -n "$_ci_hold" && "$_ci_hold_n" -le "${#_RUN_COMMITTED_SHAS[@]}" ]]; do
-            _ci_own=false
-            for _ci_k in ${_RUN_COMMITTED_SHAS[@]+"${_RUN_COMMITTED_SHAS[@]}"}; do
-                [[ "$_ci_k" == "$_ci_hold" ]] && { _ci_own=true; break; }
-            done
-            [[ "$_ci_own" == false ]] && break
-            _ci_hold=$(git -C "$_ci_wt" rev-parse --verify --quiet "${_ci_hold}^" 2>/dev/null || echo "")
-            _ci_hold_n=$((_ci_hold_n + 1))
-        done
-        [[ -n "$_ci_hold" ]] && _ci_review_sha="$_ci_hold"
-    fi
+    # The review hold's SHA (_ci_review_sha_before_own_pushes, above); with
+    # no walk possible it stays CI_TARGET_SHA as Step 2 decided it.
+    _ci_review_sha="$(_ci_review_sha_before_own_pushes)"
+    [[ -z "$_ci_review_sha" ]] && _ci_review_sha="$CI_TARGET_SHA"
     _ci_head_excluded_last=""
     # Whether the review SHA's check-runs have been read at least once
     # (#323 review). Until they have, "no review running" is unknown, not
@@ -2164,19 +2299,22 @@ if [[ "$NO_WAIT" == false ]]; then
             {
                 echo "ERROR: CI checks failed on \`${CI_TARGET_SHA:0:7}\`"
                 [[ -n "$_pr_url" ]] && echo "  See: $_pr_url"
-                echo "  Fix the failure and re-run, or pass --no-wait to skip the CI wait."
+                echo "  Fix the failure and re-run, or pass --no-wait to skip the CI wait for this merge"
+                echo "  (a root that does not gate its merges on CI sets ci_wait=never; see .agent/scripts/ci_wait.sh)."
             } >&2
             exit 1 ;;
         api-error)
             {
                 echo "ERROR: gh api failed repeatedly while checking CI for \`${CI_TARGET_SHA:0:7}\` (rate limit, network, 5xx, or auth) after ${MERGE_PR_CI_GRACE_SECONDS}s"
-                echo "  No merge attempted — re-run once the API is reachable, or pass --no-wait to skip the CI wait."
+                echo "  No merge attempted — re-run once the API is reachable, or pass --no-wait to skip the CI wait for this merge"
+                echo "  (a root that does not gate its merges on CI sets ci_wait=never; see .agent/scripts/ci_wait.sh)."
             } >&2
             exit 1 ;;
         never-registered)
             {
                 echo "ERROR: no checks registered for \`${CI_TARGET_SHA:0:7}\` after ${MERGE_PR_CI_GRACE_SECONDS}s"
                 echo "  if this commit is excluded by workflow path filters, re-run with --no-wait"
+                echo "  (a root whose pull requests run no CI sets ci_wait=never; see .agent/scripts/ci_wait.sh)"
             } >&2
             exit 1 ;;
         timeout)
@@ -2201,8 +2339,105 @@ if [[ "$NO_WAIT" == false ]]; then
             } >&2
             exit 1 ;;
     esac
-else
+elif [[ "$NO_WAIT" == true ]]; then
     echo "  CI wait skipped (--no-wait)"
+elif [[ "$CI_WAIT" == never && "$ALLOW_PENDING_REVIEW" == true ]]; then
+    # ci_wait=never with --allow-pending-review: no CI verdict is read and
+    # no review hold applies, so there is nothing left to read.
+    echo "  ci_wait=never for this root and --allow-pending-review: nothing to wait for (no CI verdict, no review hold)"
+elif [[ "$CI_WAIT" == never ]]; then
+    # ci_wait=never (issue 550): no CI verdict is read — no workflow count,
+    # no commit status, no check-run of any commit but the review SHA's. The
+    # pending-review hold stays (it guards a review a person requested, not
+    # CI): one read of the review SHA's check-runs per poll
+    # (_ci_review_poll_state), a failed read retried until the grace
+    # deadline and then refused as review-unreadable. Its fallback, when the
+    # walk cannot run: HEAD_NOW when this run committed nothing (then it
+    # cannot be this run's own commit, and it is the newer head, the one
+    # `wait` reads too), else the reviewed head, since HEAD_NOW can then be
+    # this run's own record commit.
+    _ci_review_sha="$(_ci_review_sha_before_own_pushes)"
+    if [[ -z "$_ci_review_sha" ]]; then
+        if [[ "${#_RUN_COMMITTED_SHAS[@]}" -eq 0 && -n "$HEAD_NOW" ]]; then
+            _ci_review_sha="$HEAD_NOW"
+        else
+            _ci_review_sha="$HEAD_REVIEWED"
+        fi
+    fi
+    if [[ -z "$_ci_review_sha" ]]; then
+        # Nothing to read (neither head could be learned from GitHub or the
+        # worktree): polling would only time out on an empty SHA, so refuse
+        # at once, as unresolved, never as clear.
+        {
+            echo "ERROR: could not tell which commit a review of PR #${PR_NUMBER} runs on (neither the reviewed head nor the current head could be read), so whether review check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' is still in progress is unknown (CI is not read: ci_wait=never)"
+            echo "  No merge attempted — re-run once GitHub answers, or pass --allow-pending-review to merge without the review state."
+        } >&2
+        exit 1
+    fi
+    echo "  ci_wait=never for this root; checking only for a review still in progress on \`${_ci_review_sha:0:7}\`"
+    _ci_start=$(date +%s)
+    _ci_deadline=$((_ci_start + MERGE_PR_CI_TIMEOUT_SECONDS))
+    _ci_grace_deadline=$((_ci_start + MERGE_PR_CI_GRACE_SECONDS))
+    _ci_result=""
+    _ci_review_read=false
+    _ci_head_excluded_last=""
+    while :; do
+        _ci_head_out=$(_ci_review_poll_state "$_ci_review_sha")
+        if [[ "${_ci_head_out%%|*}" == error ]]; then
+            # A failed read must not drop a hold an earlier poll saw.
+            _ci_excluded="$_ci_head_excluded_last"
+        else
+            _ci_excluded="${_ci_head_out#*|}"
+            _ci_head_excluded_last="$_ci_excluded"
+            _ci_review_read=true
+        fi
+        _ci_review_pending=false
+        [[ "$_ci_excluded" == *status=* ]] && _ci_review_pending=true
+        if [[ -n "$_ci_excluded" ]] && [[ "$_ci_excluded_noted" != "$_ci_excluded" ]]; then
+            if [[ "$_ci_review_pending" == true ]]; then
+                echo "  (check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' ${_ci_excluded}: review still in progress — waiting for it before merging; --allow-pending-review merges without it)"
+            else
+                echo "  (check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' ${_ci_excluded}: review finished — not used to block the merge)"
+            fi
+            _ci_excluded_noted="$_ci_excluded"
+        fi
+        _ci_now=$(date +%s)
+        if [[ "$_ci_review_read" == false ]]; then
+            if [[ "$_ci_now" -ge "$_ci_grace_deadline" ]]; then
+                _ci_result="review-unreadable"; break
+            fi
+        elif [[ "$_ci_review_pending" == true ]]; then
+            if [[ "$_ci_now" -ge "$_ci_deadline" ]]; then
+                _ci_result="review-pending"; break
+            fi
+        else
+            _ci_result="review-clear"; break
+        fi
+        [[ "$MERGE_PR_CI_POLL_SECONDS" -gt 0 ]] && sleep "$MERGE_PR_CI_POLL_SECONDS"
+    done
+    case "$_ci_result" in
+        review-clear)
+            echo "  no review in progress on \`${_ci_review_sha:0:7}\`; CI not read (ci_wait=never)" ;;
+        review-unreadable)
+            {
+                echo "ERROR: could not read the check-runs of \`${_ci_review_sha:0:7}\`, the commit the review runs on, within ${MERGE_PR_CI_GRACE_SECONDS}s, so whether review check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' is still in progress is unknown (CI is not read: ci_wait=never)"
+                echo "  No merge attempted — re-run once the API is reachable, or pass --allow-pending-review to merge without the review state."
+            } >&2
+            exit 1 ;;
+        review-pending)
+            _pr_url=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json url --jq '.url' 2>/dev/null || echo "")
+            {
+                echo "ERROR: review check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' still in progress on \`${_ci_review_sha:0:7}\` after ${MERGE_PR_CI_TIMEOUT_SECONDS}s (CI is not read: ci_wait=never)"
+                [[ -n "$_pr_url" ]] && echo "  See: $_pr_url"
+                echo "  Re-run once the review completes, or pass --allow-pending-review to merge without waiting for it."
+            } >&2
+            exit 1 ;;
+    esac
+else
+    # Unreachable while the check after the ci_wait read holds; kept so a
+    # value that is neither wait nor never can never skip the wait.
+    echo "ERROR: unexpected ci_wait '${CI_WAIT}' at the CI wait; no merge attempted." >&2
+    exit 2
 fi
 
 # --- Step 2 (cont.): Let mergeability settle before merging (#282, #290) ---

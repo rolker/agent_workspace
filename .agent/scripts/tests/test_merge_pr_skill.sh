@@ -74,6 +74,11 @@ elif [ "$1" = "pr" ] && [ "$2" = "comment" ]; then
     [ -n "$body" ] && cat "$body" >> "$GH_FIXTURES_DIR/comments_posted.md"
     exit 0
 elif [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo 0; exit 0
+elif [ "$1" = "api" ]; then
+    # Only the ci_wait=never case reaches `gh api` (every other case passes
+    # --no-wait): the review commit's check-runs, none running. The never
+    # path reads no commit status.
+    echo '{"check_runs":[]}'; exit 0
 else exit 1; fi
 EOF
     chmod +x "$1/stubbin/gh"
@@ -103,7 +108,7 @@ make_sandbox() {
     local sb f
     sb="$(mktemp -d -p "$SANDBOX")"
     mkdir -p "$sb/.agent/scripts" "$sb/stubbin" "$sb/gh_fixtures"
-    for f in _bookkeeping.sh merge_pr.sh worktree_remove.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
+    for f in _bookkeeping.sh merge_pr.sh _ci_wait_setting.sh ci_wait.sh worktree_remove.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
         cp "$REAL_ROOT/.agent/scripts/$f" "$sb/.agent/scripts/"
     done
     printf '#!/usr/bin/env bash\nexit 1\n' > "$sb/stubbin/git-bug"; chmod +x "$sb/stubbin/git-bug"
@@ -149,6 +154,7 @@ before_local=$(git -C "$wt" rev-parse HEAD)
 before_remote=$(git -C "$remote" rev-parse "refs/heads/$SKILL_BR")
 rc=0; out="$(GH_MERGE_EXIT=1 run_merge "$sb" 2>&1)" || rc=$?
 check "banner names the skill" grep -q "Merging PR #$PR (skill research)" <<<"$out"
+check "a workspace skill PR reads the workspace's ci_wait (issue 550)" grep -qF "ci_wait=wait (default: no .agent/workspace_settings in the main checkout)" <<<"$out"
 check "roadmap step is a stated no-op" grep -q "Skill PR — no issue to mark done, skipping roadmap update" <<<"$out"
 check "enforce default stays report-only for a skill PR" grep -q "Review gate (report-only: a skill pull request has no issue timeline" <<<"$out"
 check "one Merge (report-only) comment posted" test "$(record_count "$sb" report-only)" -eq 1
@@ -284,6 +290,25 @@ check "project worktree removed" test ! -e "$pwt"
 check "local branch deleted in the project repo" bash -c "! git -C '$sb/projects/proj' show-ref --verify --quiet 'refs/heads/$pbr'"
 check "remote branch deleted in the project repo" bash -c "! git -C '$pj_remote' show-ref --verify --quiet 'refs/heads/$pbr'"
 check "project synced" grep -q "Project synced" <<<"$out"
+check "a project skill PR reads its project's ci_wait (issue 550)" grep -qF "ci_wait=wait (default: no .agent/projects.d/proj)" <<<"$out"
+
+echo "TEST: a project-repo skill PR takes its project's ci_wait=never (issue 550)"
+sb="$(make_sandbox)"
+make_registered_proj "$sb"
+mkdir -p "$sb/.agent/projects.d"
+printf 'ci_wait=never\n' > "$sb/.agent/projects.d/proj"
+printf 'ci_wait=wait\n' > "$sb/.agent/workspace_settings"
+pj_remote="$sb/projects/proj.premote.git"
+pwt="$sb/projects/proj/worktrees/skill-proj-onboard-project-20261115-090000-1"
+add_worktree "$sb/projects/proj" "$pwt" "$pbr" push
+write_pr_fixture "$sb" "$pj_remote" "$pbr"
+rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" \
+    GH_MERGE_EXIT=0 MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0" test "$rc" -eq 0
+check "the project's value, not the workspace's" grep -qF "ci_wait=never (.agent/projects.d/proj)" <<<"$out"
+check "no CI wait" bash -c "! grep -q 'actions/workflows' '$sb/gh_calls.log'"
+check "the review hold still read" grep -qF "checking only for a review still in progress on" <<<"$out"
 
 echo "TEST: a project checkout with no origin is refused early"
 sb="$(make_sandbox)"
