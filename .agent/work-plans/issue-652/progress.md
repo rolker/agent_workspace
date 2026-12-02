@@ -657,3 +657,31 @@ Gemini ran (EXIT=0) on the title, URL and final diff only. Its four findings wer
 - [ ] (suggestion) onboard-project "With one distro the root stays flat" wording — left open by the host's scope — `.claude/skills/onboard-project/SKILL.md:309`
 
 Suites run: `test_register_project.sh` 450 passed, 0 failed; `test_register_session_root.sh` 100 passed, 0 failed. The full pre-commit pass is left to the host; the other suites that name register_project.sh were not run here. The seven suggestions of the earlier pre-push review stay open, as the host scoped.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 16:03 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass for the cold read's must-fix, no second round)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on d58ea384127227bb627376cb0abf80ecfe7f09f1, contains main fd83ef95d787e787fb0591f8ce07d2a204270ec1
+
+Run in the issue's worktree with `pre-commit run --files` over the branch's changed files: exit 0, every hook passed or had no files, the script-tests suite hook included. The head was pushed before this entry.
+
+The Gemini cold read of pull request 658 (6e94d9d8) was changes-requested with one must-fix: the parent walk in `register_project.sh` was skipped silently when the nearest existing directory could not be entered. The one fix pass (ab2bafb4) refuses there, with a test that fails on the old code. No PR-mode re-review is dispatched; the must-fix and its fix go to the owner with the merge question.
+
+### Suggestions left open, deferred to one follow-up issue at the merge
+From the cold read:
+- `.agent/project_types/ros2_colcon/adapter.sh:2118`: `adapter setup --manifest a:b` treats only a regular file as local, so an existing directory or dangling link of that name goes to `init` as a location, where registration refuses it as not a regular file. (Also raised by the pre-push review.)
+- `.claude/skills/onboard-project/SKILL.md:309`: "With one distro the root stays flat" can be read as overriding `--distro-dirs` when the user asks for it; add "unless the user asks for `--distro-dirs`".
+From the pre-push review (37f02c53), unchanged:
+- `.claude/skills/onboard-project/SKILL.md:373`: `cd '<root>' && "$WS_ROOT/..."` with the `|| echo .` fallback.
+- `.agent/project_types/ros2_colcon/adapter.sh:1179`: `[ ! -r ]` is also true when a concurrent sync removed `layers.txt`; the message then says "(permissions)".
+- `.agent/scripts/tests/test_register_project.sh:1003` and the `a:b|a:b` row in `test_ros2_colcon.sh`: rows that also pass on the old code.
+- `.agent/scripts/tests/test_ros2_colcon.sh:5313`: `$margs` carries `$sb` unquoted.
+- `docs/design.md:571`: "asks one yes before anything is fetched" could add the yes per extra distro.
+(The pre-push review's suggestion on `register_project.sh:947` is the cold read's must-fix, now fixed.)
+
+Outside reviewers: Gemini ran in the review round and as the cold read, and found things of substance in both; Codex failed on a usage limit in the review round and is skipped for 2026-12-02. Copilot was not requested.
