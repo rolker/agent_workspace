@@ -921,9 +921,13 @@ has "$RI" "run-issue step 7: the host's full pass runs before the publish dialog
     'The pass runs on the exact head that will be pushed' \
     'a run that was cut off has not passed' \
     'that skill'"'"'s step 2 takes it as its open finding until a fix pass'"'"'s `## Implementation` with `**Status**: complete` follows that checkpoint (a `partial` or `failed` one leaves it open, so a retry still fixes it).'
-has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint" \
-    'After publish, CI on each push is the check on a fix pass'"'"'s commits' \
-    'confirmed before the merge checkpoint, never assumed'
+# Issue 550, the merge-script part: that check holds where the root's
+# ci_wait is wait, read with ci_wait.sh, never from memory.
+has "$RI" "run-issue step 9: after publish CI on each push is the check, confirmed before the merge checkpoint, where the root's ci_wait is wait" \
+    'Where this root'"'"'s `ci_wait` is `wait`, after publish CI on each push is the check on a fix pass'"'"'s commits' \
+    'confirmed before the merge checkpoint, never assumed' \
+    '"$WS_ROOT/.agent/scripts/ci_wait.sh" --root workspace --source' \
+    'Never write a root'"'"'s choice into this skill'"'"'s reasoning from memory; read it.'
 # Issue 550 part 2a (owner, 2026-11-30, O1, P1, P2): the host's full pass
 # runs again before the merge question and on his merge answer, on the
 # branch trial-merged with main, and records what it read so the next check

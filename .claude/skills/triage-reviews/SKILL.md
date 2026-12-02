@@ -455,7 +455,7 @@ could not read the check-runs — `/run-issue`
 step 9 dispatches this skill once the *review sources* are in, without
 waiting for CI (issue #314). Record `pending` rather than guessing at a
 verdict; where the root's `ci_wait` is `wait` (the default;
-`.agent/scripts/ci_wait.sh` prints it), the caller re-checks CI before
+`$WS_ROOT/.agent/scripts/ci_wait.sh` prints it), the caller re-checks CI before
 the merge checkpoint and `merge_pr.sh` gates the merge on CI either way.
 Under `never` neither waits for CI, and the value is still recorded as
 read.

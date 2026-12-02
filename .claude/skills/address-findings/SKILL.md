@@ -276,7 +276,7 @@ the push and again before the merge question when code changed or main
 moved, and CI after the push: `make lint` runs every hook on all files on
 pushes to `main`, `feature/**` and `fix/**` and on PRs to main, and
 `merge_pr.sh` waits for it where the root's `ci_wait` is `wait` (the
-default; `.agent/scripts/ci_wait.sh` prints a root's value).
+default; `$WS_ROOT/.agent/scripts/ci_wait.sh` prints a root's value).
 
 ### Next step
 
