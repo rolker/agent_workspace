@@ -1105,8 +1105,8 @@ The owner asked for one unattended job that runs every background check, where a
 script, whose results the sit-rep reads, for the workspace and for projects of many repos (#644,
 2026-12-02). Where the settings and the result store live were the host's choices (#644 Checkpoint
 2026-12-02 08:46), following where this file already keeps per-machine paths, and the result file's
-shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 builds the runner below; no check is
-installed yet.
+shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 built the runner
+below and part (b) the first check, done-and-never-closed.
 
 - The runner is `.agent/scripts/background_checks.sh` (`run`, `mark-wrong`). It reads the machine's
   settings and registry from the main checkout and runs nothing for a root that has not switched
@@ -1152,6 +1152,17 @@ installed yet.
   and counted inside the check's time), and records a difference as `failed: changed
   during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
   since a fetch or another session moves them, nor is an edit to an untracked file already there.
+- The first check, `done_not_closed` (part (b)), reads a root's open issues and roadmap notes through
+  an item reader (GitHub issues, only from repos the signed-in account can push to, and the roadmap at
+  its default branch; a local-file reader needs no change outside the reader), finds evidence through
+  git alone across every repo of the root (adding the root's own repository as `_root` when the repo
+  list lacks it, outside the backstop's comparison), and asks the local model for a verdict. Only
+  "done" and "partly done" with a citation verified in code become findings. Every process its model's
+  tools can cause goes through one wrapper that allows only read-only git commands with model values
+  in fixed positions; each item's time is bounded, so it stops starting items in time to keep the
+  night's findings. Its judgements stay in its state directory, so an unchanged item is not judged
+  again; it takes `mark-wrong` and counts findings shown, marked wrong and closed afterwards. The
+  detail is in `.agent/knowledge/background_checks.md`.
 
 **Target**
 
@@ -1160,12 +1171,6 @@ Status: `decided, not built`
 The rest of #644 (owner's request, 2026-12-02), one pull request each; each item moves to `Now` in
 the pull request that builds it.
 
-- Proposed: the first check, done-and-never-closed (part (b)), reads a root's open issues and roadmap
-  rows through an item reader (GitHub issues first; a local-file reader needs no change outside the
-  reader), finds evidence through git alone across every repo of the root, asks the local model for a
-  verdict, keeps its judgements in its state directory so an unchanged item is not judged again, takes
-  `mark-wrong`, and counts findings shown, marked wrong and closed afterwards. Every process it starts
-  goes through one wrapper that allows only read commands.
 - Proposed: the sit-rep reads the result file for its root and shows findings, failed and skipped
   checks, a run older than two days and the three counts under Problems (part (c)).
 - Proposed: a systemd user timer runs the job nightly, catches up a missed night, and is killed at
@@ -1394,6 +1399,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-01 | Merge gate, Rules, Decision register, Registry and adapters | Each root chooses whether a merge waits for CI (issue 550, the merge-script part): `ci_wait`, `wait` (the default) or `never`, the workspace's in the tracked `.agent/workspace_settings` read from the main checkout, a project's in its `projects.d/<name>`; one helper and `ci_wait.sh`; under `never` no CI verdict is read and the review hold stays; the Rules row and the 0004 and 0005 register rows say the wait is per root; Registry and adapters names the new key and file | #550 | 1368 |
 | 2026-12-02 | Background checks, Registry and adapters | New section (issue 644 part (a)): the background-check runner `background_checks.sh`, the roots it runs for (`_workspace` by `background_checks` in `.agent/settings.local`, a project by the same key in its settings file), the settings keys, the repo list from the existing `repos` verb (with the `ros2_colcon` gap named), the check contract, ran, skipped and failed with reasons and the time limits, the result file and the read-only backstop; a `Target` block for parts (b) to (d). The settings home and result location are the host's choices (Checkpoint 2026-12-02 08:46), listed for the owner's veto. Registry and adapters names the new keys in two sentences. The new section is 71 lines, past the 60-line prompt: the detail is in the script's header and `.agent/knowledge/background_checks.md` | #644 | 1428 |
 | 2026-12-02 | Change log | Main merged into issue 644's branch after #550's merge-script part landed (pull request 642): the rows of both sides are kept, #550's (already on main) before #644's, and their line counts are each side's own file at the time; the Registry and adapters sentence on the settings file names both new keys, `ci_wait` and `background_checks`; this row's count is the merged file's | #644 | 1447 |
+| 2026-12-02 | Background checks | Issue 644 part (b): the first check, `done_not_closed`, moves from `Target` to `Now` (one bullet: the item readers, git-only evidence across every repo with `_root` outside the backstop, the read-only wrapper, verified citations, the per-item time bound, state and `mark-wrong`); the contract bullet names `BG_DEADLINE` and the finding field checks (evidence entries, `first_seen` a real date). The section grows by 8 lines, to 82 | #644 | 1456 |
 
 ## Glossary
 

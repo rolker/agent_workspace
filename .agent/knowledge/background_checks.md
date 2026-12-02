@@ -98,8 +98,9 @@ itself says the rest, such as `no items` (the root has no issues and no roadmap 
 ## Read-only
 
 A check reads; it never writes to a repo or a forge. It does not commit, check out, fetch, push, stage
-or edit a file in a repo, and does not close, edit or comment on an issue or pull request. Part (b)
-enforces this inside the check, through one process wrapper that allows only read commands.
+or edit a file in a repo, and does not close, edit or comment on an issue or pull request. The
+`done_not_closed` check enforces this inside itself, through one process wrapper that allows only read
+commands (below).
 
 The runner adds a backstop that does not rely on the check: before the check's `describe` and after
 its `run` (or after a skip decided once `describe` ran) it records, for each repo (told apart by its
@@ -157,6 +158,74 @@ Try a check by hand without the timer:
 .agent/scripts/background_checks.sh run --root _workspace --check <name>
 jq . <background_results>/_workspace/results.json
 ```
+
+## The done-and-never-closed check
+
+`.agent/background_checks/done_not_closed` (issue #644 part (b)) looks for work that was done and
+never closed. For each open issue and roadmap note of a root, a local model with read-only tools reads
+the root's repos at their default branches and answers done, partly done or not done. Only "done" and
+"partly done" become findings, and only with a citation the code has verified (a commit on the repo's
+default branch, or a file that exists there). `describe` says `needs: model card`, `timeout: 3000` and
+`mark_wrong: yes`. Switch it on with `background_checks=done_not_closed`; `background_max_items`
+(default 60) caps the items the model judges per night.
+
+It is a bash shim and a Python library (`done_not_closed_lib/`, standard library only, run as
+`python3 -I -B`, so no bytecode is written into the workspace repo). The shim prepares a work
+directory with the tracked helpers, so each rule stays in one place: the default branch of each repo
+(`_resolve_default_branch.sh`; a repo whose default branch does not resolve is not searched, never
+read at HEAD), its GitHub slug (`extract_gh_slug`), the roadmap's rows at the default branch
+(`sitrep_root.sh`'s `roadmap_default`, `_roadmap_issue_rows.sh`) and the stale rows and part-merged
+issues (`sitrep_carried.sh`).
+
+What it reads:
+
+- Open issues through `gh issue list`, only from repos the signed-in account can push to (`gh repo
+  view` answers ADMIN, MAINTAIN or WRITE), so a third-party repo of a manifest does not fill the
+  night; a failed permission lookup leaves that repo out for the night (`slug_unchecked`). A list as
+  long as its limit (1000) is not complete: nothing in that repo is taken as closed. Comments are shown
+  to the model but are not part of an item's fingerprint.
+- Roadmap status-table rows with no issue and a status that is not finished (the sit-rep's finished
+  test), and bullets under a `To Consider` or `Unphased` heading. A row that names an issue is never an
+  item: its issue is read when it is open and one of the root's, a closed one is a stale row the
+  sit-rep shows, and another repository's issue is not the root's to judge.
+- An issue with merged "Part of" pull requests is judged like any other, with what the latest of them
+  says is left given to the model as a hint.
+- Evidence comes from git alone, from every repo of the root: a merged pull request's text is its
+  merge or squash commit's message on the default branch.
+
+The root's own repository: a `ros2_colcon` project's `repos` answer lists its package repos only. When
+the root is the top of its own repository and the repo list does not hold it, the check adds it as
+`_root`. `_root` is outside the runner's backstop, which compares the repos of `BG_REPOS` only (the
+contract gives a check no way to add a repo to that list), so the check's wrapper is its only guard. A
+manifest repository that is not the root stays a known gap.
+
+The wrapper. Anyone can file an issue, so an item's text is untrusted; it steers the model, and every
+pattern, ref and path the model gives reaches git on this machine. The model's tools never write,
+reach the network, run a command or read outside the root's repos. Every process a tool call can
+cause is started by `readonly_exec.run`: only `git -C <a repo of the root>` with `grep log show diff
+rev-parse cat-file ls-tree rev-list for-each-ref blame`, never a shell and never `gh`. A model value
+goes only after `-e`, `--grep=`, `--end-of-options` or `--`, never starts with `-`, and a path is
+checked as text (relative, no `..`); files are read from git trees, which print a symlink's target and
+never follow it. A ref is resolved once to a sha that must be reachable from the default branch (no
+stash, reflog entry or other branch). Git runs with no global or system config, no replace objects,
+literal pathspecs, `--no-ext-diff --no-textconv`, and `core.fsmonitor=false`, `diff.external=` and
+`core.pager=cat` set through `GIT_CONFIG_COUNT`; each call is capped at 60 seconds (less when the item
+has less) and 200 KB. The module's header lists how each command is built. The model's answer is
+untrusted too: it is parsed against a schema and each citation is checked in code.
+
+Time: each item has a 180-second wall for its tool rounds, tested before every request and every tool
+call, and each git call is capped at the item's remaining time. The worst an item can take is 590
+seconds (`judge.py` adds it up), so the check starts no item with less than 620 seconds left before
+`BG_DEADLINE`, then writes its files and exits 0: the night's findings are kept. Items not reached go
+first the next night.
+
+State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_wrong.log`. An item is
+judged again when it is new, its title or body changed, the check's version changed, or its last answer
+was not done (or not judged) and a repo's default branch moved. `mark-wrong <id>` takes a finding
+shown now and appends one line (safe while a run is going); the finding stays hidden until the item
+closes or its title or body changes. The measure counts findings shown, marked wrong and closed
+afterwards; `counts.json` says what each item came to (judged, reused, malformed, uncited,
+not_judged_time and the rest).
 
 ## The result file
 
