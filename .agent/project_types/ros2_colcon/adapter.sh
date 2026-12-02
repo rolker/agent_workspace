@@ -1994,7 +1994,8 @@ _rc_setup_already_refusal() {
 # the manifest file, and both go to init straight after it (the tool's git
 # form); they are refused without --manifest. A value that starts with '-'
 # is refused for all three, but for a --manifest that is an existing file
-# (--yes: the question before
+# (passed made absolute, as is a relative name that is no file but a
+# path by the tool's rule; init runs in the root) (--yes: the question before
 # fetching is the session's, asked with the tool's show first), its output
 # and exit status passed through. Registration with --manifest calls it
 # for a missing or empty root, after its own checks (a URL or git location
@@ -2107,6 +2108,17 @@ _rc_setup_from_manifest() {
     if [ -z "$mpath" ] && [ -f "$manifest" ] && [[ "$manifest" != /* ]]; then
         manifest="$PWD/$manifest"
         manifest="$(CDPATH='' cd -- "$(dirname -- "$manifest")" && pwd -P)/$(basename -- "$manifest")"
+    elif [ -z "$mpath" ] && [[ "$manifest" != /* ]]; then
+        # No file by that name here. A path by the tool's own rule (no ':'
+        # before the first '/', _colon_before_slash in its manifest.py) is
+        # made absolute from the calling directory, lexically (its
+        # directory may not exist), so init in the root does not read it
+        # from there and its refusal names the path meant; a location (a
+        # ':' before any '/') is passed as given.
+        local before="${manifest%%:*}"
+        if [ "$before" = "$manifest" ] || [[ "$before" == */* ]]; then
+            manifest="$PWD/$manifest"
+        fi
     fi
     # The directories made here, the shallowest first.
     d="$root"

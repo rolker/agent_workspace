@@ -153,7 +153,11 @@ nearest existing directory of the root resolved through its links), a dry run to
 `cd <dir> && repos-manifest init <file> [--distro-dirs] --distro <distro> [--role <role>]
 [--with <group>]... [--fetch-from <prefix>] --yes`, `--distro-dirs` only when it was given
 (without it, a flat root, issue 625): `--yes` because the question before
-fetching is the session's, asked with `repos-manifest show` first. Then the usual gate runs
+fetching is the session's, asked with `repos-manifest show` first. `<file>` reaches `init`
+absolute, since `init` runs in the root: an existing file by its own physical path, and a
+relative name that is no file but a path by the tool's rule (no `:` before the first `/`)
+made absolute from the calling directory, so `init`'s refusal names the path meant; a
+location is passed as given. Then the usual gate runs
 the adapter's `validate`. When `init` makes nothing, the directories made for it are removed;
 when it made the system and a clone or a later check failed, nothing in the directory is
 removed and the next step named is the tool's `sync`, then registering the directory without `--manifest`.

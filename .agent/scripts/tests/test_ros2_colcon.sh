@@ -5269,6 +5269,17 @@ test_setup_from_manifest() {
     assert_eq "the root and the directory made above it are removed; the one that was there stays" \
         "gone gone kept" "$([ -e "$root" ] && echo kept || echo gone) $([ -e "$sb/roots/deep" ] && echo kept || echo gone) $([ -d "$sb/roots" ] && echo kept || echo gone)"
     rm -f "$sb/tool.log"
+    # A relative name that is no file here but a path by the tool's rule
+    # (no ':' before the first '/') is passed made absolute from the
+    # calling directory, as init runs in the root (issue 652); a location
+    # (a ':' before any '/') is passed as given.
+    local rel
+    for rel in "m/none.yaml|$sb/m/none.yaml" "./x:y.yaml|$sb/./x:y.yaml" "none.yaml|$sb/none.yaml" "a:b|a:b"; do
+        rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "${rel%%|*}" --distro fakefox 2>&1)" || rc=$?
+        assert_eq "--manifest ${rel%%|*} (no such file): init is given ${rel#*|}" \
+            "TOOL_RAN_IN:$root ARGS:init ${rel#*|} --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+        rm -f "$sb/tool.log"
+    done
     # A root that existed, empty: init refusing leaves it.
     mkdir -p "$root"
     rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
