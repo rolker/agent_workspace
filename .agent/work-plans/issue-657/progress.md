@@ -69,3 +69,19 @@ issue: 657
 - [ ] Decide Path 6's checks before planning: use `gh-issue 267 closed` or another supported check, or reword Done when to accept unchecked lines with the part row carrying the next step.
 - [ ] Quote the #550 and "starting with daily" words exactly in Path 3's paragraph; word the two new Path 3 lines so they promise no more than "runs on a schedule and a failed run shows in the sit-rep".
 - [ ] Update `docs/design.md` lines 105 and 110 and the sit-rep skill's line 709 example in the same PR, and add a six-path test case beside the frozen five-path fixture.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 15:08 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan; none changes what the issue asks for)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review left five open actions, all about how the roadmap edit is carried out. They go to the plan as directions. The owner asked this session to drive the issue on 2026-12-02 ("can you also orchestrate 657").
+
+### Decisions made (owner may veto)
+- Path 6's two lines get no check for now, because the Direction grammar has no check kind for "the tool's own roadmap lines are true" or "lives in its own repository", and no issue stands behind either. The sit-rep then shows them as unchecked, and the manifest tool's next step keeps coming from the sub-roadmap pointer table, as today. "Done when" is read accordingly: Path 6 appears as a path row, and the tool's next step is the one the part row already reports — undoing it: add a check to either line when one exists.
+- The two new Path 3 lines promise no more than the issue says: the suite runs on a schedule on a machine of the owner's as a background check, and a failed run shows in the sit-rep. Nothing about opening an issue or holding merges — undoing it: none needed.
+- The issue's "Open points" are not touched: no Path 5 text, no Path 3 line about known failing checks, nothing on the Change log table.
+- The same pull request updates the places that say five: the roadmap's two sentences, the Direction row and the #560 sentence of docs/design.md, the example in the sit-rep skill, and a six-path test case beside the frozen five-path fixture.
