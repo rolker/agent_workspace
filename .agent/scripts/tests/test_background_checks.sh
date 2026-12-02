@@ -1210,6 +1210,26 @@ EOF
     [ -z "$left" ] || kill "$left" 2>/dev/null || true
 }
 
+test_git_dir_from_the_caller_ignored() {
+    echo "TEST: GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE set by the caller neither blind the backstop nor reach a check"
+    local d p other
+    d="$(make_sandbox)"
+    settings "$d"
+    p="$(make_single_project "$d" alpha "writer envprobe")"
+    other="$d/other"
+    mkdir -p "$other"
+    echo x > "$other/f"
+    gitq -C "$other" init --quiet
+    gitq -C "$other" add -A
+    gitq -C "$other" commit --quiet -m other
+    mkcheck "$d" writer 'needs:\n' "        echo more >> '$p/README'"
+    mkcheck "$d" envprobe 'needs:\n' '        echo "${GIT_DIR-unset} ${GIT_WORK_TREE-unset} ${GIT_INDEX_FILE-unset}" > "$BG_OUT/reason"; exit 75'
+    GIT_DIR="$other/.git" GIT_WORK_TREE="$other" GIT_INDEX_FILE="$other/.git/index" \
+        bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "writer: the change is seen" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+    assert_eq "the check does not inherit them" "skipped: unset unset unset" "$(st "$d" alpha envprobe)"
+}
+
 test_describe_write_seen() {
     echo "TEST: backstop: a write made by describe is seen (the baseline is taken before describe)"
     local d p
@@ -1302,6 +1322,7 @@ ALL_TESTS=(
     test_signal_after_check_exited
     test_leftover_worker_stopped
     test_describe_leftover_does_not_hold_the_run
+    test_git_dir_from_the_caller_ignored
     test_describe_write_seen
     test_snapshots_inside_the_budget
 )

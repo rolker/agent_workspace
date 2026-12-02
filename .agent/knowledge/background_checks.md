@@ -49,6 +49,10 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
 
+Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
+`git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and
+for every check: a check reaches its repos by the paths in `BG_REPOS`.
+
 The exit code says what happened:
 
 - `0` ran, also when it found nothing. An empty or absent `findings.jsonl` is "ran, nothing found",

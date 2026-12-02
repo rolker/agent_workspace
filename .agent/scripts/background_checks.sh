@@ -65,7 +65,9 @@
 # `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
 # BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
 # BG_MODEL_URL, runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
-# $BG_OUT/reason) or anything else (failed).
+# $BG_OUT/reason) or anything else (failed). Git's repository-selecting
+# variables (GIT_DIR and the rest of `git rev-parse --local-env-vars`) are
+# removed at the start, for the runner and every check alike.
 #
 # Time limits: the run has a deadline (background_run_limit). A check runs
 # under `timeout --kill-after=<grace> <min(its timeout, time left - grace -
@@ -100,6 +102,20 @@
 # 130 or 143 stopped by HUP, INT or TERM.
 
 set -euo pipefail
+
+# Git's repository-selecting variables (GIT_DIR, GIT_WORK_TREE,
+# GIT_INDEX_FILE and the others `git rev-parse --local-env-vars` lists)
+# override `git -C`. Every repo the runner looks at, and every repo a check
+# is given, is named by path, so they are removed for the runner and all it
+# starts (the adapter, the snapshots, the checks). The fixed names cover a
+# git that cannot list them.
+for _git_var in GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS \
+    GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE \
+    GIT_GRAFT_FILE GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX \
+    GIT_SHALLOW_FILE GIT_COMMON_DIR $(git rev-parse --local-env-vars 2>/dev/null || true); do
+    unset "$_git_var"
+done
+unset _git_var
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 WS_COPY="$(dirname "$(dirname "$SCRIPT_DIR")")"
