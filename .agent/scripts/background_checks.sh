@@ -261,7 +261,7 @@ probe_card() {
 # Repos are told apart by path: two repos can share a name (ros2_colcon
 # names each package repo by its directory, in every layer).
 repo_snapshot() {
-    local repos="$1" line name path head idx st sym ref
+    local repos="$1" line name path head idx st wt sym ref
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%%:*}"; path="${line#*:}"
@@ -275,11 +275,15 @@ repo_snapshot() {
         head="$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" || head="-"
         idx="$( { git -C "$path" ls-files -s 2>/dev/null || echo "ls-files failed"; } | sha256sum | cut -c1-64)"
         st="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo "status failed"; } | sha256sum | cut -c1-64)"
+        # The content of modified tracked files (working tree against the
+        # index; the index hash covers staged content), so an edit to a file
+        # that was already modified is seen too.
+        wt="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" diff --no-ext-diff --no-textconv --binary 2>/dev/null || echo "diff failed"; } | sha256sum | cut -c1-64)"
         ref="-"
         if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
             ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"
         fi
-        printf '%s\t%s\t%s\n' "$path" "$name" "$(printf '%s %s %s %s' "$head" "$idx" "$st" "$ref" | sha256sum | cut -c1-64)"
+        printf '%s\t%s\t%s\n' "$path" "$name" "$(printf '%s %s %s %s %s' "$head" "$idx" "$st" "$wt" "$ref" | sha256sum | cut -c1-64)"
     done < "$repos"
 }
 

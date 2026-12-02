@@ -713,6 +713,20 @@ test_store_inside_repo() {
     assert_eq "nothing ran" "ran: " "$(jq -r '.checks.nothing | "\(.status): \(.reason)"' "$d/ws/inside/_workspace/results.json")"
 }
 
+test_backstop_already_dirty() {
+    echo "TEST: backstop: an edit to a tracked file that was already modified is seen; an unchanged dirty file is not"
+    local d p
+    d="$(make_sandbox)"
+    mkcheck "$d" editor 'needs:\n' '        while IFS=: read -r n path; do echo more >> "$path/README"; done < "$BG_REPOS"'
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    settings "$d"
+    p="$(make_single_project "$d" alpha "nothing editor")"
+    echo "dirty before the run" >> "$p/README"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "nothing: ran" "ran: " "$(st "$d" alpha nothing)"
+    assert_eq "editor: changed" "failed: changed during check alpha" "$(st "$d" alpha editor)"
+}
+
 test_check_with_bad_previous_file() {
     echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
     local d rc=0
@@ -760,6 +774,7 @@ ALL_TESTS=(
     test_backstop_repo_identity
     test_backstop_broken_repo
     test_store_inside_repo
+    test_backstop_already_dirty
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
