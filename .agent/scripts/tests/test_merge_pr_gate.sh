@@ -3515,6 +3515,23 @@ else
     fail "(cw-no-walk-newer) (rc=$rc out=${out:0:700})"
 fi
 
+echo "TEST: ci_wait=never, no head readable at all: refuses at once, no poll of an empty SHA (review S4)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+git -C "$sb" worktree remove --force "$(ci_wt "$sb")" >/dev/null 2>&1
+set_ws_ci_wait "$sb" "ci_wait=never"
+fixture="$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.json"
+jq -c 'del(.headRefOid)' "$fixture" > "$fixture.tmp" && mv "$fixture.tmp" "$fixture"
+write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(MERGE_PR_CI_TIMEOUT_SECONDS=5 MERGE_PR_CI_GRACE_SECONDS=5 run_merge_wait "$sb" 2>&1)" || rc=$?
+if ! merged_called "$sb" && [[ $rc -eq 1 ]] \
+    && [[ "$out" == *"could not tell which commit a review of PR #${PR} runs on"*"(CI is not read: ci_wait=never)"* ]] \
+    && [[ "$out" != *"checking only for a review still in progress"* ]] \
+    && ! grep -q 'commits/' "$sb/gh_calls.log" 2>/dev/null; then
+    pass "(cw-no-sha) ci_wait=never, no review SHA: refused at once, nothing polled, no merge"
+else
+    fail "(cw-no-sha) (rc=$rc out=${out:0:700})"
+fi
+
 echo "TEST: ci_wait=wait explicit, key absent and file absent each wait as before"
 for cw_case in explicit no-key no-file; do
     sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"

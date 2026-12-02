@@ -2359,6 +2359,16 @@ elif [[ "$CI_WAIT" == never ]]; then
             _ci_review_sha="$HEAD_REVIEWED"
         fi
     fi
+    if [[ -z "$_ci_review_sha" ]]; then
+        # Nothing to read (neither head could be learned from GitHub or the
+        # worktree): polling would only time out on an empty SHA, so refuse
+        # at once, as unresolved, never as clear.
+        {
+            echo "ERROR: could not tell which commit a review of PR #${PR_NUMBER} runs on (neither the reviewed head nor the current head could be read), so whether review check-run '${MERGE_PR_CI_EXCLUDE_CHECK_RUN}' is still in progress is unknown (CI is not read: ci_wait=never)"
+            echo "  No merge attempted — re-run once GitHub answers, or pass --allow-pending-review to merge without the review state."
+        } >&2
+        exit 1
+    fi
     echo "  ci_wait=never for this root; checking only for a review still in progress on \`${_ci_review_sha:0:7}\`"
     _ci_start=$(date +%s)
     _ci_deadline=$((_ci_start + MERGE_PR_CI_TIMEOUT_SECONDS))
@@ -2367,12 +2377,7 @@ elif [[ "$CI_WAIT" == never ]]; then
     _ci_review_read=false
     _ci_head_excluded_last=""
     while :; do
-        if [[ -n "$_ci_review_sha" ]]; then
-            _ci_head_out=$(_ci_review_poll_state "$_ci_review_sha")
-        else
-            # No SHA to read at all: unresolved, as a failed read is.
-            _ci_head_out="error|"
-        fi
+        _ci_head_out=$(_ci_review_poll_state "$_ci_review_sha")
         if [[ "${_ci_head_out%%|*}" == error ]]; then
             # A failed read must not drop a hold an earlier poll saw.
             _ci_excluded="$_ci_head_excluded_last"
