@@ -661,3 +661,11 @@ Pull request 647 (part (a): the runner, the check contract and the results file)
 - Deferred to part (d) by the owner on 2026-12-02: the unit sets `KillMode=mixed` and a `TimeoutStopSec` that covers the runner's stop, and the snapshot retaken after a signal is capped.
 - Part (c): the owner asked whether results "relevant to the context will be reported and considered as well" (2026-12-02). So besides listing the findings under Problems, the sit-rep notes on a path's next step when the nightly check judged that step's issue done or partly done.
 - Known gap from part (a): for a `ros2_colcon` project the adapter's `repos` answer lists the package repos only; part (b) says what the check does about a repository at the project's root.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:16 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `9f1c3e9d`
+
+Revision of the plan after part (a) merged (pull request 647): part (a) marked delivered, part (b), the done-and-never-closed check, given in full against the merged runner (Python standard-library library behind a bash shim that reuses the tracked helpers; GitHub issues reader through `gh` with the reason `_issue_helpers.sh` is not used; roadmap reader; git-only evidence at the default ref; read-only wrapper; model loop with bounds; verified citations; state with safe mark-wrong; `evidence` and `first_seen` validation), parts (c) and (d) in outline. Follow-up issue 648 is not taken in.
