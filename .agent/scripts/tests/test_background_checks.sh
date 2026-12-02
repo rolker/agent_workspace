@@ -298,7 +298,7 @@ test_one_root_many_outcomes() {
     mkcheck "$d" skipper 'needs:\n' '        echo "no items" > "$BG_OUT/reason"; exit 75'
     mkcheck "$d" noexec 'needs:\n' '        exit 0'
     chmod -x "$d/checks/noexec"
-    mkcheck "$d" measured 'needs:\n' '        echo "{\"id\":\"x#1\",\"title\":\"t\"}" > "$BG_OUT/findings.jsonl"
+    mkcheck "$d" measured 'needs:\n' '        echo "{\"id\":\"x#1\",\"title\":\"t\",\"summary\":\"s\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}" > "$BG_OUT/findings.jsonl"
         echo "{\"shown\":1,\"marked_wrong\":0,\"closed_after\":0}" > "$BG_OUT/measure.json"
         echo "{\"items\":3}" > "$BG_OUT/counts.json"; exit 0'
     mkcheck "$d" badout 'needs:\n' '        echo "not json" > "$BG_OUT/findings.jsonl"; exit 0'
@@ -332,7 +332,7 @@ test_model_and_card() {
     echo "TEST: model and card pre-skips: unset, not installed, installed; card busy; card command broken"
     local d url
     d="$(make_sandbox)"
-    mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        echo "{\"id\":\"m\",\"summary\":\"$BG_MODEL@$BG_MODEL_URL\"}" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        echo "{\"id\":\"m\",\"title\":\"t\",\"summary\":\"$BG_MODEL@$BG_MODEL_URL\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}" > "$BG_OUT/findings.jsonl"'
     mkcheck "$d" cardcheck 'needs: card\n' '        exit 0'
     mkcheck "$d" plain 'needs:\n' '        exit 0'
     printf '#!/bin/sh\necho 5\n' > "$d/idle"; printf '#!/bin/sh\necho 3\necho 85\n' > "$d/busy"
@@ -641,7 +641,7 @@ test_large_output() {
     local d reason
     d="$(make_sandbox)"
     mkcheck "$d" big 'needs:\n' '        pad="$(head -c 1000 /dev/zero | tr "\\0" x)"
-        for i in $(seq 1 200); do printf "{\"id\":\"f%s\",\"pad\":\"%s\"}\n" "$i" "$pad"; done > "$BG_OUT/findings.jsonl"'
+        for i in $(seq 1 200); do printf "{\"id\":\"f%s\",\"title\":\"t\",\"summary\":\"%s\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}\n" "$i" "$pad"; done > "$BG_OUT/findings.jsonl"'
     mkcheck "$d" loud 'needs:\n' '        head -c 200000 /dev/zero | tr "\\0" y >&2; echo >&2; exit 1'
     settings "$d" "background_checks=big loud example"
     bg "$d" run >/dev/null 2>&1 || true
@@ -826,7 +826,7 @@ test_findings_one_object_per_line() {
     d="$(make_sandbox)"
     mkcheck "$d" pretty 'needs:\n' '        printf "{\n  \"id\": \"a\"\n}\n" > "$BG_OUT/findings.jsonl"'
     mkcheck "$d" twoonline 'needs:\n' '        printf "{\"id\":\"a\"} {\"id\":\"b\"}\n" > "$BG_OUT/findings.jsonl"'
-    mkcheck "$d" blanks 'needs:\n' '        printf "\n{\"id\":\"a\"}\n\n{\"id\":\"b\"}\n" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" blanks 'needs:\n' '        printf "\n{\"id\":\"a\",\"title\":\"t\",\"summary\":\"s\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}\n\n{\"id\":\"b\",\"title\":\"t\",\"summary\":\"s\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}\n" > "$BG_OUT/findings.jsonl"'
     settings "$d" "background_checks=pretty twoonline blanks"
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "pretty-printed" "failed: findings.jsonl is not one JSON object per line" "$(st "$d" _workspace pretty)"
@@ -945,6 +945,80 @@ test_relative_checks_dir() {
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
 }
 
+# Is en_US.UTF-8 installed? (The locale-dependent tests use it.)
+have_en_us() { locale -a 2>/dev/null | grep -qi '^en_US\.utf-\?8$'; }
+
+test_check_name_in_c_locale() {
+    echo "TEST: a check name is matched in the C locale: é and x² are bad names under en_US.UTF-8"
+    local d out rc=0
+    if ! have_en_us; then echo "  (en_US.UTF-8 is not installed; skipped)"; return 0; fi
+    d="$(make_sandbox)"
+    settings "$d" "background_checks=é x² example"
+    LC_ALL=en_US.UTF-8 bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "é" "failed: bad check name" "$(st "$d" _workspace 'é')"
+    assert_eq "x²" "failed: bad check name" "$(st "$d" _workspace 'x²')"
+    assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
+    out="$(LC_ALL=en_US.UTF-8 bg "$d" mark-wrong _workspace 'é' "x#1" 2>&1)" || rc=$?
+    assert_eq "mark-wrong é: exit 1" "1" "$rc"
+    assert_contains "says it is not a check name" "is not a check name" "$out"
+}
+
+test_card_probe_stdout_only() {
+    echo "TEST: the card probe reads its stdout only; a failing probe with a large output is a note, not an abort"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" cardcheck 'needs: card\n' '        exit 0'
+    printf '#!/bin/sh\necho "warning: 99 retired pages" >&2\necho 5\n' > "$d/noisy"
+    printf '#!/bin/sh\nseq 1 300000\nexit 9\n' > "$d/flood"
+    chmod +x "$d/noisy" "$d/flood"
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/noisy"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "stderr is not read: ran" "ran: " "$(st "$d" _workspace cardcheck)"
+    assert_eq "the reading is stdout's" "5%" "$(res "$d" _workspace '.checks.cardcheck.card')"
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/flood"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a failing probe: the check ran" "ran: " "$(st "$d" _workspace cardcheck)"
+    assert_eq "its note names the first line" "card probe failed (exit 9): 1" "$(res "$d" _workspace '.checks.cardcheck.card')"
+}
+
+test_skip_reason_regular_file() {
+    echo "TEST: the skip reason is read only from a regular file (a FIFO left there does not block)"
+    local d t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" fifo 'needs:\n' '        mkfifo "$BG_OUT/reason"; exit 75'
+    settings "$d" "background_checks=fifo example"
+    t0="$(date +%s)"
+    timeout 30 bash -c 'cd "$1/ws" && BG_CHECKS_DIR="$1/checks" "$1/ws/.agent/scripts/background_checks.sh" run' _ "$d" >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "fifo: skipped, says why" 'skipped: no reason given ($BG_OUT/reason is not a regular file)' "$(st "$d" _workspace fifo)"
+    assert_eq "example ran after it" "ran: " "$(st "$d" _workspace example)"
+    assert_eq "no wait (took ${took}s)" "yes" "$([ "$took" -lt 20 ] && echo yes || echo no)"
+}
+
+test_mark_wrong_without_bg_out() {
+    echo "TEST: mark-wrong does not pass an exported BG_OUT through"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" mw 'needs:\nmark_wrong: yes\n' '        exit 0'
+    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) echo "${BG_OUT-unset}" > "$BG_STATE\/seen" ;;\n    *) exit 64 ;;/' "$d/checks/mw"
+    settings "$d" "background_checks=mw"
+    BG_OUT=/somewhere bg "$d" mark-wrong _workspace mw "x#1" >/dev/null 2>&1 || true
+    assert_eq "BG_OUT is unset in mark-wrong" "unset" "$(cat "$d/store/_workspace/state/mw/seen" 2>&1)"
+}
+
+test_finding_fields_required() {
+    echo "TEST: a finding needs its string id, title, verdict, summary and first_seen and a list evidence"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" idonly 'needs:\n' '        echo "{\"id\":\"a\"}" > "$BG_OUT/findings.jsonl"'
+    mkcheck "$d" badevidence 'needs:\n' '        echo "{\"id\":\"a\",\"title\":\"t\",\"verdict\":\"v\",\"summary\":\"s\",\"evidence\":\"none\",\"first_seen\":\"2026-12-02\"}" > "$BG_OUT/findings.jsonl"'
+    settings "$d" "background_checks=idonly badevidence example"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "id only: failed" "failed: findings.jsonl has a line that is not a finding" "$(st "$d" _workspace idonly)"
+    assert_contains "evidence not a list: failed" "failed: findings.jsonl has a line that is not a finding" "$(st "$d" _workspace badevidence)"
+    assert_eq "example's findings pass" "ran: " "$(st "$d" _workspace example)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -989,6 +1063,11 @@ ALL_TESTS=(
     test_grace_zero_clamped
     test_empty_root_and_check
     test_relative_checks_dir
+    test_check_name_in_c_locale
+    test_card_probe_stdout_only
+    test_skip_reason_regular_file
+    test_mark_wrong_without_bg_out
+    test_finding_fields_required
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

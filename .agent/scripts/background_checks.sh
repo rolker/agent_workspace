@@ -109,8 +109,13 @@ die_store() { echo "ERROR: cannot write the result store $STORE${1:+ ($1)}" >&2;
 
 now_iso() { date '+%Y-%m-%dT%H:%M:%S%:z'; }
 
-# A whole number of at most nine digits (no overflow in arithmetic).
-is_uint() { [[ "$1" =~ ^[0-9]{1,9}$ ]]; }
+# A whole number of at most nine digits (no overflow in arithmetic),
+# matched in the C locale, where [0-9] is the ten ASCII digits only.
+is_uint() { local LC_ALL=C; [[ "$1" =~ ^[0-9]{1,9}$ ]]; }
+
+# A check name: [a-z][a-z0-9_]* in the C locale (another locale's ranges
+# can take é or ²), and not none, which switches checks off.
+is_check_name() { local LC_ALL=C; [[ "$1" =~ $CHECK_NAME_RE ]] && [ "$1" != none ]; }
 
 # A whole number in base 10: 090 is 90 (bash arithmetic reads it as octal).
 dec() { echo $(( 10#$1 )); }
@@ -290,26 +295,31 @@ model_installed() {
     return 1
 }
 
-# Probe the card. Sets CARD_PCT (the highest number printed) or CARD_NOTE
-# (why the probe failed; the card is then taken as not busy).
+# Probe the card. Sets CARD_PCT (the highest number its stdout prints, the
+# first number of each line) or CARD_NOTE (why the probe failed; the card
+# is then taken as not busy). Its stderr is never read for numbers.
 CARD_PCT=""; CARD_NOTE=""
 probe_card() {
     local -a argv=()
-    local out rc=0 n line
+    local out rc=0 n line first="" err LC_ALL=C
     CARD_PCT=""; CARD_NOTE=""
     read -r -a argv <<< "$CARD_COMMAND"
     if [ "${#argv[@]}" -eq 0 ]; then
         CARD_NOTE="card probe failed: background_card_command is empty"
         return 0
     fi
-    out="$(timeout --kill-after="$GRACE" "$(bounded 30)" "${argv[@]}" </dev/null 2>&1 9>&-)" || rc=$?
+    err="$(mktemp -p "$WORK")"
+    out="$(timeout --kill-after="$GRACE" "$(bounded 30)" "${argv[@]}" </dev/null 2>"$err" 9>&-)" || rc=$?
     if [ "$rc" -ne 0 ]; then
-        CARD_NOTE="card probe failed (exit $rc): $(printf '%s\n' "$out" | head -n 1)"
+        # The first line in bash, with no pipe that could take SIGPIPE.
+        first="${out%%$'\n'*}"
+        [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
+        CARD_NOTE="card probe failed (exit $rc): $first"
         return 0
     fi
     while IFS= read -r line; do
-        n="$(printf '%s' "$line" | grep -oE '[0-9]+' | head -n 1)" || n=""
-        [ -n "$n" ] || continue
+        [[ "$line" =~ ([0-9]+) ]] || continue
+        n="${BASH_REMATCH[1]}"
         is_uint "$n" || n=999
         n="$(dec "$n")"
         if [ -z "$CARD_PCT" ] || [ "$n" -gt "$CARD_PCT" ]; then CARD_PCT="$n"; fi
@@ -393,8 +403,10 @@ record() {
           + (if $card == "" then {} else {card: $card} end))}' > "$file"
 }
 
-# Check what a check wrote that ran: findings one JSON object per line with
-# a string id, measure an object of numbers, counts an object of numbers.
+# Check what a check wrote that ran: findings one JSON object per line, each
+# a finding (string id, title, verdict, summary and first_seen, a list
+# evidence, a string url when present), measure an object of numbers,
+# counts an object of numbers.
 # Prints the problem and returns 1.
 output_problem() {
     local out="$1"
@@ -405,9 +417,13 @@ output_problem() {
             "$out/findings.jsonl" >/dev/null 2>&1; then
             echo "findings.jsonl is not one JSON object per line"; return 1
         fi
-        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson; type == "object" and (.id | type) == "string")' \
+        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson;
+                type == "object"
+                and all(.id, .title, .verdict, .summary, .first_seen; type == "string")
+                and (.evidence | type) == "array"
+                and ((has("url") | not) or (.url | type) == "string"))' \
             "$out/findings.jsonl" >/dev/null 2>&1; then
-            echo "findings.jsonl has a line that is not an object with a string id"; return 1
+            echo "findings.jsonl has a line that is not a finding (a string id, title, verdict, summary and first_seen, and a list evidence)"; return 1
         fi
     fi
     local f
@@ -429,7 +445,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
     started="$(now_iso)"; t0="$(date +%s)"
     secs() { echo $(( $(date +%s) - t0 )); }
 
-    if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+    if ! is_check_name "$check"; then
         record "$rec" "$check" failed "bad check name" "$started" 0; return 0
     fi
     script="$CHECKS_DIR/$check"
@@ -506,9 +522,18 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
             ;;
         75)
             status=skipped
-            reason="$(head -n 1 "$out/reason" 2>/dev/null || true)"
-            reason="${reason#skipped: }"
-            [ -n "$reason" ] || reason="no reason given (\$BG_OUT/reason is empty)"
+            # Only a regular file is read (a FIFO would block), and only its
+            # first REASON_MAX bytes.
+            reason=""
+            if [ -f "$out/reason" ]; then
+                reason="$( { head -c "$REASON_MAX" "$out/reason" | head -n 1; } 2>/dev/null || true)"
+                reason="${reason#skipped: }"
+                [ -n "$reason" ] || reason="no reason given (\$BG_OUT/reason is empty)"
+            elif [ -e "$out/reason" ] || [ -L "$out/reason" ]; then
+                reason="no reason given (\$BG_OUT/reason is not a regular file)"
+            else
+                reason="no reason given (\$BG_OUT/reason is empty)"
+            fi
             ;;
         cut)
             status=failed
@@ -617,7 +642,7 @@ cmd_run() {
             *) die_usage "run: unknown argument '$1'" ;;
         esac
     done
-    if [ -n "$ONLY_CHECK" ] && { ! [[ "$ONLY_CHECK" =~ $CHECK_NAME_RE ]] || [ "$ONLY_CHECK" = none ]; }; then
+    if [ -n "$ONLY_CHECK" ] && ! is_check_name "$ONLY_CHECK"; then
         die_usage "--check '$ONLY_CHECK' is not a check name ([a-z][a-z0-9_]*, not none)"
     fi
     read_store
@@ -685,7 +710,7 @@ dry_run() {
             [[ " ${seen[*]-} " == *" $check "* ]] && continue
             seen+=("$check")
             if [ -n "$ONLY_CHECK" ] && [ "$check" != "$ONLY_CHECK" ]; then continue; fi
-            if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+            if ! is_check_name "$check"; then
                 echo "  check $check: bad check name"
             elif [ ! -e "$CHECKS_DIR/$check" ]; then
                 echo "  check $check: no such check"
@@ -709,7 +734,7 @@ dry_run() {
 cmd_mark_wrong() {
     [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
     local root="$1" check="$2" id="$3" path type entry script rc=0
-    if ! [[ "$check" =~ $CHECK_NAME_RE ]] || [ "$check" = none ]; then
+    if ! is_check_name "$check"; then
         die_usage "'$check' is not a check name ([a-z][a-z0-9_]*, not none)"
     fi
     [ -n "$id" ] || die_usage "the finding id is empty"
@@ -749,7 +774,7 @@ cmd_mark_wrong() {
     rc=0
     local ns0 elapsed_ms
     ns0="$(date +%s%N)"
-    (cd "$WORK" && env BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
+    (cd "$WORK" && env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" BG_REPOS="$repos" \
         BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" \
         timeout --kill-after="$GRACE" "$D_TIMEOUT" "$script" mark-wrong "$id" </dev/null) || rc=$?
     elapsed_ms=$(( ($(date +%s%N) - ns0) / 1000000 ))
