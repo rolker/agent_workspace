@@ -1953,3 +1953,11 @@ The trigger change, the concurrency group and the ADR text are accurate against 
 The plan review's findings F1 to F6 go into the revision; F7 and F8 are carried to the owner with the ADR text at the next plan checkpoint.
 
 Host decision on F1 (listed for the owner's veto): the issue's Done-when clause on waits is met, not dropped. The plan posts, as a signed comment on issue 550 before it closes, the wait before a merge for a docs-only and for a code pull request before and after, measured from GitHub's run records of pull requests merged before pull request 642 and from the timeline's own times after it, and names where the catch rate is looked at again: the roadmap's Path 3 line "Defects found after a merge are counted, so it is known what a lighter level or a removed step costs". Undoing it: delete one comment.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 10:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-550/plan.md` at `400379f7`
+
+Revision answering the plan review of 3577dd91 (needs-work). F1: the Done-when's wait clause is met by a signed comment on the issue before the merge (before from `gh` run records of pull requests merged 2026-11-02 to 2026-12-01, docs-only vs code defined; after = merge-script wait none plus the host's local pass time, a median only if five or more have merged since); catch rate looked at again on the roadmap's Path 3 line, no issue opened. F2: `.github/workflows/` joins the validate-script-tests hook scope, new suite gets a ROOT_READERS entry, scope lists updated. F3: address-findings 207-209 and run-issue 1488-1489 added; second search made. F4: manual run only after the push run finished; schedule proved with `--event schedule`. F5: comment line in workspace_settings and a clause in the Merge gate text. F6: Serves cites "Quality of the work". F7 and F8 are listed for the owner. Q1 to Q3 kept; Q2 now also covers the hook configuration and the setting file comment. Note: the previous Plan Authored entry's When (11:20) was ahead of the machine clock (about 10:50).
