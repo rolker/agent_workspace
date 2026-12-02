@@ -212,3 +212,13 @@ All four earlier must-fix items are resolved in the plan text and match the code
 - [ ] Use the clipped timeout of "Time limits" in step 1 and read the key before `mkdir -p`.
 - [ ] Give the skip floor a value.
 - [ ] Cite the host checkpoint for host-made choices in the `Now` block.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 08:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review is ready, with suggestions only)
+**After**: plan
+**Decision**: proceed
+
+The Plan Review at cea0246c is "ready": the four must-fix items of the first review are resolved, and it leaves five suggestions. They go to the implement handoff as directions: (1) step 1 uses the cut-down time limit and reads the `background_results` key before creating the directory; (2) a check is skipped, not started, when under 60 seconds of the run are left, and the run-limit test uses that value; (3) the design section's Now block cites the 08:46 checkpoint for where the settings and the result store live and marks them open to the owner's veto; (4) `_project_registry.sh` checks each name in a project's `background_checks` value, tested in `test_project_file.sh`; (5) is for part (d) and stays in the plan. The first pull request is part (a) only.
