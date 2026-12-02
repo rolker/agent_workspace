@@ -428,13 +428,21 @@ test_lock_held() {
     d="$(make_sandbox)"
     settings "$d" background_checks=example
     mkdir -p "$d/store"
-    flock "$d/store/.lock" sleep 30 &
-    BG_PIDS+=("$!")
+    # The holder is the process recorded: the subshell becomes sleep, which
+    # holds the lock on fd 8 itself.
+    ( exec 8>"$d/store/.lock"; flock 8; exec sleep 30 ) &
+    local holder=$!
+    BG_PIDS+=("$holder")
     for _ in $(seq 1 50); do flock -n "$d/store/.lock" true 2>/dev/null || break; sleep 0.1; done
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_contains "says already running" "already running" "$out"
     assert_eq "no result written" "no" "$([ -e "$d/store/_workspace" ] && echo yes || echo no)"
+    # Stopping the holder frees the lock: no child of it is left holding it.
+    kill "$holder" 2>/dev/null || true
+    wait "$holder" 2>/dev/null || true
+    assert_eq "the holder's process was the one holding the lock" "free" \
+        "$(flock -n "$d/store/.lock" true 2>/dev/null && echo free || echo held)"
 }
 
 # ---- The result file ----
