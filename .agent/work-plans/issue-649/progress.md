@@ -424,3 +424,22 @@ Full pass: failed on 993f705c8a7fc23d02c3e9ab7262d8b80504bd27, contains main ccd
 Every hook ran with no SKIP (407 s). One hook failed, the script-test suite, in one suite of 66: `run_script_tests: 1 of 66 suites failed in 396s: test_background_checks.sh`, with the one line "FAIL: a whole run: no file for the parent / expected: _workspace inst / actual: inst _workspace". That suite came with pull request 647 (issue 644); this branch does not change it; it fails the same way on a clean copy of main on this machine and passes in GitHub's CI (run 46947890142 on main ccd6c96a, Lint job, script-test hook Passed). The other 65 suites passed, the four this branch touches included.
 
 Shown that, the owner was asked "Publish issue 649's pull request now with that known failure recorded? ... Triage and the cold read would run tomorrow, and the merge stays yours." His answer, verbatim: "yes".
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 15:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #654 at `8415b266`
+**Sources**: 2 (Local Review (Pre-Push) @ `61d5a473` round 1, Local Review (Pre-Push) @ `450be57f` round 2 (code head `a0a12d98`, covers `8415b266` via bookkeeping: only this issue's progress.md changed since); CI rollup: no check ran)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no conversation comments and no check-runs on its head (the workspace's CI runs on pushes to main, daily and by hand, not on pull requests; this root's `ci_wait` is `never`). No Copilot review was requested. `review_progress.sh sources` at `8415b266` returned no open local findings and no dropped entries. Round 1's four suggestions (S1 status scope from the session's folder, S2 one scope function in the hook, S3 NUL-ended field reads, S4 refusing the two status-line modifiers together) were fixed in 29cc3b10, e09b634b, d7557034 and a0a12d98, and round 2 confirmed each closed with no new findings. The checkpoint's full-pass failure is in `test_background_checks.sh`, a suite this branch does not change, which fails the same way on main on that machine: not a finding of this pull request. The plan deviation (installer leaves another or a dead checkout's statusLine with a note instead of refusing) is a host decision listed for the owner's veto, not an open finding.
+
+### Findings
+None open.
+
+### False positives
+None.
