@@ -636,3 +636,26 @@ None.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:43 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"Merge (Recommended)"
+
+Asked at the merge checkpoint for pull request 650 after the Integrated Review at 86e49308 with no open findings. The host's full pass on the merged head failed, the second failing pass in a row before the merge question, so the question went to him with the failure quoted:
+
+Full pass: failed on 1ed1bc1c890b48df59b1b0bd6b2fd7c67c44fb7a, contains main 382994aac2ce9ef684c245003161b49160128e12
+
+```text
+FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line)
+run_script_tests: 2 of 64 suites failed in 250s: test_review_viewer.sh, test_worktree_enter_stderr.sh
+```
+
+The dialog gave: what the change does; the reviews (three pre-push rounds, the Codex cold read with one must-fix fixed and re-reviewed, the re-review of the merge with main after pull request 647); that no finding is open or deferred; F1, the `test_review_viewer.sh` failure, the no-display failure on this machine tracked in issue 637, which he had published past; F2, that `test_worktree_enter_stderr.sh` failed only because the host ran the pass from a scratch checkout outside the workspace (`worktree_enter.sh` refuses there), and that it passed, 35 passed and 0 failed, when rerun in the issue's worktree on the same head; F3, CI on the pushed head with the adapter contract and documentation checks passed and lint and the two manifest-tool test jobs still running, the workspace's `ci_wait` being `never`; F4, that no real colcon test run was made by anyone. The option he chose read: "Merges into main now, past F1, without waiting for the three CI jobs. Closes issue 643." The other choices offered were wait for CI then merge, hold, and stop.
+
+Outside reviewers: Gemini and Codex ran in pre-push rounds 1 and 2 and found things of substance in both; the cold read's agent, Codex, ran and found one must-fix. Copilot was not requested.
