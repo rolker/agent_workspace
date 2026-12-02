@@ -931,6 +931,35 @@ Round-1 must-fixes: all four fixed, and each test fails without its fix (checked
 - [x] (suggestion) A mark-wrong written during a run that re-judges an edited item is applied by the final apply_marks to the new fingerprint, hiding a verdict the owner never saw (codex); log the fingerprint with the mark — `.agent/background_checks/done_not_closed_lib/state.py:128`
 - [x] (suggestion) Roadmap ids can collide: two notes "X" plus a note titled "X~2" share the id "x~2" (codex) — `.agent/background_checks/done_not_closed_lib/items.py:209`
 - [x] (suggestion) The shim's roadmap read (git ls-tree / cat-file) runs outside the wrapper's environment, so in a partial clone it may lazy-fetch from the root's own remote (codex); run it with GIT_NO_LAZY_FETCH and GIT_ALLOW_PROTOCOL=none — `.agent/background_checks/done_not_closed:113`
-- [ ] (suggestion) git and gh children run in their own session (start_new_session), so if the runner kills the check's group they outlive it until done (codex) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:353`
-- [ ] (suggestion) A standing finding is never re-checked when its cited commit or file later disappears or is reverted (codex) — `.agent/background_checks/done_not_closed_lib/state.py:143`
+- [x] (suggestion) git and gh children run in their own session (start_new_session), so if the runner kills the check's group they outlive it until done (codex) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:353` (deferred: left for a follow-up; no nightly run is likely to meet it. They escape because _spawn starts each git and gh child with start_new_session (its own group, so a call's timeout kills the whole call), which the runner's kill of the check's group does not reach; they are reads and end on their own)
+- [x] (suggestion) A standing finding is never re-checked when its cited commit or file later disappears or is reverted (codex) — `.agent/background_checks/done_not_closed_lib/state.py:143` (deferred: left for a follow-up; no nightly run is likely to meet it)
 - [x] (suggestion) A failed git grep in one repo (EvidenceError) drops the matches already collected from the other repos in the same search_files call — `.agent/background_checks/done_not_closed_lib/evidence.py:165`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 15:01 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-644 at `5484194c`
+**Addressed**: Local Review (Pre-Push) at `7e1640a8` (2026-12-02 14:42 -05:00)
+**Commits**: ba779d4b c60378c3 e8dc3b1a 48fc5a1f d093c659 75d86dfd a6135aaa 5484194c
+
+### Actions
+- [x] (must-fix) A merge commit's diff reached the model empty: show_commit and show_diff pass `--diff-merges=first-parent` (git 2.31 and later, so 2.43 and the installed 2.53 accept it). Test `test_merge_commit_diff_is_its_first_parent_diff` (failed before: "no changes in <sha>") — `readonly_exec.py:509` (ba779d4b, one commit with the next fix)
+- [x] (must-fix) No protocol on git before 2.44: env() sets `GIT_ALLOW_PROTOCOL=none` (git documents only a colon-separated list; a list naming no real protocol allows none, and it overrides any `protocol.<name>.allow`; local object reads are not transports and still work). The header's table is corrected and states: tested on 2.53, written for 2.43 (what changes there: a lazy fetch is refused, the read fails), none of the guarantees below 2.31 (no GIT_CONFIG_COUNT, no --diff-merges). Test `test_no_protocol_even_without_no_lazy_fetch` removes GIT_NO_LAZY_FETCH from env() (failed before: the ext:: command ran) — `readonly_exec.py:229` (ba779d4b)
+- [x] (suggestion) `--no-color` on every log, show and grep builder; blame has no `--no-color` and its `--line-porcelain` prints none. Test `test_repo_color_config_puts_no_escape_codes` (failed before: escape codes and a work-plan line in a search) — `readonly_exec.py:174` (c60378c3)
+- [x] (suggestion) Literal paths: grep reads `-z` output, parsed field by field (`grep_records`), a control character in a shown path is `?`; `core.quotePath=false` forced for stats. Test `test_unusual_paths_filtered_and_literal` (failed before: three work plans listed, quoted) — `evidence.py:245` (e8dc3b1a)
+- [x] (suggestion) Citation rule: GitEvidence records what each answer named with the text naming it; the judge keeps it per item only when that text is in the result the model was given; a citation counts when so shown and still a change since the item. Judge header and note say it proves the model saw a change newer than the item, not that the change did the work. Test models in the suite now look at what they cite. Test `test_citation_counts_only_when_shown_to_this_item` (failed with the seen check removed: the never-seen commit and file were kept) — `judge.py:300` (d093c659)
+- [x] (suggestion) A mark-wrong carries the fingerprint it was made on (`<epoch> <fingerprint> <id>`); one on text since edited counts once in the measure and hides nothing. Test `test_mark_applies_to_the_text_it_was_made_on` (failed before: the new verdict was hidden) — `state.py:128` (a6135aaa)
+- [x] (suggestion) Roadmap ids: `roadmap_key` doubles `~` in a title and names an untitled row `~line <n>`, so a repeat's `~<n>` never equals another key; header and note say a body edit keeps the id (judged again) and a title edit makes a new item (the old one gone). Test `test_roadmap_ids_never_collide` (failed before: `x~2` twice) — `items.py:209` (75d86dfd)
+- [x] (suggestion) The shim reads the roadmap through `readonly_exec.py read-file` (`read_fixed_file`: rev-parse, ls-tree for a regular file, cat-file, all with env()). Test `test_shim_roadmap_read_never_fetches` (the shim's former plain `git cat-file` runs the ext:: command in the same fixture; the wrapper's read runs nothing, also without GIT_NO_LAZY_FETCH) — `done_not_closed:113` (5484194c)
+- [x] (suggestion) git and gh children outliving a runner kill — `readonly_exec.py:353` (deferred: left for a follow-up; no nightly run is likely to meet it; they run in their own session, start_new_session, so a call's timeout kills the whole call, which the runner's kill of the check's group does not reach)
+- [x] (suggestion) A standing finding not re-checked when its citation disappears — `state.py:143` (deferred: left for a follow-up; no nightly run is likely to meet it)
+- [x] (suggestion) One repo's failed search is a line beside the other repos' matches; a file git could not read says "may be short" in any repo. Test `test_one_repo_failing_keeps_the_others_matches` (failed before at its first step: the unreadable file was silent) — `evidence.py:165` (48fc5a1f)
+
+### Checks
+- `bash .agent/scripts/tests/test_done_not_closed_unit.sh`: Ran 89 tests, OK
+- `bash .agent/scripts/tests/test_done_not_closed.sh`: Results: 36 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh`: 292 passed, 0 failed
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh` (names the shim): 439 passed, 0 failed
+- black, flake8, pylint and shellcheck ran as commit hooks on the changed files. The full pre-commit pass is left to the host. docs/design.md is unchanged (its bullet stays true).
