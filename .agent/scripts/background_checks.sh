@@ -274,7 +274,7 @@ repo_snapshot() {
         fi
         head="$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" || head="-"
         idx="$( { git -C "$path" ls-files -s 2>/dev/null || echo "ls-files failed"; } | sha256sum | cut -c1-64)"
-        st="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain 2>/dev/null || echo "status failed"; } | sha256sum | cut -c1-64)"
+        st="$( { GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || echo "status failed"; } | sha256sum | cut -c1-64)"
         ref="-"
         if sym="$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)"; then
             ref="$sym=$(git -C "$path" rev-parse -q --verify "$sym" 2>/dev/null || echo -)"

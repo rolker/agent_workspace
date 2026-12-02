@@ -700,6 +700,19 @@ test_backstop_broken_repo() {
     assert_eq "beta: nothing still recorded" "ran: " "$(st "$d" beta nothing)"
 }
 
+test_store_inside_repo() {
+    echo "TEST: a store inside a root's repo with status.showUntrackedFiles=all does not trip the backstop"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" nothing 'needs:\n' '        exit 0'
+    echo "background_results=$d/ws/inside" > "$d/ws/.agent/settings.local"
+    echo "background_checks=example nothing" >> "$d/ws/.agent/settings.local"
+    gitq -C "$d/ws" config status.showUntrackedFiles all
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "example ran" "ran: " "$(jq -r '.checks.example | "\(.status): \(.reason)"' "$d/ws/inside/_workspace/results.json")"
+    assert_eq "nothing ran" "ran: " "$(jq -r '.checks.nothing | "\(.status): \(.reason)"' "$d/ws/inside/_workspace/results.json")"
+}
+
 test_check_with_bad_previous_file() {
     echo "TEST: run --check with an empty or non-object previous results.json still writes the file"
     local d rc=0
@@ -746,6 +759,7 @@ ALL_TESTS=(
     test_exit_124_and_137_are_not_timeouts
     test_backstop_repo_identity
     test_backstop_broken_repo
+    test_store_inside_repo
     test_check_with_bad_previous_file
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
