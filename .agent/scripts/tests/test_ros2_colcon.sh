@@ -2978,6 +2978,24 @@ test_source_without_tool_root_refused() {
     out="$(run_adapter "$sb" setup 2>&1)" || true
     assert_contains "a commit as source_ref: said the tool takes a branch or tag" \
         "source_ref is a commit, and the tool reads a manifest at a branch or a tag only, not yet at a commit: give --manifest-ref a branch or tag that holds it" "$out"
+    # A URL source holding characters the shell expands: the value quoted
+    # in the printed command, as one word (issue 652).
+    printf 'source=https://example.invalid/m$HOME;x.git\nsource_ref=v1\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(run_adapter "$sb" setup 2>&1)" || rc=$?
+    assert_eq "a source the shell would expand: exit 1" "1" "$rc"
+    assert_contains "a source the shell would expand: printed in single quotes" \
+        "init 'https://example.invalid/m\$HOME;x.git' --manifest-ref v1 --manifest-path manifest.yaml --distro <distro> [--role <role>]" "$out"
+    # A token in the URL: the settings file refuses it before the adapter
+    # runs, so the refusal is called directly, as the dispatcher would with
+    # such a source: printed masked, the token nowhere.
+    rc=0; out="$(ACTIVE_PROJECT_ROOT="$fresh" ACTIVE_PROJECT_NAME=tiered WORKSPACE_ROOT="$sb" \
+        ACTIVE_PROJECT_SOURCE='https://user:s3cr3tT0ken@example.invalid/m.git' ACTIVE_PROJECT_SOURCE_REF=v1 \
+        bash -c 'source "$1/.agent/scripts/_project_registry.sh"; source "$1/.agent/project_types/ros2_colcon/adapter.sh"
+            _rc_refuse_removed_source bootstrap' _ "$sb" 2>&1)" || rc=$?
+    assert_eq "a token in the URL: refused, exit 1" "1" "$rc"
+    assert_contains "a token in the URL: the git form masked" \
+        "init 'https://***@example.invalid/m.git' --manifest-ref v1 --manifest-path manifest.yaml --distro <distro> [--role <role>]" "$out"
+    assert_not_contains "a token in the URL: the token printed nowhere" "s3cr3tT0ken" "$out"
     printf 'source=%s\n' "$sb/m.yaml" > "$sb/.agent/projects.d/tiered"
     # The registry line's distro and role go into the init command, and
     # the unset names them as fields to remove; without them, placeholders

@@ -741,8 +741,12 @@ _rc_route() {
 # validate's to name (_rc_tool_validate: a second record). setup and sync
 # pass the route they read once ($1), so the refusal and the branch they
 # take answer from one reading (issue 599); with none, it is read here.
+# Each value in a printed command is a shell word (_rc_shown_word), the
+# source with its user name and password masked (mask_url_userinfo, from
+# the dispatcher's _project_registry.sh); the placeholders (<manifest>,
+# <distro>, [--role <role>]) are printed as they are.
 _rc_refuse_removed_source() {
-    local name root init line="" route="${1:-}"
+    local name root init line="" route="${1:-}" distro_w role_w
     [ -n "${ACTIVE_PROJECT_SOURCE:-}" ] || return 0
     [ -n "$route" ] || route="$(_rc_route)"
     [ "$route" = tool ] && return 0
@@ -750,9 +754,13 @@ _rc_refuse_removed_source() {
     root="$(_rc_root)" || return 1
     # The registry line's distro and role, when it has them, else
     # placeholders; the line's fields are then a second record to remove.
-    init="$(_rc_resolver_bin) init <manifest> --distro ${ACTIVE_PROJECT_DISTRO:-<distro>}"
-    if [ -n "${ACTIVE_PROJECT_ROLE:-}" ]; then
-        init="$init --role $ACTIVE_PROJECT_ROLE"
+    distro_w="<distro>"
+    [ -n "${ACTIVE_PROJECT_DISTRO:-}" ] && distro_w="$(_rc_shown_word "$ACTIVE_PROJECT_DISTRO")"
+    role_w=""
+    [ -n "${ACTIVE_PROJECT_ROLE:-}" ] && role_w="$(_rc_shown_word "$ACTIVE_PROJECT_ROLE")"
+    init="$(_rc_shown_word "$(_rc_resolver_bin)") init <manifest> --distro $distro_w"
+    if [ -n "$role_w" ]; then
+        init="$init --role $role_w"
     else
         init="$init [--role <role>]"
     fi
@@ -762,9 +770,10 @@ _rc_refuse_removed_source() {
     echo "Set the root up with the manifest tool, from a manifest that lists its distros (add --distro-dirs for a directory per distro): in $root, run $init" >&2
     if [[ "$ACTIVE_PROJECT_SOURCE" =~ ^(https?|file):// ]]; then
         # The git form: the tool reads the file from its repo at every sync.
-        local git_form="$ACTIVE_PROJECT_SOURCE"
-        [ -n "${ACTIVE_PROJECT_SOURCE_REF:-}" ] && git_form="$git_form --manifest-ref $ACTIVE_PROJECT_SOURCE_REF"
-        git_form="$git_form --manifest-path ${ACTIVE_PROJECT_SOURCE_PATH:-manifest.yaml}"
+        local git_form
+        git_form="$(_rc_shown_word "$(mask_url_userinfo "$ACTIVE_PROJECT_SOURCE")")"
+        [ -n "${ACTIVE_PROJECT_SOURCE_REF:-}" ] && git_form="$git_form --manifest-ref $(_rc_shown_word "$ACTIVE_PROJECT_SOURCE_REF")"
+        git_form="$git_form --manifest-path $(_rc_shown_word "${ACTIVE_PROJECT_SOURCE_PATH:-manifest.yaml}")"
         echo "For this URL source, init reads the manifest from its repo, afresh at every sync, so no clone is kept by hand: in $root, run ${init/"<manifest>"/"$git_form"}" >&2
         if [[ "${ACTIVE_PROJECT_SOURCE_REF:-}" =~ ^[0-9a-fA-F]{40}$ ]]; then
             echo "source_ref is a commit, and the tool reads a manifest at a branch or a tag only, not yet at a commit: give --manifest-ref a branch or tag that holds it" >&2
@@ -780,10 +789,22 @@ _rc_refuse_removed_source() {
     if [[ "$ACTIVE_PROJECT_SOURCE" =~ ^(https?|file):// ]]; then
         echo "Or set the instance up in a new, empty directory: run the init above for this URL source there, then register <dir> without --manifest (registration with --manifest takes a file on the local disk)" >&2
     else
-        echo "Or set the instance up in a new, empty directory and register it in one step, registering <dir> with --manifest <file> --distro ${ACTIVE_PROJECT_DISTRO:-<distro>}${ACTIVE_PROJECT_ROLE:+ --role $ACTIVE_PROJECT_ROLE}" >&2
+        echo "Or set the instance up in a new, empty directory and register it in one step, registering <dir> with --manifest <file> --distro $distro_w${role_w:+ --role $role_w}" >&2
     fi
     echo "More in docs/manifest/design.md, under \"A root that sets source\"" >&2
     return 1
+}
+
+# A value as one shell word in a command printed for the user to run:
+# as it is when it holds only characters the shell reads as themselves
+# (letters, digits and _ . / : @ % + = , -), else in single quotes (a
+# single quote in it written '\''), which keeps a masked *** readable.
+_rc_shown_word() {
+    if [[ "$1" =~ ^[A-Za-z0-9_./:@%+=,-]+$ ]]; then
+        printf '%s' "$1"
+    else
+        printf "'%s'" "${1//\'/\'\\\'\'}"
+    fi
 }
 
 # --- Tool route (issue 503 part 1; see the header) -------------------------
