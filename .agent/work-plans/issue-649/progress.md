@@ -174,3 +174,58 @@ Host decisions listed for his veto: one pull request; the live check that the ho
 **Plan**: `.agent/work-plans/issue-649/plan.md` at `440a6d63`
 
 Revision after the plan review (4db9e25c) and the owner's answer "No, registered folders only": no ADR, no pointer on ADR-0016, no scope key, one pull request. F1 (installer orphan-rule check skips the opt-in's recorded allow-rules; uninstall removes rules and statusLine in one rewrite before deleting the opt-in file) and F2 (one scope helper: workspace checkout, else registered root; the hook prints only the status block in the workspace checkout; line 145 stays for a machine without the opt-in) are in; F4 to F8 taken; the live check is step 1 and its unknown part is named (compaction and resume). No question for the owner.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 13:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent aacac5b5fed7d0fd2, resume 1 of 3)
+
+**Issue**: #649 — Status line per terminal as an optional part of the user tier
+**Plan**: `.agent/work-plans/issue-649/plan.md` at `440a6d63`
+**Branch**: `feature/issue-649`
+**Repository**: rolker/agent_workspace
+
+Second review, after the owner's answer "No, registered folders only" (checkpoint c6109c6b). Read: the checkpoint and Plan Authored entries after 4db9e25c, the plan at 440a6d63 in full, and again `user_tier_install.sh` (orphan check 1397-1408, uninstall 1129-1232, install merge 1597-1679), the hook, `registry_resolve_session_dir` / `registry_require_root`, `test_session_start_layer.sh` line 145, the Bash tool's environment (no `CLAUDE_PROJECT_DIR` there; `CLAUDE_CODE_SESSION_ID` is set).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One pull request; no ADR, no `scope=` key, no dormant "everywhere" path. Four small scripts, one text file, installer, hook, three existing suites plus one new. |
+| Issue alignment | Good | Serves: "Goals 'Trust, control and information' and 'Easy to use' (`README.md#workspace-goals`); design section `docs/design.md#sessions-and-roots` (the user tier), with `docs/design.md#instruction-layers` for the text." Optional, no edit of the user's `CLAUDE.md`, and within the owner's answer (registered folders and the workspace checkout only; the text no longer says "in every project"). |
+| File targeting | Good | Every file the change reaches is listed, including the hook and guard-test headers and the design wording about the hook's silence. |
+| Consequences | Good | F1 carried in full: orphan exclusion from the `allow=` lines, `--check` exit 0 after the opt-in tested, missing recorded rule is drift, uninstall and `--no-status-line` remove rules and `statusLine` in one rewrite and delete the opt-in file only after it (with a failing-rewrite test). |
+| Principle alignment | Good | Small points under Findings (cost of the status line command outside scope not stated; one unverified claim in the design bullet). |
+| ADR compliance | Good | ADR-0016 decision 6 stands in full and is now asserted with the opt-in present (`test_user_tier_guard.sh` cases); decisions 7 and 8 kept; no record edited, so ADR-0008 is not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Previous findings
+
+- **F1 (must-fix): answered.** See Consequences row.
+- **F2 (must-fix): answered.** One helper, `status_line_in_scope`: workspace root or under it (physical), else `registry_resolve_session_dir`, which covers a root's `worktrees=` directory; any error is false; used by the hook and all three scripts. Line 145 of `test_session_start_layer.sh` is kept as is for a home with no opt-in, and new cases cover the workspace checkout, a worktree under it, a registered root, a root's `worktrees=` path and an unrelated repo with the opt-in.
+- **F3: answered** (one pull request). **F5: answered** (`.type` and `.command` only; `dir_class` for another or a dead checkout, refused and named, `--force` takes over). **F6: moot** (no ADR). **F7: answered** (`allow=` in the key list, design bullet drafted, `agent_status.sh` scoped, flags fit `set_mode`, quoting replaced by refusal, D9). **F8: answered** (called a regression guard in plan and pull request).
+- **F4: answered with one gap**, finding 2 below.
+
+### Findings
+
+1. **[Principle alignment] suggestion: state what the `statusLine` command costs and does outside the scope.** `statusLine` is a user-wide setting, so `status_line_command.sh` runs on every redraw of every session on an opted-in machine, unregistered folders included. As planned it sources the registry and runs `registry_resolve_session_dir` (reads `projects.local` and the settings files, `cd`s into each root) then prints nothing: read-only, no git, no write, so decision 6 holds. Say so in the plan and the design bullet, test the cheap things first (opt-in file, then the workspace prefix, then the registry), and have a test time or at least bound it (no git call, no write).
+2. **[Issue alignment] suggestion: the live check's outcomes, one missing.** Each result has an outcome except "hook event seen, but the model does not quote the sentinel"; that is the not-reaching case and should send the `CLAUDE.md` fallback to the owner as a question, like the compaction failure. The route is the smallest that answers the question without copying credentials; but "the one write under the real `~/.claude`" overclaims: any `claude` run also updates CLI bookkeeping (`~/.claude.json`, and possibly caches under `~/.claude`), with or without `--no-session-persistence`. Say "one session transcript plus the CLI's usual bookkeeping" when asking the host, and say whether the transcript is removed afterwards (a delete, in a command of its own).
+3. **[Principle alignment] suggestion: "Sub-agents do not receive SessionStart text" is stated as fact and goes into the design bullet, but nothing here verified it** (it came from my first review, as reasoning). Either add it to the live check (a sub-agent asked to quote the sentinel) or word it as expected, not shown, until checked.
+4. **[Consequences] suggestion: which directory decides scope in the draw script.** `status_line_lines.sh` takes `.workspace.current_dir`. The session root is the launch directory, which the status line JSON gives as `.workspace.project_dir`; if the session's current directory moves to an added directory outside every root, the line disappears while the session still belongs to a root. Prefer `project_dir`, falling back to `current_dir`, then `.cwd`. `agent_status.sh` has only `$PWD` (the Bash tool's environment has no `CLAUDE_PROJECT_DIR`), so its stderr refusal outside scope is the right behaviour and is clear.
+5. **[File targeting] suggestion: guard-test wording.** The guard case says the hook and the scripts "print and write nothing" from an unregistered repo, while D5 has `agent_status.sh` print a note on stderr there. Assert empty stdout and no file written, and the stderr note, so the test matches the plan.
+6. **[Principle alignment] suggestion: D9's refusal message.** Refusing a checkout path with a space or shell character is acceptable by the owner's rule and is tested (a space). The plan does not give the message: it should name the path, the character class, and that the rest of the tier installs without the opt-in. One more test with a non-space character from `NOT_LITERAL_RE` (a `$` or `#`) would cover the regex rather than one case of it.
+7. **[Consequences] noted, no change: takeover.** A `--force` takeover from a checkout that had opted in leaves that checkout's `allow=` rules (they do not start with this checkout's prefix, so neither the orphan check nor the removal names them). Harmless permission rules for a script path; a note at takeover would do. Rare, an acceptable follow-up.
+
+### Summary
+
+Both must-fixes from the first review are answered against the code, the owner's answer is carried exactly (no record, registered folders and the workspace checkout only, one pull request), and ADR-0016 decision 6 now holds with the opt-in present and is asserted by the guard test. What remains are suggestions an implementer can follow from this entry. The plan is ready for implementation once the host answers the live check's one write (finding 2).
+
+### Recommended Actions
+
+- [ ] Host: say yes or no to the live check's persisted session (one transcript plus the CLI's usual bookkeeping), and whether the transcript is deleted afterwards.
+- [ ] Add the outcome "hook seen, sentinel not quoted" to step 1 (fallback question to the owner).
+- [ ] Check or soften the sub-agent claim before it goes into `docs/design.md`.
+- [ ] Draw-script scope from `.workspace.project_dir` first; state the status line command's cost outside scope and order its checks cheapest first.
+- [ ] Align the guard case with D5's stderr note; give D9's message and test one non-space character.
