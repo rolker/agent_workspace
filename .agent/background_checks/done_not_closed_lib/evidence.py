@@ -91,8 +91,8 @@ class EvidenceReader:
 
     def exists(self, repo, kind, ref, since):
         """The citation's verified form (commit: its sha; file: its path),
-        or None when it is not evidence of work done since `since` (epoch
-        seconds, the item's written time; None: nothing verifies)."""
+        or None when it names no change made since `since` (epoch seconds,
+        the item's written time; None: nothing verifies)."""
         raise NotImplementedError
 
 
@@ -106,6 +106,13 @@ class GitEvidence(EvidenceReader):
         self.deadline = None
         # Answers that may be short because a partial clone lacks content.
         self.short_answers = 0
+        # What the last tool calls showed, as (repo, kind, value, marker):
+        # the commit (its full sha) or file (its path) a result named, and
+        # the text that names it there. The judge clears it before each
+        # tool call and keeps an entry only when its marker is in the text
+        # the model was given (a cut result shows less); "" is the whole
+        # result being about it (a read of that file, a change asked for).
+        self.shown = []
 
     # ---- helpers ----
 
@@ -123,6 +130,9 @@ class GitEvidence(EvidenceReader):
                 "no repo named %r; the repos are: %s" % (name, ", ".join(self.order))
             )
         return self.repos[name]
+
+    def _saw(self, repo, kind, value, marker=""):
+        self.shown.append((repo, kind, value, marker))
 
     def _targets(self, name):
         return [self._repo(name)] if name else [self.repos[n] for n in self.order]
@@ -219,7 +229,10 @@ class GitEvidence(EvidenceReader):
             for line in res.out.splitlines():
                 parts = line.split("\t", 2)
                 if len(parts) == 3:
-                    lines.append("%s %s %s %s" % (r.name, parts[0][:12], parts[1], parts[2]))
+                    line = "%s %s %s %s" % (r.name, parts[0][:12], parts[1], parts[2])
+                    lines.append(line)
+                    if rx.SHA_RE.match(parts[0]):
+                        self._saw(r.name, "commit", parts[0], line)
         if not lines:
             return "no change matches %r" % pattern
         more = len(lines) - SEARCH_LINES
@@ -231,6 +244,13 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_commit(r.path, sha))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "change %s could not be read" % sha[:12])
+        self._saw(repo, "commit", sha, "commit " + sha)
+        for line in res.out.splitlines():
+            # A --stat line, ` <path> | <count> +-`; a path git shortened
+            # (`.../x`) or a rename (`a => b`) names no file as it is.
+            name = line.split(" | ", 1)[0].strip() if " | " in line else ""
+            if name and not name.startswith("...") and "=>" not in name:
+                self._saw(repo, "file", name, line)
         return res.out + _partial_note(res, "the change's text")
 
     def change_diff(self, repo, ref, path=None):
@@ -239,6 +259,10 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_diff(r.path, sha, path))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
+        self._saw(repo, "commit", sha)
+        for line in res.out.splitlines():
+            if line.startswith("+++ b/"):
+                self._saw(repo, "file", line[len("+++ b/") :], line)
         if res.cut or res.timed_out:
             return res.out + _partial_note(res, "the diff")
         return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
@@ -254,6 +278,7 @@ class GitEvidence(EvidenceReader):
                     continue
                 line = "%s:%s:%s" % (_shown_path(path), number, text)
                 lines.append("%s:%s" % (r.name, line[:240]))
+                self._saw(r.name, "file", path, "%s:%s:" % (r.name, _shown_path(path)))
         if not lines:
             return "no line matches %r" % pattern
         more = len(lines) - SEARCH_LINES
@@ -272,6 +297,7 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_blob(r.path, r.sha, path))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "%s could not be read" % path)
+        self._saw(repo, "file", path)
         partial = res.cut or res.timed_out
         text = (_whole_lines(res.out) if partial else res.out).splitlines()
         try:
@@ -293,10 +319,12 @@ class GitEvidence(EvidenceReader):
         return body + "\n[%d lines in the file]" % len(text)
 
     def exists(self, repo, kind, ref, since):
-        """A citation is evidence that the work was done since the item was
-        written. A commit: an id (hex, 7 or more digits) reachable from the
-        default ref, committed after `since`. A file: a path that is a file
-        at the default ref, not under IGNORED_PREFIXES, last changed (on the
+        """Whether a citation names a change made since the item was
+        written (not whether that change did the item's work: the judge
+        also requires that the item's own tool results showed it). A
+        commit: an id (hex, 7 or more digits) reachable from the default
+        ref, committed after `since`. A file: a path that is a file at the
+        default ref, not under IGNORED_PREFIXES, last changed (on the
         default ref's history) after `since`. With no `since` nothing
         verifies. Returns the verified form (12 digits of the sha, or the
         path) or None."""

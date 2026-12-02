@@ -3,9 +3,14 @@
 The model's output is untrusted like the item text that steered it: its
 tool calls go through tools.call (argument checks, the read-only wrapper),
 its verdict is parsed against VERDICT_SCHEMA in code, and each citation is
-verified through EvidenceReader.exists before a finding can be shown: it
-must be evidence of work done since the item was written (a commit newer
-than the item, or a file changed after it, never a work plan).
+checked before a finding can be shown: it must be a commit or file that
+this item's own tool results showed the model (tracked per item from
+EvidenceReader.shown, kept only where the text the model was given names
+it), and EvidenceReader.exists must find it a change made since the item
+was written (a commit newer than the item, or a file changed after it,
+never a work plan). That proves the model read the change and that the
+change is newer than the item; it does not prove the change did the
+item's work, which is the model's judgement the owner checks.
 Nothing the model writes is passed to a shell.
 
 Time per item (the F1 rule of the plan review): the item's wall limit
@@ -208,8 +213,9 @@ class Judge:  # pylint: disable=too-many-instance-attributes
         context_full; for judged, verdict (done, partly done, not done or
         uncited), model_verdict, evidence, cited (the verified ones)."""
         out = {"status": "judged", "budget_spent": False, "calls": 0, "rounds": 0}
+        seen = set()
         try:
-            messages = self._loop(prompt, item, out)
+            messages = self._loop(prompt, item, out, seen)
             verdict = self._verdict(messages)
         except ContextFull:
             out["status"] = "context_full"
@@ -224,13 +230,13 @@ class Judge:  # pylint: disable=too-many-instance-attributes
             return out
         out["model_verdict"] = verdict["verdict"]
         out["evidence"] = clean_text(verdict["evidence"])[:SUMMARY_CHARS]
-        out["cited"] = self._verify(verdict["cited"], item)
+        out["cited"] = self._verify(verdict["cited"], item, seen)
         out["verdict"] = verdict["verdict"]
         if verdict["verdict"] != "not done" and not out["cited"]:
             out["verdict"] = "uncited"
         return out
 
-    def _loop(self, prompt, item, out):
+    def _loop(self, prompt, item, out, seen):
         t0 = self.clock()
         end = t0 + self.item_wall
         messages = [{"role": "user", "content": prompt}]
@@ -256,12 +262,14 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                 else:
                     out["calls"] += 1
                     self.evidence.deadline = end
+                    self.evidence.shown = []
                     res = tool_table.call(self.evidence, name, args, since=since_text(item))
                     res = _cut(res, RESULT_CHARS)
                     if chars + len(res) >= TOTAL_CHARS:
                         res = _cut(res, TOTAL_CHARS - chars)
                         out["budget_spent"] = True
                     chars += len(res)
+                    _note_shown(self.evidence, res, seen)
                 messages.append({"role": "tool", "tool_name": str(name)[:100], "content": res})
         self.evidence.deadline = None
         return messages
@@ -285,10 +293,11 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                 error = str(e)
         raise Malformed(error)
 
-    def _verify(self, cited, item):
-        """The cited entries that check out (EvidenceReader.exists: evidence
-        of work done since the item was written), as {repo, ref, note}; at
-        most MAX_CITES are checked, within CITE_BUDGET seconds."""
+    def _verify(self, cited, item, seen):
+        """The cited entries that check out, as {repo, ref, note}: shown to
+        the model by this item's tool results (`seen`) and a change made
+        since the item was written (EvidenceReader.exists); at most
+        MAX_CITES are checked, within CITE_BUDGET seconds."""
         since = item.since.timestamp() if item.since else None
         self.evidence.deadline = self.clock() + self.cite_budget
         good = []
@@ -298,7 +307,7 @@ class Judge:  # pylint: disable=too-many-instance-attributes
                 if c is None:
                     continue
                 ref = self.evidence.exists(c["repo"], c["kind"], c["ref"], since)
-                if ref:
+                if ref and (c["repo"], c["kind"], ref) in seen:
                     good.append(
                         {"repo": c["repo"], "ref": ref, "note": clean_text(c["note"])[:300]}
                     )
@@ -308,6 +317,14 @@ class Judge:  # pylint: disable=too-many-instance-attributes
 
 
 CUT_MARK = "\n[cut: the rest of this result is not shown]"
+
+
+def _note_shown(evidence, result, seen):
+    """Add to `seen` each commit (12 digits, as exists returns it) and file
+    the last tool call's result named in the text the model was given."""
+    for repo, kind, value, marker in getattr(evidence, "shown", None) or ():
+        if marker in result:
+            seen.add((repo, kind, value[:12] if kind == "commit" else value))
 
 
 def _cut(text, size):

@@ -164,8 +164,8 @@ jq . <background_results>/_workspace/results.json
 `.agent/background_checks/done_not_closed` (issue #644 part (b)) looks for work that was done and
 never closed. For each open issue and roadmap note of a root, a local model with read-only tools reads
 the root's repos at their default branches and answers done, partly done or not done. Only "done" and
-"partly done" become findings, and only with a citation the code has verified as evidence that the
-work was done since the item was written (the rule is under "Citations" below). `describe` says `needs: model card`, `timeout: 3000` and
+"partly done" become findings, and only with a citation the code has checked: a change made since the
+item was written that the model was shown while judging it (the rule is under "Citations" below). `describe` says `needs: model card`, `timeout: 3000` and
 `mark_wrong: yes`. Switch it on with `background_checks=done_not_closed`; `background_max_items`
 (default 60) caps the items the model judges per night.
 
@@ -231,14 +231,21 @@ in code, control characters and line breaks in its summary and notes are made sp
 written, and a shape nobody foresaw in its output or the server's makes that item an item error (its
 reason kept in the state) while the run goes on.
 
-Citations. A finding's citation must be evidence that the work was done since the item was written:
+Citations. A finding's citation counts only when both hold:
 
-- a commit is named by its id (hex, 7 or more digits; `HEAD` or a branch name never verifies), is
-  reachable from the default branch, and was committed after the item was written;
-- a file exists at the default branch, is not under `.agent/work-plans/` (records the review loop
-  writes itself), and was last changed on the default branch after the item was written.
+- this item's own tool results showed it to the model: a commit that a search listed or whose text or
+  diff it read, or a file that a search matched, a read opened, or a change's stat or diff named, in
+  the part of the result the model was given (a cut result shows less), never another item's results;
+- it is a change made since the item was written: a commit is named by its id (hex, 7 or more digits;
+  `HEAD` or a branch name never verifies), is reachable from the default branch, and was committed
+  after the item was written; a file exists at the default branch, is not under `.agent/work-plans/`
+  (records the review loop writes itself), and was last changed on the default branch after the item
+  was written.
 
 With no date for the item nothing verifies. At most five citations are checked, within 30 seconds.
+This proves that the model saw the cited change and that the change is newer than the item. It does
+not prove that the change did what the item asks: that is the model's judgement, which the owner checks
+and can mark wrong.
 
 A repo git refuses (one another user owns: the check reads no global config, so a `safe.directory`
 entry there is not seen, and the isolation is kept) or whose default branch does not resolve is not

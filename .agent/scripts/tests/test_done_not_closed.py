@@ -317,13 +317,41 @@ def verdict(v, evidence="seen", cited=None):
     return say(json.dumps({"verdict": v, "evidence": evidence, "cited": cited or []}))
 
 
+def look_at(cited):
+    """One round of tool calls that shows the model each citation (a file
+    read, a change's text), as a citation must have been shown to count;
+    None when nothing is left to look at."""
+    calls = []
+    for c in cited or []:
+        if c["kind"] == "file":
+            calls.append({"function": {"name": "read_file", "arguments": {
+                "repo": c["repo"], "path": c["ref"]}}})  # fmt: skip
+        elif c["kind"] == "commit":
+            calls.append({"function": {"name": "change_text", "arguments": {
+                "repo": c["repo"], "ref": c["ref"]}}})  # fmt: skip
+    if not calls:
+        return None
+    return {
+        "message": {"role": "assistant", "content": "", "tool_calls": calls},
+        "prompt_eval_count": 50,
+    }
+
+
+def looked(messages):
+    return any(m.get("role") == "tool" for m in messages)
+
+
 def oracle_for(answers):
-    """answers: marker in the prompt -> (verdict, cited)."""
+    """answers: marker in the prompt -> (verdict, cited). The model looks
+    at what it will cite (one tool round) before it answers."""
 
     def answer(messages, schema):
-        if schema is None:
-            return say("I have seen enough.")
         prompt = messages[0]["content"]
+        if schema is None:
+            for marker, (_, cited) in answers.items():
+                if marker in prompt and not looked(messages) and look_at(cited):
+                    return look_at(cited)
+            return say("I have seen enough.")
         for marker, (v, cited) in answers.items():
             if marker in prompt:
                 return verdict(v, f"because of {marker}", cited)
@@ -1402,7 +1430,9 @@ class LoopTest(Base):
             "not an object",
             {"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "the file"},
         ]
-        out = self.judge(FakeChat([say("ok"), verdict("done", "x", cited)])).judge(self.item(), "p")
+        out = self.judge(
+            FakeChat([look_at(cited[3:]), say("ok"), verdict("done", "x", cited)])
+        ).judge(self.item(), "p")
         self.assertEqual(out["verdict"], "done")
         self.assertEqual(out["cited"], [{"repo": "alpha", "ref": "frob.txt", "note": "the file"}])
         out = self.judge(FakeChat([say("ok"), verdict("partly done", "x", cited[:2])])).judge(
@@ -1410,6 +1440,50 @@ class LoopTest(Base):
         )
         self.assertEqual(out["verdict"], "uncited")
         self.assertEqual(out["model_verdict"], "partly done")
+
+    def test_citation_counts_only_when_shown_to_this_item(self):
+        """Suggestion (round 2): a citation counts only when this item's own
+        tool results showed it (and it is a change since the item). A newer
+        commit or file the model never saw is dropped; one only in the cut
+        part of a result was not shown; an earlier item's results do not
+        count for the next."""
+        git(self.fx.alpha, "checkout", "-q", "main")
+        write(os.path.join(self.fx.alpha, "other.txt"), "other work\n")
+        git(self.fx.alpha, "add", "-A")
+        git(self.fx.alpha, "commit", "-q", "-m", "other work")
+        other = git(self.fx.alpha, "rev-parse", "HEAD")
+        cited = [
+            {"repo": "alpha", "kind": "commit", "ref": self.fx.frob[:12], "note": "seen"},
+            {"repo": "alpha", "kind": "commit", "ref": other[:12], "note": "never seen"},
+            {"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "seen"},
+            {"repo": "alpha", "kind": "file", "ref": "other.txt", "note": "never seen"},
+        ]
+        j = self.judge(
+            FakeChat(
+                [
+                    tool_call("search_changes", {"pattern": "frobnicator"}),
+                    tool_call("search_files", {"pattern": "frobnicator export"}),
+                    say("ok"),
+                    verdict("done", "x", cited),
+                ]
+            )
+        )
+        out = j.judge(self.item(), "p")
+        self.assertEqual(
+            [c["ref"] for c in out["cited"]], [self.fx.frob[:12], "frob.txt"], out["cited"]
+        )
+        # The next item cites the same, having looked at nothing.
+        j.chat = FakeChat([say("ok"), verdict("done", "x", cited)])
+        out = j.judge(self.item(), "p")
+        self.assertEqual(out["verdict"], "uncited")
+        # A result cut before the line naming the commit did not show it.
+        seen = set()
+        e = j.evidence
+        e.shown = [("alpha", "commit", other, f"alpha {other[:12]}")]
+        jd._note_shown(e, "alpha 0000 other\n" + jd.CUT_MARK, seen)  # pylint: disable=W0212
+        self.assertEqual(seen, set())
+        jd._note_shown(e, f"alpha {other[:12]} 2026 other", seen)  # pylint: disable=W0212
+        self.assertEqual(seen, {("alpha", "commit", other[:12])})
 
     def test_at_most_max_cites_checked(self):
         cited = [
@@ -1440,7 +1514,9 @@ class LoopTest(Base):
 
         def answer(messages, schema):
             if schema is None:
-                return say("enough")
+                if "SLOW" in messages[0]["content"] or looked(messages):
+                    return say("enough")
+                return look_at(cite)
             if "SLOW" in messages[0]["content"]:
                 return verdict("not done")
             return verdict("done", "the frobnicator export is there", cite)
@@ -1860,7 +1936,7 @@ class RunTest(Base):
 
         def answer(messages, schema):
             if schema is None:
-                return say("enough")
+                return say("enough") if looked(messages) else look_at(cite)
             return verdict("done", nasty, cite)
 
         _, findings, _, _ = self.run_check(
