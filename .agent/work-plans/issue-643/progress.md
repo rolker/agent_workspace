@@ -386,3 +386,22 @@ Round 1's ten boxes: all fixed as claimed and tested (validate warning, stubs go
 - Every suite naming `_project_registry.sh` (27, run one at a time). Each reported 0 failed. Among them: `test_project_file.sh` `=== Results: 793 passed, 0 failed ===`, `test_ros2_colcon.sh` `=== Results: 1698 passed, 0 failed, 0 skipped ===`, `test_project_registry.sh` `=== Results: 423 passed, 0 failed ===`, `test_adapter.sh` `=== Results: 267 passed, 0 failed ===`, `test_merge_pr_gate.sh` 250 passed, 0 failed. This batch ran before black reformatted `run_bounded.py` (layout only); the four limits runs listed above include the final file.
 - Suites naming `project_setting.sh` not covered above: `test_skill_paths.sh` 289 passed, 0 failed; `test_project_integration_audit.sh` 286 passed, 0 failed; `test_register_project.sh` 426 passed, 0 failed.
 - Deviation: I ran `pre-commit run --files` without `SKIP=validate-script-tests` once, which ran the full suite pass (63 suites, 5 jobs) alongside my own runs. 62 passed. `test_review_viewer.sh` failed in `test_unsearchable_notes_folder_exits_1_one_line`: it exits 2 because it cannot connect to display `:0`. That suite and script are untouched by this branch. The host's full pass still stands.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac4c3c9d29ac54ba9, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-643 at `1b8e10ec`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+**Cross-model**: skipped (round-3 convergence check, per handoff)
+
+Round 2's must-fix and six suggestions are fixed as claimed: CONT follows every USR1/USR2 (adapter.sh:1752, 2306-2309) and the no-CONT Ctrl-Z case passes; status file written in place, unwritable path one line; settings capped at 31536000 with tests; leader kept unreaped via waitid(WNOWAIT) until the last group signal, /proc membership with the killpg fallback; select.poll; kill_strays skips leader.pid; tool-route warning tested and the validate output exact again. Every exit path of the new helper logic reaps the leader after its last group signal and is bounded by the grace (read line by line; probed with /proc and with the no-/proc fallback: normal exit with a TERM-ignoring leftover, timeout, clean exit — correct status, nothing left, no zombie, no busy loop).
+
+### Findings
+- [ ] No issues found. LGTM.
