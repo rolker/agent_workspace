@@ -1648,3 +1648,28 @@ Each suite on its own (`bash .agent/scripts/tests/<suite>`), the list from the h
 - `test_ros2_colcon.sh`: `=== Results: 1688 passed, 1 failed, 0 skipped ===`. The failure is not from this branch: "add-distro: the root holds a directory per distro" compares `ls -A` output with C-locale order, and under this shell's `LC_ALL=en_US.UTF-8` `ls -A` sorts `.repos-manifest` after `fakefox2` (checked directly: C gives `.repos-manifest fakefox fakefox2`, en_US gives `fakefox fakefox2 .repos-manifest`). The assertion came with b9d89a1c (flat root gains a distro); this branch does not touch the suite or the ros2_colcon type.
 - shellcheck ran through the commit hooks on every commit (passed).
 - Full pre-commit pass and the other suites left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 22:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-550 at `dc6e862a`
+**Base**: origin/main
+**Depth**: Deep (reason: merge-gate enforcement script `merge_pr.sh`, 23 files, about 1200 lines; scope: the merge-script part, commits fb05d4c7..78da816a)
+**Must-fix**: 0 | **Suggestions**: 7
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (shellcheck --severity=warning on the changed scripts and suites: clean), governance, plan drift, Claude adversarial, cross-model (gemini: complete, 2 must-fix claimed; codex: complete, 2 must-fix claimed; all four judged by the lead as below). `test_ci_wait_setting.sh` re-run: 50 passed, 0 failed. No other suite run.
+
+Checked and sound: no path skips the CI wait unless the root's value is `never` (every unresolvable kind falls to `wait`; `ci_wait_project_of_root`'s swallowed rc 2 cannot occur because a malformed registry stops the script earlier); the value is read from `ROOT_DIR` (main checkout) by both `merge_pr.sh` and `ci_wait.sh`, and both M1 tests run a worktree copy in both directions; the exit-2 refusal precedes Step 1 (cw-bad checks origin unchanged); the walk refactor is equivalent; `PKG_WT_PROJECT` and `_PROJECT_SEL` are already resolved instance names, so `merge_pr.sh` and `ci_wait.sh` read the same file; the ADR-0005 note and ADR-0004 cell match the owner-approved text verbatim; no text claims a local full pass or post-merge CI for a project under `never`, none says "CI runs after the merge and on a schedule", no real project named. Dismissed: Gemini's ADR-0008 objection to editing ADR-0004's cell (the owner approved the in-place amendment, O4 and O-1); the hard-coded `never` assertion in `test_ci_wait_setting.sh` (the plan asks for it).
+
+### Findings
+- [ ] (suggestion) Make the final branch fail closed: `elif [[ "$CI_WAIT" == never ]]` plus an `else` that exits 2, so a future empty `CI_WAIT` can never skip the wait — `.agent/scripts/merge_pr.sh:2306`
+- [ ] (suggestion) Under `never` the review hold reads `_ci_poll_state`, which also needs the commit `/status` API (CI only); a failing status read ends in a `review-unreadable` refusal after the grace period although the check-runs were read; read only the check-runs for the hold (codex, gemini) — `.agent/scripts/merge_pr.sh:2329`
+- [ ] (suggestion) No-walk fallback is `HEAD_REVIEWED` even when this run committed nothing; then `HEAD_NOW` is safe and newer, and `wait` mode reads it; use it when `_RUN_COMMITTED_SHAS` is empty (codex) — `.agent/scripts/merge_pr.sh:2319`
+- [ ] (suggestion) Empty review SHA under `never` polls `error|` for the full grace period, then refuses naming an empty SHA; refuse at once with a clear message — `.agent/scripts/merge_pr.sh:2318-2328`
+- [ ] (suggestion) Plan asked for the same assertions in project and workspace sandboxes; a project-kind invalid `ci_wait` through `merge_pr.sh` (exit 2, nothing pushed) is not tested — `.agent/scripts/tests/test_merge_pr_gate.sh:3351`
+- [ ] (suggestion) The inserted `workspace_settings` sentence now precedes "The registry has no such fallback", so "such fallback" reads as referring to it; move the sentence after the registry one — `docs/design.md:438-441`
+- [ ] (suggestion) Scoping the whole re-fetch CI bullet to `wait` also drops, under `never`, its rule that a failed check-run fetch is never said as "no CI"; keep that reporting rule for both values — `.claude/skills/run-issue/SKILL.md:1074`
