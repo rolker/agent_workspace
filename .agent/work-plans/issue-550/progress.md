@@ -2451,3 +2451,26 @@ Checked:
 
 ### Findings
 No issues found.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #651 at `ae6dc395`
+**Sources**: 2 (Local Review @ `e6025115` (covers ae6dc395 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Scope: entries after the integrated review at 6b3d3bcc. Since then the owner answered the findings checkpoint `merge` (the one suggestion, the cold read's comment-line greps in `test_validate_workflow.sh`, deferred by that answer and its box ticked; not reopened here); main moved to f9b6e597 (pull request 650, issue 643) and the trial merge stopped on a change-log conflict in `docs/design.md`; the owner answered `address` ("Yes, resolve and merge"); the fix pass merged main f9b6e597 into the branch as 8a04ddf2 (entry e6025115), keeping both sides' change-log rows and adding one; a narrow PR-mode review of that merge (ae6dc395) approved it, 0 must-fix, 0 suggestions. The code change since 6b3d3bcc is main's own change brought in by that merge plus the one new change-log row.
+
+`fetch_pr_reviews.sh --pr 651` found 0 reviews, 0 inline comments, 0 conversation comments and 0 CI checks at head ae6dc395, with no warning on the check-runs fetch: no check ran on the head, as expected now that this pull request removes the pull_request trigger. No Copilot review was requested. `review_progress.sh sources` at ae6dc395 returned no open local findings and no candidates; its two dropped entries are stale prior rounds (the pre-push review at 10ccde73 and the local review at 2e16b714), whose boxes were closed or ruled on in earlier integrated reviews (the latter's is the deferred suggestion above).
+
+Nothing is open: the pull request is ready for the merge under the owner's `address` answer, subject to the host's full pass.
+
+### Findings
+No open findings.
+
+### False positives
+None.
