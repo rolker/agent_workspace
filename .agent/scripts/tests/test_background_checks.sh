@@ -691,7 +691,7 @@ add_git_repo() {
 }
 
 test_backstop_repo_identity() {
-    echo "TEST: backstop: repos with one basename and names that collate oddly (a-b, ab) are told apart by path"
+    echo "TEST: backstop: repos with one basename are told apart by path (the collation half is test_snapshot_diff_collation)"
     local d p
     d="$(make_sandbox)"
     mkcheck "$d" nothing 'needs:\n' '        exit 0'
@@ -1019,6 +1019,24 @@ test_finding_fields_required() {
     assert_eq "example's findings pass" "ran: " "$(st "$d" _workspace example)"
 }
 
+test_snapshot_diff_collation() {
+    echo "TEST: snapshot_diff under en_US.UTF-8: identical snapshots whose lines sort apart from their keys show no change"
+    local d out
+    if ! have_en_us; then echo "  (en_US.UTF-8 is not installed; skipped)"; return 0; fi
+    d="$(mktemp -d -p "$SANDBOX")"
+    # The runner's own function. In en_US.UTF-8 a whole-line sort ignores
+    # the dash and is decided by the hashes, while join compares the keys
+    # alone (ab before a-b): without LC_ALL=C the two orders disagree and
+    # join pairs nothing, reporting all four repos as changed.
+    sed -n '/^snapshot_diff() {/,/^}/p' "$REAL_ROOT/.agent/scripts/background_checks.sh" > "$d/fn.sh"
+    printf '/r/a-b\ta-b\tAAAA\n/r/ab\tab\tZZZZ\n/r/a-c\ta-c\tZZZZ\n/r/ac\tac\tAAAA\n' > "$d/snap"
+    out="$(LC_ALL=en_US.UTF-8 bash -c 'source "$1"; snapshot_diff "$2" "$2"' _ "$d/fn.sh" "$d/snap" 2>&1)"
+    assert_eq "no repo reported" "" "$out"
+    printf '/r/a-b\ta-b\tAAAA\n/r/ab\tab\tYYYY\n/r/a-c\ta-c\tZZZZ\n/r/ac\tac\tAAAA\n' > "$d/after"
+    out="$(LC_ALL=en_US.UTF-8 bash -c 'source "$1"; snapshot_diff "$2" "$3"' _ "$d/fn.sh" "$d/snap" "$d/after" 2>&1)"
+    assert_eq "only the changed repo reported" "ab" "$out"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1068,6 +1086,7 @@ ALL_TESTS=(
     test_skip_reason_regular_file
     test_mark_wrong_without_bg_out
     test_finding_fields_required
+    test_snapshot_diff_collation
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
