@@ -2117,3 +2117,21 @@ Outside reviewers, round 1: Gemini (through agy) ran, 6 points, three real ones 
 - [x] The `gh pr checks <N> --watch` example now says it is for a root whose pull requests start CI, and that on a root whose CI does not run on pull requests the no-checks non-zero exit is not a failed pull request and not a reason to abort the merge — `.agent/knowledge/agent_wait_patterns.md:26-30`
 
 Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 22 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`), test_skill_paths (`test_skill_paths: 292 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed on the suite). The full pre-commit pass was left to the host. Not removed: the scratch root `wfroot.hTo7` in the session scratchpad (its delete was denied).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 12:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a0791d9785008cd01, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-550 at `10ccde73`
+**Base**: origin/main
+**Depth**: Deep (reason: fix round classified on the whole branch diff: 15 files outside records; CI workflow, pre-commit config and ADR-0004/0005 are override triggers)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: round 1's two suggestion boxes and the fix diff 0d963522..75f290ff (fe9f9c1f, 75f290ff); the fix touches only `test_validate_workflow.sh` and `agent_wait_patterns.md`. Round 1 box 1 is closed: the SKIP and matrix checks now match a whole line (a hook appended to SKIP, a commented-out SKIP or matrix line each fail), `top_block` reads past whole-line comments (a trigger added after a column-0 comment inside `on:` fails), a job with no `name:` is listed, and negative cases N1 to N5 pin each. Round 1 box 2 is closed: the `gh pr checks` example now says it is for a root whose pull requests start CI and that its no-checks exit is not a failed pull request. Checked: the suite passes on the committed workflow (22 passed, 0 failed) and fails main's old workflow (18 passed, 4 failed: on: block, pull_request, feature/**, concurrency); shellcheck clean; test_skill_paths 292/0, test_script_tests_hook_scope 403/0; a second cron line after a comment fails as it should; `\x27` in the matrix case works under mawk too, and would not turn a negative case green if it did not. Cross-model: Gemini and Codex ran. Gemini's points 2-8 are dropped: a duplicate `'on':` key or a second SKIP line elsewhere is a contrived edit; a comment naming `pull_request` fails loudly; suite selection, the sit-rep's cancelled-run handling and the design.md line count (1375) were checked in round 1 and hold.
+
+### Findings
+- [ ] (suggestion) The suite still matches some things loosely: a fifth job whose id line carries an inline comment or a quoted id is not listed, so it passes (reproduced: 22 passed); the SKIP and `python-version` lines are counted over the whole file, not inside the Lint job, so moving them between jobs passes. None of this touches the decided triggers, which are pinned exactly; worth a follow-up, not another round (Gemini 1, Codex 1) — `.agent/scripts/tests/test_validate_workflow.sh:79,139-156`
