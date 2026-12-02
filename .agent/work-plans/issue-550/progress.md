@@ -2239,3 +2239,19 @@ No open findings: F1 is closed by 72e6ec70 and no review, comment or local entry
 
 ### False positives
 No false positives: no review or comment was dismissed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the full pass failed before the merge question; the owner's 2026-11-13 rule sends a failure back as findings)
+**After**: merge
+**Decision**: address
+
+Full pass: failed on c6565bc86a2f0b1d5c1f0e7f1b3d0a9c2e4f6a8b, trial-merged with main 382994aac2ce9ef684c245003161b49160128e12
+
+(The head named is the branch head c6565bc8 the trial worktree was made from.) Main moved while the fix round ran: pull request 647 (issue 644, the background-check runner) merged. The trial merge of the branch with main 382994aa did not complete, so no hook or suite ran: `git merge --no-ff --no-edit 382994aa` exited 1 with one unmerged file, `docs/design.md`. `.agent/knowledge/script_reference.md` and `.agent/scripts/tests/test_script_tests_hook_scope.sh` merged automatically.
+
+The conflict is in the change log at the end of `docs/design.md` (about line 1397 of the merged file): this branch's row "2026-12-02 | Merge gate, Rules, Decision register | The workspace's CI (`validate.yml`) runs on a push to `main`, daily and by hand ... | #550 | 1375" against main's two rows for #644 ("Background checks, Registry and adapters ... | #644 | 1428" and "Change log | Main merged into issue 644's branch ... | #644 | 1447"), added at the same place.
+
+The fix pass merges 382994aa into the branch, keeps the rows of both sides (main's, already landed, before this branch's) and adds the change-log row a merge of main gets by this file's own convention. The merge makes the reviews stale, so the loop reviews it before the merge question.
