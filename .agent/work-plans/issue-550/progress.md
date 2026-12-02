@@ -2321,3 +2321,38 @@ No false positives: no review or comment was dismissed.
 
 ### Findings
 No review ran. Codex failed twice on its usage limit ("You've hit your usage limit ... try again at 2:25 PM"; `cross_model_review.sh --pr 651 --agents codex`, EXIT=1 both runs at 13:26 -05:00). This cold read is not recorded as one that ran; it has to be re-dispatched after 14:25 -05:00, or with Gemini, as the host decides. No other specialist ran (cold-read mode skips 5a-5d), and the lead did not stand in for Codex.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #651 at `2e16b714`
+**Depth**: Deep (reason: cold read, cross-model only: gemini, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cold read of the final diff against main (382994aa), Gemini through agy
+only (Codex unavailable on its usage limit); the work-plan files were left
+out of its prompt and no earlier entry or finding was read. Gemini ran:
+EXIT=0, six findings. Judged against the code: one kept as a suggestion,
+five not valid:
+- duplicate top-level keys slip past the suite: not valid, the yamllint
+  hook's key-duplicates rule fails them (checked on sandbox copies with a
+  second `"on":` and a second `concurrency:`), and GitHub rejects them too;
+- a second SKIP or python-version line elsewhere passes: not valid, a
+  second key in the same env is a duplicate key, a job-level env is
+  overridden by the step's, and another job's line does not change the
+  Lint step;
+- `\x27` in awk is not POSIX: not valid, gawk, mawk, nawk and busybox awk
+  all print a quote for it;
+- `suites_for_files.sh` may not map the workflow file: not valid, it maps
+  `.github/workflows/validate.yml` to `test_validate_workflow.sh` (and
+  `test_sitrep_ci_main.sh`);
+- the schedule can cancel a push run on main: not valid, the newer run
+  checks the same or a newer head, cancelling is the approved setting the
+  suite pins, and `sitrep_ci_main.sh` skips cancelled runs (NO_RESULT), so
+  no false red; no step reads pull-request context.
+
+### Findings
+- [ ] (suggestion) the `pull_request` and `feature/**|fix/**` greps also scan comment lines, unlike the block checks, so a comment in `validate.yml` explaining the removed triggers fails the suite (loudly) — `.agent/scripts/tests/test_validate_workflow.sh:138`
