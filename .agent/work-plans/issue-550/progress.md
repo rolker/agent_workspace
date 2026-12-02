@@ -2416,3 +2416,18 @@ The trial merge exited non-zero with one unmerged file, `docs/design.md` (the ch
 The checkpoint was shown to him again with that failure. His answer, verbatim, to "Q1 May I resolve it the same way and then merge without asking you again?": "Yes, resolve and merge (Recommended)". The option's text, which is the authorization: "I merge once the merge review finds nothing and the full pass fails only in the known background-checks suite (or passes). If main moves again with the same change-log clash, I repeat this without asking. Anything else new comes back to you."
 
 So: the fix pass merges that main sha into the branch and keeps both sides' change-log rows, a narrow review of the merge follows, then the full pass; the host then merges under this answer if the review has no finding and the pass passes or fails only in `test_background_checks.sh` (main's, from pull request 647).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 3 of 3)
+
+**PR**: #651 at `8a04ddf2`
+**Addressed**: host full pass at 3abb2fc0 (Checkpoint 2026-12-02 13:46 -05:00)
+**Commits**: 8a04ddf2
+
+### Actions
+- [x] The full pass's trial merge with main f9b6e597 stopped on a conflict in `docs/design.md`: `git fetch origin main`, then main f9b6e597 (pull request 650, issue 643, test time limits for colcon projects) merged into the branch with `--no-ff` as merge commit 8a04ddf2 (parents edafef5f and f9b6e597). The conflict was only in the change log. The 2026-12-02 rows are now, in order: #644 Background checks (1428) and #644 merge row (1447), both already on main; #643 Registry and adapters (1377) and #643 merge row (1456), main's, unchanged; this branch's #550 triggers row (1375) and its first merge row (1454), unchanged; then a new row "Main merged into issue 550's branch again after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #550's, and their line counts are each side's own file at the time; this row's count is the merged file's" (#550, 1464; `wc -l` of the merged file, which is main's 1456 plus this branch's net 7 plus the row). No clash of meaning: main's change adds the `pytest_timeout` and `test_layer_timeout` keys to the Registry and adapters settings text and says nothing about CI or pull requests; this branch's text speaks only of the workspace's CI. Auto-merged files checked: `test_script_tests_hook_scope.sh` has main's `test_ros2_colcon_test_limits.sh` and `test_background_checks.sh` entries and this branch's `test_validate_workflow.sh` entry; `script_reference.md` differs from main only in this branch's `run_script_tests.sh` row — `docs/design.md:1404-1410`
+
+Checks run on the merged tree, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 419 passed, 0 failed`), `SKIP=validate-script-tests pre-commit run --files docs/design.md` (every hook that applies passed, "Check docs/design.md anchors resolve (issue #335)" among them). Commits made with `SKIP=validate-script-tests`; the merge commit's hooks checked the conflict file only. The full pass is left to the host.
