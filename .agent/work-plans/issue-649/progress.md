@@ -364,3 +364,23 @@ All four suggestions of the round 1 review (cf021389) go to one fix pass: S1 (`a
 Host decision, listed for the owner's veto: the deviation from the plan on another or a dead checkout's status line setting is kept (install leaves it with a note naming it and `--force`, records `statusline=other`, and `--check` reports drift), since a refusal would block every plain re-install on a machine with a stale line. Undoing it: one branch in the installer and its test.
 
 No full pass at this checkpoint: the answer changes the code.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4095bdc7f9e5fece, resume 2 of 3)
+
+**Branch**: feature/issue-649 at `a0a12d98`
+**Addressed**: Local Review (Pre-Push) at `61d5a473` (2026-12-02 14:09 -05:00)
+**Commits**: 29cc3b10, e09b634b, d7557034, a0a12d98
+
+### Actions
+- [x] S1: agent_status.sh decides the scope by the session's folder, as the line is drawn. Checked first: a Bash call's environment has CLAUDE_CODE_SESSION_ID but no variable naming the session's start folder. So status_line_lines.sh records `.workspace.project_dir` once per session, in scope only, in `~/.claude/agent-status/.<session id>.dir` (rewritten only when missing or different), and agent_status.sh uses it: a call from a shell that left the root still writes; a recorded folder that left the scope writes nothing, exit 0 with a note (no line is drawn to go stale). With nothing recorded and the shell outside, it writes nothing and exits 1, saying to cd to the session's folder. Without the opt-in: silent, exit 0, as before. Tests in test_status_line and test_user_tier_guard; script_reference and design.md (with a change-log row) updated where the old behaviour was stated — `.agent/scripts/agent_status.sh`, `.agent/scripts/status_line_lines.sh`
+- [x] S2: the hook's status line block takes the folder and asks status_line_in_scope (after the opt-in checks, so without the opt-in it stops at one file test); the repeated prefix test is gone. Compared with origin/main's hook (ccd6c96a) on the same sandbox inputs with no opt-in: 32 cases, all byte-for-byte equal. That comparison is not kept as a test: after the merge it would compare the hook with itself, and a later branch that changes the output on purpose would fail it. Kept instead: three cases in test_session_start_layer (a plain subfolder of the checkout gets the block, a missing folder nothing, a broken registry leaves the checkout in scope and the root out) — `.claude/hooks/session_start_project_layer.sh`
+- [x] S3: both draw scripts read their fields NUL-ended from one jq call (mapfile); field() takes the first value that is neither null nor "". Tests: an empty project_dir falls back, an empty session_id draws nothing, an empty current folder keeps its place, a folder with a backslash is drawn, recorded and printed with one. The four new tests fail on the old scripts — `.agent/scripts/status_line_command.sh`, `.agent/scripts/status_line_lines.sh`
+- [x] S4: --status-line with --status-line-no-text, in either order, is refused with exit 2 and nothing written; repeating one flag is still fine. Tested in the combination list, plus the refusal text — `.agent/scripts/user_tier_install.sh`
+- [x] Kept as built: another or a dead checkout's statusLine is left with a note, `statusline=other` (host decision at the checkpoint).
+
+### Checks
+Suites run one at a time (TMPDIR in the session scratchpad), each passed: test_status_line: 72 passed, 0 failed; test_session_start_layer: 68 passed, 0 failed; test_user_tier_guard: 69 passed, 0 failed; test_user_tier_install: 327 passed, 0 failed; test_script_tests_hook_scope: 428 passed, 0 failed. The other suites that name a changed file, and test_skill_paths for the knowledge edit, also passed: test_skill_paths 292, test_plugin_manifest 12, test_fresh_clone_no_project 26, test_project_integration_audit 286, test_plugin_acceptance_helpers 31, test_register_project 426, test_sitrep_checks 305 (0 failed each). shellcheck --severity=warning: clean on every changed script. Commits with SKIP=validate-script-tests; the full pass is left to the host. Not pushed.
