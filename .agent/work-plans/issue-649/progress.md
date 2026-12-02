@@ -150,3 +150,19 @@ The route is sound: a branch in the existing hook costs a session that has not o
 - [ ] Recommended: one pull request built after the owner's answer, instead of two.
 - [ ] Fix the two accuracy points in the ADR-0025 draft (lines script and the opt-in; "removes exactly what it added") before it goes to the owner.
 - [ ] List the live check's go-ahead as an owner action; consider `claude -p --settings` with the existing login.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review of b424d582 is needs-work with two must-fixes, and the owner's answer below removes half the plan; revise is in the host's table. First host revise at plan on this issue.)
+**After**: plan
+**Decision**: revise
+
+The owner's answer, verbatim, to the one design question the host asked alone before the revision ("Q1 Should the opt-in status line work in every folder, with ADR-0025 written as above?", with the proposed record's four decisions shown in full): "No, registered folders only". The option's text as shown to him: "No new record. The status line and its instruction work in the workspace checkout and in registered projects; a terminal in any other folder shows nothing until that folder is registered. Can be widened later with the same record."
+
+This reverses the host's issue-actions decision to plan for the exception. So: no ADR-0025, no pointer on ADR-0016, no `scope=` key, no second pull request. ADR-0016 decision 6 stands unchanged and the status line's entries are inert outside the workspace checkout and the registered roots.
+
+Into the revision, from the plan review (4db9e25c): F1 (must-fix: the installer's orphan-rule check must skip the allow-rules the opt-in records, so `--check` stays green after the opt-in; uninstall removes those rules and the settings key in one rewrite before deleting the opt-in file), F2 (must-fix: "workspace checkout or registered root" tested the way `registry_require_root` does, since the workspace checkout is not a registered root), F3 (one pull request), and F4 to F8 as written, less what concerned the withdrawn record.
+
+Host decisions listed for his veto: one pull request; the live check that the hook's text reaches the model and survives compaction is the first implementation step, run with the existing login through a scratch settings file, no credentials copied and nothing written under the real `~/.claude`; the shipped instruction text as the plan drafts it, shown to him in the session.
