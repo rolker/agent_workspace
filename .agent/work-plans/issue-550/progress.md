@@ -1607,3 +1607,44 @@ Text he approved, to be added in place:
 This text replaces the plan's draft of the O-1 text (review aa0ed679, finding S2); the design text describing the setting follows the same wording.
 
 Folded into the implement handoff rather than a third plan round (listed to him for veto, not vetoed): review aa0ed679 finding S1 (the helper takes the main checkout's path; `ci_wait.sh` resolves it as `merge_pr.sh` does; the branch-copy test covers `ci_wait.sh` too; `merge_pr.sh` calls one of the two, not both) and the nits (re-grep stale line references, project-key tests in `test_project_file.sh`, a `script_reference.md` row for each new script).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 22:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-550 at `78da816a`
+
+The merge-script part of the plan (plan c7baaaa4, with plan review aa0ed679's S1 and nits and the owner's O-1 text from the checkpoint). Part 3 (CI triggers) not touched: no change under `.github/workflows/`.
+
+**Commits**: fb05d4c7, 9a9d49ff, 53c2d479, 9582ab28, 8e78556e, 78da816a
+
+### Actions
+- [x] New project key `ci_wait` (`wait` | `never`, absent is `wait`) in the registry's closed key list, with its value check in `_project_file_value_error`; header text in `_project_registry.sh`, `project_setting.sh`, `.agent/projects.local.example` — fb05d4c7
+- [x] New `_ci_wait_setting.sh`: `ci_wait_for <root_dir> workspace|project <name>` prints `<value><TAB><source>`, return 2 on an invalid store; the workspace store is the new tracked `.agent/workspace_settings` (`ci_wait=never`), read from the main checkout the caller passes; `ci_wait_project_of_root` names a project by registry entry, never by folder name — 9a9d49ff
+- [x] New `ci_wait.sh --root workspace | --project <name> [--source]`, resolving the main checkout from `git worktree list --porcelain` run from its own directory, as `merge_pr.sh` does (review S1) — 9a9d49ff
+- [x] `merge_pr.sh` reads the value through the sourced helper, not through `ci_wait.sh` (one of the two, review S1), after the kind is known and before Step 1; prints `ci_wait=<v> (<source>)` every run; invalid value: exit 2, nothing pushed or merged. Under `never`: no CI target decision, no workflow count, only the review commit's check-runs read; the review hold stays (walk over this run's own commits, factored into `_ci_review_sha_before_own_pushes`, fallback the reviewed head); `--allow-pending-review` under `never` reads nothing; `--no-wait` unchanged. Header (exit 2, the per-root wait), the stale Copilot comment, and failure hints naming flag and setting — 53c2d479
+- [x] run-issue step 9 reads the root's value with `ci_wait.sh` and scopes the re-fetch CI bullet, the paragraph after it and step 11's pending-CI precondition to `wait`; steps 4 and 11 wording; address-findings, triage-reviews, onboard-project (names the key, does not ask it), `host_standing_rules.md`, `script_reference.md` (rows for `ci_wait.sh` and `_ci_wait_setting.sh`, line 41's `merge_pr.sh` row) — 9582ab28, 78da816a
+- [x] `docs/design.md` (Merge gate, Rules row, 0004/0005 register rows, Registry and adapters, change-log row), ADR-0005 note and ADR-0004 cell with the owner-approved text verbatim, roadmap Path 3 line — 8e78556e
+- [x] Tests: `test_ci_wait_setting.sh` (new, exec bit set), cases in `test_merge_pr_gate.sh`, `test_merge_pr_skill.sh`, `test_project_file.sh`; copy lists of `test_merge_pr.sh`, `test_merge_pr_gate.sh`, `test_merge_pr_skill.sh` gain the two scripts; the `test_skill_paths.sh` pin follows step 9's scoped wording
+
+### Deviations
+- `ci_wait_for` prints `<value><TAB><source>` rather than the value alone, so `merge_pr.sh` can print the source every run (plan item 3) from one call.
+- "An unreadable parent in the walk" was not built as its own case: no sandbox shape makes `git rev-parse <own commit>^` fail. The fallback it reaches (the reviewed head) is covered by `(cw-no-walk)`, a run with no local worktree to walk in.
+- The skill suite's gh stub now answers `gh api` with `{}`, for its one `ci_wait=never` case (every other case passes `--no-wait`).
+- `test_project_file.sh`: `set` with a bad value exits 2 (the suite's convention for an invalid result), not 1.
+- Onboarding gains no question for the key, only a paragraph and a report line: asking it would change what onboarding does, beyond "list the key".
+
+### Checks
+Each suite on its own (`bash .agent/scripts/tests/<suite>`), the list from the handoff's grep over every changed script plus `test_skill_paths.sh`:
+- `test_ci_wait_setting.sh`: `test_ci_wait_setting: 50 passed, 0 failed`
+- `test_merge_pr_gate.sh`: `test_merge_pr_gate: 238 passed, 0 failed`
+- `test_merge_pr.sh`: `=== Results: 187 passed, 0 failed ===`
+- `test_merge_pr_skill.sh`: `test_merge_pr_skill: 138 passed, 0 failed`
+- `test_merge_pr_root_resolution.sh`: `=== Results: 6 passed, 0 failed ===`
+- `test_project_file.sh`: `=== Results: 719 passed, 0 failed ===`
+- `test_project_registry.sh`: `=== Results: 423 passed, 0 failed ===`
+- `test_skill_paths.sh`: `test_skill_paths: 288 passed, 0 failed` (after 78da816a; the first run had 3 failures, fixed there)
+- `test_adapter.sh` 267/0, `test_capture.sh` 41/0, `test_checkpoint_269.sh` 43/0, `test_design_anchors.sh` 82/0, `test_discover_governance.sh` 32/0, `test_dispatch_phase.sh` 244/0, `test_fresh_clone_no_project.sh` 26/0, `test_gh_create_issue.sh` PASS 88 FAIL 0, `test_gh_create_pr.sh` PASS 113 FAIL 0, `test_package_issue_loop.sh` 228/0, `test_precommit_hook_path.sh` 19/0, `test_project_documents.sh` 204/0, `test_project_integration_audit.sh` 286/0, `test_pr_status.sh` 3/0, `test_records_write_gate.sh` 68/0, `test_register_project.sh` 426/0, `test_session_start_layer.sh` 52/0, `test_sitrep_checks.sh` 305/0, `test_sitrep_root.sh` 93/0, `test_user_tier_guard.sh` 64/0, `test_validate_workspace_stale.sh` 126/0, `test_worktree_create.sh` PASS 113 FAIL 0, `test_worktree_enter_stderr.sh` 35/0, `test_worktree_main_root.sh` 250/0, `test_worktree_remove.sh` 138/0
+- `test_ros2_colcon.sh`: `=== Results: 1688 passed, 1 failed, 0 skipped ===`. The failure is not from this branch: "add-distro: the root holds a directory per distro" compares `ls -A` output with C-locale order, and under this shell's `LC_ALL=en_US.UTF-8` `ls -A` sorts `.repos-manifest` after `fakefox2` (checked directly: C gives `.repos-manifest fakefox fakefox2`, en_US gives `fakefox fakefox2 .repos-manifest`). The assertion came with b9d89a1c (flat root gains a distro); this branch does not touch the suite or the ros2_colcon type.
+- shellcheck ran through the commit hooks on every commit (passed).
+- Full pre-commit pass and the other suites left to the host.
