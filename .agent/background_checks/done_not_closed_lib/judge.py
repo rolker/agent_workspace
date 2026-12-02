@@ -51,6 +51,15 @@ ITEM_WORST = (
 WRITE_SLACK = 30
 MARGIN = ITEM_WORST + WRITE_SLACK
 SUMMARY_CHARS = 600
+# The client-side bound on a request's size, backing up the server's
+# prompt_eval_count (which can miss an overflow: the server drops old
+# messages to fit, and counts only the tokens it did not have cached). At
+# about 3 characters a token (fewer than English prose takes), this many
+# characters leave NUM_PREDICT tokens of num_ctx for the answer; the
+# largest prompt the loop builds (TOTAL_CHARS of tool results, an item, the
+# instructions and the tool table) stays under it.
+CHARS_PER_TOKEN = 3
+PROMPT_CHARS = (model_client.NUM_CTX - model_client.NUM_PREDICT) * CHARS_PER_TOKEN
 
 VERDICTS = ("done", "partly done", "not done")
 
@@ -174,6 +183,8 @@ class Judge:  # pylint: disable=too-many-instance-attributes
         self.cite_budget = CITE_BUDGET
 
     def _request(self, messages, tools=None, schema=None):
+        if prompt_size(messages, tools, schema) > PROMPT_CHARS:
+            raise ContextFull()
         out = self.chat(
             self.url,
             self.model,
@@ -306,7 +317,17 @@ def _cut(text, size):
 
 
 class ContextFull(Exception):
-    """The server cut the prompt to fit num_ctx: never judge from it."""
+    """The prompt is larger than num_ctx holds (by the client-side bound, or
+    the server's count): never judge from it."""
+
+
+def prompt_size(messages, tools=None, schema=None):
+    """Characters a request sends: its messages, tools and schema as JSON."""
+    return sum(
+        len(json.dumps(part, ensure_ascii=False))
+        for part in (messages, tools, schema)
+        if part is not None
+    )
 
 
 def since_text(item):

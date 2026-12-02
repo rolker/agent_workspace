@@ -1120,6 +1120,25 @@ class LoopTest(Base):
         out = self.judge(FakeChat([full])).judge(self.item(), "p")
         self.assertEqual(out["status"], "context_full")
 
+    def test_prompt_size_bounded_before_sending(self):
+        """Suggestion: the server's prompt count can miss an overflow (it
+        drops old messages and counts only uncached tokens), so a prompt
+        larger than the client-side bound is context_full unsent."""
+        chat = FakeChat([say("never")])
+        out = self.judge(chat).judge(self.item(), "x" * (jd.PROMPT_CHARS + 1))
+        self.assertEqual(out["status"], "context_full")
+        self.assertEqual(chat.calls, [], "nothing sent")
+        self.assertLess(
+            jd.PROMPT_CHARS, md.NUM_CTX * 4, "the bound sits below what num_ctx can hold"
+        )
+        # The largest prompt the loop builds fits: instructions, a whole
+        # item, every tool result the budget allows.
+        item = self.item(text="y" * it.TEXT_CHARS)
+        prompt = jd.build_prompt(item, ["- alpha: 4 changes"], "h" * 500)
+        msgs = [{"role": "user", "content": prompt}]
+        msgs += [{"role": "tool", "tool_name": "read_file", "content": "z" * jd.TOTAL_CHARS}]
+        self.assertLessEqual(jd.prompt_size(msgs, tl.SPECS, jd.VERDICT_SCHEMA), jd.PROMPT_CHARS)
+
     def test_request_that_hangs_is_cut(self):
         srv = FakeChatServer(
             [{"sleep": 5, "message": {"role": "assistant", "content": "late"}}]
