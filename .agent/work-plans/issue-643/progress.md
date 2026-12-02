@@ -249,3 +249,18 @@ The revision answers every item of the first review, and the `PYTEST_TIMEOUT` ro
 - [ ] In the trap, wait on `timeout`'s pid, not only `$!`; use a TERM-ignoring fake in the TERM/HUP tests (finding 2).
 - [ ] Guard the plugin with `hasplugin("timeout")` and test it (finding 3).
 - [ ] Optional: launch the interrupt test with INT at its default; harden the pid-file wait; note stdin (findings 4-6).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:53 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: the second plan review at 95473c63 is needs-work, every must-change with a fix the reviewer ran; both reviews show the signal handling is settled only by running it, which the implementation's tests do, so a third plan round would add reading and no evidence)
+**After**: plan
+**Decision**: proceed
+
+The review's three must-change items and three suggestions go into the implement handoff as binding directions. The implementer brings `plan.md` in line with them in its first commit, so the plan the code review compares against is the plan that was built.
+
+### Decisions made (owner may veto)
+- The layer bound is one small Python helper, not `timeout` plus shell traps and a pid file. It starts the command in a session of its own, ends the whole process group with TERM and then KILL after the grace period when the limit passes, does the same when it receives INT, TERM or HUP, keeps the caller's stdin, and exits 124 for a timeout and 128 plus the signal number for an interrupt. Reason: the reviewer found this machine's `timeout` (uutils) kills only its direct child after the grace period where GNU's kills the group, that the subshell between the adapter and `timeout` makes `wait` return early, and a race on the pid file; a helper that owns the process group has none of the three and behaves the same on every machine. No reviewer has read this form: the code review is its first outside read. Undoing it: replace the helper with the shell form and the reviewer's three fixes.
+- The pytest plugin checks that pytest-timeout is loaded in that pytest before it reads its settings, and does nothing when it is not (review must-change 3). Undoing it: none needed.
+- Proceeding on a needs-work verdict with directions, instead of a third plan round. Undoing it: stop the implement pass and answer revise.
