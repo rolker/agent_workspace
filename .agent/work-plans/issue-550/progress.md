@@ -1818,3 +1818,18 @@ No open findings: every finding of this part's three pre-push rounds is closed, 
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 00:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #642 at `00e1d8c`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Codex ran to completion (EXIT=0) on the pull request's title, URL and diff only. It returned no must-fix and two suggestions. The lead dropped one: the test that fixes the workspace's tracked value at `never` is what the plan asked for (plan.md, Verification), and a change of policy fails it loudly, not silently. The size signal alone (+2230 -987, 27 files, ADR edits) gives Deep.
+
+### Findings
+- [ ] (suggestion) The ADR-0004 table row says CI and branch protection are "not a merge-time gate" under `never`, but `merge_pr.sh` still merges through `gh pr merge`, so a hosting service's required status checks still gate it. That holds for any project whose repository requires checks (the workspace repository requires none today). Say that `never` stops only the script's own CI wait. — `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md:33`
