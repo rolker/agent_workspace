@@ -117,3 +117,48 @@ Layer bound first: `timeout -k` around each layer's `colcon test` (group kill, t
 ---
 **Authored-By**: `Claude Code Agent`
 **Model**: `claude-sonnet-5-5`
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 10:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #643 — adapter test can hang forever: no time limit on a Python test or on a layer's colcon test run
+**Plan**: `.agent/work-plans/issue-643/plan.md` at `bc38a8a6`
+**Branch**: `feature/issue-643`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR; nine files, one component (ros2_colcon `adapter_test`/`adapter_validate`) plus the settings registry. |
+| Issue alignment | Good | Every open question of the issue and every action of the Issue Review is answered (layer bound first, group kill tested, distinct report, package limit kept, missing plugin = warning + `validate` finding, `single_project` decision recorded, `timeout -k` claim corrected). Serves, as checked: "Workspace goal 'A safeguard has to earn its cost' and the project-adapter goal; design section `docs/design.md#registry-and-adapters`". The anchor exists (design.md line 426); "A safeguard has to earn its cost" is a bullet of README `### Quality of the work` (line 37), not a goal section, and there is no "project-adapter goal" section (finding 5). |
+| File targeting | Good | `adapter_test` (adapter.sh 2065-2160), `_PROJECT_FILE_KEYS` (registry line 855, `ci_wait` check at 1053), dispatcher block (adapter 290-340), `single_project/unused_settings`, both test files exist as named. |
+| Consequences | Good | Known-keys text, `validate_adapter.sh`, the one test asserting `Tests failed in layers: l1` (test_ros2_colcon.sh 1543), design.md settings paragraph (line ~490) and change log. |
+| Principle alignment | Needs work | Test what breaks: the planned layer-bound test does not exercise an interrupt, and the bound as planned breaks Ctrl-C (finding 1). |
+| ADR compliance | Good | 0011 (exit code unchanged), 0003 (no project named in mechanism text: checked, none in the plan's code/doc steps), 0009, 0017, 0004/0005 addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment / correctness]** `timeout` puts itself and colcon in a new process group (shown here: `timeout` pgid != the caller's, colcon's children in timeout's group). A terminal Ctrl-C, or any caller that signals the adapter's process group, then no longer reaches colcon or the tests. Reproduced on this machine (uutils coreutils 0.10.0 `timeout`, Ubuntu 26.04): a driver script run under `setsid`, `kill -INT -<its pgid>` -> driver, hung "colcon" and its child all still alive; the run would go on until the layer limit (4 h by default) after the user's prompt came back. The adapter's own build comment (adapter.sh ~1996) relies on the opposite ("Ctrl-C and `timeout` signal the whole process group, the tool included"). Resolution: the plan must keep interrupt working, for example run the bounded colcon in the background and `wait` on it, with INT/TERM/HUP traps that send TERM to the `timeout` pid (verified: `timeout` forwards a TERM it receives to its whole group, child gone, exit 124; forwarding INT instead left a bash background child alive) and then stop the whole run (no further layers, reported as interrupted, not as "tests failed" or "timed out"), the existing build trap code at ~1985-2010 being the pattern. Add a test: signal the adapter's group during a hung fake colcon; the run ends promptly, the fake's child pid is gone, later layers do not run, exit non-zero.
+2. **[Approach]** Step 3 says to put `timeout -k ...` "in front of" `_rc_colcon`; `_rc_colcon` and `_rc_nofd` are shell functions and `timeout` can only exec a program. Name the actual shape: `_rc_nofd timeout -k <grace> <limit> colcon test ...` (keeps the git-variable scrub and the fake `colcon` on PATH).
+3. **[Tests]** The layer-bound test should cover both exits it maps: a fake whose parent obeys TERM (exit 124) and one whose parent ignores TERM (`trap '' TERM`, so the grace SIGKILL fires, exit 137). Verified here that in both cases a background child of the fake is gone afterwards, so the test can pin it; check the child with its pid file and `kill -0`, never `pgrep -f` (a pattern also matches the test's own command line). Say "`timeout` (GNU coreutils or uutils, which Ubuntu 26.04 ships)" rather than "GNU timeout".
+4. **[Approach, per-test bound]** The private `config._env_timeout` is present and set the same way in pytest-timeout 2.2.0 and 2.4.0 too (read from the wheels; Ubuntu 26.04's package is 2.4.0, and the version the plan read, 2.3.1, is neither of the two distro versions in play). A route on public interfaces only: a `tryfirst` `pytest_configure` that, when `config.getoption("timeout")` is None, `PYTEST_TIMEOUT` is unset and `config.getini("timeout")` is empty, sets `os.environ["PYTEST_TIMEOUT"]`; pytest-timeout's own configure then reads it (documented precedence: option, then env, then ini). Same file, no private attribute; the stated cost is that the variable leaks into the tests' own subprocesses. Either is defensible; if the private attribute is kept, the test against a stub config should also run against the real module when present.
+5. **[Issue alignment]** Serves line: name the goal section (`Quality of the work`, whose bullet is "A safeguard has to earn its cost") instead of a bullet and an unnamed "project-adapter goal".
+6. **[Approach, visibility]** Delivery of the plugin: colcon-core's pytest step builds its env from the caller's (shell extension) and prepends to `PYTHONPATH` (`task/python/build.py` keeps `env.get('PYTHONPATH')`); it does not touch `PYTEST_PLUGINS`, and it overwrites `PYTEST_ADDOPTS` whenever it has args of its own (`task/python/test/pytest.py` ~139), which supports rejecting the `PYTEST_ADDOPTS` route. ament_cmake pytest tests inherit through CTest and `run_test.py`. The one way it does not arrive is a test whose `PYTHONPATH` is replaced (an `ament_add_pytest_test(... ENV PYTHONPATH=...)`): pytest then stops with an ImportError naming `pytest_default_timeout` and the package's tests fail as errors. The plan should say so in the docs (build_and_test.md) as the visible failure and its remedy (`test_timeout=none`), since "confirm on the ROS machine" cannot be done from a workspace session.
+7. **[Consistency]** `test_timeout` reaches pytest only (ament_python and ament_cmake_pytest); gtest and other CTest tests keep CTest's own limit. The key's description in the registry header, design.md and build_and_test.md should say "one pytest test", or the name will be read as covering every test.
+
+### Summary
+
+The plan is thorough and its precedence and process-group claims hold on this machine's `timeout`, but the layer bound as written takes colcon out of the caller's process group, so Ctrl-C (and a caller's group kill) would no longer stop a test run: that needs a planned fix and a test before implementation. The rest are clarifications.
+
+### Recommended Actions
+
+- [ ] Plan how an interrupt (INT/TERM/HUP to the adapter or its group) still stops the bounded colcon and the whole run, with a test (finding 1).
+- [ ] Write the bound as `_rc_nofd timeout -k ... colcon test ...` (finding 2).
+- [ ] Cover the 124 and 137 paths in the layer-bound test, child checked by pid (finding 3).
+- [ ] Choose the private attribute or the public `PYTEST_TIMEOUT`-in-configure route and record why (finding 4).
+- [ ] Fix the Serves line (finding 5).
+- [ ] Document the plugin's visible failure when `PYTHONPATH` is replaced (finding 6) and that `test_timeout` is a pytest limit (finding 7).
