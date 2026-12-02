@@ -2201,3 +2201,19 @@ No full pass at this checkpoint: the answer changes the code, and the pass runs 
 - [x] The workflow suite matched some things loosely. `jobs_list` now takes every two-space child of `jobs:` as a job (a shared `job_id` awk function: the text inside the quotes of a quoted id, else everything before the first colon), so a job whose id line carries an inline comment or a quoted id is listed. A new `job_block` cuts one job's lines, and the SKIP line, the matrix line and the two `python-version: '3.10'` lines are each counted inside the job that owns them (Lint; repos-manifest; Lint and adapter-contract) as well as over the file, so a line moved or copied to another job fails. Five negative cases added: a job with an inline comment on its id line, a job with a quoted id, the SKIP line moved to another job, the matrix line moved to another job, Python 3.10 moved out of the Lint job. Each of the five mutations passed the old suite (10ccde73's) and fails the new one, run in a scratch git root; the new suite still fails main's old workflow (23 passed, 4 failed: on: block, pull_request, feature/**, concurrency). Passes under gawk and mawk. Still text only, no YAML library; the workflow file was not changed and needed no change — `.agent/scripts/tests/test_validate_workflow.sh:74-121,165-190`
 
 Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed). The full pass is left to the host. Not removed: this pass's scratch folder `mawk.EczX` in the session scratchpad (its delete was denied, as the previous pass's `wfroot.hTo7` was).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 13:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a0791d9785008cd01, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #651 at `10a5c518`
+**Depth**: Deep (reason: narrow convergence check of one fix per handoff; whole-diff tier Deep; no cross-model reviewers, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the one finding of the Integrated Review at faf12574 and the fix diff e965bfba..72e6ec70 (only `test_validate_workflow.sh`). The box is closed: job ids are now any line at two spaces' indent in the jobs block (an inline comment, a quoted id, a flow-style job or spaces before the colon are all listed), and the SKIP, matrix and Python 3.10 lines are counted inside the job that owns them and over the whole file. Checked: 27 passed, 0 failed on the committed workflow, the same under mawk (Ubuntu's awk); main's old workflow fails 4 checks; shellcheck clean; N6 to N10 are asserted by the suite itself and pass. Mutations tried, each failing as it should: a job id with spaces before the colon, a flow-style job, the SKIP, matrix and 3.10 lines each duplicated inside their own job, the SKIP line copied to another job. A tab-indented job passes the suite, but the file is then invalid YAML (PyYAML refuses it) and GitHub would reject it, so the check-yaml and yamllint hooks catch it, not this suite: not a finding. Nothing new introduced. Cross-model: skipped (per handoff, a narrow check of one fix). The suite is good enough to stop: what it still misses requires edits that break the YAML itself.
+
+### Findings
+- [ ] No issues found. LGTM.
