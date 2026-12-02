@@ -66,7 +66,9 @@
 #                  inside a directory that holds .repos-manifest (init
 #                  finds that system in a parent and refuses; the parents
 #                  are walked physically, as init does, from the nearest
-#                  existing directory of the root to /), a root
+#                  existing directory of the root to /, and a root whose
+#                  nearest existing directory cannot be entered, so the
+#                  walk cannot be made, is refused too), a root
 #                  that exists and holds anything but .claude, a manifest
 #                  that is there but is not a regular file (a directory
 #                  named like a location, a:b, included), a URL or a git
@@ -941,11 +943,17 @@ if [ -n "$MANIFEST" ]; then
     # the physical working directory up to /), and refuses. The same walk
     # here, from the nearest existing directory of the root resolved
     # physically (pwd -P), so a link in the path is followed as init
-    # sees it; the root itself is checked above.
+    # sees it; the root itself is checked above. A start that cannot be
+    # entered is refused: the walk could not be made, and a lexical walk
+    # can disagree with the physical one init makes.
     _m_up="$PROJECT_ROOT"
     while [ ! -d "$_m_up" ]; do _m_up="$(dirname -- "$_m_up")"; done
-    _m_up="$(CDPATH='' cd -- "$_m_up" 2>/dev/null && pwd -P)" || _m_up=""
-    if [ -n "$_m_up" ] && [ "$ROOT_EXISTED" -eq 1 ] && [ -d "$PROJECT_ROOT" ]; then
+    if ! _m_phys="$(CDPATH='' cd -- "$_m_up" 2>/dev/null && pwd -P)" || [ -z "$_m_phys" ]; then
+        echo "ERROR: $_m_up cannot be entered (no search permission), so whether $PROJECT_ROOT is inside a system the manifest tool set up (a parent that holds .repos-manifest/) cannot be checked" >&2
+        final refused "give a directory whose existing parents can be entered, or let $_m_up be entered" 1
+    fi
+    _m_up="$_m_phys"
+    if [ "$ROOT_EXISTED" -eq 1 ] && [ -d "$PROJECT_ROOT" ]; then
         _m_up="$(dirname -- "$_m_up")"
     fi
     while [ -n "$_m_up" ]; do

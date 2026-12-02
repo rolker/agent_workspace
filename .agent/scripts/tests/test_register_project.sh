@@ -36,7 +36,8 @@ has() { [[ "$1" == *"$2"* ]]; }
 command -v jq >/dev/null 2>&1 || { echo "FATAL: jq is required" >&2; exit 1; }
 
 SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# chmod first: a test may leave a directory it locked (chmod 000) when cut short.
+trap 'chmod -R u+rwx "$SANDBOX" 2>/dev/null; rm -rf "$SANDBOX"' EXIT
 
 gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
 
@@ -919,6 +920,24 @@ out="$(mreg "$SANDBOX/mholder_sib/new" --manifest "$MD/m.yaml" --distro fakefox 
 check "a sibling directory with no holder above it: the dry run passes" \
     bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"holds .repos-manifest"* ]]' _ "$rc" "$out"
 rm -rf "$MH" "$SANDBOX/mlink" "$SANDBOX/mholder_sib"
+
+echo "TEST: --manifest: a root whose nearest existing directory cannot be entered is refused, a dry run too, as the walk up to a .repos-manifest holder cannot be made (issue 652)"
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP: running as root, chmod is not enforced"
+else
+    MH="$SANDBOX/mholder_locked"
+    mkdir -p "$MH/.repos-manifest" "$MH/locked"
+    chmod 000 "$MH/locked"
+    for dry in "" --dry-run; do
+        out="$(mreg "$MH/locked/inner" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
+        check "a root under a directory that cannot be entered ${dry:-(real run)}: refused naming that directory, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: $3 cannot be entered (no search permission), so whether $4 is inside a system the manifest tool set up"* && "$2" == *"STATUS=refused"* && "$2" == *"NEXT=give a directory whose existing parents can be entered"* ]] && [ ! -s "$5" ] && ! grep -qF -- "$4" "$6" 2>/dev/null' \
+            _ "$rc" "$out" "$MH/locked" "$MH/locked/inner" "$MLOG" "$WSM/.agent/projects.local"
+    done
+    chmod 755 "$MH/locked"
+    check "nothing was made under the directory that could not be entered" [ ! -e "$MH/locked/inner" ]
+    rm -rf "$MH"
+fi
 
 # ------------------------------- a manifest file in a git repo (issue 615) ---
 echo "TEST: --manifest-path, --manifest-ref: usage errors write nothing and run no tool"
