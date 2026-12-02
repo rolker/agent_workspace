@@ -624,3 +624,24 @@ No pull-request reviews or conversation comments; no Copilot review requested. C
 - [ ] (C, issue 648, Local Review @ `1e281522`) A check cut by the deadline that exits within its grace and leaves a worker ignoring TERM gives that worker a second grace in the leftover stop, so `bounded()` has under a second for the second snapshot and the check is recorded `failed: the backstop's second snapshot was not taken (run time limit reached)` in place of `failed: run time limit reached`. The status is `failed` either way, the run still ends by its deadline, and the check's findings were not going to be recorded; only the reason is less precise, and only for a deadline-cut check that leaves a TERM-ignoring process. Fix in issue 648: KILL the leftovers at once when the child was cut at its limit, or soften the header's "stopped within the grace its own KILL would have had" — `.agent/scripts/background_checks.sh:578`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:06 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner's answer: "Merge (Recommended)", to the question "Merge pull request 647, with F1 added to follow-up issue 648 and the F2 failure accepted as issue 637's?"
+
+The dialog showed: F1, the one open suggestion of the Integrated Review (`background_checks.sh:578`, a check cut by the deadline that leaves a TERM-ignoring process is recorded with the reason "the backstop's second snapshot was not taken" instead of "run time limit reached"); F2, the full pass's failure, quoted below; F3, CI with two jobs passed and three still running, under this root's `ci_wait` of `never`. The cold read ran for this pull request (`cold_read=yes`).
+
+Full pass: failed on 8c51f1ffe2e5997c91f11ba82490be1c92569f12, contains main 43054fe3e0b2867b9e04b8f169cfa633f02a20c9
+
+`run_script_tests: 1 of 63 suites failed in 326s: test_review_viewer.sh`:
+
+    FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line)
+    AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display ":0"); review in chat instead (see --help)
+
+Every other hook and the other 62 suites passed. This is the failure of issue 637 on this machine; the branch changes no review-viewer file. The head has only record commits since 8c51f1ff. F1 goes to follow-up issue 648, which already holds the eight deferred on 2026-12-02; two of those eight were done by the cold read's fix pass (75a3737a, 988eebd7).
