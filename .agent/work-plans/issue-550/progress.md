@@ -2102,3 +2102,18 @@ Checked: `validate.yml` parses (PyYAML; triggers push main, schedule `17 6 * * *
 Round 1 of the pre-push review (0d963522) is approved, Ship recommended, 0 must-fix, 2 suggestions. The host sends both back for one fix pass before publishing, listed for the owner's veto: the new suite `test_validate_workflow.sh` does not pin all it says it pins (the SKIP and matrix checks match a substring anywhere in the file; `top_block` stops at a comment in column 0), and `.agent/knowledge/agent_wait_patterns.md` 26-35 shows a `gh pr checks --watch` example that now finds no checks on a workspace pull request. No full pass was run at this checkpoint: the answer changes the code, so the pass runs on the head that follows the fix. Undoing it: the cost is one fix pass and one narrow review round; nothing is pushed yet.
 
 Outside reviewers, round 1: Gemini (through agy) ran, 6 points, three real ones folded into the first suggestion, three checked and found false; Codex ran, a short answer with one real finding (the substring match on the SKIP list), agreeing with Gemini's first point.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 12:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `75f290ff`
+**Addressed**: Local Review (Pre-Push) at `3252a8f3` (2026-12-02 12:49 -05:00)
+**Commits**: fe9f9c1f, 75f290ff
+
+### Actions
+- [x] The workflow suite's pins had gaps: the SKIP and matrix checks now match the expected text as a whole line (leading and trailing whitespace stripped, fixed-string `grep -cx`), `top_block` passes over whole-line comments instead of stopping at a column-0 one, and `jobs_list` lists a job with no `name:` line as `(no name)` instead of dropping it; five negative cases added (a job added with no name, a hook appended to SKIP, a commented-out SKIP line, a commented-out matrix line beside a changed one, a trigger added after a column-0 comment inside `on:`). Each of the five mutations passed the old suite's checks and fails the new one (run in a scratch git root); the new suite still fails main's old workflow (18 passed, 4 failed). Still text only, no YAML library; the workflow file was not changed and needed no change — `.agent/scripts/tests/test_validate_workflow.sh:57-95,124-135`
+- [x] The `gh pr checks <N> --watch` example now says it is for a root whose pull requests start CI, and that on a root whose CI does not run on pull requests the no-checks non-zero exit is not a failed pull request and not a reason to abort the merge — `.agent/knowledge/agent_wait_patterns.md:26-30`
+
+Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 22 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`), test_skill_paths (`test_skill_paths: 292 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed on the suite). The full pre-commit pass was left to the host. Not removed: the scratch root `wfroot.hTo7` in the session scratchpad (its delete was denied).
