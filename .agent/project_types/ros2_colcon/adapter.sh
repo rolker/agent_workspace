@@ -52,7 +52,8 @@
 # order; the unnamed layer is "_unnamed"), <layer>.repos and optional.txt
 # (the optional repos, by key). It never reads config.yaml or state.yaml;
 # what they and the manifest say reaches it through the tool's commands
-# (status for validate, build). A layer's directory is
+# (status for validate, and for the layout before setup --distro <x> runs
+# add-distro; build). A layer's directory is
 # <root>/<distro>/<layer>, the unnamed layer's <root>/<distro>; its repos
 # are in its src/. A repo's pin is the version of its entry in
 # <layer>.repos. No layer is optional; an optional repo is status's to
@@ -62,7 +63,9 @@
 # workspace's default for one distro): the tool writes its resolved files
 # in .repos-manifest/resolved/ itself, with no directory per distro, and
 # the adapter takes resolved/layers.txt there as the sign of this layout
-# (_rc_tool_layout), still reading no config.yaml. Such a root holds one
+# (_rc_tool_layout, which looks for the file once more before it answers
+# a directory per distro, so a sync's swap of resolved/ between its looks
+# is not misread), still reading no config.yaml. Such a root holds one
 # distro, the one the `# distro:` line of that file's head comment names
 # (the tool writes it in every resolved file); `(none)` is refused, as the
 # adapter takes the ROS underlay from the distro. A layer's directory is
@@ -72,7 +75,12 @@
 # which first moves the root's distro into <root>/<distro>/ (asking its
 # own question, and removing build/, install/ and log/, so a full rebuild
 # follows); the adapter never runs that move: setup --distro <other>
-# refuses and prints the tool's command. While the tool's
+# refuses and prints the tool's command. A flat root whose resolved/ is
+# gone reads as a directory per distro by its resolved files, and there
+# add-distro --yes would move it with no question (and, with state.yaml
+# gone too, leave it half moved), so setup --distro asks the tool's status
+# for the layout before it runs add-distro and refuses a flat answer, or
+# none (_rc_tool_config_layout). While the tool's
 # .repos-manifest/moving.yaml is there (a move that was stopped) every
 # verb that reads the root refuses and names the tool's add-distro that
 # finishes it (_rc_tool_usable); install, scope_for_pr and project_root
@@ -164,8 +172,12 @@
 # the distro, and the argument never overrides it). With
 # resolved/<x>/ there (the list _rc_tool_distros gives), it runs the
 # tool's sync --distro <x>, as setup does for a distro that is set up;
-# otherwise the tool's add-distro <x> --yes in the root, which records the
-# distro, makes <root>/<x>/ and syncs it. Either's output and exit status
+# otherwise, once the tool's status --json says its config.yaml records a
+# directory per distro (_rc_tool_config_layout; read on exit 0 and 1; a
+# flat answer is refused, exit 1, naming the recorded distro's sync, and
+# no answer is refused, exit 1), the tool's add-distro <x> --yes in the
+# root, which records the distro, makes <root>/<x>/ and syncs it.
+# Either's output and exit status
 # are passed through, and the tool's own refusals (a distro the manifest
 # does not list, one recorded but never synced, a <root>/<x> that is in
 # the way) reach the user as the tool words them. After a failed
