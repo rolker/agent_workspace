@@ -1,0 +1,357 @@
+"""The done-and-never-closed check (issue #644, part (b)).
+
+For each open issue and roadmap note of a root, the local model, with the
+read-only tools of tools.py, reads the root's repos at their default refs
+and answers done, partly done or not done. Only "done" and "partly done"
+with a verified citation become findings. The shim
+(.agent/background_checks/done_not_closed) prepares $BG_OUT/work/ and runs
+`main.py run`, or `main.py mark-wrong <id>`.
+
+Exit codes: 0 ran (an empty findings.jsonl is nothing found); 75 skipped,
+the reason in $BG_OUT/reason (no model set, no repo list, no items, no
+issue list); 1 failed (a state that cannot be read, every issue list
+failed with no roadmap items, three transport errors in a row), with a
+line on stderr, after writing what it has.
+"""
+
+import json
+import os
+import shutil
+import sys
+import time
+
+# -I drops the script's directory from the path; -B (and this) keep
+# bytecode out of the workspace repo.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# pylint: disable=wrong-import-position
+import evidence as ev  # noqa: E402
+import items as it  # noqa: E402
+import judge as jd  # noqa: E402
+import readonly_exec as rx  # noqa: E402
+import state as st  # noqa: E402
+
+DEFAULT_TIMEOUT = 3000
+DEFAULT_MAX_ITEMS = 60
+TRANSPORT_STOP = 3
+# No item starts with less than this before BG_DEADLINE: the worst an item
+# can take, and the time to write the files (judge.py says how it is made).
+MARGIN = jd.MARGIN
+
+COUNT_NAMES = (
+    "items_read judged reused settled_by_script not_judged_cap malformed uncited item_errors "
+    "no_change_since issue_lists_failed carried_unknown carried_incomplete slug_unchecked "
+    "not_judged_time context_full budget_spent"
+).split()
+
+
+class Skip(Exception):
+    """Exit 75 with a reason."""
+
+
+class Fail(Exception):
+    """Exit 1 with a line on stderr."""
+
+
+def read_tsv(path):
+    """TAB-separated lines of a file, [] when absent."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [line.rstrip("\n").split("\t") for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def read_text(path):
+    """A file's text, "" when absent."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def load_repos(work):
+    """Repos from repos.tsv with their default ref resolved to a sha; a repo
+    whose ref does not resolve is dropped with a line on stderr."""
+    rows = read_tsv(os.path.join(work, "repos.tsv"))
+    rx.allow_repos([r[1] for r in rows if len(r) >= 3])
+    repos = []
+    for r in rows:
+        if len(r) < 3:
+            continue
+        name, path, ref = r[0], r[1], r[2]
+        slug = r[3] if len(r) > 3 else ""
+        try:
+            res = rx.run(rx.argv_resolve_commit(path, ref))
+            sha = res.out.strip()
+            ok = res.rc == 0 and rx.SHA_RE.match(sha)
+        except rx.Refused:
+            ok = False
+        if not ok:
+            print(
+                "repo %s: default ref %s does not resolve; not searched" % (name, ref),
+                file=sys.stderr,
+            )
+            continue
+        repos.append(ev.Repo(name, path, ref, sha, slug))
+    return repos
+
+
+def repo_of(item_id):
+    """The repo (slug or roadmap repo name) an item id belongs to."""
+    if item_id.startswith("roadmap:"):
+        return item_id.split(":", 2)[1]
+    return item_id.rsplit("#", 1)[0]
+
+
+class Run:  # pylint: disable=too-many-instance-attributes
+    """One run of the check over a prepared work directory."""
+
+    def __init__(self, environ, issues_reader=None, judge_factory=None, clock=time.time):
+        self.env = environ
+        self.out = environ["BG_OUT"]
+        self.work = os.path.join(self.out, "work")
+        self.state_dir = environ["BG_STATE"]
+        self.model = environ.get("BG_MODEL", "")
+        self.url = environ.get("BG_MODEL_URL", "")
+        self.clock = clock
+        start = clock()
+        try:
+            self.deadline = float(environ["BG_DEADLINE"])
+        except (KeyError, ValueError):
+            self.deadline = start + DEFAULT_TIMEOUT
+        try:
+            self.max_items = max(0, int(environ.get("BG_MAX_ITEMS") or DEFAULT_MAX_ITEMS))
+        except ValueError:
+            self.max_items = DEFAULT_MAX_ITEMS
+        self.issues_reader = issues_reader
+        self.judge_factory = judge_factory or (lambda e: jd.Judge(self.url, self.model, e))
+        self.counts = dict.fromkeys(COUNT_NAMES, 0)
+        self.state = None
+        self.items = []
+        self.lists = []
+
+    # ---- reading ----
+
+    def read_items(self, evidence):
+        """Issues and roadmap items; Skip or Fail when there is nothing."""
+        slugs = read_tsv(os.path.join(self.work, "slugs.tsv"))
+        pushable = [s[0] for s in slugs if len(s) > 1 and s[1] == "ok"]
+        self.counts["slug_unchecked"] = sum(1 for s in slugs if len(s) > 1 and s[1] == "unchecked")
+        carried, stale, hints = it.read_carried(os.path.join(self.work, "carried.txt"))
+        if carried in ("unknown", "skipped"):
+            self.counts["carried_unknown"] = 1
+        elif carried == "incomplete":
+            self.counts["carried_incomplete"] = 1
+        self.counts["settled_by_script"] = len(stale)
+
+        roadmap = []
+        rinfo = read_tsv(os.path.join(self.work, "roadmap_repo.tsv"))
+        if rinfo and len(rinfo[0]) >= 2 and rinfo[0][0] in evidence.repos:
+            rows = ["\t".join(r) for r in read_tsv(os.path.join(self.work, "roadmap.tsv"))]
+            text = read_text(os.path.join(self.work, "roadmap.md"))
+            evidence.deadline = time.monotonic() + rx.CALL_TIMEOUT
+            try:
+                times = evidence.blame_times(rinfo[0][0], rinfo[0][1])
+            except (rx.Refused, rx.TimeUp):
+                times = {}
+            evidence.deadline = None
+            lst = it.RoadmapReader(rinfo[0][0], rows, text, times).list()
+            roadmap = lst.items
+            self.lists.append(lst)
+
+        issues = []
+        have_gh = self.issues_reader is not None or shutil.which("gh") is not None
+        if pushable and have_gh:
+            reader = self.issues_reader or it.GitHubIssuesReader()
+            lst = reader.list(pushable)
+            self.lists.append(lst)
+            self.counts["issue_lists_failed"] = lst.counts.get("issue_lists_failed", 0)
+            for e in lst.errors:
+                print(e, file=sys.stderr)
+            issues = lst.items
+            if lst.counts.get("issue_lists_failed", 0) == len(pushable) and not roadmap:
+                raise Fail(lst.errors[-1] if lst.errors else "every issue list failed")
+        pr_source = read_text(os.path.join(self.work, "pr_source.txt")).strip()
+        for item in issues:
+            if item.repo == pr_source:
+                n = item.id.rsplit("#", 1)[1]
+                if n.isdigit() and int(n) in hints:
+                    item.hint = hints[int(n)]
+        self.items = issues + roadmap
+        self.counts["items_read"] = len(self.items)
+        if not self.items:
+            if not (pushable and have_gh):
+                raise Skip("no issue list")
+            raise Skip("no items")
+
+    # ---- the run ----
+
+    def run(self):
+        """The whole run; returns the exit code."""
+        try:
+            return self._run()
+        except Skip as e:
+            if self.state is not None and self.lists:
+                self._mark_gone()
+                self.state.save()
+            with open(os.path.join(self.out, "reason"), "w", encoding="utf-8") as f:
+                f.write("%s\n" % e)
+            return 75
+        except (Fail, st.StateError) as e:
+            print("done_not_closed: %s" % e, file=sys.stderr)
+            return 1
+
+    def _run(self):
+        if not self.model:
+            raise Skip("no model set")
+        repos = load_repos(self.work)
+        if not repos:
+            raise Skip("no repo list")
+        evidence = ev.GitEvidence(repos)
+        self.state = st.State(self.state_dir).load()
+        self.read_items(evidence)
+        shas = {r.name: r.sha for r in repos}
+        due = []
+        for item in self.items:
+            if self.state.needs_judging(item, shas, jd.CHECK_VERSION):
+                due.append(item)
+            else:
+                self.state.touch(item)
+        self.counts["reused"] = len(self.items) - len(due)
+        due.sort(key=self.state.order_key)
+        self.counts["not_judged_cap"] = max(0, len(due) - self.max_items)
+        due = due[: self.max_items]
+        newest = {}
+        for r in repos:
+            evidence.deadline = time.monotonic() + rx.CALL_TIMEOUT
+            try:
+                newest[r.name] = evidence.newest_time(r.name)
+            except rx.TimeUp:
+                newest[r.name] = None
+        evidence.deadline = None
+        judge = self.judge_factory(evidence)
+        transport_run = 0
+        last_error = ""
+        for idx, item in enumerate(due):
+            if self.deadline - self.clock() < MARGIN:
+                self.counts["not_judged_time"] = len(due) - idx
+                break
+            outcome = self._judge_one(judge, evidence, repos, newest, item)
+            if outcome["status"] == "transport":
+                transport_run += 1
+                last_error = outcome.get("error", "")
+            else:
+                transport_run = 0
+            self.state.record(item, outcome, shas, jd.CHECK_VERSION)
+            self.state.save()
+            if transport_run >= TRANSPORT_STOP:
+                self._finish()
+                raise Fail(
+                    "%d transport errors in a row, the last: %s" % (TRANSPORT_STOP, last_error)
+                )
+        self._finish()
+        return 0
+
+    def _judge_one(self, judge, evidence, repos, newest, item):
+        since = item.since.timestamp() if item.since else None
+        if since is not None and all(
+            newest.get(r.name) is not None and newest[r.name] < since for r in repos
+        ):
+            self.counts["no_change_since"] += 1
+            return {
+                "status": "judged",
+                "verdict": "not done",
+                "model_verdict": None,
+                "evidence": "nothing was merged since the item was written",
+                "cited": [],
+            }
+        evidence.deadline = time.monotonic() + jd.PREP_BUDGET
+        lines = []
+        for r in repos:
+            try:
+                n = evidence.recent_changes(r.name, jd.since_text(item))
+            except rx.TimeUp:
+                n = None
+            lines.append(
+                "- %s: %s" % (r.name, "%d changes" % n if n is not None else "changes not counted")
+            )
+        evidence.deadline = None
+        outcome = judge.judge(item, jd.build_prompt(item, lines, item.hint))
+        status = outcome["status"]
+        if status == "judged":
+            self.counts["judged"] += 1
+            if outcome.get("verdict") == "uncited":
+                self.counts["uncited"] += 1
+        elif status == "malformed":
+            self.counts["malformed"] += 1
+        elif status == "context_full":
+            self.counts["context_full"] += 1
+        else:
+            self.counts["item_errors"] += 1
+        if outcome.get("budget_spent"):
+            self.counts["budget_spent"] += 1
+        return outcome
+
+    def _mark_gone(self):
+        merged = it.ItemList(items=self.items)
+        for lst in self.lists:
+            merged.complete_repos |= lst.complete_repos
+        self.state.mark_gone(merged, repo_of)
+
+    def _finish(self):
+        """Apply new marks, mark gone items, write the three files and save."""
+        self.state.apply_marks()
+        self._mark_gone()
+        with open(os.path.join(self.out, "findings.jsonl"), "w", encoding="utf-8") as f:
+            for item, rec in self.state.shown(self.items):
+                finding = {
+                    "id": item.id,
+                    "title": item.title,
+                    "verdict": rec["verdict"],
+                    "summary": (rec.get("evidence") or "")[: jd.SUMMARY_CHARS],
+                    "evidence": [
+                        {"repo": c["repo"], "ref": c["ref"], "note": c["note"]}
+                        for c in rec.get("cited") or []
+                    ],
+                    "first_seen": rec["shown_first"],
+                }
+                if item.url:
+                    finding["url"] = item.url
+                f.write(json.dumps(finding, sort_keys=True) + "\n")
+        with open(os.path.join(self.out, "measure.json"), "w", encoding="utf-8") as f:
+            json.dump(self.state.measure(), f, sort_keys=True)
+        with open(os.path.join(self.out, "counts.json"), "w", encoding="utf-8") as f:
+            json.dump(self.counts, f, sort_keys=True)
+        self.state.save()
+
+
+def mark_wrong(environ, item_id):
+    """Record that the owner judged a shown finding wrong."""
+    try:
+        state = st.State(environ["BG_STATE"]).load()
+    except st.StateError as e:
+        print("done_not_closed: %s" % e, file=sys.stderr)
+        return 1
+    if not state.is_shown_finding(item_id):
+        print("done_not_closed: %s is not a finding shown now" % item_id, file=sys.stderr)
+        return 1
+    st.append_mark(environ["BG_STATE"], item_id)
+    print("marked wrong: %s" % item_id)
+    return 0
+
+
+def main(argv):
+    """Entry point."""
+    if len(argv) >= 2 and argv[1] == "run":
+        return Run(os.environ).run()
+    if len(argv) == 3 and argv[1] == "mark-wrong":
+        return mark_wrong(os.environ, argv[2])
+    print("usage: main.py run | mark-wrong <id>", file=sys.stderr)
+    return 64
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

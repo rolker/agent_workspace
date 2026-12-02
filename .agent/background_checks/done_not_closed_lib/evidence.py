@@ -1,0 +1,249 @@
+"""Evidence for the done-and-never-closed check: git only.
+
+EvidenceReader is the interface the tools and the citation check use;
+GitEvidence answers it from each repo's default ref (resolved to a sha once
+at the start of the run), through readonly_exec. A pull request's text is
+its squash or merge commit's message on the default ref's first-parent
+line, so the evidence needs no forge.
+
+Every method takes the time it may use from `self.deadline` (a
+time.monotonic() value the caller sets per item): each git call is capped
+at the time left before it, and a call with no time left is not started
+(readonly_exec.TimeUp).
+"""
+
+import time
+
+import readonly_exec as rx
+
+SEARCH_LINES = 40
+READ_LINES = 120
+# Files that record an idea rather than do the work: a work plan names the
+# item it plans, so a search hit there is never evidence.
+IGNORED_PREFIXES = (".agent/work-plans/",)
+
+
+class EvidenceError(Exception):
+    """A question the evidence cannot answer (an error text for the model)."""
+
+
+class Repo:  # pylint: disable=too-few-public-methods
+    """One repo of the root: its name, path, default ref and that ref's sha."""
+
+    def __init__(self, name, path, ref, sha, slug=""):
+        self.name = name
+        self.path = path
+        self.ref = ref
+        self.sha = sha
+        self.slug = slug
+
+
+class EvidenceReader:
+    """What the model's tools and the citation check may ask."""
+
+    def recent_changes(self, repo, since):
+        """Count of changes merged on repo's default ref since a date."""
+        raise NotImplementedError
+
+    def search_changes(self, pattern, since, repo=None):
+        """Changes whose message matches pattern, in one repo or all."""
+        raise NotImplementedError
+
+    def change_text(self, repo, ref):
+        """A change's message and the files it touched."""
+        raise NotImplementedError
+
+    def change_diff(self, repo, ref, path=None):
+        """A change's diff."""
+        raise NotImplementedError
+
+    def search_files(self, pattern, repo=None):
+        """Lines of the files at the default refs that match pattern."""
+        raise NotImplementedError
+
+    def read_file(self, repo, path, start=1):
+        """Lines of a file at the default ref."""
+        raise NotImplementedError
+
+    def exists(self, repo, kind, ref):
+        """The citation's verified form (commit: its sha; file: its path),
+        or None when it does not exist on the default ref."""
+        raise NotImplementedError
+
+
+class GitEvidence(EvidenceReader):
+    """EvidenceReader over git, at each repo's default ref."""
+
+    def __init__(self, repos):
+        self.repos = {r.name: r for r in repos}
+        self.order = [r.name for r in repos]
+        rx.allow_repos([r.path for r in repos])
+        self.deadline = None
+
+    # ---- helpers ----
+
+    def _left(self):
+        if self.deadline is None:
+            return rx.CALL_TIMEOUT
+        return self.deadline - time.monotonic()
+
+    def _run(self, argv):
+        return rx.run(argv, timeout=self._left())
+
+    def _repo(self, name):
+        if not isinstance(name, str) or name not in self.repos:
+            raise EvidenceError(
+                "no repo named %r; the repos are: %s" % (name, ", ".join(self.order))
+            )
+        return self.repos[name]
+
+    def _targets(self, name):
+        return [self._repo(name)] if name else [self.repos[n] for n in self.order]
+
+    def resolve(self, repo, value):
+        """The model's ref resolved once to a sha reachable from repo's default
+        ref; that sha is what every later call uses. EvidenceError otherwise."""
+        r = self._repo(repo)
+        res = self._run(rx.argv_resolve_commit(r.path, value))
+        sha = res.out.strip()
+        if res.rc != 0 or not rx.SHA_RE.match(sha):
+            raise EvidenceError("%s has no commit %r" % (repo, value))
+        reach = self._run(rx.argv_is_reachable(r.path, sha, r.sha))
+        if reach.rc != 0 or reach.timed_out or reach.out.strip():
+            raise EvidenceError(
+                "commit %s is not on %s's default branch (%s)" % (sha[:12], repo, r.ref)
+            )
+        return sha
+
+    def _search(self, r, argv, lines, no_match_rc):
+        """One repo's part of a search: its Result, or None (a line added)
+        when it had no time to run or ran out of time."""
+        try:
+            res = self._run(argv)
+        except rx.TimeUp:
+            lines.append("[%s: not searched: no time left]" % r.name)
+            return None
+        if res.timed_out:
+            lines.append("[%s: the search ran out of time]" % r.name)
+            return None
+        if res.rc not in (0, no_match_rc):
+            raise EvidenceError("the search failed in %s: %s" % (r.name, _first(res.err)))
+        return res
+
+    # ---- the interface ----
+
+    def newest_time(self, repo):
+        """The commit time (epoch seconds) of the default ref's newest change."""
+        r = self._repo(repo)
+        res = self._run(rx.argv_newest_time(r.path, r.sha))
+        try:
+            return int(res.out.strip())
+        except ValueError:
+            return None
+
+    def recent_changes(self, repo, since):
+        r = self._repo(repo)
+        res = self._run(rx.argv_count_since(r.path, r.sha, since))
+        try:
+            return int(res.out.strip())
+        except ValueError:
+            return None
+
+    def search_changes(self, pattern, since, repo=None):
+        lines = []
+        for r in self._targets(repo):
+            res = self._search(
+                r, rx.argv_log(r.path, r.sha, SEARCH_LINES, since=since, pattern=pattern), lines, 0
+            )
+            if res is None:
+                continue
+            for line in res.out.splitlines():
+                parts = line.split("\t", 2)
+                if len(parts) == 3:
+                    lines.append("%s %s %s %s" % (r.name, parts[0][:12], parts[1], parts[2]))
+        if not lines:
+            return "no change matches %r" % pattern
+        more = len(lines) - SEARCH_LINES
+        return "\n".join(lines[:SEARCH_LINES]) + ("\n[%d more]" % more if more > 0 else "")
+
+    def change_text(self, repo, ref):
+        r = self._repo(repo)
+        sha = self.resolve(repo, ref)
+        return self._run(rx.argv_show_commit(r.path, sha)).out
+
+    def change_diff(self, repo, ref, path=None):
+        r = self._repo(repo)
+        sha = self.resolve(repo, ref)
+        res = self._run(rx.argv_show_diff(r.path, sha, path))
+        return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
+
+    def search_files(self, pattern, repo=None):
+        lines = []
+        for r in self._targets(repo):
+            res = self._search(r, rx.argv_grep(r.path, r.sha, pattern), lines, 1)
+            if res is None:
+                continue
+            prefix = r.sha + ":"
+            for line in res.out.splitlines():
+                if line.startswith(prefix):
+                    line = line[len(prefix) :]
+                if line.startswith(IGNORED_PREFIXES):
+                    continue
+                lines.append("%s:%s" % (r.name, line[:240]))
+        if not lines:
+            return "no line matches %r" % pattern
+        more = len(lines) - SEARCH_LINES
+        return "\n".join(lines[:SEARCH_LINES]) + ("\n[%d more lines]" % more if more > 0 else "")
+
+    def read_file(self, repo, path, start=1):
+        r = self._repo(repo)
+        path = rx.check_path(path)
+        kind = self._run(rx.argv_object_type(r.path, r.sha, path))
+        if kind.rc != 0 or kind.out.strip() != "blob":
+            raise EvidenceError("%s has no file %s on its default branch" % (repo, path))
+        res = self._run(rx.argv_show_blob(r.path, r.sha, path))
+        text = res.out.splitlines()
+        try:
+            s = max(1, int(start or 1))
+        except (TypeError, ValueError):
+            s = 1
+        body = "\n".join(
+            "%d: %s" % (n, line) for n, line in enumerate(text[s - 1 : s - 1 + READ_LINES], s)
+        )
+        return body + "\n[%d lines in the file]" % len(text)
+
+    def exists(self, repo, kind, ref):
+        try:
+            r = self._repo(repo)
+            if kind == "commit":
+                return self.resolve(repo, ref)[:12]
+            if kind == "file":
+                path = rx.check_path(ref)
+                res = self._run(rx.argv_object_type(r.path, r.sha, path))
+                return path if res.rc == 0 and res.out.strip() == "blob" else None
+        except (EvidenceError, rx.Refused, rx.TimeUp):
+            return None
+        return None
+
+    def blame_times(self, repo, path):
+        """Line number to author time (epoch seconds) of a fixed file at the
+        default ref; {} when it cannot be read."""
+        r = self._repo(repo)
+        res = self._run(rx.argv_blame(r.path, r.sha, path))
+        if res.rc != 0:
+            return {}
+        out, line = {}, 0
+        for text in res.out.splitlines():
+            parts = text.split(" ")
+            if len(parts) >= 3 and rx.SHA_RE.match(parts[0]):
+                line = int(parts[2])
+            elif text.startswith("author-time "):
+                out[line] = int(parts[1])
+        return out
+
+
+def _first(text):
+    for line in (text or "").splitlines():
+        if line.strip():
+            return line.strip()[:200]
+    return "no message"

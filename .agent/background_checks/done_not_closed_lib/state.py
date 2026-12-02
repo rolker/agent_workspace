@@ -1,0 +1,215 @@
+"""State between runs: items.json and the append-only marked_wrong.log.
+
+items.json is written to a temporary name in the same directory and
+os.replace()d after every judged item, so a run cut short loses nothing; a
+file that does not parse is an error (StateError), never an empty state.
+mark-wrong only appends one line to marked_wrong.log with one O_APPEND
+write, so it is safe while a run holds the state; the run applies new lines
+at load and again just before its last save, keeping the byte offset it
+has read.
+"""
+
+import datetime as dt
+import json
+import os
+import tempfile
+import time
+
+ITEMS = "items.json"
+LOG = "marked_wrong.log"
+STANDING = ("done", "partly done")
+# A verdict that is judged again once a repo's default ref has moved.
+OPEN_VERDICTS = ("not done", "uncited", None)
+
+
+class StateError(Exception):
+    """The state cannot be read or written."""
+
+
+def today():
+    """The local date, YYYY-MM-DD."""
+    return dt.date.today().isoformat()
+
+
+class State:
+    """The per-item records and the measure's running total."""
+
+    def __init__(self, directory):
+        self.dir = directory
+        self.items = {}
+        self.marked_wrong_total = 0
+        self.log_offset = 0
+
+    # ---- load and save ----
+
+    def load(self):
+        """Read items.json (absent is a new state) and apply new marks."""
+        path = os.path.join(self.dir, ITEMS)
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+                if not isinstance(data, dict) or not isinstance(data.get("items"), dict):
+                    raise ValueError("not a state object")
+                self.items = data["items"]
+                self.marked_wrong_total = int(data.get("marked_wrong_total", 0))
+                self.log_offset = int(data.get("log_offset", 0))
+            except (OSError, ValueError, TypeError) as e:
+                raise StateError("cannot read %s: %s" % (path, e)) from e
+        self.apply_marks()
+        return self
+
+    def save(self):
+        """Write items.json under a temporary name, then rename it."""
+        data = {
+            "version": 1,
+            "items": self.items,
+            "marked_wrong_total": self.marked_wrong_total,
+            "log_offset": self.log_offset,
+        }
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=".items.json.", dir=self.dir)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1, sort_keys=True)
+                f.write("\n")
+            os.replace(tmp, os.path.join(self.dir, ITEMS))
+        except OSError as e:
+            raise StateError("cannot write the state in %s: %s" % (self.dir, e)) from e
+
+    def apply_marks(self):
+        """Apply marked_wrong.log lines past log_offset (whole lines only)."""
+        path = os.path.join(self.dir, LOG)
+        try:
+            with open(path, "rb") as f:
+                f.seek(self.log_offset)
+                data = f.read()
+        except FileNotFoundError:
+            return
+        except OSError as e:
+            raise StateError("cannot read %s: %s" % (path, e)) from e
+        end = data.rfind(b"\n")
+        if end < 0:
+            return
+        for raw in data[: end + 1].splitlines():
+            parts = raw.decode("utf-8", "replace").split(" ", 1)
+            if len(parts) != 2:
+                continue
+            rec = self.items.get(parts[1])
+            if rec is None:
+                continue
+            rec["wrong_fingerprint"] = rec.get("fingerprint")
+            self.marked_wrong_total += 1
+        self.log_offset += end + 1
+
+    # ---- the rules ----
+
+    def needs_judging(self, item, repo_shas, version):
+        """New; fingerprint or check version changed; or an open verdict
+        (not done, uncited, never judged) and a repo's default ref moved
+        since it was judged (a repo added counts as moved; a removed one is
+        ignored). A standing done or partly done waits for the item to
+        change."""
+        rec = self.items.get(item.id)
+        if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
+            return True
+        if rec.get("fingerprint") != item.fingerprint or rec.get("check_version") != version:
+            return True
+        if rec.get("verdict") in OPEN_VERDICTS:
+            judged = rec.get("judged_at") or {}
+            return any(judged.get(name) != sha for name, sha in repo_shas.items())
+        return False
+
+    def order_key(self, item):
+        """Never tried first, then the longest since it was tried."""
+        rec = self.items.get(item.id) or {}
+        return (rec.get("tried") or 0, item.id)
+
+    def record(self, item, outcome, repo_shas, version, tried=None):
+        """Store a judged outcome (or only the try, for an unjudged one)."""
+        rec = self.items.setdefault(item.id, {})
+        rec["tried"] = tried if tried is not None else time.time()
+        rec["title"] = item.title
+        rec["url"] = item.url
+        rec.pop("gone", None)
+        if outcome.get("status") != "judged":
+            return
+        if rec.get("fingerprint") not in (None, item.fingerprint):
+            # The title or body changed: a mark made on the old text no
+            # longer holds.
+            rec.pop("wrong_fingerprint", None)
+        rec["fingerprint"] = item.fingerprint
+        rec["verdict"] = outcome["verdict"]
+        rec["model_verdict"] = outcome.get("model_verdict")
+        rec["evidence"] = outcome.get("evidence", "")
+        rec["cited"] = outcome.get("cited", [])
+        rec["judged_at"] = dict(repo_shas)
+        rec["check_version"] = version
+
+    def touch(self, item):
+        """A current item not judged this run: keep its title and URL."""
+        rec = self.items.get(item.id)
+        if rec is not None:
+            rec["title"] = item.title
+            rec["url"] = item.url
+            rec.pop("gone", None)
+
+    def mark_gone(self, item_list, repo_of):
+        """Items absent from a complete list get `gone` (which clears a mark)."""
+        current = {i.id for i in item_list.items}
+        for item_id, rec in self.items.items():
+            if item_id in current or rec.get("gone"):
+                continue
+            if repo_of(item_id) in item_list.complete_repos:
+                rec["gone"] = today()
+                rec.pop("wrong_fingerprint", None)
+
+    def is_hidden(self, rec):
+        """Marked wrong on its current text."""
+        return bool(rec.get("wrong_fingerprint")) and rec.get("wrong_fingerprint") == rec.get(
+            "fingerprint"
+        )
+
+    def shown(self, current):
+        """The findings to show now: (id, record) of every current item with
+        a standing done or partly done, judged on its current text, and not
+        marked wrong. Sets shown_first the first time."""
+        out = []
+        for item in current:
+            rec = self.items.get(item.id)
+            if not rec or rec.get("gone") or rec.get("verdict") not in STANDING:
+                continue
+            if rec.get("fingerprint") != item.fingerprint or self.is_hidden(rec):
+                continue
+            rec.setdefault("shown_first", today())
+            out.append((item, rec))
+        return out
+
+    def is_shown_finding(self, item_id):
+        """For mark-wrong: a standing finding in state, not gone, not hidden."""
+        rec = self.items.get(item_id)
+        return bool(
+            rec
+            and rec.get("shown_first")
+            and not rec.get("gone")
+            and rec.get("verdict") in STANDING
+            and not self.is_hidden(rec)
+        )
+
+    def measure(self):
+        """shown, marked_wrong and closed_after."""
+        shown = [r for r in self.items.values() if r.get("shown_first")]
+        return {
+            "shown": len(shown),
+            "marked_wrong": self.marked_wrong_total,
+            "closed_after": sum(1 for r in shown if r.get("gone")),
+        }
+
+
+def append_mark(directory, item_id, now=None):
+    """One O_APPEND write of `<epoch> <id>`."""
+    line = ("%d %s\n" % (int(now if now is not None else time.time()), item_id)).encode("utf-8")
+    fd = os.open(os.path.join(directory, LOG), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        os.write(fd, line)
+    finally:
+        os.close(fd)
