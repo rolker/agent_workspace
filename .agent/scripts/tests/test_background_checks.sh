@@ -412,14 +412,20 @@ test_deadline_inside_a_check() {
     mkcheck "$d" long 'needs:\ntimeout: 3600\n' '        sleep 100'
     mkcheck "$d" after 'needs:\n' '        exit 0'
     make_single_project "$d" alpha after >/dev/null
-    settings "$d" "background_checks=long after" background_run_limit=6
+    # A limit of 15 s, not less: the time before `long` starts (listing
+    # the roots, the first snapshot, describe) comes out of it, and under
+    # load a limit of 6 s left `long` under its 1 s floor (skipped, not
+    # cut). `long` still sleeps far past the limit, and the run must still
+    # end within 3 s of it.
+    local limit=15
+    settings "$d" "background_checks=long after" background_run_limit=$limit
     t0="$(date +%s)"
     BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1
     took=$(( $(date +%s) - t0 ))
     assert_eq "long: cut by the run limit" "failed: run time limit reached" "$(st "$d" _workspace long)"
     assert_eq "after: not started" "skipped: run time limit reached" "$(st "$d" _workspace after)"
     assert_eq "the next root still gets its file" "skipped: run time limit reached" "$(st "$d" alpha after)"
-    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le 9 ] && echo yes || echo no)"
+    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
 }
 
 # ---- Lock ----
