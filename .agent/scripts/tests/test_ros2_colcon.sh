@@ -2746,9 +2746,33 @@ EOF
     # status names it (path relative to the root, the unnamed layer
     # "_unnamed"): missing or skipped (optional) when its place is not
     # there, not-a-directory, unusable when it has no .git, else expected.
+    # The document's layout and recorded_distros are read from config.yaml
+    # (as make_tool_root writes it); with no config.yaml, the tool's error
+    # and exit 1, no document. With no --distro, the document only, its
+    # distros list empty, exit 0.
     cat > "$sb/status_stub.py" <<'EOF'
 import json, os, re, sys
 args = sys.argv[1:]
+config = os.path.join(".repos-manifest", "config.yaml")
+if not os.path.isfile(config):
+    print("repos-manifest: error: %s: not found" % config, file=sys.stderr)
+    sys.exit(1)
+layout, recorded = None, None
+with open(config) as fh:
+    for l in fh:
+        m = re.match(r"^layout: (\S+)\s*$", l)
+        if m:
+            layout = m.group(1)
+        elif re.match(r"^distros:\s*$", l):
+            recorded = []
+        elif recorded is not None:
+            m = re.match(r"^  ([a-z0-9_]+): \{\}\s*$", l)
+            if m:
+                recorded.append(m.group(1))
+top_fields = {"layout": layout, "recorded_distros": recorded}
+if "--distro" not in args:
+    print(json.dumps(dict({"format": 1, "ok": True}, **top_fields, distros=[]), indent=2))
+    sys.exit(0)
 distro = args[args.index("--distro") + 1]
 res = os.path.join(".repos-manifest", "resolved", distro)
 top = [distro]
@@ -2790,8 +2814,8 @@ for layer in lines(os.path.join(res, "layers.txt")):
             ok = False
         repos.append({"key": key, "path": place, "layer": layer, "optional": opt, "state": state,
                       "detail": detail, "changes": 0, "unpushed": 0})
-doc = {"format": 1, "ok": ok, "distros": [{"distro": distro, "ok": ok, "problem": None,
-                                            "repos": repos, "not_in_manifest": []}]}
+doc = dict({"format": 1, "ok": ok}, **top_fields,
+           distros=[{"distro": distro, "ok": ok, "problem": None, "repos": repos, "not_in_manifest": []}])
 print(json.dumps(doc, indent=2))
 sys.exit(0 if ok else 1)
 EOF
@@ -3609,6 +3633,119 @@ test_tool_setup_distro_adds_a_distro() {
     rc=0; out="$(run_adapter "$sb" setup --distro fakefox --role dev 2>&1)" || rc=$?
     assert_eq "bootstrap route: setup --distro --role exits 2" "2" "$rc"
     assert_contains "bootstrap route: --distro --role needs --manifest" "setup from a manifest needs --manifest <file> and --distro <distro>" "$out"
+}
+
+# setup --distro <x> on a root whose resolved files read as a directory per
+# distro (nothing resolved for <x>): the adapter asks the tool's status
+# --json for the layout before it runs add-distro (issue 652). A flat root
+# whose resolved/ is gone is refused, naming the recorded distro's sync;
+# a distro-dirs answer on exit 0 or 1 runs add-distro; no answer refuses.
+test_tool_setup_distro_asks_the_tool_for_the_layout() {
+    echo "TEST: tool route: setup --distro <x> runs add-distro only when the tool's status says distro-dirs (a flat root with no resolved files is refused, issue 652)"
+    local sb root out rc=0 doc
+    # A flat root, resolved/ removed: refused, the recorded distro's sync named.
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" --flat fakefox)"
+    mkdir -p "$root/core/build" "$root/core/install" "$root/core/log"
+    rm -rf "$root/.repos-manifest/resolved"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "flat, no resolved files: exit 1" "1" "$rc"
+    assert_eq "flat, no resolved files: add-distro not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_eq "flat, no resolved files: the tool's status asked, in the root, with no --distro" \
+        "STATUS_RAN_IN:$root ARGS:status --json" "$(cat "$sb/status.log" 2>/dev/null)"
+    assert_contains "flat, no resolved files: says the tool's config.yaml is flat, naming its distro" \
+        "ERROR: setup --distro fakefox2: $root has no directory per distro by the manifest tool's own config.yaml (it was set up without --distro-dirs; it records distro fakefox), and holds no resolved files" "$out"
+    assert_contains "flat, no resolved files: says why add-distro is not run" \
+        "with no question under --yes, and removes build/, install/ and log/" "$out"
+    assert_contains "flat, no resolved files: the recorded distro's sync step" \
+        "Run the manifest tool's sync to write the resolved files again: cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox; then run setup --distro fakefox2 again" "$out"
+    assert_not_contains "flat, no resolved files: never the new distro's sync (the tool refuses it)" "sync --distro fakefox2" "$out"
+    assert_not_contains "flat, no resolved files: no empty distro inserted" "distro ," "$out"
+    assert_eq "flat, no resolved files: the build output untouched" "true true true" \
+        "$([ -d "$root/core/build" ] && echo true) $([ -d "$root/core/install" ] && echo true) $([ -d "$root/core/log" ] && echo true)"
+    # The same, for the root's own distro: refused too, naming its sync.
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "flat, no resolved files, its own distro: exit 1, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_contains "flat, no resolved files, its own distro: its sync named" "sync --distro fakefox;" "$out"
+    # A flat system that records no distro: a bare sync named.
+    printf 'manifest: ../m.manifest.yaml\nlayout: flat\n' > "$root/.repos-manifest/config.yaml"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "flat, no distro recorded: exit 1" "1" "$rc"
+    assert_contains "flat, no distro recorded: a bare sync" \
+        "(it was set up without --distro-dirs), and holds no resolved files" "$out"
+    assert_contains "flat, no distro recorded: the bare sync step" \
+        "write the resolved files again: cd $root && $sb/.venv/bin/repos-manifest sync; then" "$out"
+    # An init cut short (config.yaml alone, flat, recording the distro): flat, refused.
+    printf 'manifest: ../m.manifest.yaml\nlayout: flat\ndistros:\n  fakefox: {}\n' > "$root/.repos-manifest/config.yaml"
+    rm -rf "$root/src" "$root/core" "$root/extra"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "an init cut short: refused as flat, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_contains "an init cut short: names the recorded distro's sync" "sync --distro fakefox;" "$out"
+    # No config.yaml: status exits 1 with no document: no answer, refused.
+    rm -f "$root/.repos-manifest/config.yaml" "$sb/status.log"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "no config.yaml: exit 1, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_contains "no config.yaml: the tool's own message passed through" "config.yaml: not found" "$out"
+    assert_contains "no config.yaml: says the layout could not be read, and why" \
+        "ERROR: setup --distro fakefox2: the adapter could not read the layout of $root from the manifest tool (repos-manifest status gave no document (exit 1); its own message, if any, is above)" "$out"
+    assert_contains "no config.yaml: the next step" "Deal with what the tool reports (cd $root && $sb/.venv/bin/repos-manifest status), then run setup --distro fakefox2 again" "$out"
+    # A distro-dirs root, fakefox2 not resolved: add-distro runs, after status.
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    rc=0; out="$(TOOL_ADD_REFUSE=1 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "distro-dirs: status asked, in the root, with no --distro" \
+        "STATUS_RAN_IN:$root ARGS:status --json" "$(cat "$sb/status.log" 2>/dev/null)"
+    assert_eq "distro-dirs: add-distro run" "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log" 2>/dev/null)"
+    rm -f "$sb/tool.log"
+    # status exits 1 (a repo missing) and prints a distro-dirs document: read, add-distro runs.
+    doc="$sb/layout.json"
+    printf '{"format": 1, "ok": false, "layout": "distro-dirs", "recorded_distros": ["fakefox"], "distros": [{"distro": "fakefox", "ok": false, "problem": null, "repos": [], "not_in_manifest": []}]}\n' > "$doc"
+    rc=0; out="$(TOOL_STATUS_FILE="$doc" TOOL_EXIT=1 TOOL_ADD_REFUSE=1 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "status exit 1 with a distro-dirs document: add-distro run" \
+        "TOOL_RAN_IN:$root ARGS:add-distro fakefox2 --yes EXIT:1" "$(cat "$sb/tool.log" 2>/dev/null)"
+    assert_not_contains "status exit 1 with a distro-dirs document: not refused for the layout" "could not read the layout" "$out"
+    rm -f "$sb/tool.log"
+    # status exits 2 (a document or not): no answer, refused.
+    rc=0; out="$(TOOL_STATUS_FILE="$doc" TOOL_EXIT=2 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "status exit 2: exit 1, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_contains "status exit 2: says so" "(repos-manifest status exited 2 (it exits 0 or 1);" "$out"
+    # A document with no layout, or another, or not of format 1, or not JSON: refused.
+    local body label
+    for body in '{"format": 1, "ok": true, "distros": []}' \
+        '{"format": 1, "ok": true, "layout": "other", "distros": []}' \
+        '{"format": 2, "ok": true, "layout": "distro-dirs", "distros": []}' \
+        'not json' ''; do
+        label="${body:-an empty output}"
+        printf '%s' "$body" > "$doc"
+        rc=0; out="$(TOOL_STATUS_FILE="$doc" TOOL_EXIT=0 run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+        assert_eq "status printed $label: exit 1, add-distro not run" "1 false" \
+            "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+        assert_contains "status printed $label: the layout could not be read" "the adapter could not read the layout of $root from the manifest tool (repos-manifest status " "$out"
+    done
+    # status says flat on a root whose resolved files read as distro-dirs: refused.
+    printf '{"format": 1, "ok": true, "layout": "flat", "recorded_distros": ["fakefox"], "distros": []}' > "$doc"
+    rc=0; out="$(TOOL_STATUS_FILE="$doc" run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "status says flat: exit 1, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # The venv's Python gone: no answer, refused.
+    mv "$sb/.venv/bin/python3" "$sb/python3.aside"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    mv "$sb/python3.aside" "$sb/.venv/bin/python3"
+    assert_eq "the venv's Python gone: exit 1, add-distro not run" "1 false" \
+        "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
+    assert_contains "the venv's Python gone: names it" "$sb/.venv/bin/python3, the venv's Python that reads status's document, is missing or not executable" "$out"
+    # A distro that is resolved: its sync, status not asked.
+    rm -f "$sb/status.log"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox 2>&1)" || rc=$?
+    assert_eq "a resolved distro: its sync, status not asked" \
+        "0 TOOL_RAN_IN:$root ARGS:sync --distro fakefox EXIT:0 false" \
+        "$rc $(cat "$sb/tool.log" 2>/dev/null) $([ -e "$sb/status.log" ] && echo true || echo false)"
 }
 
 test_tool_setup_distro_from_a_plain_directory() {
@@ -5480,6 +5617,112 @@ EOF
         "$(cat "$root/fakefox/core/src/pkg_a/marker.txt" 2>/dev/null)"
 }
 
+# A flat root whose resolved files are gone, with the real tool (issue
+# 652): the resolved files alone read as a directory per distro there, and
+# the tool's add-distro --yes would move the root with no question (with
+# state.yaml gone too, half of it). The adapter's setup --distro <other>
+# asks the real status for the layout, refuses, and leaves the tree and its
+# build output as they were, in both states; the sync step it prints
+# writes the resolved files again, after which the flat refusal with the
+# add-distro command applies. The same vcs rule as
+# test_tool_real_flat_root; a stub colcon first on PATH.
+test_tool_real_flat_root_lost_resolve() {
+    echo "TEST: tool route with the real tool and vcs: a flat root with no resolved files is never moved by setup --distro (issue 652)"
+    local vcs_bin sb outer root out rc=0 name adapter before step
+    vcs_bin="$(command -v vcs 2>/dev/null || true)"
+    if [ -z "$vcs_bin" ] && [ -n "${ROS2_COLCON_TESTS_REQUIRE_VCS:-}" ]; then
+        echo "  FAIL: vcs is not on PATH, though ROS2_COLCON_TESTS_REQUIRE_VCS says it is meant to be present"
+        FAIL=$((FAIL + 1))
+        return 0
+    fi
+    if [ -z "$vcs_bin" ]; then
+        echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
+        TOOL_SKIPPED=$((TOOL_SKIPPED + 1))
+        return 0
+    fi
+    sb="$(make_sandbox)"
+    outer="$(mktemp -d -p "$SANDBOX")"
+    root="$outer/toolsys"
+    adapter="$sb/.agent/scripts/adapter"
+    for name in pkg_u pkg_a; do
+        mkdir -p "$outer/remotes/$name"
+        git -C "$outer/remotes/$name" init --quiet -b main
+        echo "$name" > "$outer/remotes/$name/README"
+        git -C "$outer/remotes/$name" add README
+        git -C "$outer/remotes/$name" -c user.name=t -c user.email=t@t commit --quiet -m first
+        git -C "$outer/remotes/$name" branch fakefox
+    done
+    cat > "$outer/m.manifest.yaml" <<EOF
+format: 1
+distros: [fakefox, fakefox2]
+layers: [core]
+repositories:
+  pkg_u:
+    type: git
+    url: file://$outer/remotes/pkg_u
+    version: main
+  pkg_a:
+    type: git
+    url: file://$outer/remotes/pkg_a
+    version: fakefox
+    layer: core
+EOF
+    mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
+    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    chmod +x "$sb/.venv/bin/repos-manifest"
+    ln -s "$MR_PY" "$sb/.venv/bin/python3"
+    cat > "$sb/stubbin/colcon" <<EOF
+#!/usr/bin/env bash
+mkdir -p install build log
+echo '# stub' > install/setup.bash
+echo '# stub' > install/local_setup.bash
+exit 0
+EOF
+    chmod +x "$sb/stubbin/colcon"
+    out="$(cd "$root" && "$sb/.venv/bin/repos-manifest" init ../m.manifest.yaml --distro fakefox --yes 2>&1)" || rc=$?
+    assert_eq "flat init: exit 0" "0" "$rc"
+    echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
+    make_underlay "$sb" fakefox
+    make_underlay "$sb" fakefox2
+    rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" PATH="$sb/stubbin:$PATH" "$adapter" --project toolsys build 2>&1)" || rc=$?
+    assert_eq "flat: build: exit 0" "0" "$rc"
+    assert_eq "flat: build output in <root>/core" "true true true" \
+        "$([ -d "$root/core/build" ] && echo true) $([ -d "$root/core/install" ] && echo true) $([ -d "$root/core/log" ] && echo true)"
+    # (a) resolved/ removed, state.yaml kept; (b) state.yaml removed too.
+    rm -rf "$root/.repos-manifest/resolved"
+    for state in "resolved/ removed" "resolved/ and state.yaml removed"; do
+        [ "$state" = "resolved/ removed" ] || rm -f "$root/.repos-manifest/state.yaml"
+        before="$(cd "$root" && find . -path ./.repos-manifest -prune -o -path '*/.git' -prune -o -print | LC_ALL=C sort)"
+        rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --distro fakefox2 2>&1)" || rc=$?
+        assert_eq "$state: setup --distro fakefox2: refused, exit 1" "1" "$rc"
+        assert_contains "$state: the real status read as flat, the recorded distro named" \
+            "has no directory per distro by the manifest tool's own config.yaml (it was set up without --distro-dirs; it records distro fakefox)" "$out"
+        assert_not_contains "$state: add-distro not run" "Running: " "$out"
+        assert_eq "$state: the tree as it was" "$before" \
+            "$(cd "$root" && find . -path ./.repos-manifest -prune -o -path '*/.git' -prune -o -print | LC_ALL=C sort)"
+        assert_eq "$state: no distro directory made" "false false" \
+            "$([ -e "$root/fakefox" ] && echo true || echo false) $([ -e "$root/fakefox2" ] && echo true || echo false)"
+        assert_eq "$state: config.yaml still flat" "true" \
+            "$(grep -qx 'layout: flat' "$root/.repos-manifest/config.yaml" && echo true || echo false)"
+        assert_eq "$state: the build output kept" "true true true" \
+            "$([ -d "$root/core/build" ] && echo true) $([ -d "$root/core/install" ] && echo true) $([ -d "$root/core/log" ] && echo true)"
+    done
+    # The printed step, run as printed, writes the resolved files again;
+    # then the flat refusal, with the add-distro command, applies.
+    step="$(tool_step_of "$out")"
+    assert_eq "the printed step: the recorded distro's sync" \
+        "cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox" "$step"
+    rc=0; bash -c "$step" >/dev/null 2>&1 || rc=$?
+    assert_eq "the printed step: exit 0" "0" "$rc"
+    assert_eq "the printed step: resolved/layers.txt written again" "true" \
+        "$([ -f "$root/.repos-manifest/resolved/layers.txt" ] && echo true || echo false)"
+    rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "after the sync: setup --distro fakefox2 refused, exit 1" "1" "$rc"
+    assert_contains "after the sync: the flat refusal's add-distro command" \
+        "To move it and add distro fakefox2, run: cd $root && $sb/.venv/bin/repos-manifest add-distro fakefox2" "$out"
+    assert_eq "after the sync: the build output kept" "true" "$([ -d "$root/core/install" ] && echo true || echo false)"
+}
+
 # The real tool's status and build through the adapter: init and sync a
 # system from local repositories, then validate (read by the real status)
 # and build (the real build, with a stub colcon first on PATH: CI's
@@ -5699,6 +5942,7 @@ mr_test test_tool_flat_root
 mr_test test_tool_distro_rule
 mr_test test_tool_setup_and_sync_run_the_tool
 mr_test test_tool_setup_distro_adds_a_distro
+mr_test test_tool_setup_distro_asks_the_tool_for_the_layout
 mr_test test_tool_setup_distro_from_a_plain_directory
 mr_test test_tool_build_runs_the_tool
 mr_test test_tool_test_over_the_resolved_layers
@@ -5729,6 +5973,7 @@ mr_test test_tool_real_init_and_sync
 mr_test test_tool_real_status_and_build
 mr_test test_tool_real_flat_root
 mr_test test_tool_real_flat_root_add_distro
+mr_test test_tool_real_flat_root_lost_resolve
 if [ "$TOOL_SKIPPED" -gt 0 ]; then
     echo "=== SKIPPED: the real-tool test (vcs is not on PATH) ==="
 fi

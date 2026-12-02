@@ -1252,6 +1252,90 @@ _rc_tool_sync() {
     return "$rc"
 }
 
+# The reader of the layout in `repos-manifest status --json` (format 1),
+# run by the tool's own interpreter (_rc_tool_config_layout), standard
+# library only; apart from _RC_STATUS_READER, which needs one entry for a
+# named distro. It prints one line, fields separated by \x1f:
+#   layout <flat|distro-dirs> <recorded distros, space separated>
+#   bad    <why>   no document, not format 1, or no layout of those two
+# A recorded distro whose name is not one the adapter reads (lowercase
+# letters, digits and '_') is left out of the list.
+_RC_LAYOUT_READER='
+import json, re, sys
+SEP = "\x1f"
+sys.stdout.reconfigure(errors="backslashreplace")
+def bad(why):
+    print(SEP.join(("bad", why)))
+    sys.exit(0)
+raw = sys.stdin.read()
+if not raw.strip():
+    bad("gave no document")
+try:
+    doc = json.loads(raw)
+except ValueError:
+    bad("printed something that is not one JSON document")
+if not isinstance(doc, dict):
+    bad("printed JSON that is not one object")
+fmt = doc.get("format")
+if not isinstance(fmt, int) or isinstance(fmt, bool) or fmt != 1:
+    bad("printed a document that is not of format 1, the one the adapter reads")
+layout = doc.get("layout")
+if layout not in ("flat", "distro-dirs"):
+    bad("printed a document whose layout is not flat or distro-dirs")
+rec = doc.get("recorded_distros")
+names = [d for d in rec if isinstance(d, str) and re.fullmatch("[a-z0-9_]+", d)] if isinstance(rec, list) else []
+print(SEP.join(("layout", layout, " ".join(names))))
+'
+
+# The layout of the root's system as the manifest tool reads it from its
+# own config.yaml: the `layout` of its `status --json`, run in the root
+# with no --distro (an unrecorded distro is refused by the tool), through
+# _rc_nofd, its stderr passed through. The adapter reads no config.yaml
+# itself; this is the one place it asks the tool for the layout, and only
+# setup --distro <x> asks, just before it would run the tool's add-distro
+# (_rc_tool_setup_distro): there a flat root whose resolved/ is gone reads
+# as "dirs" by the resolved files alone (_rc_tool_layout). The document is
+# read on exit 0 and on exit 1, as _rc_tool_status reads it: status exits
+# 1 when a repo of a recorded distro is missing or a distro cannot be
+# resolved, and still prints the whole document. Sets
+# _RC_TOOL_CONFIG_LAYOUT (flat or distro-dirs) and _RC_TOOL_CONFIG_RECORDED
+# (the recorded distros, space separated) and returns 0; or sets
+# _RC_TOOL_CONFIG_WHY (what went wrong, for a message) and returns 1: an
+# exit other than 0 and 1, no format-1 document, no layout of those two.
+# It never sees a stopped move (_rc_tool_usable refuses moving.yaml
+# first); an init cut short always has config.yaml, and reads flat.
+_rc_tool_config_layout() {
+    local root bin py doc lines rc=0 prc=0 rest
+    _RC_TOOL_CONFIG_LAYOUT=""
+    _RC_TOOL_CONFIG_RECORDED=""
+    _RC_TOOL_CONFIG_WHY=""
+    root="$(_rc_root)" || return 1
+    bin="$(_rc_resolver_bin)"
+    py="$(dirname "$bin")/python3"
+    if [ ! -x "$py" ]; then
+        _RC_TOOL_CONFIG_WHY="$py, the venv's Python that reads status's document, is missing or not executable (make the venv again with make install-repos-manifest)"
+        return 1
+    fi
+    doc="$(cd "$root" && _rc_nofd "$bin" status --json)" || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+        _RC_TOOL_CONFIG_WHY="repos-manifest status exited $rc (it exits 0 or 1)"
+        return 1
+    fi
+    lines="$(printf '%s' "$doc" | _rc_nofd "$py" -I -c "$_RC_LAYOUT_READER")" || prc=$?
+    if [ "$prc" -ne 0 ]; then
+        _RC_TOOL_CONFIG_WHY="$py could not read the document repos-manifest status printed ($py exited $prc; status exited $rc)"
+        return 1
+    fi
+    if [ "${lines%%$'\x1f'*}" != layout ]; then
+        _RC_TOOL_CONFIG_WHY="repos-manifest status ${lines#bad$'\x1f'} (exit $rc)"
+        return 1
+    fi
+    rest="${lines#layout$'\x1f'}"
+    _RC_TOOL_CONFIG_LAYOUT="${rest%%$'\x1f'*}"
+    _RC_TOOL_CONFIG_RECORDED="${rest#*$'\x1f'}"
+    return 0
+}
+
 # `setup --distro <x>` on the tool route (see the header): the adapter's
 # name rule first (exit 2, before anything runs; a name that starts with
 # '-' never reaches the tool as an option), then the root's usability and
@@ -1259,7 +1343,12 @@ _rc_tool_sync() {
 # distro <y>'s directory or worktree, exit 2). Then the tool's sync
 # --distro <x> when resolved/<x>/ is there (the tool writes it before any
 # clone, so a first sync cut short re-runs as a sync), else its
-# add-distro <x> --yes in the root. Output and exit status passed through;
+# add-distro <x> --yes in the root, once the tool's own reading of its
+# config.yaml (_rc_tool_config_layout) says distro-dirs: a flat root whose
+# resolved/ is gone reads as a directory per distro by its resolved files
+# alone, and is refused, exit 1, with the recorded distro's sync step (no
+# reading, no document or no layout, is refused too, exit 1). Output and
+# exit status passed through;
 # after a failed add-distro, one line more: the tool's sync step for <x>
 # in the form that works from any directory, for when its output names it.
 # On a flat root (its one distro chosen by the rule): the tool's sync
@@ -1303,6 +1392,28 @@ _rc_tool_setup_distro() {
     if _rc_tool_distros | grep -xF -- "$x" >/dev/null; then
         _rc_tool_sync "$x"
         return
+    fi
+    # The resolved files read as a directory per distro, but a flat root
+    # whose resolved/ is gone reads so too, and there add-distro --yes
+    # moves the root (and removes its build output) with no question: the
+    # tool's own reading of its config.yaml decides (_rc_tool_config_layout).
+    if ! _rc_tool_config_layout; then
+        echo "ERROR: setup --distro $x: the adapter could not read the layout of $root from the manifest tool ($_RC_TOOL_CONFIG_WHY; its own message, if any, is above), and runs the tool's add-distro only on a root the tool says has a directory per distro: on a flat root add-distro moves the root's distro into a directory of its own and removes build/, install/ and log/" >&2
+        echo "Deal with what the tool reports (cd $(printf '%q' "$root") && $(printf '%q' "$bin") status), then run setup --distro $x again" >&2
+        _RC_TOOL_DISTRO=""
+        return 1
+    fi
+    if [ "$_RC_TOOL_CONFIG_LAYOUT" != distro-dirs ]; then
+        local rec="$_RC_TOOL_CONFIG_RECORDED" said="" more=""
+        [[ "$rec" == *" "* ]] && rec=""  # a flat system records one distro at most
+        if [ -n "$rec" ]; then
+            said="it records distro $rec"
+            more=" (for a distro other than $rec, it names the tool's add-distro, for you to run)"
+        fi
+        echo "ERROR: setup --distro $x: $root has no directory per distro by the manifest tool's own config.yaml (it was set up without --distro-dirs${said:+; $said}), and holds no resolved files (no .repos-manifest/resolved/layers.txt), so the adapter does not run the tool's add-distro $x: on a flat root it moves the root's distro into a directory of its own, with no question under --yes, and removes build/, install/ and log/" >&2
+        echo "Run the manifest tool's sync to write the resolved files again: $(_rc_tool_sync_step "$rec"); then run setup --distro $x again$more" >&2
+        _RC_TOOL_DISTRO=""
+        return 1
     fi
     echo "Running: $bin add-distro $x --yes (in $root)"
     (cd "$root" && _rc_nofd "$bin" add-distro "$x" --yes) || rc=$?
