@@ -1719,3 +1719,37 @@ Dismissed: gemini's swallowed rc 2 of `ci_wait_project_of_root` (round 1: a malf
 ### Findings
 - [x] (suggestion) `_ci_review_poll_state` takes an empty body, `{}` or a page with null or missing `check_runs` as a clean read (verified: each gives `{"check_runs":[]}` rc 0), which clears the never-path review hold, a held one included; return `error|` unless every page carries a `check_runs` array, add a test, and change the skill suite's gh stub from `{}` to `{"check_runs":[]}` (codex) — `.agent/scripts/merge_pr.sh:1918`
 - [x] (suggestion) Stale stub comment: the never path no longer reads the commit status since 3cf49cde — `.agent/scripts/tests/test_merge_pr_skill.sh:79`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 00:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-550 at `049502a7`
+**Addressed**: host full pass at 78895027 (Checkpoint: host handoff, failed on 78895027, contains main e1cd7e21); Local Review (Pre-Push) at `78895027` (2026-12-01 23:52 -05:00)
+**Commits**: 46ad1e83, 2c807668, 049502a7
+
+### Actions
+- [x] F1 Full pass: failed on 78895027, contains main e1cd7e21 -- `test_script_tests_hook_scope.sh` 389 passed, 1 failed: `test_ci_wait_setting.sh` derives a real repo root but had no ROOT_READERS entry. Added `[test_ci_wait_setting.sh]=".agent/scripts .agent/project_types .agent/workspace_settings"` (it copies `_ci_wait_setting.sh`, `ci_wait.sh`, `_project_registry.sh` and the single_project type into its sandbox, and reads the tracked `.agent/workspace_settings` in place) and listed `.agent/workspace_settings` among the literal-file prefixes; the branch already contains e1cd7e21, so no merge was needed — `.agent/scripts/tests/test_script_tests_hook_scope.sh:203` (049502a7)
+- [x] S1 `_ci_review_poll_state` answers `error|` unless every page carries a `check_runs` array (empty body, `{}`, null or missing `check_runs` no longer release the never-path hold); gate cases `cw-malformed-{empty,object,null-array,page-missing}` added; skill suite's gh stub answers `{"check_runs":[]}` — `.agent/scripts/merge_pr.sh:1914` (2c807668)
+- [x] S2 stale stub comment corrected: the never path reads the review commit's check-runs only, no commit status — `.agent/scripts/tests/test_merge_pr_skill.sh:79` (46ad1e83)
+
+### Notes
+- `_ci_poll_state` (the `wait` path) keeps the same lenient parse, unchanged as instructed. It deserves the same guard: under `wait`, a `{}` check-runs answer with green commit statuses reads as success with no excluded run, which releases the review hold the same way. Not changed here because it is not provably behaviour-preserving within the existing tests: the gate suite's gh stub answers `{}` for any check-runs path without a fixture, and wait-path cases may rely on that default.
+
+### Suites run (each on its own; full pass left to the host)
+- test_merge_pr.sh: `=== Results: 187 passed, 0 failed ===`
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 250 passed, 0 failed`
+- test_merge_pr_skill.sh: `test_merge_pr_skill: 138 passed, 0 failed`
+- test_merge_pr_root_resolution.sh: `=== Results: 6 passed, 0 failed ===`
+- test_checkpoint_269.sh: `test_checkpoint_269: 43 passed, 0 failed`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_dispatch_phase.sh: `test_dispatch_phase: 244 passed, 0 failed`
+- test_records_write_gate.sh: `test_records_write_gate: 68 passed, 0 failed`
+- test_package_issue_loop.sh: `test_package_issue_loop: 228 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 289 passed, 0 failed`
+- test_worktree_main_root.sh: `test_worktree_main_root: 250 passed, 0 failed`
+- test_project_registry.sh: `=== Results: 423 passed, 0 failed ===`
+- test_user_tier_guard.sh: `test_user_tier_guard: 64 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 398 passed, 0 failed`
+- test_ci_wait_setting.sh: `test_ci_wait_setting: 50 passed, 0 failed`
