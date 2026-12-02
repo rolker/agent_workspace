@@ -4,7 +4,12 @@ items.json is written to a temporary name in the same directory and
 os.replace()d after every judged item, so a run cut short loses nothing; a
 file that does not parse is an error (StateError), never an empty state.
 mark-wrong only appends one line to marked_wrong.log with one O_APPEND
-write, so it is safe while a run holds the state; the run applies new lines
+write, so it is safe while a run holds the state. The line is `<epoch>
+<fingerprint> <id>`: the fingerprint of the text whose finding the owner
+marked (a line without one, `<epoch> <id>`, is taken as made on the current
+text). A mark made on text that has since changed (the run re-judged the
+edited item meanwhile) counts in the measure but hides nothing: the new
+verdict is one the owner has not seen. The run applies new lines
 at load and again just before its last save, keeping the byte offset it
 has read, a hash of the bytes before it, and the time of the last line it
 applied. A log that no longer fits them (truncated, or replaced by other
@@ -17,12 +22,14 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import tempfile
 import time
 
 ITEMS = "items.json"
 LOG = "marked_wrong.log"
 STANDING = ("done", "partly done")
+FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
 # A verdict that is judged again once a repo's default ref has moved.
 OPEN_VERDICTS = ("not done", "uncited", None)
 
@@ -109,10 +116,15 @@ class State:
             if replay:
                 self.log_offset, self.log_hash = 0, _digest(b"")
             return
+        counted = set()
         for raw in data[start : end + 1].splitlines():
             parts = raw.decode("utf-8", "replace").split(" ", 1)
             if len(parts) != 2:
                 continue
+            fp = None
+            more = parts[1].split(" ", 1)
+            if len(more) == 2 and FINGERPRINT.match(more[0]):
+                fp, parts[1] = more
             try:
                 when = int(parts[0])
             except ValueError:
@@ -122,6 +134,13 @@ class State:
             self.log_last = max(self.log_last, when)
             rec = self.items.get(parts[1])
             if rec is None:
+                continue
+            if fp is not None and fp != rec.get("fingerprint"):
+                # Made on text since edited: the owner's mark counts, but
+                # the new text's verdict is not the one he saw.
+                if (parts[1], fp) not in counted:
+                    self.marked_wrong_total += 1
+                    counted.add((parts[1], fp))
                 continue
             if rec.get("wrong_fingerprint") != rec.get("fingerprint"):
                 self.marked_wrong_total += 1
@@ -242,9 +261,16 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def append_mark(directory, item_id, now=None):
-    """One O_APPEND write of `<epoch> <id>`."""
-    line = ("%d %s\n" % (int(now if now is not None else time.time()), item_id)).encode("utf-8")
+def append_mark(directory, item_id, now=None, fingerprint=None):
+    """One O_APPEND write of `<epoch> <fingerprint> <id>` (`<epoch> <id>`
+    with no fingerprint)."""
+    when = int(now if now is not None else time.time())
+    if fingerprint is not None:
+        if not FINGERPRINT.match(str(fingerprint)):
+            raise StateError("not a fingerprint: %r" % (fingerprint,))
+        line = ("%d %s %s\n" % (when, fingerprint, item_id)).encode("utf-8")
+    else:
+        line = ("%d %s\n" % (when, item_id)).encode("utf-8")
     fd = os.open(os.path.join(directory, LOG), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
     try:
         os.write(fd, line)

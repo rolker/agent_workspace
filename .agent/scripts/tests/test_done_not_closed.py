@@ -1869,6 +1869,39 @@ class RunTest(Base):
         with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["log_offset"], size)
 
+    def test_mark_applies_to_the_text_it_was_made_on(self):
+        """Suggestion (round 2): a mark made while the run re-judges the
+        edited item was applied to the new text's verdict, which the owner
+        never saw. The mark carries the fingerprint it was made on: it
+        counts in the measure but hides only that text's finding."""
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        reader = self.reader([issue(1, "FROB"), issue(2, "other")])
+        self.run_check(reader, FakeChat(oracle=oracle_for({"FROB": ("done", cite)})))
+        reader.issues = [issue(1, "FROB", "edited"), issue(2, "other")]
+
+        def mark_then_look(messages):
+            # The owner marks #1 (its old text's finding) while the run
+            # judges #1's new text.
+            self.assertIn("edited", messages[0]["content"])
+            self.assertEqual(self.mark("synth/alpha#1"), 0)
+            return look_at(cite)
+
+        chat = FakeChat(
+            [mark_then_look, say("ok"), verdict("done", "x", cite)], oracle=oracle_for({})
+        )
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#1"], "the new verdict shows")
+        self.assertEqual(measure["marked_wrong"], 1)
+        with open(os.path.join(self.fx.state, "marked_wrong.log"), encoding="utf-8") as f:
+            line = f.read().split()
+        self.assertEqual(len(line), 3, "epoch, fingerprint, id")
+        self.assertEqual(line[1], it.fingerprint("FROB", ""))
+        # A mark on the current text still hides it.
+        self.assertEqual(self.mark("synth/alpha#1"), 0)
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual(findings, [])
+        self.assertEqual(measure["marked_wrong"], 2)
+
     def test_mark_log_truncated_or_replaced(self):
         """Suggestion: a saved offset that no longer fits marked_wrong.log
         (truncated, or replaced by other text) makes the run read the log

@@ -270,8 +270,10 @@ first the next night.
 State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_wrong.log`. An item is
 judged again when it is new, its title or body changed, the check's version changed, or its last answer
 was not done (or not judged) and a repo's default branch moved. `mark-wrong <id>` takes a finding
-shown now and appends one line (safe while a run is going); the finding stays hidden until the item
-closes or its title or body changes. The run keeps the byte offset it has read in the log, with a hash
+shown now and appends one line (safe while a run is going) naming the text it was made on; the
+finding stays hidden until the item closes or its title or body changes. A mark made while the run
+re-judges the edited item counts in the measure but does not hide the new verdict, which the owner
+has not seen. The run keeps the byte offset it has read in the log, with a hash
 of the bytes before it: a log truncated or replaced is read again from the start, skipping lines older
 than the last one applied. The measure counts findings shown, marked wrong and closed
 afterwards; `counts.json` says what each item came to (judged, reused, malformed, uncited,

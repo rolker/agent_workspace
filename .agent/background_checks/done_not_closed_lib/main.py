@@ -412,7 +412,13 @@ def mark_wrong(environ, item_id):
     if not state.is_shown_finding(item_id):
         print("done_not_closed: %s is not a finding shown now" % item_id, file=sys.stderr)
         return 1
-    st.append_mark(environ["BG_STATE"], item_id)
+    try:
+        st.append_mark(
+            environ["BG_STATE"], item_id, fingerprint=state.items[item_id].get("fingerprint")
+        )
+    except (st.StateError, OSError) as e:
+        print("done_not_closed: %s" % e, file=sys.stderr)
+        return 1
     print("marked wrong: %s" % item_id)
     return 0
 
