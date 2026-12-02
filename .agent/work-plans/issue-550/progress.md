@@ -1941,3 +1941,15 @@ The trigger change, the concurrency group and the ADR text are accurate against 
 - [ ] Sequence verification 6(b) after 6(a) completes; check 6(c) by `--event schedule` (finding 4).
 - [ ] One line on the workspace's `wait` no longer working, in `.agent/workspace_settings` or the Merge gate bullet (finding 5).
 - [ ] Serves: cite "Quality of the work" (finding 6).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:56 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review of 925e4828 is needs-work with one must-fix and two should-fix; revise is in the host's table; this is the second host revise in a row at plan, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+The plan review's findings F1 to F6 go into the revision; F7 and F8 are carried to the owner with the ADR text at the next plan checkpoint.
+
+Host decision on F1 (listed for the owner's veto): the issue's Done-when clause on waits is met, not dropped. The plan posts, as a signed comment on issue 550 before it closes, the wait before a merge for a docs-only and for a code pull request before and after, measured from GitHub's run records of pull requests merged before pull request 642 and from the timeline's own times after it, and names where the catch rate is looked at again: the roadmap's Path 3 line "Defects found after a merge are counted, so it is known what a lighter level or a removed step costs". Undoing it: delete one comment.
