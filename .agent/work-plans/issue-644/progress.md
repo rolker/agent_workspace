@@ -320,3 +320,35 @@ The script header, `.agent/knowledge/background_checks.md` and docs/design.md's 
 - `bash .agent/scripts/tests/test_background_checks.sh` (the only suite naming `background_checks.sh`; it gained a test-name filter, `bash test_background_checks.sh <test>...`): `=== Results: 144 passed, 0 failed ===`
 - `bash .agent/scripts/tests/test_skill_paths.sh` (knowledge text changed): `test_skill_paths: 288 passed, 0 failed`
 - The full pre-commit pass and the other suites were left to the host. Every commit ran with `SKIP=validate-script-tests`; every other hook ran.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 10:01 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent ade2b6cd2513b49c4, resume 1 of 3)
+
+**Branch**: feature/issue-644 at `6348776b`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff, about 2500 lines over 16 files, a new unattended runner, docs/design.md changed; fix round classified on the whole diff)
+**Must-fix**: 1 | **Suggestions**: 12
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 6), not rising — fix and ship rather than another full round
+
+Round 1's six must-fix items are fixed: the current suite (144 passed, 0 failed) run against the pre-fix runner from f89126aa fails 48 assertions, among them each round-1 must-fix test (test_large_output, test_two_values_in_counts_and_measure, test_exit_124_and_137_are_not_timeouts, test_backstop_repo_identity's same-basename case, test_backstop_broken_repo, test_adapter_repos_bounded). The en_US collation half of the snapshot fix is in the code (LC_ALL=C sort, join, awk) but its test passes on the old runner too, so the test does not prove that half. The orphaned `sleep 30` is real: test_lock_held's `flock <lock> sleep 30 &` records flock's PID, cleanup kills flock, and the sleep is reparented to PID 1 for 30 s, holding the suite's stdout open (a piped run waits 30 s).
+
+Outside reviewers: gemini ran (9 findings; none must-fix on judgement, the stderr-in-card-probe and relative BG_CHECKS_DIR points kept as suggestions); codex ran (5 findings; the snapshot timing and the all-checks-off stale file kept as suggestions); Claude adversarial (fresh) ran (4 findings plus the sleep diagnosis, reproduced). Static: shellcheck clean last round; not re-run on the fix diff.
+
+### Findings
+- [ ] (must-fix) Ctrl-C during a check does not stop the run: `timeout` puts the check in its own process group, so the terminal's SIGINT never reaches it, bash drops the pending INT when its child did not die of it, and the run goes on and exits 0 (reproduced); TERM waits for the check to end. Run the check's subshell with `&` plus `wait`, and have the INT, TERM and HUP traps kill its group; add a test — `.agent/scripts/background_checks.sh:482-485`, `:596-601`
+- [ ] (suggestion) test_lock_held leaves an orphaned `sleep 30` (cleanup kills flock, not its child), which makes a piped suite run wait 30 s; hold the lock in a process whose PID is recorded, e.g. `( exec 8>lock; flock 8; exec sleep 30 ) &` — `.agent/scripts/tests/test_background_checks.sh:431-432`
+- [ ] (suggestion) `CHECK_NAME_RE` is matched with `[[ =~ ]]` in the caller's locale, so under en_US.UTF-8 `é` and `x²` pass (verified), unlike `_project_matches_in_c` in the registry; match under C — `.agent/scripts/background_checks.sh:96`, `:426`, `:614`, `:682`, `:706`
+- [ ] (suggestion) The en_US collation half of the snapshot fix has no test that fails without it (test_backstop_repo_identity's `nothing: ran` passes on the old runner) — `.agent/scripts/tests/test_background_checks.sh:685-705`
+- [ ] (suggestion) `probe_card` merges stderr into the output it reads numbers from, and its failure note's `printf | head -n 1` can SIGPIPE under pipefail and abort the run on a large failing output; read stdout only and take the first line in bash — `.agent/scripts/background_checks.sh:299-301`
+- [ ] (suggestion) The two repo snapshots run outside any time bound and after `eff` is computed, so a slow snapshot can carry the run past its deadline; bound them or recompute the budget after the first — `.agent/scripts/background_checks.sh:467-487`
+- [ ] (suggestion) Switching a root's checks all off (`none` or removed) leaves its old results.json, findings included; remove it, or make part (c)'s reader skip a root with nothing switched on (the plan says it prints nothing) and say so in the design — `.agent/scripts/background_checks.sh:162-182`
+- [ ] (suggestion) `--root ""` and `--check ""` pass the argument check and silently run every root or check; refuse an empty value — `.agent/scripts/background_checks.sh:608-609`
+- [ ] (suggestion) A relative `BG_CHECKS_DIR` passes the existence checks and then fails with 127 after the `cd`; make it absolute at startup — `.agent/scripts/background_checks.sh:86`
+- [ ] (suggestion) The skip reason is read with an unbounded `head` on `$BG_OUT/reason`, which blocks on a FIFO a buggy check left; read it only when it is a regular file — `.agent/scripts/background_checks.sh:503`
+- [ ] (suggestion) `describe` runs before the baseline snapshot (and in `--dry-run`, said to write nothing), so a write made by `describe` is not seen — `.agent/scripts/background_checks.sh:440`, `:688`
+- [ ] (suggestion) `BG_KILL_GRACE=0` or `BG_START_FLOOR=0` gives `timeout 0` (no limit) or no KILL; clamp both to at least 1 — `.agent/scripts/background_checks.sh:116-117`
+- [ ] (suggestion) mark-wrong passes an exported `BG_OUT` through (`env` without `-u BG_OUT`), against "without BG_OUT"; and findings with only an `id` are accepted though the note lists the other fields as present — `.agent/scripts/background_checks.sh:746`, `:402`
