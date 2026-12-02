@@ -2273,6 +2273,9 @@ adapter_test() {
         echo "----------------------------------------"
         rc=0
         status="$(mktemp)" || return 1
+        # Absolute: a relative TMPDIR gives a relative path, and the
+        # subshell below changes into the layer before the helper writes it.
+        case "$status" in /*) ;; *) status="$PWD/$status" ;; esac
         _rc_test_sig=""
         _rc_test_nsig=0
         traps="$(trap -p INT TERM HUP)"
@@ -2343,6 +2346,11 @@ adapter_test() {
         if [ "$verdict" = timeout ]; then
             echo "ERROR: timed out after $layer_limit s in layer $layer" >&2
             timed_out="$timed_out $layer"
+        elif [ "$verdict" = unreaped ]; then
+            # The helper sent KILL and the command still had not ended when
+            # it stopped waiting (it said so on stderr): a failure.
+            echo "ERROR: tests failed for layer: $layer (colcon did not end after KILL; it may still be running)" >&2
+            failed="$failed $layer"
         elif [ "$rc" -ne 0 ]; then
             echo "ERROR: tests failed for layer: $layer" >&2
             failed="$failed $layer"

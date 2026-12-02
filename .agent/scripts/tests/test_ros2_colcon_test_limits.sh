@@ -84,13 +84,18 @@ kill_strays() {
 trap 'kill_strays; rm -rf "$SANDBOX"' EXIT
 
 # Is the pid in <file> gone? Polls up to 3 s (a process killed a moment ago
-# may still be a zombie until its new parent reaps it).
+# may still be a zombie until its new parent reaps it). A pid confirmed
+# gone has its file removed, so kill_strays never signals that pid again
+# (it may since belong to another process).
 gone() {  # <pid file>
     local p _
     p="$(cat "$1" 2>/dev/null)" || return 1
     [ -n "$p" ] || return 1
     for _ in $(seq 1 30); do
-        kill -0 "$p" 2>/dev/null || return 0
+        if ! kill -0 "$p" 2>/dev/null; then
+            rm -f "$1"
+            return 0
+        fi
         sleep 0.1
     done
     return 1
@@ -507,6 +512,33 @@ test_helper_leader_kept_until_last_signal() {
     assert_eq "clean exit with a 30 s grace: under 3 s" "yes" "$([ "$(tenths_since "$start")" -lt 30 ] && echo yes || echo no)"
 }
 
+test_helper_unreaped() {
+    echo "TEST: helper: a command still there after the KILL is waited for a bounded time, then reported (unreaped, 126)"
+    local d
+    d="$(mktemp -d -p "$SANDBOX")"
+    # No process that truly survives KILL is made here: Popen.wait with a
+    # timeout is patched to time out, as it would for a process stuck in
+    # uninterruptible sleep. The group's KILL is still real.
+    bounded_run 30 env IGNORE_TERM=1 python3 -I -c '
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import run_bounded
+orig = subprocess.Popen.wait
+def wait(self, timeout=None):
+    if timeout is not None:
+        raise subprocess.TimeoutExpired(self.args, timeout)
+    return orig(self)
+subprocess.Popen.wait = wait
+sys.argv = ["run_bounded.py"] + sys.argv[2:]
+run_bounded.main()
+' "$(dirname "$HELPER")" --status-file "$d/s" 1 1 -- "$HANG" "$d"
+    assert_eq "exit 126" "126" "$BR_RC"
+    assert_eq "verdict" "unreaped" "$(cat "$d/s" 2>/dev/null)"
+    assert_contains "one line says so" "had not ended 10 s after KILL; no longer waiting for it" "$BR_OUT"
+    assert_not_contains "no traceback" "Traceback" "$BR_OUT"
+    assert_gone "the group's KILL still reached the child" "$d/child.pid"
+}
+
 test_helper_ctrl_z() {
     echo "TEST: helper: TSTP stops the command's group and the helper; CONT resumes both; the stopped time does not count"
     local d start
@@ -743,6 +775,45 @@ test_verb_ctrl_z() {
     assert_gone "no CONT: its child is gone" "$L1/child.pid"
 }
 
+test_verb_relative_tmpdir() {
+    echo "TEST: test verb: with a relative TMPDIR a timeout is still reported as one, and nothing lands in the layer"
+    local sb l1
+    sb="$(make_project test_layer_timeout=2)"
+    l1="$(layer "$sb" l1)"
+    echo hang >"$l1/.mode"
+    mkdir -p "$sb/reltmp"
+    adapter_argv "$sb" test
+    # env -C "$sb" in A: reltmp is relative to the adapter's own directory.
+    A=(env TMPDIR=reltmp "${A[@]}")
+    bounded_run 20 "${A[@]}"
+    assert_eq "exit 1" "1" "$BR_RC"
+    assert_contains "the timeout named" "ERROR: timed out after 2 s in layer l1" "$BR_OUT"
+    assert_not_contains "no status-file error" "cannot write the status file" "$BR_OUT"
+    assert_eq "nothing written under the layer" "" "$(find "$l1" -name 'reltmp' -o -name 'tmp.*' 2>/dev/null)"
+    assert_eq "the status file removed" "" "$(ls -A "$sb/reltmp")"
+    assert_gone "the hung colcon is gone" "$l1/self.pid"
+    assert_gone "its child is gone" "$l1/child.pid"
+}
+
+test_verb_unreaped() {
+    echo "TEST: test verb: a helper that reports 'unreaped' makes the layer a failure, never a pass"
+    local sb
+    sb="$(make_project)"
+    # A stand-in helper in the sandbox's copy of the type: the verdict alone.
+    cat >"$sb/.agent/project_types/ros2_colcon/run_bounded.py" <<'EOF'
+import sys
+with open(sys.argv[2], "w", encoding="utf-8") as fh:
+    fh.write("unreaped\n")
+sys.exit(126)
+EOF
+    adapter_argv "$sb" test
+    bounded_run 20 "${A[@]}"
+    assert_eq "exit 1" "1" "$BR_RC"
+    assert_contains "a failure that says why" "ERROR: tests failed for layer: l1 (colcon did not end after KILL; it may still be running)" "$BR_OUT"
+    assert_contains "listed as failed" "Tests failed in layers: l1 l2" "$BR_OUT"
+    assert_not_contains "never passed" "All layer tests passed." "$BR_OUT"
+}
+
 test_verb_plugin_environment() {
     echo "TEST: test verb: the plugin's environment is set only when pytest-timeout is importable; a warning when it is not; nothing with pytest_timeout=none"
     local sb env
@@ -971,6 +1042,7 @@ test_helper_status_file_unwritable
 test_helper_digits
 test_helper_high_descriptor
 test_helper_leader_kept_until_last_signal
+test_helper_unreaped
 test_helper_ctrl_z
 test_verb_timeout_then_pass
 test_verb_failure_is_not_a_timeout
@@ -981,6 +1053,8 @@ test_verb_two_signals
 test_verb_own_exit_status
 test_verb_stdin
 test_verb_ctrl_z
+test_verb_relative_tmpdir
+test_verb_unreaped
 test_verb_plugin_environment
 test_validate_warning
 test_plugin_stub_config

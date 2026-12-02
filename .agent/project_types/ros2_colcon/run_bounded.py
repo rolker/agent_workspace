@@ -40,7 +40,8 @@ count toward the limit.
 --status-file names a file this process writes its verdict to, one line,
 before it exits: `exit <status>` (the command ended by itself), `timeout`,
 `signal <NAME>` (INT, TERM or HUP), `stopped` (USR1 or USR2 alone), or
-`notrun` (the command could not be started). A command can exit with any
+`notrun` (the command could not be started) or `unreaped` (the command
+had not ended REAP_WAIT seconds after the KILL; exit 126). A command can exit with any
 status, 124 and 128 plus a number included, so the exit status alone
 cannot tell the caller whether this process acted; the file can.
 
@@ -71,6 +72,11 @@ import time
 EXIT_TIMEOUT = 124
 EXIT_USAGE = 125
 EXIT_NOT_RUN = 127
+EXIT_UNREAPED = 126
+# Seconds to wait for the command to be reaped after the KILL to its group.
+# A process in uninterruptible sleep does not die on KILL until it leaves
+# it; past this the helper stops waiting and reports it (`unreaped`).
+REAP_WAIT = 10
 POLL = 0.05
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 USAGE = "usage: run_bounded.py [--status-file <file>] <limit|none> <grace> -- <command> [args...]\n"
@@ -174,8 +180,8 @@ class Bounded:
     def __init__(self):
         self.stops = []  # INT, TERM or HUP received, in order
         self.requested = []  # USR1 or USR2 received, in order
-        self.kill_now = False  # USR2 received
         self.suspend = False  # TSTP received, not yet acted on
+        self.unreaped = False  # the command outlived REAP_WAIT after KILL
         self.rfd, self.wfd = os.pipe()
         os.set_blocking(self.wfd, False)
         os.set_blocking(self.rfd, False)
@@ -200,8 +206,6 @@ class Bounded:
 
     def record_request(self, signum, _frame):
         self.requested.append(signum)
-        if signum == signal.SIGUSR2:
-            self.kill_now = True
 
     def record_suspend(self, _signum, _frame):
         self.suspend = True
@@ -211,7 +215,7 @@ class Bounded:
 
     def escalate(self):
         """KILL at once: a second stop signal, or the caller's USR2."""
-        return len(self.stops) >= 2 or self.kill_now
+        return len(self.stops) >= 2 or signal.SIGUSR2 in self.requested
 
     def drain(self):
         try:
@@ -281,13 +285,28 @@ class Bounded:
                 break
             self.sleep(min(POLL, left))
         signal_group(pgid, signal.SIGKILL)
-        proc.wait()
+        self.reap_after_kill(proc)
+
+    def reap_after_kill(self, proc):
+        """Wait up to REAP_WAIT for the command after a KILL; past it, say
+        so and give up on it (`unreaped`)."""
+        try:
+            proc.wait(timeout=REAP_WAIT)
+        except subprocess.TimeoutExpired:
+            self.unreaped = True
+            sys.stderr.write(
+                f"run_bounded.py: the command (pid {proc.pid}) had not ended"
+                f" {REAP_WAIT} s after KILL; no longer waiting for it\n"
+            )
 
     def verdict(self, kind, status):
-        """The interrupt wins over a timeout or a normal exit."""
+        """The interrupt wins over everything; an unreaped command over a
+        timeout or a normal exit."""
         if self.stops:
             sig = self.stops[0]
             return f"signal {signal.Signals(sig).name[3:]}", 128 + sig
+        if self.unreaped:
+            return "unreaped", EXIT_UNREAPED
         if self.requested:
             return "stopped", 128 + self.requested[0]
         return kind, status
@@ -318,6 +337,8 @@ class Bounded:
                     else:
                         self.end_group(proc, pgid, grace)
                     rc = proc.returncode
+                    if rc is None:  # unreaped
+                        return self.verdict("exit", EXIT_UNREAPED)
                     return self.verdict("exit", 128 - rc if rc < 0 else rc)
                 stopped_for = self.suspend_if_asked(pgid)
                 if deadline is not None:
@@ -339,9 +360,9 @@ class Bounded:
             # Any path out, an exception included, leaves no group behind.
             # Every other path has reaped the command after its last signal
             # to the group; nothing is sent to the group after a reap.
-            if proc.returncode is None:
+            if proc.returncode is None and not self.unreaped:
                 signal_group(pgid, signal.SIGKILL)
-                proc.wait()
+                self.reap_after_kill(proc)
 
 
 def write_status(path, line):
