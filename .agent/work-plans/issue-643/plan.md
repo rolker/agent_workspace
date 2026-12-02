@@ -164,6 +164,9 @@ everything else (a CMake package that disabled CTest's timeout, a teardown hang,
    3 s, grace 1 s, every wait in the suite bounded, and a check for stray processes at the
    end:
    - keys: integer and `none` accepted; `0`, negative, `1.5`, `abc`, empty refused;
+     above 31536000 (365 days) refused, naming the cap (added after the second
+     pre-push review: a value of hundreds of digits passed `set`, then the helper
+     refused it and the plugin read it as infinity);
      `single_project` refuses both; the known-keys text updated.
    - helper: a hang that obeys TERM; one whose fake sets `trap '' TERM` before starting
      its child (KILL path, group kill); `none`; exit status passed through (and 128+n for

@@ -484,7 +484,7 @@ Status: `decided`
   other CTest tests keep CTest's own) and `test_layer_timeout` (seconds one layer's `colcon test` may
   run, default 14400; past it `run_bounded.py` beside the adapter ends the layer's whole process
   group and the layer is reported as timed out, apart from failures), each a positive whole number
-  or `none` (issue 643). A missing pytest-timeout is a warning in `validate` and at test time, never a
+  of seconds up to 31536000 (365 days) or `none` (issue 643). A missing pytest-timeout is a warning in `validate` and at test time, never a
   failure (registration runs `validate`), and none under `pytest_timeout=none`. A command is split into words and run without a shell, or is `none` for "this
   project has none"; anything that needs a shell is a script the key points at, and environment setup
   (an SDK path, `PATH`) belongs in that script too. The grammar and keys

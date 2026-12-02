@@ -162,8 +162,9 @@
 #                           helper (_ci_wait_setting.sh). Every type reads it.
 #     pytest_timeout        <seconds> | none        the time limit of one
 #                           pytest test under `adapter test` (issue 643),
-#                           a positive whole number. Absent is the
-#                           adapter's default (1200). Reaches pytest only
+#                           a positive whole number, at most 31536000
+#                           (365 days). Absent is the adapter's default
+#                           (1200). Reaches pytest only
 #                           (ament_python and ament_cmake_pytest tests),
 #                           through pytest-timeout, and never replaces a
 #                           limit the package sets itself; gtest and other
@@ -171,7 +172,7 @@
 #                           ros2_colcon only.
 #     test_layer_timeout    <seconds> | none        the time limit of one
 #                           layer's `colcon test` (issue 643), a positive
-#                           whole number. Absent is the adapter's default
+#                           whole number, at most 31536000. Absent is the adapter's default
 #                           (14400). Past it the layer's whole process
 #                           group is ended and the layer reported as timed
 #                           out. Read by ros2_colcon only.
@@ -1074,6 +1075,14 @@ _project_file_value_error() {
         pytest_timeout|test_layer_timeout)
             if [ "$value" != none ] && ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then
                 echo "$key must be a positive whole number of seconds or 'none', got '$value'"
+                return 1
+            fi
+            # At most 31536000 (365 days): far beyond any test run. Without
+            # a cap, a value of hundreds of digits passed here and then the
+            # layer helper refused it (its deadline overflows a float) and
+            # the pytest plugin read it as infinity. No bound: `none`.
+            if [ "$value" != none ] && { [ "${#value}" -gt 8 ] || [ "$value" -gt 31536000 ]; }; then
+                echo "$key must be at most 31536000 seconds (365 days), or 'none' for no limit, got '$value'"
                 return 1
             fi
             ;;

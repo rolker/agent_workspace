@@ -42,7 +42,7 @@ the project's registry line and calls that type's implementation in
 ## ros2_colcon test limits
 
 `make test` on a `ros2_colcon` project has two time limits (issue 643), each a settings key that
-takes a positive whole number of seconds or `none` (no limit):
+takes a positive whole number of seconds, at most 31536000 (365 days), or `none` (no limit):
 
 ```bash
 .agent/scripts/project_setting.sh set <name> pytest_timeout=600 test_layer_timeout=7200

@@ -1604,6 +1604,15 @@ test_test_limit_keys() {
             assert_contains "set $k='$v': the rule named" "$k must be a positive whole number of seconds or 'none'" "$out"
             assert_eq "set $k='$v': stored value kept" "none" "$(ps_run "$sb" get rc "$k" 2>&1)"
         done
+        rc=0; out="$(ps_run "$sb" set rc "$k=31536000" 2>&1)" || rc=$?
+        assert_eq "set $k=31536000 (the cap): exit 0" "0" "$rc"
+        for v in 31536001 99999999999 "1$(printf '0%.0s' $(seq 1 400))"; do
+            rc=0; out="$(ps_run "$sb" set rc "$k=$v" 2>&1)" || rc=$?
+            assert_eq "set $k=${v:0:12}...: above the cap, refused (exit 2)" "2" "$rc"
+            assert_contains "set $k=${v:0:12}...: the cap named" "$k must be at most 31536000 seconds (365 days), or 'none' for no limit" "$out"
+            assert_eq "set $k=${v:0:12}...: stored value kept" "31536000" "$(ps_run "$sb" get rc "$k" 2>&1)"
+        done
+        ps_run "$sb" set rc "$k=none" >/dev/null 2>&1
         rc=0; out="$(ps_run "$sb" set alpha "$k=60" 2>&1)" || rc=$?
         assert_eq "single_project set $k: exit 1" "1" "$rc"
         assert_contains "single_project set $k: says why" "which the workspace runs as given and does not bound" "$out"

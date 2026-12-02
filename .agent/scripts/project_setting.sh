@@ -36,7 +36,8 @@
 # value in use.
 #
 # pytest_timeout and test_layer_timeout (issue 643, ros2_colcon only) take a
-# positive whole number of seconds or 'none': the limit of one pytest test
+# positive whole number of seconds, at most 31536000 (365 days), or
+# 'none': the limit of one pytest test
 # and of one layer's colcon test under `adapter test`; absent is the
 # adapter's default (1200 and 14400).
 #
