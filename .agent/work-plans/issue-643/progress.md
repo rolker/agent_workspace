@@ -553,3 +553,48 @@ The fix pass merges that main SHA into the branch and resolves the five files, k
 For the record: a full pass on the branch alone at 79afe3f5 (before main moved) had the one failure the owner already published past, `test_review_viewer.sh` (`test_unsearchable_notes_folder_exits_1_one_line`, the no-display failure tracked in issue 637); 62 of 63 suites and every other hook passed.
 
 Outside reviewers: the cold read's agent, Codex, ran and found one must-fix, fixed and re-reviewed (approved).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a75eb437db53fdb55, resume 3 of 3)
+
+**PR**: #650 at `32da8acc`
+**Addressed**: host full pass at c9245d27 (Checkpoint 2026-12-02 13:10 -05:00)
+**Commits**: 32da8acc
+
+### Actions
+- [x] Merge conflict with main `382994aa` (pull request 647, #644 part 1, background checks), resolved in merge commit `32da8acc`. Its parents are `7ee6dbd6` and `382994aa`; I fetched `origin/main` first and merged that exact sha. Both sides are kept in full, main's text first (it landed first). File by file:
+  - `.agent/projects.local.example`: main's `background_checks` entry, then the branch's `pytest_timeout` and `test_layer_timeout` entries.
+  - `.agent/scripts/_project_registry.sh`, three hunks:
+    - Header: main's `background_checks` lines, then the branch's two keys.
+    - `_PROJECT_FILE_KEYS`: `... ci_wait background_checks pytest_timeout test_layer_timeout`.
+    - Validator: main's `background_checks)` arm unchanged, then the branch's `pytest_timeout|test_layer_timeout)` arm with its own `;;`. The arms were adjacent, so each needs its own terminator.
+  - `.agent/scripts/project_setting.sh`: main's usage paragraph, a `#` separator line, then the branch's paragraph.
+  - `.agent/scripts/tests/test_project_file.sh`: main's known-keys assertion, with the list extended to match `_PROJECT_FILE_KEYS` in the order above.
+  - `docs/design.md`, two hunks:
+    - Settings sentence: main's `background_checks` clause (#644, its Background checks link) kept word for word, except its leading "and", which became a comma because the branch's test-limits clause now follows it; then the branch's clause unchanged.
+    - Change log: main's two 2026-12-02 rows, then the branch's row, then a new merge row in this file's convention ("Main merged into issue 643's branch ...", count 1456, the merged file's line count).
+- [x] Files both sides changed that merged cleanly, checked:
+  - `test_script_tests_hook_scope.sh`: `ROOT_READERS` has main's `test_background_checks.sh` and the branch's `test_ros2_colcon_test_limits.sh`, each once.
+  - `script_reference.md`: main's new `background_checks.sh` row is in; the `project_setting.sh` row carries the branch's text. Main did not add `background_checks` to that row; that is main's own text, left as is.
+  - `build_and_test.md` and `settings.local.example`: changed by one side only.
+  - `background_checks` is read by every type, so no type's `unused_settings` needed it.
+- Nothing of main's was dropped; the one rewording is the "and" to comma above.
+
+### Suites run (each singly, after the merge)
+- Before the merge commit: `test_project_file.sh` `=== Results: 815 passed, 0 failed ===`; `test_project_registry.sh` `=== Results: 423 passed, 0 failed ===`; `test_script_tests_hook_scope.sh` 414 passed, 0 failed; `test_background_checks.sh` `=== Results: 221 passed, 0 failed ===`; `test_skill_paths.sh` 289 passed, 0 failed.
+- After it: `test_ros2_colcon_test_limits.sh` twice, `=== Results: 268 passed, 0 failed, 1 skipped ===` each (the skip is the real-pytest-timeout case); `test_ros2_colcon.sh` `=== Results: 1698 passed, 0 failed, 0 skipped ===`.
+- Every other suite naming a hand-resolved file (`_project_registry.sh`, `project_setting.sh`, `projects.local.example`, `design.md`, `test_project_file.sh`), 29 suites, all exit 0 with 0 failed. Among them:
+  - `test_adapter.sh` 267 passed
+  - `test_register_project.sh` 426 passed
+  - `test_merge_pr_gate.sh` 250 passed
+  - `test_merge_pr.sh` 187 passed
+  - `test_design_anchors.sh` 82 passed
+  - `test_project_documents.sh` 204 passed
+  - `test_sitrep_checks.sh` 305 passed
+  - `test_dispatch_phase.sh` 244 passed
+- No leftover processes (ps).
+- Hooks: the merge commit ran with `SKIP=validate-script-tests`, and every other hook passed. Later I ran `pre-commit run --files docs/design.md AGENTS.md` by hand without that SKIP: the design anchors check and the AGENTS.md line budget passed, and no hook failed.
+- The full pass is left to the host.
