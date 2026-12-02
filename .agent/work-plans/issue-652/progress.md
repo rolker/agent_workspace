@@ -161,3 +161,27 @@ The central choice (ask the tool's `status --json` for the layout only on the pa
 ### Question for the owner
 
 - `add-distro --yes` on a flat root that lost `layers.txt` and `state.yaml` half-moves it (finding 3). Open a tool issue for `plan_move` to refuse when named layers on disk are not recorded?
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:04 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (orchestrator for the workspace: the review upholds the plan's central choice and its four must-change items are each a stated fix; under the lighter review level for manifest work this is the one plan review)
+**After**: plan
+**Decision**: proceed
+
+The plan review at cf7950c1 was needs-work with four must-change items and no change of approach. The host proceeds with them as binding directions; the implementer brings `plan.md` in line in its first commit.
+
+### Binding directions for the implementer
+1. The layout guard reads the `status --json` document on exit 0 or 1, as `_rc_tool_status` does. It refuses only on another exit, or when there is no format-1 document whose `layout` is `flat` or `distro-dirs`. A stub test: `status` exits 1 with a distro-dirs document, and `add-distro` still runs.
+2. On a flat answer the refusal names the recorded distro (from the document's `recorded_distros`) and gives that distro's sync step, not `sync --distro <new>`, which the tool refuses on a flat root. It does not reuse text that inserts an empty `$_RC_TOOL_DISTRO`.
+3. Step 0 is settled by the plan review's run with the real tool, and the plan, the issue's first box (by a comment, not an edit) and `docs/manifest/design.md` say what it showed: with `resolved/` removed, `add-distro <other> --yes` exits 0 with no question, moves the root and removes every `build/`, `install/` and `log/`; with `resolved/` and `state.yaml` both removed it exits 0 and leaves a half-moved root (a named layer left in the root beside the distro directories); with `config.yaml` removed it exits 1 and changes nothing. The real-tool test runs both of the first two states through the adapter.
+4. The plan's Serves line names real sections: the "Quality of the work" section of `docs/principles.md` and `docs/manifest/design.md#the-tool-route`.
+
+The review's suggestions are taken where they cost nothing in the same lines: mask the url first and keep placeholders unquoted; a separate small reader for the layout; the code comment says the guard never sees `moving.yaml` (`_rc_tool_usable` refuses first) and that a cut-short init reads `flat`.
+
+### Decisions made (owner may veto)
+- Proceed on a needs-work plan review with its four items as directions, with no second plan review (the lighter level allows one). Undoing it: a `revise` here and one more review, about 10 minutes.
+
+### For the owner
+- The review's run found a tool fault outside this issue: `add-distro` on a flat root that has lost `resolved/` and `state.yaml` half-moves the root where it should refuse. Whether it goes into issue 653 (the kept manifest-tool defects) is his.
