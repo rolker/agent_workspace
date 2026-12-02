@@ -721,3 +721,19 @@ The part (b) plan is detailed and its claims about the helpers and the runner ho
 - [ ] Runner exports the effective limit; per-request timeout; margin sized to the worst-case item (F3)
 - [ ] A `.sh` that runs `test_done_not_closed.py` (F4)
 - [ ] Settle F5 to F13 in the plan or while implementing
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:20 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review is needs-work with four must-fix items; none changes what the owner asked for)
+**After**: plan
+**Decision**: revise
+
+The Plan Review at 9f1c3e9d left four must-fix items and nine suggestions for part (b). The plan is revised for all of them as the review words them, with these choices where the review left one open:
+
+### Decisions made (owner may veto)
+- Open issues that already have a part merged are judged by the model like any other open issue; they are not skipped. The owner asked for "each open issue", and an issue delivered in parts and never closed is the main case — undoing it: skip them again with one condition.
+- For a root of many repos, issues are read only from the repos the signed-in account can push to, so a third-party upstream repo's issues do not fill the night; the model may still search every repo of the root for evidence (owner, 2026-12-02) — undoing it: change one filter, or add a setting that names the repos.
+- A finding the owner marked wrong stays wrong until the item is closed or its title or body changes. Comments are shown to the model but are not part of the fingerprint, so a bot's or the review loop's comment does not bring a rejected finding back — undoing it: put comments back into the fingerprint.
+- A roadmap row whose issue cell names an issue of another repository is not sent to the model unless that repository is one of the root's — undoing it: one condition.
