@@ -189,7 +189,10 @@ What it reads:
 - Roadmap status-table rows with no issue and a status that is not finished (the sit-rep's finished
   test), and bullets under a `To Consider` or `Unphased` heading. A row that names an issue is never an
   item: its issue is read when it is open and one of the root's, a closed one is a stale row the
-  sit-rep shows, and another repository's issue is not the root's to judge.
+  sit-rep shows, and another repository's issue is not the root's to judge. A roadmap item's id comes
+  from its title (a `~` in it doubled, a repeated title numbered `~2`, `~3` in file order, an untitled
+  row `~line <n>`), so no two share one. Editing a note's body keeps its id and has it judged again;
+  editing its title makes a new item, and the old one counts as gone (closed, in the measure).
 - An issue with merged "Part of" pull requests is judged like any other, with what the latest of them
   says is left given to the model as a hint.
 - Evidence comes from git alone, from every repo of the root: a merged pull request's text is its

@@ -174,6 +174,16 @@ def normalise_key(title):
     return " ".join((title or "").lower().split())[:80]
 
 
+def roadmap_key(title, line):
+    """A roadmap item's id key: its normalised title with each `~` doubled,
+    or `~line <n>` for an untitled row. The run of `~` before a repeat's
+    "~<n>" is then odd, and in a title's key always even, so a repeat
+    ("x", "x~2") never takes the id of another title ("x~2" is "x~~2"), and
+    an untitled row's never that of a note titled "line <n>"."""
+    key = normalise_key(title).replace("~", "~~")
+    return key or "~line %d" % line
+
+
 class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
     """Roadmap rows with no issue and not finished, and bullets under a
     `To Consider` or `Unphased` heading (any level, any case).
@@ -186,6 +196,14 @@ class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
     issue is read by the issues reader when it is one of the root's and
     open; a closed one is a stale row the sit-rep shows; another
     repository's issue is not the root's to judge.
+
+    An item's id is `roadmap:<repo>:<key>` (roadmap_key), from its title,
+    never its line or body: an edit to the body keeps the id (the
+    fingerprint changes, so the item is judged again); an edit to the
+    title is a new id, and the old one is gone at the next run (a shown
+    finding then counts as closed after). Items that share a title are
+    numbered in file order ("~2", "~3"), so moving one past another swaps
+    their ids, and each is judged again on its own text.
     """
 
     def __init__(self, repo_name, rows, text, times=None):
@@ -203,7 +221,7 @@ class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
         seen = {}
 
         def add(title, body, line):
-            key = normalise_key(title) or "line %d" % line
+            key = roadmap_key(title, line)
             seen[key] = seen.get(key, 0) + 1
             if seen[key] > 1:
                 key = "%s~%d" % (key, seen[key])

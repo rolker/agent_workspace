@@ -508,6 +508,24 @@ class ReaderTest(Base):
         self.assertIsNotNone(lst.items[0].since, "a row's date comes from blame")
         self.assertEqual(lst.complete_repos, {"alpha"})
 
+    def test_roadmap_ids_never_collide(self):
+        """Suggestion (round 2): two notes "X" and a note "X~2" shared the
+        id "x~2", and an untitled row's "line 7" matched a note "Line 7".
+        A `~` in a title is doubled, a repeat takes "~<n>" and an untitled
+        row "~line <n>", so no two items share an id; a body edit keeps it."""
+        text = (
+            "## To Consider\n\n- **X**: first\n- **X**: second\n- **X~2**: third\n"
+            "- **x~~2**: fourth\n- **X~**: fifth\n- **X~**: sixth\n- Line 7\n"
+        )
+        rows = ["7\t\t\t\t\tplanned\t"]
+        items = it.RoadmapReader("alpha", rows, text).list().items
+        ids = [i.id.split(":", 2)[2] for i in items]
+        self.assertEqual(len(set(ids)), len(ids), ids)
+        self.assertEqual(ids, ["~line 7", "x", "x~2", "x~~2", "x~~~~2", "x~~", "x~~~2", "line 7"])
+        edited = it.RoadmapReader("alpha", rows, text.replace("first", "first, edited")).list()
+        self.assertEqual([i.id for i in edited.items], [i.id for i in items])
+        self.assertNotEqual(edited.items[1].fingerprint, items[1].fingerprint)
+
     def test_finished_matches_sitrep_carried(self):
         statuses = [
             "done",
