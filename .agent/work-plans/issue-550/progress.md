@@ -2186,3 +2186,18 @@ The integrated review of pull request 651 (faf12574) has one open box: `test_val
 The host had said at the publish checkpoint that it would carry this to the owner with the merge question. It sends it to a fix pass instead, listed for his veto: the fix is small and confined to the new suite, the suite is the only guard on the workflow file now that pull requests start no CI, and a merge answer given at a findings checkpoint would have the cold read still to run behind it, so he could be asked twice. After the fix the loop comes back to the merge checkpoint with the cold read done first, and he is asked once. Undoing it: nothing; the cost is one fix pass, one narrow review and a triage before the merge question.
 
 No full pass at this checkpoint: the answer changes the code, and the pass runs again before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 13:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7edfe7a15fbb0785, resume 1 of 3)
+
+**PR**: #651 at `72e6ec70`
+**Addressed**: Integrated Review at `c0a15eee` (2026-12-02 13:07 -05:00)
+**Commits**: 72e6ec70
+
+### Actions
+- [x] The workflow suite matched some things loosely. `jobs_list` now takes every two-space child of `jobs:` as a job (a shared `job_id` awk function: the text inside the quotes of a quoted id, else everything before the first colon), so a job whose id line carries an inline comment or a quoted id is listed. A new `job_block` cuts one job's lines, and the SKIP line, the matrix line and the two `python-version: '3.10'` lines are each counted inside the job that owns them (Lint; repos-manifest; Lint and adapter-contract) as well as over the file, so a line moved or copied to another job fails. Five negative cases added: a job with an inline comment on its id line, a job with a quoted id, the SKIP line moved to another job, the matrix line moved to another job, Python 3.10 moved out of the Lint job. Each of the five mutations passed the old suite (10ccde73's) and fails the new one, run in a scratch git root; the new suite still fails main's old workflow (23 passed, 4 failed: on: block, pull_request, feature/**, concurrency). Passes under gawk and mawk. Still text only, no YAML library; the workflow file was not changed and needed no change — `.agent/scripts/tests/test_validate_workflow.sh:74-121,165-190`
+
+Suites run, each on its own: test_validate_workflow (`test_validate_workflow: 27 passed, 0 failed`), test_script_tests_hook_scope (`test_script_tests_hook_scope: 403 passed, 0 failed`). Commits made with `SKIP=validate-script-tests`; every other hook ran (shellcheck passed). The full pass is left to the host. Not removed: this pass's scratch folder `mawk.EczX` in the session scratchpad (its delete was denied, as the previous pass's `wfroot.hTo7` was).
