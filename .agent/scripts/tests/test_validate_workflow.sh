@@ -71,14 +71,31 @@ top_block() {
     ' "$1" | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}'
 }
 
-# jobs_list <file>: "<id>\t<name>" for each job, the id a two-space child of
-# jobs: and the name the job's first four-space `name:` line; a job with no
-# such line is listed as "<id>\t(no name)", never dropped.
+# A job is any line of the jobs: block at exactly two spaces' indent (top_block
+# has already left out comment lines). job_id gives its id: the text between
+# the quotes of a quoted id, else everything before the first colon, so an
+# id line with an inline comment or a value after the colon is still a job.
+JOB_ID_AWK='
+    function job_id(line,   s, q, i) {
+        s = substr(line, 3)
+        q = substr(s, 1, 1)
+        if (q == "\"" || q == "\047") {
+            i = index(substr(s, 2), q)
+            if (i) return substr(s, 2, i - 1)
+        }
+        sub(/[[:space:]]*:.*$/, "", s)
+        return s
+    }
+'
+
+# jobs_list <file>: "<id>\t<name>" for each job, in file order, the name the
+# job's first four-space `name:` line; a job with no such line is listed as
+# "<id>\t(no name)", never dropped.
 jobs_list() {
-    top_block "$1" '^jobs:' | awk '
-        /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {
+    top_block "$1" '^jobs:' | awk "$JOB_ID_AWK"'
+        /^  [^[:space:]]/ {
             if (want) print id "\t(no name)"
-            id = $1; sub(/:$/, "", id); want = 1; next
+            id = job_id($0); want = 1; next
         }
         want && /^    name:/ {
             n = $0; sub(/^    name:[[:space:]]*/, "", n)
@@ -88,10 +105,19 @@ jobs_list() {
     '
 }
 
-# count_line <file> <text>: how many lines equal <text> once their leading
+# job_block <file> <job id>: that job's lines, from its id line up to the
+# next job's, comment lines left out.
+job_block() {
+    top_block "$1" '^jobs:' | awk -v want="$2" "$JOB_ID_AWK"'
+        /^  [^[:space:]]/ { flag = (job_id($0) == want) }
+        flag { print }
+    '
+}
+
+# count_line <text>: how many lines of stdin equal <text> once their leading
 # and trailing whitespace is removed (a fixed-string, whole-line match).
 count_line() {
-    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$1" | grep -cxF -- "$2"
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -cxF -- "$1"
 }
 
 # check_workflow <file>: one "ok|<label>" or "bad|<label>" line per check.
@@ -136,23 +162,30 @@ check_workflow() {
     else
         echo "bad|the jobs differ; got: $(tr '\n\t' '~:' <<<"$got")"
     fi
-    n="$(count_line "$f" "$EXPECTED_SKIP")"
-    if [[ "$n" == 1 ]]; then
+    # Each pinned line is counted inside the job that owns it and over the
+    # whole file, so a line moved to another job or copied there fails.
+    local in_job in_job2 total py310="python-version: '3.10'"
+    in_job="$(job_block "$f" validate-scripts | count_line "$EXPECTED_SKIP")"
+    total="$(count_line "$EXPECTED_SKIP" <"$f")"
+    if [[ "$in_job" == 1 && "$total" == 1 ]]; then
         echo "ok|the Lint job's SKIP list is unchanged"
     else
-        echo "bad|the SKIP line appears $n times (expected 1)"
+        echo "bad|the SKIP line appears $in_job times in the Lint job and $total in the file (expected 1 and 1)"
     fi
-    n="$(count_line "$f" "$EXPECTED_MATRIX")"
-    if [[ "$n" == 1 ]]; then
+    in_job="$(job_block "$f" validate-repos-manifest | count_line "$EXPECTED_MATRIX")"
+    total="$(count_line "$EXPECTED_MATRIX" <"$f")"
+    if [[ "$in_job" == 1 && "$total" == 1 ]]; then
         echo "ok|the repos-manifest matrix is ['3.10', '3.14']"
     else
-        echo "bad|the matrix line appears $n times (expected 1)"
+        echo "bad|the matrix line appears $in_job times in the repos-manifest job and $total in the file (expected 1 and 1)"
     fi
-    n="$(grep -cE "^[[:space:]]*python-version: '3\.10'[[:space:]]*$" "$f")"
-    if [[ "$n" == 2 ]]; then
+    in_job="$(job_block "$f" validate-scripts | count_line "$py310")"
+    in_job2="$(job_block "$f" validate-adapter-contract | count_line "$py310")"
+    total="$(count_line "$py310" <"$f")"
+    if [[ "$in_job" == 1 && "$in_job2" == 1 && "$total" == 2 ]]; then
         echo "ok|the Lint and adapter-contract jobs set up Python 3.10"
     else
-        echo "bad|python-version '3.10' appears $n times (expected 2)"
+        echo "bad|python-version '3.10' appears $in_job times in the Lint job, $in_job2 in the adapter-contract job and $total in the file (expected 1, 1 and 2)"
     fi
 }
 
@@ -228,6 +261,48 @@ if [[ -f "$WORKFLOW" ]]; then
     awk '{ print } /^  workflow_dispatch:/ { print "# a column-0 comment inside on:"; print "  release:"; print "    types: [published]" }' \
         "$WORKFLOW" > "$copy"
     expect_bad "a trigger added after a column-0 comment inside on: is seen" "$copy" "the on: block differs"
+
+    copy="$SANDBOX/jobcomment.yml"
+    { cat "$WORKFLOW"; printf '  extra-job: # added\n    name: Extra\n    runs-on: ubuntu-latest\n'; } \
+        > "$copy"
+    expect_bad "a job added with an inline comment on its id line fails" "$copy" "the jobs differ"
+
+    copy="$SANDBOX/jobquoted.yml"
+    { cat "$WORKFLOW"; printf '  "extra-job":\n    name: Extra\n    runs-on: ubuntu-latest\n'; } \
+        > "$copy"
+    expect_bad "a job added with a quoted id fails" "$copy" "the jobs differ"
+
+    # move_line <pattern> <job id> <indented line(s)>: drop the lines matching
+    # <pattern>, and print <lines> right after <job id>'s runs-on: line.
+    move_line() {
+        awk -v pat="$1" -v job="$2" -v add="$3" '
+            /^  [^[:space:]#]/ { cur = $1; sub(/:.*$/, "", cur) }
+            $0 ~ pat { next }
+            { print }
+            cur == job && /^    runs-on:/ { print add }
+        ' "$WORKFLOW"
+    }
+
+    copy="$SANDBOX/skipmoved.yml"
+    move_line '^[[:space:]]*SKIP: ' validate-documentation \
+        "    env:
+      $EXPECTED_SKIP" > "$copy"
+    expect_bad "the SKIP line moved to another job fails" "$copy" "the SKIP line appears 0 times in the Lint job and 1 in the file"
+
+    copy="$SANDBOX/matrixmoved.yml"
+    move_line '^[[:space:]]*python-version: [[]' validate-documentation \
+        "    strategy:
+      matrix:
+        $EXPECTED_MATRIX" > "$copy"
+    expect_bad "the matrix line moved to another job fails" "$copy" "the matrix line appears 0 times in the repos-manifest job and 1 in the file"
+
+    copy="$SANDBOX/py310moved.yml"
+    awk '/^  validate-scripts:/ { lint = 1 } /^  validate-adapter-contract:/ { lint = 0 }
+         lint && /python-version: \x273\.10\x27/ { sub(/3\.10/, "3.11") } { print }' "$WORKFLOW" \
+        | awk '{ print } /^  validate-documentation:/ { d = 1 }
+               d && /^    runs-on:/ { print "    env:"; print "      python-version: \x273.10\x27"; d = 0 }' \
+        > "$copy"
+    expect_bad "Python 3.10 moved out of the Lint job fails" "$copy" "appears 0 times in the Lint job, 1 in the adapter-contract job and 2 in the file"
 fi
 
 echo ""
