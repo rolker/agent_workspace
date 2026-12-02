@@ -231,16 +231,20 @@ class ListReader(it.ItemsReader):
         self.fail = fail
         self.limit = limit
         self.asked = []
+        self.timeouts = []
 
-    def runner(self, slug, limit):
+    def runner(self, slug, limit, timeout=None):
         self.asked.append(slug)
+        self.timeouts.append(timeout)
         if self.fail:
             return rx.Result(1, "", "gh: authentication required")
         data = self.issues if slug == "synth/alpha" else []
         return rx.Result(0, json.dumps(data), "")
 
     def list(self, repos):
-        return it.GitHubIssuesReader(limit=self.limit, runner=self.runner).list(repos)
+        reader = it.GitHubIssuesReader(limit=self.limit, runner=self.runner)
+        reader.deadline = self.deadline
+        return reader.list(repos)
 
 
 class FileItemsReader(it.ItemsReader):
@@ -1351,6 +1355,40 @@ class RunTest(Base):
         self.assertIn("owned by another user", reason)
         self.assertIn("safe.directory", reason)
         self.assertEqual(rx.env()["GIT_CONFIG_GLOBAL"], "/dev/null", "isolation unchanged")
+
+    def test_listing_bounded_by_the_deadline(self):
+        """Suggestion: the issue lists, the roadmap's blame and the newest
+        change lookups run before any item and are bounded by BG_DEADLINE
+        (less the time to write the files), not only by their own caps."""
+        stub = os.path.join(self.fx.base, "slowlist")
+        real = shutil.which("git")
+        write(
+            os.path.join(stub, "git"),
+            '#!/bin/sh\ncase "$4 $*" in\n  blame*|*%ct*) sleep 60 ;;\nesac\n' f'exec {real} "$@"\n',
+        )
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        # The issue list's own limit is cut to the time left.
+        reader = ListReader([issue(1, "x")])
+        self.run_check(reader, FakeChat(), deadline=time.time() + jd.WRITE_SLACK + 3)
+        self.assertEqual(len(reader.timeouts), 1)
+        self.assertTrue(0 < reader.timeouts[0] <= 3, reader.timeouts)
+        # A slow blame and slow newest-change lookups end by the deadline.
+        self.with_roadmap()
+        t0 = time.monotonic()
+        rc, _, counts, _ = self.run_check(
+            ListReader([issue(1, "x")]), FakeChat(), deadline=time.time() + jd.WRITE_SLACK + 3
+        )
+        took = time.monotonic() - t0
+        self.assertEqual(rc, 0)
+        self.assertLess(took, 12, f"the slow listing was cut at the deadline (took {took:.1f}s)")
+        self.assertEqual(counts["not_judged_time"], counts["items_read"], counts)
+        # With less than the write slack left, no list is started.
+        reader = ListReader([issue(1, "x")])
+        self.run_check(reader, FakeChat(), deadline=time.time() + jd.WRITE_SLACK - 5)
+        self.assertEqual(reader.asked, [])
 
     def test_every_list_failed_fails(self):
         rc, findings, *_ = self.run_check(self.reader(fail=True), FakeChat())

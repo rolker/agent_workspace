@@ -316,7 +316,7 @@ def run(argv, timeout=CALL_TIMEOUT):
     return _spawn(["git", "--no-pager"] + argv[1:], timeout, env())
 
 
-def run_fixed_gh_issue_list(slug, limit, timeout=60):
+def run_fixed_gh_issue_list(slug, limit, timeout=CALL_TIMEOUT):
     """`gh issue list` for a slug, a fixed argument list with no model input."""
     if not SLUG_RE.match(slug or ""):
         raise Refused("not a repository slug: %r" % slug)

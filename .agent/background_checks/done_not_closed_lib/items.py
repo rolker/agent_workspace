@@ -13,10 +13,14 @@ import datetime as dt
 import hashlib
 import json
 import re
+import time
 
 import readonly_exec as rx
 
 ISSUE_LIMIT = 1000
+# One `gh issue list` (1000 issues with their comments, many API pages) may
+# take this long; the run's deadline cuts it shorter.
+LIST_TIMEOUT = 180
 TEXT_CHARS = 12000
 UTC = dt.timezone.utc
 
@@ -60,7 +64,13 @@ class ItemList:  # pylint: disable=too-few-public-methods
 
 
 class ItemsReader:  # pylint: disable=too-few-public-methods
-    """The interface: list(repos) -> ItemList."""
+    """The interface: list(repos) -> ItemList.
+
+    deadline: the epoch second by which a reader that starts processes must
+    be done (set by the run from BG_DEADLINE, less the time to write the
+    files); None is no deadline."""
+
+    deadline = None
 
     def list(self, repos):
         """Items of the given repos (slugs or repo names, as the reader uses)."""
@@ -131,9 +141,18 @@ class GitHubIssuesReader(ItemsReader):  # pylint: disable=too-few-public-methods
     def list(self, repos):
         result = ItemList(counts={"issue_lists_failed": 0})
         for slug in repos:
-            res = self.runner(slug, self.limit)
+            timeout = LIST_TIMEOUT
+            if self.deadline is not None:
+                timeout = min(timeout, self.deadline - time.time())
+            if timeout <= 0:
+                result.counts["issue_lists_failed"] += 1
+                result.errors.append("gh issue list for %s not started: no time left" % slug)
+                continue
+            res = self.runner(slug, self.limit, timeout=timeout)
             try:
-                if res.rc != 0 or res.timed_out or res.cut:
+                if res.timed_out:
+                    raise ValueError("no answer within %ds" % timeout)
+                if res.rc != 0 or res.cut:
                     raise ValueError(_first_line(res.err) or "gh exited %s" % res.rc)
                 data = json.loads(res.out)
                 if not isinstance(data, list):

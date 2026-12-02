@@ -183,7 +183,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
         if rinfo and len(rinfo[0]) >= 2 and rinfo[0][0] in evidence.repos:
             rows = ["\t".join(r) for r in read_tsv(os.path.join(self.work, "roadmap.tsv"))]
             text = read_text(os.path.join(self.work, "roadmap.md"))
-            evidence.deadline = time.monotonic() + rx.CALL_TIMEOUT
+            evidence.deadline = self._listing_deadline()
             try:
                 times = evidence.blame_times(rinfo[0][0], rinfo[0][1])
             except (rx.Refused, rx.TimeUp):
@@ -197,6 +197,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
         have_gh = self.issues_reader is not None or shutil.which("gh") is not None
         if pushable and have_gh:
             reader = self.issues_reader or it.GitHubIssuesReader()
+            reader.deadline = self.deadline - jd.WRITE_SLACK
             lst = reader.list(pushable)
             self.lists.append(lst)
             self.counts["issue_lists_failed"] = lst.counts.get("issue_lists_failed", 0)
@@ -217,6 +218,13 @@ class Run:  # pylint: disable=too-many-instance-attributes
             if not (pushable and have_gh):
                 raise Skip("no issue list")
             raise Skip("no items")
+
+    def _listing_deadline(self):
+        """The evidence deadline (a time.monotonic() value) for a call made
+        before any item: CALL_TIMEOUT, cut to the time left before
+        BG_DEADLINE less the time to write the files."""
+        left = self.deadline - self.clock() - jd.WRITE_SLACK
+        return time.monotonic() + min(rx.CALL_TIMEOUT, left)
 
     # ---- the run ----
 
@@ -263,7 +271,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
         due = due[: self.max_items]
         newest = {}
         for r in repos:
-            evidence.deadline = time.monotonic() + rx.CALL_TIMEOUT
+            evidence.deadline = self._listing_deadline()
             try:
                 newest[r.name] = evidence.newest_time(r.name)
             except rx.TimeUp:
