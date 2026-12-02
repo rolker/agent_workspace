@@ -158,7 +158,7 @@
 #                        SessionStart hook prints no status line text (for
 #                        a machine whose own CLAUDE.md already says it).
 #                        Both are modifiers of install, like --force: with
-#                        any mode they exit 2.
+#                        any mode they exit 2, and with each other too.
 #   --check              report drift. Exits 0 with a one-line note when the
 #                        user tier is simply not installed -- `make validate`
 #                        must stay green on a machine that never installed
@@ -265,6 +265,13 @@ set_mode() {
     fi
     MODE="$1"
 }
+set_status_flag() {  # on | no-text
+    if [[ -n "$STATUS_FLAG" && "$STATUS_FLAG" != "$1" ]]; then
+        echo "ERROR: --status-line and --status-line-no-text are mutually exclusive; pick one" >&2
+        exit 2
+    fi
+    STATUS_FLAG="$1"
+}
 usage_line() {
     echo "usage: user_tier_install.sh [--force] [--status-line | --status-line-no-text] | --check [--require] | --uninstall | --no-status-line | --list-skills | --generate-plugin-manifest" >&2
 }
@@ -275,8 +282,8 @@ while [[ $# -gt 0 ]]; do
         --check)       set_mode check ;;
         --require)     REQUIRE=true ;;
         --force)       FORCE=true ;;
-        --status-line) [[ "$STATUS_FLAG" == no-text ]] || STATUS_FLAG=on ;;
-        --status-line-no-text) STATUS_FLAG=no-text ;;
+        --status-line) set_status_flag on ;;
+        --status-line-no-text) set_status_flag no-text ;;
         --no-status-line) set_mode status-line-off ;;
         --uninstall)   set_mode uninstall ;;
         --list-skills) set_mode list-skills ;;

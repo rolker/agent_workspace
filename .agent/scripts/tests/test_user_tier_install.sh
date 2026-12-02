@@ -2128,14 +2128,19 @@ sl_set() { jq "$@" "$SLS" > "$SLS.tmp" && mv "$SLS.tmp" "$SLS"; }
 sl_clear_backups() { rm -f "$SLS".agent-workspace-backup.*; }
 
 # Modes and modifiers: --status-line modifies an install, --no-status-line
-# is a mode of its own.
+# is a mode of its own, and the two status line modifiers exclude each
+# other (in either order).
 for combo in "--no-status-line --uninstall" "--no-status-line --check" "--no-status-line --status-line" \
              "--status-line --no-status-line" "--status-line --check" "--status-line-no-text --uninstall" \
-             "--status-line --list-skills"; do
+             "--status-line --list-skills" \
+             "--status-line --status-line-no-text" "--status-line-no-text --status-line"; do
     # shellcheck disable=SC2086  # deliberate word-split argv
     out="$(srun $combo)"; rc=$?
     [[ "$rc" -eq 2 && ! -e "$SLS" ]] && pass "'$combo' exits 2, nothing written" || fail "'$combo' (rc=$rc out=${out:0:200})"
 done
+out="$(srun --status-line --status-line-no-text)"
+[[ "$out" == *"--status-line and --status-line-no-text are mutually exclusive"* ]] \
+    && pass "the two status line modifiers together: the refusal names both" || fail "refusal text (${out:0:200})"
 out="$(srun --no-status-line)"; rc=$?
 [[ "$rc" -eq 0 && "$out" == *"not installed -- nothing to remove"* ]] \
     && pass "--no-status-line on a machine without it: exit 0, nothing to remove" || fail "--no-status-line, nothing there (rc=$rc out=$out)"
