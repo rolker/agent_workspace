@@ -350,3 +350,17 @@ Cross-model: Gemini ran with findings (its three must-fix items are judged as be
 - [ ] (suggestion) the hook's workspace-checkout branch open-codes the prefix test instead of calling status_line_in_scope, although design.md says there is one scope function — `.claude/hooks/session_start_project_layer.sh:115`
 - [ ] (suggestion) the draw scripts parse fields with @tsv + IFS=tab read: empty fields collapse, so values shift, and backslashes double; jq's // does not skip "". Contrived for Claude Code's payload; a NUL- or newline-delimited read fixes it — `.agent/scripts/status_line_command.sh:33`, `.agent/scripts/status_line_lines.sh:93`
 - [ ] (suggestion) --status-line together with --status-line-no-text silently means no-text, neither refused nor tested — `.agent/scripts/user_tier_install.sh:278`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:10 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 1 approved with no must-fix and four suggestions, each cheap and one of them a real staleness; address at publish is in the host's table)
+**After**: publish
+**Decision**: address
+
+All four suggestions of the round 1 review (cf021389) go to one fix pass: S1 (`agent_status.sh` decides scope from the shell's current folder while the line is drawn by the folder the session started in, so a call made after the shell moved outside the scope writes nothing and exits 0: the line goes stale silently), S2 (the hook's workspace-checkout branch repeats the prefix test instead of calling the one scope function), S3 (tab-separated reads collapse empty fields), S4 (`--status-line` with `--status-line-no-text` silently means no-text).
+
+Host decision, listed for the owner's veto: the deviation from the plan on another or a dead checkout's status line setting is kept (install leaves it with a note naming it and `--force`, records `statusline=other`, and `--check` reports drift), since a refusal would block every plain re-install on a machine with a stale line. Undoing it: one branch in the installer and its test.
+
+No full pass at this checkpoint: the answer changes the code.
