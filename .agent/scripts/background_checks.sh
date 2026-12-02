@@ -240,8 +240,13 @@ write_repos() {
         return 1
     fi
     if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
-        local msg
-        msg="$(grep -v '^[[:space:]]*$' "$err" | head -n 1)"
+        # The first line that is not blank, read in bash: a grep piped into
+        # head can take SIGPIPE under pipefail.
+        local msg="" line
+        while IFS= read -r line || [ -n "$line" ]; do
+            [[ "$line" =~ ^[[:space:]]*$ ]] && continue
+            msg="$line"; break
+        done < "$err"
         [ -n "$msg" ] || msg="adapter repos exited $rc with no repos"
         printf '%s\n' "$msg"
         return 1
@@ -829,12 +834,18 @@ cmd_run() {
 # so no reader shows findings from checks that no longer run. Its state
 # directory is kept for when it is switched on again; a root whose settings
 # file is invalid keeps its file.
+# The names are matched in bash: under pipefail a producer piped into
+# grep -q can take SIGPIPE once grep matches and quits, and the root would
+# read as switched off.
 remove_switched_off() {  # <roots>
-    local dir name
+    local dir name line on=$'\n'
+    while IFS= read -r line; do
+        [ -n "$line" ] && on+="${line%%$'\t'*}"$'\n'
+    done <<< "$1"
     for dir in "$STORE"/*/; do
         [ -d "$dir" ] || continue
         name="$(basename "$dir")"
-        if ! cut -f1 <<< "$1" | grep -qxF -- "$name"; then
+        if [[ "$on" != *$'\n'"$name"$'\n'* ]]; then
             rm -f "$dir/results.json"
         fi
     done

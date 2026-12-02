@@ -1060,6 +1060,29 @@ test_switched_off_root_loses_its_file() {
     assert_eq "a root with an invalid settings file keeps its file" "yes" "$([ -f "$d/store/beta/results.json" ] && echo yes || echo no)"
 }
 
+test_switched_on_root_kept_with_many_roots() {
+    echo "TEST: a switched-on root named early keeps its file when the root list is long (no pipe that SIGPIPE can fail)"
+    local d roots i
+    d="$(make_sandbox)"
+    # remove_switched_off under the runner's own shell options. The match
+    # comes first and the root names run to about 1 MB, far past a pipe's
+    # buffer: a producer piped into grep -q would take SIGPIPE once grep
+    # matched and quit, and the root would read as switched off.
+    sed -n '/^remove_switched_off() {/,/^}/p' "$REAL_ROOT/.agent/scripts/background_checks.sh" > "$d/fn.sh"
+    mkdir -p "$d/store/_workspace" "$d/store/gone"
+    echo '{}' > "$d/store/_workspace/results.json"
+    echo '{}' > "$d/store/gone/results.json"
+    roots="$(printf '_workspace\t%s\tworkspace\texample\n' "$d/ws")"
+    for i in $(seq 1 4000); do
+        roots+=$'\n'"$(printf 'project_with_a_long_name_%0200d\t/p\tsingle_project\texample' "$i")"
+    done
+    assert_eq "the names pass 4 KB" "yes" "$([ "${#roots}" -gt 4096 ] && echo yes || echo no)"
+    printf '%s\n' "$roots" > "$d/roots"
+    bash -c 'set -euo pipefail; source "$1"; STORE="$2"; remove_switched_off "$(cat "$3")"' _ "$d/fn.sh" "$d/store" "$d/roots"
+    assert_eq "the switched-on root keeps its file" "yes" "$([ -f "$d/store/_workspace/results.json" ] && echo yes || echo no)"
+    assert_eq "a root not in the list loses its file" "no" "$([ -e "$d/store/gone/results.json" ] && echo yes || echo no)"
+}
+
 # Start the sandbox's runner in the background with SIGINT at its default
 # (a background job of a script starts with it ignored, and a shell cannot
 # trap a signal ignored at entry). Sets RUNNER_PID.
@@ -1195,6 +1218,7 @@ ALL_TESTS=(
     test_finding_fields_required
     test_snapshot_diff_collation
     test_switched_off_root_loses_its_file
+    test_switched_on_root_kept_with_many_roots
     test_interrupt_stops_the_run
     test_describe_write_seen
     test_snapshots_inside_the_budget
