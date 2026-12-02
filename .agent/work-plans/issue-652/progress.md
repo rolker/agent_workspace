@@ -641,3 +641,19 @@ Gemini ran (EXIT=0) on the title, URL and final diff only. Its four findings wer
 - [ ] (suggestion) The adapter's `setup --manifest a:b` with an existing directory or dangling link named `a:b` in the calling directory passes `a:b` to init as a location (only `[ -f ]` is taken as the file), where registration refuses the same value as "not a regular file"; init still refuses, but with a location message — `.agent/project_types/ros2_colcon/adapter.sh:2118`
 - [ ] (suggestion) "With one distro the root stays flat, as below" reads as overriding the earlier "`--distro-dirs` when the user asks for a directory per distro"; add "unless the user asks for `--distro-dirs`" — `.claude/skills/onboard-project/SKILL.md:309`
 - [x] (rejected) Gemini: the new `cd '<root>' && "$WS_ROOT/.agent/scripts/adapter"` breaks when `~/.claude/agent-workspace-root` is absent. The `|| echo .` fallback is the pattern of every snippet in this skill (20 of them), all equally unusable without the user tier in a project session, and onboarding runs in the session folder that is the root, so the `cd` changes no directory; no new failure — `.claude/skills/onboard-project/SKILL.md:373`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 15:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #658 at `ab2bafb4`
+**Addressed**: Local Review at `8d7abd21` (2026-12-02 15:51 -05:00)
+**Commits**: ab2bafb4
+
+### Actions
+- [x] (must-fix) A root whose nearest existing directory cannot be entered is now refused, naming that directory, a dry run and a real run alike, nothing written; no lexical fallback. Header and docs/manifest/design.md say so. Test: a `chmod 000` directory under a `.repos-manifest` holder, skipped as root; on the old code both rows fail (the dry run exited 0 with STATUS=dry-run) — `.agent/scripts/register_project.sh:947`
+- [ ] (suggestion) adapter `setup --manifest a:b` with a directory named `a:b` — left open by the host's scope — `.agent/scripts/register_project.sh` / `.agent/project_types/ros2_colcon/adapter.sh:2118`
+- [ ] (suggestion) onboard-project "With one distro the root stays flat" wording — left open by the host's scope — `.claude/skills/onboard-project/SKILL.md:309`
+
+Suites run: `test_register_project.sh` 450 passed, 0 failed; `test_register_session_root.sh` 100 passed, 0 failed. The full pre-commit pass is left to the host; the other suites that name register_project.sh were not run here. The seven suggestions of the earlier pre-push review stay open, as the host scoped.
