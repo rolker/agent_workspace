@@ -581,6 +581,15 @@ run_root() {  # <name> <path> <type> <check words>
 
 # ---- subcommands ----
 
+# Remove the work directory on exit, also on HUP, INT and TERM (bash runs
+# the trap once the command in the foreground has ended).
+set_traps() {
+    trap 'rm -rf "$WORK"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+
 ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
 
 cmd_run() {
@@ -601,7 +610,7 @@ cmd_run() {
     if [ "$DRY" -eq 1 ]; then
         roots="$(list_roots)" || exit 2
         WORK="$(mktemp -d)"
-        trap 'rm -rf "$WORK"' EXIT
+        set_traps
         dry_run "$roots"
         return 0
     fi
@@ -616,8 +625,11 @@ cmd_run() {
     DEADLINE=$(( $(date +%s) + RUN_LIMIT ))
     roots="$(list_roots)" || rc=$?
     [ "$rc" -eq 0 ] || exit 2
+    # A runner killed outright (KILL, power loss) leaves its work directory
+    # behind; the lock is held, so no other run is using one.
+    rm -rf "$STORE"/.work.* 2>/dev/null || true
     WORK="$(mktemp -d -p "$STORE" .work.XXXXXX 2>/dev/null)" || die_store
-    trap 'rm -rf "$WORK"' EXIT
+    set_traps
     local name path type words found=0
     while IFS=$'\t' read -r name path type words; do
         [ -n "$name" ] || continue
@@ -690,7 +702,7 @@ cmd_mark_wrong() {
         echo "ERROR: no executable check '$check' at $script" >&2; exit 1
     fi
     WORK="$(mktemp -d)"
-    trap 'rm -rf "$WORK"' EXIT
+    set_traps
     if ! describe_check "$script"; then
         echo "ERROR: check '$check': $D_ERROR" >&2; exit 1
     fi

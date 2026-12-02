@@ -822,6 +822,26 @@ test_check_with_bad_previous_file() {
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
 }
 
+test_work_dirs_cleaned() {
+    echo "TEST: a stale .work.* directory is removed; a TERM to the runner removes its own"
+    local d marker pid rc=0
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    mkdir -p "$d/store/.work.stale1"
+    mkcheck "$d" waiter 'needs:\n' "        touch '$marker'; sleep 3"
+    settings "$d" "background_checks=example"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "the stale directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
+    settings "$d" "background_checks=waiter"
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 &
+    pid=$!
+    for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
+    kill -TERM "$pid"
+    wait "$pid" || rc=$?
+    assert_eq "the runner ended on TERM (143)" "143" "$rc"
+    assert_eq "its work directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -859,6 +879,7 @@ ALL_TESTS=(
     test_backstop_already_dirty
     test_findings_one_object_per_line
     test_check_with_bad_previous_file
+    test_work_dirs_cleaned
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
