@@ -598,3 +598,28 @@ Outside reviewers: Gemini ran (one must-fix claim taken as a suggestion: a cd in
 - [ ] The seven suggestions (indexes 2 to 8) are left open, unticked and unfixed: the host defers them.
 
 Checks: test_skill_paths 293 passed, 0 failed; pre-commit on the two files with SKIP=validate-script-tests, every hook run passed (design-anchor hook included). docs/design.md is unchanged, so its change log needs no row. The full pre-commit pass is left to the host.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 15:44 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (manifest-work rule: fix pass, no second round)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on da43408ed0197b37d7465d6154df647b30b30c64, contains main fd83ef95d787e787fb0591f8ce07d2a204270ec1
+
+Run in the issue's worktree with `pre-commit run --files` over the branch's changed files: exit 0, every hook passed or had no files, the script-tests suite hook included.
+
+Part 2's one code review round (37f02c53) had two must-fix items, both sentences, fixed by the one fix pass (16caf2f5, 0b71a092). No second review round reads the fix pass: the cold read and this pass do.
+
+### Suggestions left open, deferred to one follow-up issue at the merge
+- `.claude/skills/onboard-project/SKILL.md:373`: `cd '<root>' && "$WS_ROOT/..."` turns the `|| echo .` fallback into a path inside the root; drop the cd (`--project` is enough) or make WS_ROOT absolute first.
+- `.agent/project_types/ros2_colcon/adapter.sh:1179`: `[ ! -r ]` is also true when a concurrent sync has removed `layers.txt`, and the message then says "(permissions)"; test `-e` first.
+- `.agent/scripts/register_project.sh:947`: the parent walk is skipped silently when `cd` into the nearest existing directory fails (no search permission); `mkdir` and `init` fail there anyway, so nothing is registered.
+- `.agent/project_types/ros2_colcon/adapter.sh:2118`: given straight to the adapter's `setup`, an existing directory or link named `a:b` is passed relative and `init` reads it as a URL, where registration now refuses it as not a regular file.
+- `.agent/scripts/tests/test_register_project.sh:1003`: the `example.invalid:` row, and the `a:b|a:b` row in `test_ros2_colcon.sh`, also pass on the old code; they are guards, not proof.
+- `.agent/scripts/tests/test_ros2_colcon.sh:5313`: `$margs` carries `$sb` unquoted, so a sandbox path with a space would split.
+- `docs/design.md:571`: "asks one yes before anything is fetched" could add the yes per extra distro, to keep in step with the skill.
+
+Outside reviewers: Gemini ran in the review round and found one of the two must-fix items; Codex failed on a usage limit ("try again at 7:26 PM") and is skipped for the rest of 2026-12-02, so the cold read's agent is Gemini. Copilot was not requested.
