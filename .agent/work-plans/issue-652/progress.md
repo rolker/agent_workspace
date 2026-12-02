@@ -623,3 +623,21 @@ Part 2's one code review round (37f02c53) had two must-fix items, both sentences
 - `docs/design.md:571`: "asks one yes before anything is fetched" could add the yes per extra distro, to keep in step with the skill.
 
 Outside reviewers: Gemini ran in the review round and found one of the two must-fix items; Codex failed on a usage limit ("try again at 7:26 PM") and is skipped for the rest of 2026-12-02, so the cold read's agent is Gemini. Copilot was not requested.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 15:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #658 at `8d7abd21`
+**Depth**: Deep (reason: cold read, cross-model only: gemini, per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+
+Gemini ran (EXIT=0) on the title, URL and final diff only. Its four findings were checked against the head by the lead: one confirmed must-fix, two confirmed suggestions, one rejected.
+
+### Findings
+- [ ] (must-fix) The ancestor walk for a root inside a system the tool set up is skipped silently when the nearest existing directory of the root cannot be entered (no search permission): `cd` fails, `|| _m_up=""` empties the start, and the loop never runs, so a dry run passes for a root under `<holder>/.repos-manifest`, against the "refused ... a dry run too" sentence in docs/manifest/design.md and the script's header. Refuse (or walk the lexical path) when `cd` fails, with a test — `.agent/scripts/register_project.sh:947`
+- [ ] (suggestion) The adapter's `setup --manifest a:b` with an existing directory or dangling link named `a:b` in the calling directory passes `a:b` to init as a location (only `[ -f ]` is taken as the file), where registration refuses the same value as "not a regular file"; init still refuses, but with a location message — `.agent/project_types/ros2_colcon/adapter.sh:2118`
+- [ ] (suggestion) "With one distro the root stays flat, as below" reads as overriding the earlier "`--distro-dirs` when the user asks for a directory per distro"; add "unless the user asks for `--distro-dirs`" — `.claude/skills/onboard-project/SKILL.md:309`
+- [x] (rejected) Gemini: the new `cd '<root>' && "$WS_ROOT/.agent/scripts/adapter"` breaks when `~/.claude/agent-workspace-root` is absent. The `|| echo .` fallback is the pattern of every snippet in this skill (20 of them), all equally unusable without the user tier in a project session, and onboarding runs in the session folder that is the root, so the `cd` changes no directory; no new failure — `.claude/skills/onboard-project/SKILL.md:373`
