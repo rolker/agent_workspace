@@ -1,0 +1,75 @@
+---
+issue: 644
+---
+
+# Issue #644 — Nightly background checks with a local model: one runner, a check contract, and the done-and-never-closed check first
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-02 08:55 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**Issue**: #644
+
+### Scope Assessment
+
+**Well-scoped?** No, as one PR. The six parts are one design but not one change: runner, check contract, first check (a model tool loop with tests), the sit-rep reading results, state between runs, and a systemd timer. Part 4 edits the sit-rep skill, which the owner said is updated after this lands ("after sitrep gets updated to know about this"). Suggested sub-issues, in order: (a) runner, contract, per-machine settings, result file format, with a trivial test check; (b) the done-and-never-closed check with its item and evidence readers, state and "mark as wrong"; (c) sit-rep reads the result file; (d) timer install script. (a) and the format in (c) must be decided together, since the file is the interface between them.
+**Right repo?** Yes. The runner and contract are workspace infrastructure and apply to every root. The item list, evidence and repo enumeration for a project must come through the adapter (ADR-0011), not through project names in workspace scripts.
+**Serves**: "Quality of the work" (economical use: a local model does the janitor reading, hosted tokens are not spent), "Trust, control and information" (the owner sees stale work without having to look for it), and "Flexibility" (the reader split keeps issues from being tied to GitHub) — `docs/design.md#registry-and-adapters` (per-root settings and adapter); the sit-rep side has no design section of its own yet (see Design picture).
+**Design picture?** Changes. A new unattended runner, a per-machine setting for which checks run per root, a machine-local result store the sit-rep reads, and an adapter question ("which repos does this root have") that may or may not be an existing verb (`worktree_repos` lists repos for a worktree; it is not obviously the same question). None of this is in `docs/design.md` today. This is a design question to put to the owner on its own, with a design section named in the plan (a new section, or one in `#registry-and-adapters`), updated in the same PR as part (a).
+**Dependencies**: Part of #621 (local LLM for janitor tasks; open). Part (c) waits on a sit-rep skill change (no issue yet). The model and card exist only on one machine; part (b) cannot be tested end to end elsewhere.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | The runner, per-machine check settings, result store and the sit-rep's new input change how the parts fit. The plan must name the `docs/design.md` section it adds or changes and update it in the same PR; the owner has not yet been asked about the design itself (result file location and format, settings home). |
+| Small steps; step back when they stop converging | Action needed | Six parts in one issue, one of them in another skill. Split as in Scope Assessment before planning; the plan covers part (a) first. |
+| Put each thing at the level it applies to | Action needed | The issue says the runner "asks the project's adapter for its repos". Check whether an existing verb answers it (ADR-0011 14-verb contract; adding a verb needs an ADR-0008 addendum or a new ADR and `test_adapter.sh`). The check's tests must use synthetic repo names, and the runner must not name project11 or any real project. The issue also says the check was tried only on the workspace; the owner's requirement that it work on a many-repo project needs a second try on a project that is not the one it was built for. |
+| Know whether it works | Action needed | The trial (4 of 5 "done" answers held, 25 items) is the only measure. Say how the owner will tell in use whether findings help: for example, the count of findings marked wrong against findings acted on, kept in the state file and shown in the sit-rep line, and a date when the check is looked at again. Without it a noisy check is kept because it exists. |
+| Enforce what matters, as simply as possible | Watch | "Read-only towards the repos and any forge" is the rule that matters for an unattended job. Enforce it at one place (the tool layer exposes only read tools, and the process gets no forge credentials or push rights), with a test that a write attempt fails, instead of relying on each check's author. |
+| Look for prior art before building | Watch | The issue names outside tools and the trial scripts. The plan should also say why a systemd timer and a homegrown runner rather than the sit-rep's existing background-check mechanism or a scheduler already in use, and why the state is a custom file rather than git-bug (ADR-0010) which already holds issue state. |
+| Only what's needed | Watch | "Checks that only one project has" and a hosted confirmation pass are rightly left out. The reader abstraction for local-file issues is requested by the owner as a boundary, not as a second implementation; build the interface and the GitHub reader only. |
+| Leave in a project only what it chose to carry | OK | Results, state and settings are machine-local and live with the registration, nothing is written into a project repo. |
+| Leave a trail; start limits strict | OK | Per-check ran/skipped/failed is recorded, a failed or missing run shows as a stale date, the job starts off, and nothing is closed or edited by it. |
+| Test what breaks | OK | Tests for everything but the model (item list, tools, output format) are specified. Add the runner's own cases: card in use, per-check and whole-run time limit, one failing check not stopping the rest. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| 0011 — Project-type adapter contract | Yes | Repo enumeration, items and evidence per project branch on project shape; keep that behind the adapter, and check `validate_adapter.sh` if a verb is added. |
+| 0012 — Worktree composition is an adapter concern | Possibly | If the repo list reuses `worktree_repos`, follow its manifest reading and do not check project type in the runner. |
+| 0010 — git-bug is optional | Yes | The issue reader should go through `_issue_helpers.sh` (git-bug first, `gh` fallback, graceful degradation), which is also the route to the owner's "less dependent on GitHub". |
+| 0016 — Session roots and the user tier | Possibly | The runner runs outside any session and resolves roots through the registry; if any part is promoted to the user tier it must be inert outside registered roots. |
+| 0017 — Design document is the current picture | Yes | See Design picture. An ADR is needed only if two parts could choose incompatibly (the result-file format shared by runner and sit-rep may qualify; the plan decides). |
+| 0013 — progress.md vocabulary | No | The job writes no progress entries. |
+
+### Consequences
+
+- `docs/design.md`: the new section and its change-log line.
+- `.agent/knowledge/script_reference.md` and the `Makefile` if a target is added, for each new script.
+- The sit-rep skill (`.claude/skills/sitrep/SKILL.md`) and its tests, once the result file exists (own issue).
+- The per-machine settings home (registry or settings files) and its documentation, and `register_project.sh` if enabling a check is part of registration.
+- `.agent/knowledge/` note on writing a check (the contract), so adding one is adding one script, as the owner asked.
+
+### Recommendations
+
+- Ask the owner, on its own, the design question: where the result file and the per-machine check settings live, and what the file's format is, since the runner, every check and the sit-rep all depend on it.
+- Split into sub-issues (a) to (d) as above and plan (a) first; record the sub-issues under this issue as "Part of #644".
+- Answer the open question on items for a project with no roadmap or issues now: the check reports "skipped: no items", not an empty pass, so the sit-rep does not read it as clean.
+- Decide the identity of an item and of a change for the state file in the issue (for example issue number plus the hash of its body and comments, and the commit of each repo), including what happens when a repo is added to a project; "changed" must be defined for many repos.
+- State the model setting and the not-installed case in the contract (exit code "skipped" with a reason line), as the issue says, and add a test for it.
+- Say in the plan how the local-file issue reader is proven without building it, for example a second tiny reader over a fixture file in the tests.
+
+### Actions
+- [ ] The runner, per-machine check settings, result store and the sit-rep's new input change how the parts fit. The plan must name the `docs/design.md` section it adds or changes and update it in the same PR; the owner has not yet been asked about the design itself (result file location and format, settings home).
+- [ ] Six parts in one issue, one of them in another skill. Split as in Scope Assessment before planning; the plan covers part (a) first.
+- [ ] The issue says the runner "asks the project's adapter for its repos". Check whether an existing verb answers it (ADR-0011 14-verb contract; adding a verb needs an ADR-0008 addendum or a new ADR and `test_adapter.sh`). The check's tests must use synthetic repo names, and the runner must not name project11 or any real project. The issue also says the check was tried only on the workspace; the owner's requirement that it work on a many-repo project needs a second try on a project that is not the one it was built for.
+- [ ] The trial (4 of 5 "done" answers held, 25 items) is the only measure. Say how the owner will tell in use whether findings help: for example, the count of findings marked wrong against findings acted on, kept in the state file and shown in the sit-rep line, and a date when the check is looked at again. Without it a noisy check is kept because it exists.
+- [ ] Ask the owner, on its own, the design question: where the result file and the per-machine check settings live, and what the file's format is, since the runner, every check and the sit-rep all depend on it.
+- [ ] Split into sub-issues (a) to (d) as above and plan (a) first; record the sub-issues under this issue as "Part of #644".
+- [ ] Answer the open question on items for a project with no roadmap or issues now: the check reports "skipped: no items", not an empty pass, so the sit-rep does not read it as clean.
+- [ ] Decide the identity of an item and of a change for the state file in the issue (for example issue number plus the hash of its body and comments, and the commit of each repo), including what happens when a repo is added to a project; "changed" must be defined for many repos.
+- [ ] State the model setting and the not-installed case in the contract (exit code "skipped" with a reason line), as the issue says, and add a test for it.
+- [ ] Say in the plan how the local-file issue reader is proven without building it, for example a second tiny reader over a fixture file in the tests.
