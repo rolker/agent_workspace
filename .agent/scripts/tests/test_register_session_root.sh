@@ -42,12 +42,6 @@ has() { [[ "$1" == *"$2"* ]]; }
 SANDBOX="$(mktemp -d)"
 SANDBOX="$(cd "$SANDBOX" && pwd -P)"
 trap 'rm -rf "$SANDBOX"' EXIT
-# A ros2_colcon validate counts a missing pytest-timeout as a finding
-# (issue 643); a stub module makes it importable here, so this suite does
-# not depend on the machine having python3-pytest-timeout.
-mkdir -p "$SANDBOX/pytest_timeout_stub"
-: >"$SANDBOX/pytest_timeout_stub/pytest_timeout.py"
-export PYTHONPATH="$SANDBOX/pytest_timeout_stub${PYTHONPATH:+:$PYTHONPATH}"
 
 gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
 

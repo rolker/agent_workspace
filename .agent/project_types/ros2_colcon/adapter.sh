@@ -1582,9 +1582,9 @@ _rc_tool_validate() {
     [ -e "$root/configs/manifest" ] && leftover="$root/configs/manifest"
     [ -e "$root/configs/project_bootstrap.url" ] && leftover="${leftover:+$leftover and }$root/configs/project_bootstrap.url"
     [ -n "$leftover" ] && echo "NOTE: $leftover, left from another route, is not read on the tool route (.repos-manifest/ at the root); remove it if nothing else needs it" >&2
-    _rc_pytest_timeout_finding || issues=$((issues + 1))
     for d in "${covered[@]}"; do
         _RC_TOOL_DISTRO="$d"
+        _rc_pytest_timeout_check
         if ! _rc_check_manifest; then
             failed="${failed:+$failed, }$d"
             issues=$((issues + 1))
@@ -1690,25 +1690,63 @@ _rc_test_layer_grace() {
 }
 
 # Whether the per-test bound can be applied: pytest-timeout importable by
-# the python3 on PATH (after the underlay is sourced, at test time). With
-# pytest_timeout=none nothing is needed.
+# the python3 on PATH. The test verb asks after sourcing the underlay;
+# validate asks in a subshell that sources it the same way
+# (_rc_pytest_timeout_check). With pytest_timeout=none nothing is needed.
 _rc_pytest_timeout_usable() {
     python3 -c 'import pytest_timeout' >/dev/null 2>&1
 }
 
-_rc_pytest_timeout_missing() {  # <limit>
-    echo "pytest-timeout is not importable by python3, so the per-test limit (pytest_timeout=$1 s) is not applied; install the distribution package python3-pytest-timeout (never with bare pip), or set pytest_timeout=none for the project"
+# The warning when the per-test bound is wanted and pytest-timeout is
+# missing. Never a failure: the layer limit still applies, and
+# registration runs validate (registration_verify.sh).
+_rc_pytest_timeout_warning() {  # <pytest limit> <layer limit> <underlay or "">
+    local by="python3 on PATH" layer
+    [ -n "$3" ] && by="python3 with $3 sourced"
+    if [ "$2" = none ]; then
+        layer="each layer's colcon test has no time limit either (test_layer_timeout=none)"
+    else
+        layer="each layer's colcon test is still bounded by test_layer_timeout=$2 s"
+    fi
+    echo "WARNING: pytest-timeout is not importable by $by, so the per-test limit (pytest_timeout=$1 s) is not applied; $layer. Install the distribution package python3-pytest-timeout (never with bare pip), or set pytest_timeout=none for the project." >&2
 }
 
-# validate's finding (both routes): non-zero, with the reason on stderr,
-# when the per-test bound is wanted and pytest-timeout is missing.
-_rc_pytest_timeout_finding() {
-    local limit
+# validate's check (both routes): the warning above, with the underlay the
+# test verb would source (or python3 on PATH when it does not resolve).
+# Always returns 0.
+_rc_pytest_timeout_check() {
+    local limit underlay
     limit="$(_rc_pytest_limit)"
     [ "$limit" = none ] && return 0
-    _rc_pytest_timeout_usable && return 0
-    echo "❌ $(_rc_pytest_timeout_missing "$limit")" >&2
-    return 1
+    underlay="$(_rc_underlay 2>/dev/null)" || underlay=""
+    if (
+        if [ -n "$underlay" ]; then
+            unset COLCON_PREFIX_PATH AMENT_PREFIX_PATH CMAKE_PREFIX_PATH AMENT_CURRENT_PREFIX
+            _rc_source_setup "$underlay" >/dev/null 2>&1 || true
+        fi
+        _rc_pytest_timeout_usable
+    ); then
+        return 0
+    fi
+    _rc_pytest_timeout_warning "$limit" "$(_rc_test_layer_limit)" "$underlay"
+    return 0
+}
+
+# The test verb's handler for INT, TERM and HUP while a layer's helper runs
+# (adapter_test's locals, by bash's dynamic scope): record the first
+# signal, and ask the helper to stop, USR1 (gracefully) the first time and
+# USR2 (at once) after that. A Ctrl-C reaches the helper too, as an INT it
+# counts itself; USR1 never shortens its grace, so one Ctrl-C is one
+# graceful stop and a second one ends the layer at once.
+_rc_test_on_signal() {  # <INT|TERM|HUP>
+    [ -n "$_rc_test_sig" ] || _rc_test_sig="$1"
+    _rc_test_nsig=$((_rc_test_nsig + 1))
+    [ -n "$_rc_test_hpid" ] || return 0
+    if [ "$_rc_test_nsig" -eq 1 ]; then
+        kill -s USR1 "$_rc_test_hpid" 2>/dev/null || true
+    else
+        kill -s USR2 "$_rc_test_hpid" 2>/dev/null || true
+    fi
 }
 
 # --- Contract verbs -------------------------------------------------------
@@ -2136,30 +2174,31 @@ adapter_test() {
     #
     # Limits (issue 643). Each layer's colcon runs under run_bounded.py
     # with the layer limit (_rc_test_layer_limit): past it the helper ends
-    # colcon's whole process group (TERM, the grace, KILL) and exits 124;
-    # the layer is reported as timed out, in a list of its own beside the
-    # failed one, and the next layers still run. The helper starts colcon
-    # in a session of its own, so a Ctrl-C or a signal to the adapter's
-    # group does not reach colcon directly: it reaches the helper, which
-    # is the adapter's direct child in the adapter's group (the subshell
-    # below execs it), and which ends colcon's group and exits 128 plus the
-    # signal's number. Meanwhile the adapter's handler for INT, TERM and
-    # HUP replaces the caller's and only records the signal (bash runs it
-    # once the helper has returned, so the adapter never ends before the
-    # helper has cleaned up). An interrupt, a recorded signal or the
-    # helper's 129, 130 or 143, runs no later layer: the run is reported
-    # as interrupted, the caller's handlers are put back and the signal is
-    # sent again, as the build does, else the verb returns 128 plus the
-    # number. A colcon that a signal ended itself is reported the same
-    # way. The per-test limit (_rc_pytest_limit) reaches pytest through
-    # the plugin in pytest_plugin/ (PYTEST_PLUGINS, PYTHONPATH and
+    # colcon's whole process group (TERM, the grace, KILL); the layer is
+    # reported as timed out, in a list of its own beside the failed one,
+    # and the next layers still run. The helper starts colcon in a session
+    # of its own, so a Ctrl-C or a signal to the adapter's group does not
+    # reach colcon directly: it reaches the helper, the adapter's direct
+    # child in the adapter's group, which ends colcon's group. A signal to
+    # the adapter alone reaches the adapter's handler for INT, TERM and HUP
+    # (_rc_test_on_signal), which replaces the caller's while the helper
+    # runs and passes the stop on to the helper. The helper writes its
+    # verdict to a status file (exit, timeout, signal, stopped): a timeout
+    # is only the helper's `timeout`, and an interrupt only a signal the
+    # adapter recorded or the helper's `signal`/`stopped`, so a colcon
+    # that exits 124 or 130 by itself is an ordinary failure. An interrupt
+    # runs no later layer: the run is reported as interrupted, the
+    # caller's handlers are put back and the signal is sent again, as the
+    # build does, else the verb returns 128 plus the number. The per-test
+    # limit (_rc_pytest_limit) reaches pytest through the plugin in
+    # pytest_plugin/ (PYTEST_PLUGINS, PYTHONPATH and
     # RC_PYTEST_DEFAULT_TIMEOUT, set for colcon only), and only when
     # pytest-timeout is importable; without it a warning says so once and
     # the layer limit alone applies.
     _rc_require_manifest || return 1
     local underlay layer layer_dir rc failed="" route key list file entries missing="" i=0
-    local layer_limit pytest_limit grace helper plugin=0 timed_out="" sig="" traps
-    local _rc_test_sig=""
+    local layer_limit pytest_limit grace helper plugin=0 timed_out="" sig="" traps status verdict n
+    local _rc_test_sig="" _rc_test_nsig=0 _rc_test_hpid=""
     local -a paths=() tool_paths=()
     route="$(_rc_route)"
     if [ "$route" = tool ]; then
@@ -2203,7 +2242,7 @@ adapter_test() {
         if _rc_pytest_timeout_usable; then
             plugin=1
         else
-            echo "WARNING: $(_rc_pytest_timeout_missing "$pytest_limit"); each layer is still bounded by test_layer_timeout=$layer_limit" >&2
+            _rc_pytest_timeout_warning "$pytest_limit" "$layer_limit" "$underlay"
         fi
     fi
     _rc_git_local_vars
@@ -2230,15 +2269,24 @@ adapter_test() {
         echo "Testing layer: $layer"
         echo "----------------------------------------"
         rc=0
+        status="$(mktemp)" || return 1
         _rc_test_sig=""
+        _rc_test_nsig=0
         traps="$(trap -p INT TERM HUP)"
-        trap '_rc_test_sig=INT' INT
-        trap '_rc_test_sig=TERM' TERM
-        trap '_rc_test_sig=HUP' HUP
-        # One subshell, _rc_nofd's scrub inline, that execs the helper: the
-        # helper is then the adapter's own child, in its process group.
+        trap '_rc_test_on_signal INT' INT
+        trap '_rc_test_on_signal TERM' TERM
+        trap '_rc_test_on_signal HUP' HUP
+        # One background subshell, _rc_nofd's scrub inline, that execs the
+        # helper: the helper is then the adapter's own child, in its process
+        # group. In the background, so the adapter's handler runs as soon as
+        # a signal arrives (bash defers it while a foreground child runs)
+        # and can pass the stop on. Bash starts a background job with INT
+        # ignored; `trap - INT` undoes that (not when the adapter itself
+        # started with INT ignored). stdin is /dev/null: the loop's own
+        # stdin carries the layer names.
         # shellcheck disable=SC2086  # the names are split on purpose
         (
+            trap - INT
             cd "$layer_dir" || exit 1
             unset $_RC_GIT_LOCAL_VARS
             if [ "$plugin" -eq 1 ]; then
@@ -2246,16 +2294,36 @@ adapter_test() {
                 export PYTHONPATH="$ADAPTER_TYPE_DIR/pytest_plugin${PYTHONPATH:+:$PYTHONPATH}"
                 export RC_PYTEST_DEFAULT_TIMEOUT="$pytest_limit"
             fi
-            exec python3 -I "$helper" "$layer_limit" "$grace" -- \
+            exec python3 -I "$helper" --status-file "$status" "$layer_limit" "$grace" -- \
                 colcon test ${paths[@]+"${paths[@]}"} --event-handlers console_direct+ \
                 --return-code-on-test-failure "$@"
-        ) || rc=$?
+        ) </dev/null &
+        _rc_test_hpid=$!
+        # A signal handled before the line above had no helper to pass on to.
+        [ "$_rc_test_nsig" -eq 0 ] || kill -s USR1 "$_rc_test_hpid" 2>/dev/null || true
+        # A handled signal ends `wait` early (status 128 plus its number);
+        # wait again until it returns with no new signal, which is the
+        # helper's own status (bash keeps it once it has reaped the helper).
+        while :; do
+            n="$_rc_test_nsig"
+            rc=0
+            wait "$_rc_test_hpid" || rc=$?
+            [ "$n" = "$_rc_test_nsig" ] && break
+        done
+        _rc_test_hpid=""
         trap - INT TERM HUP
         eval "$traps"
+        # The helper's verdict, from its status file: the command's status
+        # alone cannot tell a timeout or an interrupt from a colcon that
+        # exited 124 or 130 by itself. No file (the helper did not get as
+        # far): the status stands as an ordinary result.
+        verdict="$(cat "$status" 2>/dev/null)" || verdict=""
+        rm -f "$status"
         sig="$_rc_test_sig"
-        if [ -z "$sig" ]; then
-            case "$rc" in 129) sig=HUP ;; 130) sig=INT ;; 143) sig=TERM ;; esac
-        fi
+        case "$verdict" in
+            "signal "*) [ -n "$sig" ] || sig="${verdict#signal }" ;;
+            stopped) [ -n "$sig" ] || sig=TERM ;;
+        esac
         if [ -n "$sig" ]; then
             echo "ERROR: interrupted (SIG$sig) in layer $layer; remaining layers not run" >&2
             [ -n "$failed" ] && echo "Tests failed in layers:$failed" >&2
@@ -2263,7 +2331,7 @@ adapter_test() {
             kill -s "$sig" "$$"
             return $((128 + $(kill -l "$sig")))
         fi
-        if [ "$rc" -eq 124 ] && [ "$layer_limit" != none ]; then
+        if [ "$verdict" = timeout ]; then
             echo "ERROR: timed out after $layer_limit s in layer $layer" >&2
             timed_out="$timed_out $layer"
         elif [ "$rc" -ne 0 ]; then
@@ -2335,8 +2403,8 @@ adapter_validate() {
     # Checkout shape vs manifest: every non-optional layer has a repos file
     # and every repo pinned in it is checked out. Distro must resolve. On
     # the tool route: _rc_tool_validate (the tool's status). On both, a
-    # missing pytest-timeout is a finding unless pytest_timeout=none
-    # (_rc_pytest_timeout_finding, issue 643).
+    # missing pytest-timeout is a warning, not an issue, unless
+    # pytest_timeout=none (_rc_pytest_timeout_check, issue 643).
     if [ "$(_rc_route)" = tool ]; then
         _rc_tool_validate
         return
@@ -2377,7 +2445,7 @@ adapter_validate() {
             fi
         done < <(_rc_repos_entries "$repos_file")
     done < <(_rc_layers)
-    _rc_pytest_timeout_finding || issues=$((issues + 1))
+    _rc_pytest_timeout_check
     if [ "$issues" -gt 0 ]; then
         echo "Validation failed: $issues issue(s)." >&2
         return 1

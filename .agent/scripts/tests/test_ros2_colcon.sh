@@ -74,12 +74,6 @@ assert_not_contains() {
 # shared state and so survives being called as `sb="$(make_sandbox)"`.
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "$SANDBOX"' EXIT
-# A ros2_colcon validate counts a missing pytest-timeout as a finding
-# (issue 643); a stub module makes it importable here, so this suite does
-# not depend on the machine having python3-pytest-timeout.
-mkdir -p "$SANDBOX/pytest_timeout_stub"
-: >"$SANDBOX/pytest_timeout_stub/pytest_timeout.py"
-export PYTHONPATH="$SANDBOX/pytest_timeout_stub${PYTHONPATH:+:$PYTHONPATH}"
 
 # git@github.com:<owner>/<repo>.git is served from the fake_remotes/github.com
 # folder of the per-test sandbox git runs in (found upward from git's own
@@ -3904,6 +3898,9 @@ test_tool_validate() {
     step="cd $root && $sb/.venv/bin/repos-manifest sync --distro fakefox"
     out="$(run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
     assert_eq "validate: exit 0" "0" "$rc"
+    # The pytest-timeout warning (issue 643) depends on the machine; it is
+    # tested in test_ros2_colcon_test_limits.sh. Every other line must match.
+    out="$(grep -v '^WARNING: pytest-timeout is not importable' <<<"$out" || true)"
     assert_eq "validate: the success line names the distro, what read it and the counts" \
         "✅ ros2_colcon checkout read against the manifest for distro fakefox (repos-manifest status: 4 repo(s), 4 as expected, 0 with a warning above, 0 optional and skipped; clones read as last fetched, nothing fetched)" "$out"
     assert_eq "validate: status ran in the root for the distro, as JSON" \

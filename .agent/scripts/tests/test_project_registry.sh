@@ -67,12 +67,6 @@ assert_not_contains() {
 # shared state and so survives being called as `sb="$(make_sandbox)"`.
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "$SANDBOX"' EXIT
-# A ros2_colcon validate counts a missing pytest-timeout as a finding
-# (issue 643); a stub module makes it importable here, so this suite does
-# not depend on the machine having python3-pytest-timeout.
-mkdir -p "$SANDBOX/pytest_timeout_stub"
-: >"$SANDBOX/pytest_timeout_stub/pytest_timeout.py"
-export PYTHONPATH="$SANDBOX/pytest_timeout_stub${PYTHONPATH:+:$PYTHONPATH}"
 
 make_sandbox() {
     local sb
