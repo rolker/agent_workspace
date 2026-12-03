@@ -2280,6 +2280,29 @@ out="$(srun --uninstall)"; rc=$?
 [[ "$rc" -eq 0 && "$(jq 'has("statusLine")' "$SLS")" == false && ! -e "$SLREC" && "$(sl_backups)" -eq 1 ]] && ! sl_rules_present \
     && pass "--uninstall: statusLine and the rules gone after one backup, then the record" || fail "--uninstall (rc=$rc out=${out:0:400})"
 
+# Another checkout takes the opt-in over with --force, which leaves this
+# checkout's two rules behind (they name this checkout's script). This
+# checkout's --uninstall then removes them, and leaves the other
+# checkout's rules, statusLine and record.
+SL_TAKER="$SANDBOX/sl-taker/ws"
+mkdir -p "$SL_TAKER"
+cp -r "$WSC/.agent" "$WSC/.claude" "$WSC/.claude-plugin" "$SL_TAKER/"
+TAS="$SL_TAKER/.agent/scripts/agent_status.sh"
+srun --status-line >/dev/null
+out="$(SL_INSTALL="$SL_TAKER/.agent/scripts/user_tier_install.sh" srun --status-line --force)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_TAKER" ]] && sl_rules_present \
+    && pass "another checkout's --force takeover of the opt-in leaves this checkout's rules behind" \
+    || fail "takeover by another checkout (rc=$rc out=${out:0:400})"
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_TAKER" \
+   && "$(jq -r .statusLine.command "$SLS")" == "$SL_TAKER/.agent/scripts/status_line_command.sh" ]] \
+    && jq -e --arg p "$SL_AS" '[(.permissions.allow // [])[] | select(contains($p))] == []' "$SLS" >/dev/null \
+    && jq -e --arg a "Bash($TAS:*)" --arg b "Bash($TAS)" '(.permissions.allow // []) as $h | ($h | index($a)) != null and ($h | index($b)) != null' "$SLS" >/dev/null \
+    && pass "...this checkout's --uninstall then removes its own rules, and leaves the other checkout's rules, statusLine and record" \
+    || fail "...--uninstall after another checkout's takeover (rc=$rc out=${out:0:500} allow=$(jq -c '.permissions.allow' "$SLS"))"
+SL_INSTALL="$SL_TAKER/.agent/scripts/user_tier_install.sh" srun --uninstall >/dev/null
+rm -rf "$SANDBOX/sl-taker"
+
 # Settings that are not JSON, and a settings symlink.
 echo '{not json' > "$SLS"
 out="$(srun --status-line)"; rc=$?

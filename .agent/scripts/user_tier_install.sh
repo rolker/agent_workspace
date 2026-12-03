@@ -104,7 +104,11 @@
 #      re-applies the record and never drops it; --no-status-line and
 #      --uninstall remove the recorded rules and, when it is this
 #      checkout's, `statusLine`, in the one settings rewrite, and only then
-#      delete the file. ~/.claude/agent-status/, where agent_status.sh
+#      delete the file. A record made by another checkout (its --force
+#      takeover) is that checkout's: --no-status-line refuses it, and
+#      --uninstall leaves it and its rules but still removes this
+#      checkout's own two rules, which the takeover left behind.
+#      ~/.claude/agent-status/, where agent_status.sh
 #      writes, is left (its files prune themselves after 7 days).
 #
 # Hook commands in ~/.claude/settings.json are recognised by their path, one
@@ -1366,15 +1370,17 @@ if [[ "$MODE" == "uninstall" ]]; then
             echo "ERROR: could not read the allow-rules this checkout wrote ($RULES_FILE) -- nothing changed" >&2
             exit 1
         }
-        # The status line opt-in (item 6): its recorded rules and this
-        # checkout's two, and statusLine when it is this checkout's, go in
-        # the same rewrite. A record made by another checkout is left whole
-        # (rules and file), as its hook commands are.
-        uninstall_srules='[]'
+        # The status line opt-in (item 6): this checkout's two rules always
+        # (another checkout's --force takeover leaves them behind), the
+        # recorded ones when the record is this checkout's, and statusLine
+        # when it is this checkout's, go in the same rewrite. A record made
+        # by another checkout is left whole (its rules and file), as its
+        # hook commands are.
+        uninstall_srules="$(status_rules_json)"
         uninstall_drop_sl=false
         uninstall_sl_rec="$(recorded_status_checkout)"
         if [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]]; then
-            uninstall_srules="$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$(status_rules_json)" '($a + $b) | unique')" || {
+            uninstall_srules="$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$uninstall_srules" '($a + $b) | unique')" || {
                 echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
                 exit 1
             }
