@@ -9,6 +9,9 @@ are relative to the workspace root.
 | Line | Check |
 |---|---|
 | The compatibility guide and integration design are available to workspace agents (#661) | `file-exists .agent/knowledge/agent_cli_compatibility.md` ; `file-exists docs/agent-cli/design.md` |
+| The workspace location is read from a CLI-neutral file through one shared lookup, and a missing location fails loudly | |
+| The skills live in `.agents/skills/` | `file-exists .agents/skills/audit-project/SKILL.md` |
+| Startup context comes from one shared script, with a thin wrapper per CLI | |
 | A fresh Codex session in an external project discovers and runs the local audit without the Claude marker | |
 | Codex receives the right project context at startup in a registered root and no project context in an unrelated checkout | |
 | The external-project audit and startup behavior are verified in Claude Code and Antigravity | |

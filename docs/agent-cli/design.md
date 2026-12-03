@@ -117,25 +117,47 @@ separately from the guide and integration design.
 Existing Claude Code mechanisms stay intact while shared logic moves behind
 host-neutral boundaries:
 
-- **Workspace root marker (`~/.claude/agent-workspace-root`):** Have migrated
-  skills call the shared resolver. Treat the neutral marker as the canonical
-  config file, with the Claude marker as a fallback for existing installs.
-  If legacy skills still need the Claude path during rollout, derive it from
-  the selected workspace path and test that the two cannot silently diverge.
-- **Canonical skill source (`.claude/skills/` and `.claude-plugin/plugin.json`):**
-  Short term, keep `.claude/skills/` as the single source and install the
-  staged plugin for Codex and `agy`. Check catalog collisions before adding
-  a second discovery route.
-  Longer term, canonical skills can move to
-  `.agents/skills/` (discovered natively by both Codex and `agy`), with
-  `plugin.json` pointing there and `.claude/skills` kept as a symlink for
-  Claude Code workspace sessions.
-- **Startup hook (`.claude/hooks/session_start_project_layer.sh`):** Extract
-  registry lookup and context rendering into a shared script (e.g.,
+The owner decided three of these moves on 2026-12-03: the workspace
+location file, the skill source and the startup hook. A file any CLI can
+read does not belong in a Claude-specific location.
+
+- **Workspace location file (`~/.claude/agent-workspace-root`). Decided:
+  it moves to a CLI-neutral location.** The 17 project-scoped skills read it
+  in 123 places with
+  `cat ~/.claude/agent-workspace-root 2>/dev/null || echo .`, which falls
+  back to the current directory when the file is missing. During the move
+  that fallback is silent and wrong: a machine that pulled new skills but
+  did not rerun the installer, or an installed Codex or `agy` copy still
+  reading the old path, would look for workspace scripts in the project.
+  The change therefore includes, as the owner agreed:
+  - a missing or invalid location fails loudly instead of falling back to
+    the current directory;
+  - one shared lookup in place of the copied lines, so a later move is
+    one change;
+  - the installer's check reports a machine that has only the old file.
+
+  While both files exist, test that they cannot point at different
+  checkouts. A candidate path is
+  `${XDG_CONFIG_HOME:-$HOME/.config}/agent-workspace/root`. Whether to
+  depend on `XDG_CONFIG_HOME`, which two CLIs could see set differently,
+  or use a fixed path is open.
+- **Skill source (`.claude/skills/`). Decided: the skills move to
+  `.agents/skills/`.** Codex and `agy` read that folder without setup, and
+  `.claude-plugin/plugin.json` is generated to point there. Six workspace
+  scripts (25 mentions) and 13 test files (72 mentions) name
+  `.claude/skills` today. Open: whether `.claude/skills` stays as a symlink
+  for Claude Code workspace sessions (untested), and how a Codex or `agy`
+  session in the workspace checkout avoids listing each skill twice, from
+  the folder and from the user-scope plugin. Claude avoids that with the
+  checkout's tracked setting that turns the plugin off.
+- **Startup hook (`.claude/hooks/session_start_project_layer.sh`).
+  Decided: the context logic moves to a shared script.** It holds the
+  registry lookup and context rendering (for example
   `.agent/scripts/render_session_context.sh --cwd <dir> --host <claude|codex|agy>`).
-  Keep `.claude/hooks/session_start_project_layer.sh` as a thin Claude wrapper,
-  add a Codex plain-text wrapper, and add an `agy` wrapper that formats non-empty
-  output as `injectSteps` JSON for `~/.gemini/config/hooks.json`.
+  The Claude hook becomes a thin wrapper, with a Codex plain-text wrapper
+  and an `agy` wrapper that formats non-empty output as `injectSteps`
+  JSON. Codex and `agy` plugins can also carry a `SessionStart` hook.
+  Whether the wrappers ride the plugin or the user configuration is open.
 - **User-tier installer (`user_tier_install.sh`):** Add host selection
   (`--host claude|codex|agy|all`) so one command writes the shared root marker
   and configures whichever CLIs are installed without disturbing existing Claude
