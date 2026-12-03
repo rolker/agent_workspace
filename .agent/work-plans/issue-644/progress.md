@@ -1403,3 +1403,32 @@ Codex ran (EXIT=0) on the title, URL and final diff only and rated seven finding
 - [x] (suggestion) citation visibility is a substring test on the shown text, so a visible line containing another match's `repo:path:` marker credits a hidden match — `.agent/background_checks/done_not_closed_lib/judge.py:326` (deferred: owner: must-fix only; goes to the follow-up issue #687)
 - [x] (suggestion) the no-change fast path assumes the tip's commit time bounds every reachable commit; skewed timestamps can give a model-free "not done" — `.agent/background_checks/done_not_closed_lib/main.py:390` (deferred: owner: must-fix only; goes to the follow-up issue #687)
 - [x] (suggestion) when the last item closes the Skip path saves state but writes no measure.json, so that run's closed_after is not published — `.agent/background_checks/done_not_closed_lib/main.py:297` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 18:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #659 at `09b4b5c4`
+**Dispatch**: fresh (address-findings agent was resumed 3 of 3)
+**Addressed**: Local Review at `ff812321` (2026-12-03 18:31 -05:00)
+**Commits**: 20d56bfb (fix and test), 09b4b5c4 (deferrals)
+
+### Actions
+- [x] (must-fix) in-flight git/gh calls (own session) survived the runner's stop of the check's process group: both entry points (main.py, the shim's readonly_exec.py reads) now install stop_calls_on_signal(); a TERM, INT or HUP kills the group of every live call (tracked in _spawn) and ends the process with that signal; a signal during a call's start is handled once its group is recorded; per-call timeouts unchanged — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
+- [x] (suggestion) sitrep_carried.sh rereads the roadmap blob with plain `git cat-file` — `.agent/background_checks/done_not_closed:172` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+- [x] (suggestion) a repo removed from the list is ignored by needs_judging — `.agent/background_checks/done_not_closed_lib/state.py:180` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+- [x] (suggestion) a blame timeout leaves items undated and the verdict cached — `.agent/background_checks/done_not_closed_lib/main.py:250` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+- [x] (suggestion) citation visibility is a substring test — `.agent/background_checks/done_not_closed_lib/judge.py:326` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+- [x] (suggestion) no-change fast path assumes the tip's commit time bounds every commit — `.agent/background_checks/done_not_closed_lib/main.py:390` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+- [x] (suggestion) the Skip path writes no measure.json when the last item closes — `.agent/background_checks/done_not_closed_lib/main.py:297` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+
+### Test
+New: `WrapperTest.test_stopped_check_leaves_no_call_running` (test_done_not_closed.py): runs `main.py run` and `readonly_exec.py resolve` with a stub git that records its pid and sleeps, sends TERM and INT to the check's process group, and asserts the stub is gone and the exit status is the signal's. On the old code all four cases failed ("git call <pid> left running"); with the fix they pass.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_done_not_closed_unit.sh: `Ran 117 tests in 29.602s` / `OK`
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+- test_project_documents.sh not run: its `main.py` match is an unrelated `src/main.py` fixture.
+- No suite names readonly_exec.py by file; it is covered by test_done_not_closed_unit.sh.
