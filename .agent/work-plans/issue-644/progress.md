@@ -1370,3 +1370,13 @@ Codex failed: its usage limit ran out ("You've hit your usage limit ... try agai
 
 ### Findings
 - [ ] Cold read not done: Codex was over its usage limit; re-run `/review-code 659 (cold read, cross-model only: codex; ...)` after 6:25 PM
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 17:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (Codex hit its usage limit, resetting at 18:25 local; Gemini failed twice today with an empty response in headless mode, so no other agent is available today; retry the Codex cold read after the reset)
+**After**: phase-failed
+**Decision**: retry
+
+The cold read is re-dispatched after 18:25 -05:00 with the cold-read task line, Codex, and --issue 644 for cross_model_review.sh (the PR body has no Closes line).
