@@ -88,7 +88,11 @@ tool before it builds argv):
   repo's own config);
 - each call has a time limit (at most 60 s, less when the caller has less)
   and its output is cut at 200 KB (Result.cut; the caller shows what came
-  as a partial answer); the process group is killed at the limit.
+  as a partial answer); the process group is killed at the limit;
+- each call runs in a session of its own, so the runner's stop of the
+  check's process group does not reach it: the entry points install
+  stop_calls_on_signal(), and a TERM, INT or HUP kills every call's group
+  before the check exits with that signal.
 
 The repo's own config (.git/config and what it includes) is untrusted:
 whoever can write it can set keys that make a read command start a
@@ -262,6 +266,33 @@ class Result:  # pylint: disable=too-few-public-methods
 _ALLOWED_REPOS = set()
 # Every process started, as the argv lists run (tests read it).
 STARTED = []
+# The process group of each call still running, and the signal that came
+# while a call was being started (handled once its group is recorded).
+_LIVE = set()
+_starting = False
+_pending = None
+
+
+def stop_calls_on_signal():
+    """Make a TERM, INT or HUP kill the group of every call still running,
+    then end the process with that signal (the entry points call this)."""
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, _on_stop)
+
+
+def _on_stop(signum, _frame):
+    global _pending  # pylint: disable=global-statement
+    if _starting:
+        _pending = signum
+        return
+    for pgid in list(_LIVE):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except OSError:
+            pass
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+    os._exit(128 + signum)
 
 
 def allow_repos(paths):
@@ -453,8 +484,10 @@ def run_fixed_gh_issue_list(slug, limit, timeout=CALL_TIMEOUT):
 
 
 def _spawn(argv, timeout, environment, limit_bytes=OUTPUT_LIMIT):
+    global _starting  # pylint: disable=global-statement
     STARTED.append(list(argv))
     end = time.monotonic() + timeout
+    _starting = True
     try:
         proc = subprocess.Popen(  # pylint: disable=consider-using-with
             argv,
@@ -465,8 +498,13 @@ def _spawn(argv, timeout, environment, limit_bytes=OUTPUT_LIMIT):
             start_new_session=True,
             cwd="/",
         )
+        _LIVE.add(proc.pid)
     except OSError as e:
         return Result(127, "", str(e))
+    finally:
+        _starting = False
+        if _pending is not None:
+            _on_stop(_pending, None)
     out, err = bytearray(), bytearray()
     cut = timed_out = False
     sel = selectors.DefaultSelector()
@@ -501,6 +539,7 @@ def _spawn(argv, timeout, environment, limit_bytes=OUTPUT_LIMIT):
         _kill(proc)
         rc = proc.wait()
         timed_out = True
+    _LIVE.discard(proc.pid)
     proc.stdout.close()
     proc.stderr.close()
     return Result(
@@ -725,6 +764,7 @@ def _main(argv):
             file=sys.stderr,
         )
         return 64
+    stop_calls_on_signal()
     try:
         if argv[1] == "resolve":
             text = resolve_fixed_ref(argv[2], argv[3])

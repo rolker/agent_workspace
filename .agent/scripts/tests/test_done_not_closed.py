@@ -19,6 +19,7 @@ import datetime as dt
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1529,6 +1530,84 @@ class WrapperTest(Base):
                 rx.run(["git", "-C", self.fx.alpha, "log"], timeout=0)
         finally:
             os.environ["PATH"] = old
+
+    def test_stopped_check_leaves_no_call_running(self):
+        """The runner stops a check by its process group (TERM or INT), but
+        each git or gh call runs in a session of its own: the check kills
+        their groups before it exits, with the signal's status, from either
+        entry point (main.py run, and the shim's readonly_exec.py read)."""
+        stub = os.path.join(self.fx.base, "stopbin")
+        pidfile = os.path.join(self.fx.base, "git.pid")
+        write(
+            os.path.join(stub, "git"),
+            f"#!/bin/sh\necho $$ > '{pidfile}.tmp'\nmv '{pidfile}.tmp' '{pidfile}'\n"
+            "exec sleep 60\n",
+        )
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        write(os.path.join(self.fx.work, "repos.tsv"), f"alpha\t{self.fx.alpha}\tmain\n")
+        environ = dict(
+            os.environ,
+            PATH=stub + os.pathsep + os.environ["PATH"],
+            BG_OUT=self.fx.out,
+            BG_STATE=self.fx.state,
+            BG_MODEL="m1",
+            BG_MODEL_URL="http://127.0.0.1:9",
+        )
+        entries = {
+            "main.py run": ["python3", "-I", "-B", os.path.join(LIB, "main.py"), "run"],
+            "readonly_exec.py resolve": [
+                "python3",
+                "-I",
+                "-B",
+                os.path.join(LIB, "readonly_exec.py"),
+                "resolve",
+                self.fx.alpha,
+                "main",
+            ],
+        }
+
+        def gone(pid):
+            try:
+                with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
+                    return f.read().rsplit(")", 1)[1].split()[0] == "Z"
+            except OSError:
+                return True
+
+        for name, argv in entries.items():
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                with self.subTest(entry=name, signal=int(sig)):
+                    if os.path.exists(pidfile):
+                        os.unlink(pidfile)
+                    proc = subprocess.Popen(  # pylint: disable=consider-using-with
+                        argv,
+                        env=environ,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                    pid = None
+                    try:
+                        end = time.monotonic() + 20
+                        while not os.path.exists(pidfile) and time.monotonic() < end:
+                            time.sleep(0.05)
+                        with open(pidfile, encoding="utf-8") as f:
+                            pid = int(f.read())
+                        os.killpg(proc.pid, sig)
+                        rc = proc.wait(timeout=20)
+                        end = time.monotonic() + 5
+                        while not gone(pid) and time.monotonic() < end:
+                            time.sleep(0.05)
+                        self.assertTrue(gone(pid), f"git call {pid} left running")
+                        self.assertEqual(rc, -sig)
+                    finally:
+                        for group in (proc.pid, pid):
+                            try:
+                                if group:
+                                    os.killpg(group, signal.SIGKILL)
+                            except OSError:
+                                pass
+                        proc.wait()
 
 
 # ---- the loop ----

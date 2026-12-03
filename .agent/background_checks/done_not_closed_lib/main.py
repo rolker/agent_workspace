@@ -544,6 +544,7 @@ def mark_wrong(environ, item_id, seen=None):
 
 def main(argv):
     """Entry point."""
+    rx.stop_calls_on_signal()
     if len(argv) >= 2 and argv[1] == "run":
         return Run(os.environ).run()
     if len(argv) in (3, 4) and argv[1] == "mark-wrong":

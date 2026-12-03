@@ -1394,7 +1394,7 @@ The cold read is re-dispatched after 18:25 -05:00 with the cold-read task line, 
 Codex ran (EXIT=0) on the title, URL and final diff only and rated seven findings; the lead judged each in the code. One is confirmed as must-fix; six are kept as suggestions for the follow-up issue under the owner's must-fix-only rule.
 
 ### Findings
-- [ ] (must-fix) git and gh calls start in a new session (`start_new_session=True`) and there is no TERM handler, so when the runner stops the check's process group (timeout or interrupt) the in-flight git/gh survive, contradicting the runner's "A check leaves nothing running"; confirmed in code (no signal handler in the library, the shim execs main.py) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
+- [x] (must-fix) git and gh calls start in a new session (`start_new_session=True`) and there is no TERM handler, so when the runner stops the check's process group (timeout or interrupt) the in-flight git/gh survive, contradicting the runner's "A check leaves nothing running"; confirmed in code (no signal handler in the library, the shim execs main.py) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
 
 ### For the follow-up issue (#687)
 - [ ] (suggestion) sitrep_carried.sh rereads the roadmap blob with plain `git cat-file` after the protected read; pass the prepared file so both use the protected read (the blob was just read locally, so a lazy fetch needs it pruned in between) — `.agent/background_checks/done_not_closed:172`
