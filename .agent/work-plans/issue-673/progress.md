@@ -524,3 +524,13 @@ This is triage round 4, the cold read. The PR still has no GitHub reviews or com
 - [ ] (suggestion, cold-read Local Review (Codex) @ `79f6793` (covers 565bfce via bookkeeping)) Valid, low. The README's Installing section (README.md:248-262) shows a first install only into `.venv`, with `[vcs]` added through that venv's pip. A pipx or uv tool user gets only the after-the-fact repair lines (`pipx inject`, `uv tool install --with`). Issue #673 records the owner decision that, with pipx, the extra is named at install time and that "the README and the refusal say so". The PyPI form of that line is held back until the first release (#676), but nothing holds back the local-checkout form, so the owner's README requirement is not yet met. Fix: after the `.venv` block, add a first-time install of this directory with the extra for pipx and for uv tool, for example `pipx install --editable '.[vcs]'` and `uv tool install --editable '.[vcs]'`, or `uv tool install --from . --with vcs2l repos-manifest` if uv does not take extras on a path. No PyPI line. Neither pipx nor uv is installed on this machine, so the exact spelling must be checked against their docs (or run where they exist) and that check named in the commit. — `tools/repos-manifest/README.md:259`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one valid suggestion from the cold read that meets a requirement in the issue body; a README addition, and merging past an open finding is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Open box of the Integrated Review at f36eee75: tools/repos-manifest/README.md:259 shows a first install only into .venv; add a first-time pipx and uv tool install of the checkout with the [vcs] extra, spelled as each tool's documentation gives it, with no PyPI line (#676).
