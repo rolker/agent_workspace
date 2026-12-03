@@ -73,3 +73,23 @@ The independent plan reviewer found no blockers. The fixture must make a stale t
 Qualified local default-branch reads in the root helper and sitrep recipe. Regression fixtures cover history, origin distance, and carried-work reads when a same-named tag points elsewhere.
 
 Targeted checks passed: test_sitrep_root.sh (94), test_sitrep_checks.sh (312), test_sitrep_carried.sh (78), test_skill_paths.sh (293), and git diff --check. The new root and recipe assertions failed before the fix.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 14:27 -0500
+**By**: Codex CLI Agent (gpt-6.2-sol)
+**Verdict**: approved
+
+**Branch**: feature/issue-638 at `8314530b`
+**Base**: origin/main
+**Depth**: Standard (skill recipe and regression tests)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 1 | **Ship**: recommended — no actionable findings remain
+
+### Findings
+- [ ] No issues found. LGTM.
+
+### Review coverage
+- Codex: independent source review and narrow recheck approved.
+- Gemini (Antigravity): completed; the default branch contract and the guarded call sites were verified against source.
+- Claude: completed; fixed the midnight-sensitive assertions and clarified the existing ref argument. The qualified ref is retained in diagnostics for precision.
