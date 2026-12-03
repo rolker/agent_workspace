@@ -278,7 +278,9 @@ def test_version_prints_the_installed_version_alone(capsys):
     with pytest.raises(SystemExit) as stopped:
         main(["--version"])
     assert stopped.value.code == 0
-    assert capsys.readouterr().out == metadata.version("repos-manifest") + "\n"
+    captured = capsys.readouterr()
+    assert captured.out == metadata.version("repos-manifest") + "\n"
+    assert captured.err == ""
 
 
 def test_an_uninstalled_source_tree_has_a_placeholder_version(monkeypatch):
