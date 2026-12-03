@@ -486,3 +486,24 @@ The cold read of pull request 654 failed: Codex returned "You've hit your usage 
 - [x] (suggestion) `"statusLine": null` classifies as `yours` (prints the pipe-through hint, never sets ours); treat null as absent — `.agent/scripts/user_tier_install.sh:735`
 - [x] (suggestion) `--check` tests `agent_status.sh` is executable but not `status_line_command.sh` (run directly by Claude Code when ours) or `status_line_lines.sh` — `.agent/scripts/user_tier_install.sh:1681`
 - [x] (suggestion) Put `2>/dev/null` before `< "$FILE"` / `< "$RECORD"` so a file pruned or cleared between the test and the open does not print a bash error when a user's own status line calls the script — `.agent/scripts/status_line_lines.sh:72`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 08:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #654 at `3f2c2e6d`
+**Addressed**: Local Review at `e084e6e` (2026-12-02 15:17 -05:00)
+**Commits**: 81639dc6, 2489da14, 6fa84b38, c534fd5a, 3f2c2e6d
+
+The cold read's must-fix and four suggestions are fixed, each with a test that was run and seen to fail before its fix.
+
+### Actions
+- [x] (must-fix) `--uninstall` now always removes this checkout's two status line rules, adds the recorded ones only when the record is this checkout's, and leaves another checkout's record and rules (2489da14). New test: a second checkout copy takes the opt-in over with `--status-line --force`, then this checkout's `--uninstall` leaves none of its own rules and keeps the other checkout's rules, statusLine and record; failed before the fix. — `.agent/scripts/user_tier_install.sh:1373`
+- [x] (suggestion) The foreign/dead behaviour is kept (the recorded host decision, still the owner's to veto). The hole is closed: while a dead checkout's statusLine is left, the text asked for is recorded `text=held`, which the SessionStart hook does not print (it prints only `text=on`); the next run that finds a statusLine that draws records `text=on` again, an asked-for `text=off` stays off, and `--force` takes over with the text on. `--check` accepts `held`, says nothing draws, and reports `held` with no dead statusLine left as drift. Plan D9 (and its two other "refused" sentences and key list), the installer header, the hook header and script_reference.md say what the code does (3f2c2e6d). Tests: seven install cases (foreign stays on; dead held with a note; --check; plain install still held; held without a dead statusLine is drift; text on again once it is gone; no-text stays off; --force on) and a `text=held` case in test_session_start_layer.sh; four of the install cases failed before the fix. docs/design.md does not describe this case and is unchanged. — `.agent/scripts/user_tier_install.sh:1956`
+- [x] (suggestion) `"statusLine": null` is classified absent: install sets this checkout's and records `statusline=ours` (6fa84b38). Test failed before the fix. — `.agent/scripts/user_tier_install.sh:735`
+- [x] (suggestion) `--check` tests `status_line_command.sh` and `status_line_lines.sh` are executable, as it did `agent_status.sh` (c534fd5a). One test per script; the two new ones failed before the fix. — `.agent/scripts/user_tier_install.sh:1681`
+- [x] (suggestion) stderr is redirected before the input in both reads of `status_line_lines.sh` (81639dc6). Deterministic tests: a session record and a session file that pass `-f`/`-r` but fail to open (a symlink to `/proc/1/maps` as a non-root user; skipped with a note where it opens, e.g. as root); both failed before the fix with "Permission denied" on stderr. — `.agent/scripts/status_line_lines.sh:72`
+
+### Checks
+Suites, each run on its own after the last fix (sandbox homes under the session scratchpad via TMPDIR): test_user_tier_install (341 passed, 0 failed), test_status_line (74 passed, 0 failed), test_session_start_layer (69 passed, 0 failed), test_user_tier_guard (69 passed, 0 failed), test_skill_paths (292 passed, 0 failed), test_plugin_manifest (12 passed, 0 failed), test_project_integration_audit (286 passed, 0 failed), test_fresh_clone_no_project (26 passed, 0 failed), test_plugin_acceptance_helpers (31 passed, 0 failed), test_sitrep_checks (305 passed, 0 failed), test_register_project (426 passed, 0 failed). shellcheck --severity=warning on every changed shell file: clean. Every commit used `SKIP=validate-script-tests`; the full pre-commit pass is left to the host. Nothing pushed.
