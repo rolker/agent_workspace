@@ -692,3 +692,13 @@ The four suggestions of the previous Integrated Review are fixed at `05e6eec` (c
 - [ ] (suggestion, Local Review @ `05e6eec`) "and with uv tool vcs2l is named with `--with`" runs "uv tool" into "vcs2l"; put a comma after "uv tool". — `tools/repos-manifest/README.md:263`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one valid wording suggestion, a comma; merging past an open finding is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Open box of the Integrated Review at 174b8609: tools/repos-manifest/README.md:263, a comma after "uv tool" in "and with uv tool vcs2l is named with --with".
