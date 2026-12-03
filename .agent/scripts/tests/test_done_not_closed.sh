@@ -108,6 +108,9 @@ make_sandbox() {
     cp -r "$REAL_ROOT/.agent/background_checks" "$ws/.agent/background_checks"
     cp -r "$REAL_ROOT/.agent/project_types/single_project" "$REAL_ROOT/.agent/project_types/ros2_colcon" \
         "$ws/.agent/project_types/"
+    # Bytecode the developer's own tree holds (ignored there) is not
+    # copied: the no-bytecode assertion below sees only what a run writes.
+    find "$ws/.agent" -name __pycache__ -type d -prune -exec rm -rf {} +
     printf '.agent/projects.local\n.agent/projects.d/\n.agent/settings.local\n__pycache__/\n' > "$ws/.gitignore"
     gitq -C "$ws" init --quiet
     gitq -C "$ws" add -A
