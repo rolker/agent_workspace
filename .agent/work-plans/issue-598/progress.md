@@ -217,3 +217,23 @@ Not taken: codex's newline-in-path must-fix (every UsageError in the script alre
 - [x] (must-fix) `test_default_notes_path_named_without_the_flag` calls `rv.main()` in-process with the real environment: a regression reaches `Tk()` on the live display and hangs instead of failing. On macOS the temp dir is under a symlink (`/var` -> `/private/var`), so `stat_denied_for(notes)` misses the resolved path and the test opens a real window even without a regression. Patch `rv.check_display` to return a reason (a regression then returns 2 at once) and take the notes path from `draft.resolve()` (adversarial, gemini) — `.agent/scripts/tests/test_review_viewer.py:765`
 - [x] (must-fix) "--notes names a folder, not a file" ignores `notes_what`, so a defaulted `<draft>.notes.md` folder still names a flag the user never typed, against the fix's own claim; use `notes_what` and add a test for the defaulted case (adversarial, gemini, codex) — `.agent/scripts/review_viewer.py:693`
 - [x] (suggestion) The overwrite refusal ends "choose another --notes path" when --notes was not given; word it as advice that fits both cases, e.g. "pass --notes with another path" (adversarial) — `.agent/scripts/review_viewer.py:712`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a16d133b18c6a09b4, resume 2 of 3)
+
+**Branch**: feature/issue-598 at `f774c40c`
+**Addressed**: Local Review (Pre-Push) at `e7d45971` (2026-12-03 16:40 -05:00)
+**Commits**: 44839366, 430549f2, f774c40c
+
+### Actions
+- [x] (must-fix) A `run_main` helper in CliTest patches `rv.check_display` to return a reason, so an in-process `main()` that gets past the path checks returns 2 at once and never reaches `Tk()`; the notes path is built from `draft.resolve()`, as `main()` does (macOS /var -> /private/var). Checked: with `check_paths` stubbed out, the test fails at once with "2 != 1 : review_viewer: no display (test)" (44839366) — `.agent/scripts/tests/test_review_viewer.py:765`
+- [x] (must-fix) The folder refusal is "the <notes_what> is a folder, not a file": "the --notes path ..." or "the notes path ...". New `test_default_notes_folder_named_without_the_flag` (main in-process, no --notes, `<draft>.notes.md` a folder) failed before the fix ("--notes names a folder ..."); `test_folders_refused` takes the new wording (430549f2) — `.agent/scripts/review_viewer.py:693`
+- [x] (suggestion) The overwrite refusal ends "pass --notes with another path". `test_notes_is_the_draft` checks the advice; new `test_default_notes_on_previous_advises_passing_notes` (defaulted notes path would overwrite --previous); both failed before the fix (f774c40c) — `.agent/scripts/review_viewer.py:712`
+
+### Tests (Python 3.14.4)
+- `bash .agent/scripts/tests/test_review_viewer.sh`, DISPLAY=localhost:10.0: "Ran 106 tests ... OK (skipped=1)"; with DISPLAY and WAYLAND_DISPLAY unset: "Ran 106 tests ... OK (skipped=1)" (skip: xvfb-run not installed).
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 419 passed, 0 failed".
+- Python 3.10 not run. The full pre-commit pass was left to the host.
