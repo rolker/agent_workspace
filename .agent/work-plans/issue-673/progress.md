@@ -324,3 +324,15 @@ The scope is round 2's findings and the diff 4ad32340..f195b1c5. Cross-model: sk
 
 ### Findings
 - [ ] (suggestion) The uv line `uv tool install --with vcs2l <what the tool was installed from>` replaces the tool's recorded `--with` set and install options (`-e`, `--python`), unless they are given again; the words could say "with the options it was installed with". Whether older uv rebuilds without `--reinstall` is unchecked, because uv is not on this machine. — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `tools/repos-manifest/README.md:263`, `tools/repos-manifest/docs/design.md:426`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved with no must-fix and the full pass passed; the one open suggestion goes to triage)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on 0c866c4033126c27d21d69b3dfd0a5993f283960, contains main 08fe9ea642196522a6549893cbc6696764a41c3e
+
+Open suggestion from round 3, left for triage: sync.py:69 (also README.md:263, docs/design.md:426): the hint's uv line, `uv tool install --with vcs2l <what the tool was installed from>`, replaces earlier --with packages and install options (-e, --python) unless they are given again; wording such as "with the options it was installed with" would cover it.
