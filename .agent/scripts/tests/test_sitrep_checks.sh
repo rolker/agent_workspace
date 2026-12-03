@@ -1622,6 +1622,18 @@ git -C "$W6" update-ref refs/remotes/origin/main "$ahead"
 run_step 6
 [[ "$OUT" == *"main_behind_origin=1"* ]] \
     && pass "(skill 6) origin/main one commit ahead: main is 1 behind, nothing fetched" || fail "(skill 6) behind '$OUT'"
+tag_commit="$(git -C "$W6" -c user.name=t -c user.email=t@t commit-tree "$(git -C "$W6" mktree </dev/null)" -m tag)"
+git -C "$W6" tag main "$tag_commit"
+run_step 6
+# Match branch facts without comparing ages, which can change at midnight.
+[[ $RC -eq 0 && "$OUT" == *$'\ndefault_branch=main\nmain_behind_origin=1\n'* \
+    && "$OUT" == *$'\naudit_adrs=3 not_yet_reexamined=1\n'* \
+    && "$OUT" == *"newest_adr_reexamination=$D40 days="*" commits_since=2"$'\n'* \
+    && "$OUT" == *"last_full_refresh=$D100"$'\n'"digest_entries=2 "* \
+    && "$OUT" == *"design_doc_changed=$D40 days="*" commits_since_touching_agent_claude_docs=1"$'\n'* ]] \
+    && pass "(skill 6) a tag named main does not change the branch's documents, history or distance from origin" \
+    || fail "(skill 6) main tag: '$OUT'"
+git -C "$W6" tag -d main >/dev/null
 printf '%s' "$WS" > "$HOMESB/.claude/agent-workspace-root"
 run_step 6
 [[ "$OUT" == *"git_facts=skipped (this root is not a git repository of its own)"* \
@@ -1807,9 +1819,18 @@ cp "$P/docs/roadmap.md" "$SB/proj-roadmap.wt"
 printf '\n| Item | Issue | Status |\n|---|---|---|\n| Five | #5 | planned |\n' >> "$P/docs/roadmap.md"
 reset_marks
 run_step 6
-[[ $RC -eq 0 && "$OUT" == *$'carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe issue stays open for the rest.'* ]] \
+carried_facts=$'carried=ok\nroadmap_rows=0\nstale_rows=0\npart_merged=1\npart_merged_issue=#4 Fix the parser\t#9\tThe issue stays open for the rest.'
+[[ $RC -eq 0 && "$OUT" == *"$carried_facts"* ]] \
     && pass "(project 6) carried work: read for the project's own repository, the roadmap from main (a working-tree row not reported)" \
     || fail "(project 6) carried rc=$RC '$OUT'"
+tag_commit="$(gp commit-tree "$(gp mktree </dev/null)" -m tag)"
+gp tag main "$tag_commit"
+reset_marks
+run_step 6
+[[ $RC -eq 0 && "$OUT" == *"$carried_facts"* ]] \
+    && pass "(project 6) a tag named main does not change carried-work facts from the branch" \
+    || fail "(project 6) carried main tag: '$OUT'"
+gp tag -d main >/dev/null
 cp "$SB/proj-roadmap.wt" "$P/docs/roadmap.md"; rm -f "$SB/proj-roadmap.wt"
 reset_marks
 run_step 6
