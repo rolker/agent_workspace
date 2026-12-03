@@ -507,3 +507,25 @@ The cold read's must-fix and four suggestions are fixed, each with a test that w
 
 ### Checks
 Suites, each run on its own after the last fix (sandbox homes under the session scratchpad via TMPDIR): test_user_tier_install (341 passed, 0 failed), test_status_line (74 passed, 0 failed), test_session_start_layer (69 passed, 0 failed), test_user_tier_guard (69 passed, 0 failed), test_skill_paths (292 passed, 0 failed), test_plugin_manifest (12 passed, 0 failed), test_project_integration_audit (286 passed, 0 failed), test_fresh_clone_no_project (26 passed, 0 failed), test_plugin_acceptance_helpers (31 passed, 0 failed), test_sitrep_checks (305 passed, 0 failed), test_register_project (426 passed, 0 failed). shellcheck --severity=warning on every changed shell file: clean. Every commit used `SKIP=validate-script-tests`; the full pre-commit pass is left to the host. Nothing pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 08:35 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #654 at `6945d7d`
+**Depth**: Deep (reason: 2850 lines, installer writing ~/.claude/settings.json; fix-round re-review on the whole diff, cross-model gemini,codex)
+**Must-fix**: 1 | **Suggestions**: 7
+
+All five fixes of the cold read are real: each fix reverted on its own in a scratch copy makes its new test fail (81639dc6: 2 fails in test_status_line; 2489da14: 1; 6fa84b38: 1; c534fd5a: 2; 3f2c2e6d: 4, in test_user_tier_install). At HEAD: test_user_tier_install 341/0, test_status_line 74/0, test_session_start_layer 69/0, test_user_tier_guard 69/0; shellcheck --severity=warning clean. No path found that changes settings.json when it should not or loses a user's own statusLine (absent, null, self, foreign, dead, yours traced through install, re-install, --force, --check, --no-status-line, --uninstall).
+
+### Findings
+- [ ] (must-fix) text=held covers only a dead checkout: a foreign statusLine whose status_line_command.sh is missing or not executable (another checkout on a branch without it; the test fixture at test_user_tier_install.sh:2258 is that state) also draws nothing, yet install records text=on and the hook prints the instructions; treat it as not drawing (hold the text) and test it (codex, gemini, Claude adversarial) — `.agent/scripts/user_tier_install.sh:1987`
+- [ ] (suggestion) held/on is a snapshot of the last installer run: the hook prints text=on after statusLine is later deleted, set null, or its checkout removed, and keeps holding after a dead checkout's drive is remounted or the statusLine replaced; --check names it, but either have the hook check the statusLine command is executable or say plainly in the header that the text follows statusLine only as of the last run — `.claude/hooks/session_start_project_layer.sh:102`
+- [ ] (suggestion) the 7-day prune also deletes the active session's own `.<sid>.dir` record (redraws never refresh its mtime), so a session older than 7 days that has cd'd out of scope gets exit 1 until the next redraw; exclude or touch it (codex, gemini) — `.agent/scripts/agent_status.sh:145`
+- [ ] (suggestion) `--no-status-line` with another mode prints the nonexistent flag `--status-line-off` (reproduced: "--check and --status-line-off are mutually exclusive") — `.agent/scripts/user_tier_install.sh:297`
+- [ ] (suggestion) an unreadable opt-in file reads as empty: --no-status-line/--uninstall skip the other-checkout guard and recorded rules and delete it, a plain install turns text=off into on; refuse when it exists but cannot be read (gemini) — `.agent/scripts/user_tier_install.sh:731`
+- [ ] (suggestion) an opt-in path that is a directory makes `mv` put the record inside it and report success; refuse a non-file destination (codex) — `.agent/scripts/user_tier_install.sh:2128`
+- [ ] (suggestion) a session launched in a worktree that is later removed: its recorded folder fails `cd`, so the final DONE: is refused and nothing draws; consider falling back to current_dir (gemini) — `.agent/scripts/_status_line_scope.sh:32`
+- [ ] (suggestion) `basename` without `--` on current_dir, and `cd` without `--`/CDPATH="" in the scope helper (gemini) — `.agent/scripts/status_line_command.sh:48`
