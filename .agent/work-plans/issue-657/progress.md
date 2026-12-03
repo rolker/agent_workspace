@@ -279,3 +279,16 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 - [x] (suggestion, carried from Integrated Review @ `d3b49f9`) The Direction row's "with a check per line" was untrue for empty Check cells. Fixed in a330d5c8: the row now reads "each line with a check, or an empty Check cell, read as unchecked, where no check exists yet", verified in `docs/design.md` and confirmed by the PR-mode Local Review @ `6a34ef4` (approved, no findings, Light tier) — `docs/design.md`
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 08:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #660 at `ee528a21`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) Path 3 fixture has three empty Check cells (C2, C4, C5); the `P3 1/5` summary and first-next-step assertions would still pass if C4 or C5 turned false. Assert each empty cell's `unchecked`/`none` row, or use fewer empty cells (Codex) — `.agent/scripts/tests/test_sitrep_checks.sh:2406`
