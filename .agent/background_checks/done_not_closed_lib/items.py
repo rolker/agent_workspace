@@ -257,7 +257,9 @@ class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
         level = 0
         fence = None  # the open fence's delimiter
         cur = None
-        for n, raw in enumerate(self.text.splitlines(), 1):
+        # Lines end at "\n" only, as git and the shim's row numbers count
+        # them (str.splitlines also breaks at \x0c, U+2028 and more).
+        for n, raw in enumerate(self.text.split("\n"), 1):
             f = FENCE.match(raw)
             if fence:
                 if (

@@ -226,7 +226,7 @@ class GitEvidence(EvidenceReader):
             )
             if res is None:
                 continue
-            for line in res.out.splitlines():
+            for line in _lines(res.out):
                 parts = line.split("\t", 2)
                 if len(parts) == 3:
                     line = "%s %s %s %s" % (r.name, parts[0][:12], parts[1], parts[2])
@@ -245,13 +245,14 @@ class GitEvidence(EvidenceReader):
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "change %s could not be read" % sha[:12])
         self._saw(repo, "commit", sha, "commit " + sha)
-        for line in res.out.splitlines():
+        for line in _lines(res.out):
             # A --stat line, ` <path> | <count> +-`, indented one space (the
             # message is indented four, so a message line `x | 1 +` is
             # none); a path git shortened (`.../x`) or a rename (`a => b`)
             # names no file as it is.
             stat = line.startswith(" ") and not line.startswith("  ") and " | " in line
-            name = line.split(" | ", 1)[0].strip() if stat else ""
+            # The count part holds no ` | `; a path may.
+            name = line.rsplit(" | ", 1)[0].strip() if stat else ""
             if name and not name.startswith("...") and "=>" not in name:
                 self._saw(repo, "file", name, line)
         return res.out + _partial_note(res, "the change's text")
@@ -304,7 +305,7 @@ class GitEvidence(EvidenceReader):
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "%s could not be read" % path)
         partial = res.cut or res.timed_out
-        text = (_whole_lines(res.out) if partial else res.out).splitlines()
+        text = _lines(_whole_lines(res.out) if partial else res.out)
         try:
             s = min(max(1, int(start or 1)), 10**9)
         except (TypeError, ValueError, OverflowError):
@@ -442,7 +443,7 @@ def diff_new_paths(text):
     header (the lines from `diff --git` to the first `@@`): inside a hunk,
     an added content line `++ b/X` prints as `+++ b/X` and names nothing."""
     out, in_header, prev = [], False, ""
-    for line in text.splitlines():
+    for line in _lines(text):
         if line.startswith("diff --git "):
             in_header = True
         elif line.startswith("@@"):
@@ -513,6 +514,16 @@ def _partial_note(res, what):
     if res.timed_out:
         return "\n[%s ran out of time; what is above is partial]" % what
     return ""
+
+
+def _lines(text):
+    """git's output split at its line ends, "\n" only: str.splitlines also
+    breaks at \x0c, \x85, U+2028, \r and more, which a commit message or
+    a file may hold inside one of git's lines."""
+    out = text.split("\n")
+    if out and out[-1] == "":
+        out.pop()
+    return out
 
 
 def _first(text):

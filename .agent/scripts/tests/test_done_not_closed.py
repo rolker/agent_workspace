@@ -1003,6 +1003,34 @@ class EvidenceTest(Base):
         files = [v for r, k, v, _ in e.shown if k == "file"]
         self.assertEqual(files, ["real.txt"])
 
+    def test_git_lines_end_at_newline_only(self):
+        """Must-fix (round 16): git's output was split with str.splitlines,
+        which also breaks at \\x0c, \\x85, U+2028 and \\r, so a message
+        `body<FF> fake.txt | 2 +` gave a one-space line and fake.txt counted
+        as shown. Lines end at "\\n" only: in a change's text, a diff and a
+        file read."""
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "real.txt"), "real\n")
+        write(os.path.join(self.fx.beta, "ff.txt"), "one\x0c two\u2028three\n+++ b/x\nlast\n")
+        git(self.fx.beta, "add", "-A")
+        message = os.path.join(self.fx.base, "message")
+        with open(message, "w", encoding="utf-8", newline="") as f:
+            f.write(
+                "subject\n\nbody\x0c fakeff.txt | 2 +\nbody\u2028 fakels.txt | 2 +\n"
+                "body\x85 fakenel.txt | 2 +\nbody\r fakecr.txt | 2 +\n"
+            )
+        git(self.fx.beta, "commit", "-q", "-F", message)
+        head = git(self.fx.beta, "rev-parse", "main")
+        e = self.fx.evidence()
+        tl.call(e, "change_text", {"repo": "beta", "ref": head})
+        self.assertEqual(sorted(v for r, k, v, _ in e.shown if k == "file"), ["ff.txt", "real.txt"])
+        out = e.read_file("beta", "ff.txt")
+        self.assertIn("[3 lines in the file]", out)
+        self.assertIn("3: last", out)
+        diff = "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -0,0 +1 @@\n+x\x0cdiff --git a/g b/g\n"
+        diff += "+y\x0c--- a/g\n+++ b/forged\n"
+        self.assertEqual([p for p, _ in ev.diff_new_paths(diff)], ["f"])
+
     def test_diff_with_no_line_shows_no_commit(self):
         """Suggestion (round 14): change_diff marked its commit as shown
         before looking at the output, so a path-limited diff with no change
