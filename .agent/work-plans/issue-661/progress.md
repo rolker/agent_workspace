@@ -68,3 +68,13 @@ Both review rounds read together at the head. Every must-fix is fixed; the commi
 ### False positives
 - Stale names of retired files in `docs/roadmap.md` row 572 and `docs/fork_parity.md` row 30: records, left as written. `onboard-project` SKILL.md:608 names a project's own files.
 - ADR-0016 and ADR-0018 pointers: not a defect; the owner chose to write the decision record with the implementation (2026-12-03).
+
+## Merge (report-only)
+**Status**: complete
+**When**: 2026-12-03 15:47 -05:00
+**By**: merge_pr.sh (Claude Code Agent)
+
+**PR**: #684 at `c1f907b`
+**Mode**: report-only
+**Scope**: workspace
+**Conditions**: latest Integrated Review entry is at `1a62f9e`, not the PR head `c1f907b` (stale review: touches `.agent/scripts/sitrep_carried.sh`, which is not a merge-time document file)
