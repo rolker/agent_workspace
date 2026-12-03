@@ -252,9 +252,9 @@ python3 -m venv .venv
 ```
 
 It needs Python 3.10 or later and PyYAML, its one required dependency. `init`, `sync` and
-`add-distro` also run `vcs`, from vcs2l or vcstool. One on `PATH` is used first; otherwise the
-tool looks beside the Python running it, where the `vcs` extra installs vcs2l along with the
-tool:
+`add-distro` also run `vcs`, from vcs2l or vcstool. One in an absolute `PATH` entry is used
+first (empty and relative entries are not searched); otherwise the tool looks beside the
+Python running it, where the `vcs` extra installs vcs2l along with the tool:
 
 ```bash
 .venv/bin/pip install -e '.[vcs]'
