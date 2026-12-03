@@ -68,7 +68,8 @@
 # is not misread), still reading no config.yaml. Such a root holds one
 # distro, the one the `# distro:` line of that file's head comment names
 # (the tool writes it in every resolved file); `(none)` is refused, as the
-# adapter takes the ROS underlay from the distro. A layer's directory is
+# adapter takes the ROS underlay from the distro, and so is a file that
+# cannot be read (said so, never read as one with no such line). A layer's directory is
 # <root>/<layer>, the unnamed layer's <root>; the distro rule below
 # chooses that one distro for every call (_rc_tool_flat_select). A flat
 # root gains a second distro by the tool's own add-distro run in the root,
@@ -121,8 +122,10 @@
 #      `adapter session_distro`. A header for another project, or with no
 #      distro= (a worktree made before the field existed), falls through:
 #      such a worktree on a root with several distros is refused, as
-#      before. A .worktree-repos there that cannot be read, or whose
-#      distro= is empty, is refused, never read as no distro recorded.
+#      before. A .worktree-repos there that is not a regular file (a link
+#      to nothing, a directory, a named pipe: refused unread), that cannot
+#      be read, or whose distro= is empty, is refused, never read as no
+#      distro recorded.
 #   2. otherwise (the root itself or a directory in it that rule 1 does
 #      not take, the registered worktrees directory outside a worktree that
 #      records a distro, or, with --project <name>, the workspace checkout or
@@ -996,9 +999,10 @@ _rc_tool_read_layers() {
 # distro=<d>; leaves it empty when there is no manifest, it is another
 # project's, or its header has no distro= field (a worktree made before
 # the field; then _RC_WT_NODISTRO is that worktree's directory, for the
-# refusal's message). A manifest that cannot be read, a distro= that is
-# empty, and one that is not a distro name are refused (returns 1), never
-# read as no distro recorded.
+# refusal's message). A manifest that is not a regular file (refused
+# unread), one that cannot be read, a distro= that is empty, and one that
+# is not a distro name are refused (returns 1), never read as no distro
+# recorded.
 _rc_tool_worktree_distro() {
     local from="$1" wtdir="$2" dir rel header proj d
     _RC_WT_DISTRO=""
@@ -1006,7 +1010,14 @@ _rc_tool_worktree_distro() {
     [ -n "$wtdir" ] && [[ "$from" == "$wtdir"/* ]] || return 0
     rel="${from#"$wtdir"/}"
     dir="$wtdir/${rel%%/*}"
-    [ -f "$dir/.worktree-repos" ] || return 0
+    # Absent: no record. Present but not a regular file (a link to
+    # nothing, a directory, a named pipe): refused by name and never read,
+    # so a pipe cannot block the call.
+    [ -e "$dir/.worktree-repos" ] || [ -L "$dir/.worktree-repos" ] || return 0
+    if [ ! -f "$dir/.worktree-repos" ]; then
+        echo "ERROR: $dir/.worktree-repos is not a regular file (the package worktree's record, which names its distro); recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
+        return 1
+    fi
     if ! header="$(head -n1 "$dir/.worktree-repos" 2>/dev/null)"; then
         echo "ERROR: cannot read $dir/.worktree-repos (the package worktree's record, which names its distro); fix its permissions, or recreate the worktree from inside $(_rc_tool_recreate_from)" >&2
         return 1
@@ -1145,7 +1156,8 @@ _rc_tool_distro_select() {
 # is not applied (a directory under the root is a layer's), and rule 1a
 # is read only to refuse a package worktree whose distro= names another
 # distro ($2 the calling directory, $3 the registered worktrees
-# directory, physical). Refused, naming the file: no `# distro:` line,
+# directory, physical). Refused, naming the file: a file that cannot be
+# read, no `# distro:` line,
 # `(none)`, a name the adapter does not read, and, but for --sync (the
 # way out once the manifest renames it), a layer named worktrees (its
 # directory would be <root>/worktrees, the default worktrees
@@ -1160,6 +1172,13 @@ _rc_tool_flat_select() {
         [ "$mode" = --sync ] && return 0
         echo "ERROR: $root/.repos-manifest has no resolved/, only what the manifest tool set aside while replacing it (.resolved.new-* or .resolved.old-*): a sync is running, or one was stopped before it finished" >&2
         echo "Once no sync is running, run: $(_rc_tool_sync_step) (it writes resolved/ again), then the call again" >&2
+        return 1
+    fi
+    # A file that cannot be read is said so before the awk, whose silence
+    # would otherwise read as no '# distro:' line.
+    if [ ! -r "$file" ]; then
+        echo "ERROR: $file cannot be read (permissions); the adapter reads the distro of a root with no directory per distro from its '# distro:' line" >&2
+        echo "Fix its permissions (the manifest tool's sync writes it readable), then the call again" >&2
         return 1
     fi
     d="$(_rc_tool_flat_distro)"
@@ -1949,7 +1968,8 @@ _rc_setup_distro_cmd() {
 
 # The refusal of a setup with arguments other than --distro <x> alone on a
 # root that is set up (it holds .repos-manifest/), in one place for
-# _rc_setup_from_manifest's two checks. One way on only: adding a distro,
+# _rc_setup_from_manifest's two checks, each run after _rc_tool_usable, so
+# a stopped move never reaches it. One way on only: adding a distro,
 # with <distro> as a placeholder, never the --distro the call gave: on a
 # root with a directory per distro, setup --distro <distro>; on a flat
 # root (_rc_tool_layout not dirs), which refuses setup --distro <other>,
@@ -1975,14 +1995,17 @@ _rc_setup_already_refusal() {
 # the manifest file, and both go to init straight after it (the tool's git
 # form); they are refused without --manifest. A value that starts with '-'
 # is refused for all three, but for a --manifest that is an existing file
-# (--yes: the question before
+# (passed made absolute, as is a relative name that is no file but a
+# path by the tool's rule; init runs in the root) (--yes: the question before
 # fetching is the session's, asked with the tool's show first), its output
 # and exit status passed through. Registration with --manifest calls it
 # for a missing or empty root, after its own checks (a URL or git location
 # refused there; the tool refuses one too). Refused here, before anything
 # is made: a root that holds .repos-manifest/ (set up already: setup with
 # no arguments is the tool's sync; a --distro with other arguments and no
-# --manifest gets the same refusal, exit 1, not "needs --manifest"), and a
+# --manifest gets the same refusal, exit 1, not "needs --manifest"; one the
+# adapter cannot read, a stopped move first, gets _rc_tool_usable's
+# refusal instead), and a
 # project whose settings file or
 # registry line holds what the tool's record replaces (source, source_ref,
 # source_path, bootstrap_url, role=, distro=), which validate would refuse
@@ -2032,6 +2055,9 @@ _rc_setup_from_manifest() {
         # --distro with other arguments but no --manifest, on a root that
         # is set up: the set-up refusal, which names setup --distro alone.
         if [ -n "$distro" ] && [ "$(_rc_route)" = tool ]; then
+            # A root the adapter cannot read (a stopped move first) says
+            # so; "set up already" only for a usable one.
+            _rc_tool_usable || return 1
             _rc_setup_already_refusal
             return 1
         fi
@@ -2059,6 +2085,7 @@ _rc_setup_from_manifest() {
     fi
     root="$(_rc_root)" || return 1
     if [ "$(_rc_route)" = tool ]; then
+        _rc_tool_usable || return 1
         _rc_setup_already_refusal
         return 1
     fi
@@ -2088,6 +2115,17 @@ _rc_setup_from_manifest() {
     if [ -z "$mpath" ] && [ -f "$manifest" ] && [[ "$manifest" != /* ]]; then
         manifest="$PWD/$manifest"
         manifest="$(CDPATH='' cd -- "$(dirname -- "$manifest")" && pwd -P)/$(basename -- "$manifest")"
+    elif [ -z "$mpath" ] && [[ "$manifest" != /* ]]; then
+        # No file by that name here. A path by the tool's own rule (no ':'
+        # before the first '/', _colon_before_slash in its manifest.py) is
+        # made absolute from the calling directory, lexically (its
+        # directory may not exist), so init in the root does not read it
+        # from there and its refusal names the path meant; a location (a
+        # ':' before any '/') is passed as given.
+        local before="${manifest%%:*}"
+        if [ "$before" = "$manifest" ] || [[ "$before" == */* ]]; then
+            manifest="$PWD/$manifest"
+        fi
     fi
     # The directories made here, the shallowest first.
     d="$root"

@@ -52,12 +52,11 @@
 # <file> ... --yes` in the directory through the adapter's setup (with
 # --distro-dirs, a directory per distro; without it, a flat root that holds
 # one distro, the default, issue 625), and writes no
-# role= or distro= (the tool's .repos-manifest/ records them). --manifest
-# takes a file on the local disk; for a manifest kept as a file in a git
-# repo, run `repos-manifest init <repo url> --manifest-path <file>
-# [--manifest-ref <branch or tag>] --distro <d>` in the new
-# directory yourself. A root set up with init by hand is registered with
-# `register_project.sh <root>`.
+# role= or distro= (the tool's .repos-manifest/ records them). For a
+# manifest kept as a file in a git repo, give the repo instead:
+# `--manifest <repo url> --manifest-path <file> [--manifest-ref <branch
+# or tag>]` with the same other options. A root set up with init by hand
+# is registered with `register_project.sh <root>`.
 # One from a bootstrap.yaml
 # bootstraps itself: register a path that does not exist yet with
 # `--set bootstrap_url=<url of the project's bootstrap.yaml>`, and

@@ -63,10 +63,18 @@
 #                  name or path, a type whose registration.conf says
 #                  manifest=none, a root that holds .repos-manifest/ (set
 #                  up already: register it without --manifest), a root
+#                  inside a directory that holds .repos-manifest (init
+#                  finds that system in a parent and refuses; the parents
+#                  are walked physically, as init does, from the nearest
+#                  existing directory of the root to /, and a root whose
+#                  nearest existing directory cannot be entered, so the
+#                  walk cannot be made, is refused too), a root
 #                  that exists and holds anything but .claude, a manifest
-#                  that is not a regular file, a URL or a git location
-#                  (scheme://..., user@host:path) that is not an existing
-#                  file and has no --manifest-path (the refusal names
+#                  that is there but is not a regular file (a directory
+#                  named like a location, a:b, included), a URL or a git
+#                  location (scheme://..., user@host:path) that names
+#                  nothing on the disk and has no --manifest-path (the
+#                  refusal names
 #                  --manifest-path), bootstrap_url given or in a kept
 #                  settings file (the bootstrap route's setting, a second
 #                  record on the tool's route), a --manifest-path or
@@ -85,7 +93,11 @@
 #                  [--manifest-ref R] ...). They need --manifest;
 #                  --manifest-ref needs --manifest-path. The location is
 #                  printed with its user name and password masked; the
-#                  tool keeps it as given in .repos-manifest/config.yaml
+#                  tool keeps it as given in .repos-manifest/config.yaml.
+#                  The dry run checks the location's form only (that
+#                  rule, the scheme, the --manifest-path form); the rest
+#                  of the URL is init's, whose refusal rolls the
+#                  registration back
 #   --parent, --distro, --role, --worktrees, --default-instance
 #                  the registry's trailing fields (_project_registry.sh
 #                  header); --worktrees is written as an absolute path.
@@ -892,19 +904,18 @@ root_is_empty() {
     done
     return 0
 }
-# Without --manifest-path, a location that is not a local file but looks
-# like a URL or a git location (scheme://..., [user@]host:path, an ssh
-# alias): refused, naming --manifest-path. Checked only for an argument
-# that is not an existing regular file. manifest_is_url is defined below
-# and resolved when this is called.
-manifest_is_remote() {
-    [[ "$1" == *://* ]] || [[ "$1" =~ ^[^/:@]+@[^/:]+: ]] || manifest_is_url "$1"
-}
-# With --manifest-path (issue 615), the repo's location by the manifest
+# A URL or git location, the one rule for both uses (issue 652): with
+# --manifest-path (issue 615) the repo's location, and without it a
+# location refused naming --manifest-path (checked only for an argument
+# that names nothing on the disk: a regular file is read as the file, and
+# anything else there is refused as not a regular file). By the manifest
 # tool's own rule (_colon_before_slash in its manifest.py): a ':' before
-# the first '/' is a URL, so [user@]host:path and an ssh alias count;
-# a host before that ':' and something after it, as the tool requires
-# (it refuses ':', ':x' and 'gh:').
+# the first '/' is a URL, so scheme://..., [user@]host:path and an ssh
+# alias count; a host before that ':' and something after it, as the
+# tool requires (it refuses ':', ':x', 'gh:' and 'user@host:'), so such
+# a value is never told to add --manifest-path and then to drop it. This
+# is the location's form only: the rest of the URL is init's (see the
+# M_PATH branch below).
 manifest_is_url() {
     [[ "$1" =~ ^[^/:]+:. ]]
 }
@@ -927,6 +938,32 @@ if [ -n "$MANIFEST" ]; then
         echo "To add a distro it does not have yet: once it is registered, .agent/scripts/adapter --project $NAME setup --distro <distro> adds it (the manifest tool's add-distro) to a root with a directory per distro; a root with none holds one distro, and the manifest tool's add-distro <distro>, run in the root, moves that one into a directory of its own first (setup --distro then prints that command)" >&2
         final refused "register it: $M_RERUN" 1
     fi
+    # A root inside a system the tool set up already: the tool's init
+    # finds a system in its directory or any parent (find_system walks
+    # the physical working directory up to /), and refuses. The same walk
+    # here, from the nearest existing directory of the root resolved
+    # physically (pwd -P), so a link in the path is followed as init
+    # sees it; the root itself is checked above. A start that cannot be
+    # entered is refused: the walk could not be made, and a lexical walk
+    # can disagree with the physical one init makes.
+    _m_up="$PROJECT_ROOT"
+    while [ ! -d "$_m_up" ]; do _m_up="$(dirname -- "$_m_up")"; done
+    if ! _m_phys="$(CDPATH='' cd -- "$_m_up" 2>/dev/null && pwd -P)" || [ -z "$_m_phys" ]; then
+        echo "ERROR: $_m_up cannot be entered (no search permission), so whether $PROJECT_ROOT is inside a system the manifest tool set up (a parent that holds .repos-manifest/) cannot be checked" >&2
+        final refused "give a directory whose existing parents can be entered, or let $_m_up be entered" 1
+    fi
+    _m_up="$_m_phys"
+    if [ "$ROOT_EXISTED" -eq 1 ] && [ -d "$PROJECT_ROOT" ]; then
+        _m_up="$(dirname -- "$_m_up")"
+    fi
+    while [ -n "$_m_up" ]; do
+        if [ -e "$_m_up/.repos-manifest" ] || [ -L "$_m_up/.repos-manifest" ]; then
+            echo "ERROR: $_m_up holds .repos-manifest/ (a system the manifest tool set up), and $PROJECT_ROOT is inside it; the manifest tool's init refuses a directory inside a system" >&2
+            final refused "give a directory outside that tree" 1
+        fi
+        [ "$_m_up" = / ] && break
+        _m_up="$(dirname -- "$_m_up")"
+    done
     if [ "$ROOT_EXISTED" -eq 1 ] && [ ! -d "$PROJECT_ROOT" ]; then
         echo "ERROR: $PROJECT_ROOT is there and is not a directory" >&2
         final refused "give a new or empty directory" 1
@@ -971,13 +1008,15 @@ if [ -n "$MANIFEST" ]; then
         # with '-' is not read as an option; no CDPATH for this cd.
         case "$MANIFEST" in /*) _m="$MANIFEST" ;; *) _m="$PWD/$MANIFEST" ;; esac
         M_ABS="$(CDPATH='' cd -- "$(dirname -- "$_m")" && pwd -P)/$(basename -- "$_m")"
-    elif manifest_is_remote "$MANIFEST"; then
+    elif [ -e "$MANIFEST" ] || [ -L "$MANIFEST" ]; then
+        # Something on the disk by that name (a directory, a link to
+        # nothing, ...): said so, before any reading of it as a location.
+        echo "ERROR: --manifest $_m_shown is not a regular file" >&2
+        final refused "give --manifest a manifest file" 1
+    elif manifest_is_url "$MANIFEST"; then
         echo "ERROR: --manifest $_m_shown: a URL or git location is read as a git repo, and the manifest file in it is named with --manifest-path <file in the repo> [--manifest-ref <branch or tag>]" >&2
         echo "A manifest at an http or https URL that is not a git repo is not read by the manifest tool: save it to the local disk and give --manifest that file (docs/manifest/design.md, \"The tool route\")" >&2
         final refused "add --manifest-path <file in the repo> for a manifest kept in a git repo, or give --manifest a file on the local disk" 1
-    elif [ -e "$MANIFEST" ]; then
-        echo "ERROR: --manifest $_m_shown is not a regular file" >&2
-        final refused "give --manifest a manifest file" 1
     else
         echo "ERROR: --manifest $_m_shown: no such file" >&2
         final refused "give --manifest a manifest file on the local disk" 1

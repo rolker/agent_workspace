@@ -533,6 +533,14 @@ if [[ -f "$ONB" ]]; then
         'works only while the root holds no `.claude` and no `.mcp.json` (ADR-0023)' \
         'writes `<root>/.claude/settings.local.json`' \
         'The skill removes nothing in it without a yes'
+    # Several distros (issue 652): the first set up with --distro-dirs, each
+    # other added by the adapter's setup --distro, each with its own yes.
+    has "$ONB" "onboard-project: several distros: --distro-dirs for the first, each other by setup --distro with its own yes" \
+        'when the user names more than one, set up the first with `--distro-dirs`' \
+        'setup --distro '"'"'<next distro>'"'"' 2>&1' \
+        'each has its own yes' \
+        'The yes for the first setup does not cover it' \
+        'With one distro the root stays flat'
     if grep -qF 'This skill does not offer it yet' "$ONB"; then
         fail "onboard-project still says it does not offer the manifest route"
     else
