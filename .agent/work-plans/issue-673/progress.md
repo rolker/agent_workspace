@@ -354,3 +354,13 @@ No GitHub review or conversation comment exists on the pull request (0 reviews, 
 - [ ] (suggestion, Local Review (Pre-Push) @ `eed30a3` (covers d6b5c50 via bookkeeping)) Valid. The uv line in the vcs hint, `uv tool install --with vcs2l <what the tool was installed from>`, installs the tool's environment again from the options given on that command line, so a uv tool install made with `-e`, `--python` or other `--with` packages loses them if the user types only the source. Fix: say "with the options it was first installed with (such as `-e`, `--python` or other `--with` packages)" in `VCS_HINT`, in the README paragraph and in the design row, and adjust the hint test in `tests/test_init_refusals.py` if it matches the text. — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `tools/repos-manifest/README.md:263`, `tools/repos-manifest/docs/design.md:426`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one valid suggestion, a wording fix in three places; fixing it is small, and merging past an open finding is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+The Integrated Review's one open box: the uv line in the vcs hint rebuilds the tool's environment from only the options given, so it should say to repeat the options the tool was first installed with (such as -e, --python or other --with packages). Places: VCS_HINT in tools/repos-manifest/src/repos_manifest/sync.py:69, tools/repos-manifest/README.md:263, tools/repos-manifest/docs/design.md:426, and tests/test_init_refusals.py where it matches the text.
