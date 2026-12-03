@@ -205,3 +205,20 @@ Checked: every quoted span in Path 3 and Path 6 matches issue 657 word for word 
 Full pass: passed on 5c2dde5683af5a80ec67513879bab410faa8c21e, main 66735fa4fe2c4b277d432079e4d13c731545175e not merged in
 
 Round 1 of the pre-push review approved with two suggestions, which stay open for triage: the Direction row of docs/design.md says each table has "a check per line", untrue for lines with an empty check cell (all three readers raised it); and the pull request says plainly that Path 6's next step still comes from the manifest tool's own roadmap row. The owner was shown the Direction text before it was written (2026-12-02) and has the wording points to veto in the pull request.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 08:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #660 at `d3b49f9`
+**Sources**: 2 (Local Review (Pre-Push) @ `a0a292c` (covers `d3b49f9` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `a0a292c`, covers head via bookkeeping) The Direction row says Paths 1 to 4 and 6 have a table "with a check per line"; that is untrue for every empty Check cell (Path 2: two, Path 3: three, Path 6: both lines), which `sitrep_checks.sh` reads as unchecked. The phrase predates this PR (main already had empty cells) but this PR rewrites the sentence and widens it to Path 6, so fix it here. Mechanical; accurate wording: "Paths 1 to 4 and 6 each have a table of the lines that must be true on that path, each line with a check, or an empty Check cell, read as unchecked, where no check exists yet (the acceptance case is the test of Path 1)" — `docs/design.md`
+- [x] (suggestion, Local Review (Pre-Push) @ `a0a292c`, covers head via bookkeeping) The PR should say Path 6's next step comes from the tool's sub-roadmap row. Addressed: the PR body's "Done when, as read" bullet says Path 6's two lines show as unchecked, its own next step is its first line, and "The manifest tool's real next step keeps coming from its sub-roadmap row in the pointer table, as today." No change needed — `docs/roadmap.md`
+
+### False positives
