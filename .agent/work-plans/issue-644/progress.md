@@ -1172,3 +1172,32 @@ Fix diff a08d2853..7a5b3eaf read in full, plus the merge 64f0f45b. The must-fix 
 - [x] (suggestion, codex; owner call) A standing `done` is never judged again while the item is unchanged, so a reverted implementation stays published as done; the argument for re-judging `partly done` applies to it in part — `.agent/background_checks/done_not_closed_lib/state.py:168`
 - [x] (suggestion, codex) The permission lookup uses the bare slug (gh's default host) while the issue list names `github.com/<slug>`; use the same host for both — `.agent/background_checks/done_not_closed:206`
 - [x] (suggestion) Own-session children, plain-git roadmap read in sitrep_carried, and the clock-skew shortcut stay as recorded in earlier rounds; codex raised them again as must-fix, not re-opened here — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: stays deferred as recorded in earlier rounds; not re-opened (host direction))
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab7243e87d4fd9748, resume 1 of 3)
+
+**PR**: #659 at `4e7bdcd6`
+**Addressed**: Local Review at `64f0f45b` (2026-12-03 16:12 -05:00)
+**Commits**: 487bb827, b6c7ea75, 197351ae, 23ef0dba, 9bee1f1a, 95339176, 04607bbb, 4e7bdcd6
+
+### Actions
+- [x] (must-fix) Duplicate repo name: load_repos searches a name once; the entry the roadmap was read from wins its name wherever it stands, else the first; any other is dropped with a reason and counted in repos_not_searched. test_duplicate_repo_name_keeps_the_roadmap (run level; errors on the old code, where every roadmap item was dropped) and test_roadmap_sha_pinned_by_path (both orders) — `.agent/background_checks/done_not_closed_lib/main.py:105`
+- [x] The helper's out-of-time stop counts as no_time only when its deadline was lowered under 60 s by the time left; at its own cap it stays unknown; test_prepare_bounded_by_the_deadline (a stubbed helper) — `.agent/background_checks/done_not_closed:178`
+- [x] A rev-parse cut by the time cap says "ran out of time resolving default ref <ref>"; test_repo_loading_bounded_by_the_deadline — `.agent/background_checks/done_not_closed_lib/main.py:153`
+- [x] plan.md matched to 698b6242 (then to 04607bbb below) — `.agent/work-plans/issue-644/plan.md:97`
+- [x] change_text shows the message indented four spaces (%w(0,4,4)) and takes only one-space-indented lines as --stat lines; test_message_line_is_no_stat_line — `.agent/background_checks/done_not_closed_lib/evidence.py:248`
+- [x] A roadmap code fence closes only on the same character, at least as long, with nothing after it; test_roadmap_fence_closes_on_its_own_delimiter — `.agent/background_checks/done_not_closed_lib/items.py:259`
+- [x] A standing done is judged again when a repo it was judged against moves (host decision, listed for the owner's veto: the issue's part 5, "checked again only when it or the repo changed"); a shown finding keeps first_seen and a mark wrong on the same text keeps hiding it; background_checks.md and plan.md updated; test_every_verdict_judged_again_when_a_repo_moves and test_state_table — `.agent/background_checks/done_not_closed_lib/state.py:168`
+- [x] The permission lookup names github.com (`gh repo view github.com/<slug>`); the shell suite's stub gh now refuses a bare slug — `.agent/background_checks/done_not_closed:206`
+- [x] Own-session children, plain-git roadmap read in sitrep_carried, clock-skew shortcut — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: stay deferred as recorded in earlier rounds; not re-opened, per the host)
+
+### Tests
+- test_done_not_closed.sh: `=== Results: 51 passed, 0 failed ===`
+- test_done_not_closed_unit.sh: `Ran 108 tests in 30.807s` `OK`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+- test_skill_paths.sh (knowledge text changed): `test_skill_paths: 293 passed, 0 failed`
+- The full pre-commit pass and the other suites were left to the host.
