@@ -56,3 +56,10 @@ Use qualified local branch refs for sitrep reads and cover collisions with an ol
 **Plan**: `.agent/work-plans/issue-638/plan.md` at `a0f4eb32`
 
 The independent plan reviewer found no blockers. The fixture must make a stale tag produce distinguishable history and roadmap results.
+
+## Checkpoint
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (independent plan review ready)
+**When**: 2026-12-03 14:05 -0500
+**By**: Codex CLI Agent (gpt-6.2-sol)
