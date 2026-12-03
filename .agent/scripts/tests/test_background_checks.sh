@@ -907,10 +907,12 @@ test_parent_root_and_root_filter() {
     echo "background_checks=example" > "$d/ws/.agent/projects.d/inst"
     settings "$d" background_checks=example
     bg "$d" run --root inst >/dev/null 2>&1 || true
-    assert_eq "--root inst: only inst's file" "inst" "$(cd "$d/store" && ls)"
+    # The store is listed under LC_ALL=C: a locale's collation can sort
+    # "_workspace" after "inst" (GNU ls in en_US.UTF-8 ignores the "_").
+    assert_eq "--root inst: only inst's file" "inst" "$(cd "$d/store" && LC_ALL=C ls)"
     assert_eq "inst ran" "ran: " "$(st "$d" inst example)"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "a whole run: no file for the parent" "_workspace inst" "$(cd "$d/store" && ls | tr '\n' ' ' | sed 's/ $//')"
+    assert_eq "a whole run: no file for the parent" "_workspace inst" "$(cd "$d/store" && LC_ALL=C ls | tr '\n' ' ' | sed 's/ $//')"
     out="$(bg "$d" mark-wrong fam example "x#1" 2>&1)" || rc=$?
     assert_eq "mark-wrong on the parent: exit 1" "1" "$rc"
     assert_contains "says it is a parent root" "is a parent root" "$out"
