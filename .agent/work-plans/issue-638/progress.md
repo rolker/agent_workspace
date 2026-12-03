@@ -129,3 +129,14 @@ Targeted checks passed: test_sitrep_root.sh (94), test_sitrep_checks.sh (312), t
 No open findings.
 
 Full pass: passed on 6818e2a48954a9c9d8488401f9d00e170a1fec48, contains main 08fe9ea642196522a6549893cbc6696764a41c3e
+
+## Checkpoint
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+**When**: 2026-12-03 15:24 -0500
+**By**: Codex CLI Agent (gpt-6.2-sol)
+
+Owner: merge it
+
+Full pass: passed on 6818e2a48954a9c9d8488401f9d00e170a1fec48, contains main 08fe9ea642196522a6549893cbc6696764a41c3e
