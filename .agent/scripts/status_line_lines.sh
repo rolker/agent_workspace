@@ -69,7 +69,7 @@ STATUS_DIR="$HOME/.claude/agent-status"
 FILE="$STATUS_DIR/$SID"
 RECORD="$STATUS_DIR/.$SID.dir"
 RECORDED=""
-[[ -f "$RECORD" && -r "$RECORD" ]] && IFS= read -r -d '' RECORDED < "$RECORD"
+[[ -f "$RECORD" && -r "$RECORD" ]] && IFS= read -r -d '' RECORDED 2>/dev/null < "$RECORD"
 if [[ "$RECORDED" == "$DIR" ]]; then
     # Recorded in scope before; a file to draw is checked against the scope
     # again (a root may have been unregistered since).
@@ -84,7 +84,9 @@ else
     [[ -f "$FILE" && -r "$FILE" ]] || exit 0
 fi
 
-{ IFS= read -r WORK || true; IFS= read -r STATE || true; } < "$FILE" 2>/dev/null
+# stderr is redirected before the input: a file gone between the test and
+# the open (pruned, or cleared) must print no error into the status line.
+{ IFS= read -r WORK || true; IFS= read -r STATE || true; } 2>/dev/null < "$FILE"
 WORK="${WORK:-}"
 STATE="${STATE:-}"
 WORK="${WORK//[[:cntrl:]]/}"

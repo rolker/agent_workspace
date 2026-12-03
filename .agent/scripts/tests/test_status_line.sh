@@ -270,6 +270,27 @@ out="$(draw status_line_lines.sh "$(payload c2 "$BS_DIR")")"
 [[ "$out" == *"the work"* && "$(cat "$STATUS_DIR/.c2.dir")" == "$BS_DIR" ]] \
     && pass "a folder with a backslash: in scope, drawn, recorded with one backslash" \
     || fail "backslash folder (out=$out record=$(cat "$STATUS_DIR/.c2.dir" 2>/dev/null))"
+# A file that passes the -f/-r tests but cannot be opened (one pruned or
+# cleared between the test and the read looks the same to the open): the
+# draw prints no shell error into the user's status line. /proc/1/maps is
+# such a file for a user that is not root (mode 0444, open checked against
+# ptrace); where it opens, the case is skipped.
+if [[ -f /proc/1/maps && -r /proc/1/maps ]] && ! cat /proc/1/maps >/dev/null 2>&1; then
+    printf 'the work\nWORKING: x\n' > "$STATUS_DIR/c3"
+    ln -sfn /proc/1/maps "$STATUS_DIR/.c3.dir"
+    err="$(draw status_line_lines.sh "$(payload c3 "$WSC")" 2>&1 >/dev/null)"; rc=$?
+    [[ "$rc" -eq 0 && -z "$err" ]] \
+        && pass "a session record that cannot be opened: no error printed" \
+        || fail "unopenable record (rc=$rc stderr=$err)"
+    ln -sfn /proc/1/maps "$STATUS_DIR/c3"
+    out="$(draw status_line_lines.sh "$(payload c3 "$WSC")" 2>&1)"; rc=$?
+    [[ "$rc" -eq 0 && -z "$out" ]] \
+        && pass "a session file that cannot be opened: prints nothing, no error" \
+        || fail "unopenable session file (rc=$rc out=$out)"
+    rm -f "$STATUS_DIR/c3" "$STATUS_DIR/.c3.dir"
+else
+    echo "  SKIP: no file here passes -r but fails to open (/proc/1/maps opens: root?); the unopenable-file cases did not run"
+fi
 
 # ----------------------------------------------- status_line_command.sh ---
 out="$(draw status_line_command.sh "$(payload c1 "$PROOT" "$PROOT/src")")"
