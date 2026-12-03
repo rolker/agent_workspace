@@ -1128,22 +1128,31 @@ class EvidenceTest(Base):
         self.assertIn("alpha: ", dropped[0])
 
     def test_roadmap_sha_pinned_by_path(self):
-        """Suggestion (round 14): the roadmap's sha was pinned by repo name,
-        so a second repos.tsv entry of the same name was resolved at it too
-        (and dropped, the sha being none of its commits). It is pinned to
-        the entry at the path the shim wrote; the other resolves its ref."""
+        """Suggestion (round 14) and must-fix (round 15): the roadmap's sha
+        was pinned by repo name, so a second repos.tsv entry of the same
+        name was resolved at it too; then both entries were kept, though the
+        evidence keys repos by name. A name is searched once: the entry the
+        roadmap was read from wins it, wherever it stands, else the first;
+        any other is dropped, saying so."""
         other = make_repo(self.fx.base, "alpha2", [("x", {"x.txt": "x\n"})], branch_work=False)
-        self.fx.write_repos(f"alpha\t{other}\tmain\t\n")
         self.fx.write_work(
             "roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{self.fx.frob}\t{self.fx.alpha}\n"
         )
-        dropped = []
-        repos = mn.load_repos(self.fx.work, dropped)
-        self.assertEqual(dropped, [])
-        shas = {(r.path, r.sha) for r in repos if r.name == "alpha"}
-        self.assertEqual(
-            shas, {(self.fx.alpha, self.fx.frob), (other, git(other, "rev-parse", "main"))}
-        )
+        for repos_tsv in (
+            f"alpha\t{self.fx.alpha}\tmain\t\nalpha\t{other}\tmain\t\n",
+            f"alpha\t{other}\tmain\t\nalpha\t{self.fx.alpha}\tmain\t\n",
+        ):
+            self.fx.write_work("repos.tsv", repos_tsv)
+            dropped = []
+            repos = mn.load_repos(self.fx.work, dropped)
+            self.assertEqual([(r.name, r.path, r.sha) for r in repos],
+                             [("alpha", self.fx.alpha, self.fx.frob)])  # fmt: skip
+            self.assertEqual(len(dropped), 1, dropped)
+            self.assertIn("names must be unique", dropped[0])
+        # No roadmap pinned: the first entry of a name is searched.
+        self.fx.write_work("roadmap_repo.tsv", "")
+        repos = mn.load_repos(self.fx.work, [])
+        self.assertEqual([r.path for r in repos], [other])
 
     def test_shim_roadmap_read_never_fetches(self):
         """Suggestion (round 2): the shim read the roadmap with plain git
@@ -1908,6 +1917,26 @@ class RunTest(Base):
         self.assertIn("owned by another user", reason)
         self.assertIn("safe.directory", reason)
         self.assertEqual(rx.env()["GIT_CONFIG_GLOBAL"], "/dev/null", "isolation unchanged")
+
+    def test_duplicate_repo_name_keeps_the_roadmap(self):
+        """Must-fix (round 15): with a second repos.tsv entry of the
+        roadmap repo's name listed after it, the evidence kept the second
+        (keyed by name) and read_items dropped every roadmap item with no
+        line and no count. The second entry is dropped and counted; the
+        roadmap items are all read."""
+        self.with_roadmap()
+        self.fx.write_work(
+            "roadmap_repo.tsv",
+            f"alpha\tdocs/roadmap.md\t{self.fx.sha['alpha']}\t{self.fx.alpha}\n",
+        )
+        _, _, counts, _ = self.run_check(ListReader([]), FakeChat(oracle=oracle_for({})))
+        before = counts["items_read"]
+        self.assertGreaterEqual(before, 6, counts)
+        other = make_repo(self.fx.base, "alpha2", [("x", {"x.txt": "x\n"})], branch_work=False)
+        self.fx.write_repos(f"alpha\t{other}\tmain\t\n")
+        _, _, counts, _ = self.run_check(ListReader([]), FakeChat(oracle=oracle_for({})))
+        self.assertEqual(counts["items_read"], before, "every roadmap item is still read")
+        self.assertEqual(counts["repos_not_searched"], 1)
 
     def test_listing_bounded_by_the_deadline(self):
         """Suggestion: the issue lists, the roadmap's blame and the newest

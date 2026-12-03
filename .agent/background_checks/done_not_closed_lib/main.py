@@ -83,7 +83,9 @@ def load_repos(work, dropped=None, end=None):
     the roadmap at that sha and wrote it in roadmap_repo.tsv with the repo's
     name and path, so the entry of that name at that path (never another
     entry of the same name) is read at that sha (checked to be one of its
-    commits) and its ref is not resolved again. A repo that cannot be read is dropped with a line on
+    commits) and its ref is not resolved again. A name is searched once:
+    a second entry of a name already taken (the roadmap's entry wins its
+    name) is dropped. A repo that cannot be read is dropped with a line on
     stderr, and `<name>: <why>` added to `dropped` when given. Git runs with
     no global config, so a safe.directory entry there is not read: a repo
     another user owns is refused by git and dropped with that reason (the
@@ -101,15 +103,30 @@ def load_repos(work, dropped=None, end=None):
         for r in read_tsv(os.path.join(work, "roadmap_repo.tsv"))[:1]
         if len(r) >= 4 and rx.SHA_RE.match(r[2])
     }
+    rows = [r for r in rows if len(r) >= 3]
+    # One entry per name: the evidence, the model's tools and the state key
+    # repos by name. The entry the roadmap was read from wins its name, or
+    # else the first; any other is dropped, saying so.
+    keep = {}
+    for i, r in enumerate(rows):
+        if r[0] not in keep or (r[0], _real(r[1])) in pinned:
+            keep[r[0]] = i
     repos = []
-    for r in rows:
-        if len(r) < 3:
-            continue
+    for i, r in enumerate(rows):
         name, path, ref = r[0], r[1], r[2]
         slug = r[3] if len(r) > 3 else ""
         key = (name, _real(path))
         want = pinned.get(key, ref)
         why = ""
+        if keep[name] != i:
+            why = "another repo has the name %s (%s), which is searched; names must be unique" % (
+                name,
+                rows[keep[name]][1],
+            )
+            print("repo %s (%s): %s; not searched" % (name, path, why), file=sys.stderr)
+            if dropped is not None:
+                dropped.append("%s: %s" % (name, why))
+            continue
         try:
             res = rx.run(rx.argv_resolve_commit(path, want), timeout=left())
             sha = res.out.strip()
