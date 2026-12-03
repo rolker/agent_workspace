@@ -1001,3 +1001,22 @@ Full pass: failed on 537f970deaddbb7ef85592f900178faa37168ee3, contains main fd8
     AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display ":0"); review in chat instead (see --help)
 
 Every other hook and the other 66 suites passed. This is the failure of issue 637 on this machine; the branch changes no review-viewer file. To fix after publishing, in the first fix round: the round 3 suggestion, and the test "a whole run: no file for the parent" of `test_background_checks.sh`, which fails on another machine of the owner's (expected `_workspace inst`, actual `inst _workspace`: a listing compared in locale order), recorded on issue 649's timeline on 2026-12-02.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 08:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #659 at `cb7a3eb`
+**Sources**: 2 (Local Review (Pre-Push) @ `b37065b` (covers cb7a3eb via bookkeeping), publish checkpoint's known defect; CI rollup empty)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No reviews and no conversation comments on the pull request; no check-run on the head (the workspace's CI does not run on pull requests, `ci_wait` is `never`). Round 3 of the pre-push review approved.
+
+### Findings
+- [ ] (must-fix, publish checkpoint) The test "a whole run: no file for the parent" compares the store listing in locale order and fails on another machine (expected `_workspace inst`, got `inst _workspace`). The order comes from the test's own `ls` in `$d/store`, not from the runner's output: the runner only creates the two store files. Fix in the test: list with `LC_ALL=C ls` (C order puts `_` (0x5F) before `i`, so the expected string stays `_workspace inst`), as the file already does with `LC_ALL=C` elsewhere — `.agent/scripts/tests/test_background_checks.sh:913`
+- [ ] (suggestion, Local Review (Pre-Push) @ b37065b, covers cb7a3eb via bookkeeping) A path with a space comes out of git diff as `+++ b/a b.txt<TAB>`, so change_diff records "a b.txt\t" as shown and a citation of that file seen only through a diff is refused (fails closed: "uncited"); strip a trailing tab, and add a test with a spaced file name. Still present at head — `.agent/background_checks/done_not_closed_lib/evidence.py:265`
+
+### False positives
