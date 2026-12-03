@@ -299,6 +299,13 @@ if [[ -f /proc/1/maps && -r /proc/1/maps ]] && ! cat /proc/1/maps >/dev/null 2>&
         && pass "a session file that cannot be opened: prints nothing, no error" \
         || fail "unopenable session file (rc=$rc out=$out)"
     rm -f "$STATUS_DIR/c3" "$STATUS_DIR/.c3.dir"
+    # agent_status.sh reads the same record: no shell error either.
+    ln -sfn /proc/1/maps "$STATUS_DIR/.c4.dir"
+    err="$(as "$WSC" c4 "w" "WORKING: x" 2>&1 >/dev/null)"; rc=$?
+    [[ "$rc" -eq 0 && -z "$err" && -f "$STATUS_DIR/c4" ]] \
+        && pass "agent_status.sh with a folder record that cannot be opened: no error, written by the shell's folder" \
+        || fail "agent_status.sh, unopenable record (rc=$rc stderr=$err)"
+    rm -f "$STATUS_DIR/c4" "$STATUS_DIR/.c4.dir"
 else
     echo "  SKIP: no file here passes -r but fails to open (/proc/1/maps opens: root?); the unopenable-file cases did not run"
 fi

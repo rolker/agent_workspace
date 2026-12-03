@@ -49,7 +49,7 @@
 set -u
 
 _SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
-WS_ROOT="$(cd "$(dirname "$_SELF")/../.." 2>/dev/null && pwd)" || exit 0
+WS_ROOT="$(CDPATH='' cd -- "$(dirname -- "$_SELF")/../.." 2>/dev/null && pwd)" || exit 0
 
 usage() {
     echo "usage: agent_status.sh \"<the work, in plain words>\" \"<WAITING ON YOU:|BLOCKED:|WORKING:|DONE: ...>\" | --show | --clear" >&2
@@ -94,7 +94,7 @@ FILE="$STATUS_DIR/$SID"
 # recorded it, else this shell's folder (header).
 STARTED=""
 [[ -f "$STATUS_DIR/.$SID.dir" && -r "$STATUS_DIR/.$SID.dir" ]] \
-    && IFS= read -r -d '' STARTED < "$STATUS_DIR/.$SID.dir"
+    && IFS= read -r -d '' STARTED 2>/dev/null < "$STATUS_DIR/.$SID.dir"
 if [[ -n "$STARTED" ]]; then
     if ! status_line_in_scope "$WS_ROOT" "$STARTED"; then
         echo "status line: this session's folder ($STARTED) is outside the workspace checkout and registered roots, so no status line is drawn for it -- nothing written" >&2

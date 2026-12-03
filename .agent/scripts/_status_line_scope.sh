@@ -29,8 +29,8 @@ STATUS_LINE_OPT_IN_FILE="${HOME}/.claude/agent-workspace-status-line"
 status_line_in_scope() {
     local ws="$1" dir="$2" abs wsabs
     [[ -n "$ws" && -n "$dir" ]] || return 1
-    abs="$(cd "$dir" 2>/dev/null && pwd -P)" || return 1
-    wsabs="$(cd "$ws" 2>/dev/null && pwd -P)" || return 1
+    abs="$(CDPATH='' cd -- "$dir" 2>/dev/null && pwd -P)" || return 1
+    wsabs="$(CDPATH='' cd -- "$ws" 2>/dev/null && pwd -P)" || return 1
     if [[ "$abs" == "$wsabs" || "$abs" == "$wsabs/"* ]]; then
         return 0
     fi

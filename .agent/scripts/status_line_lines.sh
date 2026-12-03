@@ -42,7 +42,7 @@
 set -u
 
 _SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
-WS_ROOT="$(cd "$(dirname "$_SELF")/../.." 2>/dev/null && pwd)" || exit 0
+WS_ROOT="$(CDPATH='' cd -- "$(dirname -- "$_SELF")/../.." 2>/dev/null && pwd)" || exit 0
 
 # shellcheck source=_status_line_scope.sh
 source "$WS_ROOT/.agent/scripts/_status_line_scope.sh" 2>/dev/null || exit 0

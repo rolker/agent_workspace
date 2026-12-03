@@ -20,8 +20,8 @@
 set -u
 
 _SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
-SCRIPTS="$(cd "$(dirname "$_SELF")" 2>/dev/null && pwd)" || exit 0
-WS_ROOT="$(cd "$SCRIPTS/../.." 2>/dev/null && pwd)" || exit 0
+SCRIPTS="$(CDPATH='' cd -- "$(dirname -- "$_SELF")" 2>/dev/null && pwd)" || exit 0
+WS_ROOT="$(CDPATH='' cd -- "$SCRIPTS/../.." 2>/dev/null && pwd)" || exit 0
 
 # shellcheck source=_status_line_scope.sh
 source "$SCRIPTS/_status_line_scope.sh" 2>/dev/null || exit 0
@@ -45,7 +45,7 @@ MODEL="${F[2]:-}"
 [[ -n "$SCOPE_DIR" ]] || exit 0
 status_line_in_scope "$WS_ROOT" "$SCOPE_DIR" || exit 0
 
-NAME="$(basename "${CUR_DIR:-$SCOPE_DIR}")"
+NAME="$(basename -- "${CUR_DIR:-$SCOPE_DIR}")"
 LINE="${NAME//[[:cntrl:]]/}"
 [[ -n "$MODEL" ]] && LINE="$LINE  ${MODEL//[[:cntrl:]]/}"
 printf '%s\n' "$LINE"
