@@ -34,7 +34,9 @@ CONSIDER_HEADING = re.compile(r"^(#{1,6})\s+(?:to consider|unphased)\b", re.I)
 HEADING = re.compile(r"^(#{1,6})\s")
 BULLET = re.compile(r"^[-*]\s+(.*)$")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*")
-FENCE = re.compile(r"^\s*(```|~~~)")
+# A code fence: three or more backticks or tildes. It closes only on a line
+# of the same character, at least as long, with nothing after it.
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ISSUE_REF = re.compile(r"#\d")
 
 
@@ -253,13 +255,21 @@ class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
     def _bullets(self):
         out = []
         level = 0
-        fence = False
+        fence = None  # the open fence's delimiter
         cur = None
         for n, raw in enumerate(self.text.splitlines(), 1):
-            if FENCE.match(raw):
-                fence = not fence
-                continue
+            f = FENCE.match(raw)
             if fence:
+                if (
+                    f
+                    and f.group(1)[0] == fence[0]
+                    and len(f.group(1)) >= len(fence)
+                    and not f.group(2).strip()
+                ):
+                    fence = None
+                continue
+            if f:
+                fence = f.group(1)
                 continue
             h = HEADING.match(raw)
             if h:

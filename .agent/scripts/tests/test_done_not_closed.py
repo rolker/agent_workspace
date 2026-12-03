@@ -519,6 +519,22 @@ class ReaderTest(Base):
         self.assertIsNotNone(lst.items[0].since, "a row's date comes from blame")
         self.assertEqual(lst.complete_repos, {"alpha"})
 
+    def test_roadmap_fence_closes_on_its_own_delimiter(self):
+        """Suggestion (round 15): any line starting with three backticks or
+        tildes toggled the fence, so a four-backtick block holding a
+        three-backtick example ended early and its content read as notes.
+        A fence closes only on the same character, at least as long, with
+        nothing after it."""
+        text = (
+            "## To Consider\n\n"
+            "````markdown\n```\n- **Inside four**: not a note\n```\n````\n\n"
+            "~~~\n```\n- **Inside tilde**: not a note\n~~~~\n\n"
+            "```\n``` not a closer\n- **Inside info**: not a note\n```\n\n"
+            "- **After**: a note\n"
+        )
+        lst = it.RoadmapReader("alpha", [], text, {}).list()
+        self.assertEqual([i.title for i in lst.items], ["After"])
+
     def test_roadmap_ids_never_collide(self):
         """Suggestion (round 2): two notes "X" and a note "X~2" shared the
         id "x~2", and an untitled row's "line 7" matched a note "Line 7".
