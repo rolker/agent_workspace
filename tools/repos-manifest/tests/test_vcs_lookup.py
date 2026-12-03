@@ -23,16 +23,20 @@ from repos_manifest.yamlload import Refusal
 # The real `vcs`, found as the tool finds it (absolute PATH entries, then beside Python), before
 # a test narrows PATH or moves `sys.executable`.
 REAL_VCS = gitenv.find_vcs()
+# The PATH the tests were started with, which the recording stub gives back to the real `vcs`:
+# under `only_git`'s PATH an `#!/usr/bin/env python3` script or a pyenv/asdf shim cannot start.
+RUNNER_PATH = os.environ.get("PATH", "")
 
 
 def _recording_vcs(folder: Path, log: Path, label: str) -> Path:
     """A `vcs` in `folder` that appends `label` and its arguments to `log`, then runs the real
-    one."""
+    one under the PATH the tests were started with."""
     folder.mkdir(parents=True, exist_ok=True)
     stub = folder / "vcs"
     quote = shlex.quote
     stub.write_text(
         f'#!/bin/sh\necho {quote(label)} "$*" >> {quote(str(log))}\n'
+        f"PATH={quote(RUNNER_PATH)}\nexport PATH\n"
         f'exec {quote(str(REAL_VCS))} "$@"\n'
     )
     stub.chmod(0o755)
