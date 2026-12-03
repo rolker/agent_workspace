@@ -1,0 +1,114 @@
+# Agent CLI compatibility guide
+
+Use this guide to choose how a workspace feature should run under more
+than one agent CLI. For workspace architecture and implementation
+decisions, see the [cross-CLI integration design](../../docs/agent-cli/design.md).
+
+## Compare CLI mechanisms
+
+### Instruction discovery
+
+| CLI | How project instructions load |
+| --- | --- |
+| Claude Code | Loads `CLAUDE.md`. An `@path/to/file` line in that file can import shared instructions, with relative paths resolved from the importing file. |
+| Codex CLI | Loads `AGENTS.md` from the repository root down to the working directory. At each level, `AGENTS.override.md` takes precedence over `AGENTS.md` in the same directory. |
+| Antigravity CLI (`agy`) | Loads `AGENTS.md`, `GEMINI.md`, and `.agents/` customizations from the launch directory and its parents through the repository root. |
+
+Keep shared instructions in one source. Where a host uses a different
+entry file, use its documented import or a short instruction to read
+the shared file. Check the instructions loaded from both the repository
+root and any subdirectory the workflow supports. See
+[Claude Code instruction imports](https://code.claude.com/docs/en/memory#import-additional-files),
+[Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
+and [Antigravity customization discovery](https://antigravity.google/docs/customization-discovery/).
+
+### Skill discovery
+
+| CLI | Repository skills | User-scoped skills | Invocation |
+| --- | --- | --- | --- |
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` or a user-installed plugin. The workspace plugin gives its skills a namespace. | `/<skill>` or `/<plugin>:<skill>` |
+| Codex CLI | `.agents/skills/` | `~/.agents/skills/`. Codex follows symlinked skill directories. | Select from `/skills` or mention `$<skill>`. |
+| Antigravity CLI (`agy`) | `.agents/skills/` | `~/.gemini/config/skills/`, shared with the Antigravity app. Configured skill paths and plugins can also supply skills. | `/<skill>` in the interactive CLI. |
+
+See [Claude Code skills](https://code.claude.com/docs/en/skills),
+[Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills),
+and [Antigravity skills](https://antigravity.google/docs/skills). The
+[Gemini CLI adapter](../instructions/gemini-cli.instructions.md) and
+[Copilot adapter](../../.github/copilot-instructions.md) cover workspace
+setup for those clients.
+
+Keep shared skill content in `SKILL.md` and use each client's discovery
+mechanism. Check how the client handles a user skill with the same name
+as a project skill before choosing names or writing skill-to-skill
+handoffs.
+
+### Session startup and working directory
+
+| Capability | Claude Code | Codex CLI |
+| --- | --- | --- |
+| Load context at startup | `SessionStart` runs from Claude settings. The workspace uses it to render context for the registered project. | `SessionStart` can be configured in user or trusted project settings. It accepts plain text or structured context output. |
+| Select where a command runs | Workspace recipes can enter a worktree in the session shell. | Use an explicit working directory for each tool call. A directory change in one shell call does not carry into the next. |
+
+See the [workspace startup hook](../../.claude/hooks/session_start_project_layer.sh),
+[Codex hooks](https://learn.chatgpt.com/docs/hooks#sessionstart), and
+[worktree guide](../WORKTREE_GUIDE.md). For Antigravity's repository and
+user configuration layers, see
+[Antigravity customization discovery](https://antigravity.google/docs/customization-discovery/).
+
+For shared scripts, pass the working directory or resolve it explicitly.
+Use `worktree_enter.sh --print-path` when a caller needs the path for
+later commands. Set the actual runtime identity in the shell that
+performs the signed operation. Keep project and repository checks in the
+scripts, since the CLI controls sandboxing and approvals. See the
+[identity strategy](../AI_IDENTITY_STRATEGY.md).
+
+### Delegation and messaging
+
+| Scope | Claude Code | Codex |
+| --- | --- | --- |
+| Within a group of agents | Agent-team members can message teammates by name. | The parent can send follow-up instructions to its subagents and collect their results. |
+| Between independent sessions | Claude documents messages from other Claude Code sessions. | Some clients expose follow-up prompts by thread ID. Check what the current client exposes before relying on this mechanism. |
+| Across machines | The workspace owner uses Remote Control-enabled sessions for user-initiated messages across machines. | Availability depends on the client and must be verified for the intended setup. |
+
+See [Claude agent teams](https://code.claude.com/docs/en/agent-teams#context-and-communication),
+[Claude Remote Control](https://code.claude.com/docs/en/remote-control),
+and [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents#orchestration-and-thread-controls).
+The workspace uses direct messages for user-initiated coordination.
+Automated workflow handoffs use issue records. See the
+[workspace wait patterns](agent_wait_patterns.md) for running and
+monitoring background work.
+
+### Headless execution and results
+
+| CLI | Prompt and final result | What the workspace review runner checks |
+| --- | --- | --- |
+| Claude Code | The runner sends the prompt on stdin to `claude -p --output-format json` and reads `.result` from the result object. | The exit code, result subtype, structured error fields, and a nonempty result. |
+| Codex CLI | The runner sends the prompt on stdin to `codex exec` and reads the file named by `--output-last-message`. | The exit code and a nonempty final-message file. An aborted turn can exit zero with no final message. |
+| Antigravity CLI (`agy`) | The runner sends a `stream-json` prompt on stdin in print mode and reads the final `result` event from the output stream. | The exit code, timeout signal, result status, and response. The runner also records tool denials that affect a usable result. |
+
+Give the caller a common result contract and let each runner interpret
+its CLI's output. Test an interrupted or denied run alongside a successful
+one to verify that partial output cannot pass as a completed result. See
+the [Codex and Claude runner](../scripts/_cli_review.sh) and the
+[Antigravity runner](../scripts/_agy_review.sh).
+
+## Validate a portable feature
+
+1. **Define the behavior the user needs.** Name the CLI, client surface,
+   and session scope the feature should support. Identify which parts can
+   use shared scripts and which depend on host discovery or tool APIs.
+2. **Test from a fresh session.** Set up the feature through the intended
+   entry point and check both discovery and execution. For project
+   features, use an external registered project when supported and check
+   an unrelated directory if the feature should be scoped to registered
+   projects. Avoid relying on another host's existing configuration
+   unless that dependency is part of the design.
+3. **Exercise the relevant boundaries independently.** For example,
+   check project resolution separately from startup context, command
+   working directory separately from permission prompts, and local
+   subagent messaging separately from cross-session or cross-machine
+   delivery.
+4. **Repeat on each target host.** Record the CLI version, client,
+   configuration, and result in the issue or design that owns the change.
+   Use failures to identify the smallest host-specific change, and update
+   this guide when the results establish a reusable pattern.

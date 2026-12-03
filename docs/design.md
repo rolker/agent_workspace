@@ -217,6 +217,10 @@ daily, not on pull requests ([Merge gate](#merge-gate)).
 
 ## Sessions and roots
 
+The [cross-CLI integration design](agent-cli/design.md) owns how each host
+loads workspace skills and context in a registered project. It uses the
+shared registry and guarded scripts described here.
+
 **Now**
 
 Status: `decided`

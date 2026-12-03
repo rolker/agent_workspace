@@ -194,15 +194,17 @@ the first of `docs/roadmap.md`, `docs/ROADMAP.md` and `ROADMAP.md` (#551).
 | Design later: kinds of work beyond coding issues (Path 2) | |
 | Design later: knowledge as a part of its own, in three tiers (Path 4) | |
 
-The parts with a roadmap of their own (ADR-0022): the manifest tool,
-whose checks are relative to its own directory, and the workspace's
-manifest support, whose checks are relative to this root. The manifest
-tool belongs to Path 6 and the workspace's manifest support to Path 1.
+The manifest tool, workspace manifest support, and cross-CLI integration
+each have their own roadmap (ADR-0022). The manifest tool's checks are
+relative to its own directory. The other checks are relative to the
+workspace root. The manifest tool belongs to Path 6 and the workspace's
+manifest support to Path 1.
 
 | Sub-roadmap | Root |
 |-------------|------|
 | `tools/repos-manifest/docs/roadmap.md` | `tools/repos-manifest` |
 | `docs/manifest/roadmap.md` | . |
+| `docs/agent-cli/roadmap.md` | . |
 
 Things set aside for good are under [Decided Against](#decided-against).
 

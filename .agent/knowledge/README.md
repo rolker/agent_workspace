@@ -8,6 +8,7 @@ version-controlled and apply whichever projects are registered
 - **[VS Code Setup Guide](vscode_setup.md)**: Makefile tasks, C++/Python IntelliSense, worktree workflow, and Claude Code extension integration.
 
 ## Agent Workflows
+- **[Agent CLI Compatibility](agent_cli_compatibility.md)**: Shared workflow patterns, host-specific setup, and external-project verification.
 - **[Skill Workflows](skill_workflows.md)**: Per-issue lifecycle sequence, governance skill index, and utility skill catalog.
 - **[Host Standing Rules](host_standing_rules.md)**: The owner's standing rules for a session that drives issues and talks to him, each with its reason; read by `/orchestrator` and, by hand, by Codex or Gemini hosts.
 - **[Principles Review Guide](principles_review_guide.md)**: Evaluation criteria for workspace principles and ADRs. Used by lifecycle skills (triage, planning, review) and as a manual checklist.
