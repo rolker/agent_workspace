@@ -980,3 +980,24 @@ Scope: the round-2 entry's findings and `git diff cc567977 90167435`, plus merge
 
 ### Findings
 - [ ] (suggestion) A path with a space comes out of git diff as `+++ b/a b.txt<TAB>`, so change_diff records "a b.txt\t" as shown and a citation of that file seen only through a diff is refused (fails closed: "uncited"); strip a trailing tab — `.agent/background_checks/done_not_closed_lib/evidence.py:265`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:10 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+The owner's answer: "Publish (Recommended)", to "Publish the issue checker's pull request with the F2 failure recorded as the known one?"
+
+Round 3 of the pre-push review of part (b) approved with no must-fix and one suggestion (`evidence.py:265`, a path with a space cited from a diff). The host's full pass did not pass, so the answer was the owner's:
+
+Full pass: failed on 537f970deaddbb7ef85592f900178faa37168ee3, contains main fd83ef95d787e787fb0591f8ce07d2a204270ec1
+
+`run_script_tests: 1 of 67 suites failed in 275s: test_review_viewer.sh`:
+
+    FAIL: test_unsearchable_notes_folder_exits_1_one_line (test_review_viewer.CliTest.test_unsearchable_notes_folder_exits_1_one_line)
+    AssertionError: 2 != 1 : review_viewer: cannot open a window (couldn't connect to display ":0"); review in chat instead (see --help)
+
+Every other hook and the other 66 suites passed. This is the failure of issue 637 on this machine; the branch changes no review-viewer file. To fix after publishing, in the first fix round: the round 3 suggestion, and the test "a whole run: no file for the parent" of `test_background_checks.sh`, which fails on another machine of the owner's (expected `_workspace inst`, actual `inst _workspace`: a listing compared in locale order), recorded on issue 649's timeline on 2026-12-02.
