@@ -292,3 +292,20 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 
 ### Findings
 - [ ] (suggestion) Path 3 fixture has three empty Check cells (C2, C4, C5); the `P3 1/5` summary and first-next-step assertions would still pass if C4 or C5 turned false. Assert each empty cell's `unchecked`/`none` row, or use fewer empty cells (Codex) — `.agent/scripts/tests/test_sitrep_checks.sh:2406`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 08:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2a5f960c80f1f229, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #660 at `31dfe86`
+**Sources**: 2 (Local Review (Codex cold read) @ `ee528a2` (covers `31dfe86` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, fix before merge, Local Review @ `ee528a2`, covers head via bookkeeping) The new six-path test asserts only F1/F2's rows; Path 3's empty cells C4 and C5 are unasserted, and the `P3 1/5` summary counts only true lines, so C4 or C5 reading `false` would pass. F1/F2 catch a blanket empty-cell regression, but not one that depends on the row before: C4 is the only empty cell right after a `false` row (C3), so a reader that carried the previous row's result into an empty cell would turn C4 false undetected. The test is new in this PR and the fix is one assertion beside the F1/F2 one: `awk -F'\t' '$1 == "line" && ($2 == "C2" || $2 == "C4" || $2 == "C5") { print $2 "\t" $3 "\t" $4 }'` equal to `C2\tunchecked\tnone\nC4\tunchecked\tnone\nC5\tunchecked\tnone` — `.agent/scripts/tests/test_sitrep_checks.sh`
+
+### False positives
