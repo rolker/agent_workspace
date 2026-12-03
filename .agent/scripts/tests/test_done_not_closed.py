@@ -1943,6 +1943,30 @@ class RunTest(Base):
         self.run_check(reader, FakeChat(), deadline=time.time() + jd.WRITE_SLACK - 5)
         self.assertEqual(reader.asked, [])
 
+    def test_repo_loading_bounded_by_the_deadline(self):
+        """Suggestion (round 14): load_repos' ref resolutions and
+        partial-clone checks ran with the 60 s per-call cap, not
+        BG_DEADLINE. Each is capped at the time left (less the time to
+        write the files); with none left the repos are dropped, saying so."""
+        stub = os.path.join(self.fx.base, "slowrev")
+        real = shutil.which("git")
+        write(
+            os.path.join(stub, "git"),
+            '#!/bin/sh\ncase "$*" in\n  *rev-parse*) sleep 60 ;;\nesac\n' f'exec {real} "$@"\n',
+        )
+        os.chmod(os.path.join(stub, "git"), 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = stub + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        t0 = time.monotonic()
+        rc, *_ = self.run_check(
+            ListReader([issue(1, "x")]), FakeChat(), deadline=time.time() + jd.WRITE_SLACK + 3
+        )
+        took = time.monotonic() - t0
+        self.assertEqual(rc, 75)
+        self.assertLess(took, 12, f"the slow resolutions were cut at the deadline ({took:.1f}s)")
+        self.assertIn("no repo searchable", self.reason())
+
     def test_every_list_failed_fails(self):
         rc, findings, *_ = self.run_check(self.reader(fail=True), FakeChat())
         self.assertEqual(rc, 1)

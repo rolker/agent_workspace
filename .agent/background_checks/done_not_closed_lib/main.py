@@ -77,7 +77,7 @@ def read_text(path):
         return ""
 
 
-def load_repos(work, dropped=None):
+def load_repos(work, dropped=None, end=None):
     """Repos from repos.tsv with their default ref resolved to a sha, except
     the repo that holds the roadmap: the shim resolved its ref once, read
     the roadmap at that sha and wrote it in roadmap_repo.tsv with the repo's
@@ -87,7 +87,13 @@ def load_repos(work, dropped=None):
     stderr, and `<name>: <why>` added to `dropped` when given. Git runs with
     no global config, so a safe.directory entry there is not read: a repo
     another user owns is refused by git and dropped with that reason (the
-    isolation stays)."""
+    isolation stays). Each git call is capped at the time left before `end`
+    (a time.monotonic() value; None: the per-call cap only), and one with no
+    time left is not started: its repo is dropped, saying so."""
+
+    def left():
+        return rx.CALL_TIMEOUT if end is None else end - time.monotonic()
+
     rows = read_tsv(os.path.join(work, "repos.tsv"))
     rx.allow_repos([r[1] for r in rows if len(r) >= 3])
     pinned = {
@@ -105,7 +111,7 @@ def load_repos(work, dropped=None):
         want = pinned.get(key, ref)
         why = ""
         try:
-            res = rx.run(rx.argv_resolve_commit(path, want))
+            res = rx.run(rx.argv_resolve_commit(path, want), timeout=left())
             sha = res.out.strip()
             if res.rc != 0 or not rx.SHA_RE.match(sha) or key in pinned and sha != want:
                 why = _unreadable(res, want)
@@ -116,7 +122,7 @@ def load_repos(work, dropped=None):
             if dropped is not None:
                 dropped.append("%s: %s" % (name, why))
             continue
-        repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path)))
+        repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path, left())))
     return repos
 
 
@@ -136,10 +142,11 @@ def _unreadable(res, ref):
     return "default ref %s does not resolve%s" % (ref, ": " + first[:200] if first else "")
 
 
-def is_partial(path):
-    """True when the repo is a partial clone: a promisor pack in its objects."""
+def is_partial(path, timeout=rx.CALL_TIMEOUT):
+    """True when the repo is a partial clone: a promisor pack in its objects
+    (False when that cannot be told in the time given)."""
     try:
-        res = rx.run(rx.argv_common_dir(path))
+        res = rx.run(rx.argv_common_dir(path), timeout=timeout)
     except (rx.Refused, rx.TimeUp):
         return False
     common = res.out.strip()
@@ -275,7 +282,11 @@ class Run:  # pylint: disable=too-many-instance-attributes
         if not self.model:
             raise Skip("no model set")
         dropped = []
-        repos = load_repos(self.work, dropped)
+        repos = load_repos(
+            self.work,
+            dropped,
+            end=time.monotonic() + self.deadline - self.clock() - jd.WRITE_SLACK,
+        )
         self.counts["repos_not_searched"] = len(dropped)
         if not repos and dropped:
             raise Skip("no repo searchable (%s)" % "; ".join(dropped))
