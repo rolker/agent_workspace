@@ -349,10 +349,10 @@ def _init(
                 place = FetchFrom(check_prefix(fetch_from, "--fetch-from"))
             except ManifestError as exc:
                 raise ManifestError(f"{exc}; nothing was set up") from None
-        env = None
+        env = vcs = None
         if git_form:
             # git reads the manifest, so the tools are checked before the read.
-            env = require_tools()
+            vcs, env = require_tools()
             read_from = location
             if place is not None:
                 try:
@@ -391,8 +391,8 @@ def _init(
                         f"{system.joinpath(*parts)}: exists, and init would create it",
                         "Move it out of the way, or set up in another directory",
                     )
-        if env is None:
-            env = require_tools()
+        if env is None or vcs is None:
+            vcs, env = require_tools()
         if not yes and not sys.stdin.isatty():
             raise Refusal(
                 "the input is not a terminal, so init cannot ask before it sets up",
@@ -405,7 +405,7 @@ def _init(
         make_system_dir(system, config, lambda: made.append(True))
         try:
             with reporting_oserror():
-                results = sync_distros(system, config, plan, env)
+                results = sync_distros(system, config, plan, env, vcs)
         except ManifestError as exc:
             raise ManifestError(f"{exc}; the system is set up: {FINISH}") from None
     print("The system is set up.")

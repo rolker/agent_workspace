@@ -1,4 +1,5 @@
-"""`git` on PATH, new enough, and the environment every `git` and `vcs` of a run is given.
+"""`git` on PATH, new enough, and the environment every `git` and `vcs` of a run is given; and
+where a program the tool runs is found (`find_program`, `find_vcs`).
 
 Its own module, imported by ``sync.py``, ``status.py`` and ``fetch.py``, so that reading a
 manifest from a git repo gets the same environment as every other git the tool runs without
@@ -11,7 +12,8 @@ import os
 import re
 import shutil
 import subprocess
-from typing import Dict
+import sys
+from typing import Dict, Optional, Sequence
 
 from .yamlload import Refusal
 
@@ -19,6 +21,50 @@ Env = Dict[str, str]
 
 # Named by `git rev-parse --local-env-vars` but carrying configuration, not a repository's place.
 CONFIGURATION_VARIABLES = frozenset({"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"})
+
+
+def find_program(name: str, also: Sequence[str] = ()) -> Optional[str]:
+    """`name` as an absolute path, looked for in the absolute entries of PATH and then in each
+    folder of `also`. Empty and relative PATH entries are passed over: they would be read
+    against whatever directory the program is later run in, not the directory the tool was
+    started in. A folder of `also` is one literal path, never split at `os.pathsep`: the
+    folder beside Python may hold a `:`. The path is the one found, not collapsed with
+    `abspath`: in an entry such as `/opt/link/../bin`, `..` is taken after `link` is followed,
+    and collapsing it would name another file."""
+    entries = os.environ.get("PATH", "").split(os.pathsep)
+    usable = [entry for entry in entries if entry and os.path.isabs(entry)]
+    found = shutil.which(name, path=os.pathsep.join(usable)) if usable else None
+    if found is not None:
+        return found
+    for folder in also:
+        if not folder or not os.path.isabs(folder):
+            continue
+        candidate = os.path.join(folder, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def beside_python() -> str:
+    """The directory of the Python running this tool, where a program installed in the same
+    environment (a virtual environment, pipx, uv tool) has its command; "" when Python does not
+    know its own path. Neither `realpath` nor `abspath`: under pipx or uv tool the interpreter
+    is a link into the base Python, and following it would leave the environment's own `bin/`;
+    and collapsing a `..` after a link, as `abspath` does, could name another directory. A
+    relative path is joined to the current directory as it is."""
+    if not sys.executable:
+        return ""
+    executable = sys.executable
+    if not os.path.isabs(executable):
+        executable = os.path.join(os.getcwd(), executable)
+    return os.path.dirname(executable)
+
+
+def find_vcs() -> Optional[str]:
+    """`vcs` on PATH, or beside the Python running this tool (vcs2l installed with the tool's
+    `vcs` extra), as an absolute path; None when neither has one."""
+    beside = beside_python()
+    return find_program("vcs", [beside] if beside else [])
 
 
 def require_git() -> Env:

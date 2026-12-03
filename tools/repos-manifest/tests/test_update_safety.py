@@ -588,13 +588,14 @@ def test_what_status_reaches_in_update_neither_writes_nor_asks_origin():
 def test_what_status_reaches_in_sync_writes_nothing():
     reached = _walk(Path(sync_module.__file__), STATUS_MAY_CALL["sync"])
     assert {"resolve_all", "layer_moved", "plan_distros"} <= set(reached)
-    assert "require_tools" not in reached  # `vcs` is never run
+    assert not {"require_tools", "require_vcs"} & set(reached)  # `vcs` is never run
     _subprocess_words_only(reached, 0)  # sync's own code runs no command for status
 
 
 def test_what_status_reaches_in_gitenv_runs_two_reading_commands():
     reached = _walk(Path(gitenv_module.__file__), STATUS_MAY_CALL["gitenv"])
     assert {"require_git", "require_git_version"} <= set(reached)
+    assert "find_vcs" not in reached  # nor looked for
     _subprocess_words_only(reached, 2)  # `git rev-parse --local-env-vars` and `git --version`
 
 
