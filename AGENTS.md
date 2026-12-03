@@ -2,8 +2,8 @@
 
 Shared rules for all AI agents working in this workspace. For framework-specific
 setup (environment, identity, features), see your framework's adapter file:
-- Claude Code: [`CLAUDE.md`](CLAUDE.md); Codex CLI: [`CODEX.md`](CODEX.md); GitHub Copilot: [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
-- Gemini CLI: [`.agent/instructions/gemini-cli.instructions.md`](.agent/instructions/gemini-cli.instructions.md); other: [`.agent/AGENT_ONBOARDING.md`](.agent/AGENT_ONBOARDING.md)
+- Claude Code: [`CLAUDE.md`](CLAUDE.md); GitHub Copilot: [`.github/copilot-instructions.md`](.github/copilot-instructions.md); Codex and Antigravity (`agy`) read this file directly
+- Differences between CLIs: [`.agent/knowledge/agent_cli_compatibility.md`](.agent/knowledge/agent_cli_compatibility.md); other: [`.agent/AGENT_ONBOARDING.md`](.agent/AGENT_ONBOARDING.md)
 
 ## Terminology
 

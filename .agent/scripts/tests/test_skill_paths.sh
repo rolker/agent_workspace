@@ -37,7 +37,7 @@
 #      Makefile. Prose that only names the skill passes. History records are
 #      exempt by rule: work plans (.agent/work-plans/) and inspiration
 #      digests (.agent/knowledge/inspiration_*).
-#      NOT guarded: docs/, README.md, CODEX.md, CLAUDE.md and
+#      NOT guarded: docs/, README.md, CLAUDE.md and
 #      .github/copilot-instructions.md. CI runs `make lint`, i.e.
 #      `pre-commit run --all-files`, which runs this same hook over the same
 #      pathspec, so CI does not read them either; and widening the pathspec
@@ -1272,12 +1272,12 @@ for p in paras:
         print("a Path paragraph the sit-rep cannot read (number, bold name, first sentence): " + p[:80])
         continue
     nums.append(int(m.group(2)))
-if nums != [1, 2, 3, 4, 5, 6]:
-    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 6 in order" % nums)
+if nums != [1, 2, 3, 4, 5, 6, 7]:
+    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 7 in order" % nums)
 PYPATHS
 )"
 if [[ -f "$ROADMAP" && -z "$paths_out" ]]; then
-    pass "roadmap: Path 1 to Path 6 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
+    pass "roadmap: Path 1 to Path 7 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
 else
     fail "roadmap paths: ${paths_out:-docs/roadmap.md is missing}"
 fi

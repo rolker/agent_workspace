@@ -33,7 +33,7 @@ and a user tier gives a project session the workspace's skills and rules; that i
 its acceptance run ([Sessions and roots](#sessions-and-roots)).
 
 **Tools.** The work is tool-neutral. Plans, reviews and progress are plain files any tool can read, and a
-Codex or Gemini session walks the phases by hand ([Identity](#identity)). GitHub is not a project
+Codex or `agy` session walks the phases by hand ([Identity](#identity)). GitHub is not a project
 dependency; the workspace uses it for now.
 
 **Reports.** Agents lead with what the work is and what they need from the user, in plain words.
@@ -102,12 +102,12 @@ root and `.agent/knowledge/`).
 | Principles | How work is judged | [`docs/principles.md`](principles.md), applied through [`.agent/knowledge/principles_review_guide.md`](../.agent/knowledge/principles_review_guide.md) |
 | Design | How the parts fit today | This file, from `# The design` on |
 | Decisions | What was decided, why, and when | [`docs/decisions/`](decisions/) (ADRs), plus each issue's `progress.md`, or the anchor issue's comments for a design discussion's reasons (`/design-discussion`); history, never rewritten |
-| Direction | What is planned and in what order | [`docs/roadmap.md`](roadmap.md). Its `## Direction` section, at the top, holds six paths, each a paragraph; Paths 1 to 4 and 6 each have a table of the lines that must be true on that path, each line with a check, or an empty Check cell, read as unchecked, where no check exists yet (the acceptance case is the test of Path 1), Path 5 has none yet, and one more line sits under "Across the paths"; then the deferrals, each with a revisit check, left empty for a part still to be designed so it is listed and never due; the sit-rep (`/sitrep`) runs those checks through `sitrep_checks.sh`, reports each path on its own: its name, how many of its lines are true and its lines not yet true, in no fixed order (a table belongs to the nearest path or Across paragraph above it; the line under "Across the paths" is a group of its own, never behind; a path with no table is "no design yet"; lines above the first path paragraph are a group named "no path"; a root with no Path paragraph is read as one group, as before), and also reports problems from the Decision register's Re-examined dates, the research digest's entry dates, the commits since `docs/design.md` last changed and GitHub's last verdict on the default branch, per workflow (`sitrep_ci_main.sh`: a failing workflow is a line, and so is an active workflow whose result it could not read; a root with no GitHub repository prints nothing), and carried work gone stale, from a second GitHub read of the issues and merged pull requests (`sitrep_carried.sh`): a roadmap status row not yet done whose issues are all closed, read from the roadmap as committed on the default branch, with the close date and, when it did not close as completed, its close reason, and the open issues that merged pull requests call "Part of", with what the latest says is left only when its sentence names the issue itself or says "this issue" or "the issue stays open" (a count under problems, the list lower down); the script only reports, and marking a row stays the owner's; in a workspace session it may start a due read-only check in the background. A `\| Sub-roadmap \| Root \|` table there points at a part's roadmap (below); the sit-rep follows each pointer one level and reports, in every run, each part's next step beside the root's, from the same saved rows. Paths paragraphs name the paths the owner runs in parallel, six since #657 (five from #560); the sit-rep marks each piece of work in flight with a path and asks which to focus on, a choice that is not stored. Work that a Direction line names is marked with that line's path as the roadmap writes it (`Path 2, modular workflows`, `Across the paths`, or `no path (a line names it)` for the lines above the first path); work no line names is marked `no path line` with what its issue review says, `(serves a goal)`, `(serves no goal)`, `(no complete issue review)` or `(its issue review has no Serves line)`; `path unknown (steps not checked)` when the checks printed no rows, and for a pull request with no worktree the path whose line names its issue, else `path unknown (no worktree, timeline not read)`; a root with no Path paragraph gets no path word. A part is a third kind of focus: work that no root line names but a part's line does, by the rules a root line names work by (`(#N)` in its Line cell, a `gh-issue` check or an `adapter --project` check), is marked with the part's sub-roadmap path, which the closing question offers beside the Paths; a sub-roadmap's own Paths paragraphs are not read |
+| Direction | What is planned and in what order | [`docs/roadmap.md`](roadmap.md). Its `## Direction` section, at the top, holds seven paths, each a paragraph; Paths 1 to 4, 6 and 7 each have a table of the lines that must be true on that path, each line with a check, or an empty Check cell, read as unchecked, where no check exists yet (the acceptance case is the test of Path 1), Path 5 has none yet, and one more line sits under "Across the paths"; then the deferrals, each with a revisit check, left empty for a part still to be designed so it is listed and never due; the sit-rep (`/sitrep`) runs those checks through `sitrep_checks.sh`, reports each path on its own: its name, how many of its lines are true and its lines not yet true, in no fixed order (a table belongs to the nearest path or Across paragraph above it; the line under "Across the paths" is a group of its own, never behind; a path with no table is "no design yet"; lines above the first path paragraph are a group named "no path"; a root with no Path paragraph is read as one group, as before), and also reports problems from the Decision register's Re-examined dates, the research digest's entry dates, the commits since `docs/design.md` last changed and GitHub's last verdict on the default branch, per workflow (`sitrep_ci_main.sh`: a failing workflow is a line, and so is an active workflow whose result it could not read; a root with no GitHub repository prints nothing), and carried work gone stale, from a second GitHub read of the issues and merged pull requests (`sitrep_carried.sh`): a roadmap status row not yet done whose issues are all closed, read from the roadmap as committed on the default branch, with the close date and, when it did not close as completed, its close reason, and the open issues that merged pull requests call "Part of", with what the latest says is left only when its sentence names the issue itself or says "this issue" or "the issue stays open" (a count under problems, the list lower down); the script only reports, and marking a row stays the owner's; in a workspace session it may start a due read-only check in the background. A `\| Sub-roadmap \| Root \|` table there points at a part's roadmap (below); the sit-rep follows each pointer one level and reports, in every run, each part's next step beside the root's, from the same saved rows. Paths paragraphs name the paths the owner runs in parallel, seven since #661 (six from #657, five from #560); the sit-rep marks each piece of work in flight with a path and asks which to focus on, a choice that is not stored. Work that a Direction line names is marked with that line's path as the roadmap writes it (`Path 2, modular workflows`, `Across the paths`, or `no path (a line names it)` for the lines above the first path); work no line names is marked `no path line` with what its issue review says, `(serves a goal)`, `(serves no goal)`, `(no complete issue review)` or `(its issue review has no Serves line)`; `path unknown (steps not checked)` when the checks printed no rows, and for a pull request with no worktree the path whose line names its issue, else `path unknown (no worktree, timeline not read)`; a root with no Path paragraph gets no path word. A part is a third kind of focus: work that no root line names but a part's line does, by the rules a root line names work by (`(#N)` in its Line cell, a `gh-issue` check or an `adapter --project` check), is marked with the part's sub-roadmap path, which the closing question offers beside the Paths; a sub-roadmap's own Paths paragraphs are not read |
 | Measures | How anyone tells whether a change helped | A first form: the sit-rep's run record, one machine-local line per run, per root, with the counts of lines true and deferrals due and, when the Direction section is written as paths, each path's count of lines true (`paths P1 1/4 ... across 0/1`), so the next run says what moved for that root, per path when both runs carry the same paths |
 
 Two of the seven were gaps (`README.md`, "The long view": each project, and the workspace, says what
 healthy and the right direction mean and that it is known whether a change helped). Both are narrower
-now (#386), neither is closed. The Direction section says what must be true on each of six paths (#560, #657),
+now (#386), neither is closed. The Direction section says what must be true on each of seven paths (#560, #657, #661),
 not what healthy means for the workspace in general; the sit-rep's Problems section (dates and
 work since for the audit, research and the design document, judged each run with no stored threshold)
 is a first form of health signals. The run record counts lines true from
@@ -216,6 +216,10 @@ daily, not on pull requests ([Merge gate](#merge-gate)).
 | No secrets in a commit | Enforce what matters, as simply as possible | `nothing` | No hook scans for secrets; `check-added-large-files` is the only content check on file size |
 
 ## Sessions and roots
+
+The [cross-CLI integration design](agent-cli/design.md) owns how each host
+loads workspace skills and context in a registered project. It uses the
+shared registry and guarded scripts described here.
 
 **Now**
 
@@ -417,6 +421,13 @@ Status: `decided, not built`
   workspace unless its line names such a path.
 - A project's memory attaches to its own root, not to the workspace (ADR-0016 decision 4). No workspace
   script implements or checks this.
+- Three Claude-specific locations move to CLI-neutral ones (owner, 2026-12-03; the
+  [cross-CLI design](agent-cli/design.md#migrating-claude-specific-items) holds the detail and the open
+  points). The workspace location file leaves `~/.claude/agent-workspace-root`, read through one shared
+  lookup that fails loudly when the location is missing (changes ADR-0016 decision 7). The skills move
+  from `.claude/skills/` to `.agents/skills/` (changes the plugin's skill paths, ADR-0018 decision 2).
+  The startup hook's context logic moves to a shared script with a thin wrapper per CLI. The decision
+  record is written with the implementation issue.
 
 **Target (open)**
 
@@ -830,7 +841,7 @@ Status: `decided`
 
 An issue passes through eight phases in this order. `review-code` runs twice, once on the unpushed
 branch and once on the pull request, and `address-findings` fixes what a review found between its runs.
-The `/run-issue` skill (Claude Code only) walks the order with `dispatch_phase.sh`; Codex and Gemini
+The `/run-issue` skill (Claude Code only) walks the order with `dispatch_phase.sh`; Codex and `agy`
 sessions walk the same order by hand, one `SKILL.md` at a time
 (`.agent/knowledge/review_loop_lifecycle.md`; ADR-0013, ADR-0014).
 
@@ -1072,9 +1083,10 @@ Status: `decided`
   plans, reviews and progress are plain files any tool reads. What needs Claude Code is the
   `/run-issue` and `/start-task` skills (their descriptions say so), the user tier in `~/.claude`
   ([Sessions and roots](#sessions-and-roots)) and the Agent tool that dispatches phases. Without it, a
-  Codex or Gemini session walks the same phases by hand, one `SKILL.md` at a time
-  ([Review loop and timeline](#review-loop-and-timeline)). Each framework has an
-  adapter file listed in `AGENTS.md`.
+  Codex or `agy` session walks the same phases by hand, one `SKILL.md` at a time
+  ([Review loop and timeline](#review-loop-and-timeline)). Claude Code and Copilot have an adapter
+  file listed in `AGENTS.md`; Codex and `agy` read `AGENTS.md` directly, and the differences between
+  CLIs are in `.agent/knowledge/agent_cli_compatibility.md` (#661).
 
 ## Instruction layers
 
@@ -1414,6 +1426,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Change log | Issue 652 part 2: no section of this document changes. The defects and untrue sentences are fixed where they live: the `ros2_colcon` adapter (an unreadable flat `layers.txt`, a `.worktree-repos` that is not a regular file, a relative `--manifest` that is no file, a stopped move before "set up already"), registration (a root inside a system the tool set up, a directory named like a location, one URL rule; the dry run checks the location's form only), onboarding with several distros, and `docs/manifest/design.md` | #652 | 1468 |
 | 2026-12-02 | Documentation layers | The Direction row follows the roadmap: six paths, the manifest tool as Path 6 with a line table of its own and no checks yet, Paths 1 to 4 and 6 with a table | #657 | 1467 |
 | 2026-12-03 | Change log | Main merged into issue 657's branch after #652 part 2 landed (pull request 658): the rows of both sides are kept, #652's two (already on main) before #657's, and their line counts are each side's own file at the time; this row's count is the merged file's | #657 | 1470 |
+| 2026-12-03 | Sessions and roots, Documentation layers | Sessions and roots points at the cross-CLI integration design, a part with its own design and roadmap, and its Target (decided, not built) gains the owner's three moves to CLI-neutral locations (workspace location file, skills folder, startup hook context), which change ADR-0016 decision 7 and ADR-0018 decision 2 when built, the decision record to follow with the implementation; the Direction row and the Documentation layers text count seven paths, cross-CLI being Path 7 | #661 | 1482 |
+| 2026-12-03 | Identity | Codex and `agy` read `AGENTS.md` directly: `CODEX.md` and the Gemini CLI adapter are retired, their worktree and identity notes now in the CLI compatibility guide; Claude Code and Copilot keep adapter files. ADR-0006's list of adapters is left as recorded | #661 | 1484 |
+| 2026-12-03 | Identity | Review fix: a session without the phase tool is a Codex or `agy` session (was "Codex or Gemini"), the Gemini CLI adapter being retired | #661 | 1485 |
+| 2026-12-03 | How it works, Review loop and timeline | Review fix: the two remaining "Codex or Gemini" mentions of a session walking the phases by hand read Codex or `agy` | #661 | 1486 |
 
 ## Glossary
 
