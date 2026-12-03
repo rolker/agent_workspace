@@ -195,3 +195,25 @@ Boxes of the Local Review (Pre-Push) at 8baaae9c: review_viewer.py:650, _same_fi
 - `bash .agent/scripts/tests/test_review_viewer.sh`, DISPLAY=localhost:10.0: "Ran 104 tests ... OK (skipped=1)"; with DISPLAY and WAYLAND_DISPLAY unset: "Ran 104 tests ... OK (skipped=1)" (skip: xvfb-run not installed).
 - `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 419 passed, 0 failed".
 - Python 3.10 not run. The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 16:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ace7f2c4729ff8c0e, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-598 at `e7d45971`
+**Base**: main
+**Depth**: Deep (reason: whole-branch diff over 200 changed lines; fix-round rule, scope the fix diff 67822147..e7d45971 and its effect on the whole change)
+**Must-fix**: 2 | **Suggestions**: 1
+**Round**: 2 | **Ship**: continue — round 2: must-fix rising (0 -> 2). Both must-fix are precise and mechanical, introduced by the fix round itself.
+
+The two round 1 boxes are addressed: `_same_file` stats both paths (pinned by `test_no_notes_file_and_unchecked_input_names_the_input`), and the role comes from the failing check (`_stat_as`/`_resolve_as`, `notes_what`). Specialists: static analysis (pre-commit black, flake8, pylint and the scripts tests hook on both .py files: passed); governance (no ADR or doc consequence missed); plan drift (`_check_paths`/`_failed_path` folded into `check_paths` with per-call-site roles; follows the round 1 checkpoint); Claude adversarial (two must-fix, both below); gemini (complete); codex (complete). Tests on Python 3.14.4: `bash .agent/scripts/tests/test_review_viewer.sh` with DISPLAY set and with DISPLAY/WAYLAND_DISPLAY unset, both "Ran 104 tests ... OK (skipped=1)". Python 3.10 not run.
+
+Not taken: codex's newline-in-path must-fix (every UsageError in the script already puts the path in verbatim; this change did not introduce it, and it would be its own change across all messages); codex's "stat before the resolved-equal shortcut" (equal resolved paths are refused as an overwrite, exit 1, which is the real problem); gemini's `_resolve_as` vs `_resolve` duplication (they name different message shapes for main and check_paths; small).
+
+### Findings
+- [ ] (must-fix) `test_default_notes_path_named_without_the_flag` calls `rv.main()` in-process with the real environment: a regression reaches `Tk()` on the live display and hangs instead of failing. On macOS the temp dir is under a symlink (`/var` -> `/private/var`), so `stat_denied_for(notes)` misses the resolved path and the test opens a real window even without a regression. Patch `rv.check_display` to return a reason (a regression then returns 2 at once) and take the notes path from `draft.resolve()` (adversarial, gemini) — `.agent/scripts/tests/test_review_viewer.py:765`
+- [ ] (must-fix) "--notes names a folder, not a file" ignores `notes_what`, so a defaulted `<draft>.notes.md` folder still names a flag the user never typed, against the fix's own claim; use `notes_what` and add a test for the defaulted case (adversarial, gemini, codex) — `.agent/scripts/review_viewer.py:693`
+- [ ] (suggestion) The overwrite refusal ends "choose another --notes path" when --notes was not given; word it as advice that fits both cases, e.g. "pass --notes with another path" (adversarial) — `.agent/scripts/review_viewer.py:712`
