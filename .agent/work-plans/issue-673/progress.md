@@ -59,3 +59,13 @@ issue: 673
 - [ ] Share one program-finder between `build.py` and `sync.py`/`gitenv.py` rather than copying `find_program`; keep its rule of skipping empty and relative `PATH` entries.
 - [ ] Make `--version` read package metadata and retire or derive the duplicate `__version__`; test that the printed string equals the metadata version.
 - [ ] Make the refusal message for a missing `vcs` name both places searched, as `find_colcon`'s does.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the seven actions refine how the asked behaviours work and change no scope; the vcs2l choice stays the owner's, as the issue says)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review's actions go to plan-task as directions: the found vcs path reaches the vcs import call and the version check, not only the tool check; __version__ comes from the package metadata; find_program is shared, not copied; the refusal names both places; README, pyproject and the tests that touch require_tools are updated. The owner is asked the vcs2l question before plan-task is dispatched, and his answer goes into its handoff.
