@@ -690,7 +690,7 @@ def check_paths(
     """
     st = _stat_as(notes, notes_what)
     if st is not None and stat.S_ISDIR(st.st_mode):
-        raise UsageError(f"--notes names a folder, not a file: {notes}")
+        raise UsageError(f"the {notes_what} is a folder, not a file: {notes}")
     written = {
         "notes file": (notes, notes_what),
         "notes .prev file": (Path(str(notes) + ".prev"), "notes .prev file"),

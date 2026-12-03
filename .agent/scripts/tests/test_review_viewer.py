@@ -537,8 +537,8 @@ class CheckPathsTest(TempDirTest):
         rv.check_paths(self.draft, Path(str(self.draft) + ".notes.md"), snap)
 
     def test_folders_refused(self):
-        self.refused(self.dir, needle="--notes names a folder")
-        self.refused(Path("/"), needle="--notes names a folder")
+        self.refused(self.dir, needle="the --notes path is a folder")
+        self.refused(Path("/"), needle="the --notes path is a folder")
         (self.dir / "r.reviewed").mkdir()
         self.refused(self.dir / "r.notes.md", needle="snapshot path is a folder")
         (self.dir / "q.notes.md.prev").mkdir()
@@ -780,6 +780,16 @@ class CliTest(TempDirTest):
             code, stderr = self.run_main([str(draft)])
         self.assertEqual(code, 1, stderr)
         self.assertIn(f"cannot check the notes path {notes}", stderr)
+        self.assertNotIn("--notes", stderr)
+
+    def test_default_notes_folder_named_without_the_flag(self):
+        """No --notes given and <draft>.notes.md is a folder: no "--notes" in the refusal."""
+        draft = self.draft()
+        notes = Path(str(draft.resolve()) + ".notes.md")
+        notes.mkdir()
+        code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"the notes path is a folder, not a file: {notes}", stderr)
         self.assertNotIn("--notes", stderr)
 
     @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
