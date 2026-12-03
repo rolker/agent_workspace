@@ -12,7 +12,7 @@ decisions, see the [cross-CLI integration design](../../docs/agent-cli/design.md
 | --- | --- |
 | Claude Code | Loads `CLAUDE.md`. An `@path/to/file` line in that file can import shared instructions, with relative paths resolved from the importing file. |
 | Codex CLI | Loads `AGENTS.md` from the repository root down to the working directory. At each level, `AGENTS.override.md` takes precedence over `AGENTS.md` in the same directory. |
-| Antigravity CLI (`agy`) | Loads `AGENTS.md`, `GEMINI.md`, and `.agents/` customizations from the launch directory and its parents through the repository root. |
+| Antigravity CLI (`agy`) | Loads `AGENTS.md`, `GEMINI.md`, and customization roots (`.agents/`, `.agent/`, `_agents/`, `_agent/`) from the launch directory up through the repository root, then global `~/.gemini/config/`. |
 
 Keep shared instructions in one source. Where a host uses a different
 entry file, use its documented import or a short instruction to read
@@ -28,7 +28,7 @@ and [Antigravity customization discovery](https://antigravity.google/docs/custom
 | --- | --- | --- | --- |
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` or a user-installed plugin. The workspace plugin gives its skills a namespace. | `/<skill>` or `/<plugin>:<skill>` |
 | Codex CLI | `.agents/skills/` | `~/.agents/skills/`. Codex follows symlinked skill directories. | Select from `/skills` or mention `$<skill>`. |
-| Antigravity CLI (`agy`) | `.agents/skills/` | `~/.gemini/config/skills/`, shared with the Antigravity app. Configured skill paths and plugins can also supply skills. | `/<skill>` in the interactive CLI. |
+| Antigravity CLI (`agy`) | `.agents/skills/` or `.agent/skills/`, plus `skills.json` (`entries` / `inherits`, with `include_only` / `exclude`) | `~/.gemini/config/skills/` or `~/.gemini/config/skills.json`, shared with the Antigravity app. Workspace skills override global skills on name collisions. | `/<skill>` in the interactive CLI (progressive disclosure). |
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills),
 [Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills),
@@ -44,13 +44,15 @@ handoffs.
 
 ### Session startup and working directory
 
-| Capability | Claude Code | Codex CLI |
-| --- | --- | --- |
-| Load context at startup | `SessionStart` runs from Claude settings. The workspace uses it to render context for the registered project. | `SessionStart` can be configured in user or trusted project settings. It accepts plain text or structured context output. |
-| Select where a command runs | Workspace recipes can enter a worktree in the session shell. | Use an explicit working directory for each tool call. A directory change in one shell call does not carry into the next. |
+| Capability | Claude Code | Codex CLI | Antigravity CLI (`agy`) |
+| --- | --- | --- | --- |
+| Load context at startup | `SessionStart` runs from Claude settings. The workspace uses it to render context for the registered project. | `SessionStart` can be configured in user or trusted project settings. It accepts plain text or structured context output. | `SessionStart` in `.agents/hooks.json`, `.agent/hooks.json`, or `~/.gemini/config/hooks.json` receives camelCase JSON on stdin (`cwd`, `workspacePaths`, `conversationId`, `modelName`) and returns `injectSteps` (such as a `systemMessage`) on stdout. Also supports `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, and `Stop` as synchronous `command` hooks. |
+| Select where a command runs | Workspace recipes can enter a worktree in the session shell. | Use an explicit working directory for each tool call. A directory change in one shell call does not carry into the next. | Each `run_command` call starts a fresh shell at the workspace root; directory changes and `export`/`source` do not persist across calls. Commands run in a terminal sandbox by default (no network or writes outside the workspace unless approved). |
 
 See the [workspace startup hook](../../.claude/hooks/session_start_project_layer.sh),
-[Codex hooks](https://learn.chatgpt.com/docs/hooks#sessionstart), and
+[Codex hooks](https://learn.chatgpt.com/docs/hooks#sessionstart),
+[Antigravity hooks](https://antigravity.google/docs/hooks),
+[Antigravity sandbox](https://antigravity.google/docs/sandbox), and
 [worktree guide](../WORKTREE_GUIDE.md). For Antigravity's repository and
 user configuration layers, see
 [Antigravity customization discovery](https://antigravity.google/docs/customization-discovery/).
@@ -64,11 +66,11 @@ scripts, since the CLI controls sandboxing and approvals. See the
 
 ### Delegation and messaging
 
-| Scope | Claude Code | Codex |
-| --- | --- | --- |
-| Within a group of agents | Agent-team members can message teammates by name. | The parent can send follow-up instructions to its subagents and collect their results. |
-| Between independent sessions | Claude documents messages from other Claude Code sessions. | Some clients expose follow-up prompts by thread ID. Check what the current client exposes before relying on this mechanism. |
-| Across machines | The workspace owner uses Remote Control-enabled sessions for user-initiated messages across machines. | Availability depends on the client and must be verified for the intended setup. |
+| Scope | Claude Code | Codex | Antigravity CLI (`agy`) |
+| --- | --- | --- | --- |
+| Within a group of agents | Agent-team members can message teammates by name. | The parent can send follow-up instructions to its subagents and collect their results. | Native subagents (`invoke_subagent`, `define_subagent`, `send_message` with `inherit`, `share`, or `branch` workspaces), Python orchestration (`run_workflow`), and user-invoked `/swarm` on a shared message board. |
+| Between independent sessions | Claude documents messages from other Claude Code sessions. | Some clients expose follow-up prompts by thread ID. Check what the current client exposes before relying on this mechanism. | Local conversations can be resumed (`agy -r <id>` / `agy -c`) or managed programmatically via the local HTTP+JSON `conversations` API. |
+| Across machines | The workspace owner uses Remote Control-enabled sessions for user-initiated messages across machines. | Availability depends on the client and must be verified for the intended setup. | `agy remote-control` (`--remote-control`, `--remote-agent`) exists in the CLI; cross-machine workflow behavior must still be verified in this setup. |
 
 See [Claude agent teams](https://code.claude.com/docs/en/agent-teams#context-and-communication),
 [Claude Remote Control](https://code.claude.com/docs/en/remote-control),
