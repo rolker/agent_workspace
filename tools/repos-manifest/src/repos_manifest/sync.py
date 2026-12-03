@@ -76,13 +76,14 @@ VCS_HINT = (
 
 def require_vcs() -> str:
     """`vcs` on PATH or beside the Python running this tool (`gitenv.find_vcs`), as an absolute
-    path; a refusal naming both places when neither has it."""
+    path; a refusal naming the places looked in when neither has it: PATH alone when Python
+    does not know its own path, since nothing was then looked for beside it."""
     vcs = find_vcs()
     if vcs is None:
         beside = beside_python()
+        where = f"PATH or in {beside}" if beside else "PATH"
         raise Refusal(
-            f"`vcs` is not found on PATH or in {beside or 'the directory of this Python'}"
-            " (empty and relative PATH entries are not searched)",
+            f"`vcs` is not found on {where} (empty and relative PATH entries are not searched)",
             VCS_HINT,
         )
     return vcs

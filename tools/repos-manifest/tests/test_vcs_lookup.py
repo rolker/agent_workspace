@@ -134,6 +134,16 @@ def test_require_tools_refuses_when_no_vcs_is_found(only_git, tmp_path, monkeypa
         sync.require_tools()
 
 
+def test_the_refusal_names_only_path_when_python_does_not_know_its_path(only_git, monkeypatch):
+    monkeypatch.setattr(sys, "executable", "")
+    with pytest.raises(Refusal) as refused:
+        sync.require_tools()
+    assert str(refused.value) == (
+        "`vcs` is not found on PATH (empty and relative PATH entries are not searched). "
+        + sync.VCS_HINT
+    )
+
+
 # --- init and sync ------------------------------------------------------------------------
 
 
