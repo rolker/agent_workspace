@@ -1329,3 +1329,29 @@ The must-fix of the last round is fixed (5dde4af2): needs_judging holds a standi
 
 ### For the follow-up issue
 - [ ] (suggestion) A repo the shim leaves out of repos.tsv because no default branch resolves (stderr "not searched" only) is not in load_repos' dropped list, so it counts as no longer listed and a standing verdict judged against it is re-judged without it, the flap the hold is meant to stop; pass the shim's drops through to the library — `.agent/background_checks/done_not_closed:110`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 17:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #659 at `05d362ca`
+**Sources**: 2 (Local Review @ `05d362ca` (exact; committed in ecfdbb92, not yet pushed), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments on #659 (no Copilot request, per the loop). The fetch found 0 check-runs on head 05d362ca with no fetch warning, so CI is recorded as none (ci_wait is never). The only earlier entry with open boxes not covering the head is the stale Local Review (Pre-Push) at b37065b, closed by later rounds. The Local Review at 05d362ca found no must-fix; its one suggestion was checked against the code and holds (add_repo in the shim only writes to stderr for a repo with no default branch, so that repo never reaches load_repos' dropped list), and it is a gap in the new hold, not a regression from before 5504f798. The eight suggestions deferred in the Implementation at 05d362ca are carried forward unchanged. Owner's decision for this PR (2026-12-03): "must fix only", so every suggestion goes to one follow-up issue that the host files. Line numbers are the ones each review cited.
+
+### Findings
+- [x] (suggestion, Local Review @ 05d362ca) A repo the shim leaves out of repos.tsv because no default branch resolves is not in load_repos' dropped list, so a standing verdict judged against it is judged again without it, the flap the hold is meant to stop; pass the shim's drops through to the library. `.agent/background_checks/done_not_closed:110` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, Local Review @ 123edbb4) The contract bullet still says `an optional mark-wrong <id>`, with no mention of the optional fingerprint. `docs/design.md:1156` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, Local Review @ 123edbb4) `"${seen[@]}"` with an empty array fails under `set -u` on bash older than 4.4; use the guarded `${a[@]+"${a[@]}"}` form. `.agent/scripts/background_checks.sh:1127` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, Local Review @ 123edbb4) When the roadmap's pinned entry does not resolve, another entry of that name is searched and the roadmap is skipped with no line saying so. `.agent/background_checks/done_not_closed_lib/main.py:126` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, Local Review @ 123edbb4) In a CRLF roadmap a `-\r` line matches BULLET and becomes a note with an empty title. `.agent/background_checks/done_not_closed_lib/items.py:35` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, codex via Local Review @ 123edbb4) A failed or capped issue list publishes only the items it read, so a shown finding of an unread item disappears from that night's results. `.agent/background_checks/done_not_closed_lib/main.py:447` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, codex via Local Review @ 123edbb4) An `uncited` caused by a transient evidence failure is reused until the item or a repo changes. `.agent/background_checks/done_not_closed_lib/state.py:208` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, codex via Local Review @ 123edbb4) A multi-line roadmap note takes its written date from its first line, so an edit on a continuation line keeps the old date. `.agent/background_checks/done_not_closed_lib/items.py:240` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] (suggestion, Local Review @ 123edbb4 and earlier rounds) Own-session children, the carried helper's plain-git roadmap read and its order relative to the permission check, and the clock-skew shortcut. `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: owner: must-fix only; goes to the follow-up issue)
+
+### False positives
