@@ -30,3 +30,19 @@ Reviewers: Gemini via agy ran (5 suggestions), Codex ran (3 must-fix, 3 suggesti
 - [x] (suggestion) "Codex or Gemini" wording — `docs/design.md`, `.agent/knowledge/README.md` (fixed in acfc77ca)
 - [x] (suggestion) "25 mentions" — counted lines, now says lines (fixed in acfc77ca)
 - [ ] (suggestion, not taken) stale names of retired files in `docs/roadmap.md` backlog row 572, `docs/fork_parity.md` row 30 and `onboard-project` SKILL.md:608 — the first two are records, the third names a project's own files
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 15:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5), adversarial specialist
+**Verdict**: approve
+
+**PR**: #662 at `ebd39ee3`
+**Depth**: Standard (the Claude adversarial read the first pass did not run)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Fresh context, given the pull request only. Checked links after the two retirements, commands against the scripts, the design's counts, sit-rep's reading of Path 7 and the sub-roadmap, and that decided and open items read the same everywhere. It did not verify the Codex and agy test results, which were run in the owner's session on 2026-12-03 and are recorded as observed.
+
+### Findings
+- [x] (suggestion) "Codex or Gemini" still in `docs/design.md` (How it works, Review loop and timeline) and `.agent/AGENT_ONBOARDING.md` (fixed in 1f2abbb8)
+- [ ] (suggestion, not taken) a pointer from ADR-0016 and ADR-0018 to the cross-CLI design: the owner chose on 2026-12-03 to write the decision record with the implementation, and decision records are his to edit
