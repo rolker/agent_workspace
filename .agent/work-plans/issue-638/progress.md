@@ -63,3 +63,13 @@ The independent plan reviewer found no blockers. The fixture must make a stale t
 **Decided-by**: host (independent plan review ready)
 **When**: 2026-12-03 14:05 -0500
 **By**: Codex CLI Agent (gpt-6.2-sol)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:11 -0500
+**By**: Codex CLI Agent (gpt-6.2-sol)
+**Branch**: feature/issue-638 at `c51dce54`
+
+Qualified local default-branch reads in the root helper and sitrep recipe. Regression fixtures cover history, origin distance, and carried-work reads when a same-named tag points elsewhere.
+
+Targeted checks passed: test_sitrep_root.sh (94), test_sitrep_checks.sh (312), test_sitrep_carried.sh (78), test_skill_paths.sh (293), and git diff --check. The new root and recipe assertions failed before the fix.
