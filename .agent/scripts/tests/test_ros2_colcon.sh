@@ -3267,6 +3267,18 @@ test_tool_flat_root() {
     rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
     assert_eq "flat: a '# distro:' line after the first layer is not the head comment's" "1" "$rc"
     cp "$sb/layers.aside" "$file"
+    # A layers.txt that cannot be read is refused as such, never reported
+    # as having no '# distro:' line (issue 652).
+    if [ "$(id -u)" -ne 0 ]; then
+        chmod 000 "$file"
+        rc=0; out="$(run_tool "$sb" "$root" session_distro 2>&1)" || rc=$?
+        assert_eq "flat: unreadable layers.txt: refused" "1" "$rc"
+        assert_contains "flat: unreadable layers.txt, named as unreadable" "$file cannot be read (permissions)" "$out"
+        assert_not_contains "flat: unreadable layers.txt: not called a missing line" "no '# distro:' line" "$out"
+        chmod 644 "$file"
+    else
+        echo "  SKIP: the unreadable layers.txt case (running as root, which reads any file)"
+    fi
     # A layer named worktrees: refused, naming it.
     echo worktrees >> "$file"
     rc=0; out="$(run_tool "$sb" "$root" env 2>&1)" || rc=$?
@@ -5017,6 +5029,35 @@ test_tool_worktree_header_distro() {
         assert_eq "one distro, unreadable .worktree-repos: refused, not the one" "1" "$rc"
         chmod 644 "$wt/.worktree-repos"
     fi
+    # An existing .worktree-repos that is not a regular file (a link to
+    # nothing, a directory, a named pipe) is refused by name, unread
+    # (issue 652): never taken as no record, and a pipe never blocks.
+    rm -f "$wt/.worktree-repos"
+    ln -s "$wt/no-such-file" "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos linking to nothing: refused" "1" "$rc"
+    assert_contains "a .worktree-repos linking to nothing: named" "$wt/.worktree-repos is not a regular file" "$out"
+    rm -f "$wt/.worktree-repos"
+    mkdir "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos that is a directory: refused" "1" "$rc"
+    assert_contains "a .worktree-repos that is a directory: named" "$wt/.worktree-repos is not a regular file" "$out"
+    rmdir "$wt/.worktree-repos"
+    if command -v mkfifo >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+        mkfifo "$wt/.worktree-repos"
+        rc=0; out="$(timeout 20 bash -c "$(declare -f run_tool); run_tool \"\$@\"" _ "$sb" "$wt" session_distro 2>&1)" || rc=$?
+        assert_eq "a .worktree-repos that is a named pipe: refused, not blocked (124 is the timeout)" "1" "$rc"
+        assert_contains "a .worktree-repos that is a named pipe: named" "$wt/.worktree-repos is not a regular file" "$out"
+        rm -f "$wt/.worktree-repos"
+    else
+        echo "  SKIP: the named-pipe .worktree-repos case (no mkfifo or no timeout command)"
+    fi
+    # A link to a regular file is read as the file (as before).
+    printf '%s distro=fakefox\n' "$hdr" > "$sb/wtrepos.target"
+    ln -s "$sb/wtrepos.target" "$wt/.worktree-repos"
+    rc=0; out="$(run_tool "$sb" "$wt" session_distro 2>&1)" || rc=$?
+    assert_eq "a .worktree-repos linking to a regular file: read" "0 fakefox" "$rc $out"
+    rm -f "$wt/.worktree-repos"
 }
 
 test_tool_rule1_skips_registered_worktrees_dir() {
@@ -5228,6 +5269,17 @@ test_setup_from_manifest() {
     assert_eq "the root and the directory made above it are removed; the one that was there stays" \
         "gone gone kept" "$([ -e "$root" ] && echo kept || echo gone) $([ -e "$sb/roots/deep" ] && echo kept || echo gone) $([ -d "$sb/roots" ] && echo kept || echo gone)"
     rm -f "$sb/tool.log"
+    # A relative name that is no file here but a path by the tool's rule
+    # (no ':' before the first '/') is passed made absolute from the
+    # calling directory, as init runs in the root (issue 652); a location
+    # (a ':' before any '/') is passed as given.
+    local rel
+    for rel in "m/none.yaml|$sb/m/none.yaml" "./x:y.yaml|$sb/./x:y.yaml" "none.yaml|$sb/none.yaml" "a:b|a:b"; do
+        rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "${rel%%|*}" --distro fakefox 2>&1)" || rc=$?
+        assert_eq "--manifest ${rel%%|*} (no such file): init is given ${rel#*|}" \
+            "TOOL_RAN_IN:$root ARGS:init ${rel#*|} --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+        rm -f "$sb/tool.log"
+    done
     # A root that existed, empty: init refusing leaves it.
     mkdir -p "$root"
     rc=0; out="$(STUB_INIT=early run_fresh setup --manifest "$sb/m/m.yaml" --distro fakefox 2>&1)" || rc=$?
@@ -5253,6 +5305,25 @@ test_setup_from_manifest() {
     assert_not_contains "a root set up already: no bare relative adapter path" " .agent/scripts/adapter" "$out"
     assert_not_contains "a root set up already: no sync command for the --distro given" "sync --distro fakefox" "$out"
     assert_eq "a root set up already: init not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    # The same root with a stopped move (the tool's moving.yaml): both
+    # entry points to the "set up already" refusal give the stopped-move
+    # refusal instead, naming the distro being added (issue 652).
+    printf 'adding: fakefox2\n' > "$root/.repos-manifest/moving.yaml"
+    local margs
+    for margs in "--manifest $sb/m/m.yaml --distro fakefox" "--distro fakefox --role dev"; do
+        rc=0
+        # shellcheck disable=SC2086  # each case is a word list
+        out="$(run_fresh setup $margs 2>&1)" || rc=$?
+        assert_eq "moving.yaml, setup $margs: exit 1" "1" "$rc"
+        assert_contains "moving.yaml, setup $margs: the stopped move named" "moving.yaml: the manifest tool's move of this root into a directory per distro was stopped" "$out"
+        assert_contains "moving.yaml, setup $margs: add-distro fakefox2" "/repos-manifest add-distro fakefox2" "$out"
+        assert_not_contains "moving.yaml, setup $margs: not 'set up already'" "is set up already" "$out"
+        assert_not_contains "moving.yaml, setup $margs: no <distro> placeholder" "<distro>" "$out"
+        assert_eq "moving.yaml, setup $margs: tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    done
+    rm -f "$root/.repos-manifest/moving.yaml"
+    rc=0; out="$(run_fresh setup --distro fakefox --role dev 2>&1)" || rc=$?
+    assert_contains "no moving.yaml, setup --distro fakefox --role dev: 'set up already' as before" "is set up already (it holds .repos-manifest/)" "$out"
     rm -rf "$root"
     # A second record beside the tool's: refused before anything is made.
     for rec in "bootstrap_url=file:///nonexistent/b.yaml" "source=$sb/m/m.yaml"; do
@@ -5504,6 +5575,77 @@ EOF
     assert_eq "adapter setup: exit 0" "0" "$rc"
     assert_contains "adapter setup: the tool cloned the missing repo" "cloned (1): fakefox/core/src/pkg_a" "$out"
     assert_eq "the clone is back, on its pin" "fakefox" "$(git -C "$root/fakefox/core/src/pkg_a" branch --show-current 2>/dev/null)"
+}
+
+# Onboarding with several distros (issue 652): the adapter's setup
+# --manifest with --distro-dirs for the first distro, then setup --distro
+# for the next, each through the real tool, on a root this test makes in
+# its own sandbox. The same vcs rule as test_tool_real_init_and_sync.
+test_tool_real_distro_dirs_then_setup_distro() {
+    echo "TEST: tool route with the real tool and vcs: setup --manifest --distro-dirs for one distro, then setup --distro for the next (several distros at onboarding)"
+    local vcs_bin sb outer root out rc=0 name adapter
+    vcs_bin="$(command -v vcs 2>/dev/null || true)"
+    if [ -z "$vcs_bin" ] && [ -n "${ROS2_COLCON_TESTS_REQUIRE_VCS:-}" ]; then
+        echo "  FAIL: vcs is not on PATH, though ROS2_COLCON_TESTS_REQUIRE_VCS says it is meant to be present"
+        FAIL=$((FAIL + 1))
+        return 0
+    fi
+    if [ -z "$vcs_bin" ]; then
+        echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
+        TOOL_SKIPPED=$((TOOL_SKIPPED + 1))
+        return 0
+    fi
+    sb="$(make_sandbox)"
+    outer="$(mktemp -d -p "$SANDBOX")"
+    root="$outer/toolsys"
+    for name in pkg_u pkg_a; do
+        mkdir -p "$outer/remotes/$name"
+        git -C "$outer/remotes/$name" init --quiet -b main
+        echo "$name" > "$outer/remotes/$name/README"
+        git -C "$outer/remotes/$name" add README
+        git -C "$outer/remotes/$name" -c user.name=t -c user.email=t@t commit --quiet -m first
+        git -C "$outer/remotes/$name" branch fakefox
+        git -C "$outer/remotes/$name" branch fakefox2
+    done
+    cat > "$outer/m.manifest.yaml" <<EOF
+format: 1
+distros: [fakefox, fakefox2]
+layers: [core]
+repositories:
+  pkg_u:
+    type: git
+    url: file://$outer/remotes/pkg_u
+    version: main
+  pkg_a:
+    type: git
+    url: file://$outer/remotes/pkg_a
+    version: fakefox
+    layer: core
+    distros:
+      fakefox2:
+        version: fakefox2
+EOF
+    mkdir -p "$sb/.venv/bin"
+    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    chmod +x "$sb/.venv/bin/repos-manifest"
+    ln -s "$MR_PY" "$sb/.venv/bin/python3"
+    echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
+    make_underlay "$sb" fakefox
+    make_underlay "$sb" fakefox2
+    adapter="$sb/.agent/scripts/adapter"
+    rc=0; out="$(cd "$sb" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --manifest "$outer/m.manifest.yaml" --distro-dirs --distro fakefox 2>&1)" || rc=$?
+    assert_eq "setup --manifest --distro-dirs --distro fakefox: exit 0" "0" "$rc"
+    assert_eq "the first distro's directory, the second's not yet" "true false" \
+        "$([ -d "$root/fakefox/core/src/pkg_a" ] && echo true || echo false) $([ -e "$root/fakefox2" ] && echo true || echo false)"
+    rc=0; out="$(cd "$root" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys setup --distro fakefox2 2>&1)" || rc=$?
+    assert_eq "then setup --distro fakefox2: exit 0" "0" "$rc"
+    assert_contains "setup --distro fakefox2: the tool's add-distro ran" "add-distro fakefox2 --yes" "$out"
+    assert_eq "the second distro's clone, on its own pin" "fakefox2" "$(git -C "$root/fakefox2/core/src/pkg_a" branch --show-current 2>/dev/null)"
+    assert_eq "the first distro's clone kept, on its pin" "fakefox" "$(git -C "$root/fakefox/core/src/pkg_a" branch --show-current 2>/dev/null)"
+    assert_eq "both distros resolved" "true true" \
+        "$([ -f "$root/.repos-manifest/resolved/fakefox/layers.txt" ] && echo true || echo false) $([ -f "$root/.repos-manifest/resolved/fakefox2/layers.txt" ] && echo true || echo false)"
+    rc=0; out="$(cd "$root/fakefox2" && ROS_ROOT_DIR="$sb/rosroot" "$adapter" --project toolsys validate 2>&1)" || rc=$?
+    assert_eq "validate from inside fakefox2/: exit 0" "0" "$rc"
 }
 
 # The real tool's flat layout through the adapter (issue 625): init with
@@ -6044,6 +6186,7 @@ test_bootstrap_no_url_names_the_tool
 test_setup_from_manifest
 mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
+mr_test test_tool_real_distro_dirs_then_setup_distro
 mr_test test_tool_real_status_and_build
 mr_test test_tool_real_flat_root
 mr_test test_tool_real_flat_root_add_distro
