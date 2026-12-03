@@ -36,9 +36,10 @@ FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
 # not done or partly done item may have shipped since, and a done one may
 # have been reverted. A finding already shown keeps its first_seen and a
 # mark wrong on the same text keeps hiding it. A standing done or partly
-# done is held while a repo it was judged against is missing tonight
-# (dropped, or removed from the list): judged without the repo that may hold
-# the work, it would drop out and come back when the repo returns.
+# done is held while a repo it was judged against is dropped tonight (listed
+# but unreadable): judged without the repo that may hold the work, it would
+# drop out and come back when the repo returns. A repo no longer listed
+# (removed or renamed) holds nothing.
 
 
 class StateError(Exception):
@@ -157,12 +158,13 @@ class State:
 
     # ---- the rules ----
 
-    def needs_judging(self, item, repo_shas, version):
+    def needs_judging(self, item, repo_shas, version, dropped=()):
         """New; fingerprint or check version changed; or a repo's default
         ref moved since it was judged, whatever its verdict (a repo added
         counts as moved). A standing done or partly done is held, not
-        judged again for a move, while a repo of its judged_at is missing;
-        nor is an item marked wrong on its current text."""
+        judged again for a move, while a repo of its judged_at is in
+        `dropped` (listed tonight but not read); a repo no longer listed is
+        ignored. Nor is an item marked wrong on its current text."""
         rec = self.items.get(item.id)
         if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
             return True
@@ -173,7 +175,7 @@ class State:
             # until the text changes, so a move spends no item time on it.
             return False
         judged = rec.get("judged_at") or {}
-        if rec.get("verdict") in STANDING and any(name not in repo_shas for name in judged):
+        if rec.get("verdict") in STANDING and any(name in dropped for name in judged):
             return False
         return any(judged.get(name) != sha for name, sha in repo_shas.items())
 

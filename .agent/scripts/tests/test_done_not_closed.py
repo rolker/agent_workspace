@@ -2270,8 +2270,9 @@ class RunTest(Base):
         """Suggestion (round 16): with every verdict judged again on a
         move, a repo missing tonight was ignored, so a move elsewhere
         re-judged a shown done without the repo holding its work. A done or
-        partly done is held while a repo of its judged_at is missing; a not
-        done is judged again; a changed text is judged whatever is missing."""
+        partly done is held while a repo of its judged_at is dropped
+        tonight (listed, not read); a not done is judged again; a changed
+        text is judged whatever is dropped."""
         state = st.State(self.fx.state)
         tonight = {"beta": "c" * 40}
         for n, answer in enumerate(("done", "partly done", "not done")):
@@ -2283,10 +2284,41 @@ class RunTest(Base):
                 "judged_at": {"alpha": "a" * 40, "beta": "b" * 40},
             }
             self.assertEqual(
-                state.needs_judging(item, tonight, jd.CHECK_VERSION), answer == "not done", answer
+                state.needs_judging(item, tonight, jd.CHECK_VERSION, {"alpha"}),
+                answer == "not done",
+                answer,
             )
+            # Must-fix (round 17): a repo no longer listed (removed or
+            # renamed) holds nothing; the move of beta judges it again.
+            self.assertTrue(state.needs_judging(item, tonight, jd.CHECK_VERSION), answer)
         edited = it.issue_item("synth/alpha", issue(1, "done", "edited"))
-        self.assertTrue(state.needs_judging(edited, tonight, jd.CHECK_VERSION))
+        self.assertTrue(state.needs_judging(edited, tonight, jd.CHECK_VERSION, {"alpha"}))
+
+    def test_removed_repo_holds_no_verdict(self):
+        """Must-fix (round 17): the hold froze a done for good once a repo
+        of its judged_at left the list. A run with the repo removed and
+        another repo moved judges the done item again; a run where the
+        repo is listed but cannot be read holds it."""
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB")])
+        self.run_check(reader, chat)
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "new.txt"), "new\n")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "beta moves")
+        # alpha listed but unreadable: held.
+        self.fx.write_work(
+            "repos.tsv",
+            f"alpha\t{self.fx.base}/nowhere\tmain\tsynth/alpha\n"
+            f"beta\t{self.fx.beta}\tmain\tsynth/beta\n",
+        )
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual((counts["judged"], counts["repos_not_searched"]), (0, 1), counts)
+        # alpha no longer listed: judged again.
+        self.fx.write_work("repos.tsv", f"beta\t{self.fx.beta}\tmain\tsynth/beta\n")
+        _, _, counts, _ = self.run_check(reader, chat)
+        self.assertEqual(counts["judged"], 1, counts)
 
     def test_state_table(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]

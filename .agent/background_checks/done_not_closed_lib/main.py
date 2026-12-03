@@ -325,9 +325,12 @@ class Run:  # pylint: disable=too-many-instance-attributes
         self.state = st.State(self.state_dir).load()
         self.read_items(evidence)
         shas = {r.name: r.sha for r in repos}
+        # Names listed tonight but not read (a name searched through another
+        # entry of it is not one).
+        unread = {d.split(": ", 1)[0] for d in dropped} - set(shas)
         due = []
         for item in self.items:
-            if self.state.needs_judging(item, shas, jd.CHECK_VERSION):
+            if self.state.needs_judging(item, shas, jd.CHECK_VERSION, unread):
                 due.append(item)
             else:
                 self.state.touch(item)
