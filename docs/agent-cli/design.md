@@ -131,20 +131,27 @@ read does not belong in a Claude-specific location.
   reading the old path, would look for workspace scripts in the project.
   The change therefore includes, as the owner agreed:
   - a missing or invalid location fails loudly instead of falling back to
-    the current directory;
+    the current directory. A session in the workspace checkout itself
+    keeps working without the file, as the fallback allows today (the
+    user tier is optional, ADR-0016): there the lookup resolves the
+    checkout from where it runs, and only a session outside it fails;
   - one shared lookup in place of the copied lines, so a later move is
     one change;
   - the installer's check reports a machine that has only the old file.
 
   While both files exist, test that they cannot point at different
-  checkouts. A candidate path is
+  checkouts. Open: whether the lookup itself or `user_tier_install.sh
+  --check` reports two files that disagree, and where the shared lookup
+  lives so that a skill in a project session can call it before it knows
+  the workspace path (it cannot be a workspace script reached through the
+  file it is meant to read). A candidate path is
   `${XDG_CONFIG_HOME:-$HOME/.config}/agent-workspace/root`. Whether to
   depend on `XDG_CONFIG_HOME`, which two CLIs could see set differently,
   or use a fixed path is open.
 - **Skill source (`.claude/skills/`). Decided: the skills move to
   `.agents/skills/`.** Codex and `agy` read that folder without setup, and
   `.claude-plugin/plugin.json` is generated to point there. Six workspace
-  scripts (25 mentions) and 13 test files (72 mentions) name
+  scripts (25 lines) and 13 test files (72 lines) name
   `.claude/skills` today. Open: whether `.claude/skills` stays as a symlink
   for Claude Code workspace sessions (untested), and how a Codex or `agy`
   session in the workspace checkout avoids listing each skill twice, from
@@ -189,7 +196,10 @@ read does not belong in a Claude-specific location.
   too. What `agy` picks up from `.agent/` in a workspace session is
   untested.
 - **Where the clash check runs.** The `agy` name-clash report (see Skill
-  delivery) could run at install, at onboarding, or in sit-rep.
+  delivery) could run at install, at onboarding, or in sit-rep. It should
+  compare against the skills a session actually sees, not only
+  `.agents/skills/` and `.agent/skills/`: `skills.json` entries and
+  folders found in parent directories can also supply the winning skill.
 
 ## Acceptance evidence
 

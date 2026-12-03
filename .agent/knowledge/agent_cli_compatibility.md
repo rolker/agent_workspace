@@ -13,7 +13,7 @@ building on them.
 | Section | Observed in this workspace | From the CLI's documentation only |
 | --- | --- | --- |
 | Instruction discovery | Claude Code's `@AGENTS.md` import (`CLAUDE.md`) | Codex and `agy` load order and override files |
-| Skill discovery | The Claude plugin (ADR-0018, ADR-0020). Codex 0.173.0 and `agy` 1.5.23 installing it, with namespacing on Codex only and a project skill winning on `agy` (2026-12-03, see the [integration design](../../docs/agent-cli/design.md#current-state)) | Repository and user skill folders for Codex and `agy`, `skills.json` |
+| Skill discovery | The Claude plugin (ADR-0018, ADR-0020). Codex 0.173.0 and `agy` 1.5.23 installing it, with namespacing on Codex only and a project skill in `.agents/skills/` winning on `agy` (2026-12-03, see the [integration design](../../docs/agent-cli/design.md#current-state)) | Repository and user skill folders for Codex, `agy`'s user skill folder and `skills.json` |
 | Session startup and working directory | Claude's `SessionStart` hook; Codex shell calls not sharing state | Codex and `agy` startup hooks, `agy` shell and sandbox behavior |
 | Delegation and messaging | Claude Code sub-agents and user-initiated messages between sessions | Codex and `agy` sub-agents, sessions and remote control |
 | Headless execution and results | All three, through the review runners `_cli_review.sh` and `_agy_review.sh` | Codex `--json` and `--output-schema` |
@@ -77,7 +77,7 @@ for the tested workspace setup.
 | Capability | Claude Code | Codex CLI | Antigravity CLI (`agy`) |
 | --- | --- | --- | --- |
 | Load context at startup | `SessionStart` runs from Claude settings. The workspace uses it to render context for the registered project. | `SessionStart` can be configured in user or trusted project settings. It accepts plain text or structured context output. | `SessionStart` in `.agents/hooks.json`, `.agent/hooks.json`, or `~/.gemini/config/hooks.json` receives camelCase JSON on stdin (`cwd`, `workspacePaths`, `conversationId`, `modelName`) and returns `injectSteps` (such as a `systemMessage`) on stdout. Also supports `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, and `Stop` as synchronous `command` hooks. |
-| Select where a command runs | Workspace recipes can enter a worktree in the session shell. | Use an explicit working directory for each tool call. A directory change in one shell call does not carry into the next. | Each `run_command` call starts a fresh shell at the workspace root; directory changes and `export`/`source` do not persist across calls. Commands run in a terminal sandbox by default (no network or writes outside the workspace unless approved). |
+| Select where a command runs | Workspace recipes can enter a worktree in the session shell. | Use an explicit working directory for each tool call. A directory change in one shell call does not carry into the next. | Each `run_command` call starts a fresh shell at the workspace root; directory changes and `export`/`source` do not persist across calls. Its documentation describes a terminal sandbox (no network or writes outside the workspace unless approved) whose use depends on the mode and the host; not tried here. |
 
 See the [workspace startup hook](../../.claude/hooks/session_start_project_layer.sh),
 [Codex hooks](https://learn.chatgpt.com/docs/hooks#sessionstart),
@@ -94,13 +94,20 @@ needs the path for later commands, or `--shell-snippet` for one command
 that needs the `cd` and the worktree variables:
 
 ```bash
-WT_PATH=$(.agent/scripts/worktree_enter.sh --issue <N> --type workspace --print-path)
-eval "$(.agent/scripts/worktree_enter.sh --issue <N> --type workspace --shell-snippet)"
+# Replace 107 with the issue number. The command after && runs only
+# when the lookup succeeded.
+WT_PATH=$(.agent/scripts/worktree_enter.sh --issue 107 --type workspace --print-path) && git -C "$WT_PATH" status
+SNIPPET=$(.agent/scripts/worktree_enter.sh --issue 107 --type workspace --shell-snippet) && eval "$SNIPPET" && git status
 ```
 
+A bare `eval "$(...)"` succeeds even when the lookup fails, and the next
+command then runs in the original checkout.
+
 Set the actual runtime identity in the shell that performs the signed
-operation, with `set_git_identity_env.sh --agent <codex|antigravity|...>`
-or `--detect`. Keep project and repository checks in the
+operation, and pass the model you are actually running:
+`source .agent/scripts/set_git_identity_env.sh --agent <codex|antigravity|...> "<your-model-id>"`.
+Without the model, `--agent` and `--detect` fall back to a default
+model from `framework_config.sh`, which may not be the one running. Keep project and repository checks in the
 scripts, since the CLI controls sandboxing and approvals. See the
 [identity strategy](../AI_IDENTITY_STRATEGY.md).
 
