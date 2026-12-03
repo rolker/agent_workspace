@@ -630,3 +630,46 @@ Open boxes of the Integrated Review at 6ea9812d: README.md:270 wording; cli.py:2
 - [x] uv first install from the checkout, `uv tool install -e . --with vcs2l`, beside the pipx line (07d6101). Checked on github.com/astral-sh/uv: `crates/uv-cli/src/lib.rs` ToolInstallArgs `editable` (`#[arg(short, long)]`), `crates/uv/tests/tool/tool_install.rs` `tool_install_editable` (`-e` with a local dir; relative `./demo` in others), `docs/concepts/tools.md` `uv tool install --with <extra-package> <tool-package>`; cited in the commit. No PyPI line (#676) — `tools/repos-manifest/README.md:262`
 
 Tests, in the scratchpad venv673 (`repos_manifest.__file__` in this worktree), no `-n`: `tests/test_cli.py` 52 passed in 0.78s; `tests/test_vcs_lookup.py` 14 passed in 1.77s. No script suites touched; the full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 15:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a26676bb7980c4c6d, resume 2 of 3)
+
+**PR**: #678 at `05e6eec`
+**Depth**: Standard (reason: whole PR, about 1110 lines across 23 files, including the tool's source, tests and pyproject extras; the scope was the fix diff 117e842c..05e6eece and its effect on the whole change)
+**Must-fix**: 0 | **Suggestions**: 1
+
+All four suggestions from the 14:56 review are fixed:
+- 3751b99a: the README says "for the `.venv` install above".
+- 07d6101d: the README has a first uv line, `uv tool install -e . --with vcs2l`.
+- b253d29e: a `_Version` action prints `__version__` unwrapped, with a COLUMNS=20 test.
+- 0e44cbe7: the recording stub sets the runner's PATH, shlex-quoted, before it execs the real `vcs`.
+
+Tests in venv673 (`repos_manifest.__file__` in this worktree): test_cli.py and test_vcs_lookup.py, 66 passed. flake8 reports only E203 at cli.py:395, outside the diff (black style).
+
+The stub change was exercised, not only read. A scratch `vcs` with `#!/usr/bin/env bash` was put first on PATH, so `REAL_VCS` resolved to it:
+- test_vcs_lookup.py at 05e6eece: 14 passed.
+- The same file at 117e842c: 4 failed (the clone tests).
+
+The fresh Claude adversarial check confirmed:
+- `_Version`: stdout only, exit 0, `-h` lists it, no `version` attribute on the namespace, `--version` before a subcommand still prints it.
+- The stub's PATH applies only after the tool picked the stub, so the lookup tests prove what they did before.
+- The new test would have failed before the change.
+
+Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found no must-fix.
+
+Dropped:
+- the plan departures (`Tools` return) and `test_show_system.py:256` again, for the reasons recorded before;
+- a relative `sys.executable` (deliberate and documented);
+- the unversioned vcs2l in the repair and uv lines. A fresh install resolves the newest vcs2l; ruled the same way at 14:44.
+- `~/.local/bin` for a `--user` install, which is normally on PATH;
+- the argument order of `env` and `vcs` across functions: every call site matches, so it is style only;
+- `metadata.version` answering for another installed copy when a checkout runs through PYTHONPATH: the README documents only installed use;
+- the version tests needing installed metadata, already ruled on by the cold read;
+- a smoke test of the `[vcs]` extra's entry point in a clean environment. It belongs with #675, which covers installing the extra in CI. The stub exec'd `REAL_VCS` by absolute path before this round too, so this round does not weaken the tests.
+
+### Findings
+- [ ] (suggestion) "and with uv tool vcs2l is named with `--with`" runs "uv tool" into "vcs2l"; a comma after "uv tool" fixes the reading. (Claude adversarial) — `tools/repos-manifest/README.md:263`
