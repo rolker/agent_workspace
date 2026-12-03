@@ -345,3 +345,19 @@ The cold read's first suggestion was checked against CPython 3.10.14's own sourc
 - same with DISPLAY and WAYLAND_DISPLAY unset: `Ran 106 tests`, `OK (skipped=1)`
 - `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 419 passed, 0 failed`
 - Commits made with `SKIP=validate-script-tests`; the full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 18:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ace7f2c4729ff8c0e, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #686 at `e3c79207`
+**Depth**: Deep (reason: whole-PR diff over 200 changed lines; narrow re-review of a4f8c169..e3c79207 per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the fix 652b1c23 and its effect on the change. Cross-model: skipped (the cold read already ran, per handoff). check_paths now stats the draft and --previous first, so a draft in a folder that may not be searched is named instead of the notes path derived from it. A missing input still returns None there and is reported by read_text as "not found", as before. The removed real-chmod CLI test for the draft case is replaced by an in-process main() test through run_main (check_display patched, so a regression returns 2 at once) with a mocked stat under the folder, built from self.dir.resolve(); the subprocess tests with a real mode-0 folder for the notes path and --previous are unchanged. The PR body's description of the messages still holds. No chmod was run. Static analysis: pre-commit black, flake8, pylint on both .py files passed. Tests on Python 3.14.4: bash .agent/scripts/tests/test_review_viewer.sh with DISPLAY set and with DISPLAY/WAYLAND_DISPLAY unset, both "Ran 106 tests ... OK (skipped=1)".
+
+### Findings
+- [ ] No issues found. LGTM.
