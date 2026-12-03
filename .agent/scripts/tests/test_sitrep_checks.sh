@@ -2414,6 +2414,9 @@ got="$(awk -F'\t' '$1 == "path" { print $2 "\t" $3 "\t" $4 }' <<< "$OUT")"
 got="$(awk -F'\t' '$1 == "line" && ($2 == "F1" || $2 == "F2") { print $2 "\t" $3 "\t" $4 }' <<< "$OUT")"
 [[ "$got" == $'F1\tunchecked\tnone\nF2\tunchecked\tnone' ]] \
     && pass "(paths) Path 6's lines with empty checks are unchecked, none" || fail "(paths) six lines got '$got'"
+got="$(awk -F'\t' '$1 == "line" && ($2 == "C2" || $2 == "C4" || $2 == "C5") { print $2 "\t" $3 "\t" $4 }' <<< "$OUT")"
+[[ "$got" == $'C2\tunchecked\tnone\nC4\tunchecked\tnone\nC5\tunchecked\tnone' ]] \
+    && pass "(paths) Path 3's empty-cell lines C2, C4, C5 are unchecked, none" || fail "(paths) Path 3 empty cells got '$got'"
 printf '%s\n' "$OUT" > "$SB/rows-six"
 RC=0; S="$(bash "$SITREP" --summary-from "$SB/rows-six" 2>&1)" || RC=$?
 [[ $RC -eq 0 && "$S" == "lines 4/11 deferrals 0/0 paths P1 1/1 P2 0/1 P3 1/5 P4 1/1 P5 none P6 0/2 across 1/1" ]] \
