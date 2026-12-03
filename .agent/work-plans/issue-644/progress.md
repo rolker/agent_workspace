@@ -1201,3 +1201,27 @@ Fix diff a08d2853..7a5b3eaf read in full, plus the merge 64f0f45b. The must-fix 
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
 - test_skill_paths.sh (knowledge text changed): `test_skill_paths: 293 passed, 0 failed`
 - The full pre-commit pass and the other suites were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 16:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab84567e546c0c184, resume 1 of 3)
+**Verdict**: changes-requested
+
+**PR**: #659 at `907f0e95`
+**Depth**: Deep (reason: whole diff over 7000 lines across 22 files, read-only exec wrapper fed untrusted issue text and model output; fix-round re-review, tier not lowered)
+**Must-fix**: 2 | **Suggestions**: 7
+
+Fix diff 64f0f45b..907f0e95 read in full (main has not moved). Held: duplicate names searched once with the roadmap's entry winning (both orders tested, a run-level test); the carried helper's stop rewritten as no_time only under `carried_deadline < 60` (the new shell case fails without the guard); a time-cut rev-parse says it ran out of time; the permission lookup names github.com (`gh repo view github.com/cli/cli` answers on this gh); plan.md, background_checks.md and the PR body's State line agree with every verdict being judged again (04607bbb, a host decision listed for the owner's veto; it matches the issue's part 5 words "checked again only when it or the repo changed"); a re-judgment keeps shown_first and a mark wrong on the same text. Each new test fails without its fix (adversarial pass). Checks at 907f0e95 in this worktree: test_done_not_closed_unit.sh Ran 108 OK; test_done_not_closed.sh 51 passed 0 failed; test_background_checks.sh 235 passed 0 failed; flake8 (100, pre-commit's ignores) clean; shellcheck --severity=warning clean on the shim and its shell test. Cross-model: codex completed (whole PR; three already deferred, the rest below); gemini failed (agy: empty response, a Bash tool call auto-denied in headless mode).
+
+### Findings
+- [ ] (must-fix) change_text splits git's output with str.splitlines, which also breaks at \x0c, \x85, U+2028 and \r; %w(0,4,4) indents only after \n, so a message `body\x0c fake.txt | 2 +` yields a one-space line and fake.txt counts as shown (reproduced with git's default cleanup: shown files fakeff.txt, fakels.txt, real.txt). Split on "\n" only, with a test of those separators; a path holding ` | ` is also recorded by its first part — `.agent/background_checks/done_not_closed_lib/evidence.py:248`
+- [ ] (must-fix) A line starting with inline code (```` ```inline``` code ````) opens a fence, so every roadmap bullet after it is hidden with no count (reproduced: only the bullet before it is read); a backtick fence's info string holds no backtick (CommonMark), as the shim's own `_roadmap_issue_rows.sh:105` already rules; add the case to test_roadmap_fence_closes_on_its_own_delimiter — `.agent/background_checks/done_not_closed_lib/items.py:270`
+- [ ] (suggestion) The name's winner is picked before any resolve: when the roadmap's pinned entry then fails (time, ownership, sha), the readable entry of the same name was already dropped as "another repo ... which is searched", which is false, and nothing of that name is searched; resolve the pinned entry first and fall back — `.agent/background_checks/done_not_closed_lib/main.py:110`
+- [ ] (suggestion, codex + adversarial) With every verdict re-judged, a repo missing tonight (dropped, or removed) is ignored: a move elsewhere re-judges a shown done without the repo holding the work, so it flaps off and back when the repo returns; a finding citing a removed repo stays published. Hold standing verdicts while a repo of judged_at is missing — `.agent/background_checks/done_not_closed_lib/state.py:157`
+- [ ] (suggestion) An item marked wrong stays hidden whatever the new verdict until its text changes, yet is now re-judged on every repo move, spending item time; skip it in needs_judging while is_hidden and the fingerprint is unchanged — `.agent/background_checks/done_not_closed_lib/state.py:157`
+- [ ] (suggestion, codex) read_file registers its file with the "" marker, which matches any result, so a read cut by the total-characters budget to one character still counts the file as shown; give it its first whole line as the marker — `.agent/background_checks/done_not_closed_lib/judge.py:326`
+- [ ] (suggestion, codex) mark-wrong takes the fingerprint of the newest published finding by id; a run publishing edited text between the owner's reading and the mark makes it hide a verdict he never saw; let the caller pass the fingerprint seen — `.agent/background_checks/done_not_closed_lib/main.py:499`
+- [ ] (suggestion) The PR body's test counts (89 unit, 36 and 233) are stale against 108, 51 and 235 — PR #659 description
+- [ ] (suggestion) Own-session children, carried helper before the permission check, and the clock-skew shortcut stay as recorded in earlier rounds; codex raised them again, not re-opened here — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
