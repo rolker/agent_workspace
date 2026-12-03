@@ -2138,6 +2138,12 @@ for combo in "--no-status-line --uninstall" "--no-status-line --check" "--no-sta
     out="$(srun $combo)"; rc=$?
     [[ "$rc" -eq 2 && ! -e "$SLS" ]] && pass "'$combo' exits 2, nothing written" || fail "'$combo' (rc=$rc out=${out:0:200})"
 done
+for combo in "--check --no-status-line" "--no-status-line --uninstall"; do
+    # shellcheck disable=SC2086  # deliberate word-split argv
+    out="$(srun $combo)"
+    [[ "$out" == *"--no-status-line"*"mutually exclusive"* || "$out" == *"mutually exclusive"*"--no-status-line"* ]] && [[ "$out" != *"--status-line-off"* ]] \
+        && pass "'$combo': the refusal names --no-status-line, the real flag" || fail "'$combo' refusal text (${out:0:200})"
+done
 out="$(srun --status-line --status-line-no-text)"
 [[ "$out" == *"--status-line and --status-line-no-text are mutually exclusive"* ]] \
     && pass "the two status line modifiers together: the refusal names both" || fail "refusal text (${out:0:200})"

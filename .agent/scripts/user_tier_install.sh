@@ -268,9 +268,15 @@ MODE=""
 REQUIRE=false
 FORCE=false
 STATUS_FLAG=""   # on (--status-line) or no-text (--status-line-no-text)
+mode_flag() {  # <mode>: the flag that selects it
+    case "$1" in
+        status-line-off) echo "--no-status-line" ;;
+        *)               echo "--$1" ;;
+    esac
+}
 set_mode() {
     if [[ -n "$MODE" && "$MODE" != "$1" ]]; then
-        echo "ERROR: --$1 and --$MODE are mutually exclusive; pick one" >&2
+        echo "ERROR: $(mode_flag "$1") and $(mode_flag "$MODE") are mutually exclusive; pick one" >&2
         exit 2
     fi
     MODE="$1"
