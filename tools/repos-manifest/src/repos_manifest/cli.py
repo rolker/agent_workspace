@@ -14,7 +14,7 @@ import signal
 import sys
 from pathlib import Path
 
-from . import output, selection
+from . import __version__, output, selection
 from .add_distro import run_add_distro
 from .build import run_build
 from .fetch_from import FetchFromError
@@ -215,6 +215,8 @@ def _add_with(sub_parser: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="repos-manifest", description=__doc__)
+    # The bare version, which the workspace adapter's version check reads.
+    parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
     resolve_p = sub.add_parser(

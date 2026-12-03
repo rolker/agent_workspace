@@ -25,7 +25,7 @@ from . import fetch_from, selection, update
 from .manifest import Manifest
 from .masking import mask_urls
 from .output import make_writable, output_files, process_has_ended, signals_held, write_output
-from .gitenv import Env, require_git
+from .gitenv import Env, beside_python, find_vcs, require_git
 from .location import GitLocation
 from .location import label as location_label
 from .selection import Resolved, Selected
@@ -65,12 +65,26 @@ from .system import (
 FINISH = "run `repos-manifest sync` to finish"
 
 
-def require_tools() -> Env:
-    """`vcs` and `git` are on PATH, and `vcs --version` runs; what it prints is not read.
-    Returns the environment every `vcs` and `git` of the run is given (`gitenv.require_git`)."""
-    vcs = shutil.which("vcs")
+def require_vcs() -> str:
+    """`vcs` on PATH or beside the Python running this tool (`gitenv.find_vcs`), as an absolute
+    path; a refusal naming both places when neither has it."""
+    vcs = find_vcs()
     if vcs is None:
-        raise Refusal("`vcs` is not found on PATH", "Install vcs2l or vcstool, which provide it")
+        beside = beside_python()
+        raise Refusal(
+            f"`vcs` is not found on PATH or in {beside or 'the directory of this Python'}"
+            " (empty and relative PATH entries are not searched)",
+            "Install vcs2l or vcstool, or install repos-manifest with the vcs extra"
+            " (`pipx install 'repos-manifest[vcs]'` or `pip install 'repos-manifest[vcs]'`)",
+        )
+    return vcs
+
+
+def require_tools() -> Env:
+    """`vcs` is on PATH or beside the Python running this tool, `git` is on PATH, and `vcs
+    --version` runs; what it prints is not read. Returns the environment every `vcs` and `git`
+    of the run is given (`gitenv.require_git`)."""
+    vcs = require_vcs()
     try:
         works = (
             subprocess.run(
@@ -139,9 +153,10 @@ def one_repo_text(layer_text: str, key: str) -> str:
 
 def vcs_import(directory: Path, text: str, env: Env) -> Tuple[int, str]:
     """`vcs import <directory>` with `text` on stdin; its exit status and what it printed. A
-    prompt of git or ssh goes to the terminal."""
+    prompt of git or ssh goes to the terminal. The `vcs` run is the one `require_tools` found,
+    by its absolute path."""
     done = subprocess.run(
-        ["vcs", "import", str(directory)],
+        [require_vcs(), "import", str(directory)],
         input=text,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

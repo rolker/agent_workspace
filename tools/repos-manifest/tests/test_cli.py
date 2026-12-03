@@ -270,3 +270,30 @@ def test_cli_show_refuses_an_empty_distro_name(before, tmp_path, capsys, monkeyp
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "--distro is given an empty name; name the distro to show" in captured.err
+
+
+def test_version_prints_the_installed_version_alone(capsys):
+    from importlib import metadata
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["--version"])
+    assert stopped.value.code == 0
+    assert capsys.readouterr().out == metadata.version("repos-manifest") + "\n"
+
+
+def test_an_uninstalled_source_tree_has_a_placeholder_version(monkeypatch):
+    import importlib
+    from importlib import metadata
+
+    import repos_manifest
+
+    def not_found(name):
+        raise metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(metadata, "version", not_found)
+    try:
+        assert importlib.reload(repos_manifest).__version__ == "0+unknown"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(repos_manifest)
+    assert repos_manifest.__version__ == metadata.version("repos-manifest")

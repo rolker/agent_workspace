@@ -147,7 +147,8 @@ name and password belong in a credential helper or an ssh key, not in a manifest
 `mv` command. A clone with commits not on `origin` is not rebased yet: when `origin`'s branch
 has commits the clone lacks, `sync` prints the `git pull --rebase` command for a person to run,
 and when it has none, the `git push` command that publishes the clone's commits (`sync` never
-pushes). Both need `git` 2.23 or later, and `vcs` from vcs2l or vcstool, on `PATH`.
+pushes). Both need `git` 2.23 or later on `PATH`, and `vcs` from vcs2l or vcstool, on `PATH` or
+beside the Python running the tool (where the `vcs` extra installs it, below).
 [docs/design.md](docs/design.md#sync) gives the rules and
 [docs/design.md](docs/design.md#what-is-built) says how far they go.
 
@@ -250,7 +251,19 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-It needs Python 3.10 or later and PyYAML.
+It needs Python 3.10 or later and PyYAML, its one required dependency. `init`, `sync` and
+`add-distro` also run `vcs`, from vcs2l or vcstool. One on `PATH` is used first; otherwise the
+tool looks beside the Python running it, where the `vcs` extra installs vcs2l along with the
+tool:
+
+```bash
+.venv/bin/pip install -e '.[vcs]'
+```
+
+With pipx the extra is named when the tool is installed, as in
+`pipx install 'repos-manifest[vcs]'`.
+
+`repos-manifest --version` prints the installed version alone.
 
 The reader of the earlier format, with its cache of parent manifests and its
 `REPOS_MANIFEST_GIT_TIMEOUT` setting (`ROS_MANIFEST_GIT_TIMEOUT` before the rename), is gone:
@@ -265,8 +278,9 @@ pulling (its egg-info and `__pycache__`, which git does not remove); it can be d
 .venv/bin/pytest tests
 ```
 
-The test extra installs vcs2l. The tests clone from local git repositories, need `git`, and
-fail when no `vcs` is found; a `vcs` already on `PATH` is used first. Most tests of `build` use
+The test extra installs vcs2l, as the `vcs` extra does. The tests clone from local git
+repositories, need `git`, and fail when no `vcs` is found; a `vcs` already on `PATH` is used
+first. Most tests of `build` use
 a stand-in for `colcon`; the ones marked `colcon` build small CMake packages with the real one,
 need `colcon` and `cmake` on `PATH`, and are skipped when either is missing, unless
 `REPOS_MANIFEST_REQUIRE_COLCON=1` is set, which makes that a failure.

@@ -5,4 +5,10 @@ Its interface is the ``repos-manifest`` command; the modules of this package are
 interface for other code.
 """
 
-__version__ = "0.1.0"
+from importlib import metadata
+
+try:
+    # One source: the version in pyproject.toml, as the installed package records it.
+    __version__ = metadata.version("repos-manifest")
+except metadata.PackageNotFoundError:  # a source tree that is not installed
+    __version__ = "0+unknown"

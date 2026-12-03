@@ -15,7 +15,15 @@ import pytest
 import yaml
 
 from githttp import GitServer
-from helpers import git, make_remote, repo, run, snapshot, write_manifest
+from helpers import (
+    git,
+    make_remote,
+    no_vcs_beside_interpreter,
+    repo,
+    run,
+    snapshot,
+    write_manifest,
+)
 
 from repos_manifest import fetch
 from repos_manifest.location import GitLocation
@@ -334,6 +342,7 @@ def test_git_and_vcs_are_checked_before_a_manifest_in_git_is_read(
     bin_dir.mkdir()
     os.symlink(shutil.which("git"), bin_dir / "git")
     monkeypatch.setenv("PATH", str(bin_dir))
+    no_vcs_beside_interpreter(monkeypatch, tmp_path)
     argv = ["init", f"file://{tmp_path}/nowhere", "--manifest-path", "m.yaml", "--yes"]
     assert run(system, *argv) == 1
     err = capsys.readouterr().err

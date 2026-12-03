@@ -1,0 +1,152 @@
+"""Where `vcs` is found: on PATH, then beside the Python running the tool (a `vcs` installed with
+the tool's `vcs` extra under pipx, uv tool or a virtual environment), and the one found is the
+one `vcs import` runs.
+
+The PATH of these tests holds only a temporary `bin/` with a link to git: a machine may have a
+`vcs` in /usr/bin (vcstool), which would let them pass without the lookup beside the Python."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from helpers import make_remote, no_vcs_beside_interpreter, repo, rewrite_manifest, run
+from helpers import write_manifest
+from repos_manifest import gitenv, sync
+from repos_manifest.yamlload import Refusal
+
+# The real `vcs`, found before a test narrows PATH or moves `sys.executable`.
+REAL_VCS = shutil.which(
+    "vcs", path=os.pathsep.join([os.environ.get("PATH", ""), os.path.dirname(sys.executable)])
+)
+
+
+def _recording_vcs(folder: Path, log: Path, label: str) -> Path:
+    """A `vcs` in `folder` that appends `label` and its arguments to `log`, then runs the real
+    one."""
+    folder.mkdir(parents=True, exist_ok=True)
+    stub = folder / "vcs"
+    stub.write_text(f'#!/bin/sh\necho "{label} $*" >> "{log}"\nexec "{REAL_VCS}" "$@"\n')
+    stub.chmod(0o755)
+    return stub
+
+
+@pytest.fixture
+def only_git(tmp_path, monkeypatch):
+    """PATH holds only a temporary `bin/` with a link to git; git reads no configuration of the
+    person running the tests."""
+    if REAL_VCS is None:
+        pytest.fail(
+            "no `vcs`: install vcs2l or vcstool (pip install -e tools/repos-manifest[test])"
+        )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "Test")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "test@example.org")
+    return bin_dir
+
+
+def _beside(tmp_path, monkeypatch) -> Path:
+    """A folder standing for the tool's environment's `bin/`, with `sys.executable` in it."""
+    folder = tmp_path / "env" / "bin"
+    folder.mkdir(parents=True)
+    (folder / "python").write_text("")
+    monkeypatch.setattr(sys, "executable", str(folder / "python"))
+    return folder
+
+
+# --- find_program and find_vcs ------------------------------------------------------------
+
+
+def test_find_program_passes_over_empty_and_relative_path_entries(tmp_path, monkeypatch):
+    rel = tmp_path / "rel"
+    _recording_vcs(rel, tmp_path / "log", "rel")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(["rel", ""]))
+    assert gitenv.find_program("vcs") is None
+    absolute = tmp_path / "abs"
+    stub = _recording_vcs(absolute, tmp_path / "log", "abs")
+    monkeypatch.setenv("PATH", os.pathsep.join(["rel", "", str(absolute)]))
+    assert gitenv.find_program("vcs") == str(stub)
+    monkeypatch.setenv("PATH", "")
+    assert gitenv.find_program("vcs", [str(absolute)]) == str(stub)
+    assert gitenv.find_program("vcs", ["rel"]) is None
+
+
+def test_beside_python_is_empty_when_python_does_not_know_its_path(monkeypatch):
+    monkeypatch.setattr(sys, "executable", "")
+    assert gitenv.beside_python() == ""
+
+
+def test_beside_python_does_not_follow_a_linked_interpreter(tmp_path, monkeypatch):
+    # Under pipx or uv tool the environment's python is a link into the base Python; `vcs` is
+    # in the environment's own bin/, where the link is.
+    env_bin = tmp_path / "env" / "bin"
+    env_bin.mkdir(parents=True)
+    (env_bin / "python").symlink_to(sys.executable)
+    monkeypatch.setattr(sys, "executable", str(env_bin / "python"))
+    assert gitenv.beside_python() == str(env_bin)
+
+
+def test_find_vcs_looks_beside_python_when_path_has_none(only_git, tmp_path, monkeypatch):
+    beside = _beside(tmp_path, monkeypatch)
+    assert gitenv.find_vcs() is None
+    stub = _recording_vcs(beside, tmp_path / "log", "beside")
+    assert gitenv.find_vcs() == str(stub)
+
+
+def test_vcs_import_refuses_rather_than_run_a_bare_vcs(only_git, tmp_path, monkeypatch):
+    no_vcs_beside_interpreter(monkeypatch, tmp_path)
+    with pytest.raises(Refusal, match="`vcs` is not found on PATH or in"):
+        sync.vcs_import(tmp_path / "into", "repositories: {}\n", dict(os.environ))
+
+
+# --- init and sync ------------------------------------------------------------------------
+
+
+def test_init_and_sync_clone_with_the_vcs_beside_python(only_git, tmp_path, monkeypatch, capsys):
+    log = tmp_path / "log"
+    beside = _beside(tmp_path, monkeypatch)
+    _recording_vcs(beside, log, "beside")
+    remotes = tmp_path / "remotes"
+    a, b = make_remote(remotes, "a"), make_remote(remotes, "b")
+    manifest = write_manifest(
+        tmp_path / "m.manifest.yaml",
+        {"format": 1, "repositories": {"a": repo(a, "main")}},
+    )
+    system = tmp_path / "sys"
+    system.mkdir()
+    assert run(system, "init", "../m.manifest.yaml", "--yes") == 0, capsys.readouterr().err
+    assert (system / "src" / "a" / "README").is_file()
+    rewrite_manifest(manifest, lambda data: data["repositories"].update(b=repo(b, "main")))
+    assert run(system, "sync") == 0, capsys.readouterr().err
+    assert (system / "src" / "b" / "README").is_file()
+    lines = log.read_text().splitlines()
+    assert [line.split()[:2] for line in lines if " import " in f"{line} "] == [
+        ["beside", "import"],
+        ["beside", "import"],
+    ], lines
+
+
+def test_a_vcs_on_path_comes_before_the_one_beside_python(only_git, tmp_path, monkeypatch, capsys):
+    log = tmp_path / "log"
+    _recording_vcs(only_git, log, "path")
+    _recording_vcs(_beside(tmp_path, monkeypatch), log, "beside")
+    remote = make_remote(tmp_path / "remotes", "a")
+    write_manifest(
+        tmp_path / "m.manifest.yaml", {"format": 1, "repositories": {"a": repo(remote, "main")}}
+    )
+    system = tmp_path / "sys"
+    system.mkdir()
+    assert run(system, "init", "../m.manifest.yaml", "--yes") == 0, capsys.readouterr().err
+    labels = {line.split()[0] for line in log.read_text().splitlines()}
+    assert labels == {"path"}, log.read_text()
