@@ -568,6 +568,18 @@ class CheckPathsTest(TempDirTest):
             )
         self.assertNotIn("--notes path", message)
 
+    def test_no_notes_file_and_unchecked_input_names_the_input(self):
+        """With no notes file yet, the input that cannot be checked is still named.
+
+        check_paths runs before read_text, so this message wins over
+        "cannot read ...".
+        """
+        notes = self.dir / "n.notes.md"
+        with stat_denied_for(self.old):
+            self.refused(notes, self.old, needle=f"cannot check the --previous file {self.old}")
+        with stat_denied_for(self.draft):
+            self.refused(notes, needle=f"cannot check the draft {self.draft}")
+
     @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
     def test_previous_under_unsearchable_folder_named(self):
         notes = self.dir / "n.notes.md"

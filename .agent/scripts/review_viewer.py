@@ -643,14 +643,15 @@ def _is_dir(path: Path) -> bool:
 
 
 def _same_file(a: Path, b: Path) -> bool:
-    """True when ``a`` and ``b`` name one file; an OSError from stat is raised."""
+    """True when ``a`` and ``b`` name one file; an OSError from stat is raised.
+
+    Both paths are stat'ed even when ``a`` is missing, so an input that
+    cannot be checked is refused here, whether or not the notes file exists.
+    """
     if a.resolve() == b.resolve():
         return True
-    st_a = _stat(a)
-    if st_a is None:
-        return False
-    st_b = _stat(b)
-    if st_b is None:
+    st_a, st_b = _stat(a), _stat(b)
+    if st_a is None or st_b is None:
         return False
     return (st_a.st_dev, st_a.st_ino) == (st_b.st_dev, st_b.st_ino)
 

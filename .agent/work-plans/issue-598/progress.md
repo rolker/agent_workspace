@@ -164,7 +164,7 @@ Specialists: static analysis (pre-commit black, flake8, pylint on both changed .
 Not taken: gemini and codex both rated finding 1 must-fix. It is a suggestion here: when the notes path does not exist it cannot overwrite an input, and an unsearchable draft or --previous is still refused before the display, by `read_text` in the same `Session` constructor ("cannot read draft/--previous file ...: [Errno 13]", exit 1; the adversarial reviewer ran this). Codex's `--notes /root/../tmp/x` finding is not taken: `main()` uses the resolved path everywhere, that path can be checked and written, and the behaviour is the same on every Python version.
 
 ### Findings
-- [ ] (suggestion) `_same_file` returns at a missing written path without statting the input, a departure from plan step 3; stat both or record the departure, and add a check_paths test with no notes file and an unsearchable --previous/draft to pin which message wins (gemini, codex) — `.agent/scripts/review_viewer.py:650`
+- [x] (suggestion) `_same_file` returns at a missing written path without statting the input, a departure from plan step 3; stat both or record the departure, and add a check_paths test with no notes file and an unsearchable --previous/draft to pin which message wins (gemini, codex) — `.agent/scripts/review_viewer.py:650`
 - [ ] (suggestion) `_failed_path` guesses the role from `exc.filename`: a defaulted notes path (`<draft>.notes.md`, no `--notes` given) under an unsearchable draft folder is reported as "cannot check the --notes path", and a filename-less error falls back to --notes; say "notes path" or carry the role from the failing check (adversarial, gemini, codex) — `.agent/scripts/review_viewer.py:681`
 
 ## Checkpoint
