@@ -265,6 +265,8 @@ An install that has no `vcs` gets one by installing vcs2l into the tool's own en
 above, `.venv/bin/pip`), `pipx inject repos-manifest vcs2l` for a pipx install, or, for a uv
 tool install, whose environment has no pip, `uv tool install --with vcs2l` followed by what
 the tool was installed from, which installs the tool's environment again with vcs2l in it.
+It builds that environment from only the options given, so repeat the ones the tool was
+first installed with, such as `-e`, `--python` or other `--with` packages.
 Lines that install the tool and its `vcs` extra from PyPI come with its first release there.
 
 `repos-manifest --version` prints the installed version alone. It is the version recorded

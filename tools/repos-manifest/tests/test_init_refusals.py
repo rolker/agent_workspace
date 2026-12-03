@@ -313,7 +313,9 @@ def test_9_no_vcs_on_path(tmp, capsys, monkeypatch):
         " are not searched). Install vcs2l or vcstool so `vcs` is on PATH or in the tool's own"
         " environment: `pip install vcs2l` with the pip of the environment the tool is"
         " installed in, `pipx inject repos-manifest vcs2l` for a pipx install, `uv tool install"
-        " --with vcs2l <what the tool was installed from>` for a uv tool install, or, for an"
+        " --with vcs2l <what the tool was installed from>` with the options it was first"
+        " installed with (such as -e, --python or other --with packages) for a uv tool install,"
+        " or, for an"
         " install from a checkout, `pip install -e '<checkout>/tools/repos-manifest[vcs]'` with"
         " that environment's pip",
     )
