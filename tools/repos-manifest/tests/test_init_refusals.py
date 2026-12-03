@@ -310,8 +310,10 @@ def test_9_no_vcs_on_path(tmp, capsys, monkeypatch):
         "jazzy",
         "--yes",
         expect=f"`vcs` is not found on PATH or in {beside} (empty and relative PATH entries"
-        " are not searched). Install vcs2l or vcstool, or install repos-manifest with the vcs"
-        " extra (`pipx install 'repos-manifest[vcs]'` or `pip install 'repos-manifest[vcs]'`)",
+        " are not searched). Install vcs2l or vcstool so `vcs` is on PATH or in the tool's own"
+        " environment: `pip install vcs2l` with that environment's pip, `pipx inject"
+        " repos-manifest vcs2l` for a pipx install, or `pip install -e"
+        " '<checkout>/tools/repos-manifest[vcs]'` for an install from a checkout",
     )
 
 

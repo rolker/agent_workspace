@@ -64,6 +64,15 @@ from .system import (
 
 FINISH = "run `repos-manifest sync` to finish"
 
+# What works wherever the tool came from. No line installs the tool itself from PyPI: it is not
+# published there yet.
+VCS_HINT = (
+    "Install vcs2l or vcstool so `vcs` is on PATH or in the tool's own environment:"
+    " `pip install vcs2l` with that environment's pip, `pipx inject repos-manifest vcs2l` for a"
+    " pipx install, or `pip install -e '<checkout>/tools/repos-manifest[vcs]'` for an install"
+    " from a checkout"
+)
+
 
 def require_vcs() -> str:
     """`vcs` on PATH or beside the Python running this tool (`gitenv.find_vcs`), as an absolute
@@ -74,8 +83,7 @@ def require_vcs() -> str:
         raise Refusal(
             f"`vcs` is not found on PATH or in {beside or 'the directory of this Python'}"
             " (empty and relative PATH entries are not searched)",
-            "Install vcs2l or vcstool, or install repos-manifest with the vcs extra"
-            " (`pipx install 'repos-manifest[vcs]'` or `pip install 'repos-manifest[vcs]'`)",
+            VCS_HINT,
         )
     return vcs
 

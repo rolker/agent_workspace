@@ -260,8 +260,10 @@ tool:
 .venv/bin/pip install -e '.[vcs]'
 ```
 
-With pipx the extra is named when the tool is installed, as in
-`pipx install 'repos-manifest[vcs]'`.
+An install that has no `vcs` gets one by installing vcs2l into the tool's own environment:
+`pip install vcs2l` with that environment's pip, or `pipx inject repos-manifest vcs2l` for a
+pipx install. Lines that install the tool and its `vcs` extra from PyPI come with its first
+release there.
 
 `repos-manifest --version` prints the installed version alone.
 
