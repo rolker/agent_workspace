@@ -20,7 +20,8 @@
 # becomes a space). The session id is CLAUDE_CODE_SESSION_ID, else
 # CLAUDE_SESSION_ID; with neither, or one that is not a plain file name,
 # it refuses (exit 2) rather than write a file every session would share.
-# Files there older than 7 days are pruned on each write. --uninstall and
+# Files there older than 7 days are pruned on each write, except the
+# writing session's own folder record (.<session id>.dir). --uninstall and
 # --no-status-line leave the folder: the files are a few bytes each and
 # prune themselves.
 #
@@ -141,6 +142,9 @@ mkdir -p "$STATUS_DIR" || exit 1
 tmp="$(mktemp "$STATUS_DIR/.$SID.XXXXXX")" || exit 1
 printf '%s\n%s\n' "$WORK" "$STATE" > "$tmp" && mv "$tmp" "$FILE" || { rm -f "$tmp"; exit 1; }
 
-# Prune sessions untouched for 7 days (files only, this folder only).
-find "$STATUS_DIR" -maxdepth 1 -type f -mmin +$((7 * 24 * 60)) -delete 2>/dev/null || true
+# Prune sessions untouched for 7 days (files only, this folder only). This
+# session's own folder record is kept however old: the draw script writes
+# it once and never refreshes it, and without it the scope would fall back
+# to this shell's folder.
+find "$STATUS_DIR" -maxdepth 1 -type f -mmin +$((7 * 24 * 60)) ! -name ".$SID.dir" -delete 2>/dev/null || true
 exit 0

@@ -188,6 +188,17 @@ as "$WSC" s8 "w" "WORKING: x" >/dev/null 2>&1
 [[ ! -e "$STATUS_DIR/old-session" && -e "$STATUS_DIR/recent-session" ]] \
     && pass "a write prunes files older than 7 days and keeps newer ones" \
     || fail "prune (old: $([[ -e "$STATUS_DIR/old-session" ]] && echo kept || echo gone), recent: $([[ -e "$STATUS_DIR/recent-session" ]] && echo kept || echo gone))"
+# The writing session's own folder record is written once and never
+# refreshed, so a session older than 7 days must keep it; another
+# session's old record goes.
+printf '%s' "$WSC" > "$STATUS_DIR/.s8.dir"
+printf '%s' "$WSC" > "$STATUS_DIR/.gone-session.dir"
+touch -d '8 days ago' "$STATUS_DIR/.s8.dir" "$STATUS_DIR/.gone-session.dir"
+as "$WSC" s8 "w" "WORKING: x" >/dev/null 2>&1
+[[ -e "$STATUS_DIR/.s8.dir" && ! -e "$STATUS_DIR/.gone-session.dir" ]] \
+    && pass "the prune keeps the writing session's own folder record however old, and removes another's" \
+    || fail "prune of folder records (own: $([[ -e "$STATUS_DIR/.s8.dir" ]] && echo kept || echo gone), other: $([[ -e "$STATUS_DIR/.gone-session.dir" ]] && echo kept || echo gone))"
+rm -f "$STATUS_DIR/.s8.dir"
 
 # The scope agent_status.sh uses is the one the line is drawn by: the
 # session's folder, as the draw script records it on its first draw in
