@@ -602,3 +602,13 @@ The fresh Claude adversarial check of the fix diff found one wording point (find
 - [ ] (suggestion, Local Review @ `117e842`) Optional: a first uv install line from this checkout beside the pipx one, e.g. `uv tool install -e . --with vcs2l` (uv is not installed on this machine, so the spelling rests on the reviewer's cited uv CLI source and its `tool_install_editable` test; cite them in the commit). A checkout line only: no PyPI line before the first release (#676). — `tools/repos-manifest/README.md:262`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (four valid suggestions, each small; merging past open findings is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Open boxes of the Integrated Review at 6ea9812d: README.md:270 wording; cli.py:219 --version printed without argparse wrapping, with a narrow-COLUMNS test; test_vcs_lookup.py:53 the stub restores the runner's PATH for its exec; README.md:262 a uv first install from the checkout, citing uv's sources, no PyPI line.
