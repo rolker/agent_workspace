@@ -267,8 +267,8 @@ pipx install -e '.[vcs]'
 ```
 
 An install that has no `vcs` gets one by installing vcs2l into the tool's own environment:
-`pip install vcs2l` with the pip of the environment the tool is installed in (for the install
-above, `.venv/bin/pip`), `pipx inject repos-manifest vcs2l` for a pipx install, or, for a uv
+`pip install vcs2l` with the pip of the environment the tool is installed in (for the `.venv`
+install above, `.venv/bin/pip`), `pipx inject repos-manifest vcs2l` for a pipx install, or, for a uv
 tool install, whose environment has no pip, `uv tool install --with vcs2l` followed by what
 the tool was installed from, which installs the tool's environment again with vcs2l in it.
 It builds that environment from only the options given, so repeat the ones the tool was
