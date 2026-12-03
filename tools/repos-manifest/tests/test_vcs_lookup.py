@@ -16,7 +16,7 @@ import pytest
 
 from helpers import make_remote, no_vcs_beside_interpreter, repo, rewrite_manifest, run
 from helpers import write_manifest
-from repos_manifest import gitenv, sync
+from repos_manifest import build, gitenv, sync
 from repos_manifest.yamlload import Refusal
 
 # The real `vcs`, found before a test narrows PATH or moves `sys.executable`.
@@ -92,6 +92,45 @@ def test_find_program_runs_the_file_found_through_a_link_and_dot_dot(tmp_path, m
     monkeypatch.setenv("PATH", str(tmp_path / "link" / ".." / "bin"))
     found = gitenv.find_program("vcs")
     assert found is not None and os.path.samefile(found, real)
+
+
+def test_a_folder_beside_python_with_a_colon_is_one_path(tmp_path, monkeypatch):
+    # Split at `:`, `<tmp>/a:<tmp>/b` would be searched as `<tmp>/a` and `<tmp>/b`, and the
+    # decoy in `<tmp>/b` found.
+    _recording_vcs(tmp_path / "b", tmp_path / "log", "decoy")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    folder = f"{tmp_path / 'a'}:{tmp_path / 'b'}"
+    assert gitenv.find_program("vcs", [folder]) is None
+    real = _recording_vcs(Path(folder), tmp_path / "log", "real")
+    assert gitenv.find_program("vcs", [folder]) == str(real)
+    monkeypatch.setattr(sys, "executable", os.path.join(folder, "python"))
+    assert gitenv.find_vcs() == str(real)
+    # `build` looks for colcon the same way.
+    with pytest.raises(Refusal, match="`colcon` is not found"):
+        build.find_colcon()
+    colcon = Path(folder) / "colcon"
+    colcon.write_text("#!/bin/sh\n")
+    colcon.chmod(0o755)
+    assert build.find_colcon() == str(colcon)
+
+
+def test_find_program_passes_over_a_relative_or_not_executable_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.chdir(tmp_path)
+    stub = _recording_vcs(tmp_path / "rel", tmp_path / "log", "rel")
+    assert gitenv.find_program("vcs", ["rel"]) is None
+    stub.chmod(0o644)
+    assert gitenv.find_program("vcs", [str(tmp_path / "rel")]) is None
+
+
+def test_beside_python_keeps_a_dot_dot_after_a_link(tmp_path, monkeypatch):
+    # `<tmp>/link/../bin` with `link` -> `real/sub` is `real/bin`; `abspath` would give
+    # `<tmp>/bin`.
+    (tmp_path / "real" / "sub").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(tmp_path / "real" / "sub")
+    executable = os.path.join(str(tmp_path / "link"), "..", "bin", "python")
+    monkeypatch.setattr(sys, "executable", executable)
+    assert gitenv.beside_python() == os.path.join(str(tmp_path / "link"), "..", "bin")
 
 
 def test_beside_python_is_empty_when_python_does_not_know_its_path(monkeypatch):

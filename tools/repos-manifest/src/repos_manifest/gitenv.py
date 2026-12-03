@@ -24,23 +24,40 @@ CONFIGURATION_VARIABLES = frozenset({"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"
 
 
 def find_program(name: str, also: Sequence[str] = ()) -> Optional[str]:
-    """`name` as an absolute path, looked for in the absolute entries of PATH and then in
-    `also`. Empty and relative entries of PATH are passed over: they would be read against
-    whatever directory the program is later run in, not the directory the tool was started
-    in. The path is the one `shutil.which` found, not collapsed with `abspath`: in an entry
-    such as `/opt/link/../bin`, `..` is taken after `link` is followed, and collapsing it would
-    name another file."""
-    entries = os.environ.get("PATH", "").split(os.pathsep) + list(also)
+    """`name` as an absolute path, looked for in the absolute entries of PATH and then in each
+    folder of `also`. Empty and relative PATH entries are passed over: they would be read
+    against whatever directory the program is later run in, not the directory the tool was
+    started in. A folder of `also` is one literal path, never split at `os.pathsep`: the
+    folder beside Python may hold a `:`. The path is the one found, not collapsed with
+    `abspath`: in an entry such as `/opt/link/../bin`, `..` is taken after `link` is followed,
+    and collapsing it would name another file."""
+    entries = os.environ.get("PATH", "").split(os.pathsep)
     usable = [entry for entry in entries if entry and os.path.isabs(entry)]
-    return shutil.which(name, path=os.pathsep.join(usable)) if usable else None
+    found = shutil.which(name, path=os.pathsep.join(usable)) if usable else None
+    if found is not None:
+        return found
+    for folder in also:
+        if not folder or not os.path.isabs(folder):
+            continue
+        candidate = os.path.join(folder, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 def beside_python() -> str:
     """The directory of the Python running this tool, where a program installed in the same
     environment (a virtual environment, pipx, uv tool) has its command; "" when Python does not
-    know its own path. `abspath`, not `realpath`: under pipx or uv tool the interpreter is a
-    link into the base Python, and following it would leave the environment's own `bin/`."""
-    return os.path.dirname(os.path.abspath(sys.executable)) if sys.executable else ""
+    know its own path. Neither `realpath` nor `abspath`: under pipx or uv tool the interpreter
+    is a link into the base Python, and following it would leave the environment's own `bin/`;
+    and collapsing a `..` after a link, as `abspath` does, could name another directory. A
+    relative path is joined to the current directory as it is."""
+    if not sys.executable:
+        return ""
+    executable = sys.executable
+    if not os.path.isabs(executable):
+        executable = os.path.join(os.getcwd(), executable)
+    return os.path.dirname(executable)
 
 
 def find_vcs() -> Optional[str]:
