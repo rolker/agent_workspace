@@ -265,7 +265,9 @@ An install that has no `vcs` gets one by installing vcs2l into the tool's own en
 pipx install. Lines that install the tool and its `vcs` extra from PyPI come with its first
 release there.
 
-`repos-manifest --version` prints the installed version alone.
+`repos-manifest --version` prints the installed version alone. It is the version recorded
+when the tool was installed: after the version in `pyproject.toml` changes, an editable install
+(`pip install -e`) prints the old one until it is installed again with the same command.
 
 The reader of the earlier format, with its cache of parent manifests and its
 `REPOS_MANIFEST_GIT_TIMEOUT` setting (`ROS_MANIFEST_GIT_TIMEOUT` before the rename), is gone:
