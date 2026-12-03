@@ -583,3 +583,22 @@ The fresh Claude adversarial check of the fix diff found one wording point (find
 - [ ] (suggestion) argparse's `action="version"` wraps the version to the terminal width (reproduced with COLUMNS=20 and a 22-character version). 0.1.0 cannot wrap, but a version over 11 characters can, which breaks "prints the installed version alone". Print `__version__` with a small custom action and add a narrow-COLUMNS test. (Codex; Gemini the round before) — `tools/repos-manifest/src/repos_manifest/cli.py:219`
 - [ ] (suggestion) `only_git` narrows PATH to git alone, and the recording stub then runs the real `vcs` under that PATH. A `vcs` whose first line is `#!/usr/bin/env python3`, or a pyenv/asdf shim, fails there. Have the stub restore the runner's original PATH just for its `exec` (quoted with shlex). (Codex, Gemini the round before) — `tools/repos-manifest/tests/test_vcs_lookup.py:53`
 - [ ] (suggestion) A first uv install line can be shown, as the pipx one is: `uv tool install -e . --with vcs2l`. `-e` with a local directory is in uv's CLI and its `tool_install_editable` test, and `--with` is in docs/concepts/tools.md. Check the spelling where uv is installed, or cite these sources in the commit. — `tools/repos-manifest/README.md:262`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #678 at `117e842`
+**Sources**: 2 (Local Review @ `117e842` (covers `73c1c82` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `117e842`) "for the install above, `.venv/bin/pip`" now follows the pipx block, so "the install above" reads as the pipx install. Say "for the `.venv` install above". — `tools/repos-manifest/README.md:270`
+- [ ] (suggestion, Local Review @ `117e842`) argparse's `action="version"` fills the version to the terminal width with long words broken: reproduced here on Python 3.14 with COLUMNS=20, `0.1.0.dev12+gabcdef1` printed over two lines. Output to a pipe takes its width from COLUMNS, so only a narrow COLUMNS in the environment and a version over 11 characters trigger it; 0.1.0 cannot. Print `__version__` with a small custom action (print, `parser.exit()`) and add a narrow-COLUMNS test with a long monkeypatched version. — `tools/repos-manifest/src/repos_manifest/cli.py:219`
+- [ ] (suggestion, Local Review @ `117e842`) The recording stub `exec`s the real `vcs` under `only_git`'s PATH, which holds only git; a `vcs` with an `#!/usr/bin/env python3` shebang or a pyenv/asdf shim cannot start there, so the tests fail on such machines (a pip console script has an absolute shebang and works). Have the stub set PATH back to the runner's original value (captured at import, shlex-quoted) for its `exec` only. — `tools/repos-manifest/tests/test_vcs_lookup.py:53`
+- [ ] (suggestion, Local Review @ `117e842`) Optional: a first uv install line from this checkout beside the pipx one, e.g. `uv tool install -e . --with vcs2l` (uv is not installed on this machine, so the spelling rests on the reviewer's cited uv CLI source and its `tool_install_editable` test; cite them in the commit). A checkout line only: no PyPI line before the first release (#676). — `tools/repos-manifest/README.md:262`
+
+### False positives
