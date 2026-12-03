@@ -25,10 +25,12 @@
 #   ~/.claude/agent-workspace-status-line with text=on), the status line
 #   block (.agent/status_line_instructions.md, the recorded agent_status.sh
 #   path put in) follows the layer under a registered root, and is all that
-#   is printed in the workspace checkout. Outside both it is never printed.
+#   is printed in the workspace checkout, while the status_line_command.sh
+#   the record names (statusline_command=) is an executable file. Outside
+#   both it is never printed.
 #   Without the opt-in, or with any other text= (off, or held: the
-#   installer's record while statusLine names a checkout no longer on disk,
-#   so nothing draws the line), the output is what it was before the
+#   installer's record while statusLine names a status_line_command.sh
+#   that is not an executable file, so nothing draws the line), the output is what it was before the
 #   branch existed, in all three places.
 #
 # This hook does not deliver the workspace SKILLS. They come from the
@@ -87,19 +89,30 @@ source "$WS_ROOT/.agent/scripts/_project_registry.sh" 2>/dev/null || exit 0
 
 # --- the optional status line (issue 649) ----------------------------------
 # Prints the status line block for <dir> on an opted-in machine with
-# text=on, when <dir> is in the status line's scope (status_line_in_scope,
-# the one scope function the draw scripts and agent_status.sh use too) and
-# the recorded agent_status.sh is an executable file at a literal absolute
-# path (the installer refuses any other, so the printed command needs no
-# quoting); nothing otherwise, and nothing on any read error. Without the
-# opt-in it returns after one file test, before any scope work.
+# text=on, when the recorded statusline_command (the status_line_command.sh
+# the statusLine named at the last installer run; none for a user's own
+# statusLine) is an executable file now, when <dir> is in the status line's
+# scope (status_line_in_scope, the one scope function the draw scripts and
+# agent_status.sh use too) and the recorded agent_status.sh is an
+# executable file at a literal absolute path (the installer refuses any
+# other, so the printed command needs no quoting); nothing otherwise, and
+# nothing on any read error. Without the opt-in it returns after one file
+# test, before any scope work. settings.json itself is not read here: a
+# statusLine changed by hand since the last installer run is followed only
+# as far as that file test goes (--check reports the rest; re-run the
+# installer).
 STATUS_TEXT_FILE="$WS_ROOT/.agent/status_line_instructions.md"
 status_line_block() {  # <dir>
-    local path text bad='[][[:space:]'"'"'"$~\;&|<>()`*?{}!#]'
+    local path text cmd bad='[][[:space:]'"'"'"$~\;&|<>()`*?{}!#]'
     # shellcheck source=../../.agent/scripts/_status_line_scope.sh
     source "$WS_ROOT/.agent/scripts/_status_line_scope.sh" 2>/dev/null || return 0
     [[ -f "$STATUS_LINE_OPT_IN_FILE" ]] || return 0
     [[ "$(status_line_opt_in_value text 2>/dev/null)" == on ]] || return 0
+    # Only while the statusLine draws: the command it named at the last
+    # installer run must be an executable file now (none recorded: the
+    # user's own statusLine, which is theirs to keep drawing).
+    cmd="$(status_line_opt_in_value statusline_command 2>/dev/null)"
+    [[ -z "$cmd" || ( -f "$cmd" && -x "$cmd" ) ]] || return 0
     status_line_in_scope "$WS_ROOT" "$1" || return 0
     path="$(status_line_opt_in_value agent_status 2>/dev/null)" || return 0
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 0

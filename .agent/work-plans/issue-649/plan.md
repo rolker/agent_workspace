@@ -250,8 +250,11 @@ That is implementation step 1.
 5. **The hook gains a status line branch, with the workspace checkout in
    scope.** After the stdin, cwd and registry source and before the project
    layer:
-   - the opt-in file exists, says `text=on`, and its `agent_status=` path is
-     an executable file: the status line block is printed (the text file
+   - the opt-in file exists, says `text=on`, its `agent_status=` path is
+     an executable file, and its `statusline_command=` path, when recorded,
+     is an executable file now (one file test; `settings.json` is not read,
+     so a `statusLine` changed by hand is followed only that far until the
+     installer runs again): the status line block is printed (the text file
      with `{{AGENT_STATUS}}` replaced by the recorded path);
    - cwd in a registered root: the existing layer is printed as today and
      the status block follows it, once, after the layer's end line;

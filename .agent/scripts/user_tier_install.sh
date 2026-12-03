@@ -102,9 +102,11 @@
 #      text=on again (text=off, when asked for, stays off).
 #      Anything else is the user's and is never changed (install prints
 #      how to call status_line_lines.sh from it). With the file present and
-#      text=on, the
-#      SessionStart hook prints the status line instructions in the
-#      workspace checkout and under registered roots. The opt-in is refused
+#      text=on, the SessionStart hook prints the status line instructions
+#      in the workspace checkout and under registered roots, while the
+#      recorded statusline_command (if any) is an executable file; it does
+#      not read settings.json, so a statusLine changed by hand since the
+#      last run is followed only that far (--check reports it). The opt-in is refused
 #      (exit 1, nothing changed) when this checkout's path is not a literal
 #      path (a space, quote or shell character: the instructions print it
 #      unquoted, and the allow-rule must match it), and --status-line (not

@@ -404,6 +404,28 @@ done
 out=$(run_hook "$OUTSIDE"); rc=$?
 [[ "$rc" -eq 0 && -z "$out" ]] && pass "opted in, unrelated folder: still silent" || fail "opted in, unrelated folder printed (${out:0:200})"
 
+# The text follows whether the statusLine draws right now: when the record
+# names the status_line_command.sh the statusLine runs, the block is
+# printed only while that is an executable file (one file test).
+SLC="$SANDBOX/sl-cmd/status_line_command.sh"
+mkdir -p "$(dirname "$SLC")"
+printf '#!/bin/sh\n' > "$SLC"; chmod +x "$SLC"
+printf 'statusline_command=%s\n' "$SLC" >> "$OPT_IN"
+[[ "$(run_hook "$WSC")" == "$block" ]] && pass "the recorded statusLine command is an executable file: the block is printed" \
+    || fail "recorded statusLine command executable: block not printed"
+chmod -x "$SLC"
+out=$(run_hook "$WSC"); rc=$?
+same=1
+for p in "${places[@]}"; do
+    [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || same=0
+done
+[[ "$rc" -eq 0 && -z "$out" && "$same" -eq 1 ]] && pass "the recorded statusLine command is not executable now: no block anywhere" \
+    || fail "recorded statusLine command not executable (out=${out:0:200})"
+rm -f "$SLC"
+out=$(run_hook "$WSC")
+[[ -z "$out" ]] && pass "the recorded statusLine command is gone now: no block" || fail "recorded statusLine command gone (out=${out:0:200})"
+write_opt_in on
+
 # Off a registered root, the block follows the one scope function
 # (status_line_in_scope), as the draw scripts and agent_status.sh do: a
 # plain subfolder of the checkout prints it, a folder that does not exist
