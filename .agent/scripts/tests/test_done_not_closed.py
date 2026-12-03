@@ -2241,6 +2241,11 @@ class RunTest(Base):
         self.assertEqual(rec["shown_first"], "2026-01-02")
         self.assertTrue(state.is_hidden(rec), "the mark wrong still holds")
         self.assertFalse(state.needs_judging(item, moved, jd.CHECK_VERSION))
+        # Marked wrong on its current text: a move does not judge it again
+        # (round 16); an edit, which clears the mark's hold, does.
+        self.assertFalse(state.needs_judging(item, {"alpha": "c" * 40}, jd.CHECK_VERSION))
+        edited = it.issue_item("synth/alpha", issue(2, "done", "edited"))
+        self.assertTrue(state.needs_judging(edited, {"alpha": "c" * 40}, jd.CHECK_VERSION))
 
     def test_standing_verdict_held_while_a_repo_is_missing(self):
         """Suggestion (round 16): with every verdict judged again on a

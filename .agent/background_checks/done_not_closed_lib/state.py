@@ -161,12 +161,17 @@ class State:
         """New; fingerprint or check version changed; or a repo's default
         ref moved since it was judged, whatever its verdict (a repo added
         counts as moved). A standing done or partly done is held, not
-        judged again for a move, while a repo of its judged_at is missing."""
+        judged again for a move, while a repo of its judged_at is missing;
+        nor is an item marked wrong on its current text."""
         rec = self.items.get(item.id)
         if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
             return True
         if rec.get("fingerprint") != item.fingerprint or rec.get("check_version") != version:
             return True
+        if self.is_hidden(rec):
+            # Marked wrong on this text: hidden whatever a new verdict says
+            # until the text changes, so a move spends no item time on it.
+            return False
         judged = rec.get("judged_at") or {}
         if rec.get("verdict") in STANDING and any(name not in repo_shas for name in judged):
             return False

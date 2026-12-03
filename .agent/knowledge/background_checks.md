@@ -286,7 +286,8 @@ judged again when it is new, its title or body changed, the check's version chan
 branch moved since it was judged, whatever its last answer: a not done or partly done item may have
 shipped since, and a done one may have been reverted. A done or partly done is held while a repo it was
 judged against is missing that night (dropped or removed), so it does not drop out and come back. A
-finding already shown keeps its first date, and a mark wrong on the same text keeps hiding it. `mark-wrong <id>` takes a finding
+finding already shown keeps its first date, and a mark wrong on the same text keeps hiding it (an item
+so marked is not judged again for a move: only an edit or a new check version judges it again). `mark-wrong <id>` takes a finding
 in the published result file and appends one line (safe while a run is going) naming the text it was
 made on: the finding's `fingerprint`, read from the result file, never from the state, which a run
 in progress may already have re-judged. A finding not in the result file, or published with no
