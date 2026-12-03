@@ -344,7 +344,7 @@ out=$(run_hook "$SANDBOX/ws-link/projects/inner")
 # machine without it (the workspace-checkout case keeps its meaning: silent).
 # With the opt-in file and text=on, the status line block follows the
 # layer under a registered root, is all that is printed in the workspace
-# checkout, and is never printed elsewhere; with text=off every place
+# checkout, and is never printed elsewhere; with text=off or held every place
 # prints exactly what it printed without the file.
 OPT_IN="$FAKE_HOME/.claude/agent-workspace-status-line"
 AS_PATH="$WSC/.agent/scripts/agent_status.sh"
@@ -354,17 +354,21 @@ echo "demo single_project $PROOT worktrees=$WTD" > "$WSC/.agent/projects.local"
 places=("$WSC" "$WSC/worktrees/workspace/issue-workspace-1" "$PROOT" "$WTD/issue-demo-1" "$OUTSIDE")
 declare -A before=()
 for p in "${places[@]}"; do before["$p"]="$(run_hook "$p")"; done
-write_opt_in() {  # <text on|off> [agent_status path]
+write_opt_in() {  # <text on|off|held> [agent_status path]
     printf 'checkout=%s\nagent_status=%s\ntext=%s\nstatusline=ours\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
         "$WSC" "${2:-$AS_PATH}" "$1" "${2:-$AS_PATH}" "${2:-$AS_PATH}" > "$OPT_IN"
 }
 
-write_opt_in off
-same=1
-for p in "${places[@]}"; do
-    [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || { same=0; fail "text=off changed the output at ${p#"$SANDBOX"/}"; }
+# text=held (the installer's record when statusLine names a checkout no
+# longer on disk, so nothing draws the line) prints no text either.
+for t in off held; do
+    write_opt_in "$t"
+    same=1
+    for p in "${places[@]}"; do
+        [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || { same=0; fail "text=$t changed the output at ${p#"$SANDBOX"/}"; }
+    done
+    [[ "$same" -eq 1 ]] && pass "text=$t: every place prints exactly what it printed without the opt-in"
 done
-[[ "$same" -eq 1 ]] && pass "text=off: every place prints exactly what it printed without the opt-in"
 
 write_opt_in on
 out=$(run_hook "$WSC"); rc=$?

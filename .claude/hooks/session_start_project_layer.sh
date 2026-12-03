@@ -26,8 +26,10 @@
 #   block (.agent/status_line_instructions.md, the recorded agent_status.sh
 #   path put in) follows the layer under a registered root, and is all that
 #   is printed in the workspace checkout. Outside both it is never printed.
-#   Without the opt-in, or with text=off, the output is what it was before
-#   the branch existed, in all three places.
+#   Without the opt-in, or with any other text= (off, or held: the
+#   installer's record while statusLine names a checkout no longer on disk,
+#   so nothing draws the line), the output is what it was before the
+#   branch existed, in all three places.
 #
 # This hook does not deliver the workspace SKILLS. They come from the
 # agent-workspace Claude Code plugin, which user_tier_install.sh enables

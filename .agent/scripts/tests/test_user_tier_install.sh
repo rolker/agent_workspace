@@ -2272,6 +2272,39 @@ for case in "foreign|$SL_OTHER|another workspace checkout" "dead|$SANDBOX/gone-w
         && pass "...--force takes it over (its other keys kept)" || fail "...$kind --force (rc=$rc out=${out:0:400})"
 done
 
+# The two differ in one thing: another checkout's script draws the lines,
+# a dead one's draws nothing, so there the text is held off (text=held)
+# rather than recorded on, and comes back on once a statusLine draws.
+SL_DEAD_CMD="$SANDBOX/gone-ws/.agent/scripts/status_line_command.sh"
+sl_set --arg c "$SL_OTHER/.agent/scripts/status_line_command.sh" '.statusLine = {type: "command", command: $c}'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$out" != *"text=held"* ]] && grep -qx 'text=on' "$SLREC" \
+    && pass "another checkout's statusLine (it draws): the text is recorded on" || fail "foreign statusLine text (rc=$rc out=${out:0:400})"
+sl_set --arg c "$SL_DEAD_CMD" '.statusLine = {type: "command", command: $c}'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"text=held"*"nothing draws the status line"* ]] && grep -qx 'text=held' "$SLREC" \
+    && pass "a dead checkout's statusLine (nothing draws): the text is held off, recorded text=held, a note says why" \
+    || fail "dead statusLine text (rc=$rc out=${out:0:500} rec=$(grep '^text=' "$SLREC"))"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"nothing draws the status line"*"text=held"*"--force"* ]] \
+    && pass "...--check says nothing draws and the text is held, with the --force remedy" || fail "...--check, held (rc=$rc out=${out:0:500})"
+srun >/dev/null
+grep -qx 'text=held' "$SLREC" && pass "...a plain install, still dead: still held" || fail "...plain install, still dead ($(grep '^text=' "$SLREC"))"
+sl_set 'del(.statusLine)'
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"text=held"*"re-run the installer"* ]] \
+    && pass "...--check: held while no dead statusLine is left is drift" || fail "...--check, held without a dead statusLine (rc=$rc out=${out:0:500})"
+srun >/dev/null
+[[ "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && grep -qx 'text=on' "$SLREC" \
+    && pass "...a plain install once the dead statusLine is gone: statusLine set, text on again" \
+    || fail "...plain install after the dead statusLine went ($(grep '^text=' "$SLREC"))"
+sl_set --arg c "$SL_DEAD_CMD" '.statusLine = {type: "command", command: $c}'
+srun --status-line-no-text >/dev/null
+grep -qx 'text=off' "$SLREC" && pass "...--status-line-no-text over a dead statusLine: text=off, as asked" || fail "...no-text over dead ($(grep '^text=' "$SLREC"))"
+out="$(srun --status-line --force)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && grep -qx 'text=on' "$SLREC" \
+    && pass "...--status-line --force: statusLine taken over, text on" || fail "...--force over dead (rc=$rc out=${out:0:400})"
+
 # --uninstall removes the opt-in with the rest, in its one rewrite, and the
 # record only after it.
 mk_fail_shim "$SANDBOX/sl-mv-shim" mv '*/.claude/settings.json'
