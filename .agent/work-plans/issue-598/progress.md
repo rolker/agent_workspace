@@ -75,3 +75,11 @@ issue: 598
 
 Directions for the plan, from the Issue Review: fix review_viewer.py's check_paths and _same_file so a path they cannot check is refused on every Python version (not only the test); a test that fails on Python 3.14 without the fix; the three CLI tests that set DISPLAY=:0 use an unreachable display so a regression exits 2 at once instead of opening a window or hanging; acceptance: the suite passes on Python 3.10 and 3.14, with or without a display; the pull request says "Part of #637", not Closes, for that issue.
 Left to the owner, not done: a comment on #637 narrowing it to the test_plugin_manifest.sh leak; whether CI should also run the script suites on Python 3.14 (a CI change, its own issue).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 16:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-598/plan.md` at `2d84f8c0`
+
+An `_stat` helper (os.stat; ENOENT/ENOTDIR mean "not there", any other OSError propagates) replaces pathlib's predicates in `_check_paths`, `_same_file` and `read_text`, so an unsearchable folder is refused with exit 1 before the display check on every Python version. New tests (one fails on 3.14 without the fix, mocked-stat ones run as any user); the three `DISPLAY=:0` CLI tests move to `:9999` with `skipIf(NATIVE_TK)`. 3.14.4 is run here; 3.10 is covered by CI's lint job (no other interpreter on this machine). Draft PR skipped: the host owns every push.
