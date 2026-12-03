@@ -113,7 +113,10 @@
 #      delete the file. A record made by another checkout (its --force
 #      takeover) is that checkout's: --no-status-line refuses it, and
 #      --uninstall leaves it and its rules but still removes this
-#      checkout's own two rules, which the takeover left behind.
+#      checkout's own two rules, which the takeover left behind. Something
+#      at the file's path that is not a readable file (a directory, a file
+#      without read permission) makes every mode but --list-skills and
+#      --generate-plugin-manifest refuse (exit 1, nothing changed).
 #      ~/.claude/agent-status/, where agent_status.sh
 #      writes, is left (its files prune themselves after 7 days).
 #
@@ -838,6 +841,15 @@ if [[ "$MODE" == "generate-plugin-manifest" ]]; then
     fi
     echo "Wrote $(jq length <<< "$skills_json") skill path(s) to $PLUGIN_MANIFEST"
     exit 0
+fi
+
+# The status line opt-in file, when something is at its path, must be a
+# readable file. Read as empty, an unreadable one would lose text=off, the
+# other-checkout guard and the recorded rules, and a directory would take
+# the record inside it; every other mode refuses before it changes anything.
+if [[ -e "$STATUS_FILE" ]] && ! [[ -f "$STATUS_FILE" && -r "$STATUS_FILE" ]]; then
+    echo "ERROR: $STATUS_FILE (the status line opt-in) cannot be read: it is $([[ -d "$STATUS_FILE" ]] && echo "a directory" || { [[ -f "$STATUS_FILE" ]] && echo "a file without read permission" || echo "not a regular file"; }) -- nothing changed; fix or remove it, then run this again" >&2
+    exit 1
 fi
 
 # ------------------------------------------------- legacy skill symlinks ---

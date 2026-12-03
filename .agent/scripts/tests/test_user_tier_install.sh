@@ -2190,6 +2190,36 @@ out="$(srun)"; rc=$?
 [[ "$rc" -eq 0 && "$(sl_backups)" -eq "$b0" ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" && cmp -s "$SLREC" "$SANDBOX/sl-r" \
     && pass "a plain install on an opted-in machine keeps the opt-in, unchanged" || fail "plain install after the opt-in (rc=$rc)"
 
+# An opt-in file that cannot be read, or a directory in its place: every
+# mode that reads or writes it refuses, naming it, and changes nothing
+# (read as empty it would lose text=off, the other-checkout guard and the
+# recorded rules; a directory would take the record inside it).
+sl_unusable_case() {  # <label>
+    local m ok=1
+    for m in "" "--status-line" "--status-line-no-text" "--no-status-line" "--uninstall" "--check"; do
+        # shellcheck disable=SC2086  # deliberate word-split argv; "" is a plain install
+        out="$(srun $m)"; rc=$?
+        if ! { [[ "$rc" -eq 1 && "$out" == *"$SLREC"*"cannot be read"* ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" \
+               && [[ "$(cat "$SLH/.claude/agent-workspace-root")" == "$WSC" ]]; }; then
+            ok=0; fail "$1: '${m:-install}' (rc=$rc out=${out:0:300})"
+        fi
+    done
+    [[ "$ok" -eq 1 ]] && pass "$1: install, both status line modifiers, --no-status-line, --uninstall and --check refuse, nothing changed"
+}
+chmod 000 "$SLREC"
+if [[ -r "$SLREC" ]]; then
+    echo "  SKIP: an opt-in file with mode 000 is still readable here (root?); the unreadable case did not run"
+else
+    sl_unusable_case "an opt-in file that cannot be read"
+fi
+chmod 644 "$SLREC"
+cmp -s "$SLREC" "$SANDBOX/sl-r" || fail "...the unreadable opt-in file changed"
+mv "$SLREC" "$SANDBOX/sl-r-held"
+mkdir "$SLREC"
+sl_unusable_case "a directory where the opt-in file goes"
+[[ -d "$SLREC" && -z "$(ls -A "$SLREC")" ]] || fail "...something was written into the directory"
+rmdir "$SLREC"; mv "$SANDBOX/sl-r-held" "$SLREC"
+
 # Drift only when recorded and a part is missing or wrong; install repairs.
 sl_set --arg r "Bash($SL_AS:*)" '.permissions.allow -= [$r]'
 out="$(srun --check)"; rc=$?
