@@ -623,7 +623,9 @@ def argv_show_commit(repo, sha):
         "--no-textconv",
         "--diff-merges=first-parent",
         "--stat",
-        "--format=commit %H%ndate %cs%n%n%B",
+        # The message indented four spaces (%w), so no line of it can pass
+        # for a --stat line, which git indents one space.
+        "--format=commit %H%ndate %cs%n%n%w(0,4,4)%B",
         "--end-of-options",
         _sha(sha),
     )

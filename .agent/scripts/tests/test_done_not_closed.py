@@ -971,6 +971,22 @@ class EvidenceTest(Base):
         tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
         self.assertEqual(files(), [("alpha", "frob.txt")], "a line was returned")
 
+    def test_message_line_is_no_stat_line(self):
+        """Suggestion (round 15): change_text took any line holding ` | `
+        as a --stat line, so a message line `x | 1 +` marked file x as
+        shown. The message is indented four spaces, a stat line one."""
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "real.txt"), "real\n")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "subject\n\nfake.txt | 1 +\n fake2.txt | 3 ++-")
+        e = self.fx.evidence()
+        out = tl.call(
+            e, "change_text", {"repo": "beta", "ref": git(self.fx.beta, "rev-parse", "main")}
+        )
+        self.assertIn("    fake.txt | 1 +", out, "the message is shown, indented")
+        files = [v for r, k, v, _ in e.shown if k == "file"]
+        self.assertEqual(files, ["real.txt"])
+
     def test_diff_with_no_line_shows_no_commit(self):
         """Suggestion (round 14): change_diff marked its commit as shown
         before looking at the output, so a path-limited diff with no change

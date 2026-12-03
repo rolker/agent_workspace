@@ -246,9 +246,12 @@ class GitEvidence(EvidenceReader):
             raise self._failed(r, res, "change %s could not be read" % sha[:12])
         self._saw(repo, "commit", sha, "commit " + sha)
         for line in res.out.splitlines():
-            # A --stat line, ` <path> | <count> +-`; a path git shortened
-            # (`.../x`) or a rename (`a => b`) names no file as it is.
-            name = line.split(" | ", 1)[0].strip() if " | " in line else ""
+            # A --stat line, ` <path> | <count> +-`, indented one space (the
+            # message is indented four, so a message line `x | 1 +` is
+            # none); a path git shortened (`.../x`) or a rename (`a => b`)
+            # names no file as it is.
+            stat = line.startswith(" ") and not line.startswith("  ") and " | " in line
+            name = line.split(" | ", 1)[0].strip() if stat else ""
             if name and not name.startswith("...") and "=>" not in name:
                 self._saw(repo, "file", name, line)
         return res.out + _partial_note(res, "the change's text")
