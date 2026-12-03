@@ -1030,3 +1030,23 @@ No reviews and no conversation comments on the pull request; no check-run on the
 **Decision**: address
 
 The Integrated Review for pull request 659 left two open findings. Both are fixed now: the test "a whole run: no file for the parent" of `test_background_checks.sh` lists the store in locale order and fails on another machine (the fix is `LC_ALL=C` on the test's own listing), and `evidence.py:265` records a spaced path seen in a diff with git's trailing tab, so citing it is refused.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 08:19 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**PR**: #659 at `a2bb44ae`
+**Addressed**: Integrated Review at `cb7a3eb` (2026-12-03 08:12 -05:00)
+**Commits**: 742462dd, a2bb44ae
+
+### Actions
+- [x] (must-fix) The store listing in "a whole run: no file for the parent" now uses `LC_ALL=C ls`, as does the `--root inst` listing beside it. Seen failing first: this machine's default `ls` is uutils 0.10.0, which ignores the locale (every installed locale gives `_workspace inst`); with GNU coreutils put first on PATH (`/usr/bin/gnu*`) under `LC_ALL=en_US.UTF-8`, the old test failed (`expected: _workspace inst`, `actual: inst _workspace`) and the fixed one passes — `.agent/scripts/tests/test_background_checks.sh:915`
+- [x] (must-fix, audit) No other order-dependent place unpinned. test_background_checks.sh: the other `ls` uses compare to "" (lines 226, 257), every `find` is counted with `wc -l`, and the en_US.UTF-8 runs at 713, 966, 970, 1099, 1102 are deliberate. test_done_not_closed.sh: one `find` compared to empty; its Python uses `sorted`, which is code-point order. Runner: `snapshot_diff` already pins sort/join/awk to C; the store glob in `remove_switched_off` only removes files (order free); git's own path order is bytewise. Shim and lib: no shell sort/ls/glob order; Python sorts by code point; git runs with `LC_ALL=C` (readonly_exec)
+- [x] (suggestion) `change_diff` reads the `+++` header through `_diff_new_path`: a trailing tab is stripped (`+++ b/a b.txt<TAB>`), and git's quoted form (`+++ "b/q\"u.txt"`, C escapes and octal) is decoded. The `--- a/` side is deliberately left: a path only there was deleted or renamed away, no file at the default ref, so `exists()` refuses it. Tests `test_files_cited_from_a_diff_with_spaced_and_quoted_names` (judge end to end, files `a b.txt`, `q"u.txt`, `b\s.txt` cited from a diff) and `test_diff_header_paths`; seen failing before the fix (cited `[]`, verdict `uncited`) — `.agent/background_checks/done_not_closed_lib/evidence.py:265`
+
+### Checks
+- `bash .agent/scripts/tests/test_background_checks.sh`: `=== Results: 233 passed, 0 failed ===` (also with GNU coreutils first on PATH and `LC_ALL=en_US.UTF-8`: 233 passed, 0 failed)
+- `bash .agent/scripts/tests/test_done_not_closed_unit.sh`: `Ran 91 tests` / `OK`
+- `bash .agent/scripts/tests/test_done_not_closed.sh`: `=== Results: 36 passed, 0 failed ===` (also under GNU coreutils and `LC_ALL=en_US.UTF-8`: 36 passed)
+- The full pre-commit pass is left to the host.
