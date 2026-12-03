@@ -213,3 +213,24 @@ Directions for the implement pass, from the second Plan Review:
 - Checks: the three no-vcs tests (test_init_refusals::test_9_no_vcs_on_path, test_manifest_in_git::test_git_and_vcs_are_checked_before_a_manifest_in_git_is_read, test_status::test_status_needs_git_and_not_vcs) failed with the new lookup before the helper ("3 failed in 1.00s"), passed with it ("3 passed in 0.52s"). With the beside lookup disabled, test_vcs_lookup gave "2 failed, 5 passed" (the end-to-end and find_vcs tests), so they depend on it.
 - Full tool suite, no `-n`: "2244 passed in 828.27s (0:13:48)".
 - No `.agent/scripts/` file changed, so no script suite was run; the full pre-commit pass is left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 14:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-673 at `88be35ba`
+**Base**: main
+**Depth**: Standard (reason: ~310 code/doc lines across 16 tool files, plus the Python dependency surface (pyproject extras))
+**Must-fix**: 2 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) The refusal hint, README and design row tell the user to run `pipx install 'repos-manifest[vcs]'` / `pip install 'repos-manifest[vcs]'`, but the package is not on PyPI (README:246 "not published yet"; pypi.org/pypi/repos-manifest returns 404; #676 open). Today that fails, and it would install a stranger's package if someone registers the name. `pip` in the tool's venv would also replace the editable install. And `pipx install` on a tool pipx already has does nothing ("already seems to be installed"). The owner asked for the pipx line, so ask him: name what works now (`pip install -e '<dir>[vcs]'`, `pipx inject repos-manifest vcs2l`, "install vcs2l where the tool runs"), or keep the PyPI line only once #676 publishes. Change test_init_refusals.py:312 with it. (Claude adversarial, confirmed) — `tools/repos-manifest/src/repos_manifest/sync.py:76`, `tools/repos-manifest/README.md:263`, `tools/repos-manifest/docs/design.md:426`
+- [ ] (must-fix) `find_program` returns `os.path.abspath(found)`. `abspath` collapses `..` without following links, so for a PATH entry like `/opt/link/../bin` it can name a different file from the one `shutil.which` found, and that file is then run. The entries are already absolute, so `found` already is: drop the `abspath`, and add a test with a symlink followed by `..`. This was moved from build.py, so it was there before, but it now covers `vcs` too. (Codex) — `tools/repos-manifest/src/repos_manifest/gitenv.py:34`
+- [ ] (suggestion) `vcs_import` looks `vcs` up again for every repo instead of taking the path that `require_tools` checked with `--version`. Its docstring ("the one `require_tools` found") overstates that. If `vcs` disappears partway through a run, a Refusal comes from inside the per-repo loop, after earlier repos were cloned. Pass the resolved path down, or reword the docstring. (Codex, Claude adversarial) — `tools/repos-manifest/src/repos_manifest/sync.py:159`
+- [ ] (suggestion) The workspace install (`make install-repos-manifest`) does not use the new extra, and validate.yml installs vcs2l separately. Its pin comment names only the `[test]` extra, though `[vcs]` is now the floor the others follow. Decide here or in the adapter issue (#675) whether `Makefile:209` installs `[vcs]`. `docs/manifest/design.md:444` ("Installing the resolver") would then say where `vcs` comes from. The real-tool test gates (`test_register_session_root.sh:444`, `test_ros2_colcon.sh:5510`) check only `command -v vcs`. — `Makefile:209`, `.github/workflows/validate.yml:48`
+- [ ] (suggestion) For an editable install, `metadata.version` reads the version recorded at install time, so `--version` goes stale after a bump in pyproject.toml until the tool is reinstalled. The adapter's floor check (#675) reads this value, so the README's Installing section should say to reinstall after a bump. — `tools/repos-manifest/src/repos_manifest/__init__.py:12`
+- [ ] (suggestion) With an empty `sys.executable`, the refusal says "not found on PATH or in the directory of this Python", but nothing was searched beside Python. Name only PATH in that case. This branch has no test. — `tools/repos-manifest/src/repos_manifest/sync.py:75`
+- [ ] (suggestion) `test_version_prints_the_installed_version_alone` does not assert that stderr is empty. (Gemini) — `tools/repos-manifest/tests/test_cli.py:281`
