@@ -56,7 +56,8 @@ Exit codes: 0 the window closed (read the notes file for the decision);
 1 an error, said on stderr: a usage error before any window (a bad or
 missing argument, a missing draft or ``--previous`` file, unreadable text,
 a ``--notes`` path that is a folder or whose notes, ``.prev`` or snapshot
-would overwrite the draft or the ``--previous`` file),
+would overwrite the draft or the ``--previous`` file, a given path that
+cannot be checked, such as one under a folder that may not be searched),
 or the window failed (an internal error in the window, with its traceback,
 or a save on close that failed and the owner chose to close anyway; the
 notes file may lack the decision);
@@ -76,6 +77,7 @@ import datetime
 import difflib
 import os
 import re
+import stat
 import sys
 import tempfile
 import traceback
@@ -620,13 +622,37 @@ class UsageError(Exception):
     """A problem with the arguments or the files they name (exit 1)."""
 
 
+def _stat(path: Path) -> Optional[os.stat_result]:
+    """``os.stat(path)``, or None when nothing is there.
+
+    Only "no such file" and "a part of the path is not a folder" mean nothing
+    is there; any other OSError (a folder that may not be searched) is
+    raised. pathlib's ``exists()``/``is_dir()``/``is_file()`` cannot be used
+    for this: from Python 3.14 they return False for such a path instead of
+    raising (issue 598).
+    """
+    try:
+        return os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def _is_dir(path: Path) -> bool:
+    st = _stat(path)
+    return st is not None and stat.S_ISDIR(st.st_mode)
+
+
 def _same_file(a: Path, b: Path) -> bool:
+    """True when ``a`` and ``b`` name one file; an OSError from stat is raised."""
     if a.resolve() == b.resolve():
         return True
-    try:
-        return a.exists() and b.exists() and os.path.samefile(a, b)
-    except OSError:
+    st_a = _stat(a)
+    if st_a is None:
         return False
+    st_b = _stat(b)
+    if st_b is None:
+        return False
+    return (st_a.st_dev, st_a.st_ino) == (st_b.st_dev, st_b.st_ino)
 
 
 def check_paths(draft: Path, notes: Path, previous: Optional[Path] = None) -> None:
@@ -637,16 +663,37 @@ def check_paths(draft: Path, notes: Path, previous: Optional[Path] = None) -> No
     or the ``--previous`` file, except that the snapshot may be the
     ``--previous`` file: that file is read at launch, and replacing it on
     close is what every round does to the snapshot. A path that cannot be
-    checked (a folder that may not be searched, a symlink loop) is refused.
+    checked (a folder that may not be searched, a symlink loop) is refused,
+    naming the path that failed.
     """
     try:
         _check_paths(draft, notes, previous)
     except (OSError, RuntimeError) as exc:
-        raise UsageError(f"cannot check the --notes path {notes}: {one_line(str(exc))}") from exc
+        what, path = _failed_path(exc, draft, notes, previous)
+        raise UsageError(f"cannot check the {what} {path}: {one_line(str(exc))}") from exc
+
+
+def _failed_path(
+    exc: BaseException, draft: Path, notes: Path, previous: Optional[Path]
+) -> Tuple[str, Path]:
+    """Which given path an error from ``_check_paths`` is about.
+
+    The draft and the ``--previous`` file are named as themselves; anything
+    else (the notes file, its ``.prev`` and snapshot, or an error without a
+    file name) is put down to the ``--notes`` path.
+    """
+    failed = getattr(exc, "filename", None)
+    if isinstance(failed, (str, os.PathLike)):
+        failed = os.fspath(failed)
+        if failed == os.fspath(draft):
+            return "draft", draft
+        if previous is not None and failed == os.fspath(previous):
+            return "--previous file", previous
+    return "--notes path", notes
 
 
 def _check_paths(draft: Path, notes: Path, previous: Optional[Path]) -> None:
-    if notes.is_dir():
+    if _is_dir(notes):
         raise UsageError(f"--notes names a folder, not a file: {notes}")
     written = {
         "notes file": notes,
@@ -657,7 +704,7 @@ def _check_paths(draft: Path, notes: Path, previous: Optional[Path]) -> None:
     if previous is not None:
         inputs["--previous file"] = previous
     for wname, wpath in written.items():
-        if wpath.is_dir():
+        if _is_dir(wpath):
             raise UsageError(f"the {wname} path is a folder: {wpath}")
         for iname, ipath in inputs.items():
             if wname == ".reviewed snapshot" and iname == "--previous file":
@@ -671,7 +718,8 @@ def _check_paths(draft: Path, notes: Path, previous: Optional[Path]) -> None:
 
 def read_text(path: Path, what: str) -> str:
     try:
-        if not path.is_file():
+        st = _stat(path)
+        if st is None or not stat.S_ISREG(st.st_mode):
             raise UsageError(f"{what} not found: {path}")
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
