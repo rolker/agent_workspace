@@ -210,6 +210,32 @@ def test_init_and_sync_clone_with_the_vcs_beside_python(only_git, tmp_path, monk
     ], lines
 
 
+def test_add_distro_clones_with_the_vcs_beside_python(only_git, tmp_path, monkeypatch, capsys):
+    log = tmp_path / "log"
+    _recording_vcs(_beside(tmp_path, monkeypatch), log, "beside")
+    remote = make_remote(tmp_path / "remotes", "a")
+    write_manifest(
+        tmp_path / "m.manifest.yaml",
+        {
+            "format": 1,
+            "distros": ["jazzy", "rolling"],
+            "layers": ["core"],
+            "repositories": {"a": repo(remote, "main", "core")},
+        },
+    )
+    system = tmp_path / "sys"
+    system.mkdir()
+    init = ("init", "../m.manifest.yaml", "--distro-dirs", "--distro", "jazzy", "--yes")
+    assert run(system, *init) == 0, capsys.readouterr().err
+    assert run(system, "add-distro", "rolling", "--yes") == 0, capsys.readouterr().err
+    assert (system / "rolling" / "core" / "src" / "a" / "README").is_file()
+    lines = log.read_text().splitlines()
+    assert [line.split()[:2] for line in lines if " import " in f"{line} "] == [
+        ["beside", "import"],
+        ["beside", "import"],
+    ], lines
+
+
 def test_a_vcs_on_path_comes_before_the_one_beside_python(only_git, tmp_path, monkeypatch, capsys):
     log = tmp_path / "log"
     _recording_vcs(only_git, log, "path")

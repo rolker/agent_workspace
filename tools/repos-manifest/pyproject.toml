@@ -14,7 +14,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The `vcs` command `init` and `sync` run, installed beside the tool (pipx, uv tool, a venv).
+# The `vcs` command `init`, `sync` and `add-distro` run, installed beside the tool (pipx, uv
+# tool, a venv).
 # Its floor is the one the test extra and the CI pin follow.
 vcs = [
     "vcs2l>=1.1.7",
