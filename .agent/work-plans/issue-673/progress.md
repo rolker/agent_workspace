@@ -505,3 +505,22 @@ Codex ran (EXIT=0) on the PR title, URL and final diff only. It raised four sugg
 
 ### Findings
 - [ ] (suggestion) README shows a first-time install only into a .venv; add a first-time pipx (or uv tool) install of the checkout with the `[vcs]` extra, since the hint and README name those installers — `tools/repos-manifest/README.md:259`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae60d142274a93a8e, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #678 at `565bfce`
+**Sources**: 2 (cold-read Local Review (Codex) @ `79f6793` (covers 565bfce via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is triage round 4, the cold read. The PR still has no GitHub reviews or comments, and there are 0 check-runs (the remote head is 79f67932; ci_wait is `never`). The cold read approved with one suggestion kept, ruled on below.
+
+### Findings
+- [ ] (suggestion, cold-read Local Review (Codex) @ `79f6793` (covers 565bfce via bookkeeping)) Valid, low. The README's Installing section (README.md:248-262) shows a first install only into `.venv`, with `[vcs]` added through that venv's pip. A pipx or uv tool user gets only the after-the-fact repair lines (`pipx inject`, `uv tool install --with`). Issue #673 records the owner decision that, with pipx, the extra is named at install time and that "the README and the refusal say so". The PyPI form of that line is held back until the first release (#676), but nothing holds back the local-checkout form, so the owner's README requirement is not yet met. Fix: after the `.venv` block, add a first-time install of this directory with the extra for pipx and for uv tool, for example `pipx install --editable '.[vcs]'` and `uv tool install --editable '.[vcs]'`, or `uv tool install --from . --with vcs2l repos-manifest` if uv does not take extras on a path. No PyPI line. Neither pipx nor uv is installed on this machine, so the exact spelling must be checked against their docs (or run where they exist) and that check named in the commit. — `tools/repos-manifest/README.md:259`
+
+### False positives
