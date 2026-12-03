@@ -434,3 +434,23 @@ This is triage round 2. The PR still has no GitHub reviews or comments, and ther
 **Decision**: address
 
 Open boxes of the Integrated Review at b404cf0f: (1) tests/test_vcs_lookup.py:23, REAL_VCS found with shutil.which over the raw PATH; use gitenv.find_vcs() at module load and quote the stub's paths with shlex.quote. (2) README.md:255, say only absolute PATH entries are searched.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03092ca71d7dc95d, resume 3 of 3)
+
+**PR**: #678 at `d5f19d79`
+**Addressed**: Integrated Review at `3c5b845` (2026-12-03 14:37 -05:00)
+**Commits**: 9a827045, d5f19d79
+
+### Actions
+- [x] (suggestion) `REAL_VCS = gitenv.find_vcs()` at module load, before any test narrows PATH or moves `sys.executable`; the stub script's label, log path and `REAL_VCS` are quoted with `shlex.quote` — `tools/repos-manifest/tests/test_vcs_lookup.py:23`
+- [x] (suggestion) README says a `vcs` in an absolute `PATH` entry is used first (empty and relative entries are not searched), as the refusal and the design say — `tools/repos-manifest/README.md:255`
+
+### Tests
+Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
+- test_vcs_lookup: `14 passed in 1.81s`
+
+No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
