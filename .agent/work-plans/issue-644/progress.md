@@ -1020,3 +1020,13 @@ No reviews and no conversation comments on the pull request; no check-run on the
 - [ ] (suggestion, Local Review (Pre-Push) @ b37065b, covers cb7a3eb via bookkeeping) A path with a space comes out of git diff as `+++ b/a b.txt<TAB>`, so change_diff records "a b.txt\t" as shown and a citation of that file seen only through a diff is refused (fails closed: "uncited"); strip a trailing tab, and add a test with a spaced file name. Still present at head — `.agent/background_checks/done_not_closed_lib/evidence.py:265`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (two open findings, one must-fix, both small; the host may send findings back for fixes)
+**After**: findings
+**Decision**: address
+
+The Integrated Review for pull request 659 left two open findings. Both are fixed now: the test "a whole run: no file for the parent" of `test_background_checks.sh` lists the store in locale order and fails on another machine (the fix is `LC_ALL=C` on the test's own listing), and `evidence.py:265` records a spaced path seen in a diff with git's trailing tab, so citing it is refused.
