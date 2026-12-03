@@ -706,7 +706,7 @@ as step 1 printed them (the check is `none` when the cell was empty;
 leave it empty here). The quoted here-document keeps any quote or `$` in
 the text as written. The pull requests are the list step 3's first block
 printed, pasted between the `PRS` markers as printed (the JSON array);
-nothing is fetched again, so five paths cost one title lookup per issue
+nothing is fetched again, so six paths cost one title lookup per issue
 named and no further `gh pr list` (issue #563). Leave the `PRS`
 placeholder as it is when step 3 printed no list: no pull request is
 then looked up, and the block says so.

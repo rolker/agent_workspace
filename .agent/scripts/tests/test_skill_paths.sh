@@ -4,8 +4,8 @@
 # guards the skill set itself: the declared session_scope list, the
 # replacement of the old what-next skill by the sit-rep (#389), and the
 # orchestrator skill, the host's standing rules, the run-issue
-# checkpoint text they rely on, and the workspace roadmap's five Paths
-# paragraphs (#321, #477, #560) with Path 3's marker phrase, the
+# checkpoint text they rely on, and the workspace roadmap's six Paths
+# paragraphs (#321, #477, #560, #657) with Path 3's marker phrase, the
 # onboard-project and audit-project rules the owner gave (#332), and the
 # sit-rep's line for a red main (#550).
 #
@@ -1220,8 +1220,8 @@ PYRULES
     fi
 fi
 
-# --- The workspace roadmap's five paths (#321, #477, #560): the paragraphs
-# sit in the Direction section, as prose, Path 1 to Path 5 in order, each
+# --- The workspace roadmap's six paths (#321, #477, #560, #657): the paragraphs
+# sit in the Direction section, as prose, Path 1 to Path 6 in order, each
 # read as the sit-rep reads it (step 3: the paragraph up to a blank line,
 # its number, bold name and first sentence). A path's lines may follow its
 # paragraph in a `| Line | Check |` table of their own, after a blank line;
@@ -1272,12 +1272,12 @@ for p in paras:
         print("a Path paragraph the sit-rep cannot read (number, bold name, first sentence): " + p[:80])
         continue
     nums.append(int(m.group(2)))
-if nums != [1, 2, 3, 4, 5]:
-    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 5 in order" % nums)
+if nums != [1, 2, 3, 4, 5, 6]:
+    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 6 in order" % nums)
 PYPATHS
 )"
 if [[ -f "$ROADMAP" && -z "$paths_out" ]]; then
-    pass "roadmap: Path 1 to Path 5 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
+    pass "roadmap: Path 1 to Path 6 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
 else
     fail "roadmap paths: ${paths_out:-docs/roadmap.md is missing}"
 fi
