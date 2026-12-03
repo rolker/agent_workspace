@@ -383,3 +383,23 @@ Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
 - test_init_refusals + test_vcs_lookup: `48 passed in 5.37s`
 
 No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afd0a8372e7f1572b, resume 3 of 3)
+
+**PR**: #678 at `11e2b308`
+**Depth**: Standard (reason: whole PR, about 1070 lines across 23 files, including the tool's source, tests and pyproject extras; the scope was the fix diff d6b5c50c..11e2b308 and its effect on the whole change)
+**Must-fix**: 0 | **Suggestions**: 3
+
+The fix (63238550) makes the uv line say to repeat the options the tool was first installed with. VCS_HINT, the README and the design row now agree. The joined message reads correctly and matches the test expectation. tests/test_init_refusals.py and tests/test_vcs_lookup.py passed in venv673 (`repos_manifest.__file__` in this worktree): 48 passed. flake8 is clean. The PR has no reviews, comments or CI checks.
+
+Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found no must-fix. Their notes that the code departs from the plan (`Tools` return, shared finder changing `find_colcon`, no PyPI lines) are dropped: the PR body already records each one. Gemini's `test_show_system.py:256` worry is dropped because that stand-in raises before returning. Its `pip install --user` case is dropped because `~/.local/bin` is normally on PATH. The fresh Claude adversarial check of the fix diff found nothing of substance.
+
+### Findings
+- [ ] (suggestion) The test's `REAL_VCS` joins PATH and the interpreter folder into one string, unlike `find_program`. A `:` in that folder or a relative PATH entry can pick a path the stub later cannot run. The stub also writes paths into the shell script without quoting them (use `shlex.quote`). Resolve it with `gitenv.find_vcs()` before PATH or `sys.executable` is changed. (Codex, Gemini) — `tools/repos-manifest/tests/test_vcs_lookup.py:23`
+- [ ] (suggestion) The README says "One on `PATH` is used first" but leaves out that only absolute PATH entries are searched, which the refusal and design say. A shell with `PATH=bin:...` would run a `vcs` the tool skips. (Codex) — `tools/repos-manifest/README.md:255`
+- [ ] (suggestion) The PR body still says "One suggestion is open for triage" about the uv line, which 63238550 has fixed. Update that line. — PR #678 body
