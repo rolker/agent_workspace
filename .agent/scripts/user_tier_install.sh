@@ -85,8 +85,8 @@
 #      it adds two allow-rules for agent_status.sh (outside the manifest,
 #      recorded only in that file) and sets `statusLine` to
 #      {"type": "command", "command": "<checkout>/.agent/scripts/
-#      status_line_command.sh"} only when there is none. A `statusLine` is
-#      this checkout's when its type is "command" and its command is
+#      status_line_command.sh"} only when there is none (no key, or
+#      `null`). A `statusLine` is this checkout's when its type is "command" and its command is
 #      exactly a literal <dir>/.agent/scripts/status_line_command.sh with
 #      <dir> this checkout (dir_class, below; other keys such as `padding`
 #      do not change that); another or a dead checkout's is left in place
@@ -730,13 +730,13 @@ recorded_status_checkout() {
     status_line_opt_in_value checkout 2>/dev/null || true
 }
 
-# Whose is `statusLine`? Prints "<class>\t<dir>": absent (no key), self
+# Whose is `statusLine`? Prints "<class>\t<dir>": absent (no key, or null), self
 # (this checkout's status_line_command.sh), foreign or dead (another
 # checkout's, or one no longer on disk; <dir> names it), yours (anything
 # else). Only .type and .command are read (header, item 6).
 statusline_class() {  # <settings json>
     local t c dir
-    t="$(jq -r 'if has("statusLine") | not then "<absent>"
+    t="$(jq -r 'if (has("statusLine") | not) or .statusLine == null then "<absent>"
                elif (.statusLine | type) == "object" then (.statusLine.type // "" | tostring)
                else "<other>" end' <<< "$1")" || return 1
     if [[ "$t" == "<absent>" ]]; then

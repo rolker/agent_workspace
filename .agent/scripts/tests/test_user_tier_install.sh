@@ -2303,6 +2303,15 @@ out="$(srun --uninstall)"; rc=$?
 SL_INSTALL="$SL_TAKER/.agent/scripts/user_tier_install.sh" srun --uninstall >/dev/null
 rm -rf "$SANDBOX/sl-taker"
 
+# "statusLine": null is no status line: install sets this checkout's.
+sl_set '.statusLine = null'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r '.statusLine.type + " " + .statusLine.command' "$SLS")" == "command $SL_CMD" \
+   && "$out" == *"set statusLine in $SLS"* && "$out" != *"your own statusLine"* ]] && grep -qx 'statusline=ours' "$SLREC" \
+    && pass "\"statusLine\": null counts as none: install sets this checkout's, recorded as ours" \
+    || fail "statusLine null (rc=$rc out=${out:0:400})"
+srun --uninstall >/dev/null
+
 # Settings that are not JSON, and a settings symlink.
 echo '{not json' > "$SLS"
 out="$(srun --status-line)"; rc=$?
