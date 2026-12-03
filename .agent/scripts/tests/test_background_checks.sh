@@ -613,6 +613,16 @@ test_mark_wrong() {
     bg "$d" mark-wrong _workspace example "repo:ws" >/dev/null 2>&1 || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "the id reached the check's state" "repo:ws" "$(cat "$d/store/_workspace/state/example/marked_wrong")"
+    # A fingerprint, when given, is passed on after the id (round 16);
+    # anything but 64 hex digits is a usage error.
+    local fp
+    fp="$(printf 'a%.0s' $(seq 64))"
+    rc=0; bg "$d" mark-wrong _workspace example "repo:ws2" "$fp" >/dev/null 2>&1 || rc=$?
+    assert_eq "with a fingerprint: exit 0" "0" "$rc"
+    assert_eq "the fingerprint reached the check" "repo:ws2 $fp" \
+        "$(tail -n 1 "$d/store/_workspace/state/example/marked_wrong")"
+    rc=0; bg "$d" mark-wrong _workspace example "repo:ws2" "xyz" >/dev/null 2>&1 || rc=$?
+    assert_eq "a bad fingerprint: usage error" "1" "$rc"
     rc=0; out="$(bg "$d" mark-wrong _workspace nothing "x#1" 2>&1)" || rc=$?
     assert_eq "unsupported: exit 1" "1" "$rc"
     assert_contains "says it does not take mark-wrong" "does not take mark-wrong" "$out"

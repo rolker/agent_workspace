@@ -10,7 +10,9 @@
 #
 #   done_not_closed describe
 #   done_not_closed run          (from the runner: BG_* set)
-#   done_not_closed mark-wrong <id>
+#   done_not_closed mark-wrong <id> [<fingerprint>]
+#                                (the fingerprint of the finding as read:
+#                                refused when it was published again since)
 #
 # run prepares $BG_OUT/work/ with the tracked helpers, so the slug grammar,
 # the default branch, the roadmap table grammar and the stale-row rules
@@ -230,11 +232,12 @@ case "${1:-}" in
         python_lib run
         ;;
     mark-wrong)
-        [ $# -eq 2 ] || { echo "usage: done_not_closed mark-wrong <id>" >&2; exit 64; }
-        python_lib mark-wrong "$2"
+        [ $# -eq 2 ] || [ $# -eq 3 ] \
+            || { echo "usage: done_not_closed mark-wrong <id> [<fingerprint>]" >&2; exit 64; }
+        python_lib mark-wrong "${@:2}"
         ;;
     *)
-        echo "usage: done_not_closed describe | run | mark-wrong <id>" >&2
+        echo "usage: done_not_closed describe | run | mark-wrong <id> [<fingerprint>]" >&2
         exit 64
         ;;
 esac

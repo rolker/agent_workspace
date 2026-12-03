@@ -2364,6 +2364,26 @@ class RunTest(Base):
         self.assertTrue(rec.get("gone"))
         self.assertNotIn("wrong_fingerprint", rec, "closing clears the mark")
 
+    def test_mark_wrong_with_the_fingerprint_read(self):
+        """Suggestion (round 16): mark-wrong took the newest published
+        finding's fingerprint, so a run publishing edited text between the
+        owner's reading and his mark made it hide a verdict he never saw.
+        Given the fingerprint he read, a mark is refused when the finding
+        was published again on other text; it holds when it matches."""
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))
+        reader = self.reader([issue(1, "FROB")])
+        _, findings, _, _ = self.run_check(reader, chat)
+        read = findings[0]["fingerprint"]
+        reader.issues = [issue(1, "FROB", "edited")]
+        _, findings, _, _ = self.run_check(reader, chat)
+        self.assertNotEqual(findings[0]["fingerprint"], read)
+        env = {"BG_STATE": self.fx.state, "BG_RESULTS": self.fx.results}
+        self.assertEqual(mn.mark_wrong(env, "synth/alpha#1", read), 1, "published again since")
+        self.assertFalse(os.path.exists(os.path.join(self.fx.state, st.LOG)), "nothing marked")
+        self.assertEqual(mn.mark_wrong(env, "synth/alpha#1", findings[0]["fingerprint"]), 0)
+        self.assertEqual(mn.main(["main.py", "mark-wrong", "a", "b", "c"]), 64)
+
     def test_mark_during_run_not_lost(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
         reader = self.reader([issue(1, "FROB"), issue(2, "other")])

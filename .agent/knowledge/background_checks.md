@@ -82,7 +82,9 @@ the reason.
 `<check> mark-wrong <id>` (optional, when `describe` says `mark_wrong: yes`) records that the owner
 judged a finding wrong. It gets the same environment as `run`, without `BG_OUT` and with
 `BG_RESULTS`, the root's result file (the findings the owner reads), runs under the check's
-`timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id>`. It may run
+`timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]`;
+the fingerprint (64 hex digits, a finding's `fingerprint` in the result file as the owner read it) is
+passed on as `<check> mark-wrong <id> <fingerprint>`, for a check that publishes one. It may run
 while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
 concurrent run.
 
@@ -291,7 +293,8 @@ so marked is not judged again for a move: only an edit or a new check version ju
 in the published result file and appends one line (safe while a run is going) naming the text it was
 made on: the finding's `fingerprint`, read from the result file, never from the state, which a run
 in progress may already have re-judged. A finding not in the result file, or published with no
-`fingerprint`, is refused. The finding stays hidden until the item closes or its title or body
+`fingerprint`, is refused; so is a mark given the fingerprint the owner read
+(`mark-wrong <id> <fingerprint>`) when the result file has since published the item on other text. The finding stays hidden until the item closes or its title or body
 changes. A mark made while the run re-judges the edited item counts in the measure but does not hide
 the new verdict, which the owner has not seen. The run keeps the byte offset it has read in the log, with a hash
 of the bytes before it: a log truncated or replaced is read again from the start, skipping lines older

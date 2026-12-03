@@ -5,7 +5,7 @@ read-only tools of tools.py, reads the root's repos at their default refs
 and answers done, partly done or not done. Only "done" and "partly done"
 with a verified citation become findings. The shim
 (.agent/background_checks/done_not_closed) prepares $BG_OUT/work/ and runs
-`main.py run`, or `main.py mark-wrong <id>`.
+`main.py run`, or `main.py mark-wrong <id> [<fingerprint>]`.
 
 Exit codes: 0 ran (an empty findings.jsonl is nothing found); 75 skipped,
 the reason in $BG_OUT/reason (no model set, no repo list, no repo
@@ -489,12 +489,15 @@ def published_finding(path, item_id):
     return None
 
 
-def mark_wrong(environ, item_id):
+def mark_wrong(environ, item_id, seen=None):
     """Record that the owner judged a published finding wrong, against the
     text that finding was made on. The fingerprint comes from the result
     file the owner reads, never from the state: a run in progress saves the
     state after every judgment, so the state may already hold a newer
-    verdict, on newer text, that the owner has not seen."""
+    verdict, on newer text, that the owner has not seen. `seen`, the
+    fingerprint of the finding as the owner read it (the result file's
+    `fingerprint`), is checked against the published one: a run that has
+    published the item on newer text since is refused, never marked."""
     finding = published_finding(environ.get("BG_RESULTS"), item_id)
     if finding is None:
         print(
@@ -507,6 +510,14 @@ def mark_wrong(environ, item_id):
         print(
             "done_not_closed: the published finding %s names no text fingerprint (published "
             "before it did); mark it after the next run" % item_id,
+            file=sys.stderr,
+        )
+        return 1
+    if seen is not None and seen != fingerprint:
+        print(
+            "done_not_closed: the finding %s was published again on other text since the one "
+            "you read (fingerprint %s, now %s); read it again before marking it"
+            % (item_id, str(seen)[:12], fingerprint[:12]),
             file=sys.stderr,
         )
         return 1
@@ -532,9 +543,9 @@ def main(argv):
     """Entry point."""
     if len(argv) >= 2 and argv[1] == "run":
         return Run(os.environ).run()
-    if len(argv) == 3 and argv[1] == "mark-wrong":
-        return mark_wrong(os.environ, argv[2])
-    print("usage: main.py run | mark-wrong <id>", file=sys.stderr)
+    if len(argv) in (3, 4) and argv[1] == "mark-wrong":
+        return mark_wrong(os.environ, argv[2], argv[3] if len(argv) == 4 else None)
+    print("usage: main.py run | mark-wrong <id> [<fingerprint>]", file=sys.stderr)
     return 64
 
 

@@ -21,7 +21,7 @@ case "${1:-}" in
         done < "$BG_REPOS" > "$BG_OUT/findings.jsonl"
         jq -n --argjson r "$runs" '{runs: $r}' > "$BG_OUT/counts.json" ;;
     mark-wrong)
-        echo "${2:?an id}" >> "$BG_STATE/marked_wrong" ;;
+        echo "${2:?an id}${3:+ $3}" >> "$BG_STATE/marked_wrong" ;;
     *)
         echo "usage: example describe|run|mark-wrong <id>" >&2; exit 64 ;;
 esac

@@ -270,8 +270,15 @@ test_finding_then_no_request_then_mark_wrong() {
     local rc=0
     bg "$d" mark-wrong alpha done_not_closed "synth/alpha#9" >/dev/null 2>&1 || rc=$?
     assert_eq "mark-wrong of an id that is not shown: refused" "1" "$rc"
+    # Given the fingerprint read: another one is refused, the one
+    # published is taken (through the runner and the shim).
     rc=0
-    bg "$d" mark-wrong alpha done_not_closed "synth/alpha#5" >/dev/null 2>&1 || rc=$?
+    bg "$d" mark-wrong alpha done_not_closed "synth/alpha#5" "$(printf '0%.0s' $(seq 64))" \
+        >/dev/null 2>&1 || rc=$?
+    assert_eq "mark-wrong with a fingerprint not the published one: refused" "1" "$rc"
+    rc=0
+    bg "$d" mark-wrong alpha done_not_closed "synth/alpha#5" \
+        "$(res "$d" alpha '.checks.done_not_closed.findings[0].fingerprint')" >/dev/null 2>&1 || rc=$?
     assert_eq "mark-wrong of the finding: exit 0" "0" "$rc"
     bg "$d" run >/dev/null 2>&1
     assert_eq "after mark-wrong: no finding" "0" "$(res "$d" alpha '.checks.done_not_closed.findings | length')"

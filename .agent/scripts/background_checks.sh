@@ -8,7 +8,7 @@
 #
 # Usage:
 #   background_checks.sh run [--root <name>] [--check <name>] [--dry-run]
-#   background_checks.sh mark-wrong <root> <check> <id>
+#   background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]
 #
 # run: for each root with checks switched on (the workspace, named
 #   `_workspace`, by `background_checks` in .agent/settings.local; each
@@ -45,7 +45,9 @@
 #   started in the background) gets TERM, then KILL after the grace, before
 #   the backstop's second snapshot is taken. A check leaves nothing running.
 #
-# mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
+# mark-wrong: calls `<check> mark-wrong <id> [<fingerprint>]` (the
+#   fingerprint, when given, is the finding's as the owner read it in
+#   results.json, passed on as it is) with the check's environment
 #   (no BG_OUT), plus BG_RESULTS (the root's results.json, the findings the
 #   owner reads), for a check whose `describe` says `mark_wrong: yes`, under
 #   the check's describe timeout.
@@ -1072,8 +1074,13 @@ dry_run() {
 }
 
 cmd_mark_wrong() {
-    [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
+    [ $# -eq 3 ] || [ $# -eq 4 ] || die_usage "mark-wrong takes <root> <check> <id> [<fingerprint>]"
     local root="$1" check="$2" id="$3" path type entry script rc=0
+    local -a seen=()
+    if [ $# -eq 4 ]; then
+        [[ "$4" =~ ^[0-9a-f]{64}$ ]] || die_usage "the fingerprint is 64 hex digits (results.json's fingerprint)"
+        seen=("$4")
+    fi
     if ! is_check_name "$check"; then
         die_usage "'$check' is not a check name ([a-z][a-z0-9_]*, not none)"
     fi
@@ -1117,7 +1124,7 @@ cmd_mark_wrong() {
     run_bounded "$WORK" "$D_TIMEOUT" - - env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" \
         BG_REPOS="$repos" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" \
         BG_MODEL_URL="$MODEL_URL" BG_RESULTS="$STORE/$root/results.json" \
-        "$script" mark-wrong "$id" || rc=$?
+        "$script" mark-wrong "$id" "${seen[@]}" || rc=$?
     local elapsed_ms="$RB_MS"
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
         echo "ERROR: check '$check' mark-wrong '$id' timed out after ${D_TIMEOUT}s" >&2
