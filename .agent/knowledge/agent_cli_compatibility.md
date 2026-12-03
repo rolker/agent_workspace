@@ -27,7 +27,7 @@ and [Antigravity customization discovery](https://antigravity.google/docs/custom
 | CLI | Repository skills | User-scoped skills | Invocation |
 | --- | --- | --- | --- |
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` or a user-installed plugin. The workspace plugin gives its skills a namespace. | `/<skill>` or `/<plugin>:<skill>` |
-| Codex CLI | `.agents/skills/` | `~/.agents/skills/`. Codex follows symlinked skill directories. | Select from `/skills` or mention `$<skill>`. |
+| Codex CLI | `.agents/skills/` | `~/.agents/skills/` or an installed plugin. Codex follows symlinked skill directories. | Select from `/skills` or mention `$<skill>`. Plugin skills are listed as `<plugin>:<skill>`. |
 | Antigravity CLI (`agy`) | `.agents/skills/` or `.agent/skills/`, plus `skills.json` (`entries` / `inherits`, with `include_only` / `exclude`) | `~/.gemini/config/skills/` or `~/.gemini/config/skills.json`, shared with the Antigravity app. Workspace skills override global skills on name collisions. | `/<skill>` in the interactive CLI (progressive disclosure). |
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills),
@@ -41,6 +41,15 @@ Keep shared skill content in `SKILL.md` and use each client's discovery
 mechanism. Check how the client handles a user skill with the same name
 as a project skill before choosing names or writing skill-to-skill
 handoffs.
+
+An installed Codex plugin is a cached copy of its package. For a local
+marketplace, register the package with `codex plugin marketplace add`
+and install it with `codex plugin add <plugin>@<marketplace>`. Rebuild a
+staged package when its sources change, then rerun the install command
+to refresh the cached copy. A fresh skill scan reads the installed copy.
+See [Codex plugin packaging](https://developers.openai.com/plugins/build/plugins)
+and the [integration design](../../docs/agent-cli/design.md#current-state)
+for the tested workspace setup.
 
 ### Session startup and working directory
 

@@ -28,6 +28,21 @@ audit by absolute path with the existing marker present. The session also
 looked up the project's build and test commands. Worktree creation, build,
 tests, the GitHub review loop, and startup context remained untested.
 
+In a later test with an isolated Codex 0.173.0 configuration, the existing
+Claude marketplace and plugin manifests installed without a Codex-specific
+manifest. Codex listed all 17 workspace skills with the `agent-workspace:`
+namespace from `gz4d`. A separate test project listed both
+`audit-project` and `agent-workspace:audit-project`.
+
+Installing from the workspace root cached the full checkout, about
+717 MB, including the machine-local registry. A staged package with just
+the manifests and selected skill directories cached about 652 KB and
+preserved discovery and namespacing. After editing a skill in the staged
+package, a fresh scan still showed the old description. Re-running
+`codex plugin add agent-workspace@agent-workspace` refreshed the installed
+copy and the next scan showed the edit. These tests covered installation
+and discovery. No installed skill was executed end to end.
+
 In a workspace session, Antigravity (`agy`) auto-loads `AGENTS.md` and
 already powers the workspace's Gemini review runner (`_agy_review.sh`).
 However, none of the workspace skills in `.claude/skills/` appear in
@@ -47,9 +62,13 @@ checkout and the project root retain distinct meanings.
 
 **Skill delivery.** A user-level setup command can expose the same skill
 sources through each installed host's discovery mechanism. Keep the
-existing Claude plugin namespace. Evaluate a small set of Codex entry
-points beginning with `audit-project`. Check name collisions and how skill
-handoffs refer to the installed names. For Antigravity, `skills.json`
+existing Claude plugin namespace. For Codex, stage the marketplace
+and plugin manifests and the selected skill directories in a small
+installation package. Point Codex at that package and rebuild and refresh
+it when skill sources change. Skills resolve the live workspace
+separately when they need its scripts or registry. Verify invocation and
+handoffs using the namespaced `audit-project` entry first. For
+Antigravity, `skills.json`
 (`entries` with `include_only`/`exclude`) in `~/.gemini/config/` (for
 external projects) or `.agent/` (for the workspace checkout) can point
 directly at the shared skill directory without copying files. Evaluate
@@ -91,9 +110,9 @@ host-neutral boundaries:
   Short term, keep `.claude/skills/` as the single source, commit
   `.agent/skills.json` for `agy` in the workspace, generate
   `~/.gemini/config/skills.json` (`include_only` from `session_scope: project|both`)
-  for `agy` in external projects, and use `~/.agents/skills/` links for
-  Codex in external projects. Check catalog collisions before adding
-  repository-scoped links as well. Longer term, canonical skills can move to
+  for `agy` in external projects, and install the staged plugin for
+  Codex. Check catalog collisions before adding a second discovery route.
+  Longer term, canonical skills can move to
   `.agents/skills/` (discovered natively by both Codex and `agy`), with
   `plugin.json` pointing there and `.claude/skills` kept as a symlink for
   Claude Code workspace sessions.
@@ -122,8 +141,9 @@ host-neutral boundaries:
 ## Acceptance evidence
 
 A fresh Codex session in an external registered project, with the Claude
-marker absent from its test configuration, discovers `audit-project`,
-resolves the registered project, and completes the local audit. This
+marker absent from its test configuration, discovers and invokes the
+plugin's `agent-workspace:audit-project`, resolves the registered project,
+and completes the local audit. This
 checks the local portion of the skill. Record GitHub-dependent checks
 separately when running the full workflow.
 
