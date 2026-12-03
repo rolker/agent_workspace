@@ -129,3 +129,11 @@ The approach is sound and covers every Issue Review action, but it misses that t
 **Decision**: revise
 
 Revise for the Plan Review's five findings: the three tests that narrow PATH (tests/test_init_refusals.py:300, tests/test_manifest_in_git.py:330, tests/test_status.py:403) also point sys.executable at a folder with no vcs; drop the ADR-0011 citation and give --version's reason as the adapter's version floor (#675), deciding the %(prog)s question; say what the test extra holds and keep the validate.yml pin comment true; name a README goal on the Serves line; make find_program's docstring general and keep abspath, not realpath, for the folder beside the interpreter.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 14:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-673/plan.md` at `98211ae8`
+
+Revised for the Plan Review's five findings: the three no-vcs tests (test_init_refusals, test_manifest_in_git, test_status) also point sys.executable at a vcs-free folder through one shared helper; --version is bare because of the #675 floor check (ADR-0011 dropped); the test extra stays unchanged so the validate.yml pin comment holds, with [vcs] as the floor the others follow; Serves names "Easy to use" and "Modular"; find_program's docstring is general and the beside folder uses abspath, not realpath. The owner's [vcs] extra decision stays at the head.
