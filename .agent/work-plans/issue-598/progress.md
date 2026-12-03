@@ -284,3 +284,17 @@ None.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 18:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #686 at `a4f8c169`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) A non-strict `resolve()` collapses `..` past a folder that may not be searched (`/root/../tmp/x.md` becomes `/tmp/x.md` on 3.14.4, while `os.stat` on the given path is refused), so the CLI accepts a path that 3.10 refuses. Benign, because all I/O uses the resolved path, and the order predates this PR. Codex rated it must-fix; downgraded by the lead after reproducing it. Fix: check the given spelling before resolving, and add a CLI test for the `..` case. — `.agent/scripts/review_viewer.py:1189-1192`
+- [ ] (suggestion) A draft inside a folder that may not be searched is reported as a failure to check the derived notes path, because `check_paths` stats the notes path first. Check the draft first so the message names the argument to fix. — `.agent/scripts/review_viewer.py:691`
