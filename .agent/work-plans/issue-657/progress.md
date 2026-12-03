@@ -193,3 +193,15 @@ Checked: every quoted span in Path 3 and Path 6 matches issue 657 word for word 
 ### Findings
 - [ ] (suggestion) The Direction row says each table has "a check per line"; Path 6's (and two of Path 3's) check cells are empty, read as `unchecked` (codex, gemini, Claude) — `docs/design.md:105`
 - [ ] (suggestion) With no `(#N)` or check on Path 6's lines, manifest-tool work is marked by the tool's sub-roadmap, not Path 6, and the sit-rep's next step for Path 6 is the placeholder line; say in the PR description that the "Done when" item about Path 6's next step is met through the part row (gemini, Claude) — `docs/roadmap.md:121`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 1 approved with no must-fix and the full pass passed; publish is in the host's table)
+**After**: publish
+**Decision**: publish
+
+Full pass: passed on 5c2dde5683af5a80ec67513879bab410faa8c21e, main 66735fa4fe2c4b277d432079e4d13c731545175e not merged in
+
+Round 1 of the pre-push review approved with two suggestions, which stay open for triage: the Direction row of docs/design.md says each table has "a check per line", untrue for lines with an empty check cell (all three readers raised it); and the pull request says plainly that Path 6's next step still comes from the manifest tool's own roadmap row. The owner was shown the Direction text before it was written (2026-12-02) and has the wording points to veto in the pull request.
