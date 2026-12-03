@@ -327,3 +327,21 @@ The cold read's first suggestion was checked against CPython 3.10.14's own sourc
 **Decided-by**: host (one valid suggestion in scope: the refusal names the derived notes path instead of the draft the user typed; small fix with a test)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 18:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #686 at `652b1c23`
+**Addressed**: Integrated Review at `fb8043ef` (2026-12-03 18:32 -05:00)
+**Commits**: 652b1c23
+
+### Actions
+- [x] `check_paths` now stats the draft and the `--previous` file before the notes path, so a draft in a folder that may not be searched is refused with "cannot check the draft <draft>", not the derived notes path. Tests: a new `stat_denied_under(folder)` helper patches `os.stat` (no mode change); `CliTest.test_draft_in_unsearchable_folder_names_the_draft` (in-process `main`, no --notes) replaces the chmod-based test that asserted the old message, and `CheckPathsTest.test_no_notes_file_and_unchecked_input_names_the_input` gains the case where the notes path and an input both cannot be checked (draft and --previous). Both fail on the old code (2 failures) and pass on the new. — `.agent/scripts/review_viewer.py:690`
+
+### Checks
+- `bash .agent/scripts/tests/test_review_viewer.sh` with DISPLAY=localhost:10.0: `Ran 106 tests`, `OK (skipped=1)` (xvfb-run not installed)
+- same with DISPLAY and WAYLAND_DISPLAY unset: `Ran 106 tests`, `OK (skipped=1)`
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 419 passed, 0 failed`
+- Commits made with `SKIP=validate-script-tests`; the full pre-commit pass is left to the host.
