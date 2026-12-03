@@ -471,3 +471,22 @@ Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found n
 
 ### Findings
 - [ ] (suggestion) The PR body's Reviews line ends at the PR-mode approval at 11e2b308; add that triage round 2 found two suggestions (test `REAL_VCS` lookup and quoting, README absolute PATH entries), fixed in 9a827045 and d5f19d79 — PR #678 body
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae60d142274a93a8e, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #678 at `63357bc`
+**Sources**: 2 (Local Review @ `79f6793` (covers 63357bc via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is triage round 3. The PR still has no GitHub reviews or comments, and there are 0 check-runs (the remote head is 79f67932; ci_wait is `never`). Round 2's two suggestions are fixed in 9a827045 and d5f19d79, and the PR-mode Local Review at 79f6793 confirmed them and approved. Its one suggestion is ruled on below.
+
+### Findings
+- [x] (suggestion, Local Review @ `79f6793` (covers 63357bc via bookkeeping)) Resolved. The PR body's Reviews line stopped at the approval at 11e2b308. The host's edit is verified with `gh pr view 678 --json body`: it now adds triage round 2's two suggestions, fixed in 9a827045 and d5f19d79, and the re-review approval at 79f67932. — PR #678 body
+
+### False positives
