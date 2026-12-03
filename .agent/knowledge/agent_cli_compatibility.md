@@ -4,6 +4,20 @@ Use this guide to choose how a workspace feature should run under more
 than one agent CLI. For workspace architecture and implementation
 decisions, see the [cross-CLI integration design](../../docs/agent-cli/design.md).
 
+## What was checked
+
+Some rows below were observed in this workspace. The rest come from each
+CLI's own documentation and have not been tried here. Check those before
+building on them.
+
+| Section | Observed in this workspace | From the CLI's documentation only |
+| --- | --- | --- |
+| Instruction discovery | Claude Code's `@AGENTS.md` import (`CLAUDE.md`) | Codex and `agy` load order and override files |
+| Skill discovery | The Claude plugin (ADR-0018, ADR-0020). Codex 0.173.0 and `agy` 1.5.23 installing it, with namespacing on Codex only and a project skill winning on `agy` (2026-12-03, see the [integration design](../../docs/agent-cli/design.md#current-state)) | Repository and user skill folders for Codex and `agy`, `skills.json` |
+| Session startup and working directory | Claude's `SessionStart` hook; Codex shell calls not sharing state ([`CODEX.md`](../../CODEX.md)) | Codex and `agy` startup hooks, `agy` shell and sandbox behavior |
+| Delegation and messaging | Claude Code sub-agents and user-initiated messages between sessions | Codex and `agy` sub-agents, sessions and remote control |
+| Headless execution and results | All three, through the review runners `_cli_review.sh` and `_agy_review.sh` | Codex `--json` and `--output-schema` |
+
 ## Compare CLI mechanisms
 
 ### Instruction discovery

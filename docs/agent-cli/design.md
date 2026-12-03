@@ -182,6 +182,12 @@ read does not belong in a Claude-specific location.
   sit-rep checks the copy's freshness when it runs in that CLI. The same
   check covers Codex and `agy`. Sit-rep can already run
   `user_tier_install.sh --check`, so the comparison could also live there.
+- **`agy` and the workspace's `.agent/` folder.** `agy` reads `.agent/`
+  and `.agents/` as its own configuration folders. In the workspace,
+  `.agent/` is the workspace's infrastructure (scripts, knowledge,
+  `workflows/`, `hooks/`), and after the skills move `.agents/` exists
+  too. What `agy` picks up from `.agent/` in a workspace session is
+  untested.
 - **Where the clash check runs.** The `agy` name-clash report (see Skill
   delivery) could run at install, at onboarding, or in sit-rep.
 
