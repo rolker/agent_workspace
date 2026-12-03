@@ -64,3 +64,14 @@ issue: 598
 - [ ] Rewrite the Acceptance as: the suite passes under Python 3.10 and 3.14 (the interpreter on pickerel), with or without a display. Run it here with 3.14 and say in the PR which interpreters were run.
 - [ ] Comment on #637 that its part 1 is the cause found here (Python 3.14 pathlib, not the display) and is handled by #598, so #637 narrows to the `test_plugin_manifest.sh` leak.
 - [ ] Ask the owner whether CI should run the script test suites under 3.14 as well as 3.10. That is a CI change, so it needs his approval, and it would be a separate issue.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review's recommendations are how the fix works, not its goal; the two outward actions are the owner's and do not block the plan)
+**After**: issue-actions
+**Decision**: proceed
+
+Directions for the plan, from the Issue Review: fix review_viewer.py's check_paths and _same_file so a path they cannot check is refused on every Python version (not only the test); a test that fails on Python 3.14 without the fix; the three CLI tests that set DISPLAY=:0 use an unreachable display so a regression exits 2 at once instead of opening a window or hanging; acceptance: the suite passes on Python 3.10 and 3.14, with or without a display; the pull request says "Part of #637", not Closes, for that issue.
+Left to the owner, not done: a comment on #637 narrowing it to the test_plugin_manifest.sh leak; whether CI should also run the script suites on Python 3.14 (a CI change, its own issue).
