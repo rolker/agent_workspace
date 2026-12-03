@@ -176,9 +176,11 @@ prepare() {
                 "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
                 > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
         fi
-        if [ "$rc" -eq 0 ] && [[ "$(head -n 1 "$work/carried.txt")" == "carried=unknown ("*"the check's limit of "*" seconds ran out)" ]]; then
-            # It stopped itself at the deadline it was given: no time, as
-            # a cut, which prints no rows either (unknown prints none).
+        if [ "$rc" -eq 0 ] && [ "$carried_deadline" -lt 60 ] \
+            && [[ "$(head -n 1 "$work/carried.txt")" == "carried=unknown ("*"the check's limit of "*" seconds ran out)" ]]; then
+            # It stopped itself at the deadline the time left gave it: no
+            # time, as a cut, which prints no rows either (unknown prints
+            # none). At its own 60 s cap, with time left, it stays unknown.
             rc=124
         fi
         if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then

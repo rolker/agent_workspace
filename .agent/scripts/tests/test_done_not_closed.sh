@@ -489,6 +489,14 @@ EOF
     # here), not its default 60 s, so it stops itself before the cut.
     assert_eq "the helper's deadline is under the time left" "yes" \
         "$(grep -qE '^issue list deadline=[12]$' "$d/gh/log" && echo yes || echo no)"
+    # A helper that stops at its own 60 s cap with time left (stubbed: it
+    # answers at once) is not rewritten as no_time: it stays unknown.
+    printf '#!/bin/sh\necho "carried=unknown (gh could not list x/y'"'"'s issues: the check'"'"'s limit of 60 seconds ran out)"\n' \
+        > "$d/ws/.agent/scripts/sitrep_carried.sh"
+    printf '#!/bin/sh\nexit 1\n' > "$d/bin/gh"
+    shim "$(( $(date +%s) + 60 + 400 ))"
+    assert_contains "its own cap stays unknown" "carried=unknown (gh could not list" \
+        "$(cat "$d/out/work/carried.txt" 2>&1)"
 }
 
 ALL_TESTS=(
