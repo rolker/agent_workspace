@@ -260,3 +260,24 @@ Run in the throw-away venv (`repos_manifest.__file__` checked to be this worktre
 - test_build, test_vcs_lookup, test_init_refusals, test_cli, test_interrupted, test_sync_distros at the final code: `430 passed in 321.17s`
 
 No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 14:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent afd0a8372e7f1572b, resume 1 of 3)
+
+**Branch**: feature/issue-673 at `4ad32340`
+**Base**: main
+**Depth**: Standard (reason: whole-branch diff about 400 code and doc lines across the tool's src, tests and pyproject extras; fix round classified as a first review)
+**Must-fix**: 1 | **Suggestions**: 3
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+Round 1's findings are fixed and match the host's decisions. The refusal names no PyPI install line until #676. The Makefile and CI `[vcs]` change is deferred to #675. `find_program` no longer collapses the path it found, and `require_tools` returns `Tools(vcs, env)`, whose checked path goes down to `vcs_import`. Every caller and stand-in was checked. Focused tests in venv673 (`repos_manifest.__file__` in this worktree), with test_vcs_lookup, test_show_system, test_init, test_cli, test_update_safety and test_add_distro: 198 passed. The adversarial reviewer ran test_vcs_lookup, test_cli, test_init_refusals, test_interrupted and test_build: 401 passed, 2 deselected. The full suite was not run in this round.
+
+### Findings
+- [ ] (must-fix) `find_program` joins the folder beside Python into one PATH string, so a `:` in that folder splits it and `shutil.which` searches the pieces. Reproduced: with `PATH=/nonexistent` and `sys.executable=/nonexistent:/usr/bin/python`, `find_vcs()` returns `/usr/bin/vcs`. A relative piece would be searched against the current directory too. Search PATH's usable entries first, then check each `also` folder literally (`shutil.which(name, path=folder)` only when `os.pathsep` is not in it, or `os.path.join` plus an `os.access(X_OK)` and is-file check). Add a test with a `:` in the beside folder. The same fix covers `find_colcon`. (Codex, Gemini) — `tools/repos-manifest/src/repos_manifest/gitenv.py:35`
+- [ ] (suggestion) `beside_python` still uses `os.path.abspath(sys.executable)`, which collapses `..` the way `find_program` no longer does. Use `os.path.dirname(sys.executable)` when it is already absolute. (Gemini) — `tools/repos-manifest/src/repos_manifest/gitenv.py:43`
+- [ ] (suggestion) The hint and README cover an existing pip or pipx install but not uv tool (whose environment has no pip; `uv tool install --with vcs2l <source>`), and the editable line does not say whose pip runs it ("with the tool's environment's pip"). (Claude adversarial, Gemini, Codex) — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `tools/repos-manifest/README.md:263`
+- [ ] (suggestion) The pyproject comment on the `vcs` extra names `init` and `sync` but not `add-distro`, which also runs `vcs`. No end-to-end test runs `add-distro` with the `vcs` beside Python. (Gemini) — `tools/repos-manifest/pyproject.toml:17`, `tools/repos-manifest/tests/test_vcs_lookup.py:147`
