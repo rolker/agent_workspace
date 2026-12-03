@@ -709,13 +709,35 @@ Reading of `ab2bafb4` (the cold read's must-fix fix, read by no review before th
 The three earlier must-fix fixes hold at the head: `.claude/skills/onboard-project/SKILL.md:304` reads "registration and the adapter's `setup` take one `--distro`"; `docs/manifest/design.md:157-161` describes the adapter's absolute name as given, the relative existing file's directory resolved physically with its basename kept, matching `adapter.sh:2115-2117`; and the walk refusal above. The pre-push suggestion on `register_project.sh:947` is that same must-fix and is closed by it.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `8d7abd21` and Local Review (Pre-Push) @ `c8104588`) `adapter setup --manifest a:b` treats only a regular file as local, so an existing directory or dangling link of that name goes to `init` as a location, where registration refuses it as not a regular file; check `-e`/`-L` before the colon rule — `.agent/project_types/ros2_colcon/adapter.sh:2118`
-- [ ] (suggestion, Local Review @ `8d7abd21`) "With one distro the root stays flat" can be read as overriding `--distro-dirs` when the user asks for it; add "unless the user asks for `--distro-dirs`" — `.claude/skills/onboard-project/SKILL.md:309`
-- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `cd '<root>' && "$WS_ROOT/..."` with the `|| echo .` fallback resolves the fallback inside the root; drop the cd (`--project` is enough) or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:373`
-- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `[ ! -r ]` is also true when a concurrent sync has removed `layers.txt`, and the message then says "(permissions)"; test `-e` first — `.agent/project_types/ros2_colcon/adapter.sh:1179`
-- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) the `example.invalid:` row, and the `a:b|a:b` row in `test_ros2_colcon.sh`, also pass on the old code (guards, not proof) — `.agent/scripts/tests/test_register_project.sh:1003`
-- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) `$margs` carries `$sb` unquoted, so a sandbox path with a space would split — `.agent/scripts/tests/test_ros2_colcon.sh:5313`
-- [ ] (suggestion, Local Review (Pre-Push) @ `c8104588`) "asks one yes before anything is fetched" could add the yes per extra distro, to keep in step with the skill — `docs/design.md:571`
+- [x] (suggestion, Local Review @ `8d7abd21` and Local Review (Pre-Push) @ `c8104588`) `adapter setup --manifest a:b` treats only a regular file as local, so an existing directory or dangling link of that name goes to `init` as a location, where registration refuses it as not a regular file; check `-e`/`-L` before the colon rule — `.agent/project_types/ros2_colcon/adapter.sh:2118` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review @ `8d7abd21`) "With one distro the root stays flat" can be read as overriding `--distro-dirs` when the user asks for it; add "unless the user asks for `--distro-dirs`" — `.claude/skills/onboard-project/SKILL.md:309` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review (Pre-Push) @ `c8104588`) `cd '<root>' && "$WS_ROOT/..."` with the `|| echo .` fallback resolves the fallback inside the root; drop the cd (`--project` is enough) or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:373` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review (Pre-Push) @ `c8104588`) `[ ! -r ]` is also true when a concurrent sync has removed `layers.txt`, and the message then says "(permissions)"; test `-e` first — `.agent/project_types/ros2_colcon/adapter.sh:1179` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review (Pre-Push) @ `c8104588`) the `example.invalid:` row, and the `a:b|a:b` row in `test_ros2_colcon.sh`, also pass on the old code (guards, not proof) — `.agent/scripts/tests/test_register_project.sh:1003` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review (Pre-Push) @ `c8104588`) `$margs` carries `$sb` unquoted, so a sandbox path with a space would split — `.agent/scripts/tests/test_ros2_colcon.sh:5313` (deferred: deferred to issue 656 by the owner's merge answer)
+- [x] (suggestion, Local Review (Pre-Push) @ `c8104588`) "asks one yes before anything is fetched" could add the yes per extra distro, to keep in step with the skill — `docs/design.md:571` (deferred: deferred to issue 656 by the owner's merge answer)
 
 ### False positives
 - (Gemini, in Local Review @ `8d7abd21`) the new `cd '<root>' && "$WS_ROOT/.agent/scripts/adapter"` breaks without `~/.claude/agent-workspace-root` — ruled there: every snippet in the skill shares the fallback, and onboarding runs in the root, so the `cd` changes no directory; not re-ruled here.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"Merge, defer F3 (Recommended)"
+
+Asked as the findings checkpoint for pull request 658 (part 2 of 2) after the Integrated Review at 8dac3c73: no must-fix open, seven suggestions open. On his answer the seven boxes were ticked as deferred and added to issue 656 (ros2_colcon and registration from a manifest: suggestions deferred from pull requests 655 and 658), as the option he chose said; with no box open `next` names this checkpoint `merge`, and his one answer is recorded here. The cold read had run (6e94d9d8, Gemini). The pass before the question stands:
+
+Full pass: passed on d58ea384127227bb627376cb0abf80ecfe7f09f1, contains main fd83ef95d787e787fb0591f8ce07d2a204270ec1
+
+(main still fd83ef95 when asked; `git diff --name-only d58ea384 HEAD` lists only this timeline.)
+
+The dialog gave: what the change does and that merging closes issue 652; the checks (the full pass, registration's suite at 450 passed and the adapter's at 1810, 0 failed, no CI on pull requests); F1, the cold read's must-fix (the parent walk skipped silently when a directory cannot be entered), its fix, and that no review round read the fix, the triage and the full pass did; F2, that Codex did not review this part (usage limit) and Gemini ran in the review round and as the cold read; F3, the seven suggestions, the two nearest named; F4, that nothing was run on a real project root. The option he chose read: "Merges into main now and closes issue 652. I add the seven suggestions to issue 656 first." The other choices were to wait for Codex and ask again, hold, and stop.
+
+Issue 656 also has its hyphenated-distro-name box ticked with the reason no code changed, and its change-log box ticked as added by this pull request.
+
+Outside reviewers: Gemini ran in the review round and as the cold read, and found things of substance in both; Codex failed on a usage limit in the review round and was skipped for the day. Copilot was not requested.
