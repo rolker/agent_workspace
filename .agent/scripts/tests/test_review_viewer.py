@@ -12,6 +12,9 @@ Run with: python3 -m unittest test_review_viewer  (from this directory)
 or via the .agent/scripts/tests/test_review_viewer.sh wrapper.
 """
 
+# One file on purpose, like the single-file script it tests.
+# pylint: disable=too-many-lines
+
 import datetime
 import errno
 import io
@@ -36,19 +39,22 @@ NATIVE_TK = sys.platform in rv.NATIVE_TK_PLATFORMS
 NEEDS_NON_ROOT_POSIX = (os.name != "posix" or os.geteuid() == 0, "needs a non-root POSIX user")
 
 
-def stat_denied_for(target):
+def stat_denied_for(target, with_filename=True):
     """Patch os.stat to raise PermissionError for ``target`` only.
 
     Every other path goes to the real os.stat, so pathlib, tempfile and the
     test's own cleanup are unaffected. ``review_viewer.os`` is the os module,
-    so this patches os.stat everywhere for the duration.
+    so this patches os.stat everywhere for the duration. With
+    ``with_filename=False`` the error carries no file name.
     """
     real = os.stat
     target = os.fspath(target)
 
     def fake(path, *args, **kwargs):
         if isinstance(path, (str, os.PathLike)) and os.fspath(path) == target:
-            raise PermissionError(errno.EACCES, "Permission denied", target)
+            if with_filename:
+                raise PermissionError(errno.EACCES, "Permission denied", target)
+            raise PermissionError(errno.EACCES, "Permission denied")
         return real(path, *args, **kwargs)
 
     return mock.patch("review_viewer.os.stat", side_effect=fake)
@@ -552,11 +558,32 @@ class CheckPathsTest(TempDirTest):
             message = self.refused(notes, needle=f"cannot check the --notes path {notes}")
         self.assertIn("Permission denied", message)
 
-    def test_same_file_permission_error_propagates(self):
+    def test_same_file_refuses_a_path_it_cannot_check(self):
+        """Not read as "not the same file": the path's role is named."""
         notes = self.dir / "n.notes.md"
         notes.write_text("n\n", encoding="utf-8")
-        with stat_denied_for(self.old), self.assertRaises(PermissionError):
-            rv._same_file(notes, self.old)  # pylint: disable=protected-access
+        with stat_denied_for(self.old), self.assertRaises(rv.UsageError) as ctx:
+            rv._same_file(  # pylint: disable=protected-access
+                notes, self.old, "notes file", "--previous file"
+            )
+        self.assertIn(f"cannot check the --previous file {self.old}", str(ctx.exception))
+
+    def test_error_without_a_file_name_names_the_role(self):
+        """The role comes from the check that failed, not the error's file name."""
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with stat_denied_for(self.old, with_filename=False):
+            message = self.refused(
+                notes, self.old, needle=f"cannot check the --previous file {self.old}"
+            )
+        self.assertNotIn("--notes", message)
+
+    def test_default_notes_path_is_not_called_the_flag(self):
+        notes = self.dir / "plan.md.notes.md"
+        with stat_denied_for(notes), self.assertRaises(rv.UsageError) as ctx:
+            rv.check_paths(self.draft, notes, notes_what="notes path")
+        self.assertIn(f"cannot check the notes path {notes}", str(ctx.exception))
+        self.assertNotIn("--notes", str(ctx.exception))
 
     def test_stat_error_names_the_previous_file(self):
         """An existing notes file and a --previous that cannot be checked."""
@@ -734,6 +761,26 @@ class CliTest(TempDirTest):
                 {"DISPLAY": ":9999"},
             )
         self.assert_one_line(result, 1, f"cannot check the --previous file {previous}")
+
+    def test_default_notes_path_named_without_the_flag(self):
+        """No --notes given: the defaulted notes path is not called "--notes"."""
+        draft = self.draft()
+        notes = Path(str(draft) + ".notes.md")
+        err = io.StringIO()
+        with stat_denied_for(notes), mock.patch("sys.stderr", err):
+            code = rv.main([str(draft)])
+        self.assertEqual(code, 1, err.getvalue())
+        self.assertIn(f"cannot check the notes path {notes}", err.getvalue())
+        self.assertNotIn("--notes", err.getvalue())
+
+    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
+    def test_draft_in_unsearchable_folder_names_the_notes_path(self):
+        with LockedDir(self.dir / "locked") as locked:
+            draft = locked / "d.md"
+            result = self.run_cli([str(draft)], {"DISPLAY": ":9999"})
+        self.assert_one_line(result, 1, f"cannot check the notes path {draft}.notes.md")
+        self.assertNotIn("--notes", result.stderr)
 
     def test_unknown_option_exits_1_not_2(self):
         """2 is reserved for "no window"; argparse's own usage exit is 2."""
