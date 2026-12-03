@@ -71,6 +71,46 @@ to message each other about a specific task. Automated workflows use
 shared records for handoffs. Keep issue state in those records so another
 host can resume.
 
+## Migrating Claude-specific items
+
+Existing Claude Code mechanisms stay intact while shared logic moves behind
+host-neutral boundaries:
+
+- **Workspace root marker (`~/.claude/agent-workspace-root`):** Write the
+  canonical checkout path to `${XDG_CONFIG_HOME:-$HOME/.config}/agent-workspace/root`
+  and keep `~/.claude/agent-workspace-root` in sync during migration. Update
+  skill snippets to read the XDG path first and fall back to the Claude marker.
+- **Canonical skill source (`.claude/skills/` and `.claude-plugin/plugin.json`):**
+  Short term, keep `.claude/skills/` as the single source, commit
+  `.agent/skills.json` for `agy` in the workspace, generate
+  `~/.gemini/config/skills.json` (`include_only` from `session_scope: project|both`)
+  for `agy` in external projects, and symlink into `.agents/skills/` and
+  `~/.agents/skills/` for Codex. Longer term, canonical skills can move to
+  `.agents/skills/` (discovered natively by both Codex and `agy`), with
+  `plugin.json` pointing there and `.claude/skills` kept as a symlink for
+  Claude Code workspace sessions.
+- **Startup hook (`.claude/hooks/session_start_project_layer.sh`):** Extract
+  registry lookup and context rendering into a shared script (e.g.,
+  `.agent/scripts/render_session_context.sh --cwd <dir> --host <claude|codex|agy>`).
+  Keep `.claude/hooks/session_start_project_layer.sh` as a thin Claude wrapper,
+  add a Codex plain-text wrapper, and add an `agy` wrapper that formats non-empty
+  output as `injectSteps` JSON for `~/.gemini/config/hooks.json`.
+- **User-tier installer (`user_tier_install.sh`):** Add host selection
+  (`--host claude|codex|agy|all`) so one command writes the shared root marker
+  and configures whichever CLIs are installed without disturbing existing Claude
+  installations.
+- **Skill tool-name coupling (`SKILL.md`):** After manual workflows are proven
+  on Codex and `agy`, replace Claude-specific tool names (`Agent`,
+  `AskUserQuestion`) and hardcoded `.claude/skills/` paths in `SKILL.md` files
+  with capability-level phrasing and a compact host-tool mapping (Claude:
+  `Agent`/`AskUserQuestion`; `agy`: `invoke_subagent`/`ask_question`; Codex:
+  subagents/user prompts).
+- **Permissions and safety checks (`.claude/settings.json`):** Keep safety
+  invariants (worktree, repo targeting, identity) inside `.agent/scripts/` so
+  they hold across all CLIs regardless of each host's sandbox or approval model.
+  Where `agy` needs equivalent `PreToolUse` auditing or guards, configure them
+  in `.agent/hooks.json` against the same underlying checks.
+
 ## Acceptance evidence
 
 A fresh Codex session in an external registered project, with the Claude
