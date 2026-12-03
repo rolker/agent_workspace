@@ -255,3 +255,13 @@ Scope: the round 2 findings and the fix diff e7d45971..41964ff0. Cross-model: sk
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved with no findings; the full pass's one failure is a timing test outside this change that passes on its own)
+**After**: publish
+**Decision**: publish
+
+Full pass on 31c7f149cbcff9c8e80fad05953b83e535d7ef00 (contains main): 57 of 58 script suites passed; test_background_checks.sh failed one timing case ("long: cut by the run limit") while another full pass ran beside it. This branch changes only review_viewer.py and its test. Rerun alone on this branch: 221 passed, 0 failed; on main: 221 passed. test_review_viewer.sh passed in the full pass.
