@@ -237,3 +237,21 @@ Not taken: codex's newline-in-path must-fix (every UsageError in the script alre
 - `bash .agent/scripts/tests/test_review_viewer.sh`, DISPLAY=localhost:10.0: "Ran 106 tests ... OK (skipped=1)"; with DISPLAY and WAYLAND_DISPLAY unset: "Ran 106 tests ... OK (skipped=1)" (skip: xvfb-run not installed).
 - `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 419 passed, 0 failed".
 - Python 3.10 not run. The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 16:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ace7f2c4729ff8c0e, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-598 at `41964ff0`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round 2 findings and the fix diff e7d45971..41964ff0. Cross-model: skipped (round-3 convergence check, per handoff). All three round 2 boxes are fixed as asked: `run_main` patches `rv.check_display`, so an in-process `main()` that gets past the path checks returns 2 at once, and the notes path comes from `draft.resolve()`; it is the only in-process `rv.main(` call in the test file (grep). The folder refusal uses `notes_what`, and the overwrite advice is "pass --notes with another path", each pinned by a test. No other text in the repository quotes the old messages (grep outside work-plans). Static analysis: pre-commit black, flake8, pylint on both .py files passed. Tests on Python 3.14.4: `bash .agent/scripts/tests/test_review_viewer.sh` with DISPLAY set and with DISPLAY/WAYLAND_DISPLAY unset, both "Ran 106 tests ... OK (skipped=1)". Python 3.10 not run.
+
+### Findings
+- [ ] No issues found. LGTM.
