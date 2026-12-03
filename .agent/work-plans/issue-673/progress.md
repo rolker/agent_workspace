@@ -119,3 +119,13 @@ The approach is sound and covers every Issue Review action, but it misses that t
 - [ ] Decide the `test` extra's contents in step 6 and keep the `validate.yml:47-49` pin comment true.
 - [ ] Name a `README.md#workspace-goals` section in the Serves line.
 - [ ] Generalize `find_program`'s docstring when it moves; keep `abspath` (not `realpath`) for the beside-directory.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (needs-work with a medium finding: three existing tests would stop refusing once vcs is also looked for beside sys.executable; first host revise on this plan)
+**After**: plan
+**Decision**: revise
+
+Revise for the Plan Review's five findings: the three tests that narrow PATH (tests/test_init_refusals.py:300, tests/test_manifest_in_git.py:330, tests/test_status.py:403) also point sys.executable at a folder with no vcs; drop the ADR-0011 citation and give --version's reason as the adapter's version floor (#675), deciding the %(prog)s question; say what the test extra holds and keep the validate.yml pin comment true; name a README goal on the Serves line; make find_program's docstring general and keep abspath, not realpath, for the folder beside the interpreter.
