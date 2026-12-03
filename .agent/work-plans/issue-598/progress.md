@@ -121,3 +121,16 @@ The plan is sound: it fixes the cause in the script on every Python version, use
 - [ ] Show a pre-merge 3.10 run (workflow_dispatch on the branch after the host pushes), or state in the PR that 3.10 is checked only after the merge; fix the plan's wording in either case.
 - [ ] Decide how `check_paths` reports a stat error on the draft or `--previous` path (name the failing path, or accept the "--notes path" wording) and pin it with a test.
 - [ ] Make the mocked `os.stat` in the new tests raise only for the target path and delegate to the real `os.stat` otherwise.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready; its three findings are directions for the implementation, none changes the goal)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implementation, from the Plan Review at c6b06af7:
+1. Python 3.10: CI has no pull-request trigger, so 3.10 is not shown before the merge by CI alone. After the push the host dispatches validate.yml on feature/issue-598 and cites that run in the pull request; if it cannot run, the pull request says 3.10 is checked only after the merge. The implementation does not claim 3.10 passed.
+2. A permission error names the path that failed (not always --notes), pinned by a test, including the case of an existing notes file with --previous under an unsearchable folder.
+3. Mocked os.stat raises only for the target path and calls the real os.stat for everything else, in both mocked tests.
