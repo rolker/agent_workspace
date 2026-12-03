@@ -424,3 +424,13 @@ This is triage round 2. The PR still has no GitHub reviews or comments, and ther
 - [x] (suggestion, Local Review @ `11e2b30` (covers 3c5b845 via bookkeeping)) Resolved. The PR body's stale "one suggestion open" line is gone. The host's edit is verified with `gh pr view 678 --json body`: it now says triage found one suggestion, fixed in 63238550, and that the PR-mode re-review approved at 11e2b308. — PR #678 body
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two valid low suggestions, a test-helper lookup and one README phrase; both small, and merging past open findings is the owner's answer only)
+**After**: findings
+**Decision**: address
+
+Open boxes of the Integrated Review at b404cf0f: (1) tests/test_vcs_lookup.py:23, REAL_VCS found with shutil.which over the raw PATH; use gitenv.find_vcs() at module load and quote the stub's paths with shlex.quote. (2) README.md:255, say only absolute PATH entries are searched.
