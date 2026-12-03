@@ -183,3 +183,16 @@ The revision addresses all five earlier findings, and the approach is sound. One
 - [ ] Replace the test-run line: a scratch venv with `pip install -e 'tools/repos-manifest[test]'` from the worktree, no `-n`; show the three no-vcs tests fail without the helper there; remove the venv after.
 - [ ] Guard an empty `sys.executable` in `find_vcs` as `find_colcon` does, through one shared beside-folder helper.
 - [ ] In the end-to-end and PATH-first tests, build PATH from a tmp `bin/` holding only `git` (and the PATH stub), not `/usr/bin` or the conftest `vcs` fixture's `_TEST_PATH`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the second review found the approach sound; its three findings are about how the tests are run and set up, fully stated below, so they go to the implement pass as directions rather than a third plan review; wall-clock time before tokens)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implement pass, from the second Plan Review:
+- Run the tool's tests in a throw-away venv under the session scratchpad, installed from this worktree with pip install -e 'tools/repos-manifest[test]' as CI does, without -n (pytest-xdist is not installed); never with the main checkout's .venv, whose editable install points at the main checkout's src. Remove the venv afterwards.
+- One shared helper gives the folder beside the interpreter, with find_colcon's guard against an empty sys.executable (build.py:318); find_vcs and find_colcon both use it.
+- The end-to-end no-vcs-on-PATH test and the PATH-first test use a PATH holding only a temporary bin/ with a link to git: this machine has /usr/bin/vcs, so keeping /usr/bin would let them pass without the new lookup. They do not use the conftest vcs fixture as it is.
