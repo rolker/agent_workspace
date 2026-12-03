@@ -281,3 +281,28 @@ Round 1's findings are fixed and match the host's decisions. The refusal names n
 - [x] (suggestion) `beside_python` still uses `os.path.abspath(sys.executable)`, which collapses `..` the way `find_program` no longer does. Use `os.path.dirname(sys.executable)` when it is already absolute. (Gemini) — `tools/repos-manifest/src/repos_manifest/gitenv.py:43`
 - [x] (suggestion) The hint and README cover an existing pip or pipx install but not uv tool (whose environment has no pip; `uv tool install --with vcs2l <source>`), and the editable line does not say whose pip runs it ("with the tool's environment's pip"). (Claude adversarial, Gemini, Codex) — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `tools/repos-manifest/README.md:263`
 - [x] (suggestion) The pyproject comment on the `vcs` extra names `init` and `sync` but not `add-distro`, which also runs `vcs`. No end-to-end test runs `add-distro` with the `vcs` beside Python. (Gemini) — `tools/repos-manifest/pyproject.toml:17`, `tools/repos-manifest/tests/test_vcs_lookup.py:147`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03092ca71d7dc95d, resume 1 of 3)
+
+**Branch**: feature/issue-673 at `f195b1c5`
+**Addressed**: Local Review (Pre-Push) at `4ad32340` (2026-12-03 14:19 -05:00)
+**Commits**: 92ab9b32, 11df8f64, f195b1c5
+
+### Actions
+- [x] (must-fix) `find_program` searches PATH's absolute entries, then checks each `also` folder as one literal absolute path (join, is-file, X_OK), never split at `os.pathsep`; `find_colcon` gets it through `find_program`. Tests: a `:` in the beside folder with a decoy in the split-off piece (fails on the old code), `find_colcon` in that folder, relative and non-executable folders passed over — `tools/repos-manifest/src/repos_manifest/gitenv.py:35`, `tests/test_vcs_lookup.py`
+- [x] (suggestion) `beside_python` no longer uses `abspath`: an absolute `sys.executable` is used as given, a relative one joined to the current directory without collapsing. Test with `link/../bin/python` (fails on the old code). Same commit as the must-fix: both change gitenv's lookup of that folder — `tools/repos-manifest/src/repos_manifest/gitenv.py:43`
+- [x] (suggestion) The hint, README and design row cover a uv tool install (`uv tool install --with vcs2l <what the tool was installed from>`, checked against uv's docs: `--with` adds packages and a later `uv tool install` re-creates the tool environment; uv is not installed here, so not run) and say the pip lines mean the pip of the environment the tool is installed in — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `README.md:263`, `docs/design.md:426`, `tests/test_init_refusals.py`
+- [x] (suggestion) pyproject's `vcs` extra comment names `add-distro`; new end-to-end test: init with `--distro-dirs`, then `add-distro rolling`, both cloning with the `vcs` beside Python — `tools/repos-manifest/pyproject.toml:17`, `tests/test_vcs_lookup.py`
+
+### Tests
+Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
+- test_vcs_lookup against the old gitenv.py: `2 failed, 11 passed` (the two new tests, as intended); with the fix: `13 passed`
+- test_init_refusals + test_vcs_lookup after the hint change: `47 passed`
+- test_vcs_lookup after the add-distro test: `14 passed`
+- test_vcs_lookup, test_init_refusals, test_build, test_add_distro, test_cli at the final code: `421 passed in 297.86s`
+
+No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
