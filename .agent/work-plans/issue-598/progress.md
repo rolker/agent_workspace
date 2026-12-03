@@ -361,3 +361,24 @@ Scope: the fix 652b1c23 and its effect on the change. Cross-model: skipped (the 
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 18:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #686 at `9ecb4c4a`
+**Sources**: 3 (Local Review @ `e3c79207` (covers 9ecb4c4a via bookkeeping: 9ecb4c4a touches only progress.md), PR conversation comment, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews and no inline comments; no Copilot review was requested. Its one conversation comment is the owner's note that the hand-started validate run 47212134029 passed at 68b66e1a on Python 3.10 (CI has no pull-request trigger); it asks for nothing. The fetch shows no check-runs on the pushed head 9ecb4c4a and printed no fetch warning, so CI is recorded as none; ci_wait is `never`.
+
+The one open box of the Integrated Review at fb8043ef (the draft in an unsearchable folder was reported through its derived notes path) was fixed in 652b1c23 and the PR-mode Local Review at e3c79207 approved the fix with no findings. The sources helper returns no open local findings at this head; the only dropped entry is the stale Local Review at a4f8c169, whose two suggestions were ruled on at fb8043ef (one fixed, one dismissed as a false positive).
+
+### Findings
+None.
+
+### False positives
+None.
