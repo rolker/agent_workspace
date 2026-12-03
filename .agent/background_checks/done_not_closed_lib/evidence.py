@@ -266,8 +266,9 @@ class GitEvidence(EvidenceReader):
         if "\n" in res.out:
             # Shown only when at least one whole line of the diff came, as
             # for read_file: an empty diff (no change to the path) or a
-            # call cut before its first line ended shows nothing of it.
-            self._saw(repo, "commit", sha)
+            # call cut before its first line ended shows nothing of it; the
+            # marker is that first line, for a result cut by the budget.
+            self._saw(repo, "commit", sha, res.out.split("\n", 1)[0] + "\n")
         for name, line in diff_new_paths(res.out):
             self._saw(repo, "file", name, line)
         if res.cut or res.timed_out:
@@ -321,8 +322,10 @@ class GitEvidence(EvidenceReader):
         if shown:
             # Shown only when at least one whole line was returned: a start
             # past the end, or a read cut before its first line ended,
-            # shows nothing of the file.
-            self._saw(repo, "file", path)
+            # shows nothing of the file. The marker is that first line, so
+            # a result cut before it ends (the item's character budget)
+            # does not count the file as shown either.
+            self._saw(repo, "file", path, "%d: %s\n" % (s, shown[0]))
         body = "\n".join("%d: %s" % (n, line) for n, line in enumerate(shown, s))
         if partial:
             return body + "\n[%s: only its first %d lines could be read]" % (why, len(text))

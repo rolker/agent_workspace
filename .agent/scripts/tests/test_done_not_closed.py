@@ -1033,6 +1033,25 @@ class EvidenceTest(Base):
         diff += "+y\x0c--- a/g\n+++ b/forged\n"
         self.assertEqual([p for p, _ in ev.diff_new_paths(diff)], ["f"])
 
+    def test_result_cut_before_its_first_line_shows_nothing(self):
+        """Suggestion (round 16): read_file (and change_diff) named what
+        they showed with the "" marker, which every result holds, so a
+        result cut by the item's character budget to one character still
+        counted the file or commit as shown. The marker is the first whole
+        line."""
+        e = self.fx.evidence()
+        for name, args, want in (
+            ("read_file", {"repo": "alpha", "path": "frob.txt"}, ("alpha", "file", "frob.txt")),
+            ("change_diff", {"repo": "alpha", "ref": self.fx.frob}, ("alpha", "commit")),
+        ):
+            out = tl.call(e, name, args)
+            first = out.index("\n")
+            cut, whole = set(), set()
+            jd._note_shown(e, jd._cut(out, first), cut)  # pylint: disable=protected-access
+            jd._note_shown(e, out[: first + 1], whole)  # pylint: disable=protected-access
+            self.assertEqual({x[:2] for x in cut if x[:2] == want[:2]}, set(), name)
+            self.assertTrue([x for x in whole if x[: len(want)] == want], (name, whole))
+
     def test_diff_with_no_line_shows_no_commit(self):
         """Suggestion (round 14): change_diff marked its commit as shown
         before looking at the output, so a path-limited diff with no change
