@@ -1215,6 +1215,22 @@ class EvidenceTest(Base):
         self.fx.write_work("roadmap_repo.tsv", "")
         repos = mn.load_repos(self.fx.work, [])
         self.assertEqual([r.path for r in repos], [other])
+        # The pinned entry does not resolve (round 16): the other entry of
+        # its name is searched, and no reason says a repo "is searched"
+        # that is not.
+        self.fx.write_work(
+            "roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{'0' * 40}\t{self.fx.alpha}\n"
+        )
+        for repos_tsv in (
+            f"alpha\t{self.fx.alpha}\tmain\t\nalpha\t{other}\tmain\t\n",
+            f"alpha\t{other}\tmain\t\nalpha\t{self.fx.alpha}\tmain\t\n",
+        ):
+            self.fx.write_work("repos.tsv", repos_tsv)
+            dropped = []
+            repos = mn.load_repos(self.fx.work, dropped)
+            self.assertEqual([r.path for r in repos], [other])
+            self.assertEqual(len(dropped), 1, dropped)
+            self.assertIn("does not resolve", dropped[0])
 
     def test_shim_roadmap_read_never_fetches(self):
         """Suggestion (round 2): the shim read the roadmap with plain git

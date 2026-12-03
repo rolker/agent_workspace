@@ -104,29 +104,18 @@ def load_repos(work, dropped=None, end=None):
         if len(r) >= 4 and rx.SHA_RE.match(r[2])
     }
     rows = [r for r in rows if len(r) >= 3]
-    # One entry per name: the evidence, the model's tools and the state key
-    # repos by name. The entry the roadmap was read from wins its name, or
-    # else the first; any other is dropped, saying so.
-    keep = {}
-    for i, r in enumerate(rows):
-        if r[0] not in keep or (r[0], _real(r[1])) in pinned:
-            keep[r[0]] = i
-    repos = []
-    for i, r in enumerate(rows):
+
+    def drop(name, path, why):
+        print("repo %s (%s): %s; not searched" % (name, path, why), file=sys.stderr)
+        if dropped is not None:
+            dropped.append("%s: %s" % (name, why))
+
+    resolved = []  # (row, sha, pinned) of each entry that resolved
+    for r in rows:
         name, path, ref = r[0], r[1], r[2]
-        slug = r[3] if len(r) > 3 else ""
         key = (name, _real(path))
         want = pinned.get(key, ref)
         why = ""
-        if keep[name] != i:
-            why = "another repo has the name %s (%s), which is searched; names must be unique" % (
-                name,
-                rows[keep[name]][1],
-            )
-            print("repo %s (%s): %s; not searched" % (name, path, why), file=sys.stderr)
-            if dropped is not None:
-                dropped.append("%s: %s" % (name, why))
-            continue
         try:
             res = rx.run(rx.argv_resolve_commit(path, want), timeout=left())
             sha = res.out.strip()
@@ -135,10 +124,29 @@ def load_repos(work, dropped=None, end=None):
         except (rx.Refused, rx.TimeUp) as e:
             why = str(e)
         if why:
-            print("repo %s (%s): %s; not searched" % (name, path, why), file=sys.stderr)
-            if dropped is not None:
-                dropped.append("%s: %s" % (name, why))
+            drop(name, path, why)
+        else:
+            resolved.append((r, sha, key in pinned))
+    # One entry per name: the evidence, the model's tools and the state key
+    # repos by name. Among the entries that resolved, the one the roadmap
+    # was read from wins its name, or else the first; any other is dropped,
+    # naming the one searched.
+    keep = {}
+    for i, (r, _, is_pinned) in enumerate(resolved):
+        if r[0] not in keep or is_pinned:
+            keep[r[0]] = i
+    repos = []
+    for i, (r, sha, _) in enumerate(resolved):
+        name, path, ref = r[0], r[1], r[2]
+        if keep[name] != i:
+            drop(
+                name,
+                path,
+                "another repo has the name %s (%s), which is searched; names must be unique"
+                % (name, resolved[keep[name]][0][1]),
+            )
             continue
+        slug = r[3] if len(r) > 3 else ""
         repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path, left())))
     return repos
 
