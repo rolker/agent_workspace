@@ -203,6 +203,18 @@ class _Once(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
+class _Version(argparse.Action):
+    """Print the version as it is and stop. argparse's own `version` action fills it to the
+    terminal width, which breaks a long version over lines when COLUMNS is narrow."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print(__version__)
+        parser.exit()
+
+
 def _add_with(sub_parser: argparse.ArgumentParser) -> None:
     sub_parser.add_argument(
         "--with",
@@ -216,7 +228,7 @@ def _add_with(sub_parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="repos-manifest", description=__doc__)
     # The bare version, which the workspace adapter's version check reads.
-    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--version", action=_Version, help="Print the installed version and exit")
     sub = parser.add_subparsers(dest="command", required=True)
 
     resolve_p = sub.add_parser(

@@ -283,6 +283,19 @@ def test_version_prints_the_installed_version_alone(capsys):
     assert captured.err == ""
 
 
+def test_a_long_version_is_printed_on_one_line_under_a_narrow_terminal(capsys, monkeypatch):
+    # argparse's `version` action fills to COLUMNS and broke this over two lines at 20.
+    long_version = "0.1.0.dev12+gabcdef1.d20261203"
+    monkeypatch.setenv("COLUMNS", "20")
+    monkeypatch.setattr(cli, "__version__", long_version)
+    with pytest.raises(SystemExit) as stopped:
+        main(["--version"])
+    assert stopped.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.out == long_version + "\n"
+    assert captured.err == ""
+
+
 def test_an_uninstalled_source_tree_has_a_placeholder_version(monkeypatch):
     import importlib
     from importlib import metadata
