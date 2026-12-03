@@ -69,3 +69,11 @@ issue: 673
 **Decision**: proceed
 
 The Issue Review's actions go to plan-task as directions: the found vcs path reaches the vcs import call and the version check, not only the tool check; __version__ comes from the package metadata; find_program is shared, not copied; the refusal names both places; README, pyproject and the tests that touch require_tools are updated. The owner is asked the vcs2l question before plan-task is dispatched, and his answer goes into its handoff.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-673/plan.md` at `22a409a3`
+
+Share find_program in gitenv.py with a find_vcs (PATH, then beside sys.executable); require_tools and vcs_import both use the resolved path; refusal names both places and the vcs extra (owner's choice, pyproject gains it, PyYAML stays the only dependency); __version__ from importlib.metadata feeds a bare --version; README and the part's design (refusal row, sync, what the tools rely on) updated; end-to-end init/sync tests with a vcs beside sys.executable, PATH-first, and --version.
