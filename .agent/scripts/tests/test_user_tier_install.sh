@@ -2163,7 +2163,7 @@ out="$(srun --status-line)"; rc=$?
     && pass "--status-line: statusLine set to this checkout's command, the two allow-rules added" \
     || fail "--status-line (rc=$rc out=${out:0:400})"
 [[ "$(sl_backups)" -eq $((b0 + 1)) ]] && pass "...after one backup" || fail "...took $(( $(sl_backups) - b0 )) backups"
-want_rec="$(printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nallow=Bash(%s:*)\nallow=Bash(%s)' "$WSC" "$SL_AS" "$SL_AS" "$SL_AS")"
+want_rec="$(printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nstatusline_command=%s\nallow=Bash(%s:*)\nallow=Bash(%s)' "$WSC" "$SL_AS" "$SL_CMD" "$SL_AS" "$SL_AS")"
 [[ "$(grep -v '^#' "$SLREC")" == "$want_rec" ]] \
     && pass "...and the record holds checkout, agent_status, text, statusline and the two allow= lines" \
     || fail "...record ($(cat "$SLREC" 2>/dev/null))"
@@ -2308,14 +2308,38 @@ for case in "foreign|$SL_OTHER|another workspace checkout" "dead|$SANDBOX/gone-w
         && pass "...--force takes it over (its other keys kept)" || fail "...$kind --force (rc=$rc out=${out:0:400})"
 done
 
-# The two differ in one thing: another checkout's script draws the lines,
-# a dead one's draws nothing, so there the text is held off (text=held)
-# rather than recorded on, and comes back on once a statusLine draws.
+# Whether the text is printed follows whether the statusLine draws: the
+# command it names must be an executable file. Another checkout's script
+# that is one draws, so the text is on; one that is missing or not
+# executable, like a dead checkout's, draws nothing, so the text is held
+# off (text=held) rather than recorded on, and comes back on once a
+# statusLine draws. The record names the command for the hook's file test.
 SL_DEAD_CMD="$SANDBOX/gone-ws/.agent/scripts/status_line_command.sh"
-sl_set --arg c "$SL_OTHER/.agent/scripts/status_line_command.sh" '.statusLine = {type: "command", command: $c}'
+SL_OTHER_CMD="$SL_OTHER/.agent/scripts/status_line_command.sh"
+printf '#!/bin/sh\n' > "$SL_OTHER_CMD"; chmod +x "$SL_OTHER_CMD"
+sl_set --arg c "$SL_OTHER_CMD" '.statusLine = {type: "command", command: $c}'
 out="$(srun --status-line)"; rc=$?
-[[ "$rc" -eq 0 && "$out" != *"text=held"* ]] && grep -qx 'text=on' "$SLREC" \
-    && pass "another checkout's statusLine (it draws): the text is recorded on" || fail "foreign statusLine text (rc=$rc out=${out:0:400})"
+[[ "$rc" -eq 0 && "$out" != *"text=held"* ]] && grep -qx 'text=on' "$SLREC" && grep -qxF "statusline_command=$SL_OTHER_CMD" "$SLREC" \
+    && pass "another checkout's statusLine whose script is executable (it draws): text on, its command recorded" \
+    || fail "foreign statusLine text (rc=$rc out=${out:0:400})"
+for broken in "not executable|chmod -x" "missing|rm -f"; do
+    what="${broken%%|*}"; how="${broken#*|}"
+    $how "$SL_OTHER_CMD"
+    out="$(srun --status-line)"; rc=$?
+    [[ "$rc" -eq 0 && "$out" == *"text=held"*"not an executable file"*"nothing draws the status line"* ]] && grep -qx 'text=held' "$SLREC" \
+        && pass "another checkout's statusLine whose script is $what (nothing draws): the text is held, a note says why" \
+        || fail "foreign statusLine, script $what (rc=$rc out=${out:0:500} rec=$(grep '^text=' "$SLREC"))"
+    out="$(srun --check)"; rc=$?
+    [[ "$rc" -eq 1 && "$out" == *"not an executable file, so nothing draws the status line"*"text=held"* ]] \
+        && pass "...--check says nothing draws and the text is held" || fail "...--check, foreign script $what (rc=$rc out=${out:0:500})"
+done
+printf '#!/bin/sh\n' > "$SL_OTHER_CMD"; chmod +x "$SL_OTHER_CMD"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"text=held"*"no longer names another or a dead checkout's script that draws nothing"* ]] \
+    && pass "...the script back: --check reports the held text as drift" || fail "...--check, held while it draws (rc=$rc out=${out:0:500})"
+srun >/dev/null
+grep -qx 'text=on' "$SLREC" && pass "...and a plain install turns the text on" || fail "...plain install, foreign draws again ($(grep '^text=' "$SLREC"))"
+rm -f "$SL_OTHER_CMD"
 sl_set --arg c "$SL_DEAD_CMD" '.statusLine = {type: "command", command: $c}'
 out="$(srun --status-line)"; rc=$?
 [[ "$rc" -eq 0 && "$out" == *"text=held"*"nothing draws the status line"* ]] && grep -qx 'text=held' "$SLREC" \

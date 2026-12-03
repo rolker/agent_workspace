@@ -80,8 +80,10 @@
 #      agent_status=<absolute path of .agent/scripts/agent_status.sh>,
 #      text=on|off|held, statusline=ours|yours|other (what `statusLine` in
 #      settings.json is: this checkout's status_line_command.sh, the user's
-#      own, or another or a moved checkout's left in place), and one
-#      allow=<rule> line per allow-rule the opt-in added. In settings.json
+#      own, or another or a moved checkout's left in place),
+#      statusline_command=<the status_line_command.sh it names> (not for
+#      the user's own), and one allow=<rule> line per allow-rule the opt-in
+#      added. In settings.json
 #      it adds two allow-rules for agent_status.sh (outside the manifest,
 #      recorded only in that file) and sets `statusLine` to
 #      {"type": "command", "command": "<checkout>/.agent/scripts/
@@ -92,10 +94,12 @@
 #      (dir_class, below; other keys such as `padding` do not change that).
 #      Another or a dead checkout's is left in place with a note naming it
 #      (install still exits 0), --check reports it as drift, and --force
-#      takes it over. A dead checkout's draws nothing, so while it is left
-#      the text the opt-in asked for is recorded text=held: no instructions
-#      are printed, and the next run that finds a statusLine that draws
-#      records text=on again (text=off, when asked for, stays off).
+#      takes it over. One left in place whose status_line_command.sh is not
+#      an executable file (a dead checkout's, or another checkout's without
+#      the script or its x bit) draws nothing, so while it is left the text
+#      the opt-in asked for is recorded text=held: no instructions are
+#      printed, and the next run that finds a statusLine that draws records
+#      text=on again (text=off, when asked for, stays off).
 #      Anything else is the user's and is never changed (install prints
 #      how to call status_line_lines.sh from it). With the file present and
 #      text=on, the
@@ -782,9 +786,16 @@ STATUS_REMOVE_JQ='
      else . end)
     | (if $drop_sl then del(.statusLine) else . end)'
 
+# Does a status_line_command.sh path draw? Only when it is an executable
+# file: a dead checkout's is not on disk, and another checkout may lack the
+# script or have it without the x bit. Both draw nothing.
+statusline_draws() {  # <path of a status_line_command.sh>
+    [[ -f "$1" && -x "$1" ]]
+}
+
 # The record's text, for this checkout. <text> on|off, <statusline>
 # ours|yours|other.
-status_record_text() {  # <text> <statusline>
+status_record_text() {  # <text> <statusline> [<statusline command>]
     local r
     printf '# agent_workspace status line opt-in (user_tier_install.sh --status-line).\n'
     printf '# Removed by user_tier_install.sh --no-status-line or --uninstall.\n'
@@ -792,6 +803,7 @@ status_record_text() {  # <text> <statusline>
     printf 'agent_status=%s\n' "$AGENT_STATUS_PATH"
     printf 'text=%s\n' "$1"
     printf 'statusline=%s\n' "$2"
+    [[ -z "${3:-}" ]] || printf 'statusline_command=%s\n' "$3"
     while IFS= read -r r; do
         printf 'allow=%s\n' "$r"
     done < <(status_rules_json | jq -r '.[]')
@@ -1705,8 +1717,23 @@ if [[ "$MODE" == "check" ]]; then
             sl_text="$(status_line_opt_in_value text 2>/dev/null || true)"
             [[ "$sl_text" == on || "$sl_text" == off || "$sl_text" == held ]] \
                 || sl_note "text= in $STATUS_FILE is '${sl_text}', not on, off or held (re-run the installer)"
-            [[ "$sl_text" == held && "$sl_kind" != dead ]] \
-                && sl_note "text=held in $STATUS_FILE, but statusLine no longer names a checkout not on disk (re-run the installer: it turns the text on)"
+            # What the statusLine names now, and whether it draws: the
+            # record's statusline_command= must match it (the hook tests
+            # that path), and held must mean that nothing draws.
+            case "$sl_kind" in
+                yours)        sl_cmd_now="" ;;
+                foreign|dead) sl_cmd_now="$sl_dir/.agent/scripts/status_line_command.sh" ;;
+                *)            sl_cmd_now="$STATUS_LINE_CMD" ;;
+            esac
+            sl_draws=true
+            [[ "$sl_kind" == absent ]] && sl_draws=false
+            [[ -n "$sl_cmd_now" ]] && ! statusline_draws "$sl_cmd_now" && sl_draws=false
+            sl_cmd_rec="$(status_line_opt_in_value statusline_command 2>/dev/null || true)"
+            [[ "$sl_kind" == absent || "$sl_cmd_rec" == "$sl_cmd_now" ]] \
+                || sl_note "statusline_command= in $STATUS_FILE is '${sl_cmd_rec}', not '${sl_cmd_now}', the command statusLine names (re-run the installer)"
+            if [[ "$sl_text" == held ]] && ! [[ ( "$sl_kind" == foreign || "$sl_kind" == dead ) && "$sl_draws" == false ]]; then
+                sl_note "text=held in $STATUS_FILE, but statusLine no longer names another or a dead checkout's script that draws nothing (re-run the installer: it turns the text on)"
+            fi
             sl_as="$(status_line_opt_in_value agent_status 2>/dev/null || true)"
             [[ "$sl_as" == "$AGENT_STATUS_PATH" ]] \
                 || sl_note "agent_status= in $STATUS_FILE is '${sl_as}', not $AGENT_STATUS_PATH (re-run the installer)"
@@ -1723,7 +1750,7 @@ if [[ "$MODE" == "check" ]]; then
                 || sl_note "$(grep -c . <<< "$sl_missing") allow-rule(s) for agent_status.sh missing from $SETTINGS (re-run the installer)"
             case "$sl_kind" in
                 absent)  sl_note "statusLine is missing from $SETTINGS (re-run the installer: it sets it)" ;;
-                foreign) sl_note "statusLine names another workspace checkout's status_line_command.sh ($sl_dir); re-run the installer with --force to take it over" ;;
+                foreign) sl_note "statusLine names another workspace checkout's status_line_command.sh ($sl_dir)$([[ "$sl_draws" == false ]] && echo ", which is not an executable file, so nothing draws the status line")$([[ "$sl_text" == held ]] && echo ", and the instruction text is held off (text=held)"); re-run the installer with --force to take it over" ;;
                 dead)    sl_note "statusLine names status_line_command.sh in a directory not on disk ($sl_dir: a moved or deleted checkout?), so nothing draws the status line$([[ "$sl_text" == held ]] && echo ", and the instruction text is held off (text=held)"); re-run the installer with --force to replace it" ;;
             esac
         fi
@@ -1998,11 +2025,23 @@ if [[ "$SL_APPLY" == true ]]; then
                 SL_RECORD_SL=other
             fi ;;
     esac
-    # A dead checkout's statusLine left in place draws nothing, so sessions
-    # are not told to keep a line current that no one sees: the wanted text
-    # is recorded held (the hook prints only text=on), and a later run that
-    # finds a statusLine that draws turns it on again.
-    [[ "$sl_kind" == dead && "$SL_SET" == false && "$SL_TEXT" == on ]] && SL_TEXT=held
+    # The status_line_command.sh the statusLine names once this run is
+    # done ("" for the user's own), recorded for the hook's file test.
+    SL_DRAW_CMD=""
+    if [[ "$sl_kind" != yours ]]; then
+        SL_DRAW_CMD="$STATUS_LINE_CMD"
+        [[ "$sl_kind" == foreign || "$sl_kind" == dead ]] && [[ "$SL_SET" == false ]] \
+            && SL_DRAW_CMD="$sl_dir/.agent/scripts/status_line_command.sh"
+    fi
+    # Another or a dead checkout's statusLine left in place whose
+    # status_line_command.sh is not an executable file draws nothing, so
+    # sessions are not told to keep a line current that no one sees: the
+    # wanted text is recorded held (the hook prints only text=on), and a
+    # later run that finds a statusLine that draws turns it on again.
+    if [[ ( "$sl_kind" == foreign || "$sl_kind" == dead ) && "$SL_SET" == false && "$SL_TEXT" == on ]] \
+         && ! statusline_draws "$SL_DRAW_CMD"; then
+        SL_TEXT=held
+    fi
     # A record made by another checkout (a takeover): its rules stay in
     # settings.json; they name that checkout's script, and a note lists them.
     sl_rec="$(recorded_status_checkout)"
@@ -2139,7 +2178,7 @@ fi
 # 4b. the status line record (item 6), after settings.json holds what it
 # names; rewritten only when its text changes.
 if [[ "$SL_APPLY" == true ]]; then
-    sl_record="$(status_record_text "$SL_TEXT" "$SL_RECORD_SL")"
+    sl_record="$(status_record_text "$SL_TEXT" "$SL_RECORD_SL" "$SL_DRAW_CMD")"
     if [[ -f "$STATUS_FILE" && "$(cat "$STATUS_FILE" 2>/dev/null)" == "$sl_record" ]]; then
         echo "  status line: $STATUS_FILE already current (text=$SL_TEXT)"
     else
@@ -2163,7 +2202,7 @@ if [[ "$SL_APPLY" == true ]]; then
             fi ;;
     esac
     [[ "$SL_TEXT" == off ]] && echo "  status line: text=off -- the SessionStart hook prints no status line instructions"
-    [[ "$SL_TEXT" == held ]] && echo "  NOTE: status line: text=held -- statusLine names a checkout not on disk, so nothing draws the status line, and the SessionStart hook prints no status line instructions until one does; re-run with --force to replace it with this checkout's (the text is then on)"
+    [[ "$SL_TEXT" == held ]] && echo "  NOTE: status line: text=held -- statusLine names $SL_DRAW_CMD, which is not an executable file, so nothing draws the status line, and the SessionStart hook prints no status line instructions until one does; re-run with --force to replace it with this checkout's (the text is then on)"
     if [[ -n "$SL_OTHER_REC" ]]; then
         sl_left="$(jq -r '.[]' <<< "$SL_OTHER_RULES" 2>/dev/null | paste -sd' ' -)"
         echo "  NOTE: the status line opt-in was recorded by another checkout ($SL_OTHER_REC); it is now recorded for this one. That checkout's allow-rules stay in $SETTINGS${sl_left:+: $sl_left} -- remove them by hand if that checkout is gone"

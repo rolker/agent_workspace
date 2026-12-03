@@ -213,8 +213,9 @@ That is implementation step 1.
      `agent_status=<absolute path of agent_status.sh>`,
      `text=on|off|held`, `statusline=ours|yours|other` (what `statusLine` was
      when the opt-in was made; `other` is another or a dead checkout's left
-     in place; `held` is the text asked for but held off while a dead
-     checkout's is left, below), and one `allow=<rule>` line per allow-rule the opt-in
+     in place; `held` is the text asked for but held off while one that
+     draws nothing is left, below), `statusline_command=<the
+     status_line_command.sh it names>` (not for the user's own), and one `allow=<rule>` line per allow-rule the opt-in
      added (two). No `scope=` key: the scope is the workspace checkout and
      registered roots, fixed.
    - `statusLine` in `settings.json` (jq merge, backup first,
@@ -228,9 +229,11 @@ That is implementation step 1.
      (another checkout's) and `dead` (a moved or deleted checkout's) are
      named by install and left in place (exit 0, recorded
      `statusline=other`), reported by `--check` as drift, and `--force`
-     takes them over (the installer's existing rule for hook commands); a
-     dead checkout's draws nothing, so while it is left the text asked for
-     is recorded `text=held` (the hook prints nothing) and comes back on at
+     takes them over (the installer's existing rule for hook commands); one
+     whose `status_line_command.sh` is not an executable file (a dead
+     checkout's, or another checkout's without the script or its x bit)
+     draws nothing, so while it is left the text asked for is recorded
+     `text=held` (the hook prints nothing) and comes back on at
      the next run that finds a `statusLine` that draws; `named` and anything else is the user's: left untouched, a
      note says how to call `status_line_lines.sh` from it, exit 0 (a user
      with their own status line is a normal case, not drift). Removal
@@ -387,7 +390,7 @@ stub), `test_user_tier_guard.sh`, `test_session_start_layer.sh`. Cases:
   that is the user's is never overwritten (exit 0, `--check` says left
   alone); one with only `padding` added to ours is still ours; one naming
   another checkout's or a moved checkout's script is named and left (with
-  `text=held` for a moved one's), drift for `--check`, and `--force` takes
+  `text=held` when its script is not an executable file), drift for `--check`, and `--force` takes
   it over; `--no-status-line` and `--uninstall` remove
   the rules and the key in one rewrite (one backup) and leave `jq -S` of the
   settings equal to before the opt-in, with a user's `statusLine` still
@@ -558,8 +561,9 @@ Mechanism decisions in this plan, with what undoing each costs:
 - **D9** A `statusLine` of another or a dead checkout is named and left in
   place (install exits 0; this replaced "refused" during implementation, a
   host decision listed for the owner's veto), `--check` reports it as drift,
-  and `--force` takes it over. A dead checkout's draws nothing, so while it
-  is left the text is recorded `text=held` and not printed. A path with
+  and `--force` takes it over. One whose `status_line_command.sh` is not an
+  executable file (dead, or another checkout's without it) draws nothing, so
+  while it is left the text is recorded `text=held` and not printed. A path with
   shell characters refuses the opt-in rather than quoting.
 
 ## Open Questions
