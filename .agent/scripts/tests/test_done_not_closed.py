@@ -2059,6 +2059,25 @@ class RunTest(Base):
         judged_first = [c for c in chat.calls[n_calls:] if c["schema"] is None][0]
         self.assertIn("Issue #4", judged_first["messages"][0]["content"], "never tried goes first")
 
+    def test_partly_done_judged_again_when_a_repo_moves(self):
+        """Suggestion (round 14): a standing partly done was not judged
+        again when a repo moved, so it stayed after the rest shipped while
+        the item was open. It is judged again; a done one still waits."""
+        state = st.State(self.fx.state)
+        moved = {"alpha": "b" * 40}
+        for n, answer in enumerate(("partly done", "done", "not done")):
+            item = it.issue_item("synth/alpha", issue(n + 1, answer))
+            state.items[item.id] = {
+                "fingerprint": item.fingerprint,
+                "check_version": jd.CHECK_VERSION,
+                "verdict": answer,
+                "judged_at": {"alpha": "a" * 40},
+            }
+            self.assertFalse(state.needs_judging(item, {"alpha": "a" * 40}, jd.CHECK_VERSION))
+            self.assertEqual(
+                state.needs_judging(item, moved, jd.CHECK_VERSION), answer != "done", answer
+            )
+
     def test_state_table(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
         chat = FakeChat(oracle=oracle_for({"FROB": ("done", cite)}))

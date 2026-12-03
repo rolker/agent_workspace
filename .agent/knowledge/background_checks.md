@@ -281,7 +281,8 @@ first the next night.
 
 State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_wrong.log`. An item is
 judged again when it is new, its title or body changed, the check's version changed, or its last answer
-was not done (or not judged) and a repo's default branch moved. `mark-wrong <id>` takes a finding
+was not done, partly done (the rest may ship while the item is open) or not judged and a repo's default
+branch moved. `mark-wrong <id>` takes a finding
 in the published result file and appends one line (safe while a run is going) naming the text it was
 made on: the finding's `fingerprint`, read from the result file, never from the state, which a run
 in progress may already have re-judged. A finding not in the result file, or published with no

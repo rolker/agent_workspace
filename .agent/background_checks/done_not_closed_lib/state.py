@@ -31,8 +31,11 @@ ITEMS = "items.json"
 LOG = "marked_wrong.log"
 STANDING = ("done", "partly done")
 FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
-# A verdict that is judged again once a repo's default ref has moved.
-OPEN_VERDICTS = ("not done", "uncited", None)
+# A verdict that is judged again once a repo's default ref has moved: all
+# but done. A partly done item is open work, and the rest of it may ship
+# while the item stays open, so it is judged again too; a done one waits
+# for the owner to close it or for its text to change.
+OPEN_VERDICTS = ("not done", "partly done", "uncited", None)
 
 
 class StateError(Exception):
@@ -153,9 +156,9 @@ class State:
 
     def needs_judging(self, item, repo_shas, version):
         """New; fingerprint or check version changed; or an open verdict
-        (not done, uncited, never judged) and a repo's default ref moved
-        since it was judged (a repo added counts as moved; a removed one is
-        ignored). A standing done or partly done waits for the item to
+        (not done, partly done, uncited, never judged) and a repo's default
+        ref moved since it was judged (a repo added counts as moved; a
+        removed one is ignored). A standing done waits for the item to
         change."""
         rec = self.items.get(item.id)
         if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
