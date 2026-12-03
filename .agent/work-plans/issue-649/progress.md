@@ -529,3 +529,41 @@ All five fixes of the cold read are real: each fix reverted on its own in a scra
 - [x] (suggestion) an opt-in path that is a directory makes `mv` put the record inside it and report success; refuse a non-file destination (codex) — `.agent/scripts/user_tier_install.sh:2128`
 - [x] (suggestion) a session launched in a worktree that is later removed: its recorded folder fails `cd`, so the final DONE: is refused and nothing draws; consider falling back to current_dir (gemini) — `.agent/scripts/_status_line_scope.sh:32` (deferred: a removed worktree's session ends with it; left for a follow-up)
 - [x] (suggestion) `basename` without `--` on current_dir, and `cd` without `--`/CDPATH="" in the scope helper (gemini) — `.agent/scripts/status_line_command.sh:48`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 08:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ad49fff77e09fd154, resume 1 of 3)
+
+**PR**: #654 at `d828ed5a`
+**Addressed**: Local Review at `6945d7d` (2026-12-03 08:35 -05:00)
+**Commits**: 50f3fa0f, 82c76402, e7a0b4a6, d13aa56d, 6d48f035, d828ed5a
+
+I fixed the must-fix and six suggestions, and deferred one suggestion as directed. Every fix but suggestion 7 has a test that I ran and saw fail before the fix.
+
+### Actions
+- [x] (must-fix) `text=held` now follows one rule: another or a dead checkout's statusLine left in place whose `status_line_command.sh` is not an executable file draws nothing, so the text is held. The record now also names that command (`statusline_command=`, not for the user's own). `--check` compares it with the statusLine, says nothing draws, and reports `held` as drift once something draws (e7a0b4a6). Tests: another checkout's script executable (text on, command recorded), not executable and missing (held, a note, and `--check`), then restored (drift, then on); seven failed before the fix. The plan, the header and `script_reference.md` were updated. — `.agent/scripts/user_tier_install.sh:1987`
+- [x] (suggestion) The hook prints the text only while the recorded `statusline_command`, if any, is an executable file now. That is one file test; `settings.json` is not read. The hook header, the installer header and the plan say that a statusLine changed by hand is followed only that far until the installer runs again (d13aa56d). Tests in `test_session_start_layer.sh`: executable (printed), not executable (nothing, every place as before), gone (nothing); two failed before the fix. — `.claude/hooks/session_start_project_layer.sh:102`
+- [x] (suggestion) The 7-day prune excludes the writing session's own `.<sid>.dir` record (6d48f035). Test: own record 8 days old kept, another session's removed; it failed before the fix. — `.agent/scripts/agent_status.sh:145`
+- [x] (suggestion) Mode refusals name `--no-status-line` (`mode_flag`, 50f3fa0f). Tests for both argument orders; both failed before the fix. — `.agent/scripts/user_tier_install.sh:297`
+- [x] (suggestion) An opt-in path that exists but is not a readable file makes every mode except `--list-skills` and `--generate-plugin-manifest` refuse with exit 1, naming the path; nothing changes (82c76402). Test: a mode-000 file; install, both modifiers, `--no-status-line`, `--uninstall` and `--check` each refuse, and settings, record and root file are unchanged. It failed before the fix, and is skipped with a note where mode 000 stays readable (root). — `.agent/scripts/user_tier_install.sh:731`
+- [x] (suggestion) The same guard covers a directory at the opt-in path (82c76402). The test runs the same six modes and checks nothing was written into the directory; it failed before the fix. — `.agent/scripts/user_tier_install.sh:2128`
+- [x] (suggestion) a session launched in a worktree that is later removed — `.agent/scripts/_status_line_scope.sh:32` (deferred: a removed worktree's session ends with it; left for a follow-up)
+- [x] (suggestion) `basename --`, `dirname --` and `CDPATH='' cd --` are now used in the status line scripts and the scope helper (d828ed5a). There is no test: every path they take is absolute in practice, so neither case can be set up cheaply. The same commit fixes the stderr-before-input order of `agent_status.sh`'s folder-record read, the bug class fixed in `status_line_lines.sh` last round. Its test (a record symlinked to `/proc/1/maps`) failed before the fix. — `.agent/scripts/status_line_command.sh:48`
+
+### Checks
+Each suite ran on its own after the last fix, with sandbox homes under the session scratchpad:
+- `test_user_tier_install`: 351 passed, 0 failed
+- `test_status_line`: 76 passed, 0 failed
+- `test_session_start_layer`: 72 passed, 0 failed
+- `test_user_tier_guard`: 69 passed, 0 failed
+- `test_skill_paths`: 292 passed, 0 failed
+- `test_plugin_manifest`: 12 passed, 0 failed
+- `test_project_integration_audit`: 286 passed, 0 failed
+- `test_fresh_clone_no_project`: 26 passed, 0 failed
+- `test_plugin_acceptance_helpers`: 31 passed, 0 failed
+- `test_sitrep_checks`: 305 passed, 0 failed
+- `test_register_project`: 426 passed, 0 failed
+
+shellcheck at warning level is clean on every changed shell file. Every commit used `SKIP=validate-script-tests`, and the full pre-commit pass is left to the host. `docs/design.md` is unchanged: nothing it says became untrue. Nothing was pushed.
