@@ -31,11 +31,11 @@ ITEMS = "items.json"
 LOG = "marked_wrong.log"
 STANDING = ("done", "partly done")
 FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
-# A verdict that is judged again once a repo's default ref has moved: all
-# but done. A partly done item is open work, and the rest of it may ship
-# while the item stays open, so it is judged again too; a done one waits
-# for the owner to close it or for its text to change.
-OPEN_VERDICTS = ("not done", "partly done", "uncited", None)
+# Every verdict is judged again once a repo it was judged against has moved
+# ("checked again only when it or the repo changed", the issue's part 5): a
+# not done or partly done item may have shipped since, and a done one may
+# have been reverted. A finding already shown keeps its first_seen and a
+# mark wrong on the same text keeps hiding it.
 
 
 class StateError(Exception):
@@ -155,20 +155,16 @@ class State:
     # ---- the rules ----
 
     def needs_judging(self, item, repo_shas, version):
-        """New; fingerprint or check version changed; or an open verdict
-        (not done, partly done, uncited, never judged) and a repo's default
-        ref moved since it was judged (a repo added counts as moved; a
-        removed one is ignored). A standing done waits for the item to
-        change."""
+        """New; fingerprint or check version changed; or a repo's default
+        ref moved since it was judged, whatever its verdict (a repo added
+        counts as moved; a removed one is ignored)."""
         rec = self.items.get(item.id)
         if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
             return True
         if rec.get("fingerprint") != item.fingerprint or rec.get("check_version") != version:
             return True
-        if rec.get("verdict") in OPEN_VERDICTS:
-            judged = rec.get("judged_at") or {}
-            return any(judged.get(name) != sha for name, sha in repo_shas.items())
-        return False
+        judged = rec.get("judged_at") or {}
+        return any(judged.get(name) != sha for name, sha in repo_shas.items())
 
     def order_key(self, item):
         """Never tried first, then the longest since it was tried."""

@@ -2170,13 +2170,15 @@ class RunTest(Base):
         judged_first = [c for c in chat.calls[n_calls:] if c["schema"] is None][0]
         self.assertIn("Issue #4", judged_first["messages"][0]["content"], "never tried goes first")
 
-    def test_partly_done_judged_again_when_a_repo_moves(self):
-        """Suggestion (round 14): a standing partly done was not judged
-        again when a repo moved, so it stayed after the rest shipped while
-        the item was open. It is judged again; a done one still waits."""
+    def test_every_verdict_judged_again_when_a_repo_moves(self):
+        """Suggestions (rounds 14 and 15): a standing partly done or done
+        was not judged again when a repo moved, so a partly done stayed
+        after the rest shipped and a reverted done stayed shown. Every
+        verdict is judged again; a re-judgment keeps first_seen and a
+        mark wrong on the same text."""
         state = st.State(self.fx.state)
         moved = {"alpha": "b" * 40}
-        for n, answer in enumerate(("partly done", "done", "not done")):
+        for n, answer in enumerate(("partly done", "done", "not done", "uncited")):
             item = it.issue_item("synth/alpha", issue(n + 1, answer))
             state.items[item.id] = {
                 "fingerprint": item.fingerprint,
@@ -2185,9 +2187,14 @@ class RunTest(Base):
                 "judged_at": {"alpha": "a" * 40},
             }
             self.assertFalse(state.needs_judging(item, {"alpha": "a" * 40}, jd.CHECK_VERSION))
-            self.assertEqual(
-                state.needs_judging(item, moved, jd.CHECK_VERSION), answer != "done", answer
-            )
+            self.assertTrue(state.needs_judging(item, moved, jd.CHECK_VERSION), answer)
+        item = it.issue_item("synth/alpha", issue(2, "done"))
+        rec = state.items[item.id]
+        rec.update(shown_first="2026-01-02", wrong_fingerprint=item.fingerprint)
+        state.record(item, {"status": "judged", "verdict": "done"}, moved, jd.CHECK_VERSION)
+        self.assertEqual(rec["shown_first"], "2026-01-02")
+        self.assertTrue(state.is_hidden(rec), "the mark wrong still holds")
+        self.assertFalse(state.needs_judging(item, moved, jd.CHECK_VERSION))
 
     def test_state_table(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
@@ -2209,21 +2216,24 @@ class RunTest(Base):
         reader.issues = [issue(1, "FROB"), issue(2, "other", "edited body")]
         _, _, counts, _ = self.run_check(reader, chat)
         self.assertEqual(counts["judged"], 1, "a fingerprint change is judged again")
-        # A repo moves: the not-done item is judged again, the done one not.
+        # A repo moves: both items are judged again, the done one too (a
+        # change may have been reverted); the done one stays shown.
         git(self.fx.beta, "checkout", "-q", "main")
         write(os.path.join(self.fx.beta, "new.txt"), "new\n")
         git(self.fx.beta, "add", "-A")
         git(self.fx.beta, "commit", "-q", "-m", "beta moves")
         n = len(chat.calls)
-        _, _, counts, _ = self.run_check(reader, chat)
-        prompts = [c["messages"][0]["content"] for c in chat.calls[n:] if c["schema"] is None]
-        self.assertEqual(len(prompts), 1)
-        self.assertIn("Issue #2", prompts[0])
+        _, findings, counts, _ = self.run_check(reader, chat)
+        prompts = {c["messages"][0]["content"] for c in chat.calls[n:] if c["schema"] is None}
+        self.assertEqual(counts["judged"], 2)
+        self.assertTrue(any("Issue #1" in p for p in prompts), "the done item is judged again")
+        self.assertTrue(any("Issue #2" in p for p in prompts))
+        self.assertEqual(len(findings), 1)
         # A repo added counts as moved once.
         extra = make_repo(self.fx.base, "gamma", [("g", {"g.txt": "g\n"})], branch_work=False)
         self.fx.write_repos(f"gamma\t{extra}\tmain\t\n")
         _, _, counts, _ = self.run_check(reader, chat)
-        self.assertEqual(counts["judged"], 1)
+        self.assertEqual(counts["judged"], 2)
         _, _, counts, _ = self.run_check(reader, chat)
         self.assertEqual(counts["judged"], 0)
         # A check version change judges everything again.
