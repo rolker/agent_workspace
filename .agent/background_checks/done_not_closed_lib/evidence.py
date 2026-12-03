@@ -259,7 +259,11 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_diff(r.path, sha, path))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
-        self._saw(repo, "commit", sha)
+        if "\n" in res.out:
+            # Shown only when at least one whole line of the diff came, as
+            # for read_file: an empty diff (no change to the path) or a
+            # call cut before its first line ended shows nothing of it.
+            self._saw(repo, "commit", sha)
         for name, line in diff_new_paths(res.out):
             self._saw(repo, "file", name, line)
         if res.cut or res.timed_out:

@@ -971,6 +971,21 @@ class EvidenceTest(Base):
         tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
         self.assertEqual(files(), [("alpha", "frob.txt")], "a line was returned")
 
+    def test_diff_with_no_line_shows_no_commit(self):
+        """Suggestion (round 14): change_diff marked its commit as shown
+        before looking at the output, so a path-limited diff with no change
+        still counted it. It is shown only when a whole line of diff came."""
+        e = self.fx.evidence()
+
+        def commits():
+            return [v for r, k, v, _ in e.shown if k == "commit"]
+
+        out = tl.call(e, "change_diff", {"repo": "alpha", "ref": self.fx.frob, "path": "README"})
+        self.assertIn("no changes to README", out)
+        self.assertEqual(commits(), [], "an empty diff shows nothing")
+        tl.call(e, "change_diff", {"repo": "alpha", "ref": self.fx.frob, "path": "frob.txt"})
+        self.assertEqual(commits(), [self.fx.frob], "a diff line was returned")
+
     def test_ignored_work_plans(self):
         write(
             os.path.join(self.fx.beta, ".agent", "work-plans", "issue-1", "plan.md"),
