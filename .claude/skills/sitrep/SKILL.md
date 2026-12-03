@@ -900,13 +900,15 @@ r="$("$WS_ROOT/.agent/scripts/sitrep_root.sh")" || { echo "no sit-rep: no root c
 rv() { sed -n "s/^$1=//p" <<< "$r"; }
 ROOT="$(rv root)"
 DB="$(rv default_branch)"
+# Use the full local branch ref for Git reads, even if a tag has the same name.
+DB_REF="${DB:+refs/heads/$DB}"
 echo "session_type=$(rv type)"
 days_since() { python3 -c 'import datetime, sys; print((datetime.date.today() - datetime.date.fromisoformat(sys.argv[1])).days)' "$1"; }
 # Commits on the default branch after <sha>, under the given paths: no merges, no work-plan-only commits.
-since() { local sha="$1"; shift; git -C "$ROOT" rev-list --count --no-merges "$sha..$DB" -- "$@" ':!.agent/work-plans'; }
-sha_at() { [ -z "$DB" ] || git -C "$ROOT" log -1 --format=%H --until="$1 23:59:59" "$DB"; }
+since() { local sha="$1"; shift; git -C "$ROOT" rev-list --count --no-merges "$sha..$DB_REF" -- "$@" ':!.agent/work-plans'; }
+sha_at() { [ -z "$DB_REF" ] || git -C "$ROOT" log -1 --format=%H --until="$1 23:59:59" "$DB_REF"; }
 # show <$ROOT/path>: that file as committed on the default branch.
-show() { [ -z "$DB" ] || git -C "$ROOT" show "$DB:${1#"$ROOT"/}" 2>/dev/null; }
+show() { [ -z "$DB_REF" ] || git -C "$ROOT" show "$DB_REF:${1#"$ROOT"/}" 2>/dev/null; }
 
 if [ "$(rv own_repo)" != yes ]; then
     echo "git_facts=skipped (this root is not a git repository of its own)"
@@ -917,7 +919,7 @@ elif [ -z "$DB" ]; then
 # compares with origin's branch as last fetched.
 elif git -C "$ROOT" rev-parse -q --verify "refs/remotes/origin/$DB" >/dev/null 2>&1; then
     echo "default_branch=$DB"
-    echo "main_behind_origin=$(git -C "$ROOT" rev-list --count "$DB..refs/remotes/origin/$DB" 2>/dev/null || echo unknown)"
+    echo "main_behind_origin=$(git -C "$ROOT" rev-list --count "$DB_REF..refs/remotes/origin/$DB" 2>/dev/null || echo unknown)"
 else
     echo "default_branch=$DB"
     echo "main_behind_origin=unknown (no origin/$DB)"
@@ -982,7 +984,7 @@ fi
 if [ "$(rv check_documentation)" != run ]; then
     echo "design_doc=$(rv check_documentation)"
 else
-    d=""; [ -z "$DB" ] || d="$(git -C "$ROOT" log -1 --format='%H %cs' "$DB" -- "${DES#"$ROOT"/}")"
+    d=""; [ -z "$DB_REF" ] || d="$(git -C "$ROOT" log -1 --format='%H %cs' "$DB_REF" -- "${DES#"$ROOT"/}")"
     if [ -z "$d" ]; then
         echo "design_doc=cannot tell (${DES#"$ROOT"/} has no commit on the default branch)"
     else
@@ -1008,7 +1010,7 @@ if [ "$(rv check_part_merged)" != run ]; then
 else
     rm_args=(--roadmap none)
     if [ "$(rv check_roadmap_rows)" = run ]; then
-        rm_args=(--roadmap "$(rv roadmap_default)" --root "$ROOT" --ref "$DB")
+        rm_args=(--roadmap "$(rv roadmap_default)" --root "$ROOT" --ref "$DB_REF")
     else
         echo "roadmap_rows=$(rv check_roadmap_rows)"
     fi
