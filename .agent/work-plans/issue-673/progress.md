@@ -364,3 +364,22 @@ No GitHub review or conversation comment exists on the pull request (0 reviews, 
 **Decision**: address
 
 The Integrated Review's one open box: the uv line in the vcs hint rebuilds the tool's environment from only the options given, so it should say to repeat the options the tool was first installed with (such as -e, --python or other --with packages). Places: VCS_HINT in tools/repos-manifest/src/repos_manifest/sync.py:69, tools/repos-manifest/README.md:263, tools/repos-manifest/docs/design.md:426, and tests/test_init_refusals.py where it matches the text.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a03092ca71d7dc95d, resume 2 of 3)
+
+**PR**: #678 at `63238550`
+**Addressed**: Integrated Review at `d6b5c50` (2026-12-03 14:30 -05:00)
+**Commits**: 63238550
+
+### Actions
+- [x] (suggestion) The uv line now says to give `uv tool install --with vcs2l <what the tool was installed from>` with the options the tool was first installed with (such as `-e`, `--python` or other `--with` packages), since it builds the environment from only the options given — `tools/repos-manifest/src/repos_manifest/sync.py:69` (VCS_HINT), `tools/repos-manifest/README.md:263`, `tools/repos-manifest/docs/design.md:426`, `tools/repos-manifest/tests/test_init_refusals.py`
+
+### Tests
+Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
+- test_init_refusals + test_vcs_lookup: `48 passed in 5.37s`
+
+No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
