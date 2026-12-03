@@ -319,3 +319,11 @@ The cold read's first suggestion was checked against CPython 3.10.14's own sourc
 
 ### False positives
 - (Local Review @ `a4f8c169`) Non-strict `resolve()` in `main()` collapses `..` past an unsearchable folder, so "the CLI accepts a path that 3.10 refuses" — 3.10 does the same: its `Path.resolve()` uses non-strict `realpath`, which collapses `..` lexically and ignores the lstat/stat errors, so both versions resolve `/root/../tmp/x.md` to `/tmp/x.md` and accept it. The order predates this PR and is version-independent, so it is outside issue 598. No wrong file can be written: every read and write uses the resolved path, and `check_paths` stats each of those paths, so an unreadable or unsearchable resolved target is still refused.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 18:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one valid suggestion in scope: the refusal names the derived notes path instead of the draft the user typed; small fix with a test)
+**After**: findings
+**Decision**: address
