@@ -403,3 +403,24 @@ Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found n
 - [ ] (suggestion) The test's `REAL_VCS` joins PATH and the interpreter folder into one string, unlike `find_program`. A `:` in that folder or a relative PATH entry can pick a path the stub later cannot run. The stub also writes paths into the shell script without quoting them (use `shlex.quote`). Resolve it with `gitenv.find_vcs()` before PATH or `sys.executable` is changed. (Codex, Gemini) — `tools/repos-manifest/tests/test_vcs_lookup.py:23`
 - [ ] (suggestion) The README says "One on `PATH` is used first" but leaves out that only absolute PATH entries are searched, which the refusal and design say. A shell with `PATH=bin:...` would run a `vcs` the tool skips. (Codex) — `tools/repos-manifest/README.md:255`
 - [ ] (suggestion) The PR body still says "One suggestion is open for triage" about the uv line, which 63238550 has fixed. Update that line. — PR #678 body
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae60d142274a93a8e, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #678 at `3c5b845`
+**Sources**: 2 (Local Review @ `11e2b30` (covers 3c5b845 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is triage round 2. The PR still has no GitHub reviews or comments, and there are 0 check-runs (the remote head is 11e2b308; ci_wait is `never`). The round-1 uv finding is fixed in 63238550, and the PR-mode Local Review confirmed it. That review's three suggestions are ruled on below.
+
+### Findings
+- [ ] (suggestion, Local Review @ `11e2b30` (covers 3c5b845 via bookkeeping)) Valid, low. `REAL_VCS` resolves with `shutil.which` over the raw PATH joined with the interpreter folder. Unlike `gitenv.find_program`, it does not skip relative PATH entries, so a test runner whose PATH has a relative entry gets a relative `vcs` that the stub's `exec` later runs from another cwd. `_recording_vcs` also puts `log` and `REAL_VCS` into the shell script inside double quotes without escaping. Fix: set `REAL_VCS = gitenv.find_vcs()` at import (before any monkeypatch), and build the stub line with `shlex.quote`. — `tools/repos-manifest/tests/test_vcs_lookup.py:23`
+- [ ] (suggestion, Local Review @ `11e2b30` (covers 3c5b845 via bookkeeping)) Valid, low. The README says "One on `PATH` is used first" but leaves out that only absolute PATH entries count, which `find_program`, the refusal and the design say. With `PATH=bin:...`, the shell would run a `vcs` that the tool passes over. Fix: say "One in an absolute `PATH` entry is used first". — `tools/repos-manifest/README.md:255`
+- [x] (suggestion, Local Review @ `11e2b30` (covers 3c5b845 via bookkeeping)) Resolved. The PR body's stale "one suggestion open" line is gone. The host's edit is verified with `gh pr view 678 --json body`: it now says triage found one suggestion, fixed in 63238550, and that the PR-mode re-review approved at 11e2b308. — PR #678 body
+
+### False positives
