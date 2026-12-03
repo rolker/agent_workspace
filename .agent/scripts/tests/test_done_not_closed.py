@@ -531,9 +531,11 @@ class ReaderTest(Base):
             "~~~\n```\n- **Inside tilde**: not a note\n~~~~\n\n"
             "```\n``` not a closer\n- **Inside info**: not a note\n```\n\n"
             "- **After**: a note\n"
+            "```inline``` code opens no fence (round 16)\n"
+            "- **After inline**: a note\n"
         )
         lst = it.RoadmapReader("alpha", [], text, {}).list()
-        self.assertEqual([i.title for i in lst.items], ["After"])
+        self.assertEqual([i.title for i in lst.items], ["After", "After inline"])
 
     def test_roadmap_ids_never_collide(self):
         """Suggestion (round 2): two notes "X" and a note "X~2" shared the

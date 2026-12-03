@@ -35,7 +35,10 @@ HEADING = re.compile(r"^(#{1,6})\s")
 BULLET = re.compile(r"^[-*]\s+(.*)$")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*")
 # A code fence: three or more backticks or tildes. It closes only on a line
-# of the same character, at least as long, with nothing after it.
+# of the same character, at least as long, with nothing after it. A
+# backtick run with another backtick later on its line is inline code
+# (```x```), not a fence: a fence's info string holds none (CommonMark, and
+# _roadmap_issue_rows.sh's rule).
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ISSUE_REF = re.compile(r"#\d")
 
@@ -270,7 +273,7 @@ class RoadmapReader(ItemsReader):  # pylint: disable=too-few-public-methods
                 ):
                     fence = None
                 continue
-            if f:
+            if f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
                 fence = f.group(1)
                 continue
             h = HEADING.match(raw)
