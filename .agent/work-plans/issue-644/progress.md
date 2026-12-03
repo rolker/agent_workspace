@@ -1149,3 +1149,26 @@ All six fixes of 505b5651..a08d2853 hold, and each new test fails with its fix r
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
 - test_skill_paths.sh (knowledge text changed): `test_skill_paths: 292 passed, 0 failed`
 - The full pre-commit pass and the other suites were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 16:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #659 at `64f0f45b`
+**Depth**: Deep (reason: whole diff 7253+/146- across 22 files, read-only exec wrapper fed untrusted issue text and model output; fix-round re-review, tier not lowered)
+**Must-fix**: 1 | **Suggestions**: 8
+
+Fix diff a08d2853..7a5b3eaf read in full, plus the merge 64f0f45b. The must-fix of the last round holds: `--incremental` blame was compared with a `--line-porcelain` parse on real output (boundary commit, `previous` lines, a rename, a quoted name with spaces, one commit in non-contiguous out-of-order records, the workspace's docs/roadmap.md at 46 KB against 412 KB) and matched; about 3000 cut points per file never gave a wrong line time. change_diff's `"\n" in out` is right (`--format= --patch` of an unchanged path prints 0 bytes). `partly done` in OPEN_VERDICTS is used only by needs_judging; STANDING still carries findings. Each new test fails without its fix (adversarial pass). The merge: docs/design.md keeps main's eight change-log rows before #644's four plus one merge row; the file is 1499 lines, as the row says; main changed none of the PR's other files except two comment/usage lines of sitrep_carried.sh (`--ref <ref>`), which agree with the shim passing a sha. Checks at 64f0f45b in this worktree: test_done_not_closed_unit.sh Ran 104 OK; test_done_not_closed.sh 50 passed 0 failed; test_background_checks.sh 235 passed 0 failed; flake8 (100, pre-commit's E203 ignore) clean; shellcheck --severity=warning clean on the shim and its shell test. Cross-model: codex completed (whole PR; three already deferred or judged false positive in earlier rounds, the rest below as suggestions); gemini failed (agy: empty response, a Bash tool call auto-denied in headless mode).
+
+### Findings
+- [ ] (must-fix) Pinning by (name, path) keeps both entries of a duplicated repo name, but GitEvidence keys repos by name (last wins): when the roadmap's entry is the first, read_items' new path check fails and every roadmap item is dropped with no line and no count (before the fix the second entry was dropped with a reason and the roadmap kept); the model's tools and judged_at also merge the two. Refuse a duplicate name in load_repos (dropped, saying so) or key evidence uniquely, with a read_items-level test — `.agent/background_checks/done_not_closed_lib/main.py:213`
+- [ ] (suggestion) The helper's deadline is min(60, t-2) while t can reach CARRIED_TIMEOUT=300; a helper that stops at its own 60 s cap with time left is rewritten `carried=no_time` and counted carried_no_time; map it only when the deadline was lowered by t (carried_deadline < 60) — `.agent/background_checks/done_not_closed:178`
+- [ ] (suggestion) A rev-parse cut by the new time cap returns timed_out, rc -9, no stderr, and _unreadable reports "default ref main does not resolve" (reproduced); say it ran out of time — `.agent/background_checks/done_not_closed_lib/main.py:113`
+- [ ] (suggestion) The plan still says a "partly done" is not judged again until the item changes, against 698b6242 — `.agent/work-plans/issue-644/plan.md:97`
+- [ ] (suggestion, codex) change_text takes any output line holding ` | ` as a --stat line, so a commit message line `x | 1 +` marks file x as shown; message lines are indented four spaces, stat lines one — `.agent/background_checks/done_not_closed_lib/evidence.py:248`
+- [ ] (suggestion, codex) Any line starting with three backticks or tildes toggles the fence, so a four-backtick block holding a three-backtick example misreads the roadmap's bullets; match the opening delimiter and length — `.agent/background_checks/done_not_closed_lib/items.py:259`
+- [ ] (suggestion, codex; owner call) A standing `done` is never judged again while the item is unchanged, so a reverted implementation stays published as done; the argument for re-judging `partly done` applies to it in part — `.agent/background_checks/done_not_closed_lib/state.py:168`
+- [ ] (suggestion, codex) The permission lookup uses the bare slug (gh's default host) while the issue list names `github.com/<slug>`; use the same host for both — `.agent/background_checks/done_not_closed:206`
+- [ ] (suggestion) Own-session children, plain-git roadmap read in sitrep_carried, and the clock-skew shortcut stay as recorded in earlier rounds; codex raised them again as must-fix, not re-opened here — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
