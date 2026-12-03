@@ -234,3 +234,29 @@ Directions for the implement pass, from the second Plan Review:
 - [x] (suggestion) For an editable install, `metadata.version` reads the version recorded at install time, so `--version` goes stale after a bump in pyproject.toml until the tool is reinstalled. The adapter's floor check (#675) reads this value, so the README's Installing section should say to reinstall after a bump. — `tools/repos-manifest/src/repos_manifest/__init__.py:12`
 - [x] (suggestion) With an empty `sys.executable`, the refusal says "not found on PATH or in the directory of this Python", but nothing was searched beside Python. Name only PATH in that case. This branch has no test. — `tools/repos-manifest/src/repos_manifest/sync.py:75`
 - [x] (suggestion) `test_version_prints_the_installed_version_alone` does not assert that stderr is empty. (Gemini) — `tools/repos-manifest/tests/test_cli.py:281`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-673 at `984bb12e`
+**Addressed**: Local Review (Pre-Push) at `88be35ba` (2026-12-03 14:00 -05:00)
+**Commits**: f3d8d23e, 270c52fc, 6f0645ed, 9db8d7e0, b9c2f513, 87107d97, 984bb12e
+
+### Actions
+- [x] (must-fix) The vcs hint named a PyPI install that does not exist yet: the refusal (`sync.VCS_HINT`), README and design row now name vcs2l in the tool's own environment (`pip install vcs2l`, `pipx inject repos-manifest vcs2l`, `pip install -e '<checkout>/tools/repos-manifest[vcs]'`); the README says PyPI install lines come with the first release (#676 not edited) — `tools/repos-manifest/src/repos_manifest/sync.py`, `README.md`, `docs/design.md:426`, `tests/test_init_refusals.py`
+- [x] (must-fix) `find_program` no longer collapses the found path with `abspath`; test with a symlink then `..` and a decoy where the collapse would point (fails on the old code) — `tools/repos-manifest/src/repos_manifest/gitenv.py`, `tests/test_vcs_lookup.py`
+- [x] (suggestion) `require_tools` returns `Tools(vcs, env)`; the checked path goes down through `sync_distros`/`sync_distro`/`clone_repo` to `vcs_import`, which no longer looks vcs up per repo (init, sync, add-distro callers updated; new test that `vcs_import` runs the path given, not one on PATH) — `tools/repos-manifest/src/repos_manifest/sync.py`
+- [x] (suggestion) Makefile and validate.yml do not use the [vcs] extra — `Makefile:209`, `.github/workflows/validate.yml:48` (deferred: to #675, whose scope covers the Makefile and CI installs and the adapter-side texts and test gates)
+- [x] (suggestion) README says an editable install keeps the recorded version until installed again after a bump — `tools/repos-manifest/README.md`
+- [x] (suggestion) With an empty `sys.executable` the refusal names only PATH; new test — `tools/repos-manifest/src/repos_manifest/sync.py`, `tests/test_vcs_lookup.py`
+- [x] (suggestion) `--version` test asserts empty stderr — `tools/repos-manifest/tests/test_cli.py`
+
+### Tests
+Run in the throw-away venv (`repos_manifest.__file__` checked to be this worktree's), no `-n`:
+- test_vcs_lookup, test_interrupted, test_sync, test_init, test_add_distro, test_update_safety, test_show_system, test_init_refusals, test_sync_distros: `1 failed, 262 passed` (the new vcs_import test lacked its target directory; fixed before commit, then test_vcs_lookup + test_interrupted: `27 passed`)
+- test_vcs_lookup, test_init_refusals, test_cli after the last two fixes: `95 passed`
+- test_build, test_vcs_lookup, test_init_refusals, test_cli, test_interrupted, test_sync_distros at the final code: `430 passed in 321.17s`
+
+No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
