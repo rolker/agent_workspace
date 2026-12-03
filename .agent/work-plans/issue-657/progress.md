@@ -249,3 +249,16 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 292 passed, 0 failed`
 - `.agent/scripts/check_design_anchors.sh`: no output, exit 0
 - `docs/design.md` stays 1467 lines, so the #657 Change log row's count is unchanged. Full pre-commit pass left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 08:30 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #660 at `6a34ef4f`
+**Depth**: Light (reason: fix-round re-review of one sentence in docs/design.md; scoped to the fix diff per handoff, no cross-model dispatch)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. The new Direction-row wording ("each line with a check, or an empty Check cell, read as unchecked, where no check exists yet") matches docs/roadmap.md (Path tables with empty Check cells) and sitrep_checks.sh (empty cell prints check `none`, result unchecked); it reads correctly in its row; docs/design.md is 1467 lines, matching the #657 Change log row.
