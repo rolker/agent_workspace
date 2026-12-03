@@ -1432,3 +1432,22 @@ New: `WrapperTest.test_stopped_check_leaves_no_call_running` (test_done_not_clos
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
 - test_project_documents.sh not run: its `main.py` match is an unrelated `src/main.py` fixture.
 - No suite names readonly_exec.py by file; it is covered by test_done_not_closed_unit.sh.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 18:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: fresh (the PR reviewer was resumed 3 of 3)
+**Verdict**: changes-requested
+
+**PR**: #659 at `e0451254`
+**Depth**: Deep (reason: whole diff over 7000 lines, read-only exec wrapper; a narrow must-fix check of ff812321..e0451254 per handoff, no cross-model reviewers per handoff)
+**Must-fix**: 1 | **Suggestions**: 1 (for the follow-up issue, per the owner's "must fix only")
+
+The fix in readonly_exec.py is sound for what it covers: every _spawn call is tracked (pid = pgid under start_new_session), a TERM/INT/HUP kills those groups and re-raises with SIG_DFL (exit status is the signal's; os._exit(128+n) as fallback), a signal during Popen is deferred and handled once the pid is recorded, the handler only calls killpg/kill and cannot hang, the model thread runs no calls, and per-call timeouts are unchanged. test_stopped_check_leaves_no_call_running passed here (Ran 1 test, OK). But the must-fix is not closed for the whole check: the shim runs `gh repo view` and sitrep_carried.sh (git and gh) under `timeout`, and `timeout` makes a process group of its own (confirmed here: `timeout 5 sleep 3` from bash got its own PGID; a TERM to a bash group left `timeout -k 5 20 sleep 20` and its sleep running). So a stop of the check's group during those steps leaves gh/git running for up to the step's time plus 5 s, the same defect. Cross-model: skipped (narrow check, per handoff).
+
+### Findings
+- [ ] (must-fix) the shim's `timeout -k 5 "$t"` around sitrep_carried.sh and `gh repo view` leads a process group of its own, so the runner's TERM to the check's group leaves those gh/git calls running (confirmed by a group-TERM test); keep them in the check's group (e.g. `timeout --foreground`, or a TERM/INT/HUP trap in the shim that kills the timeout's group) and extend the new test to that step — `.agent/background_checks/done_not_closed:172` (also :177, :212)
+
+### For the follow-up issue (#687)
+- [ ] (suggestion) an exception escaping _spawn between `_LIVE.add` and `_LIVE.discard` (e.g. an OSError from os.read) leaves the pid in _LIVE with the child unkilled; once reaped the pgid can be reused and a later signal would killpg it; discard in a finally and kill the group on the way out — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:501`
