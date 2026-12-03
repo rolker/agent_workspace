@@ -46,3 +46,25 @@ Fresh context, given the pull request only. Checked links after the two retireme
 ### Findings
 - [x] (suggestion) "Codex or Gemini" still in `docs/design.md` (How it works, Review loop and timeline) and `.agent/AGENT_ONBOARDING.md` (fixed in 1f2abbb8)
 - [ ] (suggestion, not taken) a pointer from ADR-0016 and ADR-0018 to the cross-CLI design: the owner chose on 2026-12-03 to write the decision record with the implementation, and decision records are his to edit
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 15:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #662 at `1a62f9e`
+**Sources**: 4 (Local Review @ `1d09fa1e` with Codex and Gemini via agy, Local Review adversarial @ `ebd39ee3`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Both review rounds read together at the head. Every must-fix is fixed; the commits after the adversarial read (`1f2abbb8`) change only the wording it asked for, in `docs/design.md` and `.agent/AGENT_ONBOARDING.md`.
+
+### Findings
+- [x] (must-fix, Local Review @ `1d09fa1e`, Codex) identity advice dropped the pinned runtime model — fixed in acfc77ca — `.agent/knowledge/agent_cli_compatibility.md`
+- [x] (suggestion, Local Review @ `1d09fa1e`) nine docs suggestions — fixed in acfc77ca (listed in that entry)
+- [x] (suggestion, Local Review adversarial @ `ebd39ee3`) "Codex or Gemini" wording in three places — fixed in 1f2abbb8 — `docs/design.md`, `.agent/AGENT_ONBOARDING.md`
+
+### False positives
+- Stale names of retired files in `docs/roadmap.md` row 572 and `docs/fork_parity.md` row 30: records, left as written. `onboard-project` SKILL.md:608 names a project's own files.
+- ADR-0016 and ADR-0018 pointers: not a defect; the owner chose to write the decision record with the implementation (2026-12-03).
