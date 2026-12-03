@@ -1609,6 +1609,52 @@ class LoopTest(Base):
         self.assertIsNone(p("--- a/x.txt"))
         self.assertIsNone(p('+++ "b/unterminated'))
 
+    def test_added_line_like_a_header_names_no_file(self):
+        """Suggestion (PR review at 6564950): an added content line `++ b/X`
+        prints as `+++ b/X`; a `+++` line counts only right after the `---`
+        line of a `diff --git` header, so it names no file."""
+        a = self.fx.alpha
+        git(a, "checkout", "-q", "main")
+        write(os.path.join(a, "m.txt"), "m\n")
+        git(a, "add", "-A")
+        git(a, "commit", "-q", "-m", "m")
+        write(os.path.join(a, "n.txt"), '++ b/m.txt\n++ "b/m.txt"\n')
+        git(a, "add", "-A")
+        git(a, "commit", "-q", "-m", "n")
+        sha = git(a, "rev-parse", "HEAD")
+        cited = [{"repo": "alpha", "kind": "file", "ref": "m.txt", "note": "a content line"}]
+        j = self.judge(
+            FakeChat(
+                [
+                    tool_call("change_diff", {"repo": "alpha", "ref": sha}),
+                    say("ok"),
+                    verdict("done", "x", cited),
+                ]
+            )
+        )
+        self.assertEqual(j.judge(self.item(), "p")["verdict"], "uncited")
+        text = "\n".join(
+            [
+                "diff --git a/n.txt b/n.txt",
+                "new file mode 100644",
+                "--- /dev/null",
+                "+++ b/n.txt",
+                "@@ -0,0 +1,2 @@",
+                "++ b/m.txt",
+                '++ "b/m.txt"',
+                "diff --git a/o.txt b/o.txt",
+                "index 1..2 100644",
+                "--- a/o.txt",
+                "+++ b/o.txt",
+                "@@ -1 +1 @@",
+                "--- a/p.txt",
+                "++ b/p.txt",
+            ]
+        )
+        self.assertEqual(
+            [n for n, _ in ev.diff_new_paths(text)], ["n.txt", "o.txt"], "only header lines"
+        )
+
     def test_at_most_max_cites_checked(self):
         cited = [
             {"repo": "alpha", "kind": "file", "ref": f"nope{n}", "note": "n"} for n in range(20)

@@ -260,10 +260,8 @@ class GitEvidence(EvidenceReader):
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
         self._saw(repo, "commit", sha)
-        for line in res.out.splitlines():
-            name = _diff_new_path(line)
-            if name:
-                self._saw(repo, "file", name, line)
+        for name, line in diff_new_paths(res.out):
+            self._saw(repo, "file", name, line)
         if res.cut or res.timed_out:
             return res.out + _partial_note(res, "the diff")
         return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
@@ -400,6 +398,25 @@ def grep_records(out, prefix):
         records.append((path, out[a + 1 : b], out[b + 1 : c]))
         pos = c + 1
     return records
+
+
+def diff_new_paths(text):
+    """(path, header line) of each file a diff's headers name on the `+++`
+    side. A `+++` line counts only right after the `---` line of a file's
+    header (the lines from `diff --git` to the first `@@`): inside a hunk,
+    an added content line `++ b/X` prints as `+++ b/X` and names nothing."""
+    out, in_header, prev = [], False, ""
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            in_header = True
+        elif line.startswith("@@"):
+            in_header = False
+        elif in_header and prev.startswith("--- "):
+            name = _diff_new_path(line)
+            if name:
+                out.append((name, line))
+        prev = line
+    return out
 
 
 _C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
