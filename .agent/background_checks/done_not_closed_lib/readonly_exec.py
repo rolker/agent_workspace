@@ -176,12 +176,14 @@ started by run_fixed_gh_issue_list(), the only gh call in the library.
 
 The shim reads the roadmap through this module too, so that read has the
 same environment and forced config (no lazy fetch, no protocol, no pager):
+`python3 -I -B readonly_exec.py resolve <repo> <ref>` prints the commit
+<ref> names (resolve_fixed_ref), resolved once there, and
 `python3 -I -B readonly_exec.py read-file <repo> <ref> <path>` prints the
-file at <ref> when it is a regular file (mode 100644 or 100755, never a
-symlink), and exits 1 otherwise (read_fixed_file). Its values are the
-shim's own (a repo of BG_REPOS, its default ref, the roadmap's path), never
-the model's; its ls-tree is the one git subcommand outside
-ALLOWED_SUBCOMMANDS, and no tool reaches it.
+file at <ref> (the shim passes that sha) when it is a regular file (mode
+100644 or 100755, never a symlink); each exits 1 otherwise. Their values
+are the shim's own (a repo of BG_REPOS, its default ref, the roadmap's
+path), never the model's; read-file's ls-tree is the one git subcommand
+outside ALLOWED_SUBCOMMANDS, and no tool reaches it.
 """
 
 import os
@@ -373,18 +375,16 @@ FIXED_FILE_LIMIT = 8 * 1024 * 1024
 _REGULAR_FILE = re.compile(r"^100[0-7]{3} blob [0-9a-f]+\t")
 
 
-def read_fixed_file(repo, ref, path, timeout=CALL_TIMEOUT):
-    """The text of a regular file at ref in repo (the shim's roadmap read,
-    fixed values only), or None. Each git call runs with env()."""
+def _fixed_git(repo, ref, end, what):
+    """A git runner for the shim's fixed reads in repo, each call with env()
+    and capped at the time left before `end`."""
     if not os.path.isabs(repo) or not isinstance(ref, str) or not ref or ref[0] == "-":
         raise Refused("not a fixed read: %r %r" % (repo, ref))
-    path = check_path(path)
-    end = time.monotonic() + timeout
 
     def git(*args):
         left = end - time.monotonic()
         if left <= 0:
-            raise TimeUp("no time left to read %s" % path)
+            raise TimeUp("no time left to read %s" % what)
         return _spawn(
             ["git", "--no-pager", "-C", repo] + list(args),
             left,
@@ -392,9 +392,28 @@ def read_fixed_file(repo, ref, path, timeout=CALL_TIMEOUT):
             limit_bytes=FIXED_FILE_LIMIT,
         )
 
+    return git
+
+
+def _fixed_sha(git, ref):
     res = git("rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
     sha = res.out.strip()
-    if res.rc != 0 or not SHA_RE.match(sha):
+    return sha if res.rc == 0 and SHA_RE.match(sha) else None
+
+
+def resolve_fixed_ref(repo, ref, timeout=CALL_TIMEOUT):
+    """The commit sha ref names in repo (the shim's one resolution of the
+    roadmap repo's default ref), or None."""
+    return _fixed_sha(_fixed_git(repo, ref, time.monotonic() + timeout, ref), ref)
+
+
+def read_fixed_file(repo, ref, path, timeout=CALL_TIMEOUT):
+    """The text of a regular file at ref in repo (the shim's roadmap read,
+    fixed values only), or None. Each git call runs with env()."""
+    git = _fixed_git(repo, ref, time.monotonic() + timeout, path)
+    path = check_path(path)
+    sha = _fixed_sha(git, ref)
+    if sha is None:
         return None
     res = git("ls-tree", "--end-of-options", sha, "--", path)
     if res.rc != 0 or not _REGULAR_FILE.match(res.out):
@@ -692,12 +711,20 @@ def _check_since(since):
 
 
 def _main(argv):
-    """`read-file <repo> <ref> <path>`: read_fixed_file for the shim."""
-    if len(argv) != 5 or argv[1] != "read-file":
-        print("usage: readonly_exec.py read-file <repo> <ref> <path>", file=sys.stderr)
+    """`resolve <repo> <ref>` (resolve_fixed_ref) and `read-file <repo>
+    <ref> <path>` (read_fixed_file), for the shim."""
+    if not (len(argv) == 4 and argv[1] == "resolve" or len(argv) == 5 and argv[1] == "read-file"):
+        print(
+            "usage: readonly_exec.py resolve <repo> <ref> | read-file <repo> <ref> <path>",
+            file=sys.stderr,
+        )
         return 64
     try:
-        text = read_fixed_file(argv[2], argv[3], argv[4])
+        if argv[1] == "resolve":
+            text = resolve_fixed_ref(argv[2], argv[3])
+            text = text + "\n" if text else None
+        else:
+            text = read_fixed_file(argv[2], argv[3], argv[4])
     except (Refused, TimeUp) as e:
         print("readonly_exec: %s" % e, file=sys.stderr)
         return 1

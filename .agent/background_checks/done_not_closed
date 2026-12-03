@@ -28,7 +28,10 @@
 #                     readonly_exec.py read-file: the wrapper's environment,
 #                     no lazy fetch, no protocol), its
 #                     status-table rows (roadmap_issue_rows), and the repo
-#                     name and path that hold it
+#                     name and path that hold it and the sha it was read
+#                     at: the ref is resolved once, here (readonly_exec.py
+#                     resolve), and the library reads that repo at this
+#                     sha without resolving its ref again
 #   carried.txt       sitrep_carried.sh's output (stale rows, part-merged
 #                     issues)
 #   pr_source.txt     sitrep_root.sh's pr_source
@@ -100,7 +103,7 @@ prepare() {
     fi
 
     # The roadmap, read at the default ref of the repo that holds it.
-    local best="" best_path="" best_ref="" rel
+    local best="" best_path="" best_ref="" best_sha="" rel
     if [ -n "$roadmap_default" ]; then
         while IFS=$'\t' read -r name path ref slug; do
             p_real="$(cd "$path" 2>/dev/null && pwd -P)" || continue
@@ -113,11 +116,15 @@ prepare() {
         rel="${roadmap_default#"$best_path"/}"
         # A regular file only (mode 100644 or 100755), never a symlink, read
         # by the library's wrapper: the same environment and forced config
-        # as the model's tools (no lazy fetch, no protocol, no pager).
-        if python3 -I -B "$LIB/readonly_exec.py" read-file "$best_path" "$best_ref" "$rel" \
+        # as the model's tools (no lazy fetch, no protocol, no pager). The
+        # ref is resolved once; the read, the carried rows and the library
+        # all use that sha, so a ref that moves meanwhile changes nothing.
+        if best_sha="$(python3 -I -B "$LIB/readonly_exec.py" resolve "$best_path" "$best_ref" \
+                2>/dev/null)" && [ -n "$best_sha" ] \
+            && python3 -I -B "$LIB/readonly_exec.py" read-file "$best_path" "$best_sha" "$rel" \
                 > "$work/roadmap.md" 2>/dev/null; then
             roadmap_issue_rows "$work/roadmap.md" > "$work/roadmap.tsv"
-            printf '%s\t%s\n' "$best" "$rel" > "$work/roadmap_repo.tsv"
+            printf '%s\t%s\t%s\n' "$best" "$rel" "$best_sha" > "$work/roadmap_repo.tsv"
         else
             echo "roadmap $rel in $best: not read at $best_ref" >&2
             rm -f "$work/roadmap.md"
@@ -128,7 +135,7 @@ prepare() {
     if [ -n "$pr_source" ] && [ "$pr_source" != none ]; then
         if [ -s "$work/roadmap_repo.tsv" ]; then
             "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap "$roadmap_default" \
-                --root "$root_real" --ref "$best_ref" > "$work/carried.txt" 2>/dev/null || true
+                --root "$root_real" --ref "$best_sha" > "$work/carried.txt" 2>/dev/null || true
         else
             "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
                 > "$work/carried.txt" 2>/dev/null || true

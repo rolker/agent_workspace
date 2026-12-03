@@ -77,25 +77,35 @@ def read_text(path):
 
 
 def load_repos(work, dropped=None):
-    """Repos from repos.tsv with their default ref resolved to a sha. A repo
-    that cannot be read is dropped with a line on stderr, and `<name>: <why>`
-    added to `dropped` when given. Git runs with no global config, so a
-    safe.directory entry there is not read: a repo another user owns is
-    refused by git and dropped with that reason (the isolation stays)."""
+    """Repos from repos.tsv with their default ref resolved to a sha, except
+    the repo that holds the roadmap: the shim resolved its ref once, read
+    the roadmap at that sha and wrote it in roadmap_repo.tsv, so that repo
+    is read at that sha (checked to be one of its commits) and its ref is
+    not resolved again. A repo that cannot be read is dropped with a line on
+    stderr, and `<name>: <why>` added to `dropped` when given. Git runs with
+    no global config, so a safe.directory entry there is not read: a repo
+    another user owns is refused by git and dropped with that reason (the
+    isolation stays)."""
     rows = read_tsv(os.path.join(work, "repos.tsv"))
     rx.allow_repos([r[1] for r in rows if len(r) >= 3])
+    pinned = {
+        r[0]: r[2]
+        for r in read_tsv(os.path.join(work, "roadmap_repo.tsv"))[:1]
+        if len(r) >= 3 and rx.SHA_RE.match(r[2])
+    }
     repos = []
     for r in rows:
         if len(r) < 3:
             continue
         name, path, ref = r[0], r[1], r[2]
         slug = r[3] if len(r) > 3 else ""
+        want = pinned.get(name, ref)
         why = ""
         try:
-            res = rx.run(rx.argv_resolve_commit(path, ref))
+            res = rx.run(rx.argv_resolve_commit(path, want))
             sha = res.out.strip()
-            if res.rc != 0 or not rx.SHA_RE.match(sha):
-                why = _unreadable(res, ref)
+            if res.rc != 0 or not rx.SHA_RE.match(sha) or name in pinned and sha != want:
+                why = _unreadable(res, want)
         except (rx.Refused, rx.TimeUp) as e:
             why = str(e)
         if why:

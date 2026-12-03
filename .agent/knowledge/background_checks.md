@@ -179,7 +179,10 @@ read at HEAD), its GitHub slug (`extract_gh_slug`), the roadmap's rows at the de
 (`sitrep_root.sh`'s `roadmap_default`, `_roadmap_issue_rows.sh`) and the stale rows and part-merged
 issues (`sitrep_carried.sh`). The roadmap itself is read through the library's wrapper
 (`readonly_exec.py read-file`, a regular file only), with the same environment and forced config as
-the model's tools, so that read cannot fetch either.
+the model's tools, so that read cannot fetch either. The roadmap repo's default branch is resolved
+once, by the shim (`readonly_exec.py resolve`): the roadmap read, the stale rows and the library's
+reads of that repo (blame and evidence) all use that sha, so a branch that moves during the run
+changes none of them.
 
 What it reads:
 

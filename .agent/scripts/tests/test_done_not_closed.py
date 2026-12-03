@@ -1036,6 +1036,41 @@ class EvidenceTest(Base):
             capture_output=True, text=True, env=environ, check=False,
         )  # fmt: skip
 
+    def test_roadmap_repo_read_at_the_shims_sha(self):
+        """Suggestion (PR review at 6564950): the shim read the roadmap at a
+        symbolic ref and the library resolved that ref again for blame and
+        evidence, so a ref that moved between them gave text and evidence
+        from different commits. The shim resolves it once (readonly_exec
+        resolve) and passes the sha in roadmap_repo.tsv; the library reads
+        that repo at it and never resolves its ref."""
+        res = subprocess.run(
+            ["python3", "-I", "-B", os.path.join(LIB, "readonly_exec.py"), "resolve",
+             self.fx.alpha, "main"],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        self.assertEqual((res.returncode, res.stdout.strip()), (0, self.fx.sha["alpha"]))
+        res = subprocess.run(
+            ["python3", "-I", "-B", os.path.join(LIB, "readonly_exec.py"), "resolve",
+             self.fx.alpha, "--all"],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        self.assertEqual(res.returncode, 1)
+        # The ref has moved on since the shim's read: the library keeps the
+        # shim's sha, and starts no rev-parse of alpha's ref.
+        self.fx.write_work("roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{self.fx.frob}\n")
+        rx.STARTED.clear()
+        repos = {r.name: r for r in mn.load_repos(self.fx.work)}
+        self.assertEqual(repos["alpha"].sha, self.fx.frob)
+        self.assertEqual(repos["beta"].sha, self.fx.sha["beta"])
+        self.assertFalse(
+            [a for a in rx.STARTED if self.fx.alpha in a and "main^{commit}" in a], rx.STARTED
+        )
+        # A sha that is no commit of the repo drops it, with the reason.
+        self.fx.write_work("roadmap_repo.tsv", "alpha\tdocs/roadmap.md\t" + "0" * 40 + "\n")
+        dropped = []
+        self.assertEqual([r.name for r in mn.load_repos(self.fx.work, dropped)], ["beta"])
+        self.assertIn("alpha: ", dropped[0])
+
     def test_shim_roadmap_read_never_fetches(self):
         """Suggestion (round 2): the shim read the roadmap with plain git
         (ls-tree, cat-file) outside the wrapper's environment, so in a

@@ -401,8 +401,50 @@ test_colcon_root_not_own_repo() {
     assert_contains "the package repo's issue was judged" "Package item" "$first"
 }
 
+test_roadmap_repo_pinned_to_the_shims_sha() {
+    echo "TEST: the shim resolves the roadmap repo's default ref once; the library reads that repo at that sha though the ref moves on"
+    local d p sha real
+    d="$(make_sandbox)"
+    p="$(make_single_project "$d" alpha 1)"
+    sha="$(git -C "$p" rev-parse main)"
+    echo WRITE > "$d/gh/perm-synth_alpha"
+    printf '[{"number":5,"title":"Frobnicator export","body":"Export the frobnicator.","url":"https://example.invalid/5","createdAt":"2025-12-01T00:00:00Z","comments":[]}]\n' \
+        > "$d/gh/issues-synth_alpha"
+    script_for_alpha "$d/script.json" "$sha"
+    start_server "$d" "$d/script.json"
+    settings "$d" background_model=m1 "background_model_url=$SERVER_URL"
+    # A python3 on PATH that, just before the library's run starts (after
+    # the shim's prepare), keeps a copy of the work files and moves the
+    # project's main on by a commit whose message the model's search
+    # would match.
+    real="$(command -v python3)"
+    cat > "$d/bin/python3" <<EOF
+#!/usr/bin/env bash
+if [ "\${4:-}" = run ] && [[ "\${3:-}" == */main.py ]]; then
+    cp -r "\$BG_OUT/work" "$d/work-copy"
+    new="\$(git -C "$p" -c user.name=t -c user.email=t@example.invalid commit-tree \
+        "\$(git -C "$p" rev-parse 'main^{tree}')" -p main -m "frobnicator moved on")"
+    git -C "$p" update-ref refs/heads/main "\$new"
+fi
+exec "$real" "\$@"
+EOF
+    chmod +x "$d/bin/python3"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "ran" "ran: " "$(st "$d" alpha)"
+    assert_eq "roadmap_repo.tsv names the sha the shim read at" "alpha	docs/roadmap.md	$sha" \
+        "$(cat "$d/work-copy/roadmap_repo.tsv" 2>&1)"
+    assert_eq "the ref did move" "frobnicator moved on" "$(git -C "$p" log -1 --format=%s main)"
+    assert_contains "the search result reached the model" "Add the frobnicator export" \
+        "$(cat "$d/requests.jsonl")"
+    assert_not_contains "the library searched at the shim's sha, not the moved ref" \
+        "frobnicator moved on" "$(cat "$d/requests.jsonl")"
+    assert_eq "the finding still shows" "synth/alpha#5" \
+        "$(res "$d" alpha '.checks.done_not_closed.findings | map(.id) | join(",")')"
+}
+
 ALL_TESTS=(
     test_finding_then_no_request_then_mark_wrong
+    test_roadmap_repo_pinned_to_the_shims_sha
     test_skip_reasons
     test_colcon_root_repo
     test_colcon_root_not_own_repo
