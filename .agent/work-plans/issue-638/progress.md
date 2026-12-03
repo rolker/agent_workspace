@@ -93,3 +93,10 @@ Targeted checks passed: test_sitrep_root.sh (94), test_sitrep_checks.sh (312), t
 - Codex: independent source review and narrow recheck approved.
 - Gemini (Antigravity): completed; the default branch contract and the guarded call sites were verified against source.
 - Claude: completed; fixed the midnight-sensitive assertions and clarified the existing ref argument. The qualified ref is retained in diagnostics for precision.
+
+## Checkpoint
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (pre-push review approved and full publish checks passed)
+**When**: 2026-12-03 14:38 -0500
+**By**: Codex CLI Agent (gpt-6.2-sol)
