@@ -365,19 +365,45 @@ class GitEvidence(EvidenceReader):
 
     def blame_times(self, repo, path):
         """Line number to author time (epoch seconds) of a fixed file at the
-        default ref; {} when it cannot be read."""
+        default ref; {} when it cannot be read. A read cut at the output
+        limit or the time limit gives the lines of its whole records; the
+        lines it did not reach have no time."""
         r = self._repo(repo)
         res = self._run(rx.argv_blame(r.path, r.sha, path))
-        if res.rc != 0:
+        if res.rc != 0 and not (res.cut or res.timed_out):
             return {}
-        out, line = {}, 0
-        for text in res.out.splitlines():
-            parts = text.split(" ")
-            if len(parts) >= 3 and rx.SHA_RE.match(parts[0]):
-                line = int(parts[2])
-            elif text.startswith("author-time "):
-                out[line] = int(parts[1])
-        return out
+        return blame_record_times(res.out)
+
+
+def blame_record_times(out):
+    """Line number to author time of `git blame --incremental` output.
+    Each record is `<sha> <orig line> <final line> <count>`, the commit's
+    headers the first time that commit appears (author-time among them),
+    and a `filename` line that ends it; a record counts only once that line
+    ended in a line break, so a record cut short is left out."""
+    times, result, group = {}, {}, None
+    lines = out.split("\n")
+    for text in lines[:-1]:  # the last piece has no line break: never whole
+        parts = text.split(" ")
+        if len(parts) == 4 and rx.SHA_RE.match(parts[0]):
+            try:
+                group = (parts[0], int(parts[2]), int(parts[3]))
+            except ValueError:
+                group = None
+        elif group is None:
+            continue
+        elif text.startswith("author-time "):
+            try:
+                times[group[0]] = int(parts[1])
+            except (IndexError, ValueError):
+                pass
+        elif text.startswith("filename "):
+            sha, first, count = group
+            if sha in times:
+                for n in range(first, first + count):
+                    result[n] = times[sha]
+            group = None
+    return result
 
 
 def grep_records(out, prefix):

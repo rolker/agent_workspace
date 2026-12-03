@@ -633,6 +633,43 @@ class EvidenceTest(Base):
         self.assertIn("Part of #7", e.change_text("alpha", self.fx.frob[:10]))
         self.assertIn("+frobnicator export", e.change_diff("alpha", self.fx.frob, "frob.txt"))
 
+    def test_blame_of_a_large_roadmap(self):
+        """Must-fix (round 14): blame ran with --line-porcelain, about 400
+        bytes a line, under the 200 KB output limit; a 731-line roadmap gave
+        406 KB, the call was cut and blame_times returned {}, so no roadmap
+        item had a date. A roadmap whose --line-porcelain blame is past the
+        limit now has a time for every line."""
+        first = "".join(f"- **Item {n}**: first half\n" for n in range(600))
+        second = "".join(f"- **Later {n}**: second half\n" for n in range(600))
+        repo = make_repo(
+            self.fx.base,
+            "big",
+            [("one", {"docs/roadmap.md": first}), ("two", {"docs/roadmap.md": first + second})],
+            branch_work=False,
+        )
+        sha = git(repo, "rev-parse", "main")
+        porcelain = git(repo, "blame", "--line-porcelain", sha, "--", "docs/roadmap.md")
+        self.assertGreater(len(porcelain.encode()), rx.OUTPUT_LIMIT, "the old form is cut")
+        e = ev.GitEvidence([ev.Repo("big", repo, "main", sha)])
+        times = e.blame_times("big", "docs/roadmap.md")
+        self.assertEqual(sorted(times), list(range(1, 1201)))
+        t1 = int(git(repo, "log", "-1", "--format=%at", "main~1"))
+        t2 = int(git(repo, "log", "-1", "--format=%at", "main"))
+        self.assertEqual({times[1], times[600]}, {t1})
+        self.assertEqual({times[601], times[1200]}, {t2})
+
+    def test_blame_records_cut_short(self):
+        """A cut blame read keeps the lines of its whole records only."""
+        a, b = "a" * 40, "b" * 40
+        out = (
+            f"{a} 1 1 2\nauthor x\nauthor-time 100\nfilename docs/roadmap.md\n"
+            f"{b} 3 3 1\nauthor-time 200\nfilename docs/roadmap.md\n"
+            f"{a} 4 4 1\nfilename docs/roadmap.md\n"
+            f"{b} 5 5 2\nfilename docs/road"
+        )
+        self.assertEqual(ev.blame_record_times(out), {1: 100, 2: 100, 3: 200, 4: 100})
+        self.assertEqual(ev.blame_record_times(out[: out.index("filename")]), {})
+
     def test_citations(self):
         e = self.fx.evidence()
         old = dt.datetime(2020, 1, 1, tzinfo=UTC).timestamp()

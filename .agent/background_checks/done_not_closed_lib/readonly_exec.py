@@ -57,10 +57,14 @@ starts each as `git --no-pager -C <repo> ...`):
   common_dir       git -C <repo> rev-parse --git-common-dir
                    (no model value: where the objects are, to see whether
                    the repo is a partial clone)
-  blame_lines      git -C <repo> blame --line-porcelain --no-textconv --no-ignore-revs-file
+  blame_lines      git -C <repo> blame --incremental --no-textconv --no-ignore-revs-file
                        <sha> -- <path>
-                   (--line-porcelain prints no color, and blame has no
-                   --no-color. Fixed values only, never the model's: blame
+                   (--incremental prints no color, and blame has no
+                   --no-color; it prints one record per run of lines and a
+                   commit's headers once, never the lines' text, so a real
+                   roadmap's blame stays far under the output limit, where
+                   --line-porcelain's 400 bytes a line did not. Fixed
+                   values only, never the model's: blame
                    reads the argument after --end-of-options as a revision
                    even after --, so the sha, 40 hex digits we resolved,
                    comes bare)
@@ -129,7 +133,7 @@ one. [T] marks the ones a unit test sets in a repo and shows doing nothing.
                                   a non-ASCII path as it is; grep reads -z
                                   output, so every path there is literal [T]
     color.ui, color.<cmd>         --no-color on log, show and grep (blame's
-                                  --line-porcelain has none): escape codes
+                                  --incremental has none): escape codes
                                   would defeat the `<sha>:` strip and the
                                   .agent/work-plans/ filter [T]
   writes a file
@@ -692,7 +696,7 @@ def argv_blame(repo, sha, path):
     return _git(
         repo,
         "blame",
-        "--line-porcelain",
+        "--incremental",
         "--no-textconv",
         "--no-ignore-revs-file",
         _sha(sha),
