@@ -70,11 +70,13 @@ scripts, since the CLI controls sandboxing and approvals. See the
 | --- | --- | --- | --- |
 | Within a group of agents | Agent-team members can message teammates by name. | The parent can send follow-up instructions to its subagents and collect their results. | Native subagents (`invoke_subagent`, `define_subagent`, `send_message` with `inherit`, `share`, or `branch` workspaces), Python orchestration (`run_workflow`), and user-invoked `/swarm` on a shared message board. |
 | Between independent sessions | Claude documents messages from other Claude Code sessions. | Some clients expose follow-up prompts by thread ID. Check what the current client exposes before relying on this mechanism. | Local conversations can be resumed (`agy -r <id>` / `agy -c`) or managed programmatically via the local HTTP+JSON `conversations` API. |
-| Across machines | The workspace owner uses Remote Control-enabled sessions for user-initiated messages across machines. | Availability depends on the client and must be verified for the intended setup. | `agy remote-control` (`--remote-control`, `--remote-agent`) exists in the CLI; cross-machine workflow behavior must still be verified in this setup. |
+| Across machines | The workspace owner uses Remote Control-enabled sessions for user-initiated messages across machines. | Availability depends on the client and must be verified for the intended setup. | `--remote-control` exposes a locally running session for remote interaction. `--remote-agent` runs the conversation in a remote environment. Agent-to-agent delivery across machines remains unverified. |
 
 See [Claude agent teams](https://code.claude.com/docs/en/agent-teams#context-and-communication),
 [Claude Remote Control](https://code.claude.com/docs/en/remote-control),
-and [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents#orchestration-and-thread-controls).
+[Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents#orchestration-and-thread-controls),
+[Antigravity Remote Control](https://antigravity.google/docs/remote-control/),
+and [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents).
 The workspace uses direct messages for user-initiated coordination.
 Automated workflow handoffs use issue records. See the
 [workspace wait patterns](agent_wait_patterns.md) for running and
@@ -93,6 +95,15 @@ its CLI's output. Test an interrupted or denied run alongside a successful
 one to verify that partial output cannot pass as a completed result. See
 the [Codex and Claude runner](../scripts/_cli_review.sh) and the
 [Antigravity runner](../scripts/_agy_review.sh).
+
+For repeatable reviews, record the actual model and reasoning effort
+when the host reports them, along with duration and token usage where
+available. Keep event logs separate from findings. For Codex, the
+current runner checks that the final file is nonempty. A workflow that
+parses findings also needs to validate their shape. Codex can emit
+JSONL events with `--json` and constrain the final answer with
+`--output-schema`; an adapter can validate that result and render the
+shared review format. See [Codex execution options](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-exec).
 
 ## Validate a portable feature
 

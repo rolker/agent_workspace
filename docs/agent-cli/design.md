@@ -71,21 +71,29 @@ to message each other about a specific task. Automated workflows use
 shared records for handoffs. Keep issue state in those records so another
 host can resume.
 
+**Review execution.** Preserve the shared findings format. Evaluate explicit
+Codex model and reasoning-effort selection for reproducible and independent
+reviews. Validate the findings format separately from run completion, and
+capture duration and token counts where available. Track runner changes
+separately from the guide and integration design.
+
 ## Migrating Claude-specific items
 
 Existing Claude Code mechanisms stay intact while shared logic moves behind
 host-neutral boundaries:
 
-- **Workspace root marker (`~/.claude/agent-workspace-root`):** Write the
-  canonical checkout path to `${XDG_CONFIG_HOME:-$HOME/.config}/agent-workspace/root`
-  and keep `~/.claude/agent-workspace-root` in sync during migration. Update
-  skill snippets to read the XDG path first and fall back to the Claude marker.
+- **Workspace root marker (`~/.claude/agent-workspace-root`):** Have migrated
+  skills call the shared resolver. Treat the neutral marker as the canonical
+  config file, with the Claude marker as a fallback for existing installs.
+  If legacy skills still need the Claude path during rollout, derive it from
+  the selected workspace path and test that the two cannot silently diverge.
 - **Canonical skill source (`.claude/skills/` and `.claude-plugin/plugin.json`):**
   Short term, keep `.claude/skills/` as the single source, commit
   `.agent/skills.json` for `agy` in the workspace, generate
   `~/.gemini/config/skills.json` (`include_only` from `session_scope: project|both`)
-  for `agy` in external projects, and symlink into `.agents/skills/` and
-  `~/.agents/skills/` for Codex. Longer term, canonical skills can move to
+  for `agy` in external projects, and use `~/.agents/skills/` links for
+  Codex in external projects. Check catalog collisions before adding
+  repository-scoped links as well. Longer term, canonical skills can move to
   `.agents/skills/` (discovered natively by both Codex and `agy`), with
   `plugin.json` pointing there and `.claude/skills` kept as a symlink for
   Claude Code workspace sessions.
