@@ -265,3 +265,22 @@ Scope: the round 2 findings and the fix diff e7d45971..41964ff0. Cross-model: sk
 **Decision**: publish
 
 Full pass on 31c7f149cbcff9c8e80fad05953b83e535d7ef00 (contains main): 57 of 58 script suites passed; test_background_checks.sh failed one timing case ("long: cut by the run limit") while another full pass ran beside it. This branch changes only review_viewer.py and its test. Rerun alone on this branch: 221 passed, 0 failed; on main: 221 passed. test_review_viewer.sh passed in the full pass.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 17:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #686 at `68b66e1`
+**Sources**: 3 (Local Review (Pre-Push) @ `41964ff0` (covers 68b66e1 via bookkeeping: 31c7f149 and 68b66e1a touch only progress.md), PR conversation comment, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: all-pass
+
+The pull request has no reviews and no inline comments; no Copilot review was requested. Round 3's pre-push review approved with no findings, and `review_progress.sh sources` returned no open local findings and no dropped entries. The one conversation comment (the host's note) records a hand-started validate.yml run, 47212134029, on head 68b66e1a: all five check-runs on the head concluded success (Lint (pre-commit), Validate Documentation, Validate Adapter Contract, repos-manifest tests on Python 3.10 and 3.14). The Lint job sets up Python 3.10 and runs `make lint` (pre-commit on all files), so the script-suite hook ran on 3.10; its log does not name test_review_viewer.sh, as the comment says. Informational, no action. This root's ci_wait is `never`; CI has no pull-request trigger, and the value above is what the fetch showed on the head.
+
+### Findings
+None.
+
+### False positives
+None.
