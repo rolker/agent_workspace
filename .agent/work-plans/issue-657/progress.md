@@ -363,3 +363,17 @@ No open findings. Two earlier entries (Local Review (Pre-Push) @ `a0a292c`, Loca
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 09:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer: "Merge (Recommended)", to "Merge the roadmap update?" The dialog showed what merges, the four wording points that are his to veto (kept as written), the reviews, and the full pass.
+
+Full pass: passed on 94755581b5d88b716991b1dcb28e08ba88ba728c, contains main 66735fa4fe2c4b277d432079e4d13c731545175e
+
+CI: none ran on the head (the workspace's CI does not run on pull requests; `ci_wait` is `never`). The cold read ran for this pull request (Codex).
