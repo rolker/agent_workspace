@@ -1122,3 +1122,30 @@ All six fixes of 505b5651..a08d2853 hold, and each new test fails with its fix r
 - [x] (suggestion, codex) load_repos' ref resolutions and partial-clone checks use the 60 s per-call timeout, not BG_DEADLINE — `.agent/background_checks/done_not_closed_lib/main.py:106`
 - [x] (suggestion) The sandbox copies `.agent/background_checks` with `cp -r`, so an ignored `__pycache__` in the developer's tree fails "no bytecode written into the workspace copy" falsely; copy tracked files only or prune `__pycache__` before the run — `.agent/scripts/tests/test_done_not_closed.sh:107`
 - [x] (suggestion) The skip-in-time bound, clock-skew shortcut, own-session children and pr_source-before-permission findings stay as deferred earlier; codex raised them again as must-fix, not re-opened here — `.agent/background_checks/done_not_closed:155` (deferred: stays deferred as recorded in the earlier rounds; not re-opened here (host direction))
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #659 at `7a5b3eaf`
+**Addressed**: Local Review at `a08d2853` (2026-12-03 09:13 -05:00)
+**Commits**: 2f2552c3, cdc1d9b6, 698b6242, 121e452d, 298a74f9, 0c4e1703, 7a5b3eaf
+
+### Actions
+- [x] (must-fix) Roadmap blame cut at the 200 KB limit: blame now runs with `--incremental` (one record per run of lines, a commit's headers once, no line text; 43 KB for the workspace roadmap against 396 KB with `--line-porcelain`), and a cut read keeps the lines of its whole records (`blame_record_times`); test_blame_of_a_large_roadmap (a 1200-line roadmap whose `--line-porcelain` blame is past the limit, shown failing on the old code) and test_blame_records_cut_short — `.agent/background_checks/done_not_closed_lib/evidence.py:366`
+- [x] change_diff marks its commit shown only when a whole line of diff came; test_diff_with_no_line_shows_no_commit — `.agent/background_checks/done_not_closed_lib/evidence.py:256`
+- [x] A partly done item is judged again when a repo moves (fixed, not deferred: the rest may ship while it is open; only done waits); knowledge doc updated; test_partly_done_judged_again_when_a_repo_moves — `.agent/background_checks/done_not_closed_lib/state.py:35`
+- [x] The roadmap sha is pinned by name and path: roadmap_repo.tsv carries the repo's resolved path, another entry of the same name resolves its own ref, and the roadmap is read only when the repo of that name is at that path; test_roadmap_sha_pinned_by_path, shell test updated — `.agent/background_checks/done_not_closed_lib/main.py:91`
+- [x] sitrep_carried.sh gets SITREP_CARRIED_DEADLINE of the time left less 2 s (1 to 60) so it stops itself before `timeout`; its own out-of-time answer counts as no_time; test_prepare_bounded_by_the_deadline asserts the deadline the helper got — `.agent/background_checks/done_not_closed:155`
+- [x] load_repos' resolutions and partial-clone checks are capped at the time left before BG_DEADLINE less the write slack; test_repo_loading_bounded_by_the_deadline — `.agent/background_checks/done_not_closed_lib/main.py:80`
+- [x] The sandbox prunes `__pycache__` after copying, so the no-bytecode assertion sees only what a run writes (this worktree holds an ignored `__pycache__`, the case that failed) — `.agent/scripts/tests/test_done_not_closed.sh:107`
+- [x] Earlier deferrals (skip-in-time bound, clock-skew shortcut, own-session children, pr_source before permission) — `.agent/background_checks/done_not_closed:155` (deferred: stay deferred as recorded in earlier rounds; not re-opened, per the host)
+
+### Tests
+- test_done_not_closed.sh: `=== Results: 50 passed, 0 failed ===`
+- test_done_not_closed_unit.sh: `Ran 104 tests in 29.796s` `OK`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+- test_skill_paths.sh (knowledge text changed): `test_skill_paths: 292 passed, 0 failed`
+- The full pre-commit pass and the other suites were left to the host.
