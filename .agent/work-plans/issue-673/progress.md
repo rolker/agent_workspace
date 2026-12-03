@@ -137,3 +137,49 @@ Revise for the Plan Review's five findings: the three tests that narrow PATH (te
 **Plan**: `.agent/work-plans/issue-673/plan.md` at `98211ae8`
 
 Revised for the Plan Review's five findings: the three no-vcs tests (test_init_refusals, test_manifest_in_git, test_status) also point sys.executable at a vcs-free folder through one shared helper; --version is bare because of the #675 floor check (ADR-0011 dropped); the test extra stays unchanged so the validate.yml pin comment holds, with [vcs] as the floor the others follow; Serves names "Easy to use" and "Modular"; find_program's docstring is general and the beside folder uses abspath, not realpath. The owner's [vcs] extra decision stays at the head.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #673 — repos-manifest: a --version flag, and vcs found next to the tool when it is not on PATH
+**Plan**: `.agent/work-plans/issue-673/plan.md` at `98211ae8`
+**Branch**: `feature/issue-673`
+
+### Earlier findings (Plan Review at `22a409a3`)
+
+1. Three no-vcs tests: addressed. All three (`test_init_refusals.py:300`, `test_manifest_in_git.py:330`, `test_status.py:403`) are in the file table and point `sys.executable` at a vcs-free folder through one `tests/helpers.py` helper.
+2. ADR-0011 citation: addressed. Dropped; `--version` is bare because of the #675 floor check; `%(prog)s` decided against.
+3. `test` extra: addressed. Stays `["pytest>=7.0", "vcs2l>=1.1.7"]`; `[vcs]` is the floor the others follow; the `validate.yml:47-49` pin comment stays true.
+4. Serves: addressed. Names "Easy to use" and "Modular" (both exist under `README.md#workspace-goals`, README.md:90, :71).
+5. `find_program` docstring and `abspath`: addressed.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: six source/config files, two docs, six test files (one new). |
+| Issue alignment | Good | Every Issue Review action and the owner's `[vcs]` decision are carried. Serves (as checked): "Workspace goals: "Easy to use" ... and "Modular" (the spin-out, #674), both under `README.md#workspace-goals`; the manifest tool (Path 6, `docs/roadmap.md`); part design `tools/repos-manifest/docs/design.md#sync` and `tools/repos-manifest/docs/design.md#what-the-tools-rely-on`." Both part anchors exist (design.md:846, :2335). |
+| File targeting | Good | `vcs_import` has one caller (sync.py:224); `gitenv.py` imports only `yamlload`, so `build.py` importing from it adds no cycle. |
+| Consequences | Good | Callers of `require_tools` and the status walk (`test_update_safety.py:591`) are covered; `find_vcs` uses `shutil.which`, not `subprocess.run`, so the gitenv walk's two-command count holds. |
+| Principle alignment | Needs work | "Verify before claiming": the plan's test command would run against the main checkout's code (finding 1). |
+| ADR compliance | Good | ADR-0022, ADR-0017, ADR-0009 addressed; ADR-0011 correctly marked not triggered. |
+| ROS conventions | N/A | Workspace tool, no ROS interfaces. |
+
+### Findings
+
+1. **[Principle alignment: Verify before claiming]** (medium) — The plan's test line (`.venv/bin/pytest tools/repos-manifest/tests ... -n 4`) does not test this branch's code. The workspace `.venv` has repos-manifest as an editable install pointing at the main checkout (`.venv/.../__editable__.repos_manifest-0.1.0.pth` holds `/home/roland/agent_workspace/tools/repos-manifest/src`; `import repos_manifest` from the worktree loads the main tree's `__init__.py`), and the tests add no `src` to `sys.path`. So they would run against the unchanged code. Also: `.venv` has no pytest-xdist (`-n 4` fails), and no vcs2l, so its `bin/` (the beside folder) holds no `vcs` and the step "check each fails without step 3 where vcs2l is installed in `.venv`" cannot be done there. Resolution: run the tests in a throwaway venv in the session scratchpad with the worktree installed the way CI does (`python -m venv <scratch>/venv && <scratch>/venv/bin/pip install -e 'tools/repos-manifest[test]'` from the worktree), without `-n`; that puts vcs2l's `vcs` beside `sys.executable`, so the three no-vcs tests can be shown to fail without the helper, and `importlib.metadata` reads this branch's install. Remove the venv afterwards.
+2. **[Principle alignment]** (low) — Step 1's `beside = os.path.dirname(os.path.abspath(sys.executable))` has no guard for an empty `sys.executable` (Python allows it); `os.path.abspath("")` is the current directory, so the lookup would search the parent of wherever the tool was run, the relative lookup the PATH rule avoids, and the refusal would name that folder. `find_colcon` (build.py:318) already guards it (`if sys.executable else ""`, then no `also`). Share one helper for the beside folder (for example `gitenv.beside_python()`) used by both `find_vcs` and `find_colcon`, so the formula and its guard have one copy, as the finder does.
+3. **[File targeting / Tests]** (low) — The end-to-end "no `vcs` on PATH" test must build a PATH holding only `git` (a link to the real one in a tmp `bin/`): this machine has `/usr/bin/vcs` (vcstool from apt), so a PATH that keeps `/usr/bin` for `git` also finds `vcs` there and the test passes without the beside lookup. The conftest `vcs` fixture (tests/conftest.py:42) sets PATH to the full `_TEST_PATH` including `dirname(sys.executable)`; the new test must not use it unchanged. Same care for the PATH-first test (the PATH stub must be the only `vcs` on PATH, or the assertion is on which one ran, not only that one ran).
+
+### Summary
+
+The revision addresses all five earlier findings, and the approach is sound. One medium remains: as written, the tests would run against the main checkout's code through the `.venv` editable install, so a "tests pass" claim would not be about this branch; the fix is a scratch venv installed from the worktree with the `[test]` extra, which also makes the planned fail-without-the-helper check possible. Two lows tidy the beside-folder guard and the test PATH.
+
+### Recommended Actions
+
+- [ ] Replace the test-run line: a scratch venv with `pip install -e 'tools/repos-manifest[test]'` from the worktree, no `-n`; show the three no-vcs tests fail without the helper there; remove the venv after.
+- [ ] Guard an empty `sys.executable` in `find_vcs` as `find_colcon` does, through one shared beside-folder helper.
+- [ ] In the end-to-end and PATH-first tests, build PATH from a tmp `bin/` holding only `git` (and the PATH stub), not `/usr/bin` or the conftest `vcs` fixture's `_TEST_PATH`.
