@@ -442,8 +442,47 @@ EOF
         "$(res "$d" alpha '.checks.done_not_closed.findings | map(.id) | join(",")')"
 }
 
+test_prepare_bounded_by_the_deadline() {
+    echo "TEST: the shim's permission lookups and carried-work helper are bounded by the time left before BG_DEADLINE, and skipped with a count when none is left"
+    local d p out t0 took
+    d="$(make_sandbox)"
+    p="$(make_single_project "$d" alpha 1)"
+    echo "alpha:$p" > "$d/repos"
+    # shim <deadline>: the shim's run, outside the runner, with no model (so
+    # the library stops at "no model set", after the shim's prepare).
+    shim() {
+        rm -rf "$d/out"; mkdir -p "$d/out" "$d/state"; : > "$d/gh/log"
+        (cd "$d/out" && PATH="$d/bin:$PATH" BG_ROOT_NAME=alpha BG_ROOT_PATH="$p" \
+            BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/ws" \
+            BG_MODEL="" BG_MODEL_URL="" BG_DEADLINE="$1" \
+            "$d/ws/.agent/background_checks/done_not_closed" run) </dev/null >/dev/null 2>&1 || true
+    }
+    # No time left (the deadline is within the time kept for the library):
+    # no gh call; the lookup and the helper are skipped, and say so.
+    shim "$(( $(date +%s) + 5 ))"
+    assert_eq "no time: the lookup is skipped" "synth/alpha	no_time" "$(cat "$d/out/work/slugs.tsv" 2>&1)"
+    assert_contains "no time: the helper is skipped" "carried=no_time" "$(cat "$d/out/work/carried.txt" 2>&1)"
+    assert_eq "no time: no gh call" "" "$(cat "$d/gh/log")"
+    # Some time left, and a gh that hangs: each call is cut at the time
+    # left, well before GH_TIMEOUT, and the run goes on.
+    cat > "$d/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+sleep 60
+EOF
+    chmod +x "$d/bin/gh"
+    t0="$(date +%s)"
+    shim "$(( $(date +%s) + 60 + 4 ))"
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "cut in time (took ${took}s)" "yes" "$([ "$took" -lt 25 ] && echo yes || echo no)"
+    out="$(cat "$d/out/work/slugs.tsv" 2>&1)"
+    assert_contains "the hanging lookup is not ok" "synth/alpha	" "$out"
+    assert_not_contains "the hanging lookup is not ok" "	ok" "$out"
+    assert_contains "the cut helper says so" "carried=no_time" "$(cat "$d/out/work/carried.txt" 2>&1)"
+}
+
 ALL_TESTS=(
     test_finding_then_no_request_then_mark_wrong
+    test_prepare_bounded_by_the_deadline
     test_roadmap_repo_pinned_to_the_shims_sha
     test_skip_reasons
     test_colcon_root_repo

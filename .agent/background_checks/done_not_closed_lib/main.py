@@ -46,7 +46,8 @@ MARGIN = jd.MARGIN
 COUNT_NAMES = (
     "items_read judged reused settled_by_script not_judged_cap malformed uncited item_errors "
     "no_change_since issue_lists_failed carried_unknown carried_incomplete slug_unchecked "
-    "not_judged_time context_full budget_spent partial_repos short_answers repos_not_searched"
+    "not_judged_time context_full budget_spent partial_repos short_answers repos_not_searched "
+    "slug_no_time carried_no_time"
 ).split()
 
 
@@ -183,9 +184,12 @@ class Run:  # pylint: disable=too-many-instance-attributes
         slugs = read_tsv(os.path.join(self.work, "slugs.tsv"))
         pushable = [s[0] for s in slugs if len(s) > 1 and s[1] == "ok"]
         self.counts["slug_unchecked"] = sum(1 for s in slugs if len(s) > 1 and s[1] == "unchecked")
+        # The shim had no time left for these (a lookup not started).
+        self.counts["slug_no_time"] = sum(1 for s in slugs if len(s) > 1 and s[1] == "no_time")
         carried, stale, hints = it.read_carried(os.path.join(self.work, "carried.txt"))
-        if carried in ("unknown", "skipped"):
+        if carried in ("unknown", "skipped", "no_time"):
             self.counts["carried_unknown"] = 1
+            self.counts["carried_no_time"] = int(carried == "no_time")
         elif carried == "incomplete":
             self.counts["carried_incomplete"] = 1
         self.counts["settled_by_script"] = len(stale)

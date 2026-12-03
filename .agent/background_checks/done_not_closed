@@ -33,8 +33,13 @@
 #                     resolve), and the library reads that repo at this
 #                     sha without resolving its ref again
 #   carried.txt       sitrep_carried.sh's output (stale rows, part-merged
-#                     issues)
+#                     issues), or `carried=no_time` when it was skipped or
+#                     cut for lack of time
 #   pr_source.txt     sitrep_root.sh's pr_source
+# The permission lookups and sitrep_carried.sh are bounded by the time left
+# before BG_DEADLINE less KEEP (the library's share: its issue lists and
+# its files); one with no time left is not started, and says so
+# (`no_time`), which the library counts.
 # The Python never writes bytecode: the library sits in the workspace repo.
 
 set -euo pipefail
@@ -43,6 +48,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LIB="$HERE/done_not_closed_lib"
 SCRIPTS="$(dirname "$HERE")/scripts"
 GH_TIMEOUT=30
+CARRIED_TIMEOUT=300
+KEEP=60
 
 # -I isolates the interpreter from the environment and the current
 # directory; -B writes no bytecode (-I ignores PYTHONDONTWRITEBYTECODE).
@@ -57,6 +64,18 @@ kv() {
         if [[ "$line" == "$1="* ]]; then printf '%s\n' "${line#*=}"; return 0; fi
     done
     return 0
+}
+
+# Seconds a step of prepare may take: <cap>, cut to the time left before
+# BG_DEADLINE less KEEP; 0 when not even one second is left (the step is
+# then not started). With no BG_DEADLINE (a run outside the runner), <cap>.
+step_time() {  # <cap>
+    local cap="$1" left
+    [[ "${BG_DEADLINE:-}" =~ ^[0-9]+$ ]] || { echo "$cap"; return 0; }
+    left=$(( BG_DEADLINE - KEEP - $(date +%s) ))
+    if [ "$left" -lt 1 ]; then echo 0; return 0; fi
+    if [ "$left" -lt "$cap" ]; then cap="$left"; fi
+    echo "$cap"
 }
 
 prepare() {
@@ -132,13 +151,23 @@ prepare() {
     fi
 
     # Stale rows and part-merged issues, by the sit-rep's own rules.
+    local t rc
     if [ -n "$pr_source" ] && [ "$pr_source" != none ]; then
-        if [ -s "$work/roadmap_repo.tsv" ]; then
-            "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap "$roadmap_default" \
-                --root "$root_real" --ref "$best_sha" > "$work/carried.txt" 2>/dev/null || true
+        t="$(step_time "$CARRIED_TIMEOUT")"
+        rc=0
+        if [ "$t" -eq 0 ]; then
+            rc=124
+        elif [ -s "$work/roadmap_repo.tsv" ]; then
+            timeout -k 5 "$t" "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" \
+                --roadmap "$roadmap_default" --root "$root_real" --ref "$best_sha" \
+                > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
         else
-            "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
-                > "$work/carried.txt" 2>/dev/null || true
+            timeout -k 5 "$t" "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
+                > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
+        fi
+        if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+            # Not started, or cut part way: what it printed is not whole.
+            echo "carried=no_time (no time left before the deadline)" > "$work/carried.txt"
         fi
     else
         echo "carried=skipped (no GitHub repository for this root)" > "$work/carried.txt"
@@ -152,8 +181,13 @@ prepare() {
         [[ "$seen" == *$'\n'"$slug"$'\n'* ]] && continue
         seen+="$slug"$'\n'
         perm=""
+        t="$(step_time "$GH_TIMEOUT")"
+        if [ "$t" -eq 0 ]; then
+            printf '%s\tno_time\n' "$slug" >> "$work/slugs.tsv"
+            continue
+        fi
         if command -v gh >/dev/null 2>&1; then
-            perm="$(timeout "$GH_TIMEOUT" gh repo view "$slug" --json viewerPermission \
+            perm="$(timeout -k 5 "$t" gh repo view "$slug" --json viewerPermission \
                 -q .viewerPermission </dev/null 2>/dev/null)" || perm=""
         fi
         case "$perm" in

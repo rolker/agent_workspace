@@ -1898,6 +1898,12 @@ class RunTest(Base):
         _, _, counts, _ = self.run_check(reader, FakeChat(oracle=oracle_for({})))
         self.assertEqual(reader.asked, ["synth/alpha"], "only repos the account can push to")
         self.assertEqual(counts["slug_unchecked"], 1)
+        # A lookup the shim skipped for lack of time: left out, and counted.
+        self.fx.write_work("slugs.tsv", "synth/alpha\tok\nsynth/beta\tno_time\n")
+        reader = self.reader([issue(1, "x")])
+        _, _, counts, _ = self.run_check(reader, FakeChat(oracle=oracle_for({})))
+        self.assertEqual(reader.asked, ["synth/alpha"])
+        self.assertEqual((counts["slug_no_time"], counts["slug_unchecked"]), (1, 0))
 
     def test_part_merged_hint_and_carried_counts(self):
         self.fx.write_work(
@@ -1916,6 +1922,11 @@ class RunTest(Base):
         self.fx.write_work("carried.txt", "carried=unknown (gh failed)\n")
         _, _, counts, _ = self.run_check(self.reader([issue(7, "Seven")]), chat)
         self.assertEqual(counts["carried_unknown"], 1)
+        self.assertEqual(counts["carried_no_time"], 0)
+        # Skipped or cut by the shim for lack of time: unknown, and counted.
+        self.fx.write_work("carried.txt", "carried=no_time (no time left before the deadline)\n")
+        _, _, counts, _ = self.run_check(self.reader([issue(7, "Seven")]), chat)
+        self.assertEqual((counts["carried_unknown"], counts["carried_no_time"]), (1, 1))
 
     def test_no_change_since(self):
         chat = FakeChat()
