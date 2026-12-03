@@ -33,7 +33,7 @@ and a user tier gives a project session the workspace's skills and rules; that i
 its acceptance run ([Sessions and roots](#sessions-and-roots)).
 
 **Tools.** The work is tool-neutral. Plans, reviews and progress are plain files any tool can read, and a
-Codex or Gemini session walks the phases by hand ([Identity](#identity)). GitHub is not a project
+Codex or `agy` session walks the phases by hand ([Identity](#identity)). GitHub is not a project
 dependency; the workspace uses it for now.
 
 **Reports.** Agents lead with what the work is and what they need from the user, in plain words.
@@ -841,7 +841,7 @@ Status: `decided`
 
 An issue passes through eight phases in this order. `review-code` runs twice, once on the unpushed
 branch and once on the pull request, and `address-findings` fixes what a review found between its runs.
-The `/run-issue` skill (Claude Code only) walks the order with `dispatch_phase.sh`; Codex and Gemini
+The `/run-issue` skill (Claude Code only) walks the order with `dispatch_phase.sh`; Codex and `agy`
 sessions walk the same order by hand, one `SKILL.md` at a time
 (`.agent/knowledge/review_loop_lifecycle.md`; ADR-0013, ADR-0014).
 
@@ -1429,6 +1429,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-03 | Sessions and roots, Documentation layers | Sessions and roots points at the cross-CLI integration design, a part with its own design and roadmap, and its Target (decided, not built) gains the owner's three moves to CLI-neutral locations (workspace location file, skills folder, startup hook context), which change ADR-0016 decision 7 and ADR-0018 decision 2 when built, the decision record to follow with the implementation; the Direction row and the Documentation layers text count seven paths, cross-CLI being Path 7 | #661 | 1482 |
 | 2026-12-03 | Identity | Codex and `agy` read `AGENTS.md` directly: `CODEX.md` and the Gemini CLI adapter are retired, their worktree and identity notes now in the CLI compatibility guide; Claude Code and Copilot keep adapter files. ADR-0006's list of adapters is left as recorded | #661 | 1484 |
 | 2026-12-03 | Identity | Review fix: a session without the phase tool is a Codex or `agy` session (was "Codex or Gemini"), the Gemini CLI adapter being retired | #661 | 1485 |
+| 2026-12-03 | How it works, Review loop and timeline | Review fix: the two remaining "Codex or Gemini" mentions of a session walking the phases by hand read Codex or `agy` | #661 | 1486 |
 
 ## Glossary
 

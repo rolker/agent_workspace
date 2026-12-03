@@ -72,7 +72,7 @@ Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 above end to end, dispatching each phase via the Agent tool and pausing at
 `AskUserQuestion` checkpoints — see
 `.agent/knowledge/review_loop_lifecycle.md` and
-`.claude/skills/run-issue/SKILL.md`. Codex/Gemini agents keep driving the
+`.claude/skills/run-issue/SKILL.md`. Codex and `agy` agents keep driving the
 loop by hand, one skill at a time.
 
 `address-findings` closes the loop between a review and its re-review: it
