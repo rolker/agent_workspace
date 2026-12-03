@@ -2167,6 +2167,14 @@ out="$(srun --check)"; rc=$?
 [[ "$rc" -eq 0 && "$out" == *"status line: installed"* && "$out" == *"installed and current"* && "$out" != *"no longer in the manifest"* ]] && sl_rules_present \
     && pass "--check straight after the opt-in: exit 0, 'status line: installed', its rules not orphans" \
     || fail "--check after --status-line (rc=$rc out=${out:0:600})"
+# Each of the three scripts the opt-in runs must be executable.
+for s in agent_status.sh status_line_command.sh status_line_lines.sh; do
+    chmod -x "$WSC/.agent/scripts/$s"
+    out="$(srun --check)"; rc=$?
+    chmod +x "$WSC/.agent/scripts/$s"
+    [[ "$rc" -eq 1 && "$out" == *"status line: $WSC/.agent/scripts/$s is missing or not executable"* ]] \
+        && pass "--check: $s not executable is drift, named" || fail "--check, $s not executable (rc=$rc out=${out:0:400})"
+done
 cp "$SLS" "$SANDBOX/sl-s.json"; cp "$SLREC" "$SANDBOX/sl-r"
 b0="$(sl_backups)"
 out="$(srun --status-line)"; rc=$?

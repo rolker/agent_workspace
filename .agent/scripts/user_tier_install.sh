@@ -1684,7 +1684,12 @@ if [[ "$MODE" == "check" ]]; then
             sl_as="$(status_line_opt_in_value agent_status 2>/dev/null || true)"
             [[ "$sl_as" == "$AGENT_STATUS_PATH" ]] \
                 || sl_note "agent_status= in $STATUS_FILE is '${sl_as}', not $AGENT_STATUS_PATH (re-run the installer)"
-            [[ -x "$AGENT_STATUS_PATH" ]] || sl_note "$AGENT_STATUS_PATH is missing or not executable"
+            # The three scripts the opt-in runs: agent_status.sh (sessions),
+            # status_line_command.sh (Claude Code, when statusLine is ours)
+            # and status_line_lines.sh (that one, or a user's own script).
+            for sl_script in "$AGENT_STATUS_PATH" "$STATUS_LINE_CMD" "$STATUS_LINES_SCRIPT"; do
+                [[ -x "$sl_script" ]] || sl_note "$sl_script is missing or not executable"
+            done
             sl_missing="$(jq -r --argjson want "$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$(status_rules_json)" '($a + $b) | unique')" '
                 (.permissions.allow // []) as $have
                 | [$want[] | . as $w | select(($have | index($w)) == null)] | .[]' <<< "$settings")"
