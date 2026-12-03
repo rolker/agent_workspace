@@ -549,3 +549,37 @@ Open box of the Integrated Review at f36eee75: tools/repos-manifest/README.md:25
 - [x] uv tool line left out (deferred: uv's own docs, docs/guides/tools.md, docs/concepts/tools.md and the `uv tool install` CLI reference, show only names, version specifiers and git URLs as the package, and no extras on `uv tool install`; a local path with an extra is unverified, so no line is guessed; the existing `uv tool install --with vcs2l` repair line stays) — `tools/repos-manifest/README.md:262`
 
 Docs-only change: no tool tests or script suites run, none touched; the full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a26676bb7980c4c6d, resume 1 of 3)
+
+**PR**: #678 at `117e842`
+**Depth**: Standard (reason: whole PR, about 1075 lines across 23 files, including the tool's source, tests and pyproject extras; the scope was the fix diff 79f67932..117e842c and its effect on the whole change)
+**Must-fix**: 0 | **Suggestions**: 4
+
+The fix (c0797a0d) adds `pipx install -e '.[vcs]'` to the README. That line is correct. pipx's `package_specifier.py` (main branch) splits a trailing `[extras]` off a local path and keeps `--editable` only for a local path. The adversarial reviewer read the same in the pipx 1.7.1 wheel, along with `-e` as the short form of `--editable` in `main.py`. The package name `repos-manifest` matches the `pipx inject` repair line. The line meets the issue's pipx-at-install-time decision. The PR has no reviews, comments or CI checks.
+
+The uv repair line still stands (`uv tool install --with vcs2l <what the tool was installed from>`, with the first install's options, in the hint, the README and the design row). uv's own CLI source (`crates/uv-cli/src/lib.rs`, ToolInstallArgs) gives `uv tool install` an `--editable` flag that installs "the target package in editable mode, such that changes in the package's source directory are reflected". uv's own test `tool_install_editable` (`crates/uv/tests/tool/tool_install.rs:1693`) installs `-e <local directory>`. `--with` is in docs/concepts/tools.md. So a local-path source plus `--with` is supported. The implementation's premise came from the prose guides only and is too narrow. The same sources would support a first uv install line (finding 4). No uv test shows extras on a path, so `--with vcs2l` is the spelling uv supports, not `'.[vcs]'`.
+
+Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found no must-fix that holds up.
+
+Codex rated the argparse `--version` wrap a must-fix. I reproduced it: `COLUMNS=20` splits `1.2.3+abcdefghijklmnop` onto two lines. argparse's text width never drops below 11, so `0.1.0` and `0+unknown` cannot wrap, which is why it is a suggestion. A longer version could, and the fix is small.
+
+The env-shebang test point is raised by both Codex and Gemini (round before). It corrects my 14:44 entry, which dropped it as older than this PR. `tests/test_vcs_lookup.py` is new in this PR (6c9badef).
+
+Dropped:
+- the plan departures (`Tools` return, shared finder, hint without PyPI lines), already recorded in the PR body;
+- `test_show_system.py:256`, whose stand-in raises before it returns;
+- `beside_python` joining a relative `sys.executable` to the current directory, which is deliberate and documented: that path is where Python is.
+
+The fresh Claude adversarial check of the fix diff found one wording point (finding 1).
+
+### Findings
+- [ ] (suggestion) "for the install above, `.venv/bin/pip`" now sits under the new pipx block, so "the install above" reads as the pipx one. Say "for the `.venv` install above". (Claude adversarial) — `tools/repos-manifest/README.md:270`
+- [ ] (suggestion) argparse's `action="version"` wraps the version to the terminal width (reproduced with COLUMNS=20 and a 22-character version). 0.1.0 cannot wrap, but a version over 11 characters can, which breaks "prints the installed version alone". Print `__version__` with a small custom action and add a narrow-COLUMNS test. (Codex; Gemini the round before) — `tools/repos-manifest/src/repos_manifest/cli.py:219`
+- [ ] (suggestion) `only_git` narrows PATH to git alone, and the recording stub then runs the real `vcs` under that PATH. A `vcs` whose first line is `#!/usr/bin/env python3`, or a pyenv/asdf shim, fails there. Have the stub restore the runner's original PATH just for its `exec` (quoted with shlex). (Codex, Gemini the round before) — `tools/repos-manifest/tests/test_vcs_lookup.py:53`
+- [ ] (suggestion) A first uv install line can be shown, as the pipx one is: `uv tool install -e . --with vcs2l`. `-e` with a local directory is in uv's CLI and its `tool_install_editable` test, and `--with` is in docs/concepts/tools.md. Check the spelling where uv is installed, or cite these sources in the commit. — `tools/repos-manifest/README.md:262`
