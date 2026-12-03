@@ -77,3 +77,45 @@ The Issue Review's actions go to plan-task as directions: the found vcs path rea
 **Plan**: `.agent/work-plans/issue-673/plan.md` at `22a409a3`
 
 Share find_program in gitenv.py with a find_vcs (PATH, then beside sys.executable); require_tools and vcs_import both use the resolved path; refusal names both places and the vcs extra (owner's choice, pyproject gains it, PyYAML stays the only dependency); __version__ from importlib.metadata feeds a bare --version; README and the part's design (refusal row, sync, what the tools rely on) updated; end-to-end init/sync tests with a vcs beside sys.executable, PATH-first, and --version.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 13:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #673 — repos-manifest: a --version flag, and vcs found next to the tool when it is not on PATH
+**Plan**: `.agent/work-plans/issue-673/plan.md` at `22a409a3`
+**Branch**: `feature/issue-673`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: six source/config files, docs, three test files. |
+| Issue alignment | Good | Every Issue Review action is taken up: resolved path reaches `vcs import` and the `--version` check, `__version__` from metadata, one shared finder, refusal names both places and the extra, owner's `[vcs]` decision at the head. Serves (as written): "Workspace goal: the manifest tool (Path 6, `docs/roadmap.md`); part design `tools/repos-manifest/docs/design.md#sync` and `tools/repos-manifest/docs/design.md#what-the-tools-rely-on`." Both part anchors exist (design.md:846, :2335); no section of `README.md#workspace-goals` is named (finding 4). |
+| File targeting | Needs work | Two tests that turn on "no `vcs` found" are missing (finding 1). |
+| Consequences | Needs work | Finding 1; the test extra's wording is left open (finding 3). |
+| Principle alignment | Good | One source of truth (version, finder), test what breaks (end-to-end with the stub beside `sys.executable`, PATH-first, refusal), design kept current, prior art named. |
+| ADR compliance | Good | ADR-0022, ADR-0017, ADR-0009 addressed; the ADR-0011 citation for a bare version string is not in ADR-0011 (finding 2). |
+| ROS conventions | N/A | Workspace tool, no ROS interfaces. |
+
+### Findings
+
+1. **[Consequences / File targeting]** (medium) — Three in-process tests narrow `PATH` to a directory with no `vcs` and expect the missing-`vcs` refusal: `tests/test_init_refusals.py:300` (`test_9_no_vcs_on_path`), `tests/test_manifest_in_git.py:330` (`test_git_and_vcs_are_checked_before_a_manifest_in_git_is_read`) and `tests/test_status.py:403` (`test_status_needs_git_and_not_vcs`, the `sync` half). After this change `find_vcs` also looks beside `sys.executable`, and CI installs `pip install -e tools/repos-manifest[test]` (`.github/workflows/validate.yml:88`), which puts vcs2l's `vcs` in exactly that directory, so all three stop refusing and fail in CI (locally only where the `.venv` has vcs2l). The plan lists only `test_init_refusals.py`, and only for the message text; the last two still match on the substring "`vcs` is not found on PATH" and so look unaffected. Each must also point the beside-directory at one without `vcs` (they run in-process through `helpers.run`, so `monkeypatch.setattr(sys, "executable", ...)` works), and the plan's file table should name all three.
+2. **[ADR compliance]** (low) — Step 5 and the ADR table say ADR-0011 wants a bare version string; `docs/decisions/0011-project-type-adapter-contract.md` says nothing about versions. The bare-string requirement comes from the adapter's floor check (#675). Cite that instead, and drop step 5's leftover `%(prog)s` question so the step states one decision.
+3. **[Consequences]** (low) — Step 6 leaves the `test` extra open ("may instead be ..."). Decide it: keeping `test = ["pytest>=7.0", "vcs2l>=1.1.7"]` keeps the pin note in `.github/workflows/validate.yml:47-49` ("kept in step with the vcs2l floor in ... [test] extra") true; if `test` is changed to refer to `[vcs]`, that comment must change too. Either way the floor now lives in two extras and the workflow pin; say which is the one the others follow.
+4. **[Issue alignment]** (low) — The Serves line names Path 6 and the part's sections but no goal section from `README.md#workspace-goals` (e.g. "Easy to use" or "Modular", whichever the spin-out serves). Add it.
+5. **[Principle alignment]** (low) — When `find_program` moves to `gitenv.py`, its docstring's reason for skipping relative PATH entries ("read against the layer's directory colcon runs in") is build-specific; restate it generally (any program run from another directory). Keep `os.path.abspath`, not `realpath`, on `sys.executable`: under pipx/uv tool the interpreter is a symlink into the base Python, and resolving it would leave the environment's `bin/`.
+
+### Summary
+
+The approach is sound and covers every Issue Review action, but it misses that the new beside-the-interpreter lookup breaks three existing "no vcs" tests in CI, where the test extra installs `vcs` beside `sys.executable`. With finding 1 added to the plan (and the low findings tidied), it is ready.
+
+### Recommended Actions
+
+- [ ] Add `tests/test_manifest_in_git.py` and `tests/test_status.py` to the file table, and have all three no-vcs tests (`test_init_refusals.py:300`, `test_manifest_in_git.py:330`, `test_status.py:403`) also move the beside-directory to one with no `vcs`.
+- [ ] Replace the ADR-0011 citation for a bare `--version` string with the #675 floor check; make step 5 one decision (`version=__version__`).
+- [ ] Decide the `test` extra's contents in step 6 and keep the `validate.yml:47-49` pin comment true.
+- [ ] Name a `README.md#workspace-goals` section in the Serves line.
+- [ ] Generalize `find_program`'s docstring when it moves; keep `abspath` (not `realpath`) for the beside-directory.
