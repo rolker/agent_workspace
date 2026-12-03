@@ -166,3 +166,13 @@ Not taken: gemini and codex both rated finding 1 must-fix. It is a suggestion he
 ### Findings
 - [ ] (suggestion) `_same_file` returns at a missing written path without statting the input, a departure from plan step 3; stat both or record the departure, and add a check_paths test with no notes file and an unsearchable --previous/draft to pin which message wins (gemini, codex) — `.agent/scripts/review_viewer.py:650`
 - [ ] (suggestion) `_failed_path` guesses the role from `exc.filename`: a defaulted notes path (`<draft>.notes.md`, no `--notes` given) under an unsearchable draft folder is reported as "cannot check the --notes path", and a filename-less error falls back to --notes; say "notes path" or carry the role from the failing check (adversarial, gemini, codex) — `.agent/scripts/review_viewer.py:681`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two suggestions, one of them raised as must-fix by both outside reviewers; both small, cheaper fixed before the push than after it)
+**After**: publish
+**Decision**: address
+
+Boxes of the Local Review (Pre-Push) at 8baaae9c: review_viewer.py:650, _same_file returns early when the notes path is missing (stat both paths as plan step 3 says, with a no-notes-file test pinning which message wins); review_viewer.py:681, _failed_path names "--notes" when the flag was not given or the error has no filename (carry the role from the check that failed).
