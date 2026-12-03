@@ -17,6 +17,7 @@ from helpers import (
     head,
     make_remote,
     make_system,
+    no_vcs_beside_interpreter,
     repo,
     rewrite_manifest,
     run,
@@ -406,6 +407,7 @@ def test_status_needs_git_and_not_vcs(vcs, tmp_path, capsys, monkeypatch):
     only_git.mkdir()
     (only_git / "git").symlink_to(shutil.which("git"))
     monkeypatch.setenv("PATH", str(only_git))
+    no_vcs_beside_interpreter(monkeypatch, tmp_path)
     assert shutil.which("vcs") is None
     found = repo_a(status(case.system, capsys, expect=0)[1])
     assert found["state"] == "expected"

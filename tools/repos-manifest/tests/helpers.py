@@ -16,6 +16,18 @@ import yaml
 from repos_manifest.cli import main
 
 
+def no_vcs_beside_interpreter(monkeypatch, tmp: Path) -> Path:
+    """Point `sys.executable` at a `python` in a folder of `tmp` with no `vcs`, so the tool's
+    second place to look (beside the Python running it, where the test extra installs vcs2l)
+    has none. PATH is left to the test. Returns that folder."""
+    folder = tmp / "python-without-vcs"
+    folder.mkdir()
+    python = folder / "python"
+    python.write_text("")
+    monkeypatch.setattr(sys, "executable", str(python))
+    return folder
+
+
 def git(*args, cwd=None) -> str:
     done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
     return done.stdout.strip()

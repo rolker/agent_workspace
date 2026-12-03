@@ -8,9 +8,8 @@
 | Framework | Instruction File |
 |-----------|-----------------|
 | Claude Code | [`CLAUDE.md`](../CLAUDE.md) (auto-loaded) |
-| Codex CLI | [`CODEX.md`](../CODEX.md) |
+| Codex CLI, Antigravity (`agy`) | [`AGENTS.md`](../AGENTS.md) (read directly; CLI differences in [`knowledge/agent_cli_compatibility.md`](knowledge/agent_cli_compatibility.md)) |
 | GitHub Copilot | [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) |
-| Gemini CLI | [`.agent/instructions/gemini-cli.instructions.md`](instructions/gemini-cli.instructions.md) |
 | Other / Unknown | [`AGENT_ONBOARDING.md`](AGENT_ONBOARDING.md) |
 
 All framework files reference `AGENTS.md` for shared rules and add only

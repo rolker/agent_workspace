@@ -13,7 +13,7 @@ import sys
 import pytest
 
 import repos_manifest
-from helpers import make_remote, repo, run, snapshot, write_manifest
+from helpers import make_remote, no_vcs_beside_interpreter, repo, run, snapshot, write_manifest
 
 NOT_BUILT = [
     "build",
@@ -301,6 +301,7 @@ def test_9_no_vcs_on_path(tmp, capsys, monkeypatch):
     manifest(tmp)
     system = _system(tmp)
     monkeypatch.setenv("PATH", str(_stub(tmp, "git", "exit 0")))
+    beside = no_vcs_beside_interpreter(monkeypatch, tmp)
     refused(
         system,
         capsys,
@@ -308,7 +309,15 @@ def test_9_no_vcs_on_path(tmp, capsys, monkeypatch):
         "--distro",
         "jazzy",
         "--yes",
-        expect="`vcs` is not found on PATH. Install vcs2l or vcstool",
+        expect=f"`vcs` is not found on PATH or in {beside} (empty and relative PATH entries"
+        " are not searched). Install vcs2l or vcstool so `vcs` is on PATH or in the tool's own"
+        " environment: `pip install vcs2l` with the pip of the environment the tool is"
+        " installed in, `pipx inject repos-manifest vcs2l` for a pipx install, `uv tool install"
+        " --with vcs2l <what the tool was installed from>` with the options it was first"
+        " installed with (such as -e, --python or other --with packages) for a uv tool install,"
+        " or, for an"
+        " install from a checkout, `pip install -e '<checkout>/tools/repos-manifest[vcs]'` with"
+        " that environment's pip",
     )
 
 

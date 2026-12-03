@@ -4,9 +4,8 @@ For agents without a framework-specific instruction file.
 
 **If your framework has a dedicated file, use that instead:**
 - Claude Code: [`CLAUDE.md`](../CLAUDE.md) (auto-loaded)
-- Codex CLI: [`CODEX.md`](../CODEX.md)
+- Codex CLI and Antigravity (`agy`): [`AGENTS.md`](../AGENTS.md) (read directly); CLI differences in [`knowledge/agent_cli_compatibility.md`](knowledge/agent_cli_compatibility.md)
 - GitHub Copilot: [`.github/copilot-instructions.md`](../.github/copilot-instructions.md)
-- Gemini CLI: [`instructions/gemini-cli.instructions.md`](instructions/gemini-cli.instructions.md)
 
 ## Setup
 
@@ -73,7 +72,7 @@ Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 above end to end, dispatching each phase via the Agent tool and pausing at
 `AskUserQuestion` checkpoints — see
 `.agent/knowledge/review_loop_lifecycle.md` and
-`.claude/skills/run-issue/SKILL.md`. Codex/Gemini agents keep driving the
+`.claude/skills/run-issue/SKILL.md`. Codex and `agy` agents keep driving the
 loop by hand, one skill at a time.
 
 `address-findings` closes the loop between a review and its re-review: it

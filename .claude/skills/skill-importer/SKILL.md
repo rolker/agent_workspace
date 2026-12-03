@@ -92,10 +92,9 @@ Output a short adaptation plan listing files and their status
    - Source attribution is recorded in the SKILL.md (see step 1)
 3. **Update skill index** — add the new skill to
    `.agent/knowledge/skill_workflows.md`.
-4. **Update adapter skill lists** — add the skill name to the "Available
-   workflow skills" line in `.github/copilot-instructions.md`,
-   `.agent/instructions/gemini-cli.instructions.md`, and
-   `.agent/AGENT_ONBOARDING.md`.
+4. **Update the onboarding skill list** — add the skill name to the
+   "Available workflow skills" line in `.agent/AGENT_ONBOARDING.md`, the
+   only adapter file with a skill list.
 5. **Report**: Summarize what was imported, what was adapted, and the source
    attribution.
 

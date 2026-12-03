@@ -144,13 +144,23 @@ Registration also sets such a root up itself (issue 503 part 2): `register_proje
 [--fetch-from <prefix>]`, or `register_session_root.sh` with the same options from a session
 in the folder.
 The directory is new, or empty but for a `.claude/` a session may have written there; one that
-holds anything else, or is set up already, is refused. The type is the one whose
+holds anything else, or is set up already, is refused, and so is one inside a directory that
+holds `.repos-manifest` (the tool's `init` looks for a system in its working directory and every
+parent, physically, up to `/`, and refuses there; registration walks the same path, from the
+nearest existing directory of the root resolved through its links, and refuses a root whose nearest
+existing directory cannot be entered, as that walk cannot be made then), a dry run too. The type is the one whose
 `registration.conf`'s `manifest=` lists the form given (`local-file`, or `git-repo` with
 `--manifest-path`). The adapter's `setup` with those options runs
 `cd <dir> && repos-manifest init <file> [--distro-dirs] --distro <distro> [--role <role>]
 [--with <group>]... [--fetch-from <prefix>] --yes`, `--distro-dirs` only when it was given
 (without it, a flat root, issue 625): `--yes` because the question before
-fetching is the session's, asked with `repos-manifest show` first. Then the usual gate runs
+fetching is the session's, asked with `repos-manifest show` first. `<file>` reaches `init`
+absolute, since `init` runs in the root: an absolute name as given; the relative name of an
+existing file with its directory resolved physically from the calling directory and its
+basename kept (a link stays a link); and a relative name that is no file but a path by the
+tool's rule (no `:` before the first `/`) made absolute from the calling directory,
+lexically, so `init`'s refusal names the path meant; a location is passed as given. Then
+the usual gate runs
 the adapter's `validate`. When `init` makes nothing, the directories made for it are removed;
 when it made the system and a clone or a later check failed, nothing in the directory is
 removed and the next step named is the tool's `sync`, then registering the directory without `--manifest`.
@@ -162,13 +172,26 @@ alias), is handed to `init` as given, the path and the ref straight after it (`i
 --manifest-path <file> [--manifest-ref <ref>] --distro ...`), and `init` reads the file
 from the repo afresh at every `sync`. A location is printed with its user name and password
 masked; the tool keeps it as given in `.repos-manifest/config.yaml`, which the dry run says.
+The same rule tells a location from a file name with `--manifest-path` and without it, so a
+value with nothing after its `:` (`user@host:`) is no location either way, never told to add
+`--manifest-path` and then to drop it. Registration's dry run checks the form of the location
+only (that rule, the scheme, and the `--manifest-path` value) and leaves the rest of the URL to
+`init`, whose refusal rolls the registration back: a location `init` refuses for its host,
+user, path or characters (an empty host, `ssh://host` with no path, an invisible character)
+passes the dry run. Making the dry run refuse all of them needs the tool to check a location
+without fetching (a change to the tool, its own pull request).
 A value of `--manifest-path` or `--manifest-ref` that starts with `-` is refused, and so is a
-URL or git location without `--manifest-path`, before anything is written, a dry run too. A
+URL or git location without `--manifest-path` (one that names nothing on the disk; a regular
+file of that name is read as the file, and a directory or anything else there is refused as not
+a regular file), before anything is written, a dry run too. A
 manifest at an `http` or `https` URL that is not a git repo is not read by the tool, and the
 refusal says to save it to the local disk and give that file. `onboard-project` offers this
 form in an empty session folder: it asks for the repo, the file, a ref, the distro and the
 role, and reads nothing before the one yes; `init`'s refusal of a distro or role the manifest
-lacks is the check.
+lacks is the check. When the user names several distros, it sets the first up with
+`--distro-dirs` and, once the folder is registered, adds each other by the adapter's
+`setup --distro <next>`, each fetching that distro's repos after a yes of its own; one distro
+stays flat.
 
 - **What it reads.** Only the tool's resolved files for one distro,
   `.repos-manifest/resolved/<distro>/`: `layers.txt` (the layers in order, the unnamed layer
@@ -184,7 +207,7 @@ lacks is the check.
   `config.yaml` (it looks for the file once more before it reads a directory per distro, so a
   `sync` replacing `resolved/` between its looks is not misread). The root holds one distro, the one the `# distro:` line of that file's head
   comment names (the tool writes it at the head of every resolved file); `(none)`, a file with
-  no such line and a layer named `worktrees` (its directory would be the default worktrees
+  no such line, a file that cannot be read (said so, not read as one with no such line) and a layer named `worktrees` (its directory would be the default worktrees
   directory) are refused, naming the file. A layer is built in `<root>/<layer>`, the unnamed
   layer in the root, and the tool's build writes `<root>/setup.bash`. Every call, from any
   directory, is for that one distro: the distro-directory rule below is not applied (a
@@ -216,7 +239,9 @@ lacks is the check.
   after which `setup --distro <x>` refuses as above; no answer (another exit status, no
   document, no `layout`) is refused too, exit 1. While the tool's
   `.repos-manifest/moving.yaml` is there (a move that was stopped), every verb that reads the
-  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it. A session may be started at the root or in a
+  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it; a `setup --manifest ...`, or a
+  `setup --distro` with other arguments, on such a root gets that refusal too, not "set up
+  already". A session may be started at the root or in a
   layer's directory (ADR-0023's rule for a plain subdirectory; `session_root.sh` prints
   `subdir=<layer>`).
 - **The distro.** The directory the call comes from decides (the owner, 2026-11-18). A call
@@ -263,8 +288,9 @@ lacks is the check.
   registered worktrees directory is) then chooses that distro, after the distro-directory rule
   and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
   for it, never replaced by another; a worktree made before the field has none and is refused
-  on a root with several distros, as before; a `.worktree-repos` that cannot be read, or whose
-  `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
+  on a root with several distros, as before; a `.worktree-repos` that is there but is not a regular file (a link
+  to nothing, a directory, a named pipe; refused without being read, so a pipe cannot block the
+  call), one that cannot be read, or one whose `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
   directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=` with the directory's name, never read as a distro), and its calls then come from

@@ -423,7 +423,7 @@ in the order listed.
 | `init` | A `--distro` the manifest's `distros:` does not list, without `--distro-dirs`, which is the resolver's error (see "Distros" in the specification). | Name a distro it lists; or, when the manifest is given in the git form, give with `--manifest-ref` a version of it that lists the distro; or, when it is not, add the distro to its `distros:`. |
 | `init` | A `--distro` the manifest's `distros:` does not list, with `--distro-dirs`. | Set up with the distros it lists, add the distro to its `distros:`, then run `add-distro <name>` in the system directory. |
 | `init` | A directory or file it would create already exists, checked after the manifest is read. | Move it out of the way, or set up in another directory. |
-| `init`, `sync`, `add-distro` | No `vcs` or no `git` on `PATH`, `vcs --version` fails, or `git rev-parse --local-env-vars` fails. | Install, repair or reinstall vcs2l or vcstool, or git. |
+| `init`, `sync`, `add-distro` | No `vcs` on `PATH` or beside the Python running the tool (the message names that directory), no `git` on `PATH`, `vcs --version` fails, or `git rev-parse --local-env-vars` fails. | Install, repair or reinstall vcs2l or vcstool, or git. The message says how to put vcs2l in the tool's own environment: `pip install vcs2l` with the pip of the environment the tool is installed in, `pipx inject repos-manifest vcs2l`, `uv tool install --with vcs2l <what the tool was installed from>` with the options it was first installed with (such as `-e`, `--python` or other `--with` packages), or `pip install -e '<checkout>/tools/repos-manifest[vcs]'` with that environment's pip for an install from a checkout. |
 | `init`, `add-distro` | Its input is not a terminal and `--yes` is not given. | Give `--yes`. |
 | `add-distro` | `<name>` is not a name by the rule for names in "Reading a manifest before using it" in the specification, or differs only in case from a recorded distro, since a distro's name is a directory name. | Use another name. |
 | `add-distro` | A stopped move of a flat system (`moving.yaml`) records another distro being added. | `add-distro` of the name it records, which finishes the move. |
@@ -639,6 +639,9 @@ parent next to it in the same repo reads the parent from the local disk too.
 | `status` | Shows what the system directory holds against what the manifest says. |
 | `freeze` | Writes a manifest with the exact commit of every repo the machine has. |
 | `validate` | Checks a manifest against the specification and resolves it for every role and distro it lists, writing nothing. |
+
+`repos-manifest --version` prints the installed version alone, read from the package's
+metadata, so a caller can compare it with the version it needs.
 
 After `init`, the other commands take no arguments in the common case. A person setting up a
 machine types:
@@ -917,7 +920,10 @@ After failures, the run says to run `sync` again only when a repo could not be f
 its clone's `HEAD` cannot be read, as for a remote with no commits yet; for a repo in the way
 it says that another sync will not change that.
 
-Missing repos are cloned with `vcs import`. Repos that are already there are handled one at
+Missing repos are cloned with `vcs import`. `vcs` is looked for in the absolute entries of
+`PATH` first, then beside the Python running the tool (where the tool's `vcs` extra installs
+vcs2l under pipx, uv tool or a virtual environment, whose `bin/` is not on `PATH`), and the one
+found is run by its absolute path. Repos that are already there are handled one at
 a time with `git`, because `vcs import` does not do what is wanted for them. Tested with
 vcs2l 1.1.7 and vcstool 0.3.0: it switches a clean repo that is on another branch to the
 manifest's branch, and it refuses a repo whose URL has changed.
@@ -2334,13 +2340,14 @@ Their robot uses the role `robot` with the extra group `my-robot-hardware`.
 
 ## What the tools rely on
 
-- `vcs`, from vcs2l or vcstool, found on `PATH`, to clone repos. The package's test extra
-  installs vcs2l for the tests.
+- `vcs`, from vcs2l or vcstool, found on `PATH` or beside the Python running the tool, to
+  clone repos. The package's `vcs` extra installs vcs2l with the tool, and its test extra
+  installs it for the tests.
 - `colcon`, to build a layer.
 - `git` 2.23 or later, to update repos that are already cloned, to read their state, to check
   whether a repo exists at another place, to add remotes and to read a manifest from a git
   repo.
-- Python with PyYAML.
+- Python with PyYAML, the package's one required dependency.
 
 The tools call `vcs` and `colcon` as commands. They do not import them as libraries. Every
 `vcs` and `git` they run gets their environment without the variables that point git at a
