@@ -154,19 +154,32 @@ prepare() {
     fi
 
     # Stale rows and part-merged issues, by the sit-rep's own rules.
-    local t rc
+    # The helper's own deadline (SITREP_CARRIED_DEADLINE, 60 s by default)
+    # is set under `t`, so it stops itself and prints its own state before
+    # `timeout` would cut it; `timeout` stays as the backstop.
+    local t rc carried_deadline
     if [ -n "$pr_source" ] && [ "$pr_source" != none ]; then
         t="$(step_time "$CARRIED_TIMEOUT")"
+        carried_deadline=$(( t - 2 ))
+        if [ "$carried_deadline" -gt 60 ]; then carried_deadline=60; fi
+        if [ "$carried_deadline" -lt 1 ]; then carried_deadline=1; fi
         rc=0
         if [ "$t" -eq 0 ]; then
             rc=124
         elif [ -s "$work/roadmap_repo.tsv" ]; then
-            timeout -k 5 "$t" "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" \
+            SITREP_CARRIED_DEADLINE="$carried_deadline" timeout -k 5 "$t" \
+                "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" \
                 --roadmap "$roadmap_default" --root "$root_real" --ref "$best_sha" \
                 > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
         else
-            timeout -k 5 "$t" "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
+            SITREP_CARRIED_DEADLINE="$carried_deadline" timeout -k 5 "$t" \
+                "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
                 > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
+        fi
+        if [ "$rc" -eq 0 ] && [[ "$(head -n 1 "$work/carried.txt")" == "carried=unknown ("*"the check's limit of "*" seconds ran out)" ]]; then
+            # It stopped itself at the deadline it was given: no time, as
+            # a cut, which prints no rows either (unknown prints none).
+            rc=124
         fi
         if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
             # Not started, or cut part way: what it printed is not whole.

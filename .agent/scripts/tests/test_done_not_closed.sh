@@ -466,8 +466,11 @@ test_prepare_bounded_by_the_deadline() {
     assert_eq "no time: no gh call" "" "$(cat "$d/gh/log")"
     # Some time left, and a gh that hangs: each call is cut at the time
     # left, well before GH_TIMEOUT, and the run goes on.
-    cat > "$d/bin/gh" <<'EOF'
+    # Each call logs the deadline the carried-work helper was given (empty
+    # for the permission lookup, which the shim runs itself).
+    cat > "$d/bin/gh" <<EOF
 #!/usr/bin/env bash
+echo "\$1 \$2 deadline=\${SITREP_CARRIED_DEADLINE:-}" >> "$d/gh/log"
 sleep 60
 EOF
     chmod +x "$d/bin/gh"
@@ -479,6 +482,10 @@ EOF
     assert_contains "the hanging lookup is not ok" "synth/alpha	" "$out"
     assert_not_contains "the hanging lookup is not ok" "	ok" "$out"
     assert_contains "the cut helper says so" "carried=no_time" "$(cat "$d/out/work/carried.txt" 2>&1)"
+    # The helper's own deadline is under the time it is given (about 4 s
+    # here), not its default 60 s, so it stops itself before the cut.
+    assert_eq "the helper's deadline is under the time left" "yes" \
+        "$(grep -qE '^issue list deadline=[12]$' "$d/gh/log" && echo yes || echo no)"
 }
 
 ALL_TESTS=(

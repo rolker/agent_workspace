@@ -190,7 +190,9 @@ What it reads:
   view` answers ADMIN, MAINTAIN or WRITE), so a third-party repo of a manifest does not fill the
   night; a failed permission lookup leaves that repo out for the night (`slug_unchecked`). Each
   lookup (30 seconds at most) and the stale-row and part-merged helper are cut to the time left before
-  `BG_DEADLINE` less 60 seconds kept for the rest of the run; one with no time left is not started,
+  `BG_DEADLINE` less 60 seconds kept for the rest of the run (the helper is also given its own deadline,
+  `SITREP_CARRIED_DEADLINE`, under that time, so it stops itself first); one with no time left, or
+  stopped or cut for lack of it, is not started or not used,
   and is counted (`slug_no_time`, `carried_no_time`), its repo left out or its hints unknown. A list as
   long as its limit (1000) is not complete: nothing in that repo is taken as closed. Each list may take
   180 seconds, less when `BG_DEADLINE` (less the time to write the files) is nearer; the roadmap's
