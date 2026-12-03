@@ -1281,3 +1281,32 @@ Fix diff 907f0e95..123edbb4 read in full (main has not moved). Both must-fixes o
 - [x] (suggestion, codex) An `uncited` caused by a transient evidence failure (a tool error, no roadmap blame) is reused until the item or a repo changes — `.agent/background_checks/done_not_closed_lib/state.py:208` (deferred: owner: must-fix only; goes to the follow-up issue)
 - [x] (suggestion, codex) A multi-line roadmap note takes its written date from its first line, so an edit on a continuation line keeps the old date for citations — `.agent/background_checks/done_not_closed_lib/items.py:240` (deferred: owner: must-fix only; goes to the follow-up issue)
 - [x] (suggestion) Own-session children, the carried helper's plain-git roadmap read and run before the permission check, and the clock-skew shortcut stay as deferred in earlier rounds (codex raised the first two again) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: owner: must-fix only; goes to the follow-up issue)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab7243e87d4fd9748, resume 3 of 3)
+
+**PR**: #659 at `5dde4af2`
+**Addressed**: Local Review at `123edbb4` (2026-12-03 16:53 -05:00)
+**Commits**: 5dde4af2
+
+### Actions
+- [x] (must-fix) The hold now applies only to repos listed tonight but dropped by load_repos (not read): needs_judging takes `dropped`, which the run builds from load_repos' dropped names less those searched; a repo no longer listed (removed or renamed) holds nothing, as before 5504f798. Knowledge doc and plan updated. test_standing_verdict_held_while_a_repo_is_missing changed to match; new test_removed_repo_holds_no_verdict (a run-level test: listed-but-unreadable holds, removed judges again) fails on the old code (`AssertionError: 0 != 1`) — `.agent/background_checks/done_not_closed_lib/state.py:176`
+- [x] Contract bullet names the optional fingerprint — `docs/design.md:1156` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] `"${seen[@]}"` with an empty array under set -u on bash before 4.4 — `.agent/scripts/background_checks.sh` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] Roadmap skipped with no line when the pinned entry does not resolve — `.agent/background_checks/done_not_closed_lib/main.py` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] A CRLF line `-\r` becomes a note with an empty title — `.agent/background_checks/done_not_closed_lib/items.py:35` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] A failed or capped issue list drops shown findings of unread items from that night's results — `.agent/background_checks/done_not_closed_lib/main.py` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] A transient `uncited` is reused until the item or a repo changes — `.agent/background_checks/done_not_closed_lib/state.py` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] A multi-line roadmap note's date comes from its first line — `.agent/background_checks/done_not_closed_lib/items.py` (deferred: owner: must-fix only; goes to the follow-up issue)
+- [x] Own-session children, the carried helper's roadmap read and order, the clock-skew shortcut — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: owner: must-fix only; goes to the follow-up issue)
+
+### Tests
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_done_not_closed_unit.sh: `Ran 116 tests in 29.920s` `OK`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- The full pre-commit pass and the other suites were left to the host.
