@@ -8,6 +8,7 @@ The PATH of these tests holds only a temporary `bin/` with a link to git: a mach
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -19,10 +20,9 @@ from helpers import write_manifest
 from repos_manifest import build, gitenv, sync
 from repos_manifest.yamlload import Refusal
 
-# The real `vcs`, found before a test narrows PATH or moves `sys.executable`.
-REAL_VCS = shutil.which(
-    "vcs", path=os.pathsep.join([os.environ.get("PATH", ""), os.path.dirname(sys.executable)])
-)
+# The real `vcs`, found as the tool finds it (absolute PATH entries, then beside Python), before
+# a test narrows PATH or moves `sys.executable`.
+REAL_VCS = gitenv.find_vcs()
 
 
 def _recording_vcs(folder: Path, log: Path, label: str) -> Path:
@@ -30,7 +30,11 @@ def _recording_vcs(folder: Path, log: Path, label: str) -> Path:
     one."""
     folder.mkdir(parents=True, exist_ok=True)
     stub = folder / "vcs"
-    stub.write_text(f'#!/bin/sh\necho "{label} $*" >> "{log}"\nexec "{REAL_VCS}" "$@"\n')
+    quote = shlex.quote
+    stub.write_text(
+        f'#!/bin/sh\necho {quote(label)} "$*" >> {quote(str(log))}\n'
+        f'exec {quote(str(REAL_VCS))} "$@"\n'
+    )
     stub.chmod(0o755)
     return stub
 
