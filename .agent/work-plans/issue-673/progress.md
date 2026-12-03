@@ -490,3 +490,18 @@ This is triage round 3. The PR still has no GitHub reviews or comments, and ther
 - [x] (suggestion, Local Review @ `79f6793` (covers 63357bc via bookkeeping)) Resolved. The PR body's Reviews line stopped at the approval at 11e2b308. The host's edit is verified with `gh pr view 678 --json body`: it now adds triage round 2's two suggestions, fixed in 9a827045 and d5f19d79, and the re-review approval at 79f67932. — PR #678 body
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #678 at `79f6793`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Codex ran (EXIT=0) on the PR title, URL and final diff only. It raised four suggestions; one survives the lead's judgment. Dropped: version tests needing installed metadata (CI runs the suite against `pip install -e`, and the second test covers the `0+unknown` fallback); the colcon lookup no longer collapsing `..` or splitting the beside-Python folder at `:` (deliberate, documented in the docstring, tested in test_vcs_lookup.py); `require_tools` returning `Tools` and passing the checked vcs path through, which differs from the plan but is an improvement, not a defect.
+
+### Findings
+- [ ] (suggestion) README shows a first-time install only into a .venv; add a first-time pipx (or uv tool) install of the checkout with the `[vcs]` extra, since the hint and README name those installers — `tools/repos-manifest/README.md:259`
