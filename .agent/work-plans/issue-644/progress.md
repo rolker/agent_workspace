@@ -1380,3 +1380,26 @@ Codex failed: its usage limit ran out ("You've hit your usage limit ... try agai
 **Decision**: retry
 
 The cold read is re-dispatched after 18:25 -05:00 with the cold-read task line, Codex, and --issue 644 for cross_model_review.sh (the PR body has no Closes line).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 18:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #659 at `ff812321`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 6
+
+Codex ran (EXIT=0) on the title, URL and final diff only and rated seven findings; the lead judged each in the code. One is confirmed as must-fix; six are kept as suggestions for the follow-up issue under the owner's must-fix-only rule.
+
+### Findings
+- [ ] (must-fix) git and gh calls start in a new session (`start_new_session=True`) and there is no TERM handler, so when the runner stops the check's process group (timeout or interrupt) the in-flight git/gh survive, contradicting the runner's "A check leaves nothing running"; confirmed in code (no signal handler in the library, the shim execs main.py) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
+
+### For the follow-up issue (#687)
+- [ ] (suggestion) sitrep_carried.sh rereads the roadmap blob with plain `git cat-file` after the protected read; pass the prepared file so both use the protected read (the blob was just read locally, so a lazy fetch needs it pruned in between) — `.agent/background_checks/done_not_closed:172`
+- [ ] (suggestion) a repo removed from the list is ignored by needs_judging (documented), so a standing finding citing only that repo stays shown — `.agent/background_checks/done_not_closed_lib/state.py:180`
+- [ ] (suggestion) a blame timeout leaves roadmap items with no date, no citation verifies, and the verdict is cached on the same fingerprint until a repo moves; keep such items eligible for retry — `.agent/background_checks/done_not_closed_lib/main.py:250`
+- [ ] (suggestion) citation visibility is a substring test on the shown text, so a visible line containing another match's `repo:path:` marker credits a hidden match — `.agent/background_checks/done_not_closed_lib/judge.py:326`
+- [ ] (suggestion) the no-change fast path assumes the tip's commit time bounds every reachable commit; skewed timestamps can give a model-free "not done" — `.agent/background_checks/done_not_closed_lib/main.py:390`
+- [ ] (suggestion) when the last item closes the Skip path saves state but writes no measure.json, so that run's closed_after is not published — `.agent/background_checks/done_not_closed_lib/main.py:297`
