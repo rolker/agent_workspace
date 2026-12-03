@@ -298,3 +298,24 @@ None.
 ### Findings
 - [ ] (suggestion) A non-strict `resolve()` collapses `..` past a folder that may not be searched (`/root/../tmp/x.md` becomes `/tmp/x.md` on 3.14.4, while `os.stat` on the given path is refused), so the CLI accepts a path that 3.10 refuses. Benign, because all I/O uses the resolved path, and the order predates this PR. Codex rated it must-fix; downgraded by the lead after reproducing it. Fix: check the given spelling before resolving, and add a CLI test for the `..` case. — `.agent/scripts/review_viewer.py:1189-1192`
 - [ ] (suggestion) A draft inside a folder that may not be searched is reported as a failure to check the derived notes path, because `check_paths` stats the notes path first. Check the draft first so the message names the argument to fix. — `.agent/scripts/review_viewer.py:691`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 18:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #686 at `fb8043ef`
+**Sources**: 3 (Local Review @ `a4f8c169` (covers fb8043ef via bookkeeping: fb8043ef touches only progress.md), PR conversation comment, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request still has no reviews and no inline comments; no Copilot review was requested. The pushed head a4f8c169 has no check-runs (CI has no pull-request trigger); the hand-started validate run 47212134029 passed all five checks at 68b66e1a, and every commit since touches only progress.md. Recorded as none because nothing ran on this head; ci_wait is `never`.
+
+The cold read's first suggestion was checked against CPython 3.10.14's own source (Lib/pathlib.py `resolve` and Lib/posixpath.py `_joinrealpath`, fetched with gh api): non-strict `resolve()` on 3.10 calls `realpath`, which pops `..` lexically, treats an lstat error as "not a link", and swallows every stat error except ELOOP. So `/root/../tmp/x.md` becomes `/tmp/x.md` on 3.10 exactly as on 3.14.4 (reproduced here), and the checks then stat the resolved path on both. It is not a 3.10-versus-3.14 divergence and not what issue 598 is about.
+
+### Findings
+- [ ] (suggestion, Local Review @ `a4f8c169` (covers fb8043ef via bookkeeping)) A draft inside a folder that may not be searched is refused (exit 1) with "cannot check the notes path <draft>.notes.md", naming the derived path the owner never typed, because `check_paths` stats the notes path before the draft. Stat the draft (and the --previous file) first in `check_paths`, so the message names the draft; add a test that a draft under an unsearchable folder with no --notes gives "cannot check the draft". Use the existing patched-`os.stat` style, no permission changes. — `.agent/scripts/review_viewer.py`
+
+### False positives
+- (Local Review @ `a4f8c169`) Non-strict `resolve()` in `main()` collapses `..` past an unsearchable folder, so "the CLI accepts a path that 3.10 refuses" — 3.10 does the same: its `Path.resolve()` uses non-strict `realpath`, which collapses `..` lexically and ignores the lstat/stat errors, so both versions resolve `/root/../tmp/x.md` to `/tmp/x.md` and accept it. The order predates this PR and is version-independent, so it is outside issue 598. No wrong file can be written: every read and write uses the resolved path, and `check_paths` stats each of those paths, so an unreadable or unsearchable resolved target is still refused.
