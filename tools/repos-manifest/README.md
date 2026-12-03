@@ -261,9 +261,11 @@ tool:
 ```
 
 An install that has no `vcs` gets one by installing vcs2l into the tool's own environment:
-`pip install vcs2l` with that environment's pip, or `pipx inject repos-manifest vcs2l` for a
-pipx install. Lines that install the tool and its `vcs` extra from PyPI come with its first
-release there.
+`pip install vcs2l` with the pip of the environment the tool is installed in (for the install
+above, `.venv/bin/pip`), `pipx inject repos-manifest vcs2l` for a pipx install, or, for a uv
+tool install, whose environment has no pip, `uv tool install --with vcs2l` followed by what
+the tool was installed from, which installs the tool's environment again with vcs2l in it.
+Lines that install the tool and its `vcs` extra from PyPI come with its first release there.
 
 `repos-manifest --version` prints the installed version alone. It is the version recorded
 when the tool was installed: after the version in `pyproject.toml` changes, an editable install
