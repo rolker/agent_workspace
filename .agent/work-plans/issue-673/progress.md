@@ -534,3 +534,18 @@ This is triage round 4, the cold read. The PR still has no GitHub reviews or com
 **Decision**: address
 
 Open box of the Integrated Review at f36eee75: tools/repos-manifest/README.md:259 shows a first install only into .venv; add a first-time pipx and uv tool install of the checkout with the [vcs] extra, spelled as each tool's documentation gives it, with no PyPI line (#676).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #678 at `c0797a0`
+**Addressed**: Integrated Review at `565bfce` (2026-12-03 14:47 -05:00)
+**Commits**: c0797a0
+
+### Actions
+- [x] First-time install with the `vcs` extra for pipx: README now shows `pipx install -e '.[vcs]'` after the `.venv` block, with the sentence that with pipx the extra is named at install time. Spelling from pipx's own docs: `pipx install -e ./mypkg` (docs/explanation/comparisons.rst, "Install editable from path"), `pipx install 'black[d]'` and `pipx install --lock pylock.toml .` (reference/examples.rst), and the changelog's fix for "installing from a local path with package extras". No PyPI line (#676). — `tools/repos-manifest/README.md:262`
+- [x] uv tool line left out (deferred: uv's own docs, docs/guides/tools.md, docs/concepts/tools.md and the `uv tool install` CLI reference, show only names, version specifiers and git URLs as the package, and no extras on `uv tool install`; a local path with an extra is unverified, so no line is guessed; the existing `uv tool install --with vcs2l` repair line stays) — `tools/repos-manifest/README.md:262`
+
+Docs-only change: no tool tests or script suites run, none touched; the full pre-commit pass is left to the host.
