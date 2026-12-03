@@ -232,3 +232,20 @@ Round 1 of the pre-push review approved with two suggestions, which stay open fo
 **Decision**: address
 
 The Integrated Review for pull request 660 left one open finding: docs/design.md's Direction row says each path table has "a check per line", untrue for empty Check cells, which the sit-rep reads as unchecked. This pull request rewrites that sentence, so it is corrected here, with the wording the triage gives.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 08:33 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**PR**: #660 at `a330d5c8`
+**Addressed**: Integrated Review at `d3b49f9` (2026-12-03 08:28 -05:00)
+**Commits**: a330d5c8
+
+### Actions
+- [x] Direction row said Paths 1 to 4 and 6 have a table "with a check per line"; now "each line with a check, or an empty Check cell, read as unchecked, where no check exists yet" — `docs/design.md:105`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 292 passed, 0 failed`
+- `.agent/scripts/check_design_anchors.sh`: no output, exit 0
+- `docs/design.md` stays 1467 lines, so the #657 Change log row's count is unchanged. Full pre-commit pass left to the host.
