@@ -150,6 +150,8 @@ def _real(path):
 
 def _unreadable(res, ref):
     """Why a repo's default ref did not resolve, from git's message."""
+    if res.timed_out:
+        return "ran out of time resolving default ref %s" % ref
     if "dubious ownership" in res.err:
         return (
             "owned by another user; git refuses it without a safe.directory entry, and "

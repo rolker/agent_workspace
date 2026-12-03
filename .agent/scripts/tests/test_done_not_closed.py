@@ -1995,6 +1995,10 @@ class RunTest(Base):
         self.assertEqual(rc, 75)
         self.assertLess(took, 12, f"the slow resolutions were cut at the deadline ({took:.1f}s)")
         self.assertIn("no repo searchable", self.reason())
+        # A resolution cut by the time cap says the time ran out, not that
+        # the ref does not resolve (round 15).
+        self.assertIn("ran out of time resolving default ref main", self.reason())
+        self.assertNotIn("does not resolve", self.reason())
 
     def test_every_list_failed_fails(self):
         rc, findings, *_ = self.run_check(self.reader(fail=True), FakeChat())
