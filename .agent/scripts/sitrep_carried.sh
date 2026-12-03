@@ -10,7 +10,7 @@
 #     #N", with what the latest of them says is left.
 #
 #   sitrep_carried.sh --repo <owner/repo|none> [--roadmap <path|none>
-#                     [--root <dir> --ref <branch>]]
+#                     [--root <dir> --ref <ref>]]
 #       --repo: the repository the caller decided (the sit-rep passes
 #         sitrep_root.sh's pr_source). `none` is skipped; an empty value is
 #         `unknown`, never skipped: the caller lost the name.
@@ -117,7 +117,7 @@ STARTED="${STARTED/,/.}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-    echo "usage: sitrep_carried.sh --repo <owner/repo|none> [--roadmap <path|none> [--root <dir> --ref <branch>]]" >&2
+    echo "usage: sitrep_carried.sh --repo <owner/repo|none> [--roadmap <path|none> [--root <dir> --ref <ref>]]" >&2
     [[ -n "${1:-}" ]] && echo "  $1" >&2
     exit 2
 }
