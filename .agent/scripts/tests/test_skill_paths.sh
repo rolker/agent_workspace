@@ -37,7 +37,7 @@
 #      Makefile. Prose that only names the skill passes. History records are
 #      exempt by rule: work plans (.agent/work-plans/) and inspiration
 #      digests (.agent/knowledge/inspiration_*).
-#      NOT guarded: docs/, README.md, CODEX.md, CLAUDE.md and
+#      NOT guarded: docs/, README.md, CLAUDE.md and
 #      .github/copilot-instructions.md. CI runs `make lint`, i.e.
 #      `pre-commit run --all-files`, which runs this same hook over the same
 #      pathspec, so CI does not read them either; and widening the pathspec

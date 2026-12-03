@@ -461,7 +461,7 @@ Status column records the outcome.
 
 ### Principles to add (not roadmap items, but design constraints)
 
-- **Framework resilience** — Skills and commands should work under any supported framework. Adapter files (CLAUDE.md, CODEX.md, Gemini, Copilot) must cover the same ground. Motivation: Claude outages force fallback
+- **Framework resilience** — Skills and commands should work under any supported framework. `AGENTS.md`, which Codex and agy read directly, and the adapter files (CLAUDE.md, Copilot) must cover the same ground. Motivation: Claude outages force fallback
 - **CLI-first** — Augment the terminal; don't replace it. Management-layer tools live alongside direct observation, never between user and agents (D5 visibility)
 - **Workspace/project parity** — Every practical tool handles both types. `--type workspace|project` is the canonical shape
 

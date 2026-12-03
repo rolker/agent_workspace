@@ -1084,8 +1084,9 @@ Status: `decided`
   `/run-issue` and `/start-task` skills (their descriptions say so), the user tier in `~/.claude`
   ([Sessions and roots](#sessions-and-roots)) and the Agent tool that dispatches phases. Without it, a
   Codex or Gemini session walks the same phases by hand, one `SKILL.md` at a time
-  ([Review loop and timeline](#review-loop-and-timeline)). Each framework has an
-  adapter file listed in `AGENTS.md`.
+  ([Review loop and timeline](#review-loop-and-timeline)). Claude Code and Copilot have an adapter
+  file listed in `AGENTS.md`; Codex and `agy` read `AGENTS.md` directly, and the differences between
+  CLIs are in `.agent/knowledge/agent_cli_compatibility.md` (#661).
 
 ## Instruction layers
 
@@ -1426,6 +1427,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Documentation layers | The Direction row follows the roadmap: six paths, the manifest tool as Path 6 with a line table of its own and no checks yet, Paths 1 to 4 and 6 with a table | #657 | 1467 |
 | 2026-12-03 | Change log | Main merged into issue 657's branch after #652 part 2 landed (pull request 658): the rows of both sides are kept, #652's two (already on main) before #657's, and their line counts are each side's own file at the time; this row's count is the merged file's | #657 | 1470 |
 | 2026-12-03 | Sessions and roots, Documentation layers | Sessions and roots points at the cross-CLI integration design, a part with its own design and roadmap, and its Target (decided, not built) gains the owner's three moves to CLI-neutral locations (workspace location file, skills folder, startup hook context), which change ADR-0016 decision 7 and ADR-0018 decision 2 when built, the decision record to follow with the implementation; the Direction row and the Documentation layers text count seven paths, cross-CLI being Path 7 | #661 | 1482 |
+| 2026-12-03 | Identity | Codex and `agy` read `AGENTS.md` directly: `CODEX.md` and the Gemini CLI adapter are retired, their worktree and identity notes now in the CLI compatibility guide; Claude Code and Copilot keep adapter files. ADR-0006's list of adapters is left as recorded | #661 | 1484 |
 
 ## Glossary
 

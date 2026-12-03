@@ -14,7 +14,7 @@ building on them.
 | --- | --- | --- |
 | Instruction discovery | Claude Code's `@AGENTS.md` import (`CLAUDE.md`) | Codex and `agy` load order and override files |
 | Skill discovery | The Claude plugin (ADR-0018, ADR-0020). Codex 0.173.0 and `agy` 1.5.23 installing it, with namespacing on Codex only and a project skill winning on `agy` (2026-12-03, see the [integration design](../../docs/agent-cli/design.md#current-state)) | Repository and user skill folders for Codex and `agy`, `skills.json` |
-| Session startup and working directory | Claude's `SessionStart` hook; Codex shell calls not sharing state ([`CODEX.md`](../../CODEX.md)) | Codex and `agy` startup hooks, `agy` shell and sandbox behavior |
+| Session startup and working directory | Claude's `SessionStart` hook; Codex shell calls not sharing state | Codex and `agy` startup hooks, `agy` shell and sandbox behavior |
 | Delegation and messaging | Claude Code sub-agents and user-initiated messages between sessions | Codex and `agy` sub-agents, sessions and remote control |
 | Headless execution and results | All three, through the review runners `_cli_review.sh` and `_agy_review.sh` | Codex `--json` and `--output-schema` |
 
@@ -47,14 +47,17 @@ and [Antigravity customization discovery](https://antigravity.google/docs/custom
 See [Claude Code skills](https://code.claude.com/docs/en/skills),
 [Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills),
 and [Antigravity skills](https://antigravity.google/docs/skills). The
-[Gemini CLI adapter](../instructions/gemini-cli.instructions.md) and
-[Copilot adapter](../../.github/copilot-instructions.md) cover workspace
-setup for those clients.
+[Copilot adapter](../../.github/copilot-instructions.md) covers workspace
+setup for Copilot.
 
 Keep shared skill content in `SKILL.md` and use each client's discovery
 mechanism. Check how the client handles a user skill with the same name
 as a project skill before choosing names or writing skill-to-skill
-handoffs.
+handoffs. Until the skills move to `.agents/skills/` (see the
+[integration design](../../docs/agent-cli/design.md#migrating-claude-specific-items)),
+a Codex or `agy` session in the workspace checkout reads a skill's
+`SKILL.md` by path from `.claude/skills/`. Despite the folder name, they
+are plain Markdown instructions.
 
 An installed Codex plugin is a cached copy of its package. For a local
 marketplace, register the package with `codex plugin marketplace add`
@@ -85,9 +88,19 @@ user configuration layers, see
 [Antigravity customization discovery](https://antigravity.google/docs/customization-discovery/).
 
 For shared scripts, pass the working directory or resolve it explicitly.
-Use `worktree_enter.sh --print-path` when a caller needs the path for
-later commands. Set the actual runtime identity in the shell that
-performs the signed operation. Keep project and repository checks in the
+Where shell state does not carry between calls (Codex, `agy`), a sourced
+`worktree_enter.sh` does not persist. Use `--print-path` when a caller
+needs the path for later commands, or `--shell-snippet` for one command
+that needs the `cd` and the worktree variables:
+
+```bash
+WT_PATH=$(.agent/scripts/worktree_enter.sh --issue <N> --type workspace --print-path)
+eval "$(.agent/scripts/worktree_enter.sh --issue <N> --type workspace --shell-snippet)"
+```
+
+Set the actual runtime identity in the shell that performs the signed
+operation, with `set_git_identity_env.sh --agent <codex|antigravity|...>`
+or `--detect`. Keep project and repository checks in the
 scripts, since the CLI controls sandboxing and approvals. See the
 [identity strategy](../AI_IDENTITY_STRATEGY.md).
 
