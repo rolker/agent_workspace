@@ -262,3 +262,20 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 
 ### Findings
 - [ ] No issues found. LGTM. The new Direction-row wording ("each line with a check, or an empty Check cell, read as unchecked, where no check exists yet") matches docs/roadmap.md (Path tables with empty Check cells) and sitrep_checks.sh (empty cell prints check `none`, result unchecked); it reads correctly in its row; docs/design.md is 1467 lines, matching the #657 Change log row.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 08:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2a5f960c80f1f229, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #660 at `ff16ab3`
+**Sources**: 2 (Local Review @ `6a34ef4` (covers `ff16ab3` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [x] (suggestion, carried from Integrated Review @ `d3b49f9`) The Direction row's "with a check per line" was untrue for empty Check cells. Fixed in a330d5c8: the row now reads "each line with a check, or an empty Check cell, read as unchecked, where no check exists yet", verified in `docs/design.md` and confirmed by the PR-mode Local Review @ `6a34ef4` (approved, no findings, Light tier) — `docs/design.md`
+
+### False positives
