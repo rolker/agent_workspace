@@ -762,16 +762,25 @@ class CliTest(TempDirTest):
             )
         self.assert_one_line(result, 1, f"cannot check the --previous file {previous}")
 
+    def run_main(self, args):
+        """rv.main in-process; the display check always fails, so a regression
+        that gets past the path checks returns 2 at once and never reaches Tk()."""
+        err = io.StringIO()
+        with mock.patch.object(rv, "check_display", return_value="no display (test)"):
+            with mock.patch("sys.stderr", err):
+                code = rv.main(args)
+        return code, err.getvalue()
+
     def test_default_notes_path_named_without_the_flag(self):
         """No --notes given: the defaulted notes path is not called "--notes"."""
         draft = self.draft()
-        notes = Path(str(draft) + ".notes.md")
-        err = io.StringIO()
-        with stat_denied_for(notes), mock.patch("sys.stderr", err):
-            code = rv.main([str(draft)])
-        self.assertEqual(code, 1, err.getvalue())
-        self.assertIn(f"cannot check the notes path {notes}", err.getvalue())
-        self.assertNotIn("--notes", err.getvalue())
+        # main() resolves the draft: on macOS the temp dir is under /var -> /private/var.
+        notes = Path(str(draft.resolve()) + ".notes.md")
+        with stat_denied_for(notes):
+            code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"cannot check the notes path {notes}", stderr)
+        self.assertNotIn("--notes", stderr)
 
     @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
     @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
