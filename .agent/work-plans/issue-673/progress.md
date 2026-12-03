@@ -454,3 +454,20 @@ Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
 - test_vcs_lookup: `14 passed in 1.81s`
 
 No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #678 at `79f6793`
+**Depth**: Standard (reason: whole PR, about 1070 lines across 23 files, including the tool's source, tests and pyproject extras; the scope was the fix diff 11e2b308..79f67932 and its effect on the whole change)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The fix diff (9a827045, d5f19d79) resolves both triage-round-2 suggestions. `REAL_VCS = gitenv.find_vcs()` runs at import, before any fixture narrows PATH or moves `sys.executable`; conftest and helpers change neither at import. The stub's `echo 'label' "$*"` writes the same line as before, so the tests' `split()` asserts still hold, and the label, log path and `REAL_VCS` are shlex-quoted. The README sentence now matches `find_program` (only non-empty absolute PATH entries, then beside Python). tests/test_vcs_lookup.py passed in venv673 (`repos_manifest.__file__` in this worktree): 14 passed. flake8 (max-line-length 100) is clean. The PR has no reviews, comments or CI checks.
+
+Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found no must-fix. Dropped: plan departures (`Tools` return, shared finder for `find_colcon`, no PyPI or local pipx line), already recorded in the PR body; `test_show_system.py:256`, whose stand-in raises before returning; argparse wrapping the `--version` text, which needs COLUMNS narrower than the version string; the missing `>=1.1.7` floor in the install hint, which installs the latest vcs2l into an environment that has none; a `vcs` with an `env`-based shebang under the narrowed test PATH, and conftest's `shutil.which` over `_TEST_PATH`, both in place before this PR (conftest is unchanged) and outside it. The fresh Claude adversarial check of the fix diff found nothing.
+
+### Findings
+- [ ] (suggestion) The PR body's Reviews line ends at the PR-mode approval at 11e2b308; add that triage round 2 found two suggestions (test `REAL_VCS` lookup and quoting, README absolute PATH entries), fixed in 9a827045 and d5f19d79 — PR #678 body
