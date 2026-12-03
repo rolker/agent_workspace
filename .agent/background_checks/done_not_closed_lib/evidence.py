@@ -296,7 +296,6 @@ class GitEvidence(EvidenceReader):
         res = self._run(rx.argv_show_blob(r.path, r.sha, path))
         if res.rc != 0 and not (res.cut or res.timed_out):
             raise self._failed(r, res, "%s could not be read" % path)
-        self._saw(repo, "file", path)
         partial = res.cut or res.timed_out
         text = (_whole_lines(res.out) if partial else res.out).splitlines()
         try:
@@ -310,9 +309,13 @@ class GitEvidence(EvidenceReader):
                 len(text),
                 why,
             )
-        body = "\n".join(
-            "%d: %s" % (n, line) for n, line in enumerate(text[s - 1 : s - 1 + READ_LINES], s)
-        )
+        shown = text[s - 1 : s - 1 + READ_LINES]
+        if shown:
+            # Shown only when at least one whole line was returned: a start
+            # past the end, or a read cut before its first line ended,
+            # shows nothing of the file.
+            self._saw(repo, "file", path)
+        body = "\n".join("%d: %s" % (n, line) for n, line in enumerate(shown, s))
         if partial:
             return body + "\n[%s: only its first %d lines could be read]" % (why, len(text))
         return body + "\n[%d lines in the file]" % len(text)

@@ -239,8 +239,10 @@ reason kept in the state) while the run goes on.
 Citations. A finding's citation counts only when both hold:
 
 - this item's own tool results showed it to the model: a commit that a search listed or whose text or
-  diff it read, or a file that a search matched, a read opened, or a change's stat or diff named, in
-  the part of the result the model was given (a cut result shows less), never another item's results;
+  diff it read, or a file that a search matched, a read returned at least one whole line of, or a
+  change's stat or diff named in a file header (a diff's added line that looks like a header names
+  nothing), in the part of the result the model was given (a cut result shows less), never another
+  item's results;
 - it is a change made since the item was written: a commit is named by its id (hex, 7 or more digits;
   `HEAD` or a branch name never verifies), is reachable from the default branch, and was committed
   after the item was written; a file exists at the default branch, is not under `.agent/work-plans/`

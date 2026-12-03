@@ -901,6 +901,28 @@ class EvidenceTest(Base):
         self.assertIn("+widget line 000001", out)
         self.assertIn("[the diff was cut at 200 KB", out)
 
+    def test_read_with_no_line_shows_no_file(self):
+        """Suggestion (PR review at 6564950): a read marks its file as shown
+        only when it returned at least one whole line: never for a start
+        past the end, nor for a read cut before its first line ended."""
+        git(self.fx.beta, "checkout", "-q", "main")
+        write(os.path.join(self.fx.beta, "one.txt"), "w" * (rx.OUTPUT_LIMIT + 1024) + "\n")
+        git(self.fx.beta, "add", "-A")
+        git(self.fx.beta, "commit", "-q", "-m", "one long line")
+        e = self.fx.evidence()
+
+        def files():
+            return [(r, v) for r, k, v, _ in e.shown if k == "file"]
+
+        out = tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt", "start": 50})
+        self.assertNotIn("1: ", out)
+        self.assertEqual(files(), [], "past the end")
+        out = tl.call(e, "read_file", {"repo": "beta", "path": "one.txt"})
+        self.assertIn("past the part that could be read", out)
+        self.assertEqual(files(), [], "cut before its first line ended")
+        tl.call(e, "read_file", {"repo": "alpha", "path": "frob.txt"})
+        self.assertEqual(files(), [("alpha", "frob.txt")], "a line was returned")
+
     def test_ignored_work_plans(self):
         write(
             os.path.join(self.fx.beta, ".agent", "work-plans", "issue-1", "plan.md"),
