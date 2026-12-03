@@ -27,11 +27,12 @@ def find_program(name: str, also: Sequence[str] = ()) -> Optional[str]:
     """`name` as an absolute path, looked for in the absolute entries of PATH and then in
     `also`. Empty and relative entries of PATH are passed over: they would be read against
     whatever directory the program is later run in, not the directory the tool was started
-    in."""
+    in. The path is the one `shutil.which` found, not collapsed with `abspath`: in an entry
+    such as `/opt/link/../bin`, `..` is taken after `link` is followed, and collapsing it would
+    name another file."""
     entries = os.environ.get("PATH", "").split(os.pathsep) + list(also)
     usable = [entry for entry in entries if entry and os.path.isabs(entry)]
-    found = shutil.which(name, path=os.pathsep.join(usable)) if usable else None
-    return os.path.abspath(found) if found is not None else None
+    return shutil.which(name, path=os.pathsep.join(usable)) if usable else None
 
 
 def beside_python() -> str:

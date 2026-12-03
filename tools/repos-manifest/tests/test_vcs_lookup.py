@@ -82,6 +82,18 @@ def test_find_program_passes_over_empty_and_relative_path_entries(tmp_path, monk
     assert gitenv.find_program("vcs", ["rel"]) is None
 
 
+def test_find_program_runs_the_file_found_through_a_link_and_dot_dot(tmp_path, monkeypatch):
+    # PATH entry `<tmp>/link/../bin` with `link` -> `real/sub` is `real/bin`; collapsing the
+    # `..` first would give `<tmp>/bin`, another file.
+    real = _recording_vcs(tmp_path / "real" / "bin", tmp_path / "log", "real")
+    (tmp_path / "real" / "sub").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real" / "sub")
+    _recording_vcs(tmp_path / "bin", tmp_path / "log", "decoy")
+    monkeypatch.setenv("PATH", str(tmp_path / "link" / ".." / "bin"))
+    found = gitenv.find_program("vcs")
+    assert found is not None and os.path.samefile(found, real)
+
+
 def test_beside_python_is_empty_when_python_does_not_know_its_path(monkeypatch):
     monkeypatch.setattr(sys, "executable", "")
     assert gitenv.beside_python() == ""
