@@ -1558,6 +1558,51 @@ class LoopTest(Base):
         jd._note_shown(e, f"alpha {other[:12]} 2026 other", seen)  # pylint: disable=W0212
         self.assertEqual(seen, {("alpha", "commit", other[:12])})
 
+    def test_files_cited_from_a_diff_with_spaced_and_quoted_names(self):
+        """Suggestion (pre-push review at b37065b): git writes a path with a
+        space in a diff header as `+++ b/a b.txt<TAB>`, and a path with a
+        `"` or `\\` quoted, as `+++ "b/q\\"u.txt"`. Each is recorded as the
+        path itself, so a file seen only through change_diff can be cited."""
+        a = self.fx.alpha
+        git(a, "checkout", "-q", "main")
+        write(os.path.join(a, "a b.txt"), "spaced\n")
+        write(os.path.join(a, 'q"u.txt'), "quoted\n")
+        write(os.path.join(a, "b\\s.txt"), "backslash\n")
+        git(a, "add", "-A")
+        git(a, "commit", "-q", "-m", "spaced and quoted names")
+        sha = git(a, "rev-parse", "HEAD")
+        cited = [
+            {"repo": "alpha", "kind": "file", "ref": n, "note": "seen in the diff"}
+            for n in ("a b.txt", 'q"u.txt', "b\\s.txt")
+        ]
+        j = self.judge(
+            FakeChat(
+                [
+                    tool_call("change_diff", {"repo": "alpha", "ref": sha}),
+                    say("ok"),
+                    verdict("done", "x", cited),
+                ]
+            )
+        )
+        out = j.judge(self.item(), "p")
+        self.assertEqual(
+            sorted(c["ref"] for c in out["cited"]), ["a b.txt", "b\\s.txt", 'q"u.txt'], out
+        )
+
+    def test_diff_header_paths(self):
+        """The `+++` side of a diff header, plain, tab-ended or quoted; the
+        `---` side and /dev/null name no file at the default ref."""
+        p = ev._diff_new_path  # pylint: disable=protected-access
+        self.assertEqual(p("+++ b/x.txt"), "x.txt")
+        self.assertEqual(p("+++ b/a b.txt\t"), "a b.txt")
+        self.assertEqual(p('+++ "b/q\\"u.txt"'), 'q"u.txt')
+        self.assertEqual(p('+++ "b/b\\\\s.txt"'), "b\\s.txt")
+        self.assertEqual(p('+++ "b/t\\tb.txt"'), "t\tb.txt")
+        self.assertEqual(p('+++ "b/\\303\\251.txt"'), "é.txt")
+        self.assertIsNone(p("+++ /dev/null"))
+        self.assertIsNone(p("--- a/x.txt"))
+        self.assertIsNone(p('+++ "b/unterminated'))
+
     def test_at_most_max_cites_checked(self):
         cited = [
             {"repo": "alpha", "kind": "file", "ref": f"nope{n}", "note": "n"} for n in range(20)

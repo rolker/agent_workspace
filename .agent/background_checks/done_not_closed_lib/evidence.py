@@ -261,8 +261,9 @@ class GitEvidence(EvidenceReader):
             raise self._failed(r, res, "the diff of %s could not be read" % sha[:12])
         self._saw(repo, "commit", sha)
         for line in res.out.splitlines():
-            if line.startswith("+++ b/"):
-                self._saw(repo, "file", line[len("+++ b/") :], line)
+            name = _diff_new_path(line)
+            if name:
+                self._saw(repo, "file", name, line)
         if res.cut or res.timed_out:
             return res.out + _partial_note(res, "the diff")
         return res.out or "no changes%s in %s" % (" to " + path if path else "", sha[:12])
@@ -399,6 +400,43 @@ def grep_records(out, prefix):
         records.append((path, out[a + 1 : b], out[b + 1 : c]))
         pos = c + 1
     return records
+
+
+_C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def _diff_new_path(line):
+    """The path a diff's `+++ b/<path>` header names, or None. git ends the
+    path with a tab when it holds a space (`+++ b/a b.txt<TAB>`), and
+    quotes a path with a `"`, a backslash or a control character
+    C-style (`+++ "b/q\\"u.txt"`); both are read back to the path itself.
+    The `--- a/` side is left: a path only there was deleted or renamed
+    away, so it is no file at the default ref and exists() refuses it;
+    `+++ /dev/null` names no file."""
+    if line.startswith("+++ b/"):
+        path = line[len("+++ b/") :]
+        return path[:-1] if path.endswith("\t") else path
+    if not (line.startswith('+++ "b/') and line.endswith('"') and len(line) > len('+++ "b/')):
+        return None
+    body, out, i = line[len('+++ "b/') : -1], bytearray(), 0
+    while i < len(body):
+        c = body[i]
+        if c == '"':
+            return None
+        if c != "\\":
+            out += c.encode("utf-8")
+            i += 1
+            continue
+        nxt = body[i + 1 : i + 2]
+        if nxt in _C_ESCAPES:
+            out.append(_C_ESCAPES[nxt])
+            i += 2
+        elif len(body[i + 1 : i + 4]) == 3 and all(d in "01234567" for d in body[i + 1 : i + 4]):
+            out.append(int(body[i + 1 : i + 4], 8) & 0xFF)
+            i += 4
+        else:
+            return None
+    return out.decode("utf-8", "replace") or None
 
 
 def _shown_path(path):
