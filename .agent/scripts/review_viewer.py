@@ -709,7 +709,7 @@ def check_paths(
             if _same_file(wpath, ipath, wwhat, iname):
                 raise UsageError(
                     f"the {wname} would overwrite the {iname} ({wpath}); "
-                    "choose another --notes path"
+                    "pass --notes with another path"
                 )
 
 

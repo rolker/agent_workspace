@@ -503,7 +503,8 @@ class CheckPathsTest(TempDirTest):
         rv.check_paths(self.draft, self.dir / "sub" / "r.notes.md", self.old)
 
     def test_notes_is_the_draft(self):
-        self.refused(self.draft, needle="notes file would overwrite the draft")
+        message = self.refused(self.draft, needle="notes file would overwrite the draft")
+        self.assertIn("pass --notes with another path", message)
 
     def test_notes_through_another_spelling(self):
         self.refused(self.dir / "sub" / ".." / "plan.md", needle="overwrite the draft")
@@ -791,6 +792,17 @@ class CliTest(TempDirTest):
         self.assertEqual(code, 1, stderr)
         self.assertIn(f"the notes path is a folder, not a file: {notes}", stderr)
         self.assertNotIn("--notes", stderr)
+
+    def test_default_notes_on_previous_advises_passing_notes(self):
+        """No --notes given: the advice is to pass one, not to "choose another"."""
+        draft = self.draft()
+        previous = Path(str(draft.resolve()) + ".notes.md")
+        previous.write_text("old\n", encoding="utf-8")
+        code, stderr = self.run_main([str(draft), "--previous", str(previous)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn("notes file would overwrite the --previous file", stderr)
+        self.assertIn("pass --notes with another path", stderr)
+        self.assertNotIn("choose another", stderr)
 
     @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
     @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
