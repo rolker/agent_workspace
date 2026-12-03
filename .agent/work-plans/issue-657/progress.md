@@ -333,3 +333,16 @@ Before it, main (66735fa4, after #652 part 2, pull request 658) was merged into 
 
 ### Actions
 - [x] Six-path case asserts Path 3's empty-cell lines C2, C4, C5 read `unchecked` with check `none` — `.agent/scripts/tests/test_sitrep_checks.sh:2417`. Shown to bite: in a scratch copy with the expectation changed so C4 reads `false`, the new assertion failed (`(paths) Path 3 empty cells got 'C2 unchecked none ...'`). Suite on the real file: `test_sitrep_checks: 310 passed, 0 failed`. Full pre-commit pass left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 08:37 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #660 at `af88cb10`
+**Depth**: Standard (reason: whole-diff classification unchanged; this fix round is a narrow re-check of the main merge and one test assertion, no cross-model dispatch)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. Merge 75220de9: design.md Change log keeps both sides' rows (main's two 652 rows, then the #657 rows, then one merge row whose count 1470 equals wc -l); main's adapter/registration/manifest-design changes touch no sentence this branch changed. sitrep_checks.sh --no-follow gives 7 path, 19 line, 11 deferral rows. ee2bbfe9 asserts C2, C4, C5 read unchecked/none exactly as the finding asked; test_sitrep_checks.sh: 310 passed, 0 failed.
