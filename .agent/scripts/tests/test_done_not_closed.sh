@@ -117,7 +117,8 @@ make_sandbox() {
     gitq -C "$ws" commit --quiet -m sandbox
     printf '#!/bin/sh\necho 5\n' > "$d/bin/idle"
     chmod +x "$d/bin/idle"
-    # The stub gh: `repo view <slug>` answers the permission in
+    # The stub gh: `repo view github.com/<slug>` (a bare slug fails: the
+    # host is always named) answers the permission in
     # <dir>/gh/perm-<owner>_<repo> (absent: fails); `issue list -R
     # github.com/<slug> --state open` prints <dir>/gh/issues-<owner>_<repo>
     # (absent: []); sitrep_carried.sh's lists get []. Each call is logged.
@@ -127,7 +128,8 @@ echo "\$*" >> "$d/gh/log"
 slugfile() { echo "\${1//\//_}"; }
 case "\$1 \$2" in
     "repo view")
-        f="$d/gh/perm-\$(slugfile "\$3")"
+        [ "\${3#github.com/}" != "\$3" ] || { echo "stub gh: no host named" >&2; exit 1; }
+        f="$d/gh/perm-\$(slugfile "\${3#github.com/}")"
         [ -f "\$f" ] || { echo "no such repository" >&2; exit 1; }
         cat "\$f" ;;
     "issue list")
