@@ -346,3 +346,20 @@ Before it, main (66735fa4, after #652 part 2, pull request 658) was merged into 
 
 ### Findings
 - [ ] No issues found. LGTM. Merge 75220de9: design.md Change log keeps both sides' rows (main's two 652 rows, then the #657 rows, then one merge row whose count 1470 equals wc -l); main's adapter/registration/manifest-design changes touch no sentence this branch changed. sitrep_checks.sh --no-follow gives 7 path, 19 line, 11 deferral rows. ee2bbfe9 asserts C2, C4, C5 read unchecked/none exactly as the finding asked; test_sitrep_checks.sh: 310 passed, 0 failed.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 08:38 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #660 at `9475558`
+**Sources**: 1 (Local Review @ `9475558` approved, no findings; no Copilot review requested; cold read ran earlier and its findings were settled in earlier entries)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. Two earlier entries (Local Review (Pre-Push) @ `a0a292c`, Local Review @ `ee528a2`) are stale for this head and were settled in earlier rounds (assertion added in ee2bbfe9).
+
+### False positives
+None.
