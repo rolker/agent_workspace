@@ -260,7 +260,7 @@ Python running it, where the `vcs` extra installs vcs2l along with the tool:
 .venv/bin/pip install -e '.[vcs]'
 ```
 
-With pipx the extra is named when the tool is installed, and with uv tool vcs2l is named with
+With pipx the extra is named when the tool is installed, and with uv tool, vcs2l is named with
 `--with`, here from this directory:
 
 ```bash

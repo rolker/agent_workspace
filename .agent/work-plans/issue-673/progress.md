@@ -689,7 +689,7 @@ Dropped:
 The four suggestions of the previous Integrated Review are fixed at `05e6eec` (checked in the code: README "for the `.venv` install above" and the uv line, `_Version` action in cli.py with a test_cli.py test, `RUNNER_PATH` given back to the real `vcs` in test_vcs_lookup.py).
 
 ### Findings
-- [ ] (suggestion, Local Review @ `05e6eec`) "and with uv tool vcs2l is named with `--with`" runs "uv tool" into "vcs2l"; put a comma after "uv tool". — `tools/repos-manifest/README.md:263`
+- [x] (suggestion, Local Review @ `05e6eec`) "and with uv tool vcs2l is named with `--with`" runs "uv tool" into "vcs2l"; put a comma after "uv tool". — `tools/repos-manifest/README.md:263`
 
 ### False positives
 
