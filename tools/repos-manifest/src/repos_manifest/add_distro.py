@@ -1172,20 +1172,20 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
             resume_move(system, stopped, name, run)
         config = read_config(system)
         check_system(system, config, name)
-        env = None
+        env = vcs = None
         move = None
         if config.layout == LAYOUT_FLAT:
             # git checks every clone that moves, so the tools are checked first.
-            env = require_tools()
+            vcs, env = require_tools()
             move = plan_move(system, config, name, env)
         elif isinstance(config.manifest, GitLocation):
             # git reads the manifest, so the tools are checked before the read.
-            env = require_tools()
+            vcs, env = require_tools()
         manifest = _manifest_for(system, config, env, run)
         layout_config = move.config if move is not None else config
         wanted, plan = _planned(system, config, layout_config, manifest, name, run)
-        if env is None:
-            env = require_tools()
+        if env is None or vcs is None:
+            vcs, env = require_tools()
         if not yes and not sys.stdin.isatty():
             raise Refusal(
                 "the input is not a terminal, so add-distro cannot ask before it adds the distro",
@@ -1210,11 +1210,18 @@ def _add_distro(name: str, yes: bool, run: _Run) -> int:
             config = read_config(system)
             manifest = _manifest_for(system, config, env, run)
             wanted, plan = _planned(system, config, config, manifest, name, run)
-        return _record_and_sync(system, config, wanted, plan, name, env, run)
+        return _record_and_sync(system, config, wanted, plan, name, env, vcs, run)
 
 
 def _record_and_sync(
-    system: Path, config: Config, wanted: Config, plan, name: str, env: Env, run: _Run
+    system: Path,
+    config: Config,
+    wanted: Config,
+    plan,
+    name: str,
+    env: Env,
+    vcs: str,
+    run: _Run,
 ) -> int:
     with reporting_oserror():
         with hold_config_lock(system):
@@ -1242,7 +1249,7 @@ def _record_and_sync(
                 ) from None
         try:
             with reporting_oserror():
-                results = sync_distros(system, config, plan, env)
+                results = sync_distros(system, config, plan, env, vcs)
         except ManifestError as exc:
             raise ManifestError(f"{exc}; distro {name} is recorded: {finish(name)}") from None
     code = closing(results, finish(name))

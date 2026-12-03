@@ -416,7 +416,7 @@ def test_the_environment_keeps_configuration_and_drops_the_config_file(vcs, monk
     monkeypatch.setenv("GIT_CONFIG", "/elsewhere/config")
     monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'core.abbrev'='12'")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
-    env = sync.require_tools()
+    env = sync.require_tools().env
     assert "GIT_CONFIG" not in env
     assert env["GIT_CONFIG_PARAMETERS"] == "'core.abbrev'='12'"
     assert env["GIT_CONFIG_COUNT"] == "0"

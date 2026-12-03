@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 import yaml
 
@@ -88,10 +88,18 @@ def require_vcs() -> str:
     return vcs
 
 
-def require_tools() -> Env:
+class Tools(NamedTuple):
+    """What `require_tools` checked: the `vcs` every clone of the run is made with, by its
+    absolute path, and the environment every `vcs` and `git` of the run is given."""
+
+    vcs: str
+    env: Env
+
+
+def require_tools() -> Tools:
     """`vcs` is on PATH or beside the Python running this tool, `git` is on PATH, and `vcs
-    --version` runs; what it prints is not read. Returns the environment every `vcs` and `git`
-    of the run is given (`gitenv.require_git`)."""
+    --version` runs; what it prints is not read. Returns that `vcs` and the environment every
+    `vcs` and `git` of the run is given (`gitenv.require_git`)."""
     vcs = require_vcs()
     try:
         works = (
@@ -108,7 +116,7 @@ def require_tools() -> Env:
         works = False
     if not works:
         raise Refusal(f"`{vcs} --version` does not run", "Repair or reinstall vcs2l or vcstool")
-    return require_git()
+    return Tools(vcs, require_git())
 
 
 def sweep_temporaries(directory: Path) -> None:
@@ -159,12 +167,12 @@ def one_repo_text(layer_text: str, key: str) -> str:
     return yaml.safe_dump({"repositories": {key: entry}}, default_flow_style=False, width=4096)
 
 
-def vcs_import(directory: Path, text: str, env: Env) -> Tuple[int, str]:
-    """`vcs import <directory>` with `text` on stdin; its exit status and what it printed. A
-    prompt of git or ssh goes to the terminal. The `vcs` run is the one `require_tools` found,
-    by its absolute path."""
+def vcs_import(vcs: str, directory: Path, text: str, env: Env) -> Tuple[int, str]:
+    """`<vcs> import <directory>` with `text` on stdin; its exit status and what it printed. A
+    prompt of git or ssh goes to the terminal. `vcs` is the absolute path `require_tools`
+    checked, so every clone of a run is made with that one, and it is not looked up again."""
     done = subprocess.run(
-        [require_vcs(), "import", str(directory)],
+        [vcs, "import", str(directory)],
         input=text,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -206,12 +214,13 @@ def clone_repo(
     repo: Selected,
     text: str,
     env: Env,
+    vcs: str,
     record: Callable[[str], None],
 ) -> RepoResult:
     """Clone one repo to `src/<key>` unless something is there. Whatever stops a repo from
     being put in place makes an optional repo skipped and any other repo failed; this is the
     one place that decides it."""
-    result = _put_in_place(system, src, repo, text, env, record)
+    result = _put_in_place(system, src, repo, text, env, vcs, record)
     if result.outcome == FAILED and repo.optional:
         result.outcome = SKIPPED
     return result
@@ -223,6 +232,7 @@ def _put_in_place(
     repo: Selected,
     text: str,
     env: Env,
+    vcs: str,
     record: Callable[[str], None],
 ) -> RepoResult:
     """`record` is given the clone's commit and writes it to the state; the stop signals are
@@ -244,7 +254,7 @@ def _put_in_place(
         tempfile.mkdtemp(prefix=f"{TEMP_PREFIX}{os.getpid()}-", dir=system / SYSTEM_DIR)
     )
     try:
-        status, printed = vcs_import(temporary, text, env)
+        status, printed = vcs_import(vcs, temporary, text, env)
         if status != 0:
             detail = f"vcs import exited {status}:\n{printed.rstrip()}"
             return RepoResult(shown, FAILED, detail, fetch=True)
@@ -423,7 +433,7 @@ def present_repo(
     return RepoResult(shown, outcome, done.detail, done.commit, done.fetch, layer, place)
 
 
-def sync_distro(system: Path, config: Config, planned: Planned, env: Env) -> DistroResult:
+def sync_distro(system: Path, config: Config, planned: Planned, env: Env, vcs: str) -> DistroResult:
     """Bring one distro in line with what it resolved to, holding its lock throughout: write
     the resolved files built for it, clone what is missing, update what is there, record each
     repo. A lock held by a build or another sync of the distro is a `Refusal`, raised before
@@ -434,13 +444,13 @@ def sync_distro(system: Path, config: Config, planned: Planned, env: Env) -> Dis
     lock = hold_build_lock(system, distro, holder="sync")
     try:
         unchanged_under_lock(system, config, "nothing of it was changed")
-        return _sync_distro(system, config, planned, env, lock)
+        return _sync_distro(system, config, planned, env, vcs, lock)
     finally:
         os.close(lock)
 
 
 def _sync_distro(
-    system: Path, config: Config, planned: Planned, env: Env, lock: int
+    system: Path, config: Config, planned: Planned, env: Env, vcs: str, lock: int
 ) -> DistroResult:
     resolved, files = planned.resolved, planned.files
     distro = resolved.distro
@@ -477,7 +487,7 @@ def _sync_distro(
                 done = present_repo(system, parts, repo, layer.name, state, distro, env, lock)
             if done is None:
                 text = one_repo_text(files[f"{layer.name}.repos"], repo.key)
-                done = clone_repo(system, src, repo, text, env, record)
+                done = clone_repo(system, src, repo, text, env, vcs, record)
                 done.layer = layer.name
             result.repos.append(done)
             _say(done)
@@ -622,7 +632,11 @@ def report(result: DistroResult) -> None:
 
 
 def sync_distros(
-    system: Path, config: Config, plan: Sequence[Union[Planned, Reported]], env: Env
+    system: Path,
+    config: Config,
+    plan: Sequence[Union[Planned, Reported]],
+    env: Env,
+    vcs: str,
 ) -> List[DistroResult]:
     """Phase two of `init` and `sync`: one sweep of `.repos-manifest/`, then each distro, which
     writes only what phase one built. A distro phase one reported, or whose lock is held, is
@@ -635,7 +649,7 @@ def sync_distros(
             print(f"ERROR: {mask_urls(planned.problem)}", flush=True)
         else:
             try:
-                result = sync_distro(system, config, planned, env)
+                result = sync_distro(system, config, planned, env, vcs)
             except Refusal as exc:
                 distro = planned.resolved.distro
                 result = DistroResult(distro, reported=str(exc))
@@ -798,11 +812,11 @@ def _sync(named_distros: Sequence[str], changing: List[bool]) -> int:
         distros = distros_for(system, config, named_distros, cwd)
         if isinstance(config.manifest, GitLocation):
             # git is needed to read the manifest, so the tools are checked before the read.
-            env = require_tools()
+            vcs, env = require_tools()
             plan = resolve_all(system, config, distros, env=env)
         else:
             plan = resolve_all(system, config, distros)
-            env = require_tools()
+            vcs, env = require_tools()
         changing.append(True)
-        results = sync_distros(system, config, plan, env)
+        results = sync_distros(system, config, plan, env, vcs)
     return closing(results)

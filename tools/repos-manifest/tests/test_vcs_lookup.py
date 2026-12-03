@@ -116,10 +116,22 @@ def test_find_vcs_looks_beside_python_when_path_has_none(only_git, tmp_path, mon
     assert gitenv.find_vcs() == str(stub)
 
 
-def test_vcs_import_refuses_rather_than_run_a_bare_vcs(only_git, tmp_path, monkeypatch):
+def test_vcs_import_runs_the_vcs_it_is_given_not_one_looked_up_again(only_git, tmp_path):
+    log = tmp_path / "log"
+    _recording_vcs(only_git, log, "path")
+    given = _recording_vcs(tmp_path / "checked", log, "given")
+    (tmp_path / "into").mkdir()
+    status, printed = sync.vcs_import(
+        str(given), tmp_path / "into", "repositories: {}\n", dict(os.environ)
+    )
+    assert status == 0, printed
+    assert [line.split()[:2] for line in log.read_text().splitlines()] == [["given", "import"]]
+
+
+def test_require_tools_refuses_when_no_vcs_is_found(only_git, tmp_path, monkeypatch):
     no_vcs_beside_interpreter(monkeypatch, tmp_path)
     with pytest.raises(Refusal, match="`vcs` is not found on PATH or in"):
-        sync.vcs_import(tmp_path / "into", "repositories: {}\n", dict(os.environ))
+        sync.require_tools()
 
 
 # --- init and sync ------------------------------------------------------------------------
