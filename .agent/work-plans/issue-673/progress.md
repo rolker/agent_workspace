@@ -717,3 +717,28 @@ Open box of the Integrated Review at 174b8609: tools/repos-manifest/README.md:26
 - [x] Comma after "uv tool" in "and with uv tool, vcs2l is named with `--with`" (db439cb) — `tools/repos-manifest/README.md:263`
 
 README only: no tests run, none needed; the full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 15:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a26676bb7980c4c6d, resume 3 of 3)
+
+**PR**: #678 at `aef8b16`
+**Depth**: Standard (reason: whole PR, about 1110 lines across 23 files, including the tool's source, tests and pyproject extras. The fix diff 05e6eece..aef8b168 is one README line, but a fix round is classified on the whole diff and never lowered below it (review_depth_classification.md, Fix-Round Re-Reviews). The handoff did not name a round-3 convergence check, so cross-model ran.)
+**Must-fix**: 0 | **Suggestions**: 0
+
+db439cbd adds the comma: "and with uv tool, vcs2l is named with `--with`". The sentence now reads correctly and agrees with the two commands under it and with the repair paragraph after them. The fresh Claude adversarial check found nothing. The PR has no reviews, comments or CI checks. No tests were run for this docs-only line.
+
+Cross-model ran on the whole PR diff. Gemini (EXIT=0) and Codex (EXIT=0) found no must-fix.
+
+Dropped:
+- the `Tools` plan departure and `test_show_system.py:256`, and a relative `sys.executable`, all ruled on before;
+- conftest's lookup, unchanged by this PR, as ruled at 14:44;
+- one `vcs` path per run: deliberate, documented at `vcs_import`, and recorded in the PR body;
+- `shutil.which` returning an executable FIFO named `vcs` on PATH, which is not a real setup;
+- docs/design.md:923-925 saying the `vcs` extra installs vcs2l "under pipx, uv tool or a virtual environment", while the README's uv line uses `--with vcs2l`. The sentence is about where vcs2l lands (beside Python), which holds either way, so this is a wording nit.
+
+### Findings
+- [ ] No issues found. LGTM.
