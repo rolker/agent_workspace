@@ -1100,3 +1100,25 @@ Fix diff 7f328c5d..6564950a read in full with change_diff, exists, check_path, c
 - `bash .agent/scripts/tests/test_background_checks.sh` (after the runner change in 6a1abc4e, the last runner change): `=== Results: 235 passed, 0 failed ===`.
 - shellcheck at warning level on the shim: clean. black, flake8 and pylint passed in each commit's hooks.
 - The full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 09:13 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #659 at `a08d2853`
+**Depth**: Deep (reason: whole diff 6996+/146- across 22 files, security-relevant read-only exec wrapper fed untrusted issue text and model output; fix-round re-review, tier not lowered)
+**Must-fix**: 1 | **Suggestions**: 7
+
+All six fixes of 505b5651..a08d2853 hold, and each new test fails with its fix reverted (adversarial pass, reverting each in a scratch copy). mark-wrong: the runner stores each finding object whole and checks only the required fields, BG_RESULTS is the file run_root writes, and a missing file, bad JSON, unpublished id or bad fingerprint is refused. `readonly_exec.py resolve` and read-file are called with `-I -B`, take only BG_REPOS paths and the resolved default ref (absolute repo, a ref starting `-` refused, `--end-of-options`), and load_repos takes the pinned value only when it matches SHA_RE and resolves to itself; sitrep_carried.sh accepts a sha as `--ref`. step_time falls back to the cap on a non-numeric BG_DEADLINE, gives 0 (not started, `no_time`) with no time left, and both `timeout -k 5` calls use it. The `__pycache__` under done_not_closed_lib/ (evidence and readonly_exec .pyc, 08:20:51 and 08:20:55) was written by the previous PR-mode reviewer's two ad hoc `python3 -I -c` imports at those exact seconds (session transcript); `-I` does not imply `-B`. No code path writes it: the shim runs `python3 -I -B` everywhere, main.py sets dont_write_bytecode before its imports, and the helpers' `python3 -c` code imports only the standard library. Checks: on a git-archive copy of a08d2853, test_done_not_closed_unit.sh Ran 96 OK, test_done_not_closed.sh 49 passed 0 failed, test_background_checks.sh 235 passed 0 failed; flake8 (100) clean on the library and its test; shellcheck --severity=warning clean on the shim, runner and both shell tests. Cross-model: codex completed (whole PR; one must-fix confirmed and reproduced, one false positive: sitrep_carried's plain-git roadmap read cannot lazy-fetch because the wrapped read at the same sha already found the blob local; three already deferred); gemini failed (agy: empty response, a Bash tool call auto-denied in headless mode).
+
+### Findings
+- [ ] (must-fix, codex, reproduced) Roadmap blame runs `--line-porcelain` under the 200 KiB OUTPUT_LIMIT; the workspace's own docs/roadmap.md (731 lines) gives 406 KB, so the call is cut (rc -9), blame_times returns {}, every roadmap item has no written date and no citation of it can verify. Use a larger fixed limit or `--porcelain` and keep whole records of a cut read, with a test past the limit — `.agent/background_checks/done_not_closed_lib/evidence.py:370`
+- [ ] (suggestion, codex) change_diff marks the commit shown before looking at the output, so a path-limited diff with no changes or a call cut before any output still counts it as shown; mirror the read_file rule — `.agent/background_checks/done_not_closed_lib/evidence.py:262`
+- [ ] (suggestion, codex) A standing `partly done` is not judged again when a repo moves, so it stays after the rest ships while the item is open (documented design choice; worth reconsidering) — `.agent/background_checks/done_not_closed_lib/state.py:165`
+- [ ] (suggestion) The roadmap sha is pinned by repo name; a second BG_REPOS entry with the same name is also resolved at it; key it by path — `.agent/background_checks/done_not_closed_lib/main.py:91`
+- [ ] (suggestion) sitrep_carried.sh keeps its own 60 s SITREP_CARRIED_DEADLINE when `t` is shorter, so `timeout` kills it before it can print `carried=incomplete` with the rows it has; pass a deadline under `t` — `.agent/background_checks/done_not_closed:161`
+- [ ] (suggestion, codex) load_repos' ref resolutions and partial-clone checks use the 60 s per-call timeout, not BG_DEADLINE — `.agent/background_checks/done_not_closed_lib/main.py:106`
+- [ ] (suggestion) The sandbox copies `.agent/background_checks` with `cp -r`, so an ignored `__pycache__` in the developer's tree fails "no bytecode written into the workspace copy" falsely; copy tracked files only or prune `__pycache__` before the run — `.agent/scripts/tests/test_done_not_closed.sh:107`
+- [ ] (suggestion) The skip-in-time bound, clock-skew shortcut, own-session children and pr_source-before-permission findings stay as deferred earlier; codex raised them again as must-fix, not re-opened here — `.agent/background_checks/done_not_closed:155`
