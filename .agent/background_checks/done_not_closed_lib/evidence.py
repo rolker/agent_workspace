@@ -409,13 +409,16 @@ def _diff_new_path(line):
     """The path a diff's `+++ b/<path>` header names, or None. git ends the
     path with a tab when it holds a space (`+++ b/a b.txt<TAB>`), and
     quotes a path with a `"`, a backslash or a control character
-    C-style (`+++ "b/q\\"u.txt"`); both are read back to the path itself.
-    The `--- a/` side is left: a path only there was deleted or renamed
-    away, so it is no file at the default ref and exists() refuses it;
-    `+++ /dev/null` names no file."""
+    C-style (`+++ "b/q\\"u.txt"`), with the tab after the closing quote
+    when the path also holds a space (`+++ "b/a \\"b.txt"<TAB>`); each is
+    read back to the path itself. The `--- a/` side is left: a path only
+    there was deleted or renamed away, so it is no file at the default ref
+    and exists() refuses it; `+++ /dev/null` names no file."""
     if line.startswith("+++ b/"):
         path = line[len("+++ b/") :]
         return path[:-1] if path.endswith("\t") else path
+    if line.endswith("\t"):
+        line = line[:-1]
     if not (line.startswith('+++ "b/') and line.endswith('"') and len(line) > len('+++ "b/')):
         return None
     body, out, i = line[len('+++ "b/') : -1], bytearray(), 0

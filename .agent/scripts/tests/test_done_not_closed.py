@@ -1568,12 +1568,14 @@ class LoopTest(Base):
         write(os.path.join(a, "a b.txt"), "spaced\n")
         write(os.path.join(a, 'q"u.txt'), "quoted\n")
         write(os.path.join(a, "b\\s.txt"), "backslash\n")
+        # Quoted and holding a space: git ends the header `"<TAB>`.
+        write(os.path.join(a, 'sp "q.txt'), "both\n")
         git(a, "add", "-A")
         git(a, "commit", "-q", "-m", "spaced and quoted names")
         sha = git(a, "rev-parse", "HEAD")
         cited = [
             {"repo": "alpha", "kind": "file", "ref": n, "note": "seen in the diff"}
-            for n in ("a b.txt", 'q"u.txt', "b\\s.txt")
+            for n in ("a b.txt", 'q"u.txt', "b\\s.txt", 'sp "q.txt')
         ]
         j = self.judge(
             FakeChat(
@@ -1586,7 +1588,9 @@ class LoopTest(Base):
         )
         out = j.judge(self.item(), "p")
         self.assertEqual(
-            sorted(c["ref"] for c in out["cited"]), ["a b.txt", "b\\s.txt", 'q"u.txt'], out
+            sorted(c["ref"] for c in out["cited"]),
+            ["a b.txt", "b\\s.txt", 'q"u.txt', 'sp "q.txt'],
+            out,
         )
 
     def test_diff_header_paths(self):
@@ -1599,6 +1603,8 @@ class LoopTest(Base):
         self.assertEqual(p('+++ "b/b\\\\s.txt"'), "b\\s.txt")
         self.assertEqual(p('+++ "b/t\\tb.txt"'), "t\tb.txt")
         self.assertEqual(p('+++ "b/\\303\\251.txt"'), "é.txt")
+        # Quoted and holding a space (real git output): `"<TAB>` at the end.
+        self.assertEqual(p('+++ "b/sp \\"q.txt"\t'), 'sp "q.txt')
         self.assertIsNone(p("+++ /dev/null"))
         self.assertIsNone(p("--- a/x.txt"))
         self.assertIsNone(p('+++ "b/unterminated'))
