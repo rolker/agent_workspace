@@ -309,3 +309,15 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 - [ ] (suggestion, fix before merge, Local Review @ `ee528a2`, covers head via bookkeeping) The new six-path test asserts only F1/F2's rows; Path 3's empty cells C4 and C5 are unasserted, and the `P3 1/5` summary counts only true lines, so C4 or C5 reading `false` would pass. F1/F2 catch a blanket empty-cell regression, but not one that depends on the row before: C4 is the only empty cell right after a `false` row (C3), so a reader that carried the previous row's result into an empty cell would turn C4 false undetected. The test is new in this PR and the fix is one assertion beside the F1/F2 one: `awk -F'\t' '$1 == "line" && ($2 == "C2" || $2 == "C4" || $2 == "C5") { print $2 "\t" $3 "\t" $4 }'` equal to `C2\tunchecked\tnone\nC4\tunchecked\tnone\nC5\tunchecked\tnone` — `.agent/scripts/tests/test_sitrep_checks.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one open finding, a missing assertion in a test this pull request adds; the host may send findings back for fixes)
+**After**: findings
+**Decision**: address
+
+The Integrated Review after the cold read left one open finding: the new six-path case in `test_sitrep_checks.sh` (about line 2406) does not assert Path 3's empty-cell rows C2, C4 and C5, so a bug turning one of them false would pass. The fix pass adds that assertion.
+
+Before it, main (66735fa4, after #652 part 2, pull request 658) was merged into the branch by the host as 75220de9, on the owner's leave of 2026-12-02 for merges of main the permission system blocks for agents. The only conflict was docs/design.md's Change log: main's two rows kept first, this branch's row after them, and one merge row carrying the merged file's count (1470). On the merged tree: `test_skill_paths.sh` 293 passed, `test_sitrep_checks.sh` 309 passed, `check_design_anchors.sh` exit 0, and `sitrep_checks.sh --no-follow` gives 7 path, 19 line and 11 deferral rows.
