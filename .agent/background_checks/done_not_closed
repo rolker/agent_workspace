@@ -28,10 +28,12 @@
 #                     readonly_exec.py read-file: the wrapper's environment,
 #                     no lazy fetch, no protocol), its
 #                     status-table rows (roadmap_issue_rows), and the repo
-#                     name and path that hold it and the sha it was read
-#                     at: the ref is resolved once, here (readonly_exec.py
-#                     resolve), and the library reads that repo at this
-#                     sha without resolving its ref again
+#                     name of the repo that holds it, its path in that
+#                     repo, the sha it was read at and the repo's path
+#                     (resolved): the ref is resolved once, here
+#                     (readonly_exec.py resolve), and the library reads the
+#                     repo at that path at this sha without resolving its
+#                     ref again
 #   carried.txt       sitrep_carried.sh's output (stale rows, part-merged
 #                     issues), or `carried=no_time` when it was skipped or
 #                     cut for lack of time
@@ -143,7 +145,8 @@ prepare() {
             && python3 -I -B "$LIB/readonly_exec.py" read-file "$best_path" "$best_sha" "$rel" \
                 > "$work/roadmap.md" 2>/dev/null; then
             roadmap_issue_rows "$work/roadmap.md" > "$work/roadmap.tsv"
-            printf '%s\t%s\t%s\n' "$best" "$rel" "$best_sha" > "$work/roadmap_repo.tsv"
+            printf '%s\t%s\t%s\t%s\n' "$best" "$rel" "$best_sha" "$best_path" \
+                > "$work/roadmap_repo.tsv"
         else
             echo "roadmap $rel in $best: not read at $best_ref" >&2
             rm -f "$work/roadmap.md"

@@ -1109,7 +1109,9 @@ class EvidenceTest(Base):
         self.assertEqual(res.returncode, 1)
         # The ref has moved on since the shim's read: the library keeps the
         # shim's sha, and starts no rev-parse of alpha's ref.
-        self.fx.write_work("roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{self.fx.frob}\n")
+        self.fx.write_work(
+            "roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{self.fx.frob}\t{self.fx.alpha}\n"
+        )
         rx.STARTED.clear()
         repos = {r.name: r for r in mn.load_repos(self.fx.work)}
         self.assertEqual(repos["alpha"].sha, self.fx.frob)
@@ -1118,10 +1120,30 @@ class EvidenceTest(Base):
             [a for a in rx.STARTED if self.fx.alpha in a and "main^{commit}" in a], rx.STARTED
         )
         # A sha that is no commit of the repo drops it, with the reason.
-        self.fx.write_work("roadmap_repo.tsv", "alpha\tdocs/roadmap.md\t" + "0" * 40 + "\n")
+        self.fx.write_work(
+            "roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{'0' * 40}\t{self.fx.alpha}\n"
+        )
         dropped = []
         self.assertEqual([r.name for r in mn.load_repos(self.fx.work, dropped)], ["beta"])
         self.assertIn("alpha: ", dropped[0])
+
+    def test_roadmap_sha_pinned_by_path(self):
+        """Suggestion (round 14): the roadmap's sha was pinned by repo name,
+        so a second repos.tsv entry of the same name was resolved at it too
+        (and dropped, the sha being none of its commits). It is pinned to
+        the entry at the path the shim wrote; the other resolves its ref."""
+        other = make_repo(self.fx.base, "alpha2", [("x", {"x.txt": "x\n"})], branch_work=False)
+        self.fx.write_repos(f"alpha\t{other}\tmain\t\n")
+        self.fx.write_work(
+            "roadmap_repo.tsv", f"alpha\tdocs/roadmap.md\t{self.fx.frob}\t{self.fx.alpha}\n"
+        )
+        dropped = []
+        repos = mn.load_repos(self.fx.work, dropped)
+        self.assertEqual(dropped, [])
+        shas = {(r.path, r.sha) for r in repos if r.name == "alpha"}
+        self.assertEqual(
+            shas, {(self.fx.alpha, self.fx.frob), (other, git(other, "rev-parse", "main"))}
+        )
 
     def test_shim_roadmap_read_never_fetches(self):
         """Suggestion (round 2): the shim read the roadmap with plain git

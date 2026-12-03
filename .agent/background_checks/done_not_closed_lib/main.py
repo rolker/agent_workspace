@@ -80,9 +80,10 @@ def read_text(path):
 def load_repos(work, dropped=None):
     """Repos from repos.tsv with their default ref resolved to a sha, except
     the repo that holds the roadmap: the shim resolved its ref once, read
-    the roadmap at that sha and wrote it in roadmap_repo.tsv, so that repo
-    is read at that sha (checked to be one of its commits) and its ref is
-    not resolved again. A repo that cannot be read is dropped with a line on
+    the roadmap at that sha and wrote it in roadmap_repo.tsv with the repo's
+    name and path, so the entry of that name at that path (never another
+    entry of the same name) is read at that sha (checked to be one of its
+    commits) and its ref is not resolved again. A repo that cannot be read is dropped with a line on
     stderr, and `<name>: <why>` added to `dropped` when given. Git runs with
     no global config, so a safe.directory entry there is not read: a repo
     another user owns is refused by git and dropped with that reason (the
@@ -90,9 +91,9 @@ def load_repos(work, dropped=None):
     rows = read_tsv(os.path.join(work, "repos.tsv"))
     rx.allow_repos([r[1] for r in rows if len(r) >= 3])
     pinned = {
-        r[0]: r[2]
+        (r[0], _real(r[3])): r[2]
         for r in read_tsv(os.path.join(work, "roadmap_repo.tsv"))[:1]
-        if len(r) >= 3 and rx.SHA_RE.match(r[2])
+        if len(r) >= 4 and rx.SHA_RE.match(r[2])
     }
     repos = []
     for r in rows:
@@ -100,12 +101,13 @@ def load_repos(work, dropped=None):
             continue
         name, path, ref = r[0], r[1], r[2]
         slug = r[3] if len(r) > 3 else ""
-        want = pinned.get(name, ref)
+        key = (name, _real(path))
+        want = pinned.get(key, ref)
         why = ""
         try:
             res = rx.run(rx.argv_resolve_commit(path, want))
             sha = res.out.strip()
-            if res.rc != 0 or not rx.SHA_RE.match(sha) or name in pinned and sha != want:
+            if res.rc != 0 or not rx.SHA_RE.match(sha) or key in pinned and sha != want:
                 why = _unreadable(res, want)
         except (rx.Refused, rx.TimeUp) as e:
             why = str(e)
@@ -116,6 +118,11 @@ def load_repos(work, dropped=None):
             continue
         repos.append(ev.Repo(name, path, ref, sha, slug, partial=is_partial(path)))
     return repos
+
+
+def _real(path):
+    """A repo path with its symlinks resolved, as the shim writes it."""
+    return os.path.realpath(path)
 
 
 def _unreadable(res, ref):
@@ -196,7 +203,12 @@ class Run:  # pylint: disable=too-many-instance-attributes
 
         roadmap = []
         rinfo = read_tsv(os.path.join(self.work, "roadmap_repo.tsv"))
-        if rinfo and len(rinfo[0]) >= 2 and rinfo[0][0] in evidence.repos:
+        if (
+            rinfo
+            and len(rinfo[0]) >= 2
+            and rinfo[0][0] in evidence.repos
+            and (len(rinfo[0]) < 4 or _real(evidence.repos[rinfo[0][0]].path) == _real(rinfo[0][3]))
+        ):
             rows = ["\t".join(r) for r in read_tsv(os.path.join(self.work, "roadmap.tsv"))]
             text = read_text(os.path.join(self.work, "roadmap.md"))
             evidence.deadline = self._listing_deadline()

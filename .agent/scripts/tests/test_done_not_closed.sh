@@ -431,7 +431,8 @@ EOF
     chmod +x "$d/bin/python3"
     bg "$d" run >/dev/null 2>&1
     assert_eq "ran" "ran: " "$(st "$d" alpha)"
-    assert_eq "roadmap_repo.tsv names the sha the shim read at" "alpha	docs/roadmap.md	$sha" \
+    assert_eq "roadmap_repo.tsv names the sha the shim read at and the repo's path" \
+        "alpha	docs/roadmap.md	$sha	$(cd "$p" && pwd -P)" \
         "$(cat "$d/work-copy/roadmap_repo.tsv" 2>&1)"
     assert_eq "the ref did move" "frobnicator moved on" "$(git -C "$p" log -1 --format=%s main)"
     assert_contains "the search result reached the model" "Add the frobnicator export" \
