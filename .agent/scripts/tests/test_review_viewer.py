@@ -60,6 +60,22 @@ def stat_denied_for(target, with_filename=True):
     return mock.patch("review_viewer.os.stat", side_effect=fake)
 
 
+def stat_denied_under(folder):
+    """Patch os.stat to raise PermissionError for every path inside ``folder``.
+
+    The folder acts as one that may not be searched, with no mode change.
+    """
+    real = os.stat
+    folder = Path(os.fspath(folder))
+
+    def fake(path, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and folder in Path(os.fspath(path)).parents:
+            raise PermissionError(errno.EACCES, "Permission denied", os.fspath(path))
+        return real(path, *args, **kwargs)
+
+    return mock.patch("review_viewer.os.stat", side_effect=fake)
+
+
 class LockedDir:  # pylint: disable=too-few-public-methods
     """A folder with mode 0 (may not be searched) for the with-block."""
 
@@ -607,6 +623,17 @@ class CheckPathsTest(TempDirTest):
             self.refused(notes, self.old, needle=f"cannot check the --previous file {self.old}")
         with stat_denied_for(self.draft):
             self.refused(notes, needle=f"cannot check the draft {self.draft}")
+        # The notes path cannot be checked either: the input is still named.
+        locked = self.dir / "locked"
+        with stat_denied_under(locked):
+            self.refused(
+                locked / "n.notes.md",
+                locked / "old.md",
+                needle=f"cannot check the --previous file {locked / 'old.md'}",
+            )
+            with self.assertRaises(rv.UsageError) as ctx:
+                rv.check_paths(locked / "d.md", locked / "d.md.notes.md")
+        self.assertIn(f"cannot check the draft {locked / 'd.md'}", str(ctx.exception))
 
     @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
     def test_previous_under_unsearchable_folder_named(self):
@@ -804,14 +831,15 @@ class CliTest(TempDirTest):
         self.assertIn("pass --notes with another path", stderr)
         self.assertNotIn("choose another", stderr)
 
-    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
-    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
-    def test_draft_in_unsearchable_folder_names_the_notes_path(self):
-        with LockedDir(self.dir / "locked") as locked:
-            draft = locked / "d.md"
-            result = self.run_cli([str(draft)], {"DISPLAY": ":9999"})
-        self.assert_one_line(result, 1, f"cannot check the notes path {draft}.notes.md")
-        self.assertNotIn("--notes", result.stderr)
+    def test_draft_in_unsearchable_folder_names_the_draft(self):
+        """No --notes given: the draft is named, not the notes path derived from it."""
+        locked = self.dir.resolve() / "locked"
+        draft = locked / "d.md"
+        with stat_denied_under(locked):
+            code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"cannot check the draft {draft}", stderr)
+        self.assertNotIn("notes", stderr)
 
     def test_unknown_option_exits_1_not_2(self):
         """2 is reserved for "no window"; argparse's own usage exit is 2."""

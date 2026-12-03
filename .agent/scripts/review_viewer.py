@@ -687,7 +687,14 @@ def check_paths(
     checked (a folder that may not be searched, a symlink loop) is refused,
     naming the role of the path whose check failed. ``notes_what`` is the
     notes path's role: ``"notes path"`` when it was not given with --notes.
+    The inputs are checked first, so a draft in a folder that may not be
+    searched is named, not the notes path derived from it.
     """
+    inputs = {"draft": draft}
+    if previous is not None:
+        inputs["--previous file"] = previous
+    for iname, ipath in inputs.items():
+        _stat_as(ipath, iname)
     st = _stat_as(notes, notes_what)
     if st is not None and stat.S_ISDIR(st.st_mode):
         raise UsageError(f"the {notes_what} is a folder, not a file: {notes}")
@@ -696,9 +703,6 @@ def check_paths(
         "notes .prev file": (Path(str(notes) + ".prev"), "notes .prev file"),
         ".reviewed snapshot": (snapshot_path(notes), ".reviewed snapshot"),
     }
-    inputs = {"draft": draft}
-    if previous is not None:
-        inputs["--previous file"] = previous
     for wname, (wpath, wwhat) in written.items():
         st = _stat_as(wpath, wwhat)
         if st is not None and stat.S_ISDIR(st.st_mode):
