@@ -567,3 +567,23 @@ Each suite ran on its own after the last fix, with sandbox homes under the sessi
 - `test_register_project`: 426 passed, 0 failed
 
 shellcheck at warning level is clean on every changed shell file. Every commit used `SKIP=validate-script-tests`, and the full pre-commit pass is left to the host. `docs/design.md` is unchanged: nothing it says became untrue. Nothing was pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 09:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #654 at `08a86a5`
+**Depth**: Deep (reason: ~3100 lines, installer writing ~/.claude/settings.json; fix-round re-review on the whole diff, cross-model gemini,codex)
+**Must-fix**: 0 | **Suggestions**: 6
+
+Every fix of the last round is real: each reverted on its own in a scratch clone makes its new test fail (50f3fa0f: 2 fails; 82c76402: 61; e7a0b4a6, reverted with d13aa56d's header lines: 7; d13aa56d: 2 in test_session_start_layer; 6d48f035: 1 and d828ed5a's agent_status.sh read: 1 in test_status_line). At HEAD: test_user_tier_install 351/0, test_status_line 76/0, test_session_start_layer 72/0; shellcheck --severity=warning clean. The `statusline_command=` key was traced through install, re-install, --force, --check, --no-status-line and --uninstall from absent, null, self, foreign (script executable, not executable, missing), dead and the user's own statusLine, and with a record that has no key: no path writes settings.json wrongly or loses a user's own statusLine. A keyless record is rewritten by the next install and --check reports it as drift until then. Dropped: gemini's grep/pipefail must-fix (the installer runs `set -uo pipefail` without -e, so a non-matching grep only leaves sl_hand empty), codex's "--no-status-line drops a self statusLine with no record" (intended; --check tells the user to run it for that), and minor jq-input and dangling-symlink notes.
+
+### Findings
+- [ ] (suggestion) A record with no `statusline_command=` is treated as the user's own statusLine without checking `statusline=yours`, so a keyless `statusline=other` record from an earlier build of this branch prints the text while nothing draws, until the next install; require `statusline=yours` when the key is absent (Claude adversarial) — `.claude/hooks/session_start_project_layer.sh:114`
+- [ ] (suggestion) The prune still deletes another active session's `.<sid>.dir` once it is 7 days old (it is never refreshed); that session's agent_status.sh calls from outside the scope exit 1 until its next redraw rewrites it. Touching the session's own record on each write would cover both cases (gemini, codex) — `.agent/scripts/agent_status.sh:149`
+- [ ] (suggestion) `--uninstall` ignores a failed `rm` of the opt-in record and exits 0 with "user tier removed", while `--no-status-line` exits 1; set uninstall_rc (codex) — `.agent/scripts/user_tier_install.sh:1513`
+- [ ] (suggestion) Opt-out removes the two exact agent_status.sh allow-rules even if the user had added them before the opt-in; edge case, recording only the rules the opt-in added would keep them (codex) — `.agent/scripts/user_tier_install.sh:1353`
+- [ ] (suggestion) `--no-status-line` and `--uninstall` drop a statusLine naming this checkout's script even when the record is another checkout's, leaving that record `text=on` with no statusLine; edge case (Claude adversarial) — `.agent/scripts/user_tier_install.sh:1430`
+- [ ] (suggestion) The plan says the draw scope comes from `.workspace.current_dir`, else `.cwd`; the code (and the script header and script_reference.md) prefers `.workspace.project_dir` first; update the plan (codex) — `.agent/work-plans/issue-649/plan.md:147`
