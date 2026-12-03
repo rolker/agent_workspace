@@ -1355,3 +1355,18 @@ No pull-request reviews or conversation comments on #659 (no Copilot request, pe
 - [x] (suggestion, Local Review @ 123edbb4 and earlier rounds) Own-session children, the carried helper's plain-git roadmap read and its order relative to the permission check, and the clock-skew shortcut. `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: owner: must-fix only; goes to the follow-up issue)
 
 ### False positives
+
+## Local Review
+**Status**: failed
+**When**: 2026-12-03 17:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: none (the cold read did not run)
+
+**PR**: #659 at `e0524b2`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; 24 files, +7815 -151)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Codex failed: its usage limit ran out ("You've hit your usage limit ... try again at 6:25 PM"), `cross_model_review.sh --pr 659 --agents codex --issue 644` gave EXIT=1, script exit 3. The first attempt, without `--issue`, stopped before any agent ran, because the PR body has no `Closes #N` (part 2 of #644). No other specialist ran, as cold-read mode requires, so this entry holds no review of the diff. The cold read is still owed for PR #659: re-run it with `--issue 644` after Codex's limit resets.
+
+### Findings
+- [ ] Cold read not done: Codex was over its usage limit; re-run `/review-code 659 (cold read, cross-model only: codex; ...)` after 6:25 PM
