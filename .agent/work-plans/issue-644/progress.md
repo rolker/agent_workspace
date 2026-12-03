@@ -1050,3 +1050,26 @@ The Integrated Review for pull request 659 left two open findings. Both are fixe
 - `bash .agent/scripts/tests/test_done_not_closed_unit.sh`: `Ran 91 tests` / `OK`
 - `bash .agent/scripts/tests/test_done_not_closed.sh`: `=== Results: 36 passed, 0 failed ===` (also under GNU coreutils and `LC_ALL=en_US.UTF-8`: 36 passed)
 - The full pre-commit pass is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 08:23 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #659 at `6564950a`
+**Depth**: Deep (reason: whole diff 6522+/137- across 22 files, security-relevant parsing of untrusted git output; fix-round re-review, tier not lowered)
+**Must-fix**: 2 | **Suggestions**: 7
+
+Fix diff 7f328c5d..6564950a read in full with change_diff, exists, check_path, check_value, _verify and _note_shown. Both Integrated Review findings are fixed: the two store listings use `LC_ALL=C ls` (correct: `_` 0x5F sorts before `i`), and `_diff_new_path` reads tab-ended and quoted headers. The decoder was probed with hostile inputs (unterminated quote, lone or trailing backslash, unknown escape, short octal, `\777`, `\000`, `\n`, `\057` for `/`, `\055` for `-`, invalid UTF-8) and never raised; multi-byte octal (`\303\251`, a 4-byte emoji) decodes right; every decoded `..`, leading `-`, NUL or newline is refused by check_path inside exists(), and since a citation counts only when the model's own ref passes exists() (a blob at the default ref, changed since) and is in the seen set, a decoded value cannot widen what is accepted. flake8 (max-line-length 100) clean on both Python files; shellcheck --severity=warning clean on the shell test; `python3 -I .agent/scripts/tests/test_done_not_closed.py`: Ran 91 tests, OK. Cross-model: codex completed (whole PR; one must-fix confirmed in the code, the rest judged suggestions or already deferred); gemini failed (agy: empty response, a Bash tool call auto-denied in headless mode).
+
+### Findings
+- [ ] (must-fix) A path that git quotes and that also holds a space ends `"<TAB>` (`+++ "b/a \"b.txt"<TAB>`, seen in real git output), so the `endswith('"')` guard returns None and the file is never recorded: strip one trailing tab before the quoted check and add the case to test_diff_header_paths — `.agent/background_checks/done_not_closed_lib/evidence.py:420`
+- [ ] (must-fix, codex, confirmed) mark-wrong takes no store lock and reads the fingerprint from state the run saves after every judgment (main.py:294, shown_first kept by record), so a mark made during a run on an item edited and re-judged as standing is logged with the new fingerprint and hides a verdict the owner never saw, against the PR's own rule that a mark on since-edited text hides nothing: take the store lock in cmd_mark_wrong or take the fingerprint from the published finding, with a test — `.agent/background_checks/done_not_closed_lib/main.py:417`
+- [ ] (suggestion) An added content line `++ b/X` (or `++ "b/X"`) prints as a `+++` header and records X as seen; pre-existing for the plain form, widened to the quoted one; exists() still bounds it. Accept `+++` only right after a `---` line of a `diff --git` header — `.agent/background_checks/done_not_closed_lib/evidence.py:264`
+- [ ] (suggestion) A new empty file, a binary file, a pure rename or a mode-only change has no `+++` line, so it cannot be cited from a diff (fails closed; pre-existing) — `.agent/background_checks/done_not_closed_lib/evidence.py:264`
+- [ ] (suggestion, codex) read_file registers its file with the "" marker even when it returned no lines (start past the end, a read cut with no whole line), so the file counts as shown without content — `.agent/background_checks/done_not_closed_lib/evidence.py:301`
+- [ ] (suggestion, codex) The no-change-since shortcut takes each repo's tip committer time as an upper bound on its history; a tip dated before an ancestor (clock skew) skips judging; exists() uses the same %ct rule, so the effect is limited to skewed histories — `.agent/background_checks/done_not_closed_lib/main.py:320`
+- [ ] (suggestion, codex) The per-slug `gh repo view` permission lookups (GH_TIMEOUT each) and sitrep_carried run before BG_DEADLINE is consulted; many slugs during a GitHub outage can eat the run's time — `.agent/background_checks/done_not_closed:149`
+- [ ] (suggestion, codex) sitrep_carried reads pr_source's issues and merged pull requests before the push-permission check; its hints are applied only to issues from pushable repos, so no text reaches the model, but the reads are wasted for a non-pushable source — `.agent/background_checks/done_not_closed:128`
+- [ ] (suggestion, codex) The roadmap is read at a symbolic ref in the shim and the ref is resolved again in Python for blame and evidence; pin one sha and pass it through — `.agent/background_checks/done_not_closed:117`
