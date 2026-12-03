@@ -1007,14 +1007,18 @@ test_skip_reason_regular_file() {
 }
 
 test_mark_wrong_without_bg_out() {
-    echo "TEST: mark-wrong does not pass an exported BG_OUT through"
+    echo "TEST: mark-wrong does not pass an exported BG_OUT through, and gets BG_RESULTS, the root's result file; a finding's own field is kept"
     local d
     d="$(make_sandbox)"
-    mkcheck "$d" mw 'needs:\nmark_wrong: yes\n' '        exit 0'
-    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) echo "${BG_OUT-unset}" > "$BG_STATE\/seen" ;;\n    *) exit 64 ;;/' "$d/checks/mw"
+    mkcheck "$d" mw 'needs:\nmark_wrong: yes\n' '        echo "{\"id\":\"x#1\",\"title\":\"t\",\"verdict\":\"v\",\"summary\":\"s\",\"evidence\":[],\"first_seen\":\"2026-12-02\",\"own\":\"kept\"}" > "$BG_OUT/findings.jsonl"'
+    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) echo "${BG_OUT-unset}" > "$BG_STATE\/seen"; echo "${BG_RESULTS-unset}" > "$BG_STATE\/results" ;;\n    *) exit 64 ;;/' "$d/checks/mw"
     settings "$d" "background_checks=mw"
-    BG_OUT=/somewhere bg "$d" mark-wrong _workspace mw "x#1" >/dev/null 2>&1 || true
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a finding's own field is kept" "kept" "$(res "$d" _workspace '.checks.mw.findings[0].own')"
+    BG_OUT=/somewhere BG_RESULTS=/elsewhere bg "$d" mark-wrong _workspace mw "x#1" >/dev/null 2>&1 || true
     assert_eq "BG_OUT is unset in mark-wrong" "unset" "$(cat "$d/store/_workspace/state/mw/seen" 2>&1)"
+    assert_eq "BG_RESULTS is the root's result file" "$d/store/_workspace/results.json" \
+        "$(cat "$d/store/_workspace/state/mw/results" 2>&1)"
 }
 
 test_finding_fields_required() {

@@ -178,6 +178,7 @@ class Fixture:
         self.out = os.path.join(self.base, "out")
         self.work = os.path.join(self.out, "work")
         self.state = os.path.join(self.base, "state")
+        self.results = os.path.join(self.base, "results.json")
         os.makedirs(self.work)
         os.makedirs(self.state)
         self.write_repos()
@@ -387,7 +388,17 @@ class Base(unittest.TestCase):
         self.fx.reset_out()
         run = mn.Run(environ, issues_reader=reader, judge_factory=factory)
         rc = run.run()
-        return rc, self.findings(), self.read_json("counts.json"), self.read_json("measure.json")
+        findings = self.findings()
+        self.publish(findings if rc == 0 else [])
+        return rc, findings, self.read_json("counts.json"), self.read_json("measure.json")
+
+    def publish(self, findings):
+        """What the runner does after the run: the root's result file, with
+        the findings the owner now sees."""
+        write(
+            self.fx.results,
+            json.dumps({"schema": 1, "checks": {mn.CHECK_NAME: {"findings": findings or []}}}),
+        )
 
     def findings(self):
         p = os.path.join(self.fx.out, "findings.jsonl")
@@ -1995,7 +2006,7 @@ class RunTest(Base):
         self.assertEqual(counts["judged"], 2)
 
     def mark(self, item_id):
-        return mn.mark_wrong({"BG_STATE": self.fx.state}, item_id)
+        return mn.mark_wrong({"BG_STATE": self.fx.state, "BG_RESULTS": self.fx.results}, item_id)
 
     def test_mark_wrong(self):
         cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
@@ -2075,6 +2086,50 @@ class RunTest(Base):
         _, findings, _, measure = self.run_check(reader, chat)
         self.assertEqual(findings, [])
         self.assertEqual(measure["marked_wrong"], 2)
+
+    def test_mark_takes_the_published_text(self):
+        """Must-fix (PR review at 6564950): the run saves the state after
+        every judgment, so a mark made after the run re-judged the edited
+        item took the new text's fingerprint and hid a verdict the owner
+        never saw. The mark takes the fingerprint of the finding in the
+        published result file, the one the owner is marking."""
+        cite = [{"repo": "alpha", "kind": "file", "ref": "frob.txt", "note": "here"}]
+        reader = self.reader([issue(1, "FROB"), issue(2, "other")])
+        self.run_check(reader, FakeChat(oracle=oracle_for({"FROB": ("done", cite)})))
+        reader.issues = [issue(1, "FROB", "edited"), issue(2, "other", "edited")]
+
+        def mark_then_answer(messages):
+            # #1's new text is judged and saved; the result file still
+            # shows the old text's finding, which the owner marks.
+            self.assertIn("Issue #2", messages[0]["content"])
+            with open(os.path.join(self.fx.state, "items.json"), encoding="utf-8") as f:
+                rec = json.load(f)["items"]["synth/alpha#1"]
+            self.assertEqual(rec["fingerprint"], it.fingerprint("FROB", "edited"))
+            self.assertEqual(self.mark("synth/alpha#1"), 0)
+            return say("ok")
+
+        chat = FakeChat(
+            [
+                look_at(cite),
+                say("ok"),
+                verdict("done", "x", cite),
+                mark_then_answer,
+                verdict("not done"),
+            ]
+        )
+        _, findings, _, measure = self.run_check(reader, chat)
+        self.assertEqual([f["id"] for f in findings], ["synth/alpha#1"], "the new verdict shows")
+        self.assertEqual(measure["marked_wrong"], 1)
+        with open(os.path.join(self.fx.state, "marked_wrong.log"), encoding="utf-8") as f:
+            self.assertEqual(f.read().split()[1], it.fingerprint("FROB", ""))
+        # Not in the result file, or published with no fingerprint: refused.
+        self.publish([])
+        self.assertEqual(self.mark("synth/alpha#1"), 1)
+        self.publish([dict(findings[0], fingerprint=None)])
+        self.assertEqual(self.mark("synth/alpha#1"), 1)
+        os.remove(self.fx.results)
+        self.assertEqual(self.mark("synth/alpha#1"), 1, "no result file")
+        self.assertEqual(mn.mark_wrong({"BG_STATE": self.fx.state}, "synth/alpha#1"), 1)
 
     def test_mark_log_truncated_or_replaced(self):
         """Suggestion: a saved offset that no longer fits marked_wrong.log
@@ -2182,8 +2237,10 @@ class RunTest(Base):
         _, findings, counts, _ = self.run_check(self.reader([issue(1, "FROB " + "y" * 900)]), chat)
         f = findings[0]
         self.assertEqual(
-            sorted(f), ["evidence", "first_seen", "id", "summary", "title", "url", "verdict"]
+            sorted(f),
+            ["evidence", "fingerprint", "first_seen", "id", "summary", "title", "url", "verdict"],
         )
+        self.assertEqual(f["fingerprint"], it.fingerprint("FROB " + "y" * 900, ""))
         self.assertEqual(
             f["evidence"], [{"repo": "alpha", "ref": self.fx.frob[:12], "note": "adds it"}]
         )

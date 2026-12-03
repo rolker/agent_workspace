@@ -69,7 +69,8 @@ What a check writes into `$BG_OUT`:
   for the findings to show now. Each has `id` (a string, the item's identity), `title`, `verdict` (a
   short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`, each entry an
   object whose three fields are strings), optionally `url` (a string), and `first_seen` (a real date
-  written `YYYY-MM-DD`: `2026-02-31`, `2026-2-3` and `yesterday` fail).
+  written `YYYY-MM-DD`: `2026-02-31`, `2026-2-3` and `yesterday` fail). A field of the check's own
+  (`done_not_closed` adds `fingerprint`) is kept in the result file as written.
 - `measure.json` (optional): `{shown, marked_wrong, closed_after}`, running totals of how the check is
   doing.
 - `counts.json` (optional): any other numbers, as an object of numbers.
@@ -79,9 +80,10 @@ A file that does not parse, a finding whose fields break these rules, or a `meas
 the reason.
 
 `<check> mark-wrong <id>` (optional, when `describe` says `mark_wrong: yes`) records that the owner
-judged a finding wrong. It gets the same environment as `run`, without `BG_OUT`, runs under the
-check's `timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id>`. It may
-run while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
+judged a finding wrong. It gets the same environment as `run`, without `BG_OUT` and with
+`BG_RESULTS`, the root's result file (the findings the owner reads), runs under the check's
+`timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id>`. It may run
+while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
 concurrent run.
 
 ## Skip reasons
@@ -274,10 +276,12 @@ first the next night.
 State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_wrong.log`. An item is
 judged again when it is new, its title or body changed, the check's version changed, or its last answer
 was not done (or not judged) and a repo's default branch moved. `mark-wrong <id>` takes a finding
-shown now and appends one line (safe while a run is going) naming the text it was made on; the
-finding stays hidden until the item closes or its title or body changes. A mark made while the run
-re-judges the edited item counts in the measure but does not hide the new verdict, which the owner
-has not seen. The run keeps the byte offset it has read in the log, with a hash
+in the published result file and appends one line (safe while a run is going) naming the text it was
+made on: the finding's `fingerprint`, read from the result file, never from the state, which a run
+in progress may already have re-judged. A finding not in the result file, or published with no
+`fingerprint`, is refused. The finding stays hidden until the item closes or its title or body
+changes. A mark made while the run re-judges the edited item counts in the measure but does not hide
+the new verdict, which the owner has not seen. The run keeps the byte offset it has read in the log, with a hash
 of the bytes before it: a log truncated or replaced is read again from the start, skipping lines older
 than the last one applied. The measure counts findings shown, marked wrong and closed
 afterwards; `counts.json` says what each item came to (judged, reused, malformed, uncited,

@@ -6,16 +6,17 @@ file that does not parse is an error (StateError), never an empty state.
 mark-wrong only appends one line to marked_wrong.log with one O_APPEND
 write, so it is safe while a run holds the state. The line is `<epoch>
 <fingerprint> <id>`: the fingerprint of the text whose finding the owner
-marked (a line without one, `<epoch> <id>`, is taken as made on the current
-text). A mark made on text that has since changed (the run re-judged the
-edited item meanwhile) counts in the measure but hides nothing: the new
-verdict is one the owner has not seen. The run applies new lines
-at load and again just before its last save, keeping the byte offset it
-has read, a hash of the bytes before it, and the time of the last line it
-applied. A log that no longer fits them (truncated, or replaced by other
-text) is read from the start, skipping lines older than the last one
-applied; a mark on a finding already marked on its current text is not
-counted again.
+marked, taken from that finding in the published result file, never from
+items.json, which a run in progress may already have re-judged (a line
+without one, `<epoch> <id>`, is taken as made on the current text). A mark
+made on text that has since changed (the run re-judged the edited item
+meanwhile) counts in the measure but hides nothing: the new verdict is one
+the owner has not seen. The run applies new lines at load and again just
+before its last save, keeping the byte offset it has read, a hash of the
+bytes before it, and the time of the last line it applied. A log that no
+longer fits them (truncated, or replaced by other text) is read from the
+start, skipping lines older than the last one applied; a mark on a finding
+already marked on its current text is not counted again.
 """
 
 import datetime as dt
@@ -235,17 +236,6 @@ class State:
             rec.setdefault("shown_first", today())
             out.append((item, rec))
         return out
-
-    def is_shown_finding(self, item_id):
-        """For mark-wrong: a standing finding in state, not gone, not hidden."""
-        rec = self.items.get(item_id)
-        return bool(
-            rec
-            and rec.get("shown_first")
-            and not rec.get("gone")
-            and rec.get("verdict") in STANDING
-            and not self.is_hidden(rec)
-        )
 
     def measure(self):
         """shown, marked_wrong and closed_after."""

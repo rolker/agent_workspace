@@ -34,6 +34,8 @@ import judge as jd  # noqa: E402
 import readonly_exec as rx  # noqa: E402
 import state as st  # noqa: E402
 
+# The check's name: its key under `checks` in the root's result file.
+CHECK_NAME = "done_not_closed"
 DEFAULT_TIMEOUT = 3000
 DEFAULT_MAX_ITEMS = 60
 TRANSPORT_STOP = 3
@@ -391,6 +393,9 @@ class Run:  # pylint: disable=too-many-instance-attributes
                         for c in rec.get("cited") or []
                     ],
                     "first_seen": rec["shown_first"],
+                    # The text the verdict was made on: mark-wrong logs the
+                    # mark against it (the owner marks what he was shown).
+                    "fingerprint": rec["fingerprint"],
                 }
                 if item.url:
                     finding["url"] = item.url
@@ -402,20 +407,56 @@ class Run:  # pylint: disable=too-many-instance-attributes
         self.state.save()
 
 
+def published_finding(path, item_id):
+    """The finding `item_id` in the root's result file (`path`, the
+    runner's BG_RESULTS), or None when the file, the check or the finding
+    is not there."""
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        findings = data["checks"][CHECK_NAME]["findings"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    for finding in findings if isinstance(findings, list) else ():
+        if isinstance(finding, dict) and finding.get("id") == item_id:
+            return finding
+    return None
+
+
 def mark_wrong(environ, item_id):
-    """Record that the owner judged a shown finding wrong."""
+    """Record that the owner judged a published finding wrong, against the
+    text that finding was made on. The fingerprint comes from the result
+    file the owner reads, never from the state: a run in progress saves the
+    state after every judgment, so the state may already hold a newer
+    verdict, on newer text, that the owner has not seen."""
+    finding = published_finding(environ.get("BG_RESULTS"), item_id)
+    if finding is None:
+        print(
+            "done_not_closed: %s is not a finding in the published results" % item_id,
+            file=sys.stderr,
+        )
+        return 1
+    fingerprint = finding.get("fingerprint")
+    if not isinstance(fingerprint, str) or not st.FINGERPRINT.match(fingerprint):
+        print(
+            "done_not_closed: the published finding %s names no text fingerprint (published "
+            "before it did); mark it after the next run" % item_id,
+            file=sys.stderr,
+        )
+        return 1
     try:
         state = st.State(environ["BG_STATE"]).load()
     except st.StateError as e:
         print("done_not_closed: %s" % e, file=sys.stderr)
         return 1
-    if not state.is_shown_finding(item_id):
-        print("done_not_closed: %s is not a finding shown now" % item_id, file=sys.stderr)
+    rec = state.items.get(item_id) or {}
+    if rec.get("wrong_fingerprint") == fingerprint:
+        print("done_not_closed: %s is already marked wrong" % item_id, file=sys.stderr)
         return 1
     try:
-        st.append_mark(
-            environ["BG_STATE"], item_id, fingerprint=state.items[item_id].get("fingerprint")
-        )
+        st.append_mark(environ["BG_STATE"], item_id, fingerprint=fingerprint)
     except (st.StateError, OSError) as e:
         print("done_not_closed: %s" % e, file=sys.stderr)
         return 1
