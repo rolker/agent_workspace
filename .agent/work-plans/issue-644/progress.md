@@ -1310,3 +1310,22 @@ Fix diff 907f0e95..123edbb4 read in full (main has not moved). Both must-fixes o
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
 - test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
 - The full pre-commit pass and the other suites were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 17:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab84567e546c0c184, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #659 at `05d362ca`
+**Depth**: Deep (reason: whole diff over 7000 lines, read-only exec wrapper fed untrusted input; a narrow must-fix check of 123edbb4..05d362ca per handoff, no cross-model reviewers per handoff)
+**Must-fix**: 0 | **Suggestions**: 1 (for the follow-up issue, per the owner's "must fix only")
+
+The must-fix of the last round is fixed (5dde4af2): needs_judging holds a standing done or partly done only for a repo of its judged_at that load_repos dropped tonight (listed, unreadable), taken from the dropped reasons less any name searched through another entry; a repo no longer listed is ignored as before the hold. test_removed_repo_holds_no_verdict (run level: unreadable alpha held, judged 0, repos_not_searched 1; alpha unlisted, judged 1) and the state-level assert both fail on the old rule. Knowledge doc and plan say the same. Checks at 05d362ca in this worktree: test_done_not_closed_unit.sh Ran 116 OK; test_done_not_closed.sh 52 passed 0 failed; flake8 (pre-commit's settings) clean. Cross-model: skipped (narrow one-function fix, per handoff). No must-fix found in the fix diff.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+### For the follow-up issue
+- [ ] (suggestion) A repo the shim leaves out of repos.tsv because no default branch resolves (stderr "not searched" only) is not in load_repos' dropped list, so it counts as no longer listed and a standing verdict judged against it is re-judged without it, the flap the hold is meant to stop; pass the shim's drops through to the library — `.agent/background_checks/done_not_closed:110`
