@@ -321,3 +321,15 @@ The Integrated Review for pull request 660 left one open finding: docs/design.md
 The Integrated Review after the cold read left one open finding: the new six-path case in `test_sitrep_checks.sh` (about line 2406) does not assert Path 3's empty-cell rows C2, C4 and C5, so a bug turning one of them false would pass. The fix pass adds that assertion.
 
 Before it, main (66735fa4, after #652 part 2, pull request 658) was merged into the branch by the host as 75220de9, on the owner's leave of 2026-12-02 for merges of main the permission system blocks for agents. The only conflict was docs/design.md's Change log: main's two rows kept first, this branch's row after them, and one merge row carrying the merged file's count (1470). On the merged tree: `test_skill_paths.sh` 293 passed, `test_sitrep_checks.sh` 309 passed, `check_design_anchors.sh` exit 0, and `sitrep_checks.sh --no-follow` gives 7 path, 19 line and 11 deferral rows.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 08:37 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**PR**: #660 at `ee2bbfe9`
+**Addressed**: Integrated Review at `31dfe86` (2026-12-03 08:32 -05:00)
+**Commits**: ee2bbfe9
+
+### Actions
+- [x] Six-path case asserts Path 3's empty-cell lines C2, C4, C5 read `unchecked` with check `none` — `.agent/scripts/tests/test_sitrep_checks.sh:2417`. Shown to bite: in a scratch copy with the expectation changed so C4 reads `false`, the new assertion failed (`(paths) Path 3 empty cells got 'C2 unchecked none ...'`). Suite on the real file: `test_sitrep_checks: 310 passed, 0 failed`. Full pre-commit pass left to the host.
