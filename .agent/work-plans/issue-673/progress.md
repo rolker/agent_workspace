@@ -196,3 +196,20 @@ Directions for the implement pass, from the second Plan Review:
 - Run the tool's tests in a throw-away venv under the session scratchpad, installed from this worktree with pip install -e 'tools/repos-manifest[test]' as CI does, without -n (pytest-xdist is not installed); never with the main checkout's .venv, whose editable install points at the main checkout's src. Remove the venv afterwards.
 - One shared helper gives the folder beside the interpreter, with find_colcon's guard against an empty sys.executable (build.py:318); find_vcs and find_colcon both use it.
 - The end-to-end no-vcs-on-PATH test and the PATH-first test use a PATH holding only a temporary bin/ with a link to git: this machine has /usr/bin/vcs, so keeping /usr/bin would let them pass without the new lookup. They do not use the conftest vcs fixture as it is.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-673 at `6c9badef`
+
+- `gitenv.py`: `find_program` moved here from build.py (docstring made general), new `beside_python()` (abspath, not realpath; "" for an empty `sys.executable`) and `find_vcs()`; `build.find_colcon` uses both, build.py drops its copy and its unused `shutil`/`sys` imports.
+- `sync.py`: new `require_vcs()` refuses naming PATH and the beside folder, with the `[vcs]` extra in the remedy; `require_tools` uses it; `vcs_import` runs the resolved absolute path (a Refusal, never a bare `vcs`).
+- `__init__.py`: `__version__` from `importlib.metadata`, `0+unknown` when not installed; `cli.py`: `--version` prints the bare version.
+- `pyproject.toml`: `vcs = ["vcs2l>=1.1.7"]` extra; `test` extra unchanged, so the validate.yml pin comment holds.
+- README (install with `[vcs]` and the pipx line, `--version`, where `vcs` is found, test-extra note) and `docs/design.md` (refusal row, Commands, sync, "What the tools rely on"). A `pipx inject` line was left out: pipx is not on this machine to verify it.
+- Tests: new `tests/test_vcs_lookup.py` (find_program skips empty/relative entries; beside_python guard and no symlink following; find_vcs beside; vcs_import refuses; init+sync clone through a recording `vcs` beside `sys.executable` with PATH holding only a git link; PATH-first). `test_cli.py`: `--version` and the uninstalled fallback. `helpers.no_vcs_beside_interpreter` used by the three no-vcs tests; `test_build.py` patches `sys.executable` directly; `test_update_safety.py` also asserts `require_vcs`/`find_vcs` are not reached by status.
+- Venv: throw-away venv in the session scratchpad, `pip install -e 'tools/repos-manifest[test]'` from the worktree; `repos_manifest.__file__` pointed into this worktree. Its removal (and the suite log's) was denied by the permission classifier, so both are still in the session scratchpad.
+- Checks: the three no-vcs tests (test_init_refusals::test_9_no_vcs_on_path, test_manifest_in_git::test_git_and_vcs_are_checked_before_a_manifest_in_git_is_read, test_status::test_status_needs_git_and_not_vcs) failed with the new lookup before the helper ("3 failed in 1.00s"), passed with it ("3 passed in 0.52s"). With the beside lookup disabled, test_vcs_lookup gave "2 failed, 5 passed" (the end-to-end and find_vcs tests), so they depend on it.
+- Full tool suite, no `-n`: "2244 passed in 828.27s (0:13:48)".
+- No `.agent/scripts/` file changed, so no script suite was run; the full pre-commit pass is left to the host.
