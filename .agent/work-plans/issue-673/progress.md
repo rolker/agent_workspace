@@ -612,3 +612,21 @@ The fresh Claude adversarial check of the fix diff found one wording point (find
 **Decision**: address
 
 Open boxes of the Integrated Review at 6ea9812d: README.md:270 wording; cli.py:219 --version printed without argparse wrapping, with a narrow-COLUMNS test; test_vcs_lookup.py:53 the stub restores the runner's PATH for its exec; README.md:262 a uv first install from the checkout, citing uv's sources, no PyPI line.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 15:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a698b632140a5cf24, resume 1 of 3)
+
+**PR**: #678 at `0e44cbe`
+**Addressed**: Integrated Review at `117e842` (2026-12-03 14:58 -05:00)
+**Commits**: 3751b99, 07d6101, b253d29, 0e44cbe
+
+### Actions
+- [x] The pip repair line says "for the `.venv` install above", now that the pipx block sits between them (3751b99) — `tools/repos-manifest/README.md:270`
+- [x] `--version` prints `__version__` through a small `_Version` action (print, `parser.exit()`) instead of argparse's `version` action, which fills to COLUMNS; new test `test_a_long_version_is_printed_on_one_line_under_a_narrow_terminal` (COLUMNS=20, monkeypatched 30-character version) failed on the old action (1 failed, 2 passed with `-k version`) and passes on the new one (b253d29) — `tools/repos-manifest/src/repos_manifest/cli.py:219`
+- [x] The recording stub sets PATH back to the runner's PATH captured at import (shlex-quoted, exported) before its `exec` of the real `vcs` only (0e44cbe). Not exercised here with an env-shebang `vcs` (this venv's `vcs` has an absolute shebang; the ad hoc check was denied) — `tools/repos-manifest/tests/test_vcs_lookup.py:53`
+- [x] uv first install from the checkout, `uv tool install -e . --with vcs2l`, beside the pipx line (07d6101). Checked on github.com/astral-sh/uv: `crates/uv-cli/src/lib.rs` ToolInstallArgs `editable` (`#[arg(short, long)]`), `crates/uv/tests/tool/tool_install.rs` `tool_install_editable` (`-e` with a local dir; relative `./demo` in others), `docs/concepts/tools.md` `uv tool install --with <extra-package> <tool-package>`; cited in the commit. No PyPI line (#676) — `tools/repos-manifest/README.md:262`
+
+Tests, in the scratchpad venv673 (`repos_manifest.__file__` in this worktree), no `-n`: `tests/test_cli.py` 52 passed in 0.78s; `tests/test_vcs_lookup.py` 14 passed in 1.77s. No script suites touched; the full pre-commit pass is left to the host.
