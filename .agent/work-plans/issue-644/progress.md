@@ -1223,5 +1223,35 @@ Fix diff 64f0f45b..907f0e95 read in full (main has not moved). Held: duplicate n
 - [x] (suggestion) An item marked wrong stays hidden whatever the new verdict until its text changes, yet is now re-judged on every repo move, spending item time; skip it in needs_judging while is_hidden and the fingerprint is unchanged — `.agent/background_checks/done_not_closed_lib/state.py:157`
 - [x] (suggestion, codex) read_file registers its file with the "" marker, which matches any result, so a read cut by the total-characters budget to one character still counts the file as shown; give it its first whole line as the marker — `.agent/background_checks/done_not_closed_lib/judge.py:326`
 - [x] (suggestion, codex) mark-wrong takes the fingerprint of the newest published finding by id; a run publishing edited text between the owner's reading and the mark makes it hide a verdict he never saw; let the caller pass the fingerprint seen — `.agent/background_checks/done_not_closed_lib/main.py:499`
-- [ ] (suggestion) The PR body's test counts (89 unit, 36 and 233) are stale against 108, 51 and 235 — PR #659 description
-- [ ] (suggestion) Own-session children, carried helper before the permission check, and the clock-skew shortcut stay as recorded in earlier rounds; codex raised them again, not re-opened here — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
+- [x] (suggestion) The PR body's test counts (89 unit, 36 and 233) are stale against 108, 51 and 235 — PR #659 description (deferred: the host edits the PR body (not this pass); the replacement line is in this Implementation entry)
+- [x] (suggestion) Own-session children, carried helper before the permission check, and the clock-skew shortcut stay as recorded in earlier rounds; codex raised them again, not re-opened here — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: stays deferred as recorded in earlier rounds; not re-opened (host direction))
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab7243e87d4fd9748, resume 2 of 3)
+
+**PR**: #659 at `c327a2b1`
+**Addressed**: Local Review at `907f0e95` (2026-12-03 16:30 -05:00)
+**Commits**: a60f0501, 95dad607, 8f2d33a6, 5504f798, afb420d6, f92e256d, c327a2b1
+
+### Actions
+- [x] (must-fix) git's output is split at "\n" only (`_lines`), in change_text, search_changes, read_file and diff_new_paths, and the roadmap reader's lines too; a stat line's path is everything before its last ` | `. test_git_lines_end_at_newline_only (\x0c, U+2028, \x85 and \r in a message, a file and a diff; shown failing on the old code) — `.agent/background_checks/done_not_closed_lib/evidence.py:248`
+- [x] (must-fix) A backtick run with another backtick later on its line opens no fence (as _roadmap_issue_rows.sh:105); the case is in test_roadmap_fence_closes_on_its_own_delimiter — `.agent/background_checks/done_not_closed_lib/items.py:270`
+- [x] A name's entry is picked among the entries that resolved (the roadmap's, else the first); a pinned entry that fails leaves the other searched, with no false "which is searched" reason; test_roadmap_sha_pinned_by_path, both orders — `.agent/background_checks/done_not_closed_lib/main.py:110`
+- [x] A standing done or partly done is held while a repo of its judged_at is missing that night; a not done is judged again; an edit judges it whatever is missing. Knowledge doc and plan updated; test_standing_verdict_held_while_a_repo_is_missing — `.agent/background_checks/done_not_closed_lib/state.py:157`
+- [x] An item marked wrong on its current text is not judged again for a move (only an edit or a new check version); test_every_verdict_judged_again_when_a_repo_moves — `.agent/background_checks/done_not_closed_lib/state.py:157`
+- [x] read_file and change_diff mark what they showed with their first whole line, so a result cut by the budget before it ends counts nothing; test_result_cut_before_its_first_line_shows_nothing — `.agent/background_checks/done_not_closed_lib/judge.py:326`
+- [x] mark-wrong takes the fingerprint the owner read: `background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]` (64 hex digits, else a usage error) passes it to the check, which refuses when the finding was published again on other text since. Runner header, contract note and script reference updated; test_mark_wrong_with_the_fingerprint_read, test_mark_wrong (runner) and the shell finding test — `.agent/background_checks/done_not_closed_lib/main.py:499`
+- [x] PR #659 description test counts — PR #659 description (deferred: the host edits the PR body; replace its line 26 with: "`test_done_not_closed_unit.sh`: 114 tests, OK. `test_done_not_closed.sh`: 52 passed, 0 failed. `test_background_checks.sh`: 238 passed, 0 failed. No test needs a GPU, a model server, the network or systemd. Reviewers removed each must-fix's fix in a scratch copy and saw its test fail.")
+- [x] Own-session children, carried helper before the permission check, clock-skew shortcut — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465` (deferred: stay deferred as recorded in earlier rounds; not re-opened, per the host)
+
+### Tests
+- test_background_checks.sh: `=== Results: 238 passed, 0 failed ===`
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_done_not_closed_unit.sh: `Ran 114 tests in 29.885s` `OK`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- The full pre-commit pass and the other suites were left to the host.
