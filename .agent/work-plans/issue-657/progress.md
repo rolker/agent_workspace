@@ -175,3 +175,21 @@ Wording choices in the owner's goal text, each kept as the plan has it and shown
 Verification: `sitrep_checks.sh --no-follow` before the edit gave 6 path, 15 line, 11 deferral rows; after it, 7 path, 19 line, 11 deferral rows and 0 format rows; `Path 6, the manifest tool  true  lines`, both its lines `unchecked  none`, both new Path 3 lines `unchecked  none`, Path 5 `no lines (no design yet)`. `--summary-from`: `lines 5/19 deferrals 3/11 paths P1 2/4 P2 0/4 P3 1/5 P4 1/3 P5 none P6 0/2 across 1/1`. `--next-steps-from`: `Path 6, the manifest tool  The manifest tool's own roadmap lines are true  unchecked`.
 
 Suites: `test_sitrep_checks.sh`: 309 passed, 0 failed. `test_skill_paths.sh`: 292 passed, 0 failed. `check_design_anchors.sh`: exit 0, no output. Commit hooks ran with `SKIP=validate-script-tests`; the full pre-commit pass was not run (left to the host).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 08:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-657 at `a0a292c5`
+**Base**: main
+**Depth**: Deep (reason: 380 changed lines with the work-plan files; 62 lines in 5 files without them, Standard; same specialists either way)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Checked: every quoted span in Path 3 and Path 6 matches issue 657 word for word ("it's own repo" kept); no Open point pulled in; `sitrep_checks.sh --no-follow` gives 7 path, 19 line, 11 deferral rows and no format row; summary `... P5 none P6 0/2 across 1/1`; `test_sitrep_checks.sh` 309 passed 0 failed, `test_skill_paths.sh` 292 passed 0 failed, `check_design_anchors.sh` exit 0; no remaining "five paths" or manifest-tool-under-Path-1 statement outside historical Change log rows and the frozen #560 fixture; Change log row matches the convention and `wc -l` (1467). The new test case relies on the parser's `^Path [0-9]+` paragraph grammar (`sitrep_checks.sh:1087`) and fails if Path 6 is not read as a path; the parser has no path count, so it passes on main's script too (a regression guard). Reviewers: Claude adversarial, gemini and codex all completed. Checkpoint host decisions (Path 1 loses only a sentence, the Path 6 heading, the Project11 quote in the paragraph, no checks on Path 6) were not counted as findings.
+
+### Findings
+- [ ] (suggestion) The Direction row says each table has "a check per line"; Path 6's (and two of Path 3's) check cells are empty, read as `unchecked` (codex, gemini, Claude) — `docs/design.md:105`
+- [ ] (suggestion) With no `(#N)` or check on Path 6's lines, manifest-tool work is marked by the tool's sub-roadmap, not Path 6, and the sit-rep's next step for Path 6 is the placeholder line; say in the PR description that the "Done when" item about Path 6's next step is met through the part row (gemini, Claude) — `docs/roadmap.md:121`
