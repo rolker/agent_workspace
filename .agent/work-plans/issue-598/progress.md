@@ -83,3 +83,41 @@ Left to the owner, not done: a comment on #637 narrowing it to the test_plugin_m
 **Plan**: `.agent/work-plans/issue-598/plan.md` at `2d84f8c0`
 
 An `_stat` helper (os.stat; ENOENT/ENOTDIR mean "not there", any other OSError propagates) replaces pathlib's predicates in `_check_paths`, `_same_file` and `read_text`, so an unsearchable folder is refused with exit 1 before the display check on every Python version. New tests (one fails on 3.14 without the fix, mocked-stat ones run as any user); the three `DISPLAY=:0` CLI tests move to `:9999` with `skipIf(NATIVE_TK)`. 3.14.4 is run here; 3.10 is covered by CI's lint job (no other interpreter on this machine). Draft PR skipped: the host owns every push.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 16:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #598 — review viewer: a test fails in a session with no local display (unsearchable notes folder exits 2, not 1)
+**Plan**: `.agent/work-plans/issue-598/plan.md` at `2d84f8c0`
+**Branch**: `feature/issue-598`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One script, one test file, one PR. |
+| Issue alignment | Good | Covers every host direction in the Checkpoint: script fix in `check_paths`/`_same_file`, a test that fails on 3.14 without it, the three `DISPLAY=:0` CLI tests moved to `:9999`, `Part of #637`. The two outward actions (comment on #637, CI on 3.14) are left to the owner as the Checkpoint says. Serves: Quality of the work ("A safeguard has to earn its cost") — `docs/design.md#review-loop-and-timeline`; the goal is a section of `README.md#workspace-goals` (line 33) and the anchor exists (docs/design.md line 836). |
+| File targeting | Good | `review_viewer.py` lines 623-678 hold every pathlib predicate the plan names; `Session`'s `snapshot.is_file()` and `NotesWriter`'s `exists()` act on paths `_check_paths` has already stat'ed (the snapshot and notes are both in `written`), so leaving them is right. |
+| Consequences | Good | Exit-code header (lines 55-62) is re-read in step 7; it already says a usage error is exit 1. |
+| Principle alignment | Needs work | Verify before claiming: the 3.10 coverage claim does not hold for a PR (finding 1). Test what breaks: met by the unsearchable-folder `check_paths` test. |
+| ADR compliance | Good | ADR-0009 (no install), ADR-0013, ADR-0017 handled as the plan says. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment / Verify before claiming]** (medium) — Step 6 and the self-check say Python 3.10 "is covered by CI: the `validate-scripts` lint job runs `make lint`". `.github/workflows/validate.yml` triggers only on `push` to `main`, a daily `schedule` and `workflow_dispatch`, with no `pull_request` trigger (`.pre-commit-config.yaml` lines 93-95: "not on pull requests (issue 550)"). So CI never runs this suite on 3.10 before the merge, and the Checkpoint's acceptance ("passes on 3.10 and 3.14") cannot be shown from the PR as planned. Resolution: once the host has pushed, run the workflow on the branch (`gh workflow run validate.yml --ref feature/issue-598`) and cite that run in the PR, or say plainly in the PR that 3.10 is checked only after the merge. The `_stat` logic itself does not depend on the version, so the risk is in the claim, not the code.
+2. **[Issue alignment]** (low) — Step 3 makes `_same_file` let a `PermissionError` from the *input* path (draft or `--previous`) through, and `check_paths` reports it as "cannot check the --notes path ...". Case: an existing notes file and a `--previous` under an unsearchable folder. Today `_same_file` swallows that error and `read_text` reports "cannot read --previous file ...". With the plan it would name the wrong path. Still exit 1, but the message is misleading. Resolution: either word the `check_paths` refusal so it names the path whose stat failed (the `OSError`'s `filename`), or accept and note it. A CLI or `check_paths` test for this case would pin the chosen behaviour.
+3. **[File targeting / tests]** (low) — `mock.patch("review_viewer.os.stat")` patches the global `os.stat`, because `review_viewer.os` is the `os` module itself. The two mocked tests need a `side_effect` that raises only for the target path and calls the real `os.stat` for all other paths. Otherwise `tempfile`/`TempDirTest` cleanup and pathlib calls inside the test also fail. Step 5 says "for the notes path" for one test but not for the `_same_file` one.
+
+### Summary
+
+The plan is sound: it fixes the cause in the script on every Python version, uses the existing `:9999` pattern for the CLI tests and stays to two files. The one claim to correct is that CI checks 3.10 on the PR; it does not. The two low items can be handled during implementation.
+
+### Recommended Actions
+
+- [ ] Show a pre-merge 3.10 run (workflow_dispatch on the branch after the host pushes), or state in the PR that 3.10 is checked only after the merge; fix the plan's wording in either case.
+- [ ] Decide how `check_paths` reports a stat error on the draft or `--previous` path (name the failing path, or accept the "--notes path" wording) and pin it with a test.
+- [ ] Make the mocked `os.stat` in the new tests raise only for the target path and delegate to the real `os.stat` otherwise.
