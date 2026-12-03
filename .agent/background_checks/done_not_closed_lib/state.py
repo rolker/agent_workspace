@@ -35,7 +35,10 @@ FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
 # ("checked again only when it or the repo changed", the issue's part 5): a
 # not done or partly done item may have shipped since, and a done one may
 # have been reverted. A finding already shown keeps its first_seen and a
-# mark wrong on the same text keeps hiding it.
+# mark wrong on the same text keeps hiding it. A standing done or partly
+# done is held while a repo it was judged against is missing tonight
+# (dropped, or removed from the list): judged without the repo that may hold
+# the work, it would drop out and come back when the repo returns.
 
 
 class StateError(Exception):
@@ -157,13 +160,16 @@ class State:
     def needs_judging(self, item, repo_shas, version):
         """New; fingerprint or check version changed; or a repo's default
         ref moved since it was judged, whatever its verdict (a repo added
-        counts as moved; a removed one is ignored)."""
+        counts as moved). A standing done or partly done is held, not
+        judged again for a move, while a repo of its judged_at is missing."""
         rec = self.items.get(item.id)
         if rec is None or rec.get("verdict") is None and not rec.get("judged_at"):
             return True
         if rec.get("fingerprint") != item.fingerprint or rec.get("check_version") != version:
             return True
         judged = rec.get("judged_at") or {}
+        if rec.get("verdict") in STANDING and any(name not in repo_shas for name in judged):
+            return False
         return any(judged.get(name) != sha for name, sha in repo_shas.items())
 
     def order_key(self, item):
