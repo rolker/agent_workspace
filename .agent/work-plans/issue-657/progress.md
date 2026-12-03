@@ -222,3 +222,13 @@ Round 1 of the pre-push review approved with two suggestions, which stay open fo
 - [x] (suggestion, Local Review (Pre-Push) @ `a0a292c`, covers head via bookkeeping) The PR should say Path 6's next step comes from the tool's sub-roadmap row. Addressed: the PR body's "Done when, as read" bullet says Path 6's two lines show as unchecked, its own next step is its first line, and "The manifest tool's real next step keeps coming from its sub-roadmap row in the pointer table, as today." No change needed — `docs/roadmap.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one open finding, a mechanical correction to a design-document sentence; the host may send findings back for fixes)
+**After**: findings
+**Decision**: address
+
+The Integrated Review for pull request 660 left one open finding: docs/design.md's Direction row says each path table has "a check per line", untrue for empty Check cells, which the sit-rep reads as unchecked. This pull request rewrites that sentence, so it is corrected here, with the wording the triage gives.
