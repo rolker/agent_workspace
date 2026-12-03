@@ -8,7 +8,7 @@ and keep track of what's relevant while not needing to micromanage."
 
 ## Direction
 
-Where the workspace is going: six paths, each a lasting direction, with the
+Where the workspace is going: seven paths, each a lasting direction, with the
 lines that must be true on each, the check that says whether a line is true
 today, and what was set aside on purpose or is kept in view until its issue
 closes. The sit-rep (`/sitrep`) reads this section through
@@ -16,7 +16,7 @@ closes. The sit-rep (`/sitrep`) reads this section through
 section holds no status and no dates, and results stay on the machine that
 ran them.
 
-**Paths.** Six paths run in parallel. In the owner's words (2026-11-10):
+**Paths.** Seven paths run in parallel. In the owner's words (2026-11-10):
 "We can do stuff in parallel", and (2026-11-23) "having paths move
 independently so I can push one more as needed". When he asks for a sit-rep,
 he decides which to focus on. The order of work agreed on 2026-11-23: first
@@ -128,6 +128,17 @@ roadmap, in the pointer table at the end of this section.
 | The manifest tool's own roadmap lines are true | |
 | The manifest tool lives in its own repository and installs as a package | |
 
+**Path 7, more than one agent CLI.** In the owner's words (2026-12-03),
+after nearly running out of weekly Claude usage: "not keep too many eggs in
+one basket so cross-CLI becomes a path to track and possibly monitor with
+the janitor". The workspace works from Codex and Antigravity (`agy`) as
+well as Claude Code. Its detail is in the cross-CLI integration roadmap, in
+the pointer table at the end of this section.
+
+| Line | Check |
+|------|-------|
+| The cross-CLI integration roadmap's own lines are true | |
+
 **Across the paths.** The sit-rep reports each path on its own, with its
 lines in no fixed order, and marks work in flight by the path whose line
 names it.
@@ -197,8 +208,8 @@ the first of `docs/roadmap.md`, `docs/ROADMAP.md` and `ROADMAP.md` (#551).
 The manifest tool, workspace manifest support, and cross-CLI integration
 each have their own roadmap (ADR-0022). The manifest tool's checks are
 relative to its own directory. The other checks are relative to the
-workspace root. The manifest tool belongs to Path 6 and the workspace's
-manifest support to Path 1.
+workspace root. The manifest tool belongs to Path 6, the workspace's
+manifest support to Path 1, and cross-CLI integration to Path 7.
 
 | Sub-roadmap | Root |
 |-------------|------|

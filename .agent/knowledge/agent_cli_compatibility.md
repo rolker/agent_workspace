@@ -28,7 +28,7 @@ and [Antigravity customization discovery](https://antigravity.google/docs/custom
 | --- | --- | --- | --- |
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` or a user-installed plugin. The workspace plugin gives its skills a namespace. | `/<skill>` or `/<plugin>:<skill>` |
 | Codex CLI | `.agents/skills/` | `~/.agents/skills/` or an installed plugin. Codex follows symlinked skill directories. | Select from `/skills` or mention `$<skill>`. Plugin skills are listed as `<plugin>:<skill>`. |
-| Antigravity CLI (`agy`) | `.agents/skills/` or `.agent/skills/`, plus `skills.json` (`entries` / `inherits`, with `include_only` / `exclude`) | `~/.gemini/config/skills/` or `~/.gemini/config/skills.json`, shared with the Antigravity app. Workspace skills override global skills on name collisions. | `/<skill>` in the interactive CLI (progressive disclosure). |
+| Antigravity CLI (`agy`) | `.agents/skills/` or `.agent/skills/`, plus `skills.json` (`entries` / `inherits`, with `include_only` / `exclude`) | `~/.gemini/config/skills/`, `~/.gemini/config/skills.json`, or an installed plugin. `agy plugin install <dir>` converts a Claude Code plugin. Workspace skills override global skills on name collisions, and a project skill wins over a plugin skill of the same name. | `/<skill>` in the interactive CLI (progressive disclosure). Plugin skills are not namespaced. |
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills),
 [Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills),
@@ -47,7 +47,11 @@ marketplace, register the package with `codex plugin marketplace add`
 and install it with `codex plugin add <plugin>@<marketplace>`. Rebuild a
 staged package when its sources change, then rerun the install command
 to refresh the cached copy. A fresh skill scan reads the installed copy.
-See [Codex plugin packaging](https://developers.openai.com/plugins/build/plugins)
+An installed `agy` plugin is also a copy, under
+`~/.gemini/config/plugins/<plugin>/`. Rerun `agy plugin install <dir>` to
+replace it after the sources change.
+See [Codex plugin packaging](https://developers.openai.com/plugins/build/plugins),
+[Antigravity plugins](https://antigravity.google/docs/build-plugins),
 and the [integration design](../../docs/agent-cli/design.md#current-state)
 for the tested workspace setup.
 

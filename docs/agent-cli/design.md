@@ -45,10 +45,22 @@ and discovery. No installed skill was executed end to end.
 
 In a workspace session, Antigravity (`agy`) auto-loads `AGENTS.md` and
 already powers the workspace's Gemini review runner (`_agy_review.sh`).
-However, none of the workspace skills in `.claude/skills/` appear in
-`agy`'s catalog (no `.agent/skills.json` or `~/.gemini/config/skills.json`
-entry is configured), no `agy` `SessionStart` hook is configured, and
-external-project discovery and audit remain untested in `agy`.
+No `agy` `SessionStart` hook is configured.
+
+In a test with `agy` 1.5.23, a staged copy of the Claude plugin (the
+manifests and all 24 skill directories, 752 KB) installed with
+`agy plugin install <dir>`, which converts a Claude Code plugin. It
+registered the 17 skills in the plugin's list, not the 7 workspace-only
+skills, and lists them as `/<skill>` with no namespace. In a test project
+with its own `.agents/skills/audit-project`, `/audit-project` ran the
+project's copy, and `/agent-workspace:audit-project` was not recognised.
+After editing a skill in the staged package, a fresh session still saw
+the old text. Re-running `agy plugin install <dir>` replaced the installed
+copy and the next session saw the edit. `agy plugin validate` rejects the
+workspace's `.claude-plugin/marketplace.json` (its `"source": "./"`), so
+`agy` installs from the directory, not the marketplace. These tests
+covered installation and discovery. No installed skill was executed end
+to end.
 
 ## Proposed design
 
@@ -67,12 +79,16 @@ and plugin manifests and the selected skill directories in a small
 installation package. Point Codex at that package and rebuild and refresh
 it when skill sources change. Skills resolve the live workspace
 separately when they need its scripts or registry. Verify invocation and
-handoffs using the namespaced `audit-project` entry first. For
-Antigravity, `skills.json`
-(`entries` with `include_only`/`exclude`) in `~/.gemini/config/` (for
-external projects) or `.agent/` (for the workspace checkout) can point
-directly at the shared skill directory without copying files. Evaluate
-Antigravity against the same workflow once the shared locator is usable.
+handoffs using the namespaced `audit-project` entry first. Antigravity
+installs the same staged package with `agy plugin install`, so the
+Claude manifests stay the only plugin manifests. Evaluate Antigravity
+against the same workflow once the shared locator is usable.
+
+`agy` does not namespace plugin skills, and a project skill of the same
+name in `.agents/skills/` or `.agent/skills/` wins. The owner accepted
+this on 2026-12-03: a project's own skill may hide a workspace skill on
+`agy`, and a check reports each such clash so it is never silent. Which
+step runs that check is open.
 
 **Startup context.** Reuse the registry lookup and common context text
 from the Claude startup hook. Render host-specific skill invocation
@@ -107,11 +123,9 @@ host-neutral boundaries:
   If legacy skills still need the Claude path during rollout, derive it from
   the selected workspace path and test that the two cannot silently diverge.
 - **Canonical skill source (`.claude/skills/` and `.claude-plugin/plugin.json`):**
-  Short term, keep `.claude/skills/` as the single source, commit
-  `.agent/skills.json` for `agy` in the workspace, generate
-  `~/.gemini/config/skills.json` (`include_only` from `session_scope: project|both`)
-  for `agy` in external projects, and install the staged plugin for
-  Codex. Check catalog collisions before adding a second discovery route.
+  Short term, keep `.claude/skills/` as the single source and install the
+  staged plugin for Codex and `agy`. Check catalog collisions before adding
+  a second discovery route.
   Longer term, canonical skills can move to
   `.agents/skills/` (discovered natively by both Codex and `agy`), with
   `plugin.json` pointing there and `.claude/skills` kept as a symlink for
@@ -137,6 +151,17 @@ host-neutral boundaries:
   they hold across all CLIs regardless of each host's sandbox or approval model.
   Where `agy` needs equivalent `PreToolUse` auditing or guards, configure them
   in `.agent/hooks.json` against the same underlying checks.
+
+## Open questions
+
+- **Stale installed copies.** Codex and `agy` both run plugin skills from
+  an installed copy, which keeps the old text until the package is rebuilt
+  and reinstalled. How a stale copy is caught is open. The owner's idea:
+  sit-rep checks the copy's freshness when it runs in that CLI. The same
+  check covers Codex and `agy`. Sit-rep can already run
+  `user_tier_install.sh --check`, so the comparison could also live there.
+- **Where the clash check runs.** The `agy` name-clash report (see Skill
+  delivery) could run at install, at onboarding, or in sit-rep.
 
 ## Acceptance evidence
 
