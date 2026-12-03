@@ -146,3 +146,23 @@ Directions for the implementation, from the Plan Review at c6b06af7:
 - Departure from the plan: `test_stat_error_names_the_draft` uses an existing notes file, because `_same_file` stops at a missing notes file and never stats the draft (the draft is then refused by `read_text` as "cannot read draft").
 - Without the fix (script at HEAD, new tests in place), on 3.14.4: 10 failures, all nine new tests plus `test_unsearchable_notes_folder_exits_1_one_line` ("2 != 1 ... couldn't connect to display \":9999\"", at once, no window or hang). The mocked tests fail there too ("UsageError not raised", "PermissionError not raised", "draft not found").
 - Tests (Python 3.14.4): `bash .agent/scripts/tests/test_review_viewer.sh` with DISPLAY=localhost:10.0: "Ran 99 tests ... OK (skipped=1)"; with DISPLAY and WAYLAND_DISPLAY unset: "Ran 99 tests ... OK (skipped=1)" (the skip is the xvfb window smoke test: xvfb-run not installed). `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 419 passed, 0 failed". `test_skill_paths.sh` not run: no text under .claude/skills/ or .agent/knowledge/ changed. Python 3.10 not run. The full pre-commit pass was left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 16:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-598 at `67822147`
+**Base**: main
+**Depth**: Deep (reason: 462 changed lines, over the 200 threshold; about 200 of them code and tests, the rest plan and progress)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (pre-commit black, flake8, pylint on both changed .py files: passed); governance (no ADR or doc consequence missed; exit-code header updated); plan drift (nine tests instead of four and `_failed_path`, both from the plan-review checkpoint; `_same_file` stops at a missing written path instead of statting both, see finding 1); Claude adversarial (no must-fix; probed loops, ENAMETOOLONG, relative symlinks, Windows); gemini (complete); codex (complete). Tests run on Python 3.14.4: `bash .agent/scripts/tests/test_review_viewer.sh` with DISPLAY set and with DISPLAY/WAYLAND_DISPLAY unset, both "Ran 99 tests ... OK (skipped=1)". Python 3.10 not run.
+
+Not taken: gemini and codex both rated finding 1 must-fix. It is a suggestion here: when the notes path does not exist it cannot overwrite an input, and an unsearchable draft or --previous is still refused before the display, by `read_text` in the same `Session` constructor ("cannot read draft/--previous file ...: [Errno 13]", exit 1; the adversarial reviewer ran this). Codex's `--notes /root/../tmp/x` finding is not taken: `main()` uses the resolved path everywhere, that path can be checked and written, and the behaviour is the same on every Python version.
+
+### Findings
+- [ ] (suggestion) `_same_file` returns at a missing written path without statting the input, a departure from plan step 3; stat both or record the departure, and add a check_paths test with no notes file and an unsearchable --previous/draft to pin which message wins (gemini, codex) — `.agent/scripts/review_viewer.py:650`
+- [ ] (suggestion) `_failed_path` guesses the role from `exc.filename`: a defaulted notes path (`<draft>.notes.md`, no `--notes` given) under an unsearchable draft folder is reported as "cannot check the --notes path", and a filename-less error falls back to --notes; say "notes path" or carry the role from the failing check (adversarial, gemini, codex) — `.agent/scripts/review_viewer.py:681`
