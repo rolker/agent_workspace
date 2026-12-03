@@ -1255,3 +1255,29 @@ Fix diff 64f0f45b..907f0e95 read in full (main has not moved). Held: duplicate n
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
 - test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
 - The full pre-commit pass and the other suites were left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 16:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab84567e546c0c184, resume 2 of 3)
+**Verdict**: changes-requested
+
+**PR**: #659 at `123edbb4`
+**Depth**: Deep (reason: whole diff over 7000 lines across 24 files, read-only exec wrapper fed untrusted issue text and model output; fix-round re-review, tier not lowered)
+**Must-fix**: 1 | **Suggestions**: 8 (for the follow-up issue, per the owner's "must fix only")
+
+Fix diff 907f0e95..123edbb4 read in full (main has not moved). Both must-fixes of the last round hold: git output and roadmap text split at "\n" only (a real commit with \r and \x0c in its message stays one four-space-indented line; a CRLF roadmap gives the same ids, titles and fingerprints as its LF copy), and a backtick run with another backtick later on its line opens no fence. Also correct: load_repos picks a name's entry among those that resolved; read_file and change_diff mark what they showed with their first whole line (a one-line file, a CRLF file and a start at the last line still match, since read_file always appends a `[...]` line; a cut result cannot credit a file it did not show); mark-wrong's optional fingerprint (runner checks 64 hex, a mismatch is refused before the log is written, an id starting `-` is safe). Each new test fails without its fix (adversarial pass). Checks at 123edbb4 in this worktree: test_done_not_closed_unit.sh Ran 114 OK; test_done_not_closed.sh 52 passed 0 failed; test_background_checks.sh 238 passed 0 failed; flake8 (pre-commit's settings) clean; shellcheck --severity=warning clean on the shim, the runner and both shell tests. Cross-model: codex completed (whole PR; two items deferred in earlier rounds, three below for the follow-up, none a must-fix of this fix round); gemini failed (agy: empty response, a Bash tool call auto-denied in headless mode).
+
+### Findings
+- [ ] (must-fix) The hold added in 5504f798 tests `name not in repo_shas` for every name of judged_at, so a repo removed from the list or renamed (not only one dropped for a night) holds every done and partly done judged against it for good: only an edit or a CHECK_VERSION bump clears it, a revert elsewhere is never seen, a partly done never becomes done, and the finding keeps publishing citations into the removed repo, with no line or count (reproduced: judged_at {alpha, gone}, repo_shas {alpha: moved}, needs_judging False on every run). Hold only for the repos load_repos dropped tonight (pass their names in) and keep a repo no longer listed as ignored; test_standing_verdict_held_while_a_repo_is_missing asserts the current behaviour and changes with it — `.agent/background_checks/done_not_closed_lib/state.py:176`
+
+### For the follow-up issue
+- [ ] (suggestion) The contract bullet still says `an optional mark-wrong <id>`; it now takes an optional fingerprint too — `docs/design.md:1156`
+- [ ] (suggestion) `"${seen[@]}"` with an empty array fails under `set -u` on bash older than 4.4 (mark-wrong without a fingerprint, the common case); the file's own guarded form `${a[@]+"${a[@]}"}` (lines 375, 839) avoids it — `.agent/scripts/background_checks.sh:1127`
+- [ ] (suggestion) When the roadmap's pinned entry does not resolve, another entry of that name is searched and the roadmap is skipped by read_items' path check with no line saying so — `.agent/background_checks/done_not_closed_lib/main.py:126`
+- [ ] (suggestion) In a CRLF roadmap a line `-\r` now matches BULLET and becomes a note with an empty title — `.agent/background_checks/done_not_closed_lib/items.py:35`
+- [ ] (suggestion, codex) A failed or capped issue list keeps the items' state but publishes only the items it read, so a shown finding of an unread item vanishes from that night's results — `.agent/background_checks/done_not_closed_lib/main.py:447`
+- [ ] (suggestion, codex) An `uncited` caused by a transient evidence failure (a tool error, no roadmap blame) is reused until the item or a repo changes — `.agent/background_checks/done_not_closed_lib/state.py:208`
+- [ ] (suggestion, codex) A multi-line roadmap note takes its written date from its first line, so an edit on a continuation line keeps the old date for citations — `.agent/background_checks/done_not_closed_lib/items.py:240`
+- [ ] (suggestion) Own-session children, the carried helper's plain-git roadmap read and run before the permission check, and the clock-skew shortcut stay as deferred in earlier rounds (codex raised the first two again) — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:465`
