@@ -306,3 +306,21 @@ Throw-away venv (`repos_manifest.__file__` in this worktree), no `-n`:
 - test_vcs_lookup, test_init_refusals, test_build, test_add_distro, test_cli at the final code: `421 passed in 297.86s`
 
 No `.agent/scripts/` file changed, so no script suite was run. The full pre-commit pass and the full tool suite were left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 14:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afd0a8372e7f1572b, resume 2 of 3)
+
+**Branch**: feature/issue-673 at `eed30a3a`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+The scope is round 2's findings and the diff 4ad32340..f195b1c5. Cross-model: skipped (round-3 convergence check, per handoff). All four round-2 findings are fixed. `find_program` checks each folder beside Python as one literal absolute path after PATH, and `find_colcon` follows the same rule. `beside_python` drops `abspath`. The hint covers uv tool and says whose pip runs the pip lines. The pyproject comment names `add-distro`, and a new end-to-end `add-distro` test clones with the `vcs` beside Python. flake8 is clean on the changed files. The fresh Claude adversarial check ran tests/test_vcs_lookup.py and tests/test_init_refusals.py in venv673: 48 passed. It found no must-fix.
+
+### Findings
+- [ ] (suggestion) The uv line `uv tool install --with vcs2l <what the tool was installed from>` replaces the tool's recorded `--with` set and install options (`-e`, `--python`), unless they are given again; the words could say "with the options it was installed with". Whether older uv rebuilds without `--reinstall` is unchecked, because uv is not on this machine. — `tools/repos-manifest/src/repos_manifest/sync.py:69`, `tools/repos-manifest/README.md:263`, `tools/repos-manifest/docs/design.md:426`
