@@ -176,3 +176,22 @@ Not taken: gemini and codex both rated finding 1 must-fix. It is a suggestion he
 **Decision**: address
 
 Boxes of the Local Review (Pre-Push) at 8baaae9c: review_viewer.py:650, _same_file returns early when the notes path is missing (stat both paths as plan step 3 says, with a no-notes-file test pinning which message wins); review_viewer.py:681, _failed_path names "--notes" when the flag was not given or the error has no filename (carry the role from the check that failed).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a16d133b18c6a09b4, resume 1 of 3)
+
+**Branch**: feature/issue-598 at `425cc58e`
+**Addressed**: Local Review (Pre-Push) at `67822147` (2026-12-03 16:28 -05:00)
+**Commits**: 6947e653, 425cc58e
+
+### Actions
+- [x] `_same_file` stats both paths before deciding, as plan step 3 says, so with no notes file an input that cannot be checked is refused by check_paths naming it ("cannot check the --previous file ..." / "cannot check the draft ..."), before read_text's "cannot read". Test `test_no_notes_file_and_unchecked_input_names_the_input` pins that message; it failed on the previous code ("UsageError not raised") (6947e653) — `.agent/scripts/review_viewer.py:650`
+- [x] The role comes from the check that failed: `_failed_path` removed; `_stat_as`/`_resolve_as` refuse naming the role their caller passes (draft, --previous file, notes .prev file, .reviewed snapshot, notes path); `_check_paths` folded into `check_paths`, which takes `notes_what` ("--notes path" by default, "notes path" when main defaulted it; passed through `Session`). `_same_file` now takes the two roles. Tests: `test_error_without_a_file_name_names_the_role`, `test_default_notes_path_is_not_called_the_flag`, `test_default_notes_path_named_without_the_flag` (main in-process, runs as root), `test_draft_in_unsearchable_folder_names_the_notes_path` (CLI, non-root); all four failed on the previous code, as did the renamed `test_same_file_refuses_a_path_it_cannot_check` (TypeError on the new signature). The test module passed 1000 lines: `too-many-lines` disabled at module level, as review_viewer.py does (425cc58e) — `.agent/scripts/review_viewer.py:681`
+
+### Tests (Python 3.14.4)
+- `bash .agent/scripts/tests/test_review_viewer.sh`, DISPLAY=localhost:10.0: "Ran 104 tests ... OK (skipped=1)"; with DISPLAY and WAYLAND_DISPLAY unset: "Ran 104 tests ... OK (skipped=1)" (skip: xvfb-run not installed).
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 419 passed, 0 failed".
+- Python 3.10 not run. The full pre-commit pass was left to the host.
