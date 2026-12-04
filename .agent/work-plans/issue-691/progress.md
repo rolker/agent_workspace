@@ -126,3 +126,16 @@ Sites 1 and 3 and the rule's home are sound, and the sweep holds: I also checked
 - [ ] Site 3: after any merge failure read `--json state`; `MERGED` means success. Note the grace-period wait on network or auth failure; add the MERGED test
 - [ ] Site 2: decide from git status stderr presence (or find's printed paths filtered by `git check-ignore`), not find's exit code or `ls-files`; test an unreadable ignored folder (removal allowed) and an unreadable untracked one (refused)
 - [ ] Site 5: prove "missing" from the first existing ancestor being a searchable directory; test an unsearchable store parent, which must give unknown
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review raised 4 must-fix items, all mechanism; revise is the host's answer at plan)
+**After**: plan
+**Decision**: revise
+
+Revise the plan to take the Plan Review's four must-fix items. For site 4 the host picks option (a): the "(unverified)" match only chooses a message, so drop the branch and use one refusal message for an unknown kind that points at the adapter's NOTE; no change to the adapter's output and no ADR change (ADR-0019 stands). For site 2, take the review's recommended fact (git status exited 0 but wrote to stderr reads as cannot-tell), with its fallback if stderr proves noisy. For site 3, read the pull request's state first and report a merge that already landed as success, with a test. For site 5, walk up to the first existing path and call the file missing only when that is a searchable directory, with a chmod-000 test.
+
+### Decisions made (owner may veto)
+- Site 4: drop the message match instead of changing the adapter's output, so ADR-0019 stays as it is. Undoing it: a new ADR and the third field, in a follow-up.
