@@ -105,12 +105,21 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   address — run `review-code --branch` (pre-push) or `triage-reviews`
   (post-PR) first" and exit without a commit. Do **not** act on other entry
   types.
-- **A CI failure the owner answered `address`** — when the handoff, or
-  the newest `## Checkpoint` entry (`**After**: merge` or `findings`,
-  `**Decision**: address`), quotes failing CI checks (`run-issue` step 9:
-  CI failed after publish and he chose to address it), that failure is an
-  open finding only while no `## Implementation` entry with
-  `**Status**: complete` follows the checkpoint that quotes it. Once one
+- **A CI failure answered `address`** — when the handoff quotes failing
+  CI checks, or the newest `## Checkpoint` entry with `**After**: merge`
+  or `findings` and `**Decision**: address` quotes them (`run-issue` step
+  9: CI failed after publish and the answer was to address it). Find that
+  checkpoint by its `**After**` and `**Decision**`, never by being the
+  newest checkpoint of any kind: after a failed fix pass, a `retry` at
+  `phase-failed` is newer and quotes nothing. This prints the line of the
+  newest one:
+
+  ```bash
+  awk '/^## /{ck=($0=="## Checkpoint"); a=""; d=""; at=NR} ck && /^\*\*After\*\*: /{a=$2} ck && /^\*\*Decision\*\*: /{d=$2} ck && d=="address" && (a=="merge" || a=="findings"){print at; ck=0}' <progress.md> | tail -n 1
+  ```
+
+  That failure is an open finding only while no `## Implementation`
+  entry with `**Status**: complete` follows that checkpoint. Once one
   does, a fix pass has answered it: a later pass (a changes-requested
   review of that fix routes here with no new checkpoint) does not act on
   it again or name it in `**Addressed**`, even when its handoff still
@@ -118,10 +127,10 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   so a retry still fixes it. The headings and statuses in file order tell
   which: `grep -nE '^(## |\*\*Status\*\*)' <progress.md>`. While open,
   it counts in addition to `open` and even when `open` is empty (an
-  approved review leaves it empty). Reproduce the failing check locally
-  with the suite or hook it names, then act on it in step 3 like any
-  other finding, with no box to check (skip 3.4 for it), and list it
-  under Actions in step 5.
+  approved review leaves it empty). Reproduce the failure locally with
+  the command the failing check runs (a suite, a hook, a build or a
+  workflow step), then act on it in step 3 like any other finding, with
+  no box to check (skip 3.4 for it), and list it under Actions in step 5.
 - **`open` is empty and no quoted CI failure is open** — report
   "nothing to address — the latest review has no open actions" and exit
   without a commit.

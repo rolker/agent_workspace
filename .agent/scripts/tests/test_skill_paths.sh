@@ -980,9 +980,36 @@ has "$AF" "address-findings: a dispatched pass skips the suites on every commit 
 # owner answered `address` (run-issue step 9) is address-findings' open
 # finding, so that route does not end in "nothing to address".
 has "$AF" "address-findings step 2: a CI failure quoted in an address checkpoint is an open finding until a complete Implementation follows" \
-    '- **A CI failure the owner answered `address`** — when the handoff, or the newest `## Checkpoint` entry (`**After**: merge` or `findings`, `**Decision**: address`), quotes failing CI checks' \
+    '- **A CI failure answered `address`** — when the handoff quotes failing CI checks, or the newest `## Checkpoint` entry with `**After**: merge` or `findings` and `**Decision**: address` quotes them' \
+    'never by being the newest checkpoint of any kind: after a failed fix pass, a `retry` at `phase-failed` is newer and quotes nothing.' \
+    'Reproduce the failure locally with the command the failing check runs (a suite, a hook, a build or a workflow step)' \
     '- **`open` is empty and no quoted CI failure is open**' \
     '`**Addressed**: CI failure at <head sha> (Checkpoint <its When>)`'
+# The skill's own awk line, run on a fixture timeline (issue 696 round-2
+# review): the address checkpoint is found past a newer retry checkpoint
+# and a later merge answer, and nothing is found where none was written.
+CI_AWK="$(grep -m1 -E "^[[:space:]]*awk '/\^## /\{ck=" "$AF" | sed -E 's/^[[:space:]]+//')"
+FIX="$(mktemp)"
+printf '%s\n' '## Integrated Review' '**Status**: complete' '' \
+    '## Checkpoint' '**Status**: complete' '**After**: merge' '**Decision**: address' '' 'CI failed: lint' '' \
+    '## Implementation' '**Status**: failed' '' \
+    '## Checkpoint' '**Status**: complete' '**After**: phase-failed' '**Decision**: retry' '' \
+    '## Checkpoint' '**Status**: complete' '**After**: findings' '**Decision**: merge' > "$FIX"
+ci_line="$(bash -c "${CI_AWK//<progress.md>/\"\$1\"}" _ "$FIX" 2>&1)"
+if [[ -n "$CI_AWK" && "$ci_line" == "4" ]]; then
+    pass "address-findings step 2: the awk line finds the address checkpoint past a newer retry (line 4)"
+else
+    fail "address-findings step 2: the awk line printed '$ci_line', not 4 (awk: ${CI_AWK:-not found})"
+fi
+printf '%s\n' '## Checkpoint' '**After**: rounds' '**Decision**: address' '' \
+    '## Checkpoint' '**After**: phase-failed' '**Decision**: retry' > "$FIX"
+ci_line="$(bash -c "${CI_AWK//<progress.md>/\"\$1\"}" _ "$FIX" 2>&1)"
+if [[ -n "$CI_AWK" && -z "$ci_line" ]]; then
+    pass "address-findings step 2: the awk line finds nothing where no merge or findings checkpoint was answered address"
+else
+    fail "address-findings step 2: the awk line printed '$ci_line' where nothing was expected"
+fi
+rm -f "$FIX"
 has "$RI" "run-issue step 9: the address answer to a CI failure quotes the checks for address-findings" \
     'its body quoting the failing checks (the `address-findings` handoff quotes them too, and that skill'"'"'s step 2 takes them as an open finding)'
 # Issue 550, the triggers part: the workspace's CI runs on main after a
