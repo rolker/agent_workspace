@@ -444,3 +444,20 @@ Revert 714d2f1e (`repo_list: optional`): a backstop that watches only the root f
 - test_sitrep_background.sh: 121 passed, 0 failed
 - test_skill_paths.sh: 304 passed, 0 failed
 - shellcheck (warning) on the changed scripts: clean.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-694 at `0f7dd604`
+**Base**: main
+**Depth**: Deep (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 4 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round-3 findings and the fix diff 6a838bd4, 8b1cc63a, 33da35d1, 0f7dd604. Cross-model: skipped (round-4 convergence check, per handoff). Checked as asked. The revert leaves no trace of `repo_list`: `git diff 714d2f1e^ HEAD` on background_checks.sh and test_background_checks.sh is empty, `git grep repo_list` outside the work plans finds nothing, and the knowledge note's describe table and skip text have it removed, with the new paragraph saying a failed `repos` skips test_suite too. progress.md lost no entry: every heading and **When** at e75486c6 is still there, and the only removed lines are the two round-3 boxes, now checked; the Checkpoint and Implementation entries are appended after them. The new test_project_many_distros_long_branch fails on the old cut: run from a `git archive` of 33da35d1^ with the new test file, it gives 2 passed, 2 failed (the list cut mid-entry, "fai;", with no count). Suites at HEAD, all pass: test_test_suite_check.sh 374, test_background_checks.sh 297, test_sitrep_background.sh 121.
+
+### Findings
+- [ ] (suggestion, follow-up) the round-3 Implementation entry still lists `repo_list: optional` under "Contract changes (rolker/unh_marine_autonomy#457)"; the latest entry withdraws it. When the PR body or the message to #457 is written, take the contract changes from the latest entry — `.agent/work-plans/issue-694/progress.md:379`
