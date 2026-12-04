@@ -285,3 +285,13 @@ Cross-model: skipped (round-4 convergence check, per handoff). The round-3 must-
 ### Findings
 - [ ] (must-fix) Older code, outside the fix diff, in another of the branch's suites: test_background_checks.sh still signals pids that may have been reused. Lines 1353, 1378 and 1688 kill a pid read from a file right after asserting that it is gone, so when the assertion passes the kill can only reach a reused pid. The exit cleanup at line 67 signals the holder that line 486 already stopped and collected. stop_leftover at line 1251 checks only that the pid runs `sleep`. Drop the three kills after "gone", drop the holder from BG_PIDS once stopped, and match stop_leftover's process exactly (for example by a marker in its environment) — `.agent/scripts/tests/test_background_checks.sh:67,486,1251,1353,1378,1688`
 - [ ] (suggestion) test_end_pidfiles_matches_the_recorded_mark covers a mismatched mark but not an old one-field line. Add a `<pid>` line for a live marked process and assert it survives — `.agent/scripts/tests/test_test_suite_check.sh:308-330`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second host answer at rounds; small, clear must-fix in the issue's own subject; the next rounds answer is the owner's)
+**After**: rounds
+**Decision**: address
+
+Fix the older kills in test_background_checks.sh that can reach a reused pid (lines 1353, 1378, 1688; the exit cleanup after line 486; stop_leftover at 1251), plus a one-field-line test. A fresh implementer, since the first used its three resumes.
