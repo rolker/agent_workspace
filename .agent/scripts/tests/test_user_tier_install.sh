@@ -2481,7 +2481,17 @@ out="$(srun --check)"; rc=$?
 out="$(srun --no-status-line)"; rc=$?
 [[ "$rc" -eq 0 && "$(jq 'has("statusLine")' "$SLS")" == false ]] && ! sl_rules_present \
     && pass "...--no-status-line removes them" || fail "...--no-status-line without a record (rc=$rc)"
-rm -rf "$SLH"
+rm -rf "$SLH"; mkdir -p "$SLH/.claude"
+
+# --uninstall that cannot delete the record: exit 1, said, never "removed".
+srun --status-line >/dev/null
+mk_fail_shim "$SANDBOX/sl-rm-shim" rm '*/agent-workspace-status-line'
+out="$(RUN_PATH_PREFIX="$SANDBOX/sl-rm-shim" srun --uninstall)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"could not remove $SLREC"* && "$out" != *"user tier removed."* && -f "$SLREC" ]] \
+    && pass "--uninstall that cannot delete the opt-in record: exit 1, the failure named" \
+    || fail "--uninstall, record not deleted (rc=$rc out=${out:0:400})"
+rm -rf "$SLH" "$SANDBOX/sl-rm-shim"
+
 
 echo ""
 echo "test_user_tier_install: $PASS passed, $FAIL failed"

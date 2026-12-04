@@ -1510,13 +1510,18 @@ if [[ "$MODE" == "uninstall" ]]; then
     if [[ -f "$STATUS_FILE" ]]; then
         uninstall_sl_rec="$(recorded_status_checkout)"
         if [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]]; then
-            rm -f "$STATUS_FILE" && echo "  removed $STATUS_FILE"
+            if rm -f "$STATUS_FILE"; then
+                echo "  removed $STATUS_FILE"
+            else
+                echo "  ERROR: could not remove $STATUS_FILE (the status line opt-in record); settings.json no longer holds what it names -- delete it by hand" >&2
+                uninstall_rc=1
+            fi
         else
             echo "  NOTE: $STATUS_FILE was recorded by another checkout ($uninstall_sl_rec) -- left for that checkout's --uninstall or --no-status-line"
         fi
     fi
     if [[ "$uninstall_rc" -ne 0 ]]; then
-        echo "agent_workspace user tier removed, except the plugin entries named above." >&2
+        echo "agent_workspace user tier: not all removed -- see the errors above." >&2
         exit 1
     fi
     echo "agent_workspace user tier removed."
