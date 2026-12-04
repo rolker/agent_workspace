@@ -215,3 +215,24 @@ Round-1 findings: all 8 fixed in 8a4ba9ca..21ae5a34 (manifest row now says CI on
 - [x] (suggestion) "Superseded history" lists "yes, do the third option on both machines" (the 2026-11-13 SKIP rule, still in force) and the 2026-11-30 manifest-suite yes (now carried by the dispatched pass) as removed by issue 696; separate what is still active from what was dropped (gemini) — `.agent/knowledge/host_standing_rules.md:32`
 - [x] (suggestion) The CI-failure bullet says "Reproduce the failing check locally with the suite or hook it names"; in a project root with `ci_wait=wait` a failing check may be a build or workflow step; say "the command the check runs" (gemini) — `.claude/skills/address-findings/SKILL.md:122`
 - [x] (suggestion) The bullet is titled "A CI failure the owner answered `address`", but under `/orchestrator` the host may answer `findings` too; "answered `address`" without naming who (gemini) — `.claude/skills/address-findings/SKILL.md:108`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-696 at `2ba34e3d`
+**Addressed**: Local Review (Pre-Push) at `5104ba9d` (2026-12-04 16:45 -05:00)
+**Commits**: 877cb336, 21e0f4c1, 161de634, 2ba34e3d
+
+Fix pass for round 2, with the host's directions.
+
+Suites run (each on its own, all exit 0): test_skill_paths 301 passed, 0 failed; test_dispatch_phase 244/0; test_package_issue_loop 228/0; test_ci_wait_setting 50/0; test_merge_pr 187/0; test_merge_pr_skill 138/0; test_merge_pr_gate 259/0; test_script_tests_hook_scope 470/0; test_run_script_tests 170/0; test_project_registry 423/0; test_design_anchors 82/0; test_records_write_gate 68/0; test_review_code_convergence 54/0; test_sitrep_carried 78/0. The manifest command's import check was run by hand from this worktree: with the export it passes; with PYTHONPATH elsewhere it exits 1, naming the main checkout's module. The manifest pytest suite itself was not run: no file under tools/repos-manifest/ changed.
+
+### Actions
+- [x] (must-fix) The marker check also fails on `pre-commit run` or `.venv/bin/pre-commit`, orchestrator back in the loop; in-suite proof: a scratch run-issue with a host pre-commit step before the push fails it, and so does main's run-issue (skipped once main carries issue 696) — `.agent/scripts/tests/test_skill_paths.sh` (877cb336)
+- [x] (must-fix) The manifest suite is one chained, guarded command (cd, export, import check that exits non-zero unless repos_manifest is the worktree's, pytest -q -rs) in the handoff and both skills; pins assert the command and that no separate `print(repos_manifest.__file__)` step remains — `dispatch_phase.sh`, `run-issue/SKILL.md` step 4, `address-findings/SKILL.md` step 4 (21e0f4c1)
+- [x] (must-fix) The CI-failure checkpoint is found by `**After**` merge/findings and `**Decision**` address, past a newer `retry`; one awk line in the skill, run in test_skill_paths on two fixture timelines — `address-findings/SKILL.md` step 2 (161de634)
+- [x] The rules row separates quotes still in force (the 2026-11-13 SKIP rule; the 2026-11-30 manifest-suite yes, now carried by the dispatched pass) from those dropped — `.agent/knowledge/host_standing_rules.md:32` (2ba34e3d)
+- [x] Reproduce with "the command the failing check runs (a suite, a hook, a build or a workflow step)" — (161de634)
+- [x] Bullet titled "A CI failure answered `address`", no answerer named — (161de634)
