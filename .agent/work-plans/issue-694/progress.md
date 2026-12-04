@@ -389,3 +389,23 @@ Round 1 confirmed fixed: both must-fix (counts.json summary on stdin, tested wit
 - test_skill_paths.sh: 304 passed, 0 failed
 - Also a scoped run_script_tests.sh -j 4 for the 5 changed files: all 9 suites passed in 146 s.
 - shellcheck (warning) on the changed scripts: clean.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-694 at `cc81f96d`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 3 | **Ship**: continue — round 3: 1 must-fix include a design/correctness concern (not mechanical)
+
+Scope: the round-2 findings and the fix diff 0d6de062..2e943665 with 714d2f1e. Cross-model: skipped (round-3 convergence check, per handoff). Round 2 confirmed fixed: no reason now gives "" and the log fallback (`split("\n")[0] // ""`), grep -a, tests for the 2g+50 boundary and the skip after the clone, the stop handled before summary.json is read, distros as whole entries with "(+n more)", tier results kept only as strings. Suites run, all pass: test_test_suite_check.sh 373, test_background_checks.sh 299, test_background_checks_timer.sh 222, test_sitrep_background.sh 121.
+
+On 714d2f1e (`repo_list: optional`), the host's three questions. Needed: test_suite alone cannot fix it (the runner skips the root's checks before running any), so a runner change or a documented limit are the only routes; the round-2 suggestion offered the documented limit as the simpler one. Backstop: with the adapter's list unavailable the snapshot watches only the root's own folder. A member repo is a nested repository (its own .git), which the outer repo's status, diff and ls-files do not look inside, and a root that is not a repo gives the same failure markers before and after. So a check that changed a member repo is recorded `ran`. This is reasoned from git's behaviour, not reproduced: the throwaway repo test was denied here. Other checks: only a check that declares the key runs. The others still get "no repo list", but each now first spends a describe (bounded at 30 s) and two snapshots, and one whose describe fails is recorded `failed: <describe error>` rather than `skipped: no repo list`.
+
+### Findings
+- [ ] (must-fix) `repo_list: optional` runs test_suite with a backstop that cannot see member repos (nested repos are invisible to the root folder's snapshot), so a run that changed one is recorded `ran`. That swaps a visible skip for a silent gap, to cover a case (the adapter's repos failing) where every other check of the root is skipped anyway. Simplest: revert 714d2f1e and document in the contract that a project whose adapter repos fails has test_suite skipped "no repo list" too. If it is kept: make the record say the backstop saw only the root folder, and keep the old immediate skip for checks without the key — `.agent/scripts/background_checks.sh:968`, `:805`
+- [ ] (suggestion) with a known failure appended, fail_with's cut (REASON_FIT 290 less the note) can still take the end of a 160-character distros list for long branch names; the "(+n more)" count is what goes first — `.agent/background_checks/test_suite:569`
