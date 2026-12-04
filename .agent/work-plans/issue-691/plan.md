@@ -80,11 +80,14 @@ Atomic commits in this order; each fix's test fails before the fix.
    in `test_ros2_colcon.sh:2285` check the adapter's own message and stay).
 5. **`sitrep_background.sh:205`.** Replace the `stat` message match with a
    state check that walks up from `$FILE` to the first path that exists
-   (`-e` or `-L`). The file is missing only if that path is a searchable
-   directory (`-d` and `-x`) and is `$FILE`'s parent, i.e. everything above
-   was searchable: `background=none`; otherwise `background=unknown`. Tests:
-   missing file under a searchable store -> `none`; file under a `chmod 000`
-   run folder -> `unknown`; `chmod 000` on the store's parent -> `unknown`
+   (`-e` or `-L`). The file is missing when that path is a searchable
+   directory (`-d` and `-x`): nothing below it exists, so
+   `background=none`; otherwise `background=unknown`. (No "is `$FILE`'s
+   parent" condition: a run folder or store not yet made is `none`, as
+   `test_sitrep_background.sh`'s two existing cases assert.) Tests: the
+   two existing `none` cases keep passing; a `stat` on PATH that answers
+   in other words changes nothing (failed before); a `chmod 000` run
+   folder -> `unknown`; `chmod 000` on the store's parent -> `unknown`
    (the regression the plain `-e` test would cause); skipped as root.
 6. **The rule where reviews read it.** Extend the "Enforce what matters, as
    simply as possible" row of

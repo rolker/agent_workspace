@@ -199,10 +199,16 @@ if [[ ! -e "$FILE" && ! -L "$FILE" ]]; then
         [[ ! -e "$p" || ( -d "$p" && -x "$p" ) ]] \
             || say "background=unknown (results.json: $p cannot be searched)"
     done
-    # -e is false for a path it could not look at as well: only "No such
-    # file or directory" from stat is a missing file.
-    err="$(LC_ALL=C stat -c %n -- "$FILE" 2>&1 >/dev/null)"
-    [[ "$err" == *"No such file or directory"* ]] \
+    # -e is false for a path it could not look at as well, so a not-found
+    # answer proves nothing unless the folder holding it can be searched.
+    # Walk up to the nearest path that exists: when it is a folder that
+    # can be searched, nothing below it exists and the file is missing;
+    # anything else (a folder without search permission, a file, a
+    # dangling symlink) is unknown. Decided from the file system's state,
+    # never from a tool's message (#691).
+    p="$FILE"
+    while [[ ! -e "$p" && ! -L "$p" ]]; do p="$(dirname -- "$p")"; done
+    [[ -d "$p" && -x "$p" ]] \
         || say "background=unknown (results.json: cannot be reached under $STORE)"
     say "background=none (no background run recorded)"
 fi

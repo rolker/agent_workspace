@@ -253,21 +253,42 @@ echo "background_results=$SB/storefile" > "$AGENT_SETTINGS_FILE"; echo "backgrou
 bg "$WS"
 [[ "$OUT" == "background=unknown (results.json: $SB/storefile cannot be searched)" ]] \
     && pass "the store is a file: unknown" || fail "store a file: '$OUT'"
-# A folder that cannot be searched, without changing permissions: stat
-# (the only look at the path the script makes after -e) answers as the
-# kernel does for a folder without search permission.
+# #691: "missing" is decided from the file system's state, never from a
+# tool's message. A stat on PATH that answers every path with an invented
+# refusal changes nothing: a store not yet made is still none.
 settings background_checks=dnc
-rm -rf "$STORE/_workspace"
+rm -rf "$STORE"
 mkdir -p "$SB/statbin"
 cat > "$SB/statbin/stat" <<'STAT'
 #!/usr/bin/env bash
-echo "stat: cannot statx '${*: -1}': Permission denied" >&2
+echo "stat: kein Zugriff auf '${*: -1}'" >&2
 exit 1
 STAT
 chmod +x "$SB/statbin/stat"
 RC=0; OUT="$(PATH="$SB/statbin:$PATH" bash "$SUT" --root "$WS" 2>"$SB/err")" || RC=$?
-[[ $RC -eq 0 && ! -s "$SB/err" && "$OUT" == "background=unknown (results.json: cannot be reached under $STORE)" ]] \
-    && pass "stat says permission denied: unknown" || fail "permission denied: rc=$RC '$OUT' $(cat "$SB/err")"
+[[ $RC -eq 0 && ! -s "$SB/err" && "$OUT" == "background=none (no background run recorded)" ]] \
+    && pass "a stat in other words: still none" || fail "stat in other words: rc=$RC '$OUT' $(cat "$SB/err")"
+if [[ "$(id -u)" != 0 ]]; then
+    # A real folder without permissions: the root's run folder (searched
+    # by the loop) and the store's parent (only the walk up finds it: -e
+    # is false for the store and everything under it).
+    mkdir -p "$STORE/_workspace"
+    chmod 000 "$STORE/_workspace"
+    bg "$WS"
+    chmod 700 "$STORE/_workspace"
+    [[ "$OUT" == "background=unknown (results.json: $STORE/_workspace cannot be searched)" ]] \
+        && pass "a chmod 000 run folder: unknown" || fail "chmod 000 run folder: '$OUT'"
+    mkdir -p "$SB/locked/store/_workspace"
+    chmod 000 "$SB/locked"
+    echo "background_results=$SB/locked/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
+    bg "$WS"
+    chmod 700 "$SB/locked"
+    [[ "$OUT" == "background=unknown (results.json: cannot be reached under $SB/locked/store)" ]] \
+        && pass "a chmod 000 parent of the store: unknown, not none" || fail "chmod 000 store parent: '$OUT'"
+    settings background_checks=dnc
+else
+    echo "  SKIP: chmod 000 cases: running as root, which searches any folder"
+fi
 if [[ "$(id -u)" != 0 && -e /proc/1/root ]] && ! ls /proc/1/root >/dev/null 2>&1; then
     echo "background_results=/proc/1/root/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
     bg "$WS"
