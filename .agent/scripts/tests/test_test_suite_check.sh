@@ -893,7 +893,7 @@ test_leftover_of_a_killed_run_reaped() {
 # tools/out.sh (a link out of the copy). The script records its arguments
 # (<d>/seen_args), its environment (<d>/seen_env), copies <d>/psum to its
 # --out as summary.json when present, and acts on <d>/pmode: exit
-# <d>/prc (default), `silent` (that exit, printing nothing), `own124` (exit 124 at once), `hang` (ignores its
+# <d>/prc (default), `silent` (that exit, printing nothing), `nul` (that exit after a line with a NUL byte), `own124` (exit 124 at once), `hang` (ignores its
 # deadline), `detach` (a detached process without the run's mark, removed
 # on TERM), `stubborn` (ignores TERM). Prints <d>.
 make_project_fixture() {
@@ -913,6 +913,7 @@ while [ $# -gt 0 ]; do
 done
 env | LC_ALL=C sort > "$d/seen_env"
 [ "$(cat "$d/pmode" 2>/dev/null)" = silent ] && exit "$(cat "$d/prc" 2>/dev/null || echo 0)"
+[ "$(cat "$d/pmode" 2>/dev/null)" = nul ] && { printf 'the cache is locked\0 by another run\n'; exit "$(cat "$d/prc" 2>/dev/null || echo 0)"; }
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 [ -e "$d/psum" ] && cp "$d/psum" "$out/summary.json"
@@ -1239,6 +1240,16 @@ test_project_too_little_time_skips() {
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
 }
 
+test_project_exit4_binary_log() {
+    echo "TEST: exit 4 whose last log line holds a NUL byte: that line is still the reason (the log is read as text)"
+    local d
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    echo nul > "$d/pmode"; echo 4 > "$d/prc"
+    prun "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the line is the reason" "the test command could not run (exit 4); the cache is locked" "$(cat "$d/stderr")"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1372,6 +1383,7 @@ ALL_TESTS=(
     test_project_large_summary
     test_project_exit4_long_reason
     test_project_exit4_silent
+    test_project_exit4_binary_log
     test_project_summary_lists_not_arrays
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro

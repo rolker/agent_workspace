@@ -764,7 +764,7 @@ cmd_run() {
                 [ -z "$SUMMARY" ] || why="$(jq -r '(.reason // "") | (split("\n")[0] // "")' <<< "$SUMMARY" | clean 150)"
                 # Else the command's own last line: the log's first two
                 # lines are the check's header, never the command's word.
-                [ -n "$why" ] || why="$(command_output "$log" | { grep -E '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
+                [ -n "$why" ] || why="$(command_output "$log" | { grep -aE '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
                 # The distros before the free-form cause: a long cause is
                 # what the cut to the sit-rep's width takes off.
                 fail_with "the test command could not run (exit 4)$(with_distros); ${why:-no reason given}"
