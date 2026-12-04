@@ -355,6 +355,16 @@ Suites run: test_dispatch_phase 244 passed, 0 failed; test_skill_paths 305/0; te
 The cold read (Codex, Local Review @ `7047a70`) is closed: its must-fix and suggestion are ticked and the convergence review at `4556f9f` confirmed both fixes. One open suggestion carries forward. Verified valid: run-issue's merge-checkpoint text (around line 1020-1035) says no CI wait and no local pass hold the merge under `ci_wait=never` (the workspace's setting), and nothing there carries a fix pass's "manifest suite: not run: prerequisites missing" into the merge question; the only catch is `validate.yml` on main after the merge.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `4556f9f`) Have the host name any suite a pass reported "not run" (e.g. "manifest suite: not run: prerequisites missing") in the merge question, so the owner does not answer `merge` on a manifest change whose suite never ran — `.claude/skills/run-issue/SKILL.md`
+- [x] (suggestion, Local Review @ `4556f9f`) Have the host name any suite a pass reported "not run" (e.g. "manifest suite: not run: prerequisites missing") in the merge question, so the owner does not answer `merge` on a manifest change whose suite never ran — `.claude/skills/run-issue/SKILL.md` (deferred: issue #705, at the owner's merge answer)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 17:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner answered "Merge" with one suggestion open, deferred to issue #705, opened by the host on that answer. The cold read ran (Codex). No full local pass, by his decision of 2026-12-04, which this pull request records.
