@@ -1145,6 +1145,22 @@ test_project_large_summary() {
     assert_eq "failing recorded" "yes" "$([ -s "$d/state/failing" ] && echo yes || echo no)"
 }
 
+test_project_exit4_long_reason() {
+    echo "TEST: exit 4 with a reason whose later line is long: its first line is the reason, the check does not abort"
+    local d
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    # A second line of 300 KB: a reader that stops after the first line
+    # leaves jq writing into a closed pipe.
+    jq -n '{schema: 1, reason: ("lock held by another run\n" + ("x" * 300000)),
+          distros: [{name: "rolling", result: "error"}]}' > "$d/psum"
+    echo 4 > "$d/prc"
+    prun "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_eq "one line" "1" "$(wc -l < "$d/stderr")"
+    assert_contains "the first line is the reason" "lock held by another run" "$(cat "$d/stderr")"
+    assert_not_contains "nothing of the second line" "xxxxxxxx" "$(cat "$d/stderr")"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1276,6 +1292,7 @@ ALL_TESTS=(
     test_project_exit_codes
     test_project_summary_unusable
     test_project_large_summary
+    test_project_exit4_long_reason
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )

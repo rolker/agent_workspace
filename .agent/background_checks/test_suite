@@ -724,7 +724,10 @@ cmd_run() {
                 # the cache, the network): summary.json's reason, one line,
                 # else the log's last line.
                 local why=""
-                [ -z "$SUMMARY" ] || why="$(jq -r '.reason // empty' <<< "$SUMMARY" | head -n 1 | clean 150)"
+                # The first line taken inside jq: a reader that stopped
+                # early would leave jq writing into a closed pipe, and
+                # pipefail would end the check.
+                [ -z "$SUMMARY" ] || why="$(jq -r '(.reason // "") | split("\n")[0]' <<< "$SUMMARY" | clean 150)"
                 [ -n "$why" ] || why="$(grep -E '[^[:space:]]' "$log" | tail -n 1 | clean 150)"
                 fail_with "the test command could not run (exit 4): ${why:-no reason given}$(with_distros)"
                 ;;
