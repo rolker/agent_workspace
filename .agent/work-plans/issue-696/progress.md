@@ -66,3 +66,11 @@ issue: 696
 **Decision**: proceed
 
 The review's point 2 is settled, not open: the workspace's ci_wait is never, and the owner chose "Drop it now" knowing that GitHub CI runs on main after the merge ("This is the kind of test I don't want to have to wait on, especially if we run it nightly"). The plan states it as his decision and does not keep the workspace on wait. The wider file list is in scope.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 16:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-696/plan.md` at `53f4bcdb`
+
+Remove the host's full pass (at publish, before the merge question and on the merge answer, with its trial merge and manifest suite) from run-issue, orchestrator, address-findings, dispatch_phase.sh, the rules file, the ci_wait comments, design.md (Review loop, Merge gate) and an ADR-0005 note, as the owner's 2026-12-04 "Drop it now"; no script reads the full-pass records, so next and review_progress.sh are unchanged. The manifest suite's pre-merge run goes too, listed for his veto (CI on main runs it).
