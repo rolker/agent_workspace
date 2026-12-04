@@ -253,9 +253,10 @@ echo "background_results=$SB/storefile" > "$AGENT_SETTINGS_FILE"; echo "backgrou
 bg "$WS"
 [[ "$OUT" == "background=unknown (results.json: $SB/storefile cannot be searched)" ]] \
     && pass "the store is a file: unknown" || fail "store a file: '$OUT'"
-# #691: "missing" is decided from the file system's state, never from a
-# tool's message. A stat on PATH that answers every path with an invented
-# refusal changes nothing: a store not yet made is still none.
+# #691: "missing" is the kernel's ENOENT for the lookup, never a tool's
+# message. A stat on PATH that answers every path with an invented refusal
+# changes nothing (the script runs no stat): a store not yet made is still
+# none.
 settings background_checks=dnc
 rm -rf "$STORE"
 mkdir -p "$SB/statbin"
@@ -269,9 +270,10 @@ RC=0; OUT="$(PATH="$SB/statbin:$PATH" bash "$SUT" --root "$WS" 2>"$SB/err")" || 
 [[ $RC -eq 0 && ! -s "$SB/err" && "$OUT" == "background=none (no background run recorded)" ]] \
     && pass "a stat in other words: still none" || fail "stat in other words: rc=$RC '$OUT' $(cat "$SB/err")"
 if [[ "$(id -u)" != 0 ]]; then
-    # A real folder without permissions: the root's run folder (searched
-    # by the loop) and the store's parent (only the walk up finds it: -e
-    # is false for the store and everything under it).
+    # A real folder without permissions: the root's run folder (found by
+    # the loop over the store and the run folder) and the store's parent
+    # (-e is false for the store and everything under it, so only the
+    # lookup's EACCES, which is not ENOENT, makes it unknown).
     mkdir -p "$STORE/_workspace"
     chmod 000 "$STORE/_workspace"
     bg "$WS"
