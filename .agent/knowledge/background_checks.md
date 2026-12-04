@@ -6,9 +6,9 @@ How to write a background check (issue #644). The runner is
 holds its options, exit codes and the time-limit details.
 
 A background check is one executable file. The runner runs every check switched on for each root,
-unattended (nightly, once the timer of part (d) is installed), and writes the results for the sit-rep
-to read. Adding a check is adding one file to `.agent/background_checks/`, and naming it in a root's
-settings.
+unattended (nightly once the timer is installed: see "Running it nightly"), and writes the results
+for the sit-rep to read. Adding a check is adding one file to `.agent/background_checks/`, and naming
+it in a root's settings.
 
 ## Switching checks on
 
@@ -152,8 +152,17 @@ A run can be stopped with Ctrl-C (INT) or TERM, which is how systemd stops the t
 runner stops the running check's whole process group at once (TERM, then KILL after its grace),
 records it `failed: interrupted (<signal>)` and the root's later checks `skipped: run interrupted
 (<signal>)`, writes that root's file and runs no later root. A check that had already exited when the
-signal came keeps its own result, checked by the backstop as usual. A check that holds a resource it
-must release cleans up on TERM.
+signal came keeps its own result, checked by the backstop as usual: the second snapshot is retaken
+then, capped at 60 seconds (`STOP_SNAPSHOT_CAP`), and one the cap cuts is `failed: the backstop's
+second snapshot did not finish (exit 124)` (or `exit 137` when it needed KILL), never "unchanged".
+Once a signal has come the runner starts no probe and no check (each is `skipped: run interrupted`).
+So a stop during a check takes at most 150 seconds (the grace for the check's group, the grace for its
+leftovers, the cap and the grace for the retake's kill), and a stop during the model or card probe at
+most the same (the card probe and its kill, 60 seconds, then the retake, since describe ran before the
+probes). A check that holds a resource it must
+release cleans up on TERM. The first snapshot and describe are cut at once; `adapter repos` (bounded at
+600 seconds) is the one step a stop can wait on longer than the nightly unit allows (see "Running it
+nightly").
 
 Try a check by hand without the timer:
 
@@ -162,6 +171,61 @@ Try a check by hand without the timer:
 .agent/scripts/background_checks.sh run --root _workspace --check <name>
 jq . <background_results>/_workspace/results.json
 ```
+
+## Running it nightly
+
+`.agent/scripts/background_checks_timer.sh` writes a systemd user service and timer that run the main
+checkout's `background_checks.sh run` once a night. The units are
+`agent-workspace-background-checks.service` and `.timer`, one pair per machine (the main checkout's
+runner covers the workspace and every registered project), in `~/.config/systemd/user/`
+(`$XDG_CONFIG_HOME/systemd/user` when that is set): machine-local, never tracked. The script's header
+has every option and line.
+
+```bash
+.agent/scripts/background_checks_timer.sh install --dry-run   # print the units, write nothing
+.agent/scripts/background_checks_timer.sh install             # write the units and reload; not enabled
+.agent/scripts/background_checks_timer.sh install --enable    # switch the nightly run on
+.agent/scripts/background_checks_timer.sh status              # what is installed, and whether it is current
+.agent/scripts/background_checks_timer.sh remove              # disable, delete the units, reload
+journalctl --user -u agent-workspace-background-checks.service   # the runs' output
+```
+
+- `install` refuses when `background_results` is not set or the main checkout's runner is not an
+  executable file, since every night's run would fail. It neither enables nor starts the timer: the job
+  stays off until `install --enable`. It reloads the user manager on every run, so a reload that failed
+  or was skipped (no `systemctl`) is made by running `install` again. Nothing here ever starts the
+  service itself; to run once now, run `background_checks.sh run` by hand (the lock keeps it apart from
+  a nightly run).
+- `remove` refuses, keeping the files, when `systemctl --user` does not answer: deleting them would
+  leave a loaded timer firing that `status` could not see.
+- `--unit-dir <dir>` writes, compares or deletes the files in another directory, which the user manager
+  does not read, and makes no `systemctl` call at all, so trying the script in a scratch directory
+  never reloads, enables or disables the real timer.
+- The timer fires at 02:30 plus up to 10 minutes; `install --time HH:MM` changes it, and a later
+  `install` keeps the installed time. `Persistent=true` runs a missed night when the machine is next on.
+- A user service does not get the login shell's `PATH`, so the service records the installer's, cleaned:
+  only absolute directories that exist, none under `/tmp` or `$TMPDIR` (an agent session's scratch
+  directories), none with a blank, `%`, `$` or a quote (a glob is never expanded), no duplicates. A
+  later `install` keeps the recorded one, cleaned the same way, and `status` shows it and never calls it out of date. To record the current shell's
+  `PATH` (after installing a tool somewhere new), run `install --force`, or `remove` and `install`.
+- The service has no `After=` on the model server: that server is a system unit, and a user unit cannot
+  order after one. When the model server is down, or not yet up after a boot catch-up run, that night's
+  model checks are `skipped` with the reason, which the sit-rep shows; the next night runs them.
+- The timer fires only while the user manager runs: while you are logged in, or always if lingering is
+  on for your user. `status` shows the lingering setting; the script never changes it. Switching it on
+  (`loginctl enable-linger`) is the owner's choice for the machine.
+- `TimeoutStartSec` is `background_run_limit` plus 600 seconds, so the runner ends by its own deadline
+  first. After changing `background_run_limit`, run `install` again; `status` says when the two differ.
+- Stopping: systemd sends TERM to the runner alone (`KillMode=mixed`), which records the running check,
+  writes the root's file and exits. That takes at most about 150 seconds, inside `TimeoutStopSec=240`
+  (see the interrupt paragraph above). A stop while the runner waits on `adapter repos` (bounded at 600
+  seconds) can outlast it: systemd's KILL then ends the runner, the previous `results.json` stays (the
+  file is only renamed into place whole), and the next run clears the leftover work directory.
+- `status` reads only: each unit present or not and whether it matches what `install` would write
+  (naming the first line that differs), the recorded `PATH`, the time limits against the settings, the
+  `ExecStart` against this main checkout's runner, the lingering setting, and the timer's enabled,
+  active and next-run state from `systemctl --user`, or "could not be asked" when that does not answer
+  (never "disabled").
 
 ## The done-and-never-closed check
 

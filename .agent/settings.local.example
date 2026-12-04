@@ -34,6 +34,9 @@
 #                          recorded "skipped: no model set".
 # background_model_url     the model server, default http://127.0.0.1:11434
 # background_run_limit     seconds the whole run may take, default 7200
+#                          (the installed nightly timer's limit follows it:
+#                          run background_checks_timer.sh install again after
+#                          a change; its status says when they differ)
 # background_card_command  a command printing the graphics card's busy
 #                          percentage, split on blanks and run without a
 #                          shell; default nvidia-smi

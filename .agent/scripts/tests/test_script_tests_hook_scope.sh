@@ -194,6 +194,10 @@ declare -A ROOT_READERS=(
     # workspace, and runs the committed fixture check under
     # .agent/scripts/tests/fixtures/ (issue #644).
     [test_background_checks.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts into its sandbox workspace and runs the copy
+    # of background_checks_timer.sh; reads the real background_checks.sh's
+    # GRACE and STOP_SNAPSHOT_CAP (issue #644 part (d)).
+    [test_background_checks_timer.sh]=".agent/scripts"
     # Copies the real scripts, both project types and the real background
     # checks (the done_not_closed shim and its library) into its sandbox
     # workspace, and runs the committed fake chat server under

@@ -1865,3 +1865,449 @@ This is the first triage of #688 (part (c) of #644: the sit-rep shows the nightl
 **Decision**: merge
 
 Owner chose "Merge (Recommended)" for PR #688 (part (c) of #644).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part (d) is only an outline in the plan; the owner said "yes, start part d")
+**After**: plan
+**Decision**: revise
+
+Plan part (d) in full (the nightly timer), against what parts (a) to (c) merged.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 11:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 2 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `2ee2ac5c`
+
+Revised the plan: part (c) marked delivered (pull request 688), part (d) given in full against the merged runner: the two user units (off until `--enable`, `install` neither enables nor starts), `KillMode=mixed`, `TimeoutStartSec` of the run limit plus 600, `TimeoutStopSec=240` derived from a new 60-second cap on the snapshot retaken after a signal, `status` comparing the unit's limit with `background_run_limit`, tests that install nothing (stub `systemctl`, sandbox unit directory, `systemd-analyze --user verify` only when present), and the design and knowledge text changed. Five changes to the outline are listed with reasons.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 10:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 2 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `2ee2ac5c`
+**Branch**: `feature/issue-644`
+**Scope of this review**: part (d) only (the nightly timer), against what merged: `.agent/scripts/background_checks.sh` (signal handling `on_signal`, `run_bounded`, `run_one`'s two snapshots, `model_installed`, `probe_card`, `cmd_run`'s lock and work-directory cleanup), `.agent/settings.local.example`, `.agent/knowledge/background_checks.md`, `docs/design.md#background-checks`. Read: Checkpoint `728e9bcd`, Plan Authored `6e5795b2`, and the host's decisions in the dispatch. Also checked on this machine: `ollama.service` is a system unit (`/etc/systemd/system/ollama.service`; `systemctl --user cat ollama.service` fails); systemd 259; `Linger=yes` for this user.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One script, one small runner change, tests, docs; one pull request. |
+| Issue alignment | Needs work | Covers issue part 6 and the four deferred items. `--after` cannot order a user unit after the system `ollama.service` (finding 1). Serves: unchanged goals and `docs/design.md#background-checks`; anchors exist. |
+| File targeting | Good | Runner, new script, tests, hook scope, knowledge note, script reference, settings example, design. |
+| Consequences | Needs work | The residual stop is described against the wrong steps (finding 2); `status` would compare a PATH that depends on the caller's shell (finding 3). |
+| Principle alignment | Good | Installs nothing in tests, `status` read-only, the stop-time number tied to the runner's text by a test, a skip printed as SKIP. |
+| ADR compliance | Good | 0016 (not promoted to the user tier), 0017 (design in the same pull request); 0009 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** `--after` does nothing for the model server this machine runs. `ollama.service` is a system unit, and a user manager's `After=` cannot name a system unit (the user manager does not see it), so `After=ollama.service` in a user unit is silently dead. The `Persistent=true` catch-up at boot is when ordering matters, and it would not hold. Either drop `--after` (the runner already probes the model and records `skipped` when it does not answer, which the sit-rep shows), or keep it for user units only and have `install` refuse, and `status` say, when the named unit is not a user unit (`systemctl --user cat <unit>` fails). Test the refusal with the stub. The knowledge note says what happens at a boot catch-up when the server is not up yet (that night's model checks are skipped).
+2. **[Consequences]** The residual stop names the wrong steps. In the merged runner the first snapshot runs through `run_bounded` in the background (`run_one`, the `before` snapshot) and is cut at once by a signal (recorded `skipped: run interrupted`). The steps that run in the foreground, and therefore delay the trap, are `adapter repos` (600 s), the model probe (`curl --max-time` up to 10 s), the card probe (up to 30 s plus the grace) and the retaken second snapshot. Only `adapter repos` can outlast `TimeoutStopSec=240`. Name that one in the plan, the knowledge note, the design bullet and the header, and check that the probes fit inside the 240 s derivation (a probe of 30 + grace, then a retake of 60 + grace, plus the leftover sweep, is under 240).
+3. **[Consequences]** `status` and a second `install` compare against "what `install` would write now", but the unit records the installer's `PATH`. Run from another shell (an agent session, a venv), every `status` would report a differing `Environment=PATH` line and a second `install` would rewrite the unit. `status` should read `PATH` from the file, as it reads `--after` and the time, compare the other lines, and show `PATH` as a fact. Test: `status` from a different `PATH` reports the units as matching.
+
+Suggestions (not blocking):
+- Record a cleaned `PATH`: absolute directories that exist, without the session's scratch directories (under `/tmp`) or relative entries, so an install from an agent session does not bake its temporary directories into the unit.
+- `remove` runs `daemon-reload` after deleting the files (the plan says it disables first, not that it reloads after), and the test checks the stub's log for it.
+- The stub-`systemctl` text says the real `systemctl` is not reachable because `PATH` is "the system directories without it"; `/usr/bin` holds `systemctl` and `jq`, `git`, `bash` alike. Build the test's `PATH` as a sandbox directory of symlinks to the tools the script needs (no `systemctl`) plus the stub directory; that makes both the "not reachable" claim and the "no `systemctl` on `PATH`" case true.
+- `status` prints the lingering state read-only (`loginctl show-user "$USER" -p Linger`), so "will it fire when I am logged out" is answered where the owner looks; the script still never enables it.
+
+### The host's decisions
+
+- 02:30 default, no default `--after`: right; but `--after` itself needs finding 1.
+- KILL of the whole cgroup when a stop outlasts `TimeoutStopSec`, documented, not shortened: right as a decision, and safe (the results file is renamed whole, the lock is released with the process, the next run removes the leftover work directory, all in the merged `cmd_run`); the residual's list needs finding 2.
+- 60 s snapshot cap and `TimeoutStopSec=240`: right. After TERM the worst case is the check cut within the grace (`timeout --kill-after` in `run_bounded`), the leftover sweep (grace), the retake (cap + grace): 3 x 30 + 60 = 150 s.
+- Lingering documented, not done by the script: right; it is a per-user machine choice. It is already on for this user.
+
+### The outline changes
+
+- `--time`, `--unit-dir`, `--force`: agreed (`--unit-dir` is what keeps the tests out of the real directory).
+- `install` does not enable: agreed; "off until `--enable`" then holds for files too.
+- Refuse when `background_results` is unset: agreed; the runner would exit 2 every night with the same message.
+- `PATH` recorded: agreed as needed for a user service; needs finding 3, and the cleaning suggestion.
+- Fixed unit names, one pair per machine: agreed; the main checkout's runner already covers every root, and `--force` covers a unit of another checkout.
+
+### Summary
+
+Part (d) is sound and grounded in the merged runner; the stop-time derivation is right. Three fixes before implementing: `--after` cannot reach the system `ollama.service`, the residual stop is about `adapter repos` and not the first snapshot, and `status` must not compare the shell-dependent `PATH`.
+
+### Recommended Actions
+
+- [ ] Drop `--after`, or limit it to user units with a refusal and a `status` line when the unit is not one; document the boot catch-up case
+- [ ] Correct the residual stop to `adapter repos` (the first snapshot is cut at once; the probes fit in 240 s) in plan, header, knowledge note and design
+- [ ] `status` and a repeat `install` read `PATH` from the unit and compare the other lines; test from a different `PATH`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: three must-fixes, all mechanism; --after is dropped, since the model server here is a system unit a user timer cannot order after, and the runner already records skipped when the model does not answer)
+**After**: plan
+**Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 12:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 3 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`
+
+Revised part (d) after the plan review of 2ee2ac5c: `--after` dropped (boot catch-up consequence documented), the residual stop names `adapter repos` alone, the recorded `PATH` is cleaned and read back from the installed file by `status` and a repeat `install` (tested from a different `PATH`), `remove` runs `daemon-reload`, the tests build `PATH` from a folder of links with no `systemctl`, and `status` shows the lingering setting read-only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 10:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 3 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`
+**Branch**: `feature/issue-644`
+**Scope of this review**: narrow re-review of part (d): whether the revision at `6cc29944` answers the three must-fixes and four suggestions of the Plan Review at `37ab5dc2` (plan `2ee2ac5c`), and whether the answers add a new must-fix. Read: Checkpoint `349b0c59` (host: revise, `--after` dropped), the plan diff `2ee2ac5c..6cc29944`, and `background_checks.sh` `check_body` (describe before the probes, `R_TOUCHED`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged, one option fewer. |
+| Issue alignment | Good | No dead `After=`; the boot catch-up consequence is documented. |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | Residual names `adapter repos` alone in all four places; `PATH` read from the unit, not compared. |
+| Principle alignment | Good | Each answer has its test. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings, as answered
+
+1. `--after`: answered by dropping it and the `After=` line, with the boot catch-up skipping that night's model checks stated in the knowledge note; `--after` now exits 1 as an unknown option, tested.
+2. Residual stop: answered. `adapter repos` alone is named in the plan, runner header, knowledge note and design bullet; the first snapshot and describe are said to be cut at once.
+3. `PATH` in `status`: answered. `status` and a repeat `install` read `PATH` from the file, compare the other lines, show `PATH` as a fact; tested from a different `PATH` (matching, mtime kept).
+- Cleaned `PATH`: answered (absolute existing directories, none under `/tmp`, no duplicates; empty refuses, exit 2; tested).
+- `remove` reloads: answered (disable, delete, `daemon-reload`, order checked in the stub log).
+- Test `PATH`: answered (a folder of links with no `systemctl`, then the stub folder; the "no `systemctl`" case leaves the stub folder out).
+- Lingering in `status`: answered (read-only, `Linger=yes`/`no`/not asked, tested with a stub `loginctl`).
+
+### Findings
+
+No new must-fix. Two notes for implementation, not blocking:
+
+1. **[Consequences]** "A stop during a probe is at most 60 s" understates it. Describe runs before the probes (`check_body`), so `R_TOUCHED` is 1 and `R_CUT` 0 when a signal lands in a probe, and the second snapshot is then retaken: card probe 30 + grace 30, then the retake 60 + grace 30, about 150 s. Still under 240, so the number stands; word the header and the knowledge note as "a probe and the retake, at most about 150 s".
+2. **[Consequences]** The lingering line uses `"$USER"`; in a stripped environment `USER` can be unset. Use `id -un`.
+
+### Summary
+
+All three must-fixes and four suggestions are answered correctly, each with a test, and no new must-fix follows from them. Ready for implementation.
+
+### Recommended Actions
+
+- [ ] Word the probe-stop bound as the probe plus the retake (about 150 s) in the header and knowledge note
+- [ ] Use `id -un` rather than `$USER` for the lingering query
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
+**After**: plan
+**Decision**: proceed
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`, part (d), with the Plan Review notes at `939e343b`
+**Commits**: 0b86f5d0 (runner: stop-snapshot cap and its tests), 382c7733 (timer script, its suite, hook-scope entry, design, knowledge, script reference, settings example)
+
+### Built
+- `background_checks.sh`: the second snapshot retaken after a signal is capped at `STOP_SNAPSHOT_CAP` (60 s; test hook `BG_STOP_SNAPSHOT_CAP`, at least 1); a cut retake is `failed: the backstop's second snapshot did not finish (exit 124)`. Header Interrupts paragraph: worst-case stop during a check 3 x 30 + 60 = 150 s, during a probe the probe and its kill then the retake, about 150 s (review note 1), and the `adapter repos` residual.
+- `background_checks_timer.sh install|remove|status` as the plan gives it: fixed unit names, oneshot service with `Environment=PATH=` (cleaned), `Nice=10`, `KillMode=mixed`, `TimeoutStartSec` = run limit + 600, `TimeoutStopSec=240`, no `After=`; timer 02:30 / `--time`, `Persistent`, `RandomizedDelaySec=10m`. install never enables without `--enable`; refuses (exit 2) without `background_results`, with an empty cleaned PATH, over another ExecStart without `--force`. remove: disable when enabled or active, delete, daemon-reload. status read-only, lingering via `loginctl show-user "$(id -un)"` (review note 2).
+- Docs: design section's timer item to `Now`, `Target` block removed, intro past tense, change-log row; anchor check rc 0. Knowledge note: "Running it nightly", interrupt paragraph with the cap and stop times, line 9 plain. Script reference row; settings example comment (three wrapped lines); hook-scope entry `[test_background_checks_timer.sh]=".agent/scripts"`.
+
+### Deviations from the plan
+- The recorded PATH also drops entries under `$TMPDIR` (not only `/tmp`) and entries holding a character outside `[A-Za-z0-9._/+@-]` (a unit file would read a blank, `%`, `$` or a quote as syntax); install also refuses a main checkout path with such a character. Needed so the tests' sandbox (under TMPDIR) is never recorded and a unit file never misparses.
+- A repeat `install` without `--time` keeps the installed timer's time (the plan was silent); `--time 02:30` sets it back.
+- `remove` also deletes a leftover `timers.target.wants/` link to the timer in the unit directory; `--enable`, `--time`, `--force` are install-only (exit 1 elsewhere).
+- `systemd-analyze --user verify` runs with `XDG_RUNTIME_DIR` also in the sandbox; it accepted the units with no output, so nothing was weakened.
+
+### Tests, each failing without its code
+- test_background_checks_timer.sh (new, 21 cases, 140 checks): with the timer script absent every case fails (91 failed checks, at least one per case); the derivation case also fails against the runner before 0b86f5d0 (cap unread). Every run uses `env -i`, a sandbox HOME/XDG_CONFIG_HOME/unit directory and a built PATH with stub systemctl/loginctl; each case checks the real `~/.config/systemd/user` listing unchanged. No real unit installed, no timer enabled, no daemon-reload run against the user manager.
+- test_background_checks.sh, 3 new cases: the capped retake (took 21 s and was not failed against the old runner), header naming the cap (fails against the old header), no cap without a signal (fails under a mutation that caps the ordinary snapshot too; passes against the old runner by design, it guards the cap's scope).
+- test_script_tests_hook_scope.sh: removing the new entry fails it (451 passed, 1 failed).
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_background_checks_timer.sh: `=== Results: 140 passed, 0 failed, 0 skipped ===`
+- test_background_checks.sh: `=== Results: 247 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 455 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
+- shellcheck --severity=warning on the four changed shell files: clean; commit hooks passed with `SKIP=validate-script-tests`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `f2ba60cc`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: ~1500 lines, new script driving systemd plus the runner's stop path; part (d) only)
+**Must-fix**: 3 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) Stop bound "about 150 s during a probe" is false: no `STOP` check between describe and the model/card probes, so a stop can run curl 10 + card 30+30 + retake 60+30 (and up to a further GRACE in describe's leftover loop), ~160-190 s; the derivation test checks only 3 x GRACE + cap. Add `[ -n "$STOP" ]` → skipped "run interrupted" after describe and before each probe (makes 150 true), or correct the docs and the test's sum — `.agent/scripts/background_checks.sh:747`
+- [ ] (must-fix) `--unit-dir` moves only the files: `install --enable`, `remove` (disable --now) and `status` still drive the real user manager, so `remove --unit-dir <scratch>` disables the real installed timer and `install --unit-dir X` reloads/enables the real one. Skip every `systemctl --user` call (and say so) when the unit dir is not the default, or refuse `--enable`/disable there; test it (Claude lead, codex 1, gemini 2) — `.agent/scripts/background_checks_timer.sh:325`
+- [ ] (must-fix) A failed or skipped `daemon-reload` (reload error, or no systemctl) is never retried: a repeat `install` sees "unchanged", skips the reload and exits 0 while the manager runs the old units. Reload whenever systemctl exists (cheap), or check `NeedDaemonReload`; test the retry (codex 2, gemini 4) — `.agent/scripts/background_checks_timer.sh:325`
+- [ ] (suggestion) `for entry in $1` glob-expands a PATH entry such as `/opt/*/bin` into real directories that then pass the checks; `local -; set -f` (Claude adversarial, gemini 1) — `.agent/scripts/background_checks_timer.sh:139`
+- [ ] (suggestion) A PATH reused from the installed unit is not re-checked against `SAFE_PATH_RE`/the tmp filter, and `unit_value Environment` reads only the first `Environment=` line — `.agent/scripts/background_checks_timer.sh:283`
+- [ ] (suggestion) `remove` deletes the files when `systemctl --user` does not answer, leaving a loaded timer that keeps firing while `status` says not installed; refuse (exit 2, files kept) as the "could not be asked" rule implies — `.agent/scripts/background_checks_timer.sh:366`
+- [ ] (suggestion) Real `systemctl is-enabled` on an unknown unit prints nothing on stdout (error on stderr), so `status` says "enabled: could not be asked" beside an answered `is-active`, and `remove` warns falsely; the stub prints `disabled` and masks it (gemini 3; not checked against a real manager here) — `.agent/scripts/background_checks_timer.sh:440`
+- [ ] (suggestion) `install` does not check that the main checkout's runner exists and is executable before writing and enabling (codex 3) — `.agent/scripts/background_checks_timer.sh:274`
+- [ ] (suggestion) A retake that needs KILL exits 137, not 124; the header and knowledge note promise "(exit 124)" (still failed, never unchanged) — `.agent/scripts/background_checks.sh:42`
+- [ ] (suggestion) `first_difference` (mapfile) ignores a missing final newline, so `status` can say "matches" where `install` rewrites — `.agent/scripts/background_checks_timer.sh:210`
+- [ ] (suggestion) `remove`'s "nothing installed" test misses dangling symlinks at the unit paths that the delete loop would handle (gemini 5) — `.agent/scripts/background_checks_timer.sh:340`
+- [ ] (suggestion) Tests: `clean_path` with blanks, `%`, `$`, quotes, globs; `remove` with a failing `disable --now` (exit 2, files kept) — `.agent/scripts/tests/test_background_checks_timer.sh:209`
+
+Deviations judged: all five accepted (PATH filters for $TMPDIR and unit syntax plus the checkout-path refusal; repeat install keeps the time; remove deletes the wants link; install-only options; systemd-analyze with a sandboxed XDG_RUNTIME_DIR).
+Cross-model: codex complete (6 findings: 2 taken as must-fix, 2 as suggestions, 2 dropped as contrived: `/var/../tmp` spellings and `mv` onto a directory); gemini complete (13 findings: 2 merged into must-fix, 7 kept as suggestions; LC_ALL, SIGPIPE in `unit_value`, `ExecStart` " run" display, `--runtime` disable and the `settings_get` empty-value worry dropped as low-value or unverified).
+Verified: test_background_checks_timer.sh 140 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing unchanged before and after); shellcheck --severity=warning clean on the four shell files; no unit installed, no systemctl run against the real manager.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 1 of 3)
+**Addressed**: Local Review (Pre-Push) at `e043e1bd` (2026-12-04 10:30 -05:00)
+**Commits**: 50e81d94 (runner: no probe after a signal, exit 137 wording), a096d4f7 (timer fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) No probe and no check is started once a signal has come (`skipped: run interrupted`), so the 150 s bound holds on the probe path; probe timeouts are now `MODEL_PROBE_TIMEOUT`/`CARD_PROBE_TIMEOUT` and the derivation test takes the max of the check, card-probe and model-probe sums — `background_checks.sh` check_body. Test `test_no_probe_after_signal` (card probe not run; model case skipped as interrupted): both fail against the runner before the fix; the derivation test fails against it too (probe constants unread).
+- [x] (must-fix) A `--unit-dir` other than the user manager's directory makes no systemctl call at all and says so; `install --enable` with it exits 1; status says "not asked"; the default spelled out (trailing slash) still counts as default. Test `test_unit_dir_makes_no_systemctl_call`: 6 checks fail against the old script.
+- [x] (must-fix) `install` runs daemon-reload whenever systemctl is used, so a failed (exit 2, "run install again") or skipped reload is retried. Test `test_install_reload_retried`: 3 checks fail against the old script; `test_install_repeat_unchanged` now expects the reload.
+- [x] (suggestion) `clean_path` uses `local -; set -f`. Test `test_clean_path_characters_and_globs` (blank, %, $, both quotes, a glob, via test hook `BG_TIMER_TEMP_ROOTS`): fails with `set -f` removed.
+- [x] (suggestion) The kept PATH is re-cleaned and read from the last `Environment=PATH=` line. Test `test_install_reused_path_recleaned`: fails under either mutation (no re-clean; first `Environment=` line only).
+- [x] (suggestion) `remove` refuses (exit 2, files kept) when is-active prints nothing. Test `test_remove_refuses_without_answer`: fails against the old script.
+- [x] (suggestion) An empty is-enabled is "not enabled"; "could not be asked" now keys on is-active; the stub answers an unknown unit as a real manager does (no stdout, exit 1; is-active `inactive`, exit 3). Tests in `test_status_timer_state` and `test_remove_unknown_unit`: fail against the old script.
+- [x] (suggestion) `install` refuses when the runner is not an executable file. Test `test_install_no_runner`: fails against the old script.
+- [x] (suggestion) Header and knowledge note say exit 124, or 137 when the retake needed KILL; header test checks it (fails against the old header).
+- [x] (suggestion) `first_difference` reports a missing final newline. Check in `test_status_other_execstart_and_hand_edit`: fails against the old script.
+- [x] (suggestion) `remove` sees dangling links at the unit paths. Test `test_remove_dangling_links`: fails against the old script.
+- [x] (suggestion) Test `test_remove_disable_fails` added (exit 2, files kept, no reload). It passes against the old script too: the old code already stopped on a failed disable; the test pins it.
+- Docs: knowledge note ("Running it nightly": runner check, reload every install, remove refusing, `--unit-dir`, globs; interrupt paragraph), script reference row, design bullet and the part (d) change-log row (section 94 lines, file 1513); anchor check rc 0.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_background_checks_timer.sh: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- test_background_checks.sh: `=== Results: 253 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 455 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
+- shellcheck --severity=warning on the four shell files: clean. No real unit installed, no systemctl --user run against the real manager; the real unit directory listing was checked unchanged in every timer case.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `52047840`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: round 2 narrow re-review of the round-1 findings and the fix diff e043e1bd..52047840, per handoff; no cross-model reviewers this round)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) The second `STOP` guard (between the model probe and the card probe) has no test: without it a signal during the model probe would still start the card probe (10 + 60 + 90 = 160 s, past the documented 150); `test_no_probe_after_signal` covers only the guard after describe. Add a case with an answering model stub and the signal armed in the model probe — `.agent/scripts/background_checks.sh:772`
+
+All 12 round-1 findings checked fixed: STOP guards before each probe and the derivation test now takes max(check, card probe, model probe) from the runner's named constants; `--unit-dir` other than the manager's directory makes no systemctl call and `--enable` with it is a usage error (a dir resolving to the default stays the default); daemon-reload on every install with systemctl; `set -f` in `clean_path`; a reused PATH is re-cleaned and read from the last `Environment=PATH=` line; `remove` refuses (exit 2, files kept) when is-active prints nothing; empty is-enabled read as "not enabled"; runner checked executable; exit 137 named; missing final newline reported; dangling links handled; the new tests present. BG_TIMER_TEMP_ROOTS: replaces only the `/tmp` default when set explicitly (an unset or empty value keeps `/tmp`, and `$TMPDIR` and the character, absolute and existing-directory filters still apply), the same pattern as the runner's BG_* test hooks; no must-fix.
+Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing hash identical before and after); test_background_checks.sh test_no_probe_after_signal, test_stop_snapshot_capped, test_stop_snapshot_cap_in_header: 13 passed, 0 failed; shellcheck --severity=warning clean on the four shell files. No real install, enable, daemon-reload or systemctl --user call.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved; its one suggestion is a missing test for a documented stop bound, a few minutes to add)
+**After**: publish
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 2 of 3)
+**Addressed**: Local Review round 2 at `bc54f886` (approved, one suggestion)
+**Commits**: 994881e2 (test only)
+
+### Actions
+- [x] (suggestion) The signal check between the model probe and the card probe has a test: `test_no_card_probe_after_signal_in_model_probe` in `test_background_checks.sh`. A stub curl answers that the model is installed, then sends TERM to the runner (its farthest ancestor whose argv is exactly `bash <path>/.agent/scripts/background_checks.sh run`, since the command substitution's subshell has the same command line); the runner exits 143, the card probe does not run, the check is `skipped: run interrupted (TERM)`. With the check removed from `check_body` it fails ("the card probe did not run": expected no, actual yes). Five repeat runs passed.
+
+### Suites (only test_background_checks.sh, as asked; the full pre-commit pass is left to the host)
+- test_background_checks.sh: `=== Results: 256 passed, 0 failed ===`
+- shellcheck --severity=warning on the suite: clean.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 3 of 3)
+**Addressed**: the host's full pre-commit pass: `test_background_checks_timer.sh` failed "verify says nothing" under `run_script_tests`
+**Commits**: 4cd6b925 (test only)
+
+### Actions
+- [x] Cause confirmed: with a long TMPDIR (reproduced with `TMPDIR=<scratchpad>/run-script-tests.XXXXXX/tmp/test_background_checks_timer.sh/tmp`, the case failed "verify says nothing"), the sandbox `XDG_RUNTIME_DIR` given to `systemd-analyze --user verify` puts the socket paths of the system's own user socket units (gpg-agent, snapd, systemd-ask-password) past the socket path limit; verify reports those units ("File name too long ... Refusing"), not ours, and still exits 0.
+- [x] Fix in `test_systemd_analyze_verify`: verify gets a short runtime dir, `mktemp -d /tmp/bgv.XXXXXX`, removed after (none left behind); only output lines naming our two units are judged ("verify says nothing about our units"), other lines are printed as a NOTE. Neither run printed a NOTE. Not vacuous: with the generated service changed to `Type=bogus` the case fails on "Failed to parse Type=bogus".
+
+### Suites (test_background_checks_timer.sh only, both ways, as asked; the full pass is left to the host)
+- with the long TMPDIR: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- alone: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- shellcheck --severity=warning on the suite: clean. No real systemctl call.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: fresh (the implementer was resumed 3 of 3)
+**Branch**: feature/issue-644 at `42f07f05`
+**Addressed**: host full pass at `c7bb97ec` (script-suite hook guard: "absolute /tmp mktemp destination" at `test_background_checks_timer.sh:712`, `mktemp -d /tmp/bgv.XXXXXX`)
+**Commits**: 73696373, 42f07f05 (test only)
+
+### Actions
+- [x] The /tmp runtime dir from 4cd6b925 is gone: `test_systemd_analyze_verify` gives verify `XDG_RUNTIME_DIR="$SANDBOX/runtime"` again (inside TMPDIR), and relies on the our-units-only assertion. Under a long TMPDIR verify reports the machine's `systemd-ask-password.socket` ("File name too long ... ignoring") and still exits 0; that line is printed as a NOTE, not failed — `.agent/scripts/tests/test_background_checks_timer.sh:697`
+- [x] The NOTE now prints only lines not naming our two units (before, a broken unit of ours showed under "about other units" too) — `.agent/scripts/tests/test_background_checks_timer.sh:719`
+- [x] Not vacuous: with the generated service's `Type=` set to `Type=bogus` (temporary edit, reverted) the case fails "verify says nothing about our units" on `agent-workspace-background-checks.service:5: Failed to parse Type=bogus` under the long TMPDIR (2 passed, 1 failed), and the NOTE shows only the socket unit.
+
+### Suites (test_background_checks_timer.sh only; the full pass is left to the host)
+- alone: `=== Results: 192 passed, 0 failed, 0 skipped ===` (no NOTE)
+- with `TMPDIR=<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 192 passed, 0 failed, 0 skipped ===` (NOTE about systemd-ask-password.socket); nothing left in that TMPDIR
+- guard: `run_script_tests.sh --files .agent/scripts/tests/test_background_checks_timer.sh` passed its /tmp-mktemp lint (no "absolute /tmp mktemp" error) and ran 5 scoped suites, all passed; the lint's grep flags the old file's line 712 and nothing in the current tests dir
+- shellcheck (pre-commit hook on both commits): passed. No real systemctl call.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `5419c88c`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: round 3 convergence check per handoff: the round-2 suggestion and the test-only diff bc54f886..5419c88c; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] No issues found. LGTM.
+
+The round-2 suggestion is covered: `test_no_card_probe_after_signal_in_model_probe` has a stub curl answer "installed" and TERM the runner mid-probe, then asserts exit 143, no card probe, `skipped: run interrupted (TERM)`; removing the guard at `background_checks.sh:772` makes the card probe run, which the test catches (implementer's mutation run, consistent with the code). The verify case still judges our units: `rc` must be 0 and no output line may name `agent-workspace-background-checks` (verify prefixes its file and unit messages with the unit's path or name; the implementer's `Type=bogus` mutation failed it), while other units' lines (the long-TMPDIR socket-path noise) are printed as a NOTE only. No change outside tests.
+Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 0 failed, 0 skipped; test_background_checks.sh test_no_card_probe_after_signal_in_model_probe and test_no_probe_after_signal 8 passed, 0 failed; real ~/.config/systemd/user listing hash identical before and after. My own sandboxed `systemd-analyze verify` run on a deliberately broken unit was denied by the permission system and not retried; the not-vacuous claim rests on the implementer's recorded mutation and my reading. No systemctl call.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved with no findings; full pre-commit pass on 5419c88c passed, every hook and suite)
+**After**: publish
+**Decision**: publish
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 10:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #689 at `6a0caa2d`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 4
+
+### Findings
+- [ ] (must-fix) install accepts a relative background_results, which the runner rejects every night (background_checks.sh:229); apply the runner's absolute-or-~/ check before writing — `.agent/scripts/background_checks_timer.sh:349`
+- [ ] (must-fix) PATH temp filter compares raw strings: an entry with `..` or a symlink resolving under /tmp or $TMPDIR passes and is recorded in the unit; compare resolved paths — `.agent/scripts/background_checks_timer.sh:157-181`
+- [ ] (suggestion) a card command whose worker ignores TERM and holds stdout can keep the probe's $(...) open past the stop bound; write the probe's output to a file — `.agent/scripts/background_checks.sh:432`
+- [ ] (suggestion) a directory (or symlink to one) at the unit path makes `mv -f` move the temp file inside it and report "wrote"; use `mv -T` or refuse a directory — `.agent/scripts/background_checks_timer.sh:277`
+- [ ] (suggestion) remove after a failed daemon-reload: a retry finds no files and exits 0 without reloading — `.agent/scripts/background_checks_timer.sh:421`
+- [ ] (suggestion) a signal during the model or card probe is reported as "model server not answering"/"card busy" instead of "run interrupted"; check STOP right after each probe — `.agent/scripts/background_checks.sh:763`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 11:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent a2a6f36d33ff24f65, resume 1 of 3)
+**PR**: #689 at `b1a1e463`
+**Addressed**: Local Review at `6a0caa2d` (2026-12-04 10:58 -05:00, cold read, 2 must-fix, 4 suggestions)
+**Commits**: b8f26c7d (runner: card probe and STOP), b1a1e463 (timer: four fixes)
+
+### Actions
+- [x] (must-fix) install applies the runner's absolute-or-~/ rule to background_results, same wording ("background_results must be an absolute or ~/ path, got '<v>'"), exit 2, nothing written. Test `test_install_relative_store` (relative refused, ~/ accepted); fails against the old script (4 assertions) — `.agent/scripts/background_checks_timer.sh:374`
+- [x] (must-fix) `clean_path` compares each entry and each temp root both as written and resolved (`cd -P`/`pwd -P`), so `..` entries and links into a temp root are dropped. Test `test_clean_path_resolves_links_and_dots` (a `x/../../troot/bin` entry, a link into the root, and a root given through a link; all built under the sandbox with the BG_TIMER_TEMP_ROOTS hook); fails against the old script (2 assertions) — `.agent/scripts/background_checks_timer.sh:166`
+- [x] (suggestion) the card probe runs through `run_bounded` (output to a file, a signal stops its group at once, its group stopped after it exits). Test `test_card_probe_worker_does_not_hold_the_run`: a worker ignoring TERM on the probe's stdout (no signal: the run took 27 s before, under 15 now, reading 5% kept, worker gone), and a card command ignoring TERM with a stop mid-probe (took 33 s before, under 15 now, exit 143, `skipped: run interrupted (TERM)`). Stop bound during the card probe is now grace + grace + cap + grace = 150 s (header, timer comment and `test_stop_timeout_derivation` updated) — `.agent/scripts/background_checks.sh:432`
+- [x] (suggestion) install refuses a directory, or a link to one, at either unit path before writing anything (exit 2, "Nothing written"); `mv -fT` besides. Test `test_install_directory_at_unit_path`; fails against the old script (exit 0, file moved in) — `.agent/scripts/background_checks_timer.sh:277`
+- [x] (suggestion) `remove` with nothing installed still runs daemon-reload when systemctl is called (failure: exit 2; --dry-run says it would; no call without systemctl or with --unit-dir). Test `test_remove_reload_retried`; `test_remove`'s "absent" case now expects the reload. Fails against the old script — `.agent/scripts/background_checks_timer.sh:421`
+- [x] (suggestion) STOP is checked right after the model probe and right after the card probe. Test `test_signal_during_probe_is_interrupted`: before, "model server not answering" and "card busy (99%)"; now `skipped: run interrupted (TERM)` both — `.agent/scripts/background_checks.sh:763`
+
+### Suites (no full pass; the host owns it)
+- test_background_checks.sh: `=== Results: 268 passed, 0 failed ===`
+- test_background_checks_timer.sh alone: `=== Results: 221 passed, 0 failed, 0 skipped ===`
+- test_background_checks_timer.sh with TMPDIR=`<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 221 passed, 0 failed, 0 skipped ===`, nothing left in that TMPDIR
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`; test_script_tests_hook_scope.sh: `455 passed, 0 failed`; test_sitrep_background.sh: `Results: 105 passed, 0 failed`
+- the runner's /tmp-mktemp lint regex: no hit in the tests dir. shellcheck hook passed on both commits. No real install, enable, daemon-reload or systemctl --user call.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 11:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #689 at `4eaf9f40`
+**Depth**: Deep (reason: fix-round re-review of the cold read's six findings, narrow per handoff: diff 6a0caa2d..4eaf9f40; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+All six cold-read findings fixed. (1) install applies the runner's own `read_store` rule (`settings_get` already expands `~/`, so `[[ $store == /* ]]` is the same test). (2) `clean_path` drops an entry when it or its resolved form is under a temp root, written or resolved; it cannot drop a good entry the other way: a root of `/` or an empty root matches nothing (`under` requires a non-root absolute path), resolution only adds a drop when the real directory is under a temp root, and an entry that cannot be entered is now dropped, which the service could not use either. (3) The card probe through `run_bounded` keeps its reading (stdout read from the file; `the reading is kept` 5%, rc unchanged since the subshell execs `timeout`, which leads its own group), and the stop bound holds: TERM to the group, `timeout`'s kill-after GRACE, then the leftover loop GRACE, then the retake 60 + 30 = 150 s, which `test_stop_timeout_derivation` now sums as 3 x GRACE + cap; a worker left after a normal exit costs at most one GRACE. (4) A directory or link to one at a unit path refuses before anything is written; `mv -fT`. (5) `remove` with nothing installed still reloads where systemctl is called, not with `--unit-dir`. (6) `STOP` checked right after each probe.
+Verified: test_background_checks_timer.sh 221 passed, 0 failed, 0 skipped; test_background_checks.sh test_card_probe_worker_does_not_hold_the_run, test_signal_during_probe_is_interrupted, test_no_card_probe_after_signal_in_model_probe, test_no_probe_after_signal: 20 passed, 0 failed; shellcheck --severity=warning clean on both scripts; real ~/.config/systemd/user listing hash identical before and after. No systemctl call.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 11:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac86659ac97193824, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #689 at `5244f5fe`
+**Sources**: 2 (Local Review @ `4eaf9f40` (covers 5244f5fe via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is the first triage of #689 (part (d) of #644: the nightly timer). I read only the entries after my #688 triage at 191adbaf. The PR has no reviews or conversation comments (no Copilot request). The fetch found 0 check-runs on head 5244f5fe and printed no warning, so CI is none (ci_wait is never). The cold read at 6a0caa2d raised two must-fixes and four suggestions. b8f26c7d and b1a1e463 fixed all six, each with a test, and the re-review at 4eaf9f40 approved with no findings. 4eaf9f40..5244f5fe changes only this issue's progress.md. I checked the two must-fixes in the code. install now refuses a relative background_results with the runner's own rule (`.agent/scripts/background_checks_timer.sh:375`). clean_path compares both written and resolved paths (`resolved()` at line 174). test_background_checks_timer.sh at the head: 221 passed, 0 failed, 0 skipped. The stale entries the helper listed (Local Review (Pre-Push) at 52047840 and f2ba60c, and the cold read at 6a0caa2d) were closed by later rounds and by these fixes. No open findings.
+
+### Findings
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 11:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner chose "Merge (Recommended)" for PR #689 (part (d) of #644, the last part).

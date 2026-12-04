@@ -1130,8 +1130,9 @@ The owner asked for one unattended job that runs every background check, where a
 script, whose results the sit-rep reads, for the workspace and for projects of many repos (#644,
 2026-12-02). Where the settings and the result store live were the host's choices (#644 Checkpoint
 2026-12-02 08:46), following where this file already keeps per-machine paths, and the result file's
-shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 built the runner
-below, part (b) the first check, done-and-never-closed, and part (c) the sit-rep's read of the results.
+shape is the reviewed plan's; both are listed for the owner's veto. #644 was built in four pull
+requests: part (a) the runner below, part (b) the first check, done-and-never-closed, part (c) the
+sit-rep's read of the results, and part (d) the nightly timer.
 
 - The runner is `.agent/scripts/background_checks.sh` (`run`, `mark-wrong`). It reads the machine's
   settings and registry from the main checkout and runs nothing for a root that has not switched
@@ -1196,17 +1197,22 @@ below, part (b) the first check, done-and-never-closed, and part (c) the sit-rep
   findings"), and the three counts of the measure; the next step of a path notes a finding on an issue
   its line names. Finding text is cleaned and quoted as data. A finding's `mark-wrong` command is
   printed as an offer, built from the file's exact id and fingerprint, never run.
-
-**Target**
-
-Status: `decided, not built`
-
-The rest of #644 (owner's request, 2026-12-02), one pull request each; each item moves to `Now` in
-the pull request that builds it.
-
-- Proposed: a systemd user timer runs the job nightly, catches up a missed night, and is killed at
-  `background_run_limit` plus a 600-second margin, so the runner ends first (part (d)); the job stays
-  off until the owner enables it.
+- The nightly run is a systemd user service and timer, `agent-workspace-background-checks.service`
+  and `.timer`, one pair per machine (the main checkout's runner covers the workspace and every
+  registered project), written by `.agent/scripts/background_checks_timer.sh install` (part (d)) into
+  the user's unit directory: machine-local, never tracked. `install` writes and reloads but neither
+  enables nor starts; the job stays off until `install --enable`, and `remove` disables, deletes and
+  reloads, refusing when the user manager does not answer. The timer fires at 02:30 (`--time`) with `Persistent=true`, so a missed night runs when
+  the machine is next on. The service records the installer's cleaned `PATH`, has no `After=` (a user
+  unit cannot order after the model server's system unit; a model not up gives `skipped` model checks)
+  and uses `KillMode=mixed`, so systemd's TERM reaches the runner alone, which records the running
+  check. `TimeoutStartSec` is `background_run_limit` plus 600, so the runner ends by its own deadline
+  first; `TimeoutStopSec=240` covers the runner's longest stop, three 30-second graces and the second
+  snapshot retaken after a signal, capped at 60 seconds (150 s), or the card probe and its kill then the
+  retake (150 s), since no probe or check starts after a signal; a test holds them together. A
+  stop during `adapter repos` (bounded at 600 s) alone can outlast it: systemd's KILL then ends the
+  runner and the previous result file stays. `status` reads the units, the time limits against the
+  settings, the lingering setting and the timer's state, and writes nothing.
 
 ## Decision register
 
@@ -1450,6 +1456,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Change log | Main merged into issue 644's branch a third time after #652 landed (pull request 655): the rows of both sides are kept, #652's one (already on main) before #644's three, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1478 |
 | 2026-12-03 | Change log | Main merged into issue 644's branch a fourth time after #652 part 2, #657 and #661 landed: the rows of both sides are kept, main's eight (already on main) before #644's four, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1499 |
 | 2026-12-04 | Background checks, Documentation layers, Open questions | Issue 644 part (c): the sit-rep's read of the results moves from `Target` to `Now` (one bullet: `sitrep_background.sh`, what it reads and ignores, the 48-hour stale limit, new findings never cut, cleaned text, the `mark-wrong` offer printed, never run); the Direction row names the nightly results as an input to the sit-rep, the Measures row a background check's three counts; OQ-3 notes those counts as a first measure for background checks only. The Background checks section grows by 6 lines, to 88, past the 60-line prompt: its detail is in the scripts' headers and `.agent/knowledge/background_checks.md` | #644 | 1506 |
+| 2026-12-04 | Background checks | Issue 644 part (d): the nightly timer moves from `Target` to `Now` (one bullet: the fixed unit names, one pair per machine, `background_checks_timer.sh` install, `--enable`, remove and status, off until `--enable`, `Persistent=true`, the recorded `PATH`, no `After=`, `KillMode=mixed`, `TimeoutStartSec` of the run limit plus 600, `TimeoutStopSec=240` from the runner's three graces and its new 60-second cap on the snapshot retaken after a signal, the residual stop during `adapter repos` alone, no probe or check started after a signal, `remove` refusing when the user manager does not answer, units machine-local and never tracked); the `Target` block held nothing more and is removed; the intro says the four pull requests in the past tense. The section is 94 lines, past the 60-line prompt: the timer's mechanics are in the script's header and the knowledge note's "Running it nightly", and the bullet keeps what the parts must agree on | #644 | 1513 |
 
 ## Glossary
 
