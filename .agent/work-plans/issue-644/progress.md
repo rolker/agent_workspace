@@ -2175,3 +2175,24 @@ Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real 
 - with the long TMPDIR: `=== Results: 192 passed, 0 failed, 0 skipped ===`
 - alone: `=== Results: 192 passed, 0 failed, 0 skipped ===`
 - shellcheck --severity=warning on the suite: clean. No real systemctl call.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: fresh (the implementer was resumed 3 of 3)
+**Branch**: feature/issue-644 at `42f07f05`
+**Addressed**: host full pass at `c7bb97ec` (script-suite hook guard: "absolute /tmp mktemp destination" at `test_background_checks_timer.sh:712`, `mktemp -d /tmp/bgv.XXXXXX`)
+**Commits**: 73696373, 42f07f05 (test only)
+
+### Actions
+- [x] The /tmp runtime dir from 4cd6b925 is gone: `test_systemd_analyze_verify` gives verify `XDG_RUNTIME_DIR="$SANDBOX/runtime"` again (inside TMPDIR), and relies on the our-units-only assertion. Under a long TMPDIR verify reports the machine's `systemd-ask-password.socket` ("File name too long ... ignoring") and still exits 0; that line is printed as a NOTE, not failed — `.agent/scripts/tests/test_background_checks_timer.sh:697`
+- [x] The NOTE now prints only lines not naming our two units (before, a broken unit of ours showed under "about other units" too) — `.agent/scripts/tests/test_background_checks_timer.sh:719`
+- [x] Not vacuous: with the generated service's `Type=` set to `Type=bogus` (temporary edit, reverted) the case fails "verify says nothing about our units" on `agent-workspace-background-checks.service:5: Failed to parse Type=bogus` under the long TMPDIR (2 passed, 1 failed), and the NOTE shows only the socket unit.
+
+### Suites (test_background_checks_timer.sh only; the full pass is left to the host)
+- alone: `=== Results: 192 passed, 0 failed, 0 skipped ===` (no NOTE)
+- with `TMPDIR=<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 192 passed, 0 failed, 0 skipped ===` (NOTE about systemd-ask-password.socket); nothing left in that TMPDIR
+- guard: `run_script_tests.sh --files .agent/scripts/tests/test_background_checks_timer.sh` passed its /tmp-mktemp lint (no "absolute /tmp mktemp" error) and ran 5 scoped suites, all passed; the lint's grep flags the old file's line 712 and nothing in the current tests dir
+- shellcheck (pre-commit hook on both commits): passed. No real systemctl call.
