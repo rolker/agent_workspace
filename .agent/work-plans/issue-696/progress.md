@@ -74,3 +74,43 @@ The review's point 2 is settled, not open: the workspace's ci_wait is never, and
 **Plan**: `.agent/work-plans/issue-696/plan.md` at `53f4bcdb`
 
 Remove the host's full pass (at publish, before the merge question and on the merge answer, with its trial merge and manifest suite) from run-issue, orchestrator, address-findings, dispatch_phase.sh, the rules file, the ci_wait comments, design.md (Review loop, Merge gate) and an ADR-0005 note, as the owner's 2026-12-04 "Drop it now"; no script reads the full-pass records, so next and review_progress.sh are unchanged. The manifest suite's pre-merge run goes too, listed for his veto (CI on main runs it).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 16:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #696 — Drop the host's full local test pass from the issue loop
+**Plan**: `.agent/work-plans/issue-696/plan.md` at `53f4bcdb`
+**Branch**: `feature/issue-696`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: wording in 4 skills, 1 script string, comments, rules file, design.md, ADR-0005 note, two test suites. No routing code. |
+| Issue alignment | Good | Every checklist item of the issue is covered; the review-issue recommendations are taken up (wider file list, workspace `ci_wait=never` settled and stated, manifest suite named for his veto, sit-rep failing-CI line checked). Serves: "A safeguard has to earn its cost" (README, Quality of the work) — `docs/design.md#review-loop-and-timeline`, `docs/design.md#merge-gate`; both anchors exist (lines 855, 987) and the goal is README line 37. |
+| File targeting | Needs work | `git grep -i "full pass\|trial merge\|no SKIP"` finds two describers of the host's pass the plan does not list: the `validate-script-tests` hook comment in `.pre-commit-config.yaml` (lines 85-93: "The host runs ... once per pull request, with no SKIP, at the publish checkpoint before the push (run-issue step 7)") and the header comment in `.agent/scripts/tests/run_script_tests.sh` (lines 153-158: "the host runs every hook once over the branch, with no SKIP, at the publish checkpoint before the push"). No test pins either. Every other grep hit is listed or correctly excluded (`research_digest.md`, `sitrep` line 919). |
+| Consequences | Good | Readers checked: `next`, `review_progress.sh round`, `progress_read.py` have no full-pass field (confirmed: only comments in `dispatch_phase.sh` 82-84 and the `pass_rule` string at 626). Row 22 kept for a CI-failure `address`. `#700` change-log conflict noted. |
+| Principle alignment | Good | Safeguard-cost decision is the owner's, quoted; design picture named with anchors; negative tests planned for the removed text; prior art stated (nothing built). |
+| ADR compliance | Good | ADR-0005 cross-reference note per ADR-0008; ADR-0013 vocabulary unchanged; ADR-0014 handoff text only; ADR-0017 design sections in the same PR. |
+| ROS conventions | N/A | Workspace plan. |
+
+Host checks asked for: no checkpoint route the host still needs is lost (row 22 `address` at `merge`/`findings` stays; the orchestrator `publish`/`rounds` host answers stay; the manifest-work host-written `publish` checkpoint keeps its first two cases, only the "full-pass fix" case goes, which has no producer after the change). The Background checks section (`docs/design.md` line 1142) has no full-pass text and the plan leaves it to #700.
+
+### Findings
+
+1. **[File targeting]** (must-fix) — Add `.pre-commit-config.yaml` (the `validate-script-tests` comment, lines 85-93) and `.agent/scripts/tests/run_script_tests.sh` (header comment, lines 153-158) to Approach item 6 and Files to Change: both still say the host runs every hook once over the branch at the publish checkpoint. Note in the plan that the `.pre-commit-config.yaml` edit is comment-only, so it is not the Ask First "Changing CI configuration".
+2. **[Consequences]** (suggestion) — `test_package_issue_loop.sh` (line ~891) extracts step 7's publish block from `run-issue/SKILL.md` as the only bash block holding both `gh_create_pr.sh` and `git push`. Removing step 7's full-pass text must keep that block whole and unique; add `test_package_issue_loop.sh` to the suites run in item 9.
+3. **[Issue alignment]** (suggestion) — Step 9's "What remains" bullet carries the sit-rep failing-CI pointer; make sure the replacement paragraph in item 1 keeps that pointer (the plan says it does, "shown in the sit-rep"), and that step 9a's sentence "Step 9's full pass before the merge question runs after 9a" (line 1382) is among the grep-found removals.
+
+### Summary
+
+A careful, well-checked plan; the owner's decision is quoted and the workspace `never` case is stated, not assumed. One must-fix: two comment-only describers of the host's pass (`.pre-commit-config.yaml`, `run_script_tests.sh`) are missing from the file list. Small enough to carry into the implement handoff as a direction if the host prefers that to a revise.
+
+### Recommended Actions
+
+- [ ] Add `.pre-commit-config.yaml` and `run_script_tests.sh` comment edits to the plan (Finding 1)
+- [ ] Run `test_package_issue_loop.sh` with the other suites (Finding 2)
+- [ ] Keep the sit-rep pointer and remove the 9a ordering sentence (Finding 3)
