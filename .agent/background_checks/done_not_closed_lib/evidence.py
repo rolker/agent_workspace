@@ -158,7 +158,10 @@ class GitEvidence(EvidenceReader):
         only for a search that reads files' content (the one a partial
         clone can make short): a call that compiles the same pattern and
         reads no file, so a failure there is the pattern's, not a missing
-        file's."""
+        file's. A commit-message search (search_changes, git log --grep)
+        gets no probe and no "may be short": it reads only commits, and a
+        partial clone's filters (blob:none, blob:limit, tree:0) never leave
+        a commit out, so its failure is not the partial clone's."""
         try:
             res = self._run(argv)
         except rx.TimeUp:
