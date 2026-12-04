@@ -2114,3 +2114,22 @@ Verified: test_background_checks_timer.sh 140 passed, 0 failed, 0 skipped (real 
 - test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
 - test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
 - shellcheck --severity=warning on the four shell files: clean. No real unit installed, no systemctl --user run against the real manager; the real unit directory listing was checked unchanged in every timer case.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `52047840`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: round 2 narrow re-review of the round-1 findings and the fix diff e043e1bd..52047840, per handoff; no cross-model reviewers this round)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) The second `STOP` guard (between the model probe and the card probe) has no test: without it a signal during the model probe would still start the card probe (10 + 60 + 90 = 160 s, past the documented 150); `test_no_probe_after_signal` covers only the guard after describe. Add a case with an answering model stub and the signal armed in the model probe — `.agent/scripts/background_checks.sh:772`
+
+All 12 round-1 findings checked fixed: STOP guards before each probe and the derivation test now takes max(check, card probe, model probe) from the runner's named constants; `--unit-dir` other than the manager's directory makes no systemctl call and `--enable` with it is a usage error (a dir resolving to the default stays the default); daemon-reload on every install with systemctl; `set -f` in `clean_path`; a reused PATH is re-cleaned and read from the last `Environment=PATH=` line; `remove` refuses (exit 2, files kept) when is-active prints nothing; empty is-enabled read as "not enabled"; runner checked executable; exit 137 named; missing final newline reported; dangling links handled; the new tests present. BG_TIMER_TEMP_ROOTS: replaces only the `/tmp` default when set explicitly (an unset or empty value keeps `/tmp`, and `$TMPDIR` and the character, absolute and existing-directory filters still apply), the same pattern as the runner's BG_* test hooks; no must-fix.
+Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing hash identical before and after); test_background_checks.sh test_no_probe_after_signal, test_stop_snapshot_capped, test_stop_snapshot_cap_in_header: 13 passed, 0 failed; shellcheck --severity=warning clean on the four shell files. No real install, enable, daemon-reload or systemctl --user call.
