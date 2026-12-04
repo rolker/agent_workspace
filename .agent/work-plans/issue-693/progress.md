@@ -184,3 +184,13 @@ The revision takes all five earlier points without bringing in anything new to f
 - [ ] Define `BG_FETCH` for roots that are not fetched (finding 1).
 - [ ] End the check's own timeout at `BG_DEADLINE` minus its kill grace and cleanup (finding 2).
 - [ ] Keep a UTF-8 locale in the clean environment if step 1 shows it is needed (finding 3).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready, 0 must-fix)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implementer, from the Plan Review at cce65305: give BG_FETCH a value for roots that are not fetched ("not fetched"), documented in the run table; the check's own timeout ends at BG_DEADLINE less its kill grace and the copy removal; pass LANG=C.UTF-8 through if the measurement shows a suite needs it, and say so in the doc section.
