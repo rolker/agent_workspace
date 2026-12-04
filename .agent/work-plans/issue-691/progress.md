@@ -203,3 +203,34 @@ Directions for the implementer, from the Plan Review at 3bc767bf:
 
 ### Decisions made (owner may veto)
 - Proceeding with the one plan must-fix sent as a direction instead of a third plan review. Undoing it: answer revise and the plan goes round again (about 10 minutes).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 14:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Commits**: b9bb3412, 4e0000f8, 3c6be22c, 7549a8bf, 68f7fbb3, 6d1aa886
+
+All six plan steps done, one commit each, the CI fix first; each test was run against the old code and failed there, except the regression guards named below.
+
+1. `evidence.py` `_search` (b9bb3412): decides from `r.partial`, git's exit code and whether stderr is empty; git's first line is only shown. A partial clone that fails or warns says "some files could not be read (a partial clone ...), so this search may be short" and counts in `short_answers`; a non-partial repo that warns says "git warned (...), so this search may be short". New `test_search_decides_without_git_wording` (invented wordings, rc 0/128/1, partial and not). `test_one_repo_failing_keeps_the_others_matches` now expects the "git warned" line (the non-partial missing-object case; its message changed on purpose).
+2. `worktree_remove.sh` (4e0000f8): experiment run first (git 2.53): an unreadable ignored folder leaves stderr empty; an unreadable untracked or tracked folder warns; exit 0 in every case. So the fact is "status exited 0 but wrote on stderr", no fallback needed; `LC_ALL=C` dropped. Tests: a git wrapper adding a warning in other words is refused (failed before); a chmod-000 ignored folder is still removed (regression guard, passed before too). Plan's Files row now names these instead of a locale case.
+3. `merge_pr.sh` (3c6be22c): after any failed `gh pr merge`, `--json state` first (MERGED is success, no second merge); else re-poll mergeability, CONFLICTING stops, else retry once; a failed retry is checked for MERGED too. `_do_merge_once` no longer captures stderr. Header and Step 3 comments updated, grace-period cost stated. Four new cases mr-1..mr-4 in `test_merge_pr_gate.sh` (fake gh answers `--json state` from a fixture); all four failed before.
+4. `_pr_base.sh` (7549a8bf): adapter stderr passes through unparsed; the check-ref-format branch stays; one unknown-kind message names both causes and points at the NOTE. Header updated. `test_package_issue_loop.sh` 811/817 expect the one message (both failed before); 910/916 unchanged and passing. Adapter output and ADR-0019 untouched.
+5. `sitrep_background.sh` (68f7fbb3): walks up to the nearest existing path; missing only when that is a searchable folder. No "is $FILE's parent" condition (plan corrected in the same commit). The fake stat that matched the old wording is replaced by one answering in other words (still none; failed before); chmod-000 run folder and chmod-000 store parent are unknown (skipped as root); both existing none cases pass.
+6. Rule (6d1aa886): extended the "Enforce what matters" row in `principles_review_guide.md`; new short section in `github_cli_patterns.md`.
+
+### Suites run (scripts in .agent/scripts/tests/)
+- test_done_not_closed.py: 118 passed
+- test_worktree_remove.sh: 142 passed, 0 failed
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_merge_pr_gate.sh: 254 passed, 0 failed
+- test_merge_pr.sh: 187 passed; test_merge_pr_skill.sh: 138 passed; test_merge_pr_root_resolution.sh: 6 passed
+- test_package_issue_loop.sh: 228 passed, 0 failed
+- test_sitrep_background.sh: 107 passed, 0 failed
+Not run: test_ros2_colcon.sh (its `_pr_base` assertion at 422 is the tag refusal, unchanged) and the full pass (host runs it). Not verified here: git 2.56's partial-clone wording (CI has it; the new code does not depend on it).
+
+### Sweep repeated before the last commit
+Commands (excluding tests/): `grep -rnE 'grep -[a-zA-Z]*q[a-zA-Z]* .*(denied|not found|No such|unable|failed|error|refused|mergeable|unverified|exist|already)'`, `grep -rnE '(==|=~) \*?"?[^"]*(denied|No such|...)'`, `grep -rnE 'grep [^|]*(\$_?[a-z_]*err|\$out|errf|stderr)'`, `grep -rnE 'case "?\$\{?[a-z_]*(err|msg|out)'`, `grep -rnE '2>&1[^|]*\| *grep -[a-zA-Z]*q'`, `grep -rnE '\*"[A-Za-z][^"]*"\*\)'` over `.agent/scripts .agent/background_checks .agent/project_types .claude/hooks`, and Python `" in <err|out>` over `tools/repos-manifest/src` plus those folders.
+- New find, not fixed: `merge_pr.sh:463` `query_pr` matches gh's wording ("Could not resolve to", "not found", "404", ...) to tell a missing PR from an auth or network failure. It fails closed (an unmatched not-found asks for `--type`), and its comment says so. A fact-based fix (GraphQL `errors[].type == NOT_FOUND`, or `gh api -i` status) needs every merge_pr test's fake gh reworked and a check against real GitHub, so it is left for the host to decide: fold in or follow-up.
+- Keep: `cross_model_review.sh:786` (`flock --version | grep util-linux`, a feature probe on version output, not an error message); `project_integration_audit.sh:1004` (`^FAIL:` from our own script, a key line); `main.py:163`, `sync.py:95` (message-only, as the plan decided).
