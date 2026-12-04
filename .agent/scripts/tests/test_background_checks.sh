@@ -756,8 +756,13 @@ test_backstop_other_process_commit() {
     bg "$d" run >/dev/null 2>&1 &
     local run_pid=$!
     for _ in $(seq 1 100); do [ -e "$marker.started" ] && break; sleep 0.1; done
+    # The commit must land while the check runs, or the test proves nothing.
+    assert_eq "the check started" "yes" "$([ -e "$marker.started" ] && echo yes || echo no)"
+    if [ ! -e "$marker.started" ]; then touch "$marker.done"; wait "$run_pid" || true; return 0; fi
+    local crc=0
     echo more >> "$p/README"
-    gitq -C "$p" commit --quiet -am "a merge lands"
+    gitq -C "$p" commit --quiet -am "a merge lands" || crc=$?
+    assert_eq "the other process's commit landed" "0" "$crc"
     touch "$marker.done"
     wait "$run_pid" || true
     assert_eq "quiet failed, the reason names alpha" "failed: changed during check alpha$RERUN" "$(st "$d" alpha quiet)"
