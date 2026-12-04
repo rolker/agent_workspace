@@ -262,3 +262,24 @@ Verified: `test_test_suite_check.sh` 196 passed, `test_background_checks.sh` 273
 - [x] (suggestion) `run_check` sets `SSH_ASKPASS=/bin/true` after the caller's value, so the askpass test never exercises an `SSH_ASKPASS` leak (git consults it for https too). `GIT_ASKPASS` and `.netrc` are still covered (Gemini) — `.agent/scripts/tests/test_test_suite_check.sh:199`
 - [x] (suggestion) `public_url` uses `--get-all | head -n 1` under pipefail. Taking the first line of the captured output in bash avoids any SIGPIPE or multiline-value doubt (Gemini, Codex) — `.agent/background_checks/test_suite:218`
 - [x] (suggestion) `run_child` still spawns the clone, checkout or command when a stop came before it, then signals it. It could return at once instead. The wait itself stays bounded by `timeout -k` (Gemini) — `.agent/background_checks/test_suite:270`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-700 at `85a54b1c`
+**Addressed**: Local Review (Pre-Push) at `d2c6a67b` (round 2)
+**Commits**: 8e3d9330 (runner), 85a54b1c (test_suite, its suite and the note; findings 0, 2, 3, 4 and 5 share `test_suite` and its test file, so they are one commit)
+
+### Actions
+- [x] (must-fix) The known-failure notice is now kept within the 300-character reason. A new `fail_with` helper cuts the message so that the runner's `exit 1: `, the message and the whole notice fit in 290 characters. New test `test_reason_fits_with_the_known_failure` runs a 1000-character git error on the clone and on the checkout. Each time the line ends with the whole notice and is at most 300 characters with `exit 1: `. Against the previous code this test fails (lines of 475 and 452 characters). — `.agent/background_checks/test_suite:436`
+- [x] (suggestion) The runner unsets `BG_TEST_SUITE_CMD` and `BG_TEST_SUITE_URL` at its start. New test `test_runner_drops_test_suite_hooks` exports both and finds them unset in a check; it fails with the unset commented out. — `.agent/scripts/background_checks.sh:1174`
+- [x] (suggestion) A checkout past its bound now says `the checkout timed out after <n>s` (test `test_checkout_timed_out`). Every exit-1 path now goes through `fail_with`, so it names the known failure: the clone, no default branch, the copy, no time left and a cut run. `test_deadline_cut_leaves_nothing` and `test_checkout_timed_out` assert the notice. — `.agent/background_checks/test_suite:338`
+- [x] (suggestion) `run_check` now keeps the caller's `SSH_ASKPASS`. The askpass test gained a second round with `SSH_ASKPASS` alone and no `.netrc`: in the control, plain git runs it; in the check it never runs, and no request carries credentials. — `.agent/scripts/tests/test_test_suite_check.sh:199`
+- [x] (suggestion) `public_url` now captures the `--get-all` output and keeps its first line in bash (`${origin%%$'\n'*}`); `head` and the pipe are gone. It is covered by `test_origin_from_the_repo_config_first_value`. — `.agent/background_checks/test_suite:218`
+- [x] (suggestion) `run_child` now returns at once (RC=1, no child started) when a stop came first. There is no test: no current path reaches it, because each caller already checks `STOPPED` before the next `run_child`. It is a guard against a future path. — `.agent/background_checks/test_suite:270`
+
+Suites run (each on its own; the full pass is left to the host): `test_test_suite_check.sh` 216 passed, 0 failed; `test_background_checks.sh` 275 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed. shellcheck `--severity=warning` is clean on the four changed scripts.
+
+`git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 750 lines removed, 787 added. The branch now adds 37 lines more than it removes; most of the additions are the tests that the two review rounds asked for.
