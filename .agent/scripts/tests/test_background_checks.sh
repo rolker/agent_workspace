@@ -390,19 +390,34 @@ test_check_timeout() {
 }
 
 test_run_limit_skips_later_checks() {
-    echo "TEST: whole-run limit: a check is not started with under 60 s left (after the 30 s grace)"
+    echo "TEST: whole-run limit: a check is not started with under 60 s left (after its kill grace, the sweep's grace and the snapshot's share)"
     local d
     d="$(make_sandbox)"
-    # Limit 130: at the start 130-30=100, less the 33 s kept back for the
-    # second snapshot (its 3 s share and the 30 s grace), is 67 >= 60, so
-    # `first` starts; it takes 12 s, leaving `second` about 100-12-33=55 <
-    # 60, so `second` is not started.
+    # Limit 160: at the start 160 less the check's 30 s kill grace, the
+    # sweep's 30 s and the 33 s kept back for the second snapshot (its 3 s
+    # share and the 30 s grace) is 67 >= 60, so `first` starts; it takes
+    # 12 s, leaving `second` about 67-12=55 < 60, so `second` is not
+    # started.
     mkcheck "$d" first 'needs:\n' '        sleep 12'
     mkcheck "$d" second 'needs:\n' '        exit 0'
-    settings "$d" "background_checks=first second" background_run_limit=130
+    settings "$d" "background_checks=first second" background_run_limit=160
     bg "$d" run >/dev/null 2>&1
     assert_eq "first ran" "ran: " "$(st "$d" _workspace first)"
     assert_eq "second skipped" "skipped: run time limit reached" "$(st "$d" _workspace second)"
+}
+
+test_budget_counts_the_sweep() {
+    echo "TEST: a check's BG_DEADLINE leaves room for its own kill grace and the sweep of its leftovers (the runner's grace), not only the first"
+    local d left
+    d="$(make_sandbox)"
+    mkcheck "$d" teller 'needs:\ntimeout: 3600\ngrace: 5\n' '        echo $(( BG_DEADLINE - $(date +%s) )) > "$BG_STATE/left"'
+    settings "$d" background_checks=teller background_run_limit=200
+    BG_KILL_GRACE=20 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1
+    left="$(cat "$d/store/_workspace/state/teller/left" 2>/dev/null || echo 0)"
+    # 200 less the check's 5 s, the sweep's 20 s and the second snapshot's
+    # share and grace (20 s and a few): about 150. Without the sweep
+    # counted it would be about 170.
+    assert_eq "the time given is about 150 s (${left}s)" "yes" "$([ "$left" -ge 135 ] && [ "$left" -le 158 ] && echo yes || echo no)"
 }
 
 test_deadline_inside_a_check() {
@@ -1765,6 +1780,7 @@ ALL_TESTS=(
     test_check_timeout
     test_run_limit_skips_later_checks
     test_deadline_inside_a_check
+    test_budget_counts_the_sweep
     test_lock_held
     test_result_shape_and_dropout
     test_result_atomic

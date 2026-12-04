@@ -51,7 +51,7 @@ run, a dry run and `mark-wrong` alike).
 | `BG_STATE` | a directory kept between runs, private to this root and check |
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
-| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less the grace and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
+| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less its kill grace, the runner's grace for sweeping what its group leaves, and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
 
 Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
 `git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and

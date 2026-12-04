@@ -109,8 +109,10 @@
 #
 # Time limits: the run has a deadline (background_run_limit). A check runs
 # under `timeout --kill-after=<grace> <min(its timeout, time left - grace -
-# what is kept back)>`, <grace> being its own (describe's `grace:`) or the
-# runner's, what is kept back being the second snapshot's
+# the leftover sweep's grace - what is kept back)>`, <grace> being its own
+# (describe's `grace:`) or the runner's, the sweep (what is left of its
+# group once it exits gets TERM, then KILL after the runner's grace) the
+# runner's grace, and what is kept back the second snapshot's
 # share (twice what the first snapshot took, plus a second) and the grace;
 # one cut by the deadline is `failed: run time limit reached`, one cut by
 # its own timeout `failed: timeout after <n>s` (exit 124 or 137 counts as
@@ -835,9 +837,11 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     fi
 
     # The time left may have shrunk during the snapshot, describe and the
-    # probes; the second snapshot's share and grace are kept back, and the
-    # check's own kill-after (its grace) in place of the runner's.
-    budget=$(( DEADLINE - $(date +%s) - D_GRACE - reserve ))
+    # probes; kept back are the check's own kill-after (its grace), the
+    # sweep of what its group leaves (the runner's grace, run_bounded) and
+    # the second snapshot's share and grace, so all of them end by the
+    # deadline.
+    budget=$(( DEADLINE - $(date +%s) - D_GRACE - GRACE - reserve ))
     if [ "$budget" -lt "$FLOOR" ]; then
         R_STATUS=skipped; R_REASON="run time limit reached"; return 0
     fi
