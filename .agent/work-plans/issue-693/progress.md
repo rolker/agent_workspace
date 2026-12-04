@@ -382,3 +382,18 @@ No full local pass, by the owner's decision of 2026-12-04. The round-3 review's 
 - [x] Stale hard-link comment in remove_tree fixed — `.agent/background_checks/test_suite`
 
 Suites run (each on its own, this worktree): `test_test_suite_check.sh` 154 passed, 0 failed; `test_background_checks.sh` 303 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed; `test_checkpoint_269.sh` 43 passed, 0 failed (plan.md changed). Not run: `test_background_checks_timer.sh` (denied in pass 1; timer unchanged). Full pass left to the host. No process left running.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 15:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #698 at `d33303a3`
+**Depth**: Deep (reason: round 4 convergence check per handoff; the cold read's findings and the fix diff 6f84b5d4..d33303a3 only)
+**Must-fix**: 1 | **Suggestions**: 0
+
+Cross-model: skipped (round-4 convergence check, per handoff). Six of the cold read's seven findings are closed by the fix diff as recorded (empty --template= plus GIT_TEMPLATE_DIR unset; core.hooksPath=/dev/null on the runner's fetch; run.mark reaped at start, exact-match mark; GIT_SSH and quoted-program handling in git's order; plan.md reconciled; remove_tree comment). The alternates fix introduces a regression. Suites run: test_test_suite_check.sh 154 passed, 0 failed; test_background_checks.sh 303 passed, 0 failed. shellcheck not installed on this machine (not run); test_background_checks_timer.sh not run (timer unchanged, real systemd).
+
+### Findings
+- [ ] (must-fix) The alternates repack runs before the copy's refs point at the commit: `repack -a -d` keeps only objects reachable from the clone's refs (the main checkout's refs/heads/*), so when origin/<default> is ahead of the local branch and the fetched objects are packed, the commit is dropped and checkout fails ("unable to read tree"), failing the check. Reproduced with a --shared main checkout whose local main is behind origin/main. Move the repack-and-drop block after the checkout and update-ref lines (confirmed to work), and make test_alternates_dropped use a main checkout whose local branch is behind origin — `.agent/background_checks/test_suite:277`
