@@ -362,3 +362,23 @@ No full local pass, by the owner's decision of 2026-12-04. The round-3 review's 
 - [x] (suggestion) The ssh-command split at the first space breaks a quoted program path with spaces, and setting GIT_SSH_COMMAND overrides a GIT_SSH wrapper; handle or report those forms and test them — `.agent/scripts/background_checks.sh:405`
 - [x] (suggestion) Plan drift: a known failure after a failed fetch exits 0 with the carried finding (plan: 75), and a first pass after a failed fetch notes the stale source only in tests.log (plan: also last_pass). Reconcile plan and code — `.agent/background_checks/test_suite:344`
 - [x] (suggestion) Stale comment: remove_tree says the copy's object files are hard links to the main checkout's, but the clone now uses --no-hardlinks — `.agent/background_checks/test_suite:150`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #698 at `d32d73ca`
+**Addressed**: Local Review at `072f9acd` (2026-12-04 15:42 -05:00)
+**Commits**: 6f84b5d4, f94011c7, 6b1b88c2, 67d0a6fa, d32d73ca
+
+### Actions
+- [x] Template hooks: the copy is cloned with an empty `--template=` and `GIT_TEMPLATE_DIR` removed from the copy's git calls; tested with a caller `GIT_TEMPLATE_DIR` holding post-checkout and pre-push hooks (fails without) — `.agent/background_checks/test_suite`
+- [x] Fetch hooks: `git -c core.hooksPath=/dev/null` on the runner's fetch; tested with a marker-writing reference-transaction hook in a sandbox repo (fails without) — `.agent/scripts/background_checks.sh`
+- [x] Killed-outright leftovers: the run's mark is kept in `$BG_STATE/run.mark` while the command runs; the next run reaps marked processes before removing the old copy (test with a marked process in its own session; fails without) — `.agent/background_checks/test_suite`
+- [x] Alternates: with `--no-hardlinks`, a source's `objects/info/alternates` is repacked in and dropped; tested with a `--shared` main checkout (no alternates, fsck clean; fails without) — `.agent/background_checks/test_suite`
+- [x] ssh command: git's order (GIT_SSH_COMMAND, core.sshCommand, GIT_SSH quoted); a quoted program or one with an escaped blank gets the option appended at the end, limit documented; tested with a quoted path containing a blank and with GIT_SSH — `.agent/scripts/background_checks.sh`
+- [x] Plan drift: plan.md now records exit 0 for a carried failure, the stale-source note in tests.log and a failure's summary (not last_pass), and the other as-built changes — `.agent/work-plans/issue-693/plan.md`
+- [x] Stale hard-link comment in remove_tree fixed — `.agent/background_checks/test_suite`
+
+Suites run (each on its own, this worktree): `test_test_suite_check.sh` 154 passed, 0 failed; `test_background_checks.sh` 303 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed; `test_checkpoint_269.sh` 43 passed, 0 failed (plan.md changed). Not run: `test_background_checks_timer.sh` (denied in pass 1; timer unchanged). Full pass left to the host. No process left running.
