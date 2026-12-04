@@ -2215,3 +2215,11 @@ Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real 
 
 The round-2 suggestion is covered: `test_no_card_probe_after_signal_in_model_probe` has a stub curl answer "installed" and TERM the runner mid-probe, then asserts exit 143, no card probe, `skipped: run interrupted (TERM)`; removing the guard at `background_checks.sh:772` makes the card probe run, which the test catches (implementer's mutation run, consistent with the code). The verify case still judges our units: `rc` must be 0 and no output line may name `agent-workspace-background-checks` (verify prefixes its file and unit messages with the unit's path or name; the implementer's `Type=bogus` mutation failed it), while other units' lines (the long-TMPDIR socket-path noise) are printed as a NOTE only. No change outside tests.
 Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 0 failed, 0 skipped; test_background_checks.sh test_no_card_probe_after_signal_in_model_probe and test_no_probe_after_signal 8 passed, 0 failed; real ~/.config/systemd/user listing hash identical before and after. My own sandboxed `systemd-analyze verify` run on a deliberately broken unit was denied by the permission system and not retried; the not-vacuous claim rests on the implementer's recorded mutation and my reading. No systemctl call.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved with no findings; full pre-commit pass on 5419c88c passed, every hook and suite)
+**After**: publish
+**Decision**: publish
