@@ -321,3 +321,22 @@ Conflicts: one, in `docs/design.md`'s change log, the last row of each side. Bot
 Wording check: #700 rewrote the Background checks section (`test_suite` clones the default branch anonymously from the public address and still runs `run_script_tests.sh`; "Nothing fetches", `BG_FETCH` gone). This branch's text in the Review loop, the Merge gate, the skills, the rules file, ADR-0005 and `dispatch_phase.sh` says "the nightly check where it is switched on", that it runs the shell suites and that its failures show in the sit-rep's background-check results. That still holds after #700 (the check runs `run_script_tests.sh`; the sit-rep reads it through `sitrep_background.sh`), and nothing on this branch speaks of the fetch or the copy of the main checkout, so no text changed.
 
 Suites run (each on its own, all exit 0): test_skill_paths 305 passed, 0 failed; test_dispatch_phase 244/0; test_design_anchors 82/0; test_test_suite_check 216/0; test_background_checks 275/0; test_sitrep_background 114/0. Nothing broke; no fix was needed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 17:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #702 at `4556f9f2`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Scope: the cold read's two findings, their fix (33db5ab3, b0ef3d9f) and the merge of main (b1a8c948). Cross-model: skipped (round-3 convergence check, per handoff). Both cold-read findings are fixed. The manifest-suite text in the handoff and both skills now checks the `[test]` extra first and says a missing `vcs` fails (checked against conftest.py's `vcs` fixture, which calls `pytest.fail`) while missing colcon or cmake skips. The `.venv/bin/vcs` fallback in the check matches conftest's PATH, which appends the running Python's directory. pyproject's `test` extra is pytest and vcs2l, and the Makefile's `repos-manifest.done` installs without it. plan.md's open question now names the host's decision for the owner's veto. The merge kept both change-log rows in date order, main's #700 row first. Each keeps its own line count, as earlier merges did.
+
+Leaving the `[test]` install to the owner is sound. The main checkout's venv is shared by every worktree and session, and the Makefile mutates it only under its lock. A pass that installed into it would change shared state from a sub-agent. The pass reports "not run" with the command, so the skip does not pass silently.
+
+Suites run: test_dispatch_phase 244 passed, 0 failed; test_skill_paths 305/0; test_design_anchors 82/0.
+
+### Findings
+- [ ] (suggestion) "manifest suite: not run: prerequisites missing" reaches only the pass's progress entry. Nothing in run-issue has the host carry it into the merge question, so the owner could answer `merge` on a manifest change whose suite never ran, and only CI on `main` would read it afterwards. Have the host name a "not run" suite in the merge question. — `.claude/skills/run-issue/SKILL.md:548-554`
