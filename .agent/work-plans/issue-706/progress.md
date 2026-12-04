@@ -401,3 +401,21 @@ The cold read's line numbers are off. I read the code at the head and give the r
 **Decided-by**: host (two small fixes triage put before the merge)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #707 at `d7dda42f`
+**Addressed**: Integrated Review at `9059869` (2026-12-04 18:56 -05:00)
+**Commits**: a60b6282, d7dda42f
+
+### Actions
+- [x] (suggestion) end_pidfiles runs before the collecting wait in test_reap_spares_another_runs_mark, test_end_pidfiles_matches_the_recorded_mark (all three pids re-recorded under their own marks, replacing the bare kill) and test_leftover_of_a_killed_run_reaped; the trailing `: > pids` lines are gone — `.agent/scripts/tests/test_test_suite_check.sh:302,334,980`
+- [x] (suggestion) test_lock_held starts the holder as `exec env BG_TEST_LEFTOVER="$d" sleep 30`, writes its pid to holder.pid and stops it with stop_leftover, asserting it was found by its mark ("1"); the wait and forget_bg_pid stay — `.agent/scripts/tests/test_background_checks.sh:484-500`
+
+### Checks
+- test_background_checks.sh (whole): 284 passed, 0 failed
+- test_test_suite_check.sh: 232 passed, 0 failed
+- shellcheck -S warning on both suites: clean
