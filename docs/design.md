@@ -1208,6 +1208,22 @@ sit-rep's read of the results, and part (d) the nightly timer.
   night's findings. Its judgements stay in its state directory, so an unchanged item is not judged
   again; it takes `mark-wrong` and counts findings shown, marked wrong and closed afterwards. The
   detail is in `.agent/knowledge/background_checks.md`.
+- The second check, `test_suite` (#693), answers the owner's wish to stop depending on GitHub CI
+  before a merge: "replace (or not depend on) CI running on github with CI running on this machine on
+  a schedule so merges can occure without waiting on CI. This would go for the workspace and
+  projects." It runs a root's own tests (the workspace's: `run_script_tests.sh` with a fixed job
+  count) against origin's default branch, in a copy made under the check's state directory, never in
+  the main checkout, so the read-only contract holds. The copy's origin pushes nowhere and the command
+  runs with a clean environment whose home and config directories are inside that state, with no
+  token or ssh agent, so a suite cannot reach the real checkout, `~/.claude` or `~/.config`.
+  A failure is one finding keyed by the commit; a pass clears it. What it leaves running is stopped
+  and the copy removed before it exits. GitHub CI is left as it is. Projects are #694.
+- To read origin's default branch as it is, the runner fetches the workspace's main checkout once,
+  before the first check of a run that includes the workspace root: bounded, non-interactive, writing
+  only `refs/remotes/origin/*`, which the backstop does not compare. Checks still never fetch. The
+  outcome reaches the checks as `BG_FETCH`; when the fetch failed and origin's commit was already
+  tested, `test_suite` skips with a reason the sit-rep shows, otherwise it tests "main as last
+  fetched".
 - The sit-rep reads its root's result file through `.agent/scripts/sitrep_background.sh` (part (c)),
   which only reads. It reads only the checks switched on now and nothing for a root with none on or a
   parent root; it shows under Problems each finding of a check that ran (new ones first and never cut,

@@ -90,7 +90,7 @@ and CI."
 | Whether a merge waits for CI is each root's choice, and CI still catches defects (#550) | `gh-issue 550 closed` |
 | A review round that raises only suggestions goes to the merge question, not to another round | |
 | Defects found after a merge are counted, so it is known what a lighter level or a removed step costs | |
-| The workspace's own test suite runs on a schedule on a machine of the owner's, as a background check, and a failed run shows in the sit-rep | |
+| The workspace's own test suite runs on a schedule on a machine of the owner's, as a background check, and a failed run shows in the sit-rep | `gh-issue 693 closed` |
 | A project's tests run the same way; project11 is the first | |
 
 **Path 4, kinds of projects and knowledge.** In the owner's words
