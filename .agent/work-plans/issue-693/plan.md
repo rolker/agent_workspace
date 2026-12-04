@@ -24,8 +24,13 @@ The contract forbids a check from writing to a repo or fetching, so the tests ru
    (120 s) `git -C "$WS_MAIN" fetch --quiet origin` before the first backstop snapshot, workspace main
    checkout only, non-interactive: `GIT_TERMINAL_PROMPT=0`, `GIT_SSH_COMMAND='ssh -o BatchMode=yes'`,
    `SSH_ASKPASS` unset, so no passphrase prompt or dialog (this machine's key needs its passphrase at
-   each login, so an unattended fetch will often fail). Its outcome reaches every check through a new
-   contract variable `BG_FETCH` (`ok`, or `failed: <reason>`, reason cleaned and cut), added to the
+   each login, so an unattended fetch will often fail). As built after review: batch mode is added to
+   the ssh command git would use (GIT_SSH_COMMAND, core.sshCommand, GIT_SSH), and the fetch is
+   `git -c core.hooksPath=/dev/null fetch --no-tags --no-prune --no-prune-tags --refmap=
+   --no-write-fetch-head --no-auto-maintenance --no-recurse-submodules origin
+   '+refs/heads/*:refs/remotes/origin/*'`. Its outcome reaches every check through a new
+   contract variable `BG_FETCH` (`ok`, or `failed: <reason>`, reason cleaned and cut; `not fetched` for
+   a root the runner does not fetch), added to the
    `run` table of `background_checks.md`. A fetch writes only `refs/remotes/origin/*`; the backstop does
    not compare them, and a runner test confirms the main checkout's snapshot is unchanged across the
    fetch. The check never fetches; the runner header, "Read-only" section and design section say so.
@@ -33,14 +38,24 @@ The contract forbids a check from writing to a repo or fetching, so the tests ru
 3. **The check `.agent/background_checks/test_suite`** — `describe`: no `needs`, `timeout` about 2x the
    step 1 time, summary. `run`: resolve the default branch's commit from `BG_REPOS` with read-only git
    (`origin/HEAD`, else `origin/main`); skip (75, reason) when none resolves or no test command. Then:
-   - `BG_FETCH` failed and the sha equals the last tested sha (`$BG_STATE/last_pass` or `failing`):
-     exit 75, reason `fetch failed (<reason>); <short sha> already tested <date>`, which the sit-rep
-     shows under skipped.
-   - `BG_FETCH` failed and the sha is untested: run, and say "main as last fetched" in the finding, or
-     on a pass in `last_pass` and the first line of `tests.log`.
-   - `git clone --local --no-checkout` into `$BG_STATE/work`; `git checkout --detach <sha>`; set the
-     copy's `origin` to the main checkout's origin URL with its push URL set to an invalid value
-     (`no-push://disabled`), so nothing a suite does can write the real repo.
+   - `BG_FETCH` not `ok` and the sha last passed (`$BG_STATE/last_pass`): exit 75, reason
+     `fetch failed (<reason>); <short sha> already tested <date>: passed`, which the sit-rep shows on
+     the check's line.
+   - `BG_FETCH` not `ok` and the sha last failed (`failing`, with the finding kept in `failing.json`):
+     exit 0 with that finding again, its `first_seen` kept and its summary ending `(not re-run: <the
+     fetch reason>; last tested <date>)`, so a known failure stays in the sit-rep's Problems (a skipped
+     check's findings are not shown). Changed from exit 75 after the pre-push review.
+   - `BG_FETCH` not `ok` and the sha is untested: run, and say "<branch> as last fetched" in the
+     first line of `tests.log` and, on a failure, in the finding's summary (a pass writes no finding,
+     and `last_pass` keeps only `sha date`).
+   - `git clone --no-checkout --no-hardlinks --template=` into `$BG_STATE/work` (as built: `--local`
+     refuses to copy across file systems; `--no-hardlinks` keeps the main checkout's objects out of a
+     suite's reach, the host's decision; no template hooks; a source's alternates repacked in and
+     dropped), its git calls with the work home's config and `core.hooksPath=/dev/null`; `git
+     checkout --detach <sha>`; set the copy's `origin` to the main checkout's raw `remote.origin.url`
+     (no insteadOf, credentials stripped) with its push URL set to an invalid value
+     (`no-push://disabled`), read back, so nothing a suite does can write the real repo; any failed
+     step fails the check before a test runs.
    - Isolation, always: the command runs with cwd = the copy, `env -i`-style clean environment plus
      PATH, and `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and
      `GIT_CONFIG_GLOBAL` inside `$BG_STATE/work-home`, `GIT_CONFIG_NOSYSTEM=1`, a git identity set
@@ -48,10 +63,13 @@ The contract forbids a check from writing to a repo or fetching, so the tests ru
      it calls cannot resolve the real `~/.claude/agent-workspace-root`, `~/.config/gh` or the real main
      checkout. Step 1 shows what the suites need from the environment; the list is adjusted there.
    - Command: `run_script_tests.sh -j <N>` with an explicit job count measured in step 1 (not the
-     CPU-derived default), under `timeout --foreground -k 30` bounded by `BG_DEADLINE`, with a trap that
+     CPU-derived default), under `timeout --foreground -k 10` (as built; 30 in the first draft, now well
+     under the runner's 30-second grace) bounded by `BG_DEADLINE`, with a trap that
      forwards TERM/INT/HUP to the runner's PID (which TERMs its suites' groups, each started under
      `set -m`) and the check waits for it to exit before removing the copy and the work home, so a cut
-     or the runner's TERM leaves no suite running. Output goes to `$BG_OUT/tests.log`.
+     or the runner's TERM leaves no suite running (as built: a stop waits 10 s, then KILLs; leftovers
+     are reaped by an environment mark, kept in `$BG_STATE/run.mark` so a check killed outright has
+     them reaped by the next run). Output goes to `$BG_OUT/tests.log`.
    - The command's source is a per-root function so #694 only adds a source: the workspace's is
      `.agent/scripts/tests/run_script_tests.sh`. `BG_TEST_SUITE_CMD` swaps the command and is
      test-only: named so in the check's header, never set by the runner or the timer, read only from the
@@ -59,7 +77,9 @@ The contract forbids a check from writing to a repo or fetching, so the tests ru
 4. **Findings and state** — on failure, one finding: `id` = the full commit sha, `verdict`
    `tests failed`, title "Nightly tests on main failed at <short sha>", summary naming the failing
    suites and their first lines (from the `===== FAILED: <suite>` banners; "main as last fetched" added
-   when `BG_FETCH` failed), evidence = repo, sha, log note. `$BG_STATE/failing` holds `sha first_seen`;
+   when `BG_FETCH` failed), evidence = repo, sha, log note (`$BG_STATE/failing.log`). `$BG_STATE/failing`
+   holds `sha first_seen last_tested` (as built), `failing.json` the finding, and a failure removes
+   `last_pass`;
    the same sha again keeps its `first_seen`; a new failing sha takes today's date. A pass removes it,
    writes no finding (a pass clears), and records `$BG_STATE/last_pass` (`sha date`). A cut by
    `BG_DEADLINE` or a clone failure exits non-zero or 75 (never a "tests failed" finding).
@@ -69,8 +89,8 @@ The contract forbids a check from writing to a repo or fetching, so the tests ru
    reader, unless the reader cuts it.
 6. **Tests** — `.agent/scripts/tests/test_test_suite_check.sh` (`chmod +x`), with a fixture repo and a
    stub command through `BG_TEST_SUITE_CMD` (test-only): pass; fail; same commit again keeps
-   `first_seen`; pass after fail clears; new failing commit; fetch failed on a tested sha skips with
-   the reason; fetch failed on an untested sha runs and says "main as last fetched"; main checkout
+   `first_seen`; pass after fail clears; new failing commit; fetch failed on a sha that passed skips
+   with the reason, on one that failed carries its finding (exit 0); fetch failed on an untested sha runs and says "main as last fetched"; main checkout
    unchanged after a run (HEAD, index, status, ignored files); copy and work home removed; the copy's
    push URL refuses; isolation: a stand-in real `HOME` with a marker file and an
    `agent-workspace-root` pointing at a fixture main checkout comes out byte-identical and the fixture
@@ -150,7 +170,7 @@ fetch, in this PR.
 
 ## Open Questions
 
-- Host decision taken: a failed fetch skips when the commit was already tested, else runs as "main as last fetched" (undo: always run).
+- Host decision taken: a failed fetch skips when the commit last passed, carries the known failure (exit 0, marked not re-run) when it last failed, else runs as "<branch> as last fetched" (undo: always run).
 - Which unattended fetch choice the owner takes (PR owner step).
 
 ## Estimated Scope
