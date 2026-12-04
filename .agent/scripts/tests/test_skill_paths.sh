@@ -974,8 +974,16 @@ has "$RI" "run-issue: a package issue's merge passes --pr <owner/repo#M> and --p
     'a package issue'"'"'s merge passes `--pr <owner/repo#M>` and `--project` (when `project=` is not empty) and no `--type`'
 has "$AF" "address-findings: a dispatched pass skips the suites on every commit and runs only its own; the host runs none either" \
     'set `SKIP=validate-script-tests` on every commit, the step 5 entry'"'"'s commit included' \
-    'runs no full pre-commit pass over the branch, and the host runs none either (owner, 2026-12-04, issue 696).' \
-    '- **`open` is empty** — report'
+    'runs no full pre-commit pass over the branch, and the host runs none either (owner, 2026-12-04, issue 696).'
+# Issue 696 review: with the host-pass finding gone, a CI failure the
+# owner answered `address` (run-issue step 9) is address-findings' open
+# finding, so that route does not end in "nothing to address".
+has "$AF" "address-findings step 2: a CI failure quoted in an address checkpoint is an open finding until a complete Implementation follows" \
+    '- **A CI failure the owner answered `address`** — when the handoff, or the newest `## Checkpoint` entry (`**After**: merge` or `findings`, `**Decision**: address`), quotes failing CI checks' \
+    '- **`open` is empty and no quoted CI failure is open**' \
+    '`**Addressed**: CI failure at <head sha> (Checkpoint <its When>)`'
+has "$RI" "run-issue step 9: the address answer to a CI failure quotes the checks for address-findings" \
+    'its body quoting the failing checks (the `address-findings` handoff quotes them too, and that skill'"'"'s step 2 takes them as an open finding)'
 # Issue 550, the triggers part: the workspace's CI runs on main after a
 # merge, daily and by hand, never on a pull request. address-findings runs
 # in projects too, so its words hold whether a root's pull requests start CI

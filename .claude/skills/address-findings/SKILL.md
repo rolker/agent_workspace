@@ -105,7 +105,24 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   address — run `review-code --branch` (pre-push) or `triage-reviews`
   (post-PR) first" and exit without a commit. Do **not** act on other entry
   types.
-- **`open` is empty** — report
+- **A CI failure the owner answered `address`** — when the handoff, or
+  the newest `## Checkpoint` entry (`**After**: merge` or `findings`,
+  `**Decision**: address`), quotes failing CI checks (`run-issue` step 9:
+  CI failed after publish and he chose to address it), that failure is an
+  open finding only while no `## Implementation` entry with
+  `**Status**: complete` follows the checkpoint that quotes it. Once one
+  does, a fix pass has answered it: a later pass (a changes-requested
+  review of that fix routes here with no new checkpoint) does not act on
+  it again or name it in `**Addressed**`, even when its handoff still
+  quotes it. A `partial` or `failed` `## Implementation` leaves it open,
+  so a retry still fixes it. The headings and statuses in file order tell
+  which: `grep -nE '^(## |\*\*Status\*\*)' <progress.md>`. While open,
+  it counts in addition to `open` and even when `open` is empty (an
+  approved review leaves it empty). Reproduce the failing check locally
+  with the suite or hook it names, then act on it in step 3 like any
+  other finding, with no box to check (skip 3.4 for it), and list it
+  under Actions in step 5.
+- **`open` is empty and no quoted CI failure is open** — report
   "nothing to address — the latest review has no open actions" and exit
   without a commit.
 
@@ -232,8 +249,12 @@ ENTRY
 correlation parses as null. `**Addressed**` names the source entry's type
 and correlation SHA so a reader (and the next review's round counter) can
 tie the two together; it is never left empty (`next` tells this pass
-from the implement pass by that field). Every finding
-from the source entry appears under
+from the implement pass by that field). When the pass acted on a quoted
+CI failure (step 2), `**Addressed**` names it as
+`**Addressed**: CI failure at <head sha> (Checkpoint <its When>)`,
+followed by the review entry as above when that entry's open boxes were
+worked too. Every finding
+from the source entry, and a quoted CI failure, appears under
 Actions, either fixed-and-checked or deferred-checked-with-reason. Do not
 push here; the calling session decides when to push.
 

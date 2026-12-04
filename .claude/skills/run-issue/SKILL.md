@@ -995,7 +995,9 @@ boxes) — raise that same checkpoint, with the failing checks quoted
 verbatim in the dialog, so the question the owner answers is "merge, or
 address the CI failure first?" rather than "merge?". Record the answer as
 the ordinary `## Checkpoint` entry (step 6): `**After**: merge` (or
-`findings`, whichever the loop raised) with `**Decision**: address`, which
+`findings`, whichever the loop raised) with `**Decision**: address`, its
+body quoting the failing checks (the `address-findings` handoff quotes
+them too, and that skill's step 2 takes them as an open finding), which
 `next` routes to `address-findings` on the following call — row 22, the
 `if after in ("findings", "merge")` block. `**Decision**: stop` and
 `**Decision**: merge` are the other two answers; `merge`'s vocabulary has
