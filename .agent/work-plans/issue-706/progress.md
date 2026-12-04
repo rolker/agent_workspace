@@ -295,3 +295,23 @@ Cross-model: skipped (round-4 convergence check, per handoff). The round-3 must-
 **Decision**: address
 
 Fix the older kills in test_background_checks.sh that can reach a reused pid (lines 1353, 1378, 1688; the exit cleanup after line 486; stop_leftover at 1251), plus a one-field-line test. A fresh implementer, since the first used its three resumes.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-706 at `b91f3986`
+**Addressed**: Local Review (Pre-Push) at `75f45b18` (2026-12-04 18:44 -05:00)
+**Commits**: 2bc53164, b91f3986
+
+### Actions
+- [x] (must-fix) test_background_checks.sh: dropped the three kills of a pid just asserted gone; the lock holder leaves BG_PIDS (new forget_bg_pid) once stopped and collected, so the exit cleanup never signals it; stop_leftover signals only a pid whose /proc environ holds exactly BG_TEST_LEFTOVER=<sandbox dir>, which the two fixtures now set on their leftover sleep — `.agent/scripts/tests/test_background_checks.sh:67,494,1259,1278,1708`
+- [x] (suggestion) test_end_pidfiles_matches_the_recorded_mark adds a live marked process on an old one-field `<pid>` line and asserts it survives — `.agent/scripts/tests/test_test_suite_check.sh:308-338`
+
+Sweep of test_background_checks.sh: every other kill targets a process the test started and has not yet waited for (runner pids, fake model servers), the runner its stub is a child of, or the runner found by exact argv (signal_runner_lines); none reaches a collected pid.
+
+### Checks
+- test_background_checks.sh (whole): 283 passed, 0 failed
+- test_test_suite_check.sh, two copies at once: 232 passed, 0 failed each
+- shellcheck -S warning on both suites: clean
