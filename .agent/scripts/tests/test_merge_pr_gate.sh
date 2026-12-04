@@ -77,11 +77,15 @@ if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
         mf="${base}.mergeable_${n}.json"
         [ -f "$mf" ] || mf="${base}.mergeable.json"
         if [ -f "$mf" ]; then cat "$mf"; else d="${GH_MERGEABLE_DEFAULT:-UNKNOWN}"; [ "$d" = "FAIL" ] && { echo "error connecting to api.github.com" >&2; exit 1; }; printf '{"mergeable":"%s","mergeStateStatus":"%s"}\n' "$d" "$d"; fi
-    elif [ "$jsonflds" = "state" ] && [ -f "${base}.state.json" ]; then
+    elif [ "$jsonflds" = "state" ] && { [ -f "${base}.state.json" ] || ls "${base}".state_*.json >/dev/null 2>&1; }; then
         # merge_pr.sh's read of the PR's state after a failed merge (#691):
-        # <base>.state.json, when present, answers it (MERGED, OPEN, ...);
-        # else the PR fixture itself (state OPEN).
-        cat "${base}.state.json"
+        # <base>.state_<N>.json answers call N, else <base>.state.json
+        # (MERGED, OPEN, ...); with neither, the PR fixture (state OPEN).
+        scnt="${base}.state_seq"
+        n=$(( $(cat "$scnt" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$scnt"
+        sf="${base}.state_${n}.json"
+        [ -f "$sf" ] || sf="${base}.state.json"
+        if [ -f "$sf" ]; then cat "$sf"; else cat "$f"; fi
     elif [ "$jsonflds" = "headRefOid" ] && [ -f "${base}.head_now.json" ]; then
         # merge_pr.sh's later read of the current head alone (HEAD_NOW with
         # no worktree to fetch in): <base>.head_now.json, when present,
@@ -97,6 +101,9 @@ elif [ "$1" = "pr" ] && [ "$2" = "merge" ]; then
     # and no stderr, so every pre-existing test behaves as before.
     mcnt="$GH_FIXTURES_DIR/.merge_seq"
     m=$(( $(cat "$mcnt" 2>/dev/null || echo 0) + 1 )); echo "$m" > "$mcnt"
+    # merge_hook_<N>, when present, runs during call N (#691: a push that
+    # moves the head while the merge is in flight).
+    [ -x "$GH_FIXTURES_DIR/merge_hook_${m}" ] && "$GH_FIXTURES_DIR/merge_hook_${m}"
     [ -f "$GH_FIXTURES_DIR/merge_stderr_${m}" ] && cat "$GH_FIXTURES_DIR/merge_stderr_${m}" >&2
     if [ -f "$GH_FIXTURES_DIR/merge_exit_${m}" ]; then exit "$(cat "$GH_FIXTURES_DIR/merge_exit_${m}")"; fi
     exit "${GH_MERGE_EXIT:-0}"
@@ -273,9 +280,10 @@ write_mergeable_fixture() {  # <sb> <state> [seq_n]
     if [[ -n "$n" ]]; then f="${base}.mergeable_${n}.json"; else f="${base}.mergeable.json"; fi
     printf '{"mergeable":"%s","mergeStateStatus":"%s"}\n' "$state" "$state" > "$f"
 }
-write_state_fixture() {  # <sb> <state> -- what `gh pr view --json state` reports (#691)
-    local remote="${1}.remote.git"
-    printf '{"state":"%s"}\n' "$2" > "$1/gh_fixtures/pr_view_$(printf '%s' "$remote" | tr '/' '_')_${PR}.state.json"
+write_state_fixture() {  # <sb> <state> [seq_n] -- what `gh pr view --json state` reports (#691)
+    local remote="${1}.remote.git" suffix=".state.json"
+    [[ -n "${3:-}" ]] && suffix=".state_${3}.json"
+    printf '{"state":"%s"}\n' "$2" > "$1/gh_fixtures/pr_view_$(printf '%s' "$remote" | tr '/' '_')_${PR}${suffix}"
 }
 write_merge_fixture() {  # <sb> <exit_code> <stderr> <seq_n> -- drives the Nth `gh pr merge` call (#290)
     local sb="$1" rc="$2" err="$3" n="$4"
@@ -2789,11 +2797,12 @@ echo "TEST: a merge failure in other words is re-polled and retried once (#691)"
 sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
 write_merge_fixture "$sb" 1 "gh: zut, la fusion a échoué (HTTP 405)" 1
 write_merge_fixture "$sb" 0 "" 2
-out="$(run_merge "$sb" --report-only 2>&1)" || true
-if [[ "$(merge_count "$sb")" == "2" ]] && [[ "$out" == *"re-polling mergeability once and retrying"* ]] && [[ "$out" == *"PR merged"* ]]; then
-    pass "(mr-1) first merge failed in other words, state OPEN, mergeable: retried once, merged"
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(merge_count "$sb")" == "2" ]] && [[ "$out" == *"re-polling mergeability once and retrying"* ]] && [[ "$out" == *"PR merged"* ]] \
+    && [[ "$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 2p)" =~ --match-head-commit\ [0-9a-f]{40}$ ]]; then
+    pass "(mr-1) first merge failed in other words, state OPEN, mergeable: retried once bound to the checked head, merged, rc 0"
 else
-    fail "(mr-1) (merges=$(merge_count "$sb") out=${out:0:400})"
+    fail "(mr-1) (rc=$rc merges=$(merge_count "$sb") calls=$(grep "^pr merge" "$sb/gh_calls.log" | tr '\n' '|') out=${out:0:400})"
 fi
 
 echo "TEST: a merge that fails but GitHub reports MERGED is success, with no second merge (#691)"
@@ -2801,11 +2810,11 @@ sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
 write_merge_fixture "$sb" 1 "gh: zut, la connexion est tombée" 1
 write_merge_fixture "$sb" 0 "" 2
 write_state_fixture "$sb" MERGED
-out="$(run_merge "$sb" --report-only 2>&1)" || true
-if [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"GitHub reports PR #${PR} as merged"* ]] && [[ "$out" == *"PR merged"* ]] && [[ "$out" != *"Merge failed"* ]]; then
-    pass "(mr-2) first merge failed, state MERGED: success, no second gh pr merge"
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"GitHub reports PR #${PR} as merged"* ]] && [[ "$out" == *"PR merged"* ]] && [[ "$out" != *"Merge failed"* ]]; then
+    pass "(mr-2) first merge failed, state MERGED: success, no second gh pr merge, rc 0"
 else
-    fail "(mr-2) (merges=$(merge_count "$sb") out=${out:0:400})"
+    fail "(mr-2) (rc=$rc merges=$(merge_count "$sb") out=${out:0:400})"
 fi
 
 echo "TEST: a merge failure in other words with mergeable CONFLICTING stops with the conflict error (#691)"
@@ -2832,6 +2841,50 @@ if [[ "$rc" -ne 0 ]] && [[ "$(merge_count "$sb")" == "2" ]] && [[ "$out" == *"Me
     pass "(mr-4) two failures, state OPEN: one retry, then Merge failed"
 else
     fail "(mr-4) (rc=$rc merges=$(merge_count "$sb") out=${out:0:400})"
+fi
+
+echo "TEST: a retry that fails but GitHub then reports MERGED is success (#691)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+write_merge_fixture "$sb" 1 "gh: zut" 1
+write_merge_fixture "$sb" 1 "gh: zut encore" 2
+write_state_fixture "$sb" OPEN 1
+write_state_fixture "$sb" MERGED 2
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(merge_count "$sb")" == "2" ]] && [[ "$out" == *"GitHub reports PR #${PR} as merged"* ]] && [[ "$out" != *"Merge failed"* ]]; then
+    pass "(mr-5) two failures, then state MERGED: success, rc 0"
+else
+    fail "(mr-5) (rc=$rc merges=$(merge_count "$sb") out=${out:0:400})"
+fi
+
+echo "TEST: a failed merge of a PR GitHub reports CLOSED stops at once, no wait, no retry (#691)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+write_merge_fixture "$sb" 1 "gh: zut" 1
+write_merge_fixture "$sb" 0 "" 2
+write_state_fixture "$sb" CLOSED
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+mg_polls=$(grep -c "mergeable,mergeStateStatus" "$sb/gh_calls.log" 2>/dev/null || true)
+if [[ "$rc" -ne 0 ]] && [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"reports it closed"* ]] && [[ "$mg_polls" -eq 1 ]]; then
+    pass "(mr-6) first merge failed, state CLOSED: error, no re-poll, no second gh pr merge"
+else
+    fail "(mr-6) (rc=$rc merges=$(merge_count "$sb") polls=$mg_polls out=${out:0:400})"
+fi
+
+echo "TEST: a failed merge whose head moved since the checks is not retried (#691)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+write_merge_fixture "$sb" 1 "gh: zut" 1
+write_merge_fixture "$sb" 0 "" 2
+# During the first merge someone pushes a new commit to the PR branch.
+cat > "$sb/gh_fixtures/merge_hook_1" <<HOOK
+#!/usr/bin/env bash
+git -C "$(ci_wt "$sb")" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "pushed mid-merge"
+git -C "$(ci_wt "$sb")" push --quiet origin feature/issue-7
+HOOK
+chmod +x "$sb/gh_fixtures/merge_hook_1"
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+if [[ "$rc" -ne 0 ]] && [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"not the checked"*"not retried"* ]]; then
+    pass "(mr-7) head moved during the failed merge: error, no second gh pr merge"
+else
+    fail "(mr-7) (rc=$rc merges=$(merge_count "$sb") out=${out:0:400})"
 fi
 
 echo "TEST: mergeability — CONFLICTING settles to a distinct fail-fast error, not a merge attempt"
