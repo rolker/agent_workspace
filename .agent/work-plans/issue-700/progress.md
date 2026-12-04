@@ -152,3 +152,18 @@ The plan is a real simplification (about 550 lines out, 135 in, checked against 
 - [ ] Remove `failing.json` (now write-only) with its test assert and doc line, or state why it stays.
 - [ ] Bound the clone inside the deadline and give a timed-out clone its own `could not clone` reason.
 - [ ] Use a plain local path for the "no github.com origin" test; word the docs around the `fake_remotes` case.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two concrete must-fixes, passed to implement as directions)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement, from the Plan Review:
+1. The clone runs under the same env -i and work home as the test run (no real HOME, no .netrc, no GIT_ASKPASS/SSH_ASKPASS, no credential helper, GIT_TERMINAL_PROMPT=0); test that a runner-side askpass program and a .netrc never reach it.
+2. BG_TEST_SUITE_URL replaces only where the clone comes from; the copy's origin is then set to the public URL, and the push URL disabled and read back.
+3. Remove failing.json if nothing reads it after the not-re-run path goes, or say why it stays.
+4. Bound the clone with its own time limit, giving "could not clone <url>: timed out"; a TERM during the clone stops it promptly.
+5. The "no github.com origin" test uses a plain local path; the docs say exactly which origins skip (as extract_gh_slug decides).
