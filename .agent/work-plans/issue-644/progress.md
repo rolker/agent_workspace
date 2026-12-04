@@ -1705,3 +1705,24 @@ All five must-fixes and both suggestions are answered correctly and each has a t
 - `_issue_helpers.sh` is not sourced: nothing in the script uses it (the `--finding` grammar is the plan's own regex).
 - A finding with no fingerprint keeps its id and gets an offer without one (the runner's `mark-wrong` takes it as optional); only a fingerprint present and not 64 hex digits blanks both.
 - The "never writes" check compares a listing with mtimes and a sha256 of every file, not a single tree hash.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 09:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `61fd45f8`
+**Base**: main
+**Depth**: Standard (reason: new sit-rep script and skill change touching governance files (SKILL.md, docs/design.md); about 1000 lines)
+**Must-fix**: 5 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) A check whose own run is more than 48 hours old is never reported: a `--check` run refreshes the file's `finished`, and the skill says a `ran` check "prints nothing of its own", so the per-check age is ignored. Its findings can even stay marked "New." Surface per-check staleness (script line or skill rule) and test it (all three reviewers) — `.claude/skills/sitrep/SKILL.md:1184`, `.agent/scripts/sitrep_background.sh:36`
+- [ ] (must-fix) The mark-wrong offer is shown in a single-backtick code span, but roadmap ids keep backticks (normalise_key only lowercases), so the displayed command is cut short. Use a fence longer than any backtick run, or a fenced block; test the displayed form, not only the raw line (all three reviewers) — `.claude/skills/sitrep/SKILL.md:1192`, `.claude/skills/sitrep/SKILL.md:1367`
+- [ ] (must-fix) Deviation 3 rejected: a finding with no or null fingerprint still gets an offer. done_not_closed refuses it (main.py:511-517) and, once a later run publishes a fingerprint, would mark a text the owner never saw. The header and knowledge note already say no offer. Give it no offer plus a note — `.agent/scripts/sitrep_background.sh:267`, `.claude/skills/sitrep/SKILL.md:1063`
+- [ ] (must-fix) Malformed entries get past `problem`: `$d.checks[$c] // empty` skips `false`/`null` entries, which are then shown as `missing`. `findings: false` is read as no findings, and an unknown `status` string passes. Test `has($c)`, require an array for `findings`, and check `status` is ran, skipped or failed (codex, gemini, claude) — `.agent/scripts/sitrep_background.sh:219`
+- [ ] (must-fix) When the store or root directory cannot be searched, `-e`/`-L` on results.json are false, so the result reads "no background run recorded" instead of unknown. Check that the parent directories are searchable directories first (codex, gemini; reasoned from stat semantics, not probed, since chmod is not allowed in this run) — `.agent/scripts/sitrep_background.sh:167`
+- [ ] (suggestion) `clean` and `has_control` let Unicode format characters through (U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF). Text anyone can write can make a title or offered id look unlike what it is; drop them from text and refuse them in ids — `.agent/scripts/sitrep_background.sh:181`
+- [ ] (suggestion) The test says "U+2028 made blanks", but its fixture has no U+2028 or U+2029; add one — `.agent/scripts/tests/test_sitrep_background.sh:371`
