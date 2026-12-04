@@ -194,3 +194,18 @@ The revision takes all five earlier points without bringing in anything new to f
 **Decision**: proceed
 
 Directions for the implementer, from the Plan Review at cce65305: give BG_FETCH a value for roots that are not fetched ("not fetched"), documented in the run table; the check's own timeout ends at BG_DEADLINE less its kill grace and the copy removal; pass LANG=C.UTF-8 through if the measurement shows a suite needs it, and say so in the doc section.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+Commits: `797f7291` runner fetch and `BG_FETCH`; `0a972622` the `test_suite` check and its suite; `40729ed9` docs (knowledge note, design section, settings example, roadmap Path 3 check cell).
+
+Measurement (plan step 1, scratchpad clone of main at d4531b21, sandbox HOME/TMPDIR, `env -i`, `-j 4`): 70 suites in 340 s; one failed (`test_sitrep_background.sh`, its cut-at-a-word case) without a UTF-8 locale, passing with `LANG=C.UTF-8`, so the check passes it (plan-review note 3). Through the check itself: all 70 passed in 358 s. Disk: the copy's working tree is 22 MB, its 57 MB of objects hard-linked (79 MB when copied across file systems); `run_script_tests.sh` puts suite temp under `/tmp/run-script-tests.*` regardless of TMPDIR, up to about 130 MB, removed by it. No git identity or worktree layout needed. `timeout: 720` (about 2x); `-j 4` explicit.
+
+Deviations from the plan, each small: `git clone` without `--local` (`--local` refuses to copy across file systems, found in step 1); `failing` holds a third field, the last tested date, so the fetch-failed skip reason says when and what the last test found (`passed` or `tests failed`), which keeps a known failure visible on a skipped night; leftovers are also reaped by an environment mark (`TEST_SUITE_RUN_MARK`), which catches a worker in a session of its own; the log is kept as `$BG_STATE/last_tests.log` since `$BG_OUT` is removed with the run. Plan-review notes 1 and 2: `BG_FETCH` is `not fetched` for other roots (run table), and the check's own timeout ends 60 s before `BG_DEADLINE`.
+
+Sit-rep wording (step 5) checked ad hoc on fixture results: the finding's title and summary reach Problems, and the skip reason shows on the check line. Known wart, documented, reader not changed: the sit-rep adds "no mark-wrong offer: no fingerprint" after a `test_suite` finding and prints its id empty (the sha stays in the title and evidence).
+
+Suites run: `test_test_suite_check.sh` 70/70 (and a mutation with the reap disabled fails its two leftover cases); `test_background_checks.sh` 289/289 (4 new fetch cases); `test_script_tests_hook_scope.sh` 470/470. Not run: `test_background_checks_timer.sh` (denied by the session's permission classifier; the timer script is unchanged). Owner step for the PR: pick how the fetch runs unattended (https remote with a credential helper, an ssh agent the user service can reach, or a passphrase-free deploy key), then `background_checks=done_not_closed test_suite`, then `background_checks_timer.sh install --enable`.
