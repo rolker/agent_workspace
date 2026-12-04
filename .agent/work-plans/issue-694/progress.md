@@ -162,3 +162,19 @@ The design is sound and keeps workspace code free of any project type. Four item
 - [ ] State that the leftovers' wait keeps `GRACE`; add `MAX_CHECK_GRACE` to the runner and to `test_stop_timeout_derivation`; update the timer header; give KEEP's formula.
 - [ ] Drop `DBUS_SESSION_BUS_ADDRESS`; correct design.md's "no token or ssh agent" text for the runtime directory.
 - [ ] Synthetic names in the knowledge note; `Part of #694` (or an owner box) until the kill proof is recorded.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 17:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (4 must-fix need a revised plan; decisions listed for the owner's veto)
+**After**: plan
+**Decision**: revise
+
+Decisions for the revision:
+1. Passing night: drop the per-distro line; a pass shows "ran" as today. No new channel (simpler; nothing in the owner's words asks for it).
+2. Exit codes: 2 = the branch's build or setup is broken, a finding; a new code (4 proposed, asked of the project11 session 2026-12-04) = the script's own problem (lock held, podman, cache, network), a failed check with its reason and no finding. Other codes as before.
+3. Stop arithmetic: the per-check grace replaces only the group's kill wait; give the formula for the time kept back before the deadline, and add the timer script's header and test_stop_timeout_derivation to the files.
+4. Environment: only XDG_RUNTIME_DIR is added (DBUS_SESSION_BUS_ADDRESS dropped; the script derives it). Correct design.md's isolation text: the project's command can reach the user's runtime directory (agent sockets), the same trust as running the project's own script by hand.
+5. The knowledge note uses synthetic names; project11's paths and times stay in the issue and the PR.
+6. "Part of #694", not "Closes": the issue stays open until the owner's switch-on run is recorded.
