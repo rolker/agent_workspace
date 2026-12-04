@@ -135,3 +135,11 @@ On the fetch-failure question the host takes the review's answer: if the fetch f
 
 ### Decisions made (owner may veto)
 - A failed nightly fetch on a commit already tested skips the tests and says why, rather than re-testing an old main. Undoing it: run the tests anyway and say "main as last fetched".
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 15:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-693/plan.md` at `2c81bd27`
+
+Revised for the Plan Review's five points: always-sandboxed run (HOME, XDG, git config, tokens unset, unpushable origin) with a byte-identical test; TERM-forwarding, foreground-timeout run that leaves nothing running, tested; non-interactive fetch with a `BG_FETCH` contract variable, skip with a visible reason when the commit was already tested, else run as "main as last fetched"; timeout about 2x measured with explicit `-j` and run order and shares documented; test hook named test-only.
