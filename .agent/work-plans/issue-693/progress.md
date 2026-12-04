@@ -315,3 +315,21 @@ All 5 round-1 must-fix items are fixed, each with a test: the failing steps in m
 - [x] Dead `rm -f "$d/started.log"` removed. For the PR description (the host writes it), the plan changes are: a known failure on a failed-fetch night is carried with exit 0 instead of skipping; the check's kill grace is 10 s, not 30; the clone uses `--no-hardlinks`, never `--local`; the fetch adds `--no-tags`, `--refmap=`, `--no-prune`, `--no-prune-tags` and an explicit refspec — `.agent/scripts/tests/test_test_suite_check.sh`
 
 Suites run (each on its own, this worktree): `test_test_suite_check.sh` 145 passed, 0 failed; `test_background_checks.sh` 300 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed (knowledge text changed). Not run: `test_background_checks_timer.sh` (denied by the permission classifier in pass 1; the timer script is unchanged). The full pass is left to the host. No process left running afterwards.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 15:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-693 at `c42a4b8b`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round-2 entry's findings and the fix diff since `bed61976` (033aa2c0, 14f664b3, 459bc1c6, 2f291415). Both round-2 must-fix items are fixed with tests: the copy's origin is `remote.origin.url` read raw through gitw and stripped of credentials; the fetch adds `--refmap=`, `--no-prune`, `--no-prune-tags`. `--no-hardlinks` (host decision) and the eight suggestion fixes are in, docs (knowledge note, design.md, script headers) match. Cross-model: skipped (round-3 convergence check, per handoff). Ran shellcheck --severity=warning on the 4 changed shell files (clean), test_test_suite_check.sh (145 passed, 0 failed), test_background_checks.sh (300 passed, 0 failed); nothing left running.
+
+### Findings
+- [ ] (suggestion) remove_tree's comment still says the copy's object files are hard links to the main checkout's; with `--no-hardlinks` that is no longer true (directories-only chmod is still right). Reword — `.agent/background_checks/test_suite:149-151`
+- [ ] (suggestion) BatchMode is inserted after the first space-separated word of the ssh command, which breaks a configured command whose program is a quoted path with spaces or a wrapper (`env VAR=x ssh ...`): the fetch then fails every night. Rare; either note the limit in the knowledge note or fall back to appending when the first word is not an ssh program — `.agent/scripts/background_checks.sh:403-408`
