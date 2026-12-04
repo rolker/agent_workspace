@@ -59,8 +59,10 @@
 #      Under `ci_wait=never` no CI verdict is read (no target decision, no
 #      workflow count, no check-run but the review commit's); the review
 #      hold above stays, read from the commit before this run's own pushes.
-#   3. Merge the PR (--merge strategy; one retry on a "not mergeable"
-#      refusal, after re-polling mergeability once)
+#   3. Merge the PR (--merge strategy). After a failed `gh pr merge` the
+#      PR's state is read (`--json state`): MERGED is success. Otherwise
+#      mergeability is re-polled once (CONFLICTING stops) and the merge
+#      retried once. gh's error text is shown, never matched (#691).
 #   4. Remove the worktree:
 #      - Workspace/project (single-repo) PR: cd to root first; fails
 #        safely if uncommitted changes.
@@ -2478,34 +2480,51 @@ echo "  mergeability: $_mg_state"
 #
 # GitHub's GraphQL merge has been observed refusing right after our own
 # push with a mergeability recompute still in flight even after Step 2's
-# settle reported `mergeable` — a narrow remaining race. On a "not
-# mergeable" refusal, re-poll mergeability once more and retry the merge
-# once before giving up. Like the settle, this runs with or without
-# --no-wait (#290).
-_do_merge_once() {
-    local ef rc=0
-    ef=$(mktemp)
-    gh pr merge "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --merge 2>"$ef" || rc=$?
-    _merge_err="$(cat "$ef")"
-    [[ -n "$_merge_err" ]] && cat "$ef" >&2
-    rm -f "$ef"
-    return $rc
+# settle reported `mergeable` — a narrow remaining race. The decision after
+# a failed merge is read from GitHub's state, never from gh's wording
+# (#691): first `--json state`, where MERGED (a merge by a race, or gh
+# exiting non-zero after the server merged) is success with no second
+# merge; otherwise re-poll mergeability once more (CONFLICTING stops with
+# the conflict error) and retry the merge once. Any failure takes this
+# path, because by the time we read it the race has already ended with
+# MERGEABLE, so a state-only trigger would miss it; the cost is that a
+# network or auth failure waits up to MERGE_PR_CI_GRACE_SECONDS (while
+# mergeability is unknown) before its single retry, then fails with its
+# own message. Like the settle, this runs with or without --no-wait (#290).
+_do_merge_once() {  # gh's own error text goes to stderr for the reader
+    gh pr merge "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --merge
+}
+
+# The PR's state as GitHub reports it (OPEN, CLOSED, MERGED), or empty
+# when it could not be read.
+_pr_state() {
+    local json
+    json=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json state 2>/dev/null) || return 0
+    jq -r '.state // empty' <<<"$json" 2>/dev/null || true
 }
 
 echo "  Merging PR..."
 _merge_rc=0
-_merge_err=""
 _do_merge_once || _merge_rc=$?
-if [[ $_merge_rc -ne 0 ]] && grep -qi "not mergeable" <<<"$_merge_err"; then
-    echo "  ⚠️  gh pr merge refused (not mergeable) — re-polling mergeability once and retrying"
-    _mg_retry_rc=0
-    _wait_for_mergeable >/dev/null || _mg_retry_rc=$?
-    if [[ $_mg_retry_rc -eq 2 ]]; then
-        echo "ERROR: PR #${PR_NUMBER} now has merge conflicts (mergeable: CONFLICTING) — resolve them before merging" >&2
-        exit 1
+if [[ $_merge_rc -ne 0 ]]; then
+    if [[ "$(_pr_state)" == "MERGED" ]]; then
+        echo "  gh pr merge exited $_merge_rc, but GitHub reports PR #${PR_NUMBER} as merged"
+        _merge_rc=0
+    else
+        echo "  ⚠️  gh pr merge failed (exit $_merge_rc) — re-polling mergeability once and retrying"
+        _mg_retry_rc=0
+        _wait_for_mergeable >/dev/null || _mg_retry_rc=$?
+        if [[ $_mg_retry_rc -eq 2 ]]; then
+            echo "ERROR: PR #${PR_NUMBER} now has merge conflicts (mergeable: CONFLICTING) — resolve them before merging" >&2
+            exit 1
+        fi
+        _merge_rc=0
+        _do_merge_once || _merge_rc=$?
+        if [[ $_merge_rc -ne 0 ]] && [[ "$(_pr_state)" == "MERGED" ]]; then
+            echo "  gh pr merge exited $_merge_rc, but GitHub reports PR #${PR_NUMBER} as merged"
+            _merge_rc=0
+        fi
     fi
-    _merge_rc=0
-    _do_merge_once || _merge_rc=$?
 fi
 if [[ $_merge_rc -ne 0 ]]; then
     echo "ERROR: Merge failed for PR #${PR_NUMBER}" >&2
