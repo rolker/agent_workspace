@@ -147,3 +147,42 @@ Revise the plan to take the Plan Review's four must-fix items. For site 4 the ho
 **Plan**: `.agent/work-plans/issue-691/plan.md` at `fb5a43e1`
 
 Revision 1, taking the plan review's four must-fix items. Site 4 is message-only (the unverified branch is dropped, one unknown message, no adapter or ADR-0019 change). Site 2 refuses when git status exits 0 but writes to stderr, with a find plus check-ignore fallback. Site 3 reads `--json state` first (MERGED is success), then retries once, and the plan states the grace-period wait on network or auth failure. Site 5 walks up to the first existing path and calls the file missing only when that is a searchable directory.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 13:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #691 — Decide from exit codes and structured output, not a tool's message text
+**Plan**: `.agent/work-plans/issue-691/plan.md` at `fb5a43e1`
+**Branch**: `feature/issue-691`
+**Serves**: Trust, control and information; Easy to use. `docs/design.md#rules` (unchanged, checked before)
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Smaller than before: site 4 no longer touches the adapter or its tests |
+| Issue alignment | Good | All five sites, the rule's home and the sweep remain |
+| File targeting | Good | The adapter, `test_ros2_colcon.sh` and `script_reference.md` correctly dropped; minor: the worktree_remove test row still says "locale case", which step 2 no longer plans |
+| Consequences | Good | `_pr_base.sh` header and `test_package_issue_loop.sh` 817/910/916 listed; merge_pr comments and tests listed |
+| Principle alignment | Needs work | Site 5's new "and is `$FILE`'s parent" condition turns two current "none" cases into "unknown" (finding 1) |
+| ADR compliance | Good | ADR-0019 now in the table, output unchanged |
+| ROS conventions | N/A | Workspace plan |
+
+Earlier must-fix items, all taken: site 4 is now option (a): message-only, with no change to the `repo_pin` output or ADR-0019. Site 2 now decides from stderr on an exit-0 `git status`: an experiment comes first, the `find` + `git check-ignore` fallback comes after it, and it tests both an ignored and an untracked `chmod 000` folder. Site 3 now reads `--json state` first, counts `MERGED` as success, tests that case and states the grace-period cost. Site 5 now walks up to the first path that exists and tests a `chmod 000` store parent.
+
+### Findings
+
+1. **[Principle alignment]** Site 5 regresses in a new way. The revision says a file is missing only when the first existing path "is a searchable directory ... and is `$FILE`'s parent". Before a check's first run, `$STORE/$NAME` does not exist, and before any run `$STORE` may not exist either. In both cases the first existing path is a searchable folder higher up, and today the answer is `background=none`. `test_sitrep_background.sh:229-238` asserts exactly this ("switched on with no file is none", "no store yet: none"). Drop the parent condition. The first existing path being a searchable directory (`-d` and `-x`) is enough: nothing below it exists. Do not treat a not-found answer as proof of anything unless the folder holding it is searchable.
+2. **[File targeting]** Minor: the Files table's worktree_remove test row still names a "locale case". Either keep a locale-changed run in step 2's tests or drop the words from the row.
+
+### Summary
+
+All four earlier must-fix items are taken as the host chose. One new must-fix item: the parent condition at site 5 would turn the existing "none" cases into "unknown" and break two current tests. It is a one-line plan fix.
+
+### Recommended Actions
+
+- [ ] Site 5: missing means the first existing path is a searchable directory; drop "and is `$FILE`'s parent"; keep the two existing `none` tests passing alongside the new store-parent `chmod 000` test
+- [ ] Reconcile the worktree_remove test row's "locale case" with step 2
