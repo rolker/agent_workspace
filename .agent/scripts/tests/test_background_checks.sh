@@ -653,6 +653,12 @@ test_check_grace() {
     assert_contains "warned" "WARNING: check greedy asks for a grace of 500s; clamped to 90s" "$out"
     assert_contains "not a number: the runner's 30 s" "(needs: nothing; timeout 3600s; grace 30s)" "$out"
     assert_contains "not a number: warned" "WARNING: check wordy gives a grace that is not a positive whole number ('soon')" "$out"
+    # A later line that is not a number undoes an earlier good one.
+    d="$(make_sandbox)"
+    mkcheck "$d" twice 'needs:\ngrace: 50\ngrace: soon\n' '        exit 0'
+    settings "$d" "background_checks=twice"
+    out="$(bg "$d" run --dry-run 2>&1)"
+    assert_contains "a bad second grace: the runner's 30 s" "(needs: nothing; timeout 3600s; grace 30s)" "$out"
 }
 
 # ---- Repos through the adapter ----

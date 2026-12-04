@@ -414,6 +414,9 @@ describe_check() {  # <script> <seconds kept back> <root name> <root path>
                         D_GRACE="$MAX_CHECK_GRACE"
                     fi
                 else
+                    # The last grace line counts, a bad one too: it never
+                    # leaves an earlier good one in force.
+                    D_GRACE="$GRACE"
                     echo "WARNING: check $(basename "$script") gives a grace that is not a positive whole number ('$value'); the runner's ${GRACE}s is used" >&2
                 fi
                 ;;

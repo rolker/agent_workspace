@@ -1173,6 +1173,19 @@ test_project_exit4_silent() {
     assert_not_contains "not the header's command line" "command: " "$(cat "$d/stderr")"
 }
 
+test_project_summary_lists_not_arrays() {
+    echo "TEST: summary.json's failed, repos or tiers given as an object, not a list: ignored, its values never read as names"
+    local d sum
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    jq -n '{schema: 1, distros: [{name: "rolling", result: "fail", failed: {k: "objname"},
+        repos: {r: {name: "objrepo", commit: "eeee"}}, tiers: {t: {name: "objtier", gating: false, result: "fail"}}}]}' > "$d/psum"
+    echo 1 > "$d/prc"
+    prun "$d"
+    sum="$(jq -r .summary "$d/out/findings.jsonl")"
+    assert_eq "the distro's line alone" "rolling fail" "$sum"
+    assert_eq "the key is the sha alone (no repos read)" "$(upsha "$d")" "$(jq -r .id "$d/out/findings.jsonl")"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1306,6 +1319,7 @@ ALL_TESTS=(
     test_project_large_summary
     test_project_exit4_long_reason
     test_project_exit4_silent
+    test_project_summary_lists_not_arrays
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )

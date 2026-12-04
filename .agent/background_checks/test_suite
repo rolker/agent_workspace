@@ -538,14 +538,15 @@ read_summary() {  # <dir>
     fi
     SUMMARY="$(jq -c '
         def str: type == "string";
+        def arr: if type == "array" then . else [] end;
         {reason: (if (.reason | str) then .reason else null end),
          distros: [.distros[] | select(type == "object" and (.name | str) and (.result | str))
             | {name, result: (if (.result | IN("pass", "fail", "flaky", "error", "deadline", "skipped"))
                               then .result else "unknown" end),
-               failed: [(.failed // [])[]? | select(str)],
-               repos: [(.repos // [])[]? | select(type == "object" and (.name | str) and (.commit | str))
+               failed: [(.failed | arr)[] | select(str)],
+               repos: [(.repos | arr)[] | select(type == "object" and (.name | str) and (.commit | str))
                        | {name, commit}],
-               tiers: [(.tiers // [])[]? | select(type == "object" and (.name | str))
+               tiers: [(.tiers | arr)[] | select(type == "object" and (.name | str))
                        | {name, gating: (.gating == true), result: ((.result // "") | tostring)}]}]}' "$snap" 2>/dev/null)" \
         || { SUMMARY=""; rm -f "$snap"; SUMMARY_WHY="its summary.json could not be read"; return 1; }
     SUMMARY_SNAP="$snap"
