@@ -611,3 +611,13 @@ No PR reviews or conversation comments; no Copilot review was requested (owner's
 - [ ] (suggestion, Local Review @ `08a86a5`) plan.md says the draw scope comes from `.workspace.current_dir`, else `.cwd`; the code, script header and script_reference.md prefer `.workspace.project_dir` first; update the plan — `.agent/work-plans/issue-649/plan.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 11:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (a must-fix is open: the branch conflicts with main; address is the host's answer at findings)
+**After**: findings
+**Decision**: address
+
+The fix pass brings origin/main into the branch with a merge commit, resolves the docs/design.md conflict, and works the six small suggestions of the Local Review at 08a86a5 (each is a few lines, with a test). The merged head then gets CI and the host's full pass before the merge question.
