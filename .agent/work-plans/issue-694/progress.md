@@ -241,3 +241,31 @@ All four must-fix items and both should-fix items from the first review are reso
 **Decision**: proceed
 
 Directions for implement: (1) a failed check's reason lists each distro's result from summary.json, so a deadline or environment failure on one distro never hides another's test failure; (2) keep the elapsed-time test to tell the script's own 124 from timeout's 124, and cut summary.json's reason to one line before use.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 17:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Plan**: `.agent/work-plans/issue-694/plan.md` at `d5259fc2`
+**Commits**: `8f17350b` (settings), `e28c057c` (runner), `d07c400d` (check), `ececce96` (docs)
+
+Steps 1 to 5 of the plan are done; step 6 (switch-on) is the owner's, after merge, and nothing of it was run. The PR should say `Part of #694`.
+
+- Settings: `test_suite_command`, `test_suite_repo`, `test_suite_branch`, `test_suite_timeout` (1-86400, absent 3600) and `test_suite_grace` (1-70, absent 10) in `_project_registry.sh` (validation, header), `project_setting.sh`, `.agent/projects.local.example`, `script_reference.md`. The command takes build/test's refusals plus a first word that is a relative path inside the copy. Every type reads them.
+- Runner: describe gets `BG_ROOT_NAME`, `BG_ROOT_PATH`, `BG_WORKSPACE` (run, dry-run, mark-wrong). An optional `grace:` (clamped to `MAX_CHECK_GRACE` 90 with a warning; a non-number is ignored with a warning) replaces `GRACE` only for the check's own group: its kill-after (so a stop's wait too) and its budget. Leftovers, snapshots and probes keep 30. The worst stop is 210 s, under `TimeoutStopSec=240`. The timer header was updated, and `test_stop_timeout_derivation` reads `MAX_CHECK_GRACE`.
+- Check: as in the plan's contract (args, `XDG_RUNTIME_DIR` alone, exit map 0/1/3/2/4/124/143/other, summary.json read set, key `<sha>-<12 hex>`, `last_summary.json` and `failing.summary.json` kept). The workspace's path is unchanged. The checkpoint's directions are done: (1) every failed reason lists each distro's result (`distros: rolling fail, jazzy error`); (2) the elapsed-time test still tells timeout's 124/137 from the script's own 124, and summary.json's `reason` is cut to its first line (150 characters) before use.
+
+Contract with the project11 session (rolker/unh_marine_autonomy#457): the plan's contract section as agreed, unchanged in substance. Details the script should know, none of which changes what it does:
+- The check also refuses a first word that is missing or not an executable file inside the copy (a link out of it included), as a failed check.
+- summary.json over 1 MiB, or not a regular file, is not used (the finding is then made from the exit code).
+- The failed-reason wording is `the test command could not run (exit 4): <reason>`, `the test command stopped at its deadline (<n>s)` and `the test command exited <n>`, each followed by `; distros: ...` when summary.json is usable.
+- Exit 2's title reads `Nightly tests on <branch>: setup or build failed at <short sha>`.
+
+Deviation: the key-validation tests went into `test_project_file.sh` (where every per-project key's tests live, and whose known-keys assertion needed the new list), not `test_project_registry.sh`.
+
+Tests, all with `run_script_tests.sh -j 4`:
+- `--files` over the five changed test suites selected 9 suites, and all passed in 159 s. Three of them have new tests: test_test_suite_check.sh (318 assertions, with 7 new project tests) and test_background_checks.sh (295, with 2 new: describe sees the root, and the check grace). The other two changed suites were test_project_file.sh (895, with 1 new key test) and test_sitrep_background.sh (121, with 1 new project-root case). test_background_checks_timer.sh also ran, with its derivation test updated.
+- `--files` over the changed scripts (`_project_registry.sh` reaches every suite) selected all 71 suites, and all passed in 397 s.
+
+No test signals a process it did not start. No podman, systemd unit, real nightly run, fetch, real `~/.claude` or real state directory was touched.
