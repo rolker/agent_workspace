@@ -136,3 +136,17 @@ The plan is ready. The exact-path, farthest-match rule closes the hole, and the 
 **Decision**: proceed
 
 Directions: start the decoy with exactly  (repeating the bg helper's directory and environment); fix the plural wording when several repos changed; the overlap note is corrected in the PR description (#694 also rewrites test_suite and both knowledge files; if the mark test needs a test_suite fix, say so and leave it for after #694).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Commits**: `8aa10aa4`, `0dc3b427`, `db7a0987`
+
+- `8aa10aa4`: `signal_runner_lines "$d"` now writes the sandbox's runner path into the stub (`printf %q`) and matches `argv[1]` against it exactly (`argv[2]` `run`), keeping the farthest match; the inline curl-stub copy calls the helper; a comment above it states the rule (a test signals only what it started, by pid or its sandbox's exact path). New `test_signal_stub_spares_an_outer_runner`: the decoy at `$d/outer/.agent/scripts/background_checks.sh` is started with exactly `bash <d>/outer/.agent/scripts/background_checks.sh run`, `cd`s to `$d/ws` and sets `BG_CHECKS_DIR`, `ROS_ROOT_DIR` and `PATH` as `bg` does, and traps TERM to a marker. Run against the old stub before the fix: 1 passed, 3 failed (sandbox runner exit 0 not 143; reason "model server not answering" not "run interrupted"; the decoy was signalled). After the fix: 4 of 4.
+- `0dc3b427`: `test_reap_spares_another_runs_mark` in `test_test_suite_check.sh`: two runs record two different non-empty `TEST_SUITE_RUN_MARK`s, and a `setsid env TEST_SUITE_RUN_MARK=4242.9 sleep 300` survives a run with a stale `run.mark` of `4242.1`. It passed with no change to `.agent/background_checks/test_suite`, so nothing to leave for #694.
+- `db7a0987`: the reason is `changed during check <repos>; if another process (a pull, a merge) made the change, a re-run clears it`: "made the change" reads the same for one repo or a comma-separated list (`snapshot_diff` joins with ", "). Ten exact-string assertions use a `RERUN` tail; new `test_backstop_other_process_commit` commits in alpha from outside during a clean check (failed, naming alpha) and then re-runs (ran). Design bullet, Change log row (1562 lines), knowledge note and script reference updated.
+
+Tests: `test_background_checks.sh` 281 passed, 0 failed (2m10s); `test_test_suite_check.sh` 223 passed, 0 failed (34s). Also the whole `test_background_checks.sh` was run as a child of a decoy outer runner started as `bash <scratchpad>/decoy/.agent/scripts/background_checks.sh run`, with a TERM trap: suite exit 0, 281 passed, decoy never signalled (129s).
+
+Not done here (the host's): the PR description must correct the plan's #694 overlap note (#694 also rewrites `test_suite` and edits both knowledge files); the hand run of the installed service after merge. No push.
