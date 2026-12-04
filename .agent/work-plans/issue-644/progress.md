@@ -1616,3 +1616,53 @@ Part (c) is well grounded in the merged code and its interface changes are sound
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`
 
 Revised part (c) after the plan review of 084e5060: newest findings first with new ones never cut by the cap, `background_root=` and an absolute `background_script=`, exact id and fingerprint with safe quoting and no offer for a control-character id, a parent root prints `background=off`, stale means more than 48 hours (tested at 47, 48 and 49), skipped lines say earlier findings are not shown, and the step 5 call sits inside the `pr_source` guard. Parts (a), (b) and (d) untouched.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 08:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 1 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`
+**Branch**: `feature/issue-644`
+**Scope of this review**: narrow re-review of part (c): whether the revision at `966f0bce` answers the five must-fixes and two suggestions of the Plan Review at `19d7cc21` (plan `084e5060`), and whether the answers add a new must-fix. Read: the Checkpoint `a69a8cba` (host: revise; the four choices and the 20 cap stand), the plan diff `084e5060..966f0bce`, and `done_not_closed_lib/state.py` (`today()`, `shown_first`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: one script, one skill edit, one suite, docs. |
+| Issue alignment | Good | New findings are never cut and are marked new or old (issue part 5); one missed night shows as stale (issue part 4). |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | The offer now has the root, an absolute script path, the exact id and fingerprint, and shell-safe quoting; a parent root is `off`. |
+| Principle alignment | Good | Each answer comes with its test case. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings, as answered
+
+1. Cap order: answered. Newest `first_seen` first, every `new` finding printed past the cap, up to 20 `old` after, `<new|old>` field, tested with 25 findings of which 3 are new and with 25 old.
+2. Root name and path: answered. `background_root=` and `background_script=` (the main checkout's, absolute) printed, the offer built from them, tested from a project root.
+3. Exact ids: answered. `id` and `fingerprint` neither cleaned nor cut, `'\''` quoting, no offer and a `background_finding_note=` line for an id with a control character or a bad fingerprint, tested by running the skill's own step 6 offer against a stub that records its arguments.
+4. Parent root: answered. `background=off` when `project` is a parent-type registration, tested with a parent that has `background_checks` set and a results file present.
+5. Staleness: answered. Stale when more than 172800 seconds, `background_age_hours=`, tested at 47, 48 and 49 hours (stale only at 49).
+- Suggestion (skipped night): answered; the skipped and failed lines say earlier findings are not shown until the check runs again.
+- Suggestion (`--finding` guard): answered; the call sits inside the `pr_source` not `none` guard.
+
+### Findings
+
+No new must-fix. Two suggestions for implementation, not blocking:
+
+1. **[Issue alignment]** `new` is defined as `first_seen` equal to the date of the check's `started`. `first_seen` is the local date when the finding is first shown (`state.today()`, written at the end of the run), and `started` the start, so a run that crosses midnight (a manual evening run) labels its new findings `old`, and they could then fall behind the cap. Use `first_seen` on or after the `started` date instead; same tests plus one run started 23:50 with `first_seen` the next day.
+2. **[Scope]** With new findings exempt from the cap, a first night on a large root prints every finding. That is the intended trade (new is never cut); mention it in the knowledge note's sit-rep section so a long first list is expected.
+
+### Summary
+
+All five must-fixes and both suggestions are answered correctly and each has a test. Ready for implementation; the two notes above can be taken during it.
+
+### Recommended Actions
+
+- [ ] Compare `first_seen` on or after the check's `started` date for `new` (and test a run crossing midnight)
+- [ ] Say in the knowledge note that new findings are not capped, so a first run can list many
