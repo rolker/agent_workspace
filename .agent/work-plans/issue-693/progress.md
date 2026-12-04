@@ -333,3 +333,13 @@ Scope: the round-2 entry's findings and the fix diff since `bed61976` (033aa2c0,
 ### Findings
 - [ ] (suggestion) remove_tree's comment still says the copy's object files are hard links to the main checkout's; with `--no-hardlinks` that is no longer true (directories-only chmod is still right). Reword — `.agent/background_checks/test_suite:149-151`
 - [ ] (suggestion) BatchMode is inserted after the first space-separated word of the ssh command, which breaks a configured command whose program is a quoted path with spaces or a wrapper (`env VAR=x ssh ...`): the fetch then fails every night. Rare; either note the limit in the knowledge note or fall back to appending when the first word is not an ssh program — `.agent/scripts/background_checks.sh:403-408`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 15:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix)
+**After**: publish
+**Decision**: publish
+
+No full local pass, by the owner's decision of 2026-12-04. The round-3 review's two suggestions (a stale comment in remove_tree; BatchMode placement for an unusual ssh command) go to the merge question. The branch merges cleanly with current main (44 commits behind).
