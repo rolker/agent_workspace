@@ -555,7 +555,7 @@ read_summary() {  # <dir>
                repos: [(.repos | arr)[] | select(type == "object" and (.name | str) and (.commit | str))
                        | {name, commit}],
                tiers: [(.tiers | arr)[] | select(type == "object" and (.name | str))
-                       | {name, gating: (.gating == true), result: ((.result // "") | tostring)}]}]}' "$snap" 2>/dev/null)" \
+                       | {name, gating: (.gating == true), result: (if (.result | str) then .result else "" end)}]}]}' "$snap" 2>/dev/null)" \
         || { SUMMARY=""; rm -f "$snap"; SUMMARY_WHY="its summary.json could not be read"; return 1; }
     SUMMARY_SNAP="$snap"
     return 0

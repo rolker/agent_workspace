@@ -1330,6 +1330,20 @@ test_project_many_distros_whole() {
     assert_eq "only whole entries" "" "$(sed 's/^.*distros: //; s/ (+[0-9]* more).*$//' <<< "$line" | tr ',' '\n' | sed 's/^ //' | grep -vxE 'failing_distro_number_[0-9] fail' || true)"
 }
 
+test_project_tier_result_not_a_string() {
+    echo "TEST: a tier whose result is not a string is left out of the finding, never printed as JSON"
+    local d sum
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    jq -n '{schema: 1, distros: [{name: "rolling", result: "fail",
+        tiers: [{name: "objtier", gating: false, result: {bad: "x"}},
+                {name: "numtier", gating: false, result: 3},
+                {name: "goodtier", gating: false, result: "fail"}]}]}' > "$d/psum"
+    echo 1 > "$d/prc"
+    prun "$d"
+    sum="$(jq -r .summary "$d/out/findings.jsonl")"
+    assert_eq "only the string result" "rolling fail; non-gating goodtier fail" "$sum"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1474,6 +1488,7 @@ ALL_TESTS=(
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro
     test_project_many_distros_whole
+    test_project_tier_result_not_a_string
     test_project_too_little_time_skips
     test_project_time_boundary
     test_project_skip_after_the_clone
