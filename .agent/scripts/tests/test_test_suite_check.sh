@@ -262,16 +262,23 @@ test_reap_spares_another_runs_mark() {
     assert_eq "the two marks differ" "yes" "$([ "$m1" != "$m2" ] && echo yes || echo no)"
 
     # Another run's process (another mark, in a session of its own) lives
-    # through a run that also reaps a stale run.mark of its own.
-    setsid env TEST_SUITE_RUN_MARK=4242.9 sleep 300 </dev/null >/dev/null 2>&1 &
-    for _ in $(seq 1 50); do pid="$(marked 4242.9)"; [ -n "$pid" ] && break; sleep 0.1; done
-    pid="${pid%% *}"
+    # through a run that also reaps a stale run.mark of its own. Both marks
+    # are this suite's own ($$), so a copy of the suite running at the same
+    # time is never reached; the process is killed and waited for here, and
+    # dropped from the pid file, so cleanup signals no reused pid.
+    local other="$$.9" stale="$$.11"
+    setsid env TEST_SUITE_RUN_MARK="$other" sleep 300 </dev/null >/dev/null 2>&1 &
+    pid=$!
     printf '%s\n' "$pid" > "$d/pids"; PIDFILES+=("$d/pids")
-    printf '4242.1\n' > "$d/state/run.mark"
+    for _ in $(seq 1 50); do [ -n "$(marked "$other")" ] && break; sleep 0.1; done
+    assert_contains "the other mark's process is found" "$pid" "$(marked "$other")"
+    printf '%s\n' "$stale" > "$d/state/run.mark"
     CMD="$d/markcmd $d" run_check "$d"
     assert_eq "with the other process alive: exit 0" "0" "$RC"
-    assert_eq "the other mark's process is alive" "yes" "$([ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
-    [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
+    assert_eq "the other mark's process is alive" "yes" "$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    : > "$d/pids"
 }
 
 no_leftovers() {  # <d>
