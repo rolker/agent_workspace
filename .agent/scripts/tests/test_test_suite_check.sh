@@ -584,7 +584,7 @@ mkgitwrap() {  # <d> <fail> <slow>
     {
         echo '#!/usr/bin/env bash'
         printf 'FAILGIT=%q; SLOWGIT=%q\n' "$2" "$3"
-        echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "wrapped git: refused $FAILGIT" >&2; exit 1; fi'
+        echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "warning: a note first" >&2; echo "fatal: wrapped git: refused $FAILGIT" >&2; exit 1; fi'
         printf 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then : > %q; sleep 3; fi\n' "$d/slow_started"
         echo "exec '$real' \"\$@\""
     } > "$d/bin/git"
@@ -603,6 +603,10 @@ test_copy_failures() {
         assert_eq "$step: failed (exit 1)" "1" "$RC"
         assert_contains "$step: the reason" "$want" "$(cat "$d/stderr")"
         assert_contains "$step: git's line in it" "wrapped git: refused $step" "$(cat "$d/stderr")"
+        if [ "$step" = clone ]; then
+            assert_contains "clone: the fatal line, not the warning before it" \
+                "could not clone file://$d/up.git: fatal: wrapped git: refused clone" "$(cat "$d/stderr")"
+        fi
         assert_eq "$step: the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
         assert_eq "$step: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
         assert_eq "$step: no failing state" "no" "$([ -e "$d/state/failing" ] && echo yes || echo no)"

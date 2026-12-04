@@ -423,8 +423,9 @@ shows no finding of a failed check, so when a failure is known the reason names 
 was failing at <short sha> since <first_seen>, last tested <date>`, and a failing main stays in view on
 a night the clone fails:
 
-- `could not clone <url>: <git's first line>`, or `could not clone <url>: timed out after <n>s`. A
-  private or removed repository lands here at once (`fatal: could not read Username for
+- `could not clone <url>: <git's line>` (its first `fatal:` or `error:` line, so a `warning:` before
+  it does not hide the cause; else its first line), or `could not clone <url>: timed out after <n>s`.
+  A private or removed repository lands here at once (`fatal: could not read Username for
   'https://github.com': terminal prompts disabled`): switch the check off for that root. #694 may give
   that case a skip of its own; no privacy probe is made, since it would bring a token back.
 - `the clone of <url> has no default branch`: the remote's `HEAD` names no branch.

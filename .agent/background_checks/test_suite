@@ -311,10 +311,16 @@ clone_copy() {  # <src>
     if { [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; } && [ $(( $(date +%s) - started )) -ge "$t" ]; then
         CLONE_ERR="could not clone $src: timed out after ${t}s"; return 1
     fi
+    # git's first fatal: or error: line, else its first non-blank one (a
+    # leading warning: does not hide the cause).
+    local first=""
     line=""
     while IFS= read -r line || [ -n "$line" ]; do
-        [[ "$line" =~ [^[:space:]] ]] && break
+        [[ "$line" =~ ^(fatal|error): ]] && break
+        [ -n "$first" ] || { [[ "$line" =~ [^[:space:]] ]] && first="$line"; }
+        line=""
     done < "$err"
+    line="${line:-$first}"
     CLONE_ERR="could not clone $src: ${line:-git clone exited $RC}"
     return 1
 }
