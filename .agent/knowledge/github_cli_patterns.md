@@ -53,6 +53,16 @@ gh pr view <N> --json url --jq '.url'
 gh repo view --json url --jq '.url'
 ```
 
+## Decide from `--json`, Not From `gh`'s Message Text
+
+A script reads what it decides on with `--json` (parsed with `jq`), never by
+matching `gh`'s error or status wording, which changes between versions.
+After a failed `gh` call, read the state it was meant to change (for example
+`gh pr view <N> --json state` after a failed `gh pr merge`: `MERGED` means it
+landed) and show `gh`'s message only to the reader. The rule is in the
+"Enforce what matters" row of
+[`principles_review_guide.md`](principles_review_guide.md).
+
 ## Repo Targeting in Scratchpad Clones
 
 The `gh` CLI resolves the target repo from the current directory's git remote.
