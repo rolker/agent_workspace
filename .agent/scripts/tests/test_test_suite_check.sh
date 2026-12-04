@@ -236,14 +236,16 @@ marked() {  # <mark>
 
 test_marked_finds_a_leftover() {
     echo "TEST: the leftover finder sees a process that carries a mark (so 'nothing left' can fail)"
-    local pid
-    env TEST_SUITE_RUN_MARK=9999.42 sleep 30 </dev/null >/dev/null 2>&1 &
+    local pid mark="$$.42"
+    # The mark is this suite's own ($$): a copy running at the same time
+    # uses another.
+    env TEST_SUITE_RUN_MARK="$mark" sleep 30 </dev/null >/dev/null 2>&1 &
     pid=$!
     sleep 0.2
-    assert_contains "the marked process is found" "$pid" "$(marked 9999.42)"
+    assert_contains "the marked process is found" "$pid" "$(marked "$mark")"
     kill -KILL "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
-    assert_eq "gone once killed" "" "$(marked 9999.42)"
+    assert_eq "gone once killed" "" "$(marked "$mark")"
 }
 
 test_reap_spares_another_runs_mark() {
@@ -901,18 +903,24 @@ test_no_template_hooks_in_the_copy() {
 
 test_leftover_of_a_killed_run_reaped() {
     echo "TEST: a run killed outright left a marked process: the next run reaps it before removing the old copy"
-    local d pid
+    local d pid mark="$$.1"
+    # The mark is this suite's own ($$): the reap cannot reach the process
+    # of a copy of the suite running at the same time.
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    setsid env TEST_SUITE_RUN_MARK=4242.1 sleep 300 </dev/null >/dev/null 2>&1 &
+    setsid env TEST_SUITE_RUN_MARK="$mark" sleep 300 </dev/null >/dev/null 2>&1 &
     pid=$!
     echo "$pid" >> "$d/pids"
-    echo "4242.1" > "$d/state/run.mark"
+    echo "$mark" > "$d/state/run.mark"
     mkdir -p "$d/state/work"
     sleep 0.3
     run_check "$d"
     assert_eq "ran" "0" "$RC"
     assert_eq "the old marked process is gone" "none" "$(no_leftovers "$d")"
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
+    # Reaped: waited for and dropped, so cleanup signals no reused pid.
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    : > "$d/pids"
 }
 
 test_describe() {
