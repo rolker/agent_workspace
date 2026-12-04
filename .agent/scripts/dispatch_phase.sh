@@ -81,10 +81,10 @@
 #     issue #465): SKIP=validate-script-tests on every commit, the entry's
 #     included, never --no-verify; no full pre-commit pass, only the suites
 #     that test what the pass changed, named in its entry; the host runs
-#     the full pass before the push (run-issue step 7) and again before
-#     the merge question when code changed or main moved (step 9), and CI
-#     checks `main` after the merge (issue 550: the workspace's CI runs on no
-#     pull request). Other phases and project handoffs carry none.
+#     no full pass (owner, 2026-12-04, issue 696): indirect suites and
+#     other changed files are left to CI on `main` after the merge (issue
+#     550: the workspace's CI runs on no pull request) and the nightly
+#     check. Other phases and project handoffs carry none.
 #     --skill-prefix (default empty) namespaces every slash command in the
 #     task line, e.g. `agent-workspace:` gives `/agent-workspace:review-code`
 #     -- for a host whose workspace skills came from the plugin (ADR-0018).
@@ -623,7 +623,7 @@ cmd_handoff() {
     wt_q=$(printf '%q' "$wt")
     case "$skill" in
         implement|address-findings)
-            [[ "$type" == workspace ]] && pass_rule=" Hook rule for this dispatched pass (owner-decided 2026-11-13, issue #465): set \`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included; every other hook still runs, and \`--no-verify\` is never allowed. Do not run the full pre-commit pass over the branch and do not run every suite: the host runs the full pass before the push and again before the merge question when code changed or main moved, and CI checks \`main\` after the merge. Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\` from the worktree: for each script under \`.agent/scripts/\` you changed, its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`; \`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`; and each suite file you changed. A suite that reaches a script only through another script or an import is left to the host's full pass. A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; the host's pass covers both. If a suite fails, fix the cause and run that suite again until it passes. In your entry, name each suite you ran with its result line, and say the full pass was left to the host."
+            [[ "$type" == workspace ]] && pass_rule=" Hook rule for this dispatched pass (owner-decided 2026-11-13, issue #465): set \`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included; every other hook still runs, and \`--no-verify\` is never allowed. Do not run the full pre-commit pass over the branch and do not run every suite: the host runs no full pass either (owner, 2026-12-04, issue 696), and CI checks \`main\` after the merge, with the nightly check. Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\` from the worktree: for each script under \`.agent/scripts/\` you changed, its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`; \`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`; and each suite file you changed. A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check. A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` and the nightly check cover both. If a suite fails, fix the cause and run that suite again until it passes. In your entry, name each suite you ran with its result line."
             ;;
     esac
     # A dispatched sub-agent's shell returns to the session's start folder on

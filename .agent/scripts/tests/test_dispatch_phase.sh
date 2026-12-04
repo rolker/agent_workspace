@@ -957,17 +957,19 @@ for sk in implement address-findings; do
         && "$conv" == *"Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\`"* \
         && "$conv" == *"its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`"* \
         && "$conv" == *"\`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`"* \
-        && "$conv" == *"A suite that reaches a script only through another script or an import is left to the host's full pass."* \
-        && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; the host's pass covers both."* \
-        && "$conv" == *"In your entry, name each suite you ran with its result line, and say the full pass was left to the host."* \
-        && "$conv" == *"the host runs the full pass before the push and again before the merge question when code changed or main moved, and CI checks \`main\` after the merge"* \
+        && "$conv" == *"A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check."* \
+        && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` and the nightly check cover both."* \
+        && "$conv" == *"In your entry, name each suite you ran with its result line."* \
+        && "$conv" == *"the host runs no full pass either (owner, 2026-12-04, issue 696), and CI checks \`main\` after the merge, with the nightly check"* \
+        && "$conv" != *"host's full pass"* && "$conv" != *"host runs the full pass"* \
+        && "$conv" != *"left to the host"* && "$conv" != *"host's pass"* \
         && "$conv" != *"CI checks every push"* \
         && "$conv" != *"full pass once before the push"* \
         && "$conv" != *"pre-commit run --files"* && "$conv" != *".venv/bin/pre-commit"* \
         && "$conv" != *"run_script_tests.sh"* && "$conv" != *"suites_for_files.sh"* \
         && "$conv" != *"intermediate"* \
         && "$conv" == *"local time with offset"*"scratchpad"* ]] \
-        && pass "handoff: $sk (workspace) conventions= carries the 2026-11-13 hook rule (SKIP on every commit, own suites only, host's full pass), no pre-commit command, and the existing conventions" \
+        && pass "handoff: $sk (workspace) conventions= carries the 2026-11-13 hook rule (SKIP on every commit, own suites only, no host full pass, issue 696), no pre-commit command, and the existing conventions" \
         || fail "handoff $sk hook rule (conv=$conv)"
 done
 
