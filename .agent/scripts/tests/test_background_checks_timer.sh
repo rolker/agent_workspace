@@ -717,8 +717,10 @@ test_systemd_analyze_verify() {
     # Only what verify says about our two units is judged; a line about
     # another unit of the machine's is shown, not failed.
     assert_eq "verify says nothing about our units" "" "$(printf '%s\n' "$out" | grep -F 'agent-workspace-background-checks' || true)"
-    if [ -n "$out" ]; then
-        echo "  NOTE: verify said, about other units: $(printf '%s\n' "$out" | head -n 3)"
+    local others
+    others="$(printf '%s\n' "$out" | grep -vF 'agent-workspace-background-checks' | grep -v '^$' || true)"
+    if [ -n "$others" ]; then
+        echo "  NOTE: verify said, about other units: $(printf '%s\n' "$others" | head -n 3)"
     fi
     check_real_unchanged
 }
