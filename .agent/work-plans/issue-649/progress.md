@@ -587,3 +587,27 @@ Every fix of the last round is real: each reverted on its own in a scratch clone
 - [ ] (suggestion) Opt-out removes the two exact agent_status.sh allow-rules even if the user had added them before the opt-in; edge case, recording only the rules the opt-in added would keep them (codex) — `.agent/scripts/user_tier_install.sh:1353`
 - [ ] (suggestion) `--no-status-line` and `--uninstall` drop a statusLine naming this checkout's script even when the record is another checkout's, leaving that record `text=on` with no statusLine; edge case (Claude adversarial) — `.agent/scripts/user_tier_install.sh:1430`
 - [ ] (suggestion) The plan says the draw scope comes from `.workspace.current_dir`, else `.cwd`; the code (and the script header and script_reference.md) prefers `.workspace.project_dir` first; update the plan (codex) — `.agent/work-plans/issue-649/plan.md:147`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 11:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #654 at `769c3d0`
+**Sources**: 2 (Local Review @ `08a86a5` (covers 769c3d0 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No PR reviews or conversation comments; no Copilot review was requested (owner's rule). No check-run exists on the head, most likely because the branch does not merge cleanly with main. The Local Review @ `e084e6e` is stale (its open finding was ruled on by the later review). The cold read's findings were all fixed before `08a86a5`. Each suggestion below was checked against the code at the head and still applies.
+
+### Findings
+- [ ] (must-fix, triage) The branch is 372 commits behind origin/main and `git merge-tree` reports a content conflict in `docs/design.md` (`.agent/knowledge/script_reference.md` and `.agent/scripts/tests/test_script_tests_hook_scope.sh` auto-merge); bring main in, resolve the conflict, and let CI run on the merged head before the merge decision — `docs/design.md`
+- [ ] (suggestion, Local Review @ `08a86a5`) A record with no `statusline_command=` is treated as the user's own statusLine without checking `statusline=yours` (line 114: empty cmd passes), so a keyless `statusline=other` record from an earlier build of this branch prints the text while nothing draws; require `statusline=yours` when the key is absent — `.claude/hooks/session_start_project_layer.sh`
+- [ ] (suggestion, Local Review @ `08a86a5`) The 7-day prune keeps only the writing session's own `.<sid>.dir`; another active session's record is deleted once 7 days old and its agent_status.sh calls from outside the scope exit 1 until its next redraw; touch the session's own record on each write — `.agent/scripts/agent_status.sh`
+- [ ] (suggestion, Local Review @ `08a86a5`) `--uninstall` runs `rm -f "$STATUS_FILE" && echo` without setting uninstall_rc on failure, so it exits 0 with "user tier removed" while `--no-status-line` exits 1 for the same failure; set uninstall_rc=1 — `.agent/scripts/user_tier_install.sh`
+- [ ] (suggestion, Local Review @ `08a86a5`) Opt-out removes the two exact agent_status.sh allow-rules even when the user had them before opting in (`status_rules_json` is unioned into the removal set); record and remove only the rules the opt-in added — `.agent/scripts/user_tier_install.sh`
+- [ ] (suggestion, Local Review @ `08a86a5`) `--uninstall` drops a statusLine naming this checkout's script (class `self`) even when the opt-in record belongs to another checkout, leaving that record `text=on` with no statusLine; edge case — `.agent/scripts/user_tier_install.sh`
+- [ ] (suggestion, Local Review @ `08a86a5`) plan.md says the draw scope comes from `.workspace.current_dir`, else `.cwd`; the code, script header and script_reference.md prefer `.workspace.project_dir` first; update the plan — `.agent/work-plans/issue-649/plan.md`
+
+### False positives
