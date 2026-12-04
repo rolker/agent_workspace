@@ -2133,3 +2133,11 @@ Verified: test_background_checks_timer.sh 140 passed, 0 failed, 0 skipped (real 
 
 All 12 round-1 findings checked fixed: STOP guards before each probe and the derivation test now takes max(check, card probe, model probe) from the runner's named constants; `--unit-dir` other than the manager's directory makes no systemctl call and `--enable` with it is a usage error (a dir resolving to the default stays the default); daemon-reload on every install with systemctl; `set -f` in `clean_path`; a reused PATH is re-cleaned and read from the last `Environment=PATH=` line; `remove` refuses (exit 2, files kept) when is-active prints nothing; empty is-enabled read as "not enabled"; runner checked executable; exit 137 named; missing final newline reported; dangling links handled; the new tests present. BG_TIMER_TEMP_ROOTS: replaces only the `/tmp` default when set explicitly (an unset or empty value keeps `/tmp`, and `$TMPDIR` and the character, absolute and existing-directory filters still apply), the same pattern as the runner's BG_* test hooks; no must-fix.
 Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing hash identical before and after); test_background_checks.sh test_no_probe_after_signal, test_stop_snapshot_capped, test_stop_snapshot_cap_in_header: 13 passed, 0 failed; shellcheck --severity=warning clean on the four shell files. No real install, enable, daemon-reload or systemctl --user call.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved; its one suggestion is a missing test for a documented stop bound, a few minutes to add)
+**After**: publish
+**Decision**: address
