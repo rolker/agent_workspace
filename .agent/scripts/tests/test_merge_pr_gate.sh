@@ -2913,6 +2913,21 @@ else
     fail "(mr-8) (rc=$rc merges=$(merge_count "$sb") first=$first out=${out:0:600})"
 fi
 
+echo "TEST: a fork PR binds the merge to gh's headRefOid, not origin's same-named branch (#691)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+fx="$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.json"
+# The PR's head lives in a fork (gh's headRefOid, $HEAD_SHA); origin's own
+# feature/issue-7 is another branch of the same name, at another commit.
+sed -i 's/^{"state":"OPEN",/{"state":"OPEN","isCrossRepository":true,/' "$fx"
+origin_tip="$(git -C "${sb}.remote.git" rev-parse feature/issue-7)"
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+first="$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)"
+if [[ "$first" == *"--match-head-commit $HEAD_SHA"* ]] && [[ "$first" != *"$origin_tip"* ]] && [[ "$origin_tip" != "$HEAD_SHA" ]]; then
+    pass "(mr-9) fork PR: the merge is bound to gh's headRefOid, never origin/feature/issue-7"
+else
+    fail "(mr-9) (rc=$rc first=$first origin=$origin_tip out=${out:0:600})"
+fi
+
 echo "TEST: mergeability — CONFLICTING settles to a distinct fail-fast error, not a merge attempt"
 sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"
 wt="$(ci_wt "$sb")"; reviewed=$(git -C "$wt" rev-parse HEAD)

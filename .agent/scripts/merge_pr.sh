@@ -1795,15 +1795,17 @@ _current_head() {
     # An explicit refspec, as wt_fetch_named_branch uses: a --single-branch
     # or narrowed clone's configured refspec need not cover the PR branch,
     # and a plain `fetch origin <b>` there writes FETCH_HEAD only, leaving
-    # a stale origin/<b> to become the CI target.
-    if [[ -n "$_ci_wt" ]] && (cd "$_ci_wt" && wt_bounded_git fetch --quiet origin -- "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH") 2>/dev/null; then
+    # a stale origin/<b> to become the CI target. A PR from a fork
+    # (PR_CROSS_REPO) has its head branch in the fork: origin/<b> there is
+    # another branch of the same name, so its head is gh's headRefOid.
+    if [[ "${PR_CROSS_REPO:-false}" != true ]] && [[ -n "$_ci_wt" ]] && (cd "$_ci_wt" && wt_bounded_git fetch --quiet origin -- "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH") 2>/dev/null; then
         head=$(git -C "$_ci_wt" rev-parse "origin/$PR_BRANCH" 2>/dev/null || echo "")
     fi
     if [[ -z "$head" ]]; then
-        # No local worktree to fetch in (package PR, no open worktree for
-        # this branch, or the fetch/rev-parse failed) — fall back to a
-        # fresh gh read. No exemption is possible without a local diff to
-        # verify.
+        # A fork PR, or no local worktree to fetch in (package PR, no open
+        # worktree for this branch, or the fetch/rev-parse failed) — fall
+        # back to a fresh gh read. No exemption is possible without a local
+        # diff to verify.
         json=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json headRefOid 2>/dev/null || echo "")
         head=$(jq -r '.headRefOid // empty' <<<"${json:-}" 2>/dev/null || echo "")
     fi
