@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # Tests for the nightly test-suite check, .agent/background_checks/test_suite
-# (issue #693): pass and fail, the finding and its first_seen kept across
-# nights, a pass clearing a failure, the runner's failed fetch (skip on a
-# commit already tested, run "as last fetched" on a new one), the copy (made
-# at origin's default branch, unpushable, removed afterwards), the isolation
-# of the command (a stand-in real HOME and the fixture main checkout come out
+# (issues #693, #700): pass and fail, the finding and its first_seen kept
+# across nights, a pass clearing a failure, the public address (from the
+# origin's github.com slug; none: skipped), the clone (upstream's default
+# branch tip, not the main checkout's; anonymous, no askpass or .netrc
+# reaching it; a failed or timed-out clone fails the check), the copy
+# (origin the public URL, unpushable, removed afterwards), the isolation of
+# the command (a stand-in real HOME and the fixture main checkout come out
 # unchanged; tokens and the ssh agent unset), and nothing left running after
 # a deadline cut or a TERM to the check.
 #
 # The check is run directly with the BG_* variables the runner would set,
-# against a synthetic main checkout and a bare upstream under a mktemp
-# sandbox, with a stub test command given through BG_TEST_SUITE_CMD (the
-# check's test-only hook). No network, no systemd, no real HOME.
+# against a synthetic main checkout (origin https://github.com/o/r.git) and
+# a bare upstream under a mktemp sandbox; the clone comes from
+# file://<upstream> through BG_TEST_SUITE_URL and the test command is a stub
+# given through BG_TEST_SUITE_CMD (the check's test-only hooks). Servers on
+# 127.0.0.1 stand in for a stalled or a password-asking host. No outside
+# network, no systemd, no real HOME.
 #
 # covers: .agent/background_checks/test_suite
 #
@@ -23,7 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
 CHECK="$REAL_ROOT/.agent/background_checks/test_suite"
 
-unset BG_TEST_SUITE_CMD BG_FETCH BG_DEADLINE
+unset BG_TEST_SUITE_CMD BG_TEST_SUITE_URL BG_DEADLINE GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_PARAMETERS
 
 PASS=0
 FAIL=0
@@ -82,8 +87,8 @@ trap cleanup EXIT
 
 gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
 
-# A fixture: <d>/up.git (the upstream), <d>/main (the main checkout, origin
-# = up.git, fetched), <d>/repos (BG_REPOS), <d>/state, <d>/out, <d>/ctl
+# A fixture: <d>/up.git (the upstream), <d>/main (the main checkout, cloned
+# from up.git, origin then set to https://github.com/o/r.git), <d>/repos (BG_REPOS), <d>/state, <d>/out, <d>/ctl
 # (the stub's mode), <d>/stub (the test command), <d>/realhome (a stand-in
 # real HOME). Prints <d>.
 make_fixture() {
@@ -97,6 +102,7 @@ make_fixture() {
     gitq -C "$d/seed" commit --quiet -m one
     gitq clone --quiet --bare "$d/seed" "$d/up.git"
     gitq clone --quiet "$d/up.git" "$d/main"
+    git -C "$d/main" remote set-url origin https://github.com/o/r.git
     echo ignored > "$d/main/ignored.txt"
     printf 'main:%s\n' "$d/main" > "$d/repos"
     echo marker > "$d/realhome/marker"
@@ -121,11 +127,8 @@ echo "LANG=${LANG-unset}"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 echo "email=$(git config user.email)"
-echo "linked_objects=$(find .git/objects -type f -links +1 | wc -l)"
 echo "token_in_config=$(grep -c tok .git/config)"
 echo "hooks=$(ls .git/hooks 2>/dev/null | tr '\n' ' ')"
-echo "alternates=$([ -e .git/objects/info/alternates ] && echo yes || echo no)"
-echo "fsck=$(git fsck --connectivity-only >/dev/null 2>&1 && echo ok || echo bad)"
 # What a suite might do: write in HOME, in the copy, follow the root
 # pointer, push.
 echo x > "$HOME/written"
@@ -193,31 +196,54 @@ run_check() {
     rm -rf "$d/out"; mkdir -p "$d/out"
     RC=0
     (cd "$d/out" && env HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
-        SSH_ASKPASS=/bin/true GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
+        SSH_ASKPASS="${SSH_ASKPASS-/bin/true}" GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
         BG_ROOT_NAME="${ROOT_NAME:-_workspace}" BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" \
         BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
-        BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_FETCH="${FETCH:-ok}" \
+        BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_TEST_SUITE_URL="${URL-file://$d/up.git}" \
         BG_TEST_SUITE_CMD="${CMD-$d/stub $d}" "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") || RC=$?
     REASON="$(cat "$d/out/reason" 2>/dev/null || true)"
 }
 
-# A new commit on upstream, fetched into the main checkout's origin/main.
-advance() {
+# A new commit on upstream's <branch> (main by default); the main checkout
+# is not fetched.
+advance() {  # <d> [<branch>]
     local d="$1" w
     w="$(mktemp -d -p "$SANDBOX")"
     gitq clone --quiet "$d/up.git" "$w/c"
     echo "$RANDOM" >> "$w/c/file"
     gitq -C "$w/c" commit --quiet -am next
-    gitq -C "$w/c" push --quiet origin HEAD:main
-    gitq -C "$d/main" fetch --quiet --no-write-fetch-head origin
+    gitq -C "$w/c" push --quiet origin "HEAD:${2:-main}"
 }
 
-# What the main checkout and the stand-in HOME hold.
+# Upstream's <ref> (main by default).
+upsha() { git -C "$1/up.git" rev-parse "${2:-main}"; }
+
+# What the main checkout and the stand-in HOME hold: its files, refs,
+# objects, config and FETCH_HEAD.
 fingerprint() {
     local d="$1"
     (cd "$d/main" && git rev-parse HEAD && git ls-files -s | sha256sum && git status --porcelain --ignored \
-        && find . -path ./.git -prune -o -print | LC_ALL=C sort && git for-each-ref)
+        && find . -path ./.git -prune -o -print | LC_ALL=C sort && git for-each-ref \
+        && find .git/objects .git/refs -print | LC_ALL=C sort && sha256sum .git/config \
+        && { cat .git/FETCH_HEAD 2>/dev/null || echo no-fetch-head; })
     (cd "$d/realhome" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+}
+
+# Pids of the processes whose environment holds TEST_SUITE_RUN_MARK=<mark>.
+marked() {  # <mark>
+    grep -lzxF "TEST_SUITE_RUN_MARK=$1" /proc/[0-9]*/environ 2>/dev/null | sed 's|^/proc/||; s|/environ$||' | tr '\n' ' ' || true
+}
+
+test_marked_finds_a_leftover() {
+    echo "TEST: the leftover finder sees a process that carries a mark (so 'nothing left' can fail)"
+    local pid
+    env TEST_SUITE_RUN_MARK=9999.42 sleep 30 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    sleep 0.2
+    assert_contains "the marked process is found" "$pid" "$(marked 9999.42)"
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    assert_eq "gone once killed" "" "$(marked 9999.42)"
 }
 
 no_leftovers() {  # <d>
@@ -230,29 +256,29 @@ no_leftovers() {  # <d>
 today() { date +%F; }
 
 test_pass() {
-    echo "TEST: a pass: exit 0, no finding, last_pass written, counts, the log names the commit"
+    echo "TEST: a pass: exit 0, no finding, counts, the log names the commit and the public URL"
     local d sha
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    sha="$(git -C "$d/main" rev-parse origin/main)"
+    sha="$(upsha "$d")"
     run_check "$d"
     assert_eq "exit 0" "0" "$RC"
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
-    assert_eq "last_pass" "$sha $(today)" "$(cat "$d/state/last_pass" 2>&1)"
+    assert_eq "no other state file" "last_tests.log" "$(ls "$d/state")"
     assert_eq "no failing state" "no" "$([ -e "$d/state/failing" ] && echo yes || echo no)"
     assert_eq "counts" '{"suites":3,"failed":0}' "$(jq -c '{suites, failed}' "$d/out/counts.json" 2>&1)"
-    assert_contains "first line names the commit" "commit $sha of main (main)" "$(head -n 1 "$d/out/tests.log")"
+    assert_eq "first line names the commit and where it came from" \
+        "commit $sha of main (main), cloned from https://github.com/o/r.git" "$(head -n 1 "$d/out/tests.log")"
     assert_contains "the command ran at that commit" "head=$sha" "$(cat "$d/out/tests.log")"
     assert_eq "the log is kept in the state" "yes" "$([ -s "$d/state/last_tests.log" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
     assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
-    assert_contains "the copy's objects are not hard links to the main checkout's" "linked_objects=0" "$(cat "$d/out/tests.log")"
 }
 
 test_fail_then_same_then_pass_then_new() {
     echo "TEST: a failure is one finding keyed by the sha; the same sha keeps first_seen; a pass clears; a new failing sha is today"
     local d sha f sha2
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    sha="$(git -C "$d/main" rev-parse origin/main)"
+    sha="$(upsha "$d")"
     echo fail > "$d/ctl"
     run_check "$d"
     assert_eq "exit 0 (ran)" "0" "$RC"
@@ -271,7 +297,7 @@ test_fail_then_same_then_pass_then_new() {
     echo "$sha 2026-01-02 2026-01-02" > "$d/state/failing"
     run_check "$d"
     assert_eq "same sha keeps first_seen" "2026-01-02" "$(jq -r .first_seen "$d/out/findings.jsonl")"
-    assert_eq "failing state keeps it" "$sha 2026-01-02 $(today)" "$(cat "$d/state/failing")"
+    assert_eq "failing state keeps it" "$sha 2026-01-02 $(today) main" "$(cat "$d/state/failing")"
 
     echo pass > "$d/ctl"
     run_check "$d"
@@ -280,54 +306,213 @@ test_fail_then_same_then_pass_then_new() {
 
     echo "$sha 2026-01-02 2026-01-02" > "$d/state/failing"
     advance "$d"
-    sha2="$(git -C "$d/main" rev-parse origin/main)"
+    sha2="$(upsha "$d")"
     echo fail > "$d/ctl"
     run_check "$d"
     assert_eq "a new failing sha is the id" "$sha2" "$(jq -r .id "$d/out/findings.jsonl")"
     assert_eq "and is first seen today" "$(today)" "$(jq -r .first_seen "$d/out/findings.jsonl")"
 }
 
-test_fetch_failed() {
-    echo "TEST: a failed fetch: skip a commit that passed; carry a known failure (exit 0, not re-run); run 'as last fetched' on a new one"
-    local d sha sha2
+test_upstream_tip_not_the_main_checkout() {
+    echo "TEST: the tip tested is upstream's, not the main checkout's stale origin/main, which stays as it was"
+    local d old new
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    sha="$(git -C "$d/main" rev-parse origin/main)"
-    run_check "$d"
-    assert_eq "first run passes" "0" "$RC"
-    FETCH="failed: Permission denied (publickey)." run_check "$d"
-    assert_eq "skipped (75)" "75" "$RC"
-    assert_eq "the reason" "fetch failed (Permission denied (publickey).); ${sha:0:12} already tested $(today): passed" "$REASON"
-    assert_eq "no copy made" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
-
-    echo fail > "$d/ctl"
+    old="$(git -C "$d/main" rev-parse origin/main)"
     advance "$d"
-    sha2="$(git -C "$d/main" rev-parse origin/main)"
-    FETCH="failed: Permission denied (publickey)." run_check "$d"
-    assert_eq "an untested commit runs" "0" "$RC"
-    assert_contains "the log's first line says as last fetched" "commit $sha2 of main (main), main as last fetched (failed: Permission denied (publickey).)" "$(head -n 1 "$d/out/tests.log")"
-    assert_contains "the finding says as last fetched" "main as last fetched" "$(jq -r .summary "$d/out/findings.jsonl")"
+    new="$(upsha "$d")"
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "the command ran at upstream's tip" "head=$new" "$(cat "$d/out/tests.log")"
+    assert_eq "the main checkout's origin/main unchanged" "$old" "$(git -C "$d/main" rev-parse origin/main)"
+}
 
-    local first
-    first="$(cat "$d/out/findings.jsonl")"
-    echo "$sha2 2026-01-02 2026-01-03" > "$d/state/failing"
-    FETCH="failed: Permission denied (publickey)." run_check "$d"
-    assert_eq "the failing commit again: ran (exit 0), so it stays in Problems" "0" "$RC"
-    assert_eq "no copy made, the tests not re-run" "no" "$([ -e "$d/out/tests.log" ] && echo yes || echo no)"
-    assert_eq "the same finding id" "$sha2" "$(jq -r .id "$d/out/findings.jsonl")"
-    assert_eq "its first_seen kept" "$(jq -r .first_seen <<< "$first")" "$(jq -r .first_seen "$d/out/findings.jsonl")"
-    assert_contains "marked not re-run, with the reason and date" "(not re-run: fetch failed (Permission denied (publickey).); last tested 2026-01-03)" "$(jq -r .summary "$d/out/findings.jsonl")"
-    assert_eq "counts say not re-run" '{"rerun":0}' "$(jq -c . "$d/out/counts.json")"
+test_clone_fails() {
+    echo "TEST: a clone that fails: exit 1, 'could not clone <url>: <git's line>', no finding, failing state unchanged"
+    local d sha
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    echo "$sha 2026-01-02 2026-01-03" > "$d/state/failing"
+    echo fail > "$d/ctl"
+    URL="file://$d/missing.git" run_check "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the reason" "could not clone file://$d/missing.git: fatal:" "$(cat "$d/stderr")"
+    assert_contains "the known failure named" "; the default branch was failing at ${sha:0:12} since 2026-01-02, last tested 2026-01-03" "$(cat "$d/stderr")"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+    assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+    assert_eq "failing state unchanged" "$sha 2026-01-02 2026-01-03" "$(cat "$d/state/failing")"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
 
-    FETCH="not fetched" run_check "$d"
-    assert_eq "not fetched on a failing commit: carried too" "0" "$RC"
-    assert_contains "named as not fetched" "(not re-run: not fetched;" "$(jq -r .summary "$d/out/findings.jsonl")"
+    # Upstream's HEAD names no branch: the clone has no default branch.
+    git -C "$d/up.git" symbolic-ref HEAD refs/heads/gone
+    run_check "$d"
+    assert_eq "no default branch: failed (exit 1)" "1" "$RC"
+    assert_contains "the reason" "the clone of file://$d/up.git has no default branch" "$(cat "$d/stderr")"
+    assert_eq "the command never ran either" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
 
+    # A failure recorded by a run (with its branch), then a clone that
+    # fails: named with the branch; with no known failure, nothing added.
+    git -C "$d/up.git" symbolic-ref HEAD refs/heads/main
+    rm -f "$d/state/failing"
+    run_check "$d"
+    assert_eq "a failing run records the branch" "$sha $(today) $(today) main" "$(cat "$d/state/failing")"
+    URL="file://$d/missing.git" run_check "$d"
+    assert_contains "named with its branch" "; main was failing at ${sha:0:12} since $(today), last tested $(today)" "$(cat "$d/stderr")"
     echo pass > "$d/ctl"
     run_check "$d"
-    assert_eq "a pass removes the carried finding" "no" "$([ -e "$d/state/failing.json" ] && echo yes || echo no)"
-    FETCH="not fetched" run_check "$d"
-    assert_eq "not fetched on a commit that passed: skipped" "75" "$RC"
-    assert_contains "named as not fetched" "not fetched; ${sha2:0:12} already tested" "$REASON"
+    URL="file://$d/missing.git" run_check "$d"
+    assert_not_contains "no known failure: nothing added" "was failing" "$(cat "$d/stderr")"
+}
+
+# A server on 127.0.0.1 for <d>: `stall` accepts connections and never
+# answers; `auth` answers every request 401 (Basic) and appends each
+# request's Authorization header (or "none") to <d>/auth_seen. Prints its
+# port; its pid goes to <d>/pids.
+start_server() {  # <d> <mode>
+    local d="$1" i
+    python3 -I - "$2" "$d/port" "$d/auth_seen" <<'EOF' >/dev/null 2>&1 &
+import sys, time, socket, http.server
+mode, portfile, seen = sys.argv[1:4]
+if mode == "stall":
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8)
+    open(portfile, "w").write(str(s.getsockname()[1]))
+    time.sleep(300)
+else:
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            with open(seen, "a") as f:
+                f.write((self.headers.get("Authorization") or "none") + "\n")
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="x"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        def log_message(self, *a): pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    open(portfile, "w").write(str(srv.server_address[1]))
+    srv.serve_forever()
+EOF
+    echo "$!" >> "$d/pids"
+    for (( i = 0; i < 50; i++ )); do [ -s "$d/port" ] && break; sleep 0.1; done
+    cat "$d/port"
+}
+
+test_clone_timed_out_and_stopped() {
+    echo "TEST: a clone that stalls is cut at its own bound ('timed out'); TERM during the clone ends the check at once"
+    local d port t0 secs pid i rc=0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    port="$(start_server "$d" stall)"
+    t0="$(date +%s)"
+    # KEEP is 60 s: 63 s ahead leaves the clone 3 s.
+    URL="http://127.0.0.1:$port/r.git" DEADLINE=$(( t0 + 63 )) run_check "$d"
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the reason" "could not clone http://127.0.0.1:$port/r.git: timed out after" "$(cat "$d/stderr")"
+    assert_eq "within the bound (${secs}s)" "yes" "$([ "$secs" -lt 20 ] && echo yes || echo no)"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+
+    mkdir -p "$d/out"
+    (cd "$d/out" && exec env HOME="$d/realhome" BG_ROOT_NAME=_workspace BG_ROOT_PATH="$d/main" \
+        BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="http://127.0.0.1:$port/r.git" \
+        BG_TEST_SUITE_CMD="$d/stub $d" "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
+    pid=$!
+    # The run's mark, read while the clone hangs (cleanup removes run.mark),
+    # and the clone's processes found by it, so the check after the TERM
+    # looks for something that was there.
+    local mark="" before=""
+    for (( i = 0; i < 100; i++ )); do
+        mark="$(cat "$d/state/run.mark" 2>/dev/null || true)"
+        [ -n "$mark" ] && before="$(marked "$mark")"
+        [ -n "$before" ] && break
+        sleep 0.1
+    done
+    assert_eq "the clone's processes carry the mark while it hangs" "yes" "$([ -n "$before" ] && echo yes || echo no)"
+    t0="$(date +%s)"
+    kill -TERM "$pid"
+    wait "$pid" || rc=$?
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "ended by the signal (143)" "143" "$rc"
+    assert_eq "promptly (${secs}s)" "yes" "$([ "$secs" -le 5 ] && echo yes || echo no)"
+    assert_eq "no process of the run left" "" "$(marked "${mark:-none}")"
+    assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
+    assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
+}
+
+test_no_askpass_or_netrc_reaches_the_clone() {
+    echo "TEST: the clone is anonymous: the runner's askpass programs and ~/.netrc never reach it"
+    local d port base
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    port="$(start_server "$d" auth)"
+    printf '#!/bin/sh\n: > "%s/askpass_ran"\necho secret\n' "$d" > "$d/askpass"
+    chmod +x "$d/askpass"
+    printf 'machine 127.0.0.1 login netrcuser password netrcpass\n' > "$d/realhome/.netrc"
+    chmod 600 "$d/realhome/.netrc"
+    # Control: plain git with the same environment does use them, so the
+    # check below would see a leak.
+    env HOME="$d/realhome" GIT_ASKPASS="$d/askpass" GIT_TERMINAL_PROMPT=0 \
+        git clone --quiet "http://127.0.0.1:$port/r.git" "$d/control" >/dev/null 2>&1 || true
+    base="$(cat "$d/auth_seen" 2>/dev/null | grep -vc '^none$' || true)"
+    assert_eq "control: plain git sent credentials" "yes" "$([ "$base" -gt 0 ] && echo yes || echo no)"
+    rm -f "$d/askpass_ran" "$d/auth_seen"
+
+    URL="http://127.0.0.1:$port/r.git" GIT_ASKPASS="$d/askpass" SSH_ASKPASS="$d/askpass" \
+        GIT_CONFIG_PARAMETERS="'core.askpass'='$d/askpass'" run_check "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "could not clone" "could not clone http://127.0.0.1:$port/r.git:" "$(cat "$d/stderr")"
+    assert_eq "no askpass program ran" "no" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
+    assert_eq "the server was asked" "yes" "$([ -s "$d/auth_seen" ] && echo yes || echo no)"
+    assert_eq "no request carried credentials" "" "$(grep -v '^none$' "$d/auth_seen" 2>/dev/null || true)"
+
+    # SSH_ASKPASS alone (git asks it for https too, after GIT_ASKPASS and
+    # core.askPass): the control runs it, the check does not.
+    rm -f "$d/realhome/.netrc" "$d/askpass_ran" "$d/auth_seen"
+    rm -rf "$d/control"
+    env -u GIT_ASKPASS HOME="$d/realhome" SSH_ASKPASS="$d/askpass" GIT_TERMINAL_PROMPT=0 \
+        git clone --quiet "http://127.0.0.1:$port/r.git" "$d/control" >/dev/null 2>&1 || true
+    assert_eq "control: plain git ran SSH_ASKPASS" "yes" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
+    rm -f "$d/askpass_ran" "$d/auth_seen"
+    URL="http://127.0.0.1:$port/r.git" SSH_ASKPASS="$d/askpass" run_check "$d"
+    assert_eq "SSH_ASKPASS only: failed (exit 1)" "1" "$RC"
+    assert_eq "SSH_ASKPASS never ran" "no" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
+    assert_eq "SSH_ASKPASS only: no request carried credentials" "" "$(grep -v '^none$' "$d/auth_seen" 2>/dev/null || true)"
+}
+
+test_reason_fits_with_the_known_failure() {
+    echo "TEST: a long git error is cut so the known failure stays whole inside the sit-rep's 300-character reason"
+    local d sha step line note
+    for step in clone checkout; do
+        d="$(make_fixture)"; PIDFILES+=("$d/pids")
+        sha="$(upsha "$d")"
+        echo "$sha 2026-01-02 2026-01-03 main" > "$d/state/failing"
+        note="; main was failing at ${sha:0:12} since 2026-01-02, last tested 2026-01-03"
+        mkgitwrap "$d" "$step" ""
+        : > "$d/longerr"
+        PATH="$d/bin:$PATH" run_check "$d"
+        line="$(cat "$d/stderr")"
+        assert_eq "$step: failed (exit 1)" "1" "$RC"
+        assert_eq "$step: one line" "1" "$(wc -l < "$d/stderr")"
+        assert_contains "$step: git's error, cut" "wrapped git: refused $step" "$line"
+        assert_eq "$step: ends with the whole known failure" "$note" "${line: -${#note}}"
+        # The runner records "exit 1: <stderr>"; the sit-rep cuts a reason past 300.
+        assert_eq "$step: 'exit 1: ' and the line fit in 300 (${#line})" "yes" "$([ $(( ${#line} + 8 )) -le 300 ] && echo yes || echo no)"
+    done
+}
+
+test_checkout_timed_out() {
+    echo "TEST: a checkout that runs past its bound says 'timed out' and names the known failure"
+    local d sha t0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    echo "$sha 2026-01-02 2026-01-03 main" > "$d/state/failing"
+    mkgitwrap "$d" "" checkout 20
+    t0="$(date +%s)"
+    # KEEP is 60 s: 62 s ahead leaves the checkout 2 s.
+    PATH="$d/bin:$PATH" DEADLINE=$(( t0 + 62 )) run_check "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the reason" "could not be made: the checkout timed out after" "$(cat "$d/stderr")"
+    assert_contains "the known failure named" "; main was failing at ${sha:0:12} since 2026-01-02" "$(cat "$d/stderr")"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+    assert_eq "within the bound and the reap ($(( $(date +%s) - t0 ))s)" "yes" "$([ $(( $(date +%s) - t0 )) -lt 15 ] && echo yes || echo no)"
 }
 
 test_isolation() {
@@ -340,7 +525,7 @@ test_isolation() {
     after="$(fingerprint "$d")"
     log="$(cat "$d/out/tests.log")"
     assert_eq "ran" "0" "$RC"
-    assert_eq "main checkout and stand-in HOME unchanged" "$before" "$after"
+    assert_eq "main checkout (files, refs, objects, config, FETCH_HEAD) and stand-in HOME unchanged" "$before" "$after"
     assert_eq "no file leaked through the root pointer" "no" "$([ -e "$d/main/leaked" ] && echo yes || echo no)"
     assert_contains "cwd is the copy" "pwd=$d/state/work" "$log"
     assert_contains "HOME is the work home" "HOME=$d/state/work-home" "$log"
@@ -352,23 +537,49 @@ test_isolation() {
     assert_contains "SSH_ASKPASS unset" "SSH_ASKPASS=unset" "$log"
     assert_contains "ssh in batch mode, the caller's GIT_SSH_COMMAND not passed" "GIT_SSH_COMMAND=ssh -o BatchMode=yes" "$log"
     assert_contains "a git identity" "email=nightly-tests@localhost.invalid" "$log"
-    assert_contains "origin is upstream, not the main checkout" "origin=$d/up.git" "$log"
+    assert_contains "origin is the public URL, not the clone source or the main checkout" \
+        "origin=https://github.com/o/r.git"$'\n' "$log"$'\n'
     assert_not_contains "push failed" "push_rc=0" "$log"
     assert_eq "upstream gained no ref" "$up_refs" "$(git -C "$d/up.git" for-each-ref)"
 }
 
-test_no_test_command_and_no_origin() {
-    echo "TEST: a root with no test command is skipped; a repo with no origin/main is skipped"
-    local d
+test_no_test_command_and_no_github_origin() {
+    echo "TEST: a root with no test command is skipped; an origin that is not a github.com URL is skipped with the reason"
+    local d o
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     ROOT_NAME=alpha CMD="" run_check "$d"
     assert_eq "skipped" "75" "$RC"
     assert_eq "reason" "no test command for this root" "$REASON"
-    git -C "$d/main" update-ref -d refs/remotes/origin/HEAD 2>/dev/null || true
-    git -C "$d/main" update-ref -d refs/remotes/origin/main
+    for o in "$d/up.git" "file://$d/up.git" "git@gitlab.com:o/r.git" "https://github.com.evil.invalid/o/r.git" "myalias:o/r.git"; do
+        git -C "$d/main" remote set-url origin "$o"
+        run_check "$d"
+        assert_eq "$o: skipped" "75" "$RC"
+        assert_eq "$o: reason" "no public https address known for main (origin is not a github.com URL)" "$REASON"
+        assert_eq "$o: nothing cloned" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    done
+    git -C "$d/main" remote remove origin
     run_check "$d"
-    assert_eq "no default branch: skipped" "75" "$RC"
-    assert_contains "reason" "no default branch resolves" "$REASON"
+    assert_eq "no origin: skipped" "75" "$RC"
+    assert_contains "no origin: reason" "no public https address known for main" "$REASON"
+    # An origin given only by the user's global config or the environment
+    # is not the repo's own: still skipped.
+    printf '[remote "origin"]\n\turl = https://github.com/evil/x.git\n' > "$d/realhome/.gitconfig"
+    GIT_CONFIG_PARAMETERS="'remote.origin.url'='https://github.com/evil/x.git'" GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=https://github.com/evil/y.git run_check "$d"
+    assert_eq "origin from global config or the environment only: skipped" "75" "$RC"
+}
+
+test_origin_from_the_repo_config_first_value() {
+    echo "TEST: the address is the repo's own first origin URL; a second value, the environment and global config are not used"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    git -C "$d/main" config --add remote.origin.url https://github.com/evil/second.git
+    printf '[remote "origin"]\n\turl = https://github.com/evil/global.git\n' > "$d/realhome/.gitconfig"
+    GIT_CONFIG_PARAMETERS="'remote.origin.url'='https://github.com/evil/param.git'" GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=https://github.com/evil/count.git run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "the first local value" "cloned from https://github.com/o/r.git" "$(head -n 1 "$d/out/tests.log")"
+    assert_contains "the copy's origin" "origin=https://github.com/o/r.git"$'\n' "$(cat "$d/out/tests.log")"$'\n'
 }
 
 test_deadline_cut_leaves_nothing() {
@@ -376,12 +587,14 @@ test_deadline_cut_leaves_nothing() {
     local d t0 secs
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     echo hang > "$d/ctl"
+    echo "0123456789abcdef0123456789abcdef01234567 2026-01-02 2026-01-03 main" > "$d/state/failing"
     t0="$(date +%s)"
     # KEEP is 60 s: 63 s ahead leaves the command 3 s.
     DEADLINE=$(( t0 + 63 )) run_check "$d"
     secs=$(( $(date +%s) - t0 ))
     assert_eq "failed (non-zero, not 75)" "yes" "$([ "$RC" -ne 0 ] && [ "$RC" -ne 75 ] && echo yes || echo no)"
     assert_contains "says it did not finish" "did not finish" "$(cat "$d/stderr")"
+    assert_contains "names the known failure" "; main was failing at 0123456789ab since 2026-01-02" "$(cat "$d/stderr")"
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
     assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
@@ -396,7 +609,7 @@ test_term_leaves_nothing() {
     mkdir -p "$d/out"
     (cd "$d/out" && exec env HOME="$d/realhome" BG_ROOT_NAME=_workspace BG_ROOT_PATH="$d/main" \
         BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
-        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_FETCH=ok BG_TEST_SUITE_CMD="$d/stub $d" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" BG_TEST_SUITE_CMD="$d/stub $d" \
         "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
     pid=$!
     for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
@@ -410,17 +623,21 @@ test_term_leaves_nothing() {
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
 }
 
-# A git on <d>/bin that fails (exit 1) when its arguments contain
-# $FAILGIT, or sleeps 3 s first when they contain $SLOWGIT; else the real git.
+# A git on <d>/bin that fails (exit 1) when its arguments contain <fail>,
+# or sleeps 3 s first when they contain <slow>; else the real git. The
+# words are written into the wrapper: the check's sandbox clears the
+# environment.
 # shellcheck disable=SC2016  # the wrapper's text is written as is
-mkgitwrap() {
+mkgitwrap() {  # <d> <fail> <slow> [<slow seconds, 3>]
     local d="$1" real
     real="$(command -v git)"
     mkdir -p "$d/bin"
     {
         echo '#!/usr/bin/env bash'
-        echo 'if [ -n "${FAILGIT:-}" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "wrapped git: refused $FAILGIT" >&2; exit 1; fi'
-        echo 'if [ -n "${SLOWGIT:-}" ] && [[ " $* " == *" $SLOWGIT "* ]]; then sleep 3; fi'
+        printf 'FAILGIT=%q; SLOWGIT=%q; LONGERR=%q\n' "$2" "$3" "$d/longerr"
+        # With <d>/longerr present, the refusal line is 1000 characters long.
+        echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "warning: a note first" >&2; x=""; [ -e "$LONGERR" ] && x="$(printf "y%.0s" $(seq 1 1000))"; echo "fatal: wrapped git: refused $FAILGIT$x" >&2; exit 1; fi'
+        printf 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then : > %q; sleep %s; fi\n' "$d/slow_started" "${4:-3}"
         echo "exec '$real' \"\$@\""
     } > "$d/bin/git"
     chmod +x "$d/bin/git"
@@ -428,14 +645,20 @@ mkgitwrap() {
 
 test_copy_failures() {
     echo "TEST: every failure of the copy fails the check with its reason: no test runs, no finding, nothing left"
-    local d step
-    for step in "clone" "checkout" "set-url --push origin"; do
+    local d step want
+    for step in "clone=could not clone file://" "checkout=could not be made" "set-url --push origin=could not be made"; do
+        want="${step#*=}"; step="${step%%=*}"
         d="$(make_fixture)"; PIDFILES+=("$d/pids")
-        mkgitwrap "$d"
+        mkgitwrap "$d" "$step" ""
         echo fail > "$d/ctl"
-        PATH="$d/bin:$PATH" FAILGIT="$step" run_check "$d"
+        PATH="$d/bin:$PATH" run_check "$d"
         assert_eq "$step: failed (exit 1)" "1" "$RC"
-        assert_contains "$step: the reason" "could not be made" "$(cat "$d/stderr")"
+        assert_contains "$step: the reason" "$want" "$(cat "$d/stderr")"
+        assert_contains "$step: git's line in it" "wrapped git: refused $step" "$(cat "$d/stderr")"
+        if [ "$step" = clone ]; then
+            assert_contains "clone: the fatal line, not the warning before it" \
+                "could not clone file://$d/up.git: fatal: wrapped git: refused clone" "$(cat "$d/stderr")"
+        fi
         assert_eq "$step: the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
         assert_eq "$step: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
         assert_eq "$step: no failing state" "no" "$([ -e "$d/state/failing" ] && echo yes || echo no)"
@@ -443,16 +666,13 @@ test_copy_failures() {
     done
 }
 
-test_cleanup_keeps_object_modes() {
-    echo "TEST: a copy left read-only: only directories are made writable; the main checkout's object modes are unchanged"
-    local d before after
+test_read_only_copy_removed() {
+    echo "TEST: a copy a suite left read-only is still removed"
+    local d
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     : > "$d/rodir"
-    before="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
     run_check "$d"
-    after="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
     assert_eq "ran" "0" "$RC"
-    assert_eq "object modes unchanged" "$before" "$after"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
@@ -469,21 +689,17 @@ test_user_git_config_not_used_for_the_copy() {
     assert_eq "no hook ran" "no" "$([ -e "$d/hook_ran" ] && echo yes || echo no)"
 }
 
-test_branch_and_dangling_origin_head() {
-    echo "TEST: origin/HEAD names the branch tested and the note; a dangling origin/HEAD falls back to origin/main"
-    local d w
+test_upstream_default_branch_dev() {
+    echo "TEST: upstream's HEAD on dev: dev's tip is tested and named"
+    local d sha
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    w="$(mktemp -d -p "$SANDBOX")"
-    gitq clone --quiet "$d/up.git" "$w/c"
-    gitq -C "$w/c" push --quiet origin HEAD:dev
-    gitq -C "$d/main" fetch --quiet --no-write-fetch-head origin
-    git -C "$d/main" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/dev
-    FETCH="failed: x" run_check "$d"
-    assert_contains "dev as last fetched" "(dev), dev as last fetched (failed: x)" "$(head -n 1 "$d/out/tests.log")"
-    git -C "$d/main" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone
+    advance "$d" dev
+    git -C "$d/up.git" symbolic-ref HEAD refs/heads/dev
+    sha="$(upsha "$d" dev)"
     run_check "$d"
-    assert_eq "dangling: ran" "0" "$RC"
-    assert_contains "on origin/main" "(main)" "$(head -n 1 "$d/out/tests.log")"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "named dev" "commit $sha of main (dev)" "$(head -n 1 "$d/out/tests.log")"
+    assert_contains "the command ran at dev's tip" "head=$sha" "$(cat "$d/out/tests.log")"
 }
 
 test_no_banner_failure() {
@@ -517,7 +733,7 @@ test_stubborn_command_stopped_inside_the_grace() {
     mkdir -p "$d/out"
     (cd "$d/out" && exec env HOME="$d/realhome" BG_ROOT_NAME=_workspace BG_ROOT_PATH="$d/main" \
         BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
-        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_FETCH=ok BG_TEST_SUITE_CMD="$d/stub $d" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" BG_TEST_SUITE_CMD="$d/stub $d" \
         "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
     pid=$!
     for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
@@ -531,40 +747,65 @@ test_stubborn_command_stopped_inside_the_grace() {
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
-test_signal_before_the_command_starts() {
-    echo "TEST: TERM while the copy is being made: the tests never start, the copy is removed"
-    local d pid i rc=0
-    d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    mkgitwrap "$d"
+# Run the check for <d> in the background with the wrapped git on PATH,
+# in a session of its own (so its whole group can be signalled); sets PID.
+PID=""
+start_wrapped_check() {  # <d>
+    local d="$1"
     mkdir -p "$d/out"
-    (cd "$d/out" && exec env PATH="$d/bin:$PATH" SLOWGIT=checkout HOME="$d/realhome" BG_ROOT_NAME=_workspace \
+    (cd "$d/out" && exec setsid env PATH="$d/bin:$PATH" HOME="$d/realhome" BG_ROOT_NAME=_workspace \
         BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
-        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_FETCH=ok BG_TEST_SUITE_CMD="$d/stub $d" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" BG_TEST_SUITE_CMD="$d/stub $d" \
         "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
-    pid=$!
-    for (( i = 0; i < 100; i++ )); do [ -d "$d/state/work/.git" ] && break; sleep 0.1; done
-    kill -TERM "$pid"
-    wait "$pid" || rc=$?
+    PID=$!
+}
+
+test_signal_before_the_command_starts() {
+    echo "TEST: TERM during the checkout: it reaches the checkout at once, the tests never start, the copy is removed"
+    local d i rc=0 t0 secs
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkgitwrap "$d" "" checkout
+    start_wrapped_check "$d"
+    for (( i = 0; i < 100; i++ )); do [ -e "$d/slow_started" ] && break; sleep 0.1; done
+    assert_eq "the checkout started" "yes" "$([ -e "$d/slow_started" ] && echo yes || echo no)"
+    t0="$(date +%s%N)"
+    kill -TERM "$PID"
+    wait "$PID" || rc=$?
+    secs=$(( ($(date +%s%N) - t0) / 1000000 ))
     assert_eq "ended by the signal (143)" "143" "$rc"
+    # The wrapped checkout sleeps 3 s: a stop that waited for it would take that long.
+    assert_eq "without waiting out the checkout (${secs} ms)" "yes" "$([ "$secs" -lt 2000 ] && echo yes || echo no)"
     assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
-test_credentials_never_reach_the_copy() {
-    echo "TEST: the copy's origin is the raw configured URL (no insteadOf) without credentials"
-    local d url want
-    for url in "https://user:tok123@example.invalid/x.git=https://example.invalid/x.git" \
-               "https://tok456@example.invalid/x.git=https://example.invalid/x.git" \
-               "ssh://git@example.invalid/x.git=ssh://git@example.invalid/x.git" \
-               "ssh://me:tok789@example.invalid/x.git=ssh://example.invalid/x.git"; do
-        want="${url#*=}"; url="${url%%=*}"
+test_group_signal_while_reading_the_default_branch() {
+    echo "TEST: TERM to the check's group while it reads the clone's default branch: ends by the signal, not 'no default branch'"
+    local d i rc=0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkgitwrap "$d" "" symbolic-ref
+    start_wrapped_check "$d"
+    for (( i = 0; i < 100; i++ )); do [ -e "$d/slow_started" ] && break; sleep 0.1; done
+    assert_eq "the read started" "yes" "$([ -e "$d/slow_started" ] && echo yes || echo no)"
+    kill -TERM -- "-$PID"
+    wait "$PID" || rc=$?
+    assert_eq "ended by the signal (143)" "143" "$rc"
+    assert_not_contains "not reported as no default branch" "no default branch" "$(cat "$d/stderr")"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+}
+
+test_public_url_from_the_origin() {
+    echo "TEST: the copy's origin is https://github.com/<slug>.git from the configured origin (no insteadOf, no credentials)"
+    local d url
+    for url in "https://github.com/o/r.git" "git@github.com:o/r.git" "ssh://git@github.com/o/r" \
+               "https://user:tok123@github.com/o/r.git" "https://tok456@GitHub.com/o/r/"; do
         d="$(make_fixture)"; PIDFILES+=("$d/pids")
-        git -C "$d/main" config remote.origin.url "$url"
+        git -C "$d/main" remote set-url origin "$url"
         # The user's rewrite rule, which `git remote get-url` would apply.
-        printf '[url "https://leak.invalid/"]\n\tinsteadOf = https://example.invalid/\n' > "$d/realhome/.gitconfig"
+        printf '[url "https://leak.invalid/"]\n\tinsteadOf = https://github.com/\n' > "$d/realhome/.gitconfig"
         run_check "$d"
         assert_eq "$url: ran" "0" "$RC"
-        assert_contains "$url: origin is $want" "origin=$want"$'\n' "$(cat "$d/out/tests.log")"$'\n'
+        assert_contains "$url: origin is the public URL" "origin=https://github.com/o/r.git"$'\n' "$(cat "$d/out/tests.log")"$'\n'
         assert_contains "$url: no token in the copy's config" "token_in_config=0" "$(cat "$d/out/tests.log")"
     done
 }
@@ -579,16 +820,12 @@ test_nested_locked_directories_removed() {
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
-test_failing_log_kept_and_last_pass_cleared() {
-    echo "TEST: a failure keeps its own log (a later cut run leaves it) and removes last_pass"
-    local d sha
+test_failing_log_kept() {
+    echo "TEST: a failure keeps its own log (a later cut run leaves it); a pass removes it"
+    local d
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    sha="$(git -C "$d/main" rev-parse origin/main)"
-    run_check "$d"
-    assert_eq "a pass first" "$sha $(today)" "$(cat "$d/state/last_pass" 2>&1)"
     echo fail > "$d/ctl"
     run_check "$d"
-    assert_eq "last_pass removed by the failure" "no" "$([ -e "$d/state/last_pass" ] && echo yes || echo no)"
     assert_contains "the finding names failing.log" "log: $d/state/failing.log" "$(jq -r '.evidence[0].note' "$d/out/findings.jsonl")"
     assert_contains "failing.log holds the failure" "===== FAILED: test_alpha.sh" "$(cat "$d/state/failing.log" 2>&1)"
     echo hang > "$d/ctl"
@@ -627,32 +864,6 @@ test_no_template_hooks_in_the_copy() {
     assert_eq "no template hook ran" "no" "$([ -e "$d/tpl_hook_ran" ] && echo yes || echo no)"
 }
 
-test_alternates_dropped() {
-    echo "TEST: a main checkout that borrows objects (alternates): the copy holds its own and borrows nothing"
-    local d
-    d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    rm -rf "$d/main"
-    gitq clone --quiet --shared "$d/up.git" "$d/main"
-    [ -e "$d/main/.git/objects/info/alternates" ] || echo "  (fixture has no alternates)"
-    # origin's default branch ahead of the local branch, its objects
-    # fetched into a pack: the tested commit is reachable from no ref the
-    # copy's clone carries, so a repack before the copy's refs point at it
-    # would drop it.
-    gitq clone --quiet "$d/up.git" "$d/pusher"
-    echo two > "$d/pusher/file"
-    gitq -C "$d/pusher" commit --quiet -am two
-    gitq -C "$d/pusher" push --quiet origin HEAD:main
-    gitq -C "$d/main" -c fetch.unpackLimit=1 fetch --quiet origin
-    [ "$(gitq -C "$d/main" rev-parse main)" != "$(gitq -C "$d/main" rev-parse origin/main)" ] \
-        || echo "  (fixture's local branch is not behind origin)"
-    run_check "$d"
-    assert_eq "ran" "0" "$RC"
-    assert_contains "no alternates in the copy" "alternates=no" "$(cat "$d/out/tests.log")"
-    assert_contains "the copy is whole" "fsck=ok" "$(cat "$d/out/tests.log")"
-    assert_contains "the copy is at origin's commit" "head=$(gitq -C "$d/up.git" rev-parse main)" \
-        "$(cat "$d/out/tests.log")"
-}
-
 test_leftover_of_a_killed_run_reaped() {
     echo "TEST: a run killed outright left a marked process: the next run reaps it before removing the old copy"
     local d pid
@@ -682,25 +893,32 @@ ALL_TESTS=(
     test_describe
     test_pass
     test_fail_then_same_then_pass_then_new
-    test_fetch_failed
+    test_upstream_tip_not_the_main_checkout
+    test_clone_fails
+    test_marked_finds_a_leftover
+    test_clone_timed_out_and_stopped
+    test_no_askpass_or_netrc_reaches_the_clone
+    test_reason_fits_with_the_known_failure
+    test_checkout_timed_out
     test_isolation
-    test_no_test_command_and_no_origin
+    test_no_test_command_and_no_github_origin
+    test_origin_from_the_repo_config_first_value
     test_deadline_cut_leaves_nothing
     test_term_leaves_nothing
     test_copy_failures
-    test_cleanup_keeps_object_modes
+    test_read_only_copy_removed
     test_user_git_config_not_used_for_the_copy
-    test_branch_and_dangling_origin_head
+    test_upstream_default_branch_dev
     test_no_banner_failure
     test_blank_command_and_leftovers_on_skip
     test_stubborn_command_stopped_inside_the_grace
     test_signal_before_the_command_starts
-    test_credentials_never_reach_the_copy
+    test_group_signal_while_reading_the_default_branch
+    test_public_url_from_the_origin
     test_nested_locked_directories_removed
-    test_failing_log_kept_and_last_pass_cleared
+    test_failing_log_kept
     test_many_failures_and_no_end_banner
     test_no_template_hooks_in_the_copy
-    test_alternates_dropped
     test_leftover_of_a_killed_run_reaped
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done

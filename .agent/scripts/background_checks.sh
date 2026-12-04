@@ -25,18 +25,6 @@
 #   --root, no --check) a root no longer switched on loses its results file
 #   (only a real directory directly under the store; a symlink is skipped).
 #
-# Fetch: a run that includes the workspace root (not --dry-run) first runs
-#   one `git fetch origin` in the workspace's main checkout, before the
-#   first backstop snapshot, bounded at FETCH_TIMEOUT (120 s) and
-#   non-interactive (GIT_TERMINAL_PROMPT=0, ssh -o BatchMode=yes added to
-#   the ssh command git would use, no askpass). With the explicit refspec
-#   +refs/heads/*:refs/remotes/origin/*, --refmap=, --no-tags, --no-prune
-#   and --no-prune-tags it writes only refs/remotes/origin/* and deletes
-#   nothing; the backstop does not compare those refs. Its outcome reaches the workspace root's checks as
-#   BG_FETCH (`ok` or `failed: <reason>`; other roots get `not fetched`).
-#   A failed fetch never fails the run. This is the runner's fetch: a check
-#   itself never fetches (the contract's "Read-only").
-#
 # Interrupts: HUP, INT or TERM during a run stops the running check's
 #   process group at once (TERM, then KILL after the grace), records it
 #   `failed: interrupted (<signal>)` and the root's checks not yet started
@@ -102,8 +90,7 @@
 # `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
 # BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
 # BG_MODEL_URL, BG_DEADLINE (the epoch second the runner will cut it:
-# its effective limit, which may be shorter than its declared timeout) and
-# BG_FETCH (the runner's fetch, above),
+# its effective limit, which may be shorter than its declared timeout),
 # runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
 # $BG_OUT/reason) or anything else (failed). A finding in
 # $BG_OUT/findings.jsonl has a string id, title, verdict, summary and
@@ -168,6 +155,9 @@ for _git_var in GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETER
     unset "$_git_var"
 done
 unset _git_var
+# The test_suite check's test-only hooks: never honoured from a runner's
+# environment (a stray export would clone and run another repository).
+unset BG_TEST_SUITE_CMD BG_TEST_SUITE_URL
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 WS_COPY="$(dirname "$(dirname "$SCRIPT_DIR")")"
@@ -189,8 +179,6 @@ CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
 MODEL_PROBE_TIMEOUT=10
-FETCH_TIMEOUT=120
-FETCH_REASON_MAX=300
 CARD_PROBE_TIMEOUT=30
 SNAPSHOT_TIMEOUT=300
 DEFAULT_RUN_LIMIT=7200
@@ -361,87 +349,6 @@ bounded() {  # <cap> [<seconds kept back>]
 # Seconds left for a check to start in: the time to the deadline less the
 # kill grace.
 time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
-
-# ---- fetch ----
-
-# Before the first check of a run that includes the workspace root, one
-# `git fetch origin` in the workspace's main checkout, so checks that read
-# origin's default branch (test_suite) see it current; a check itself never
-# fetches. Bounded by FETCH_TIMEOUT (less when the run has less left) and
-# run through run_bounded, so a signal cuts it at once. Non-interactive: no
-# terminal prompt, ssh in batch mode, no askpass program, so a key that
-# needs its passphrase fails at once instead of waiting. The ssh command
-# is the one git would use (GIT_SSH_COMMAND, else the main checkout's
-# core.sshCommand, else ssh) with `-o BatchMode=yes` put right after the
-# program (ssh takes an option's first value), so a deploy key set there is
-# kept (GIT_SSH too, quoted, when nothing else is set); a program in quotes
-# gets the option appended at the end instead. No hook of the main
-# checkout runs (core.hooksPath=/dev/null; reference-transaction would
-# fire on the ref updates, before the backstop's baseline). It writes only
-# refs/remotes/origin/*: an explicit refspec
-# +refs/heads/*:refs/remotes/origin/*, --refmap= (no configured mapping
-# applied alongside it), --no-tags, --no-prune and --no-prune-tags (nothing
-# deleted, whatever fetch.prune and fetch.pruneTags say), no FETCH_HEAD,
-# no auto maintenance, no submodules; the
-# backstop does not compare those refs, and the fetch runs before the
-# first snapshot. Sets FETCH_RESULT, passed to the workspace root's checks
-# as BG_FETCH: `ok`, or `failed: <reason>` (the first line of git's stderr,
-# or the cut, cleaned and cut at FETCH_REASON_MAX). A failed fetch never
-# fails the run. Test hook: BG_FETCH_TIMEOUT shortens the bound.
-FETCH_RESULT="not fetched"
-fetch_main() {
-    local lim err rc=0 line="" cap="${BG_FETCH_TIMEOUT:-$FETCH_TIMEOUT}"
-    if is_uint "$cap" && [ "$(dec "$cap")" -gt 0 ]; then cap="$(dec "$cap")"; else cap="$FETCH_TIMEOUT"; fi
-    if ! git -C "$WS_MAIN" remote get-url origin >/dev/null 2>&1; then
-        FETCH_RESULT="failed: no remote named origin"; return 0
-    fi
-    if ! lim="$(bounded "$cap")"; then
-        FETCH_RESULT="failed: run time limit reached"; return 0
-    fi
-    err="$(mktemp -p "$WORK")"
-    # The ssh command git would use, in git's order: GIT_SSH_COMMAND,
-    # core.sshCommand, GIT_SSH (a program, no arguments), ssh.
-    local ssh_cmd="${GIT_SSH_COMMAND:-}"
-    if [ -z "$ssh_cmd" ]; then
-        ssh_cmd="$(git -C "$WS_MAIN" config --get core.sshCommand 2>/dev/null)" || ssh_cmd=""
-    fi
-    if [ -z "$ssh_cmd" ] && [ -n "${GIT_SSH:-}" ]; then
-        ssh_cmd="$(printf '%q' "$GIT_SSH")"
-    fi
-    [ -n "$ssh_cmd" ] || ssh_cmd=ssh
-    # BatchMode right after the program: ssh takes an option's first value,
-    # so a later `-o BatchMode=no` in the configured command loses. A
-    # program written in quotes (or with an escaped blank) cannot be split
-    # safely here: the option is appended at the end instead.
-    if [[ "$ssh_cmd" == *" "* ]] && [[ "$ssh_cmd" != [\'\"]* ]] && [[ "${ssh_cmd%% *}" != *\\* ]]; then
-        ssh_cmd="${ssh_cmd%% *} -o BatchMode=yes ${ssh_cmd#* }"
-    else
-        ssh_cmd="$ssh_cmd -o BatchMode=yes"
-    fi
-    run_bounded "$WS_MAIN" "$lim" /dev/null "$err" \
-        env -u SSH_ASKPASS -u GIT_ASKPASS -u SSH_ASKPASS_REQUIRE GIT_TERMINAL_PROMPT=0 \
-        GIT_SSH_COMMAND="$ssh_cmd" \
-        git -c core.hooksPath=/dev/null -C "$WS_MAIN" fetch --quiet --no-tags --no-prune --no-prune-tags --refmap= \
-        --no-write-fetch-head --no-auto-maintenance --no-recurse-submodules \
-        origin '+refs/heads/*:refs/remotes/origin/*' || rc=$?
-    if [ "$rc" -eq 0 ]; then FETCH_RESULT=ok; return 0; fi
-    if [ "$RB_CUT" -eq 1 ]; then
-        FETCH_RESULT="failed: interrupted ($STOP)"
-    elif { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( lim * 1000 )) ]; then
-        FETCH_RESULT="failed: timed out after ${lim}s"
-    else
-        while IFS= read -r line || [ -n "$line" ]; do
-            [[ "$line" =~ [^[:space:]] ]] && break
-        done < "$err"
-        [ -n "$line" ] || line="git fetch exited $rc"
-        FETCH_RESULT="failed: $line"
-    fi
-    # Control characters dropped and the length cut in bash: no pipe that
-    # could take SIGPIPE under pipefail.
-    local LC_ALL=C
-    FETCH_RESULT="${FETCH_RESULT//[$'\001'-$'\037'$'\177']/}"
-    FETCH_RESULT="${FETCH_RESULT:0:FETCH_REASON_MAX}"
-}
 
 # ---- pre-skips ----
 
@@ -842,10 +749,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
 R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
 check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds kept back>
     local root="$1" rpath="$2" repos="$3" check="$4" script="$5" reserve="$6"
-    local budget eff cut_by_deadline=0 out err rc reason status state outcome t fetch="not fetched"
-    # The fetch's outcome reaches the workspace root's checks; other roots
-    # are not fetched.
-    if [ "$root" = "$WORKSPACE_ROOT_NAME" ]; then fetch="$FETCH_RESULT"; fi
+    local budget eff cut_by_deadline=0 out err rc reason status state outcome t
     R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
     rc=0; describe_check "$script" "$reserve" || rc=$?
     R_TOUCHED="$D_STARTED"
@@ -923,7 +827,7 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     run_bounded "$out" "$eff" /dev/null "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
         BG_REPOS="$repos" BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
         BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" BG_DEADLINE="$(( $(date +%s) + eff ))" \
-        BG_FETCH="$fetch" "$script" run || rc=$?
+        "$script" run || rc=$?
 
     # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
     # check can exit 124 itself or be killed (out of memory): only one that
@@ -1123,12 +1027,6 @@ cmd_run() {
     IN_RUN=1
     set_traps
     local name path type words found=0
-    # One fetch of the workspace's main checkout, before the first snapshot,
-    # when the workspace root is in this run.
-    if [[ $'\n'"$roots" == *$'\n'"$WORKSPACE_ROOT_NAME"$'\t'* ]] \
-        && { [ -z "$ONLY_ROOT" ] || [ "$ONLY_ROOT" = "$WORKSPACE_ROOT_NAME" ]; }; then
-        fetch_main
-    fi
     while IFS=$'\t' read -r name path type words; do
         [ -n "$name" ] || continue
         # Interrupted: the root in progress was written; the rest keep
@@ -1278,7 +1176,7 @@ cmd_mark_wrong() {
     # finding he saw, not what a run in progress has judged since.
     run_bounded "$WORK" "$D_TIMEOUT" - - env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" \
         BG_REPOS="$repos" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" \
-        BG_MODEL_URL="$MODEL_URL" BG_RESULTS="$STORE/$root/results.json" BG_FETCH="not fetched" \
+        BG_MODEL_URL="$MODEL_URL" BG_RESULTS="$STORE/$root/results.json" \
         "$script" mark-wrong "$id" "${seen[@]}" || rc=$?
     local elapsed_ms="$RB_MS"
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
