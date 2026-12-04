@@ -2157,3 +2157,21 @@ Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real 
 ### Suites (only test_background_checks.sh, as asked; the full pre-commit pass is left to the host)
 - test_background_checks.sh: `=== Results: 256 passed, 0 failed ===`
 - shellcheck --severity=warning on the suite: clean.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 3 of 3)
+**Addressed**: the host's full pre-commit pass: `test_background_checks_timer.sh` failed "verify says nothing" under `run_script_tests`
+**Commits**: 4cd6b925 (test only)
+
+### Actions
+- [x] Cause confirmed: with a long TMPDIR (reproduced with `TMPDIR=<scratchpad>/run-script-tests.XXXXXX/tmp/test_background_checks_timer.sh/tmp`, the case failed "verify says nothing"), the sandbox `XDG_RUNTIME_DIR` given to `systemd-analyze --user verify` puts the socket paths of the system's own user socket units (gpg-agent, snapd, systemd-ask-password) past the socket path limit; verify reports those units ("File name too long ... Refusing"), not ours, and still exits 0.
+- [x] Fix in `test_systemd_analyze_verify`: verify gets a short runtime dir, `mktemp -d /tmp/bgv.XXXXXX`, removed after (none left behind); only output lines naming our two units are judged ("verify says nothing about our units"), other lines are printed as a NOTE. Neither run printed a NOTE. Not vacuous: with the generated service changed to `Type=bogus` the case fails on "Failed to parse Type=bogus".
+
+### Suites (test_background_checks_timer.sh only, both ways, as asked; the full pass is left to the host)
+- with the long TMPDIR: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- alone: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- shellcheck --severity=warning on the suite: clean. No real systemctl call.
