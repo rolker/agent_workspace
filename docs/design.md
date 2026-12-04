@@ -1130,8 +1130,8 @@ The owner asked for one unattended job that runs every background check, where a
 script, whose results the sit-rep reads, for the workspace and for projects of many repos (#644,
 2026-12-02). Where the settings and the result store live were the host's choices (#644 Checkpoint
 2026-12-02 08:46), following where this file already keeps per-machine paths, and the result file's
-shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 builds the runner below; no check is
-installed yet.
+shape is the reviewed plan's; both are listed for the owner's veto. Part (a) of #644 built the runner
+below and part (b) the first check, done-and-never-closed.
 
 - The runner is `.agent/scripts/background_checks.sh` (`run`, `mark-wrong`). It reads the machine's
   settings and registry from the main checkout and runs nothing for a root that has not switched
@@ -1152,8 +1152,11 @@ installed yet.
   verb fails, each check of the root is recorded `skipped: no repo list (<message>)`.
 - A check is an executable `.agent/background_checks/<name>` with a `describe` (needs, timeout,
   summary, whether it takes `mark-wrong`), a `run` given the root, its repo list, an output directory,
-  a state directory kept between runs and the model settings, and an optional `mark-wrong <id>`. Exit 0
-  is ran (also with nothing found), 75 skipped with a reason, anything else failed. The contract is in
+  a state directory kept between runs, the model settings and `BG_DEADLINE` (the epoch second the
+  runner will cut it, so it can stop in time and keep its findings), and an optional `mark-wrong <id>`.
+  Exit 0 is ran (also with nothing found), 75 skipped with a reason, anything else failed. A finding's
+  fields are checked (each evidence entry an object of string `repo`, `ref` and `note`; `first_seen` a
+  real `YYYY-MM-DD` date), and one that breaks them fails the check. The contract is in
   [`.agent/knowledge/background_checks.md`](../.agent/knowledge/background_checks.md).
 - Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
   found". The runner skips a check before it starts when less than 60 seconds of the run would be left
@@ -1174,6 +1177,17 @@ installed yet.
   and counted inside the check's time), and records a difference as `failed: changed
   during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
   since a fetch or another session moves them, nor is an edit to an untracked file already there.
+- The first check, `done_not_closed` (part (b)), reads a root's open issues and roadmap notes through
+  an item reader (GitHub issues, only from repos the signed-in account can push to, and the roadmap at
+  its default branch; a local-file reader needs no change outside the reader), finds evidence through
+  git alone across every repo of the root (adding the root's own repository as `_root` when the repo
+  list lacks it, outside the backstop's comparison), and asks the local model for a verdict. Only
+  "done" and "partly done" with a citation verified in code become findings. Every process its model's
+  tools can cause goes through one wrapper that allows only read-only git commands with model values
+  in fixed positions; each item's time is bounded, so it stops starting items in time to keep the
+  night's findings. Its judgements stay in its state directory, so an unchanged item is not judged
+  again; it takes `mark-wrong` and counts findings shown, marked wrong and closed afterwards. The
+  detail is in `.agent/knowledge/background_checks.md`.
 
 **Target**
 
@@ -1182,12 +1196,6 @@ Status: `decided, not built`
 The rest of #644 (owner's request, 2026-12-02), one pull request each; each item moves to `Now` in
 the pull request that builds it.
 
-- Proposed: the first check, done-and-never-closed (part (b)), reads a root's open issues and roadmap
-  rows through an item reader (GitHub issues first; a local-file reader needs no change outside the
-  reader), finds evidence through git alone across every repo of the root, asks the local model for a
-  verdict, keeps its judgements in its state directory so an unchanged item is not judged again, takes
-  `mark-wrong`, and counts findings shown, marked wrong and closed afterwards. Every process it starts
-  goes through one wrapper that allows only read commands.
 - Proposed: the sit-rep reads the result file for its root and shows findings, failed and skipped
   checks, a run older than two days and the three counts under Problems (part (c)).
 - Proposed: a systemd user timer runs the job nightly, catches up a missed night, and is killed at
@@ -1430,6 +1438,11 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-03 | Identity | Codex and `agy` read `AGENTS.md` directly: `CODEX.md` and the Gemini CLI adapter are retired, their worktree and identity notes now in the CLI compatibility guide; Claude Code and Copilot keep adapter files. ADR-0006's list of adapters is left as recorded | #661 | 1484 |
 | 2026-12-03 | Identity | Review fix: a session without the phase tool is a Codex or `agy` session (was "Codex or Gemini"), the Gemini CLI adapter being retired | #661 | 1485 |
 | 2026-12-03 | How it works, Review loop and timeline | Review fix: the two remaining "Codex or Gemini" mentions of a session walking the phases by hand read Codex or `agy` | #661 | 1486 |
+| 2026-12-02 | Background checks | Issue 644 part (b): the first check, `done_not_closed`, moves from `Target` to `Now` (one bullet: the item readers, git-only evidence across every repo with `_root` outside the backstop, the read-only wrapper, verified citations, the per-item time bound, state and `mark-wrong`); the contract bullet names `BG_DEADLINE` and the finding field checks (evidence entries, `first_seen` a real date). The section grows by 8 lines, to 82 | #644 | 1456 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch after #643 landed (pull request 650): the rows of both sides are kept, #643's two (already on main) before #644's part (b) row, and their line counts are each side's own file at the time; the Background checks section is unchanged by main and stays 82 lines; this row's count is the merged file's | #644 | 1466 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch again after #550's triggers part landed (pull request 651): the rows of both sides are kept, #550's three (already on main) before #644's two, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1475 |
+| 2026-12-02 | Change log | Main merged into issue 644's branch a third time after #652 landed (pull request 655): the rows of both sides are kept, #652's one (already on main) before #644's three, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1478 |
+| 2026-12-03 | Change log | Main merged into issue 644's branch a fourth time after #652 part 2, #657 and #661 landed: the rows of both sides are kept, main's eight (already on main) before #644's four, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1499 |
 
 ## Glossary
 

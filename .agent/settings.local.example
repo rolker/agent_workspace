@@ -40,6 +40,9 @@
 #                          --query-gpu=utilization.gpu
 #                          --format=csv,noheader,nounits. Above 20 the
 #                          card is busy and model checks are skipped.
+# background_max_items     the done_not_closed check: at most this many
+#                          items judged by the model per night, the ones
+#                          tried longest ago first; default 60.
 #
 #background_results=~/<notes-dir>/background
 #background_checks=none
@@ -47,3 +50,4 @@
 #background_model_url=http://127.0.0.1:11434
 #background_run_limit=7200
 #background_card_command=nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits
+#background_max_items=60

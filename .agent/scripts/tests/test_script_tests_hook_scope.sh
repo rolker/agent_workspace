@@ -194,6 +194,14 @@ declare -A ROOT_READERS=(
     # workspace, and runs the committed fixture check under
     # .agent/scripts/tests/fixtures/ (issue #644).
     [test_background_checks.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts, both project types and the real background
+    # checks (the done_not_closed shim and its library) into its sandbox
+    # workspace, and runs the committed fake chat server under
+    # .agent/scripts/tests/fixtures/ (issue #644 part (b)).
+    [test_done_not_closed.sh]=".agent/scripts .agent/project_types .agent/background_checks"
+    # Imports the real done_not_closed library and runs the real
+    # _roadmap_issue_rows.sh and sitrep_carried.sh (issue #644 part (b)).
+    [test_done_not_closed.py]=".agent/scripts .agent/background_checks"
     # The real gate itself (GATED_FILES) diffs merge-base..HEAD over these
     # paths -- that's a HEAD-side read, not history the branch can't touch,
     # so only progress.md (read via `git show <base>:...`) is git-history:

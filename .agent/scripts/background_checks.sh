@@ -8,7 +8,7 @@
 #
 # Usage:
 #   background_checks.sh run [--root <name>] [--check <name>] [--dry-run]
-#   background_checks.sh mark-wrong <root> <check> <id>
+#   background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]
 #
 # run: for each root with checks switched on (the workspace, named
 #   `_workspace`, by `background_checks` in .agent/settings.local; each
@@ -45,8 +45,11 @@
 #   started in the background) gets TERM, then KILL after the grace, before
 #   the backstop's second snapshot is taken. A check leaves nothing running.
 #
-# mark-wrong: calls `<check> mark-wrong <id>` with the check's environment
-#   (no BG_OUT), for a check whose `describe` says `mark_wrong: yes`, under
+# mark-wrong: calls `<check> mark-wrong <id> [<fingerprint>]` (the
+#   fingerprint, when given, is the finding's as the owner read it in
+#   results.json, passed on as it is) with the check's environment
+#   (no BG_OUT), plus BG_RESULTS (the root's results.json, the findings the
+#   owner reads), for a check whose `describe` says `mark_wrong: yes`, under
 #   the check's describe timeout.
 #
 # Settings (.agent/settings.local, read by _settings.sh, never sourced):
@@ -65,8 +68,15 @@
 # the directory); `<name> describe` prints `needs:`, `timeout:`,
 # `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
 # BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
-# BG_MODEL_URL, runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
-# $BG_OUT/reason) or anything else (failed). Git's repository-selecting
+# BG_MODEL_URL and BG_DEADLINE (the epoch second the runner will cut it:
+# its effective limit, which may be shorter than its declared timeout),
+# runs in BG_OUT, and exits 0 (ran), 75 (skipped, reason in
+# $BG_OUT/reason) or anything else (failed). A finding in
+# $BG_OUT/findings.jsonl has a string id, title, verdict, summary and
+# first_seen (a real date, YYYY-MM-DD), a list evidence whose entries are
+# objects with a string repo, ref and note, and optionally a string url;
+# a field outside these rules fails the check, the field named, and a
+# field of the check's own is kept as written. Git's repository-selecting
 # variables (GIT_DIR and the rest of `git rev-parse --local-env-vars`) are
 # removed at the start, for the runner and every check alike.
 #
@@ -491,8 +501,9 @@ record() {
 
 # Check what a check wrote that ran: findings one JSON object per line, each
 # a finding (string id, title, verdict, summary and first_seen, a list
-# evidence, a string url when present), measure an object of numbers,
-# counts an object of numbers.
+# evidence, a string url when present; each evidence entry an object with a
+# string repo, ref and note; first_seen a real date written YYYY-MM-DD),
+# measure an object of numbers, counts an object of numbers.
 # Prints the problem and returns 1.
 output_problem() {
     local out="$1"
@@ -510,6 +521,19 @@ output_problem() {
                 and ((has("url") | not) or (.url | type) == "string"))' \
             "$out/findings.jsonl" >/dev/null 2>&1; then
             echo "findings.jsonl has a line that is not a finding (a string id, title, verdict, summary and first_seen, and a list evidence)"; return 1
+        fi
+        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson | .evidence[];
+                type == "object" and all(.repo, .ref, .note; type == "string"))' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl has a finding whose evidence holds an entry that is not an object with a string repo, ref and note"; return 1
+        fi
+        # A real date written YYYY-MM-DD: strptime alone takes 2026-02-31
+        # and 2026-2-3, so the date must come back unchanged from mktime
+        # and strftime.
+        if ! jq -Rne 'all(inputs | select(test("\\S")) | fromjson | .first_seen;
+                . as $d | try (strptime("%Y-%m-%d") | mktime | strftime("%Y-%m-%d") == $d) catch false)' \
+            "$out/findings.jsonl" >/dev/null 2>&1; then
+            echo "findings.jsonl has a finding whose first_seen is not a date written YYYY-MM-DD"; return 1
         fi
     fi
     local f
@@ -744,9 +768,13 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     state="$STORE/$root/state/$check"
     mkdir -p "$state" 2>/dev/null || die_store "$state"
     rc=0
+    # BG_DEADLINE is the epoch second the check will be cut at (its
+    # effective limit from now), so a check can stop in time and keep what
+    # it found; the declared timeout may be longer.
     run_bounded "$out" "$eff" /dev/null "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
         BG_REPOS="$repos" BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
-        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" "$script" run || rc=$?
+        BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" BG_DEADLINE="$(( $(date +%s) + eff ))" \
+        "$script" run || rc=$?
 
     # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
     # check can exit 124 itself or be killed (out of memory): only one that
@@ -1046,8 +1074,13 @@ dry_run() {
 }
 
 cmd_mark_wrong() {
-    [ $# -eq 3 ] || die_usage "mark-wrong takes <root> <check> <id>"
+    [ $# -eq 3 ] || [ $# -eq 4 ] || die_usage "mark-wrong takes <root> <check> <id> [<fingerprint>]"
     local root="$1" check="$2" id="$3" path type entry script rc=0
+    local -a seen=()
+    if [ $# -eq 4 ]; then
+        [[ "$4" =~ ^[0-9a-f]{64}$ ]] || die_usage "the fingerprint is 64 hex digits (results.json's fingerprint)"
+        seen=("$4")
+    fi
     if ! is_check_name "$check"; then
         die_usage "'$check' is not a check name ([a-z][a-z0-9_]*, not none)"
     fi
@@ -1086,9 +1119,12 @@ cmd_mark_wrong() {
     mkdir -p "$state" 2>/dev/null || die_store "$state"
     # Bounded by the check's own timeout, as its run is.
     rc=0
+    # BG_RESULTS: the findings the owner reads, so the check marks the
+    # finding he saw, not what a run in progress has judged since.
     run_bounded "$WORK" "$D_TIMEOUT" - - env -u BG_OUT BG_ROOT_NAME="$root" BG_ROOT_PATH="$path" \
         BG_REPOS="$repos" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" BG_MODEL="$MODEL" \
-        BG_MODEL_URL="$MODEL_URL" "$script" mark-wrong "$id" || rc=$?
+        BG_MODEL_URL="$MODEL_URL" BG_RESULTS="$STORE/$root/results.json" \
+        "$script" mark-wrong "$id" "${seen[@]}" || rc=$?
     local elapsed_ms="$RB_MS"
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$elapsed_ms" -ge $(( D_TIMEOUT * 1000 )) ]; then
         echo "ERROR: check '$check' mark-wrong '$id' timed out after ${D_TIMEOUT}s" >&2
