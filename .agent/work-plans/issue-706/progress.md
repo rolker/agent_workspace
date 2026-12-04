@@ -373,3 +373,23 @@ No check-run is reported on the head (`gh pr checks 707`: none; fetch_pr_reviews
 - [ ] (suggestion) The environ mark check and the kill are two steps, so a pid reused in between could still be signalled. The window is tiny and bash has no pidfd (Codex rated this must-fix; the lead downgraded it) — `.agent/scripts/tests/test_test_suite_check.sh:435`, `.agent/scripts/tests/test_background_checks.sh:187`
 - [ ] (suggestion) test_lock_held kills the holder by bare pid (pre-existing). If `bg run` stalls past the holder's 30 s sleep, the pid could be reused before the kill (Codex rated this must-fix; the lead downgraded it) — `.agent/scripts/tests/test_background_checks.sh:493`
 - [ ] (suggestion) If the stale-run reap regresses, `wait` blocks about 300 s on the surviving sleep. Run end_pidfiles before collecting — `.agent/scripts/tests/test_test_suite_check.sh:522`, `.agent/scripts/tests/test_test_suite_check.sh:613`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 18:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #707 at `9059869`
+**Sources**: 2 (the cold read, a Local Review by Codex @ `8c6c81cb`, covering `9059869` via bookkeeping, approved with 0 must-fix and 3 suggestions; the prior Integrated Review @ `bbd8390`, covering via bookkeeping). The PR has no GitHub reviews or comments, and no Copilot review was requested.
+**Cross-source confirmations**: 0
+**CI**: none
+
+The cold read's line numbers are off. I read the code at the head and give the real places below. The open `- [ ] No open findings.` line in the earlier Integrated Review was a placeholder, not a finding. This entry closes it. Two suggestions are fixed before the merge. Both are a few lines and follow patterns already in these suites. The third is dismissed with its reason.
+
+### Findings
+- [ ] (suggestion, Local Review @ `8c6c81cb` (cold read, codex); fix before merge) If a reap regresses, a test fails its assertion and then hangs about 300 s in `wait` on the surviving `sleep 300`. Run `end_pidfiles` before the collecting `wait`. It kills only a pid still holding its recorded mark, then clears the pid files, so the trailing `: > "$d/pids"` goes. The places are test_reap_spares_another_runs_mark at lines 302-305 (`wait "$pid" "$spid"`), test_end_pidfiles_matches_the_recorded_mark at 333-334 (`$kpid` is collected unsignalled if end_pidfiles regresses) and test_leftover_of_a_killed_run_reaped at 974-977 — `.agent/scripts/tests/test_test_suite_check.sh:304,334,976`
+- [ ] (suggestion, Local Review @ `8c6c81cb` (cold read, codex); fix before merge) test_lock_held still kills the holder by bare pid. Bash reaps a background child on SIGCHLD without an explicit `wait`. If `bg run` stalls past the holder's 30 s sleep, the holder's pid is freed and can be reused before `kill "$holder"`. Start the holder as `exec env BG_TEST_LEFTOVER="$d" sleep 30` (`env` execs, so fd 8 and the pid stay) and write `$!` to a pid file. Stop it with `stop_leftover <pidfile> "$d"` instead of the bare kill. Keep the `wait` and `forget_bg_pid` — `.agent/scripts/tests/test_background_checks.sh:484-495`
+
+### False positives
+- (Local Review @ `8c6c81cb` (cold read, codex), suggestion; Codex rated it must-fix) The environ mark check and the kill are separate steps, so a pid could be reused between them. Dismissed because that cannot happen in the gap. The gap is one `grep` exit followed by the next builtin `kill`, within milliseconds. A wrong process gets the signal only if the marked process exits in that gap and the kernel then hands the same pid to a new process. The allocator moves upward through pid_max (4194304 on this machine) before it reuses a number, so that would take about four million forks within those milliseconds. Bash has no pidfd to close the gap fully. A pidfd helper would add a dependency to guard against something that cannot happen here. — `.agent/scripts/tests/test_test_suite_check.sh:91-92`, `.agent/scripts/tests/test_background_checks.sh:1264-1265`
