@@ -305,3 +305,19 @@ Suites run (each on its own, all exit 0): test_skill_paths 305 passed, 0 failed;
 ### Actions
 - [x] (must-fix) Manifest-suite text in the handoff and both skills: the `[test]` extra (pytest, vcs2l) is checked first in the main checkout's venv; when missing the pass reports "manifest suite: not run: prerequisites missing" with `<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"` for the owner and runs nothing; a missing vcs fails the cloning tests (conftest.py's vcs fixture), colcon or cmake missing skips the colcon tests, a few tests skip by platform. Pinned in test_dispatch_phase and test_skill_paths, including the conftest and pyproject facts and a negative check that no text says a missing vcs skips — `dispatch_phase.sh`, `run-issue/SKILL.md` step 4, `address-findings/SKILL.md` step 4 (33db5ab3)
 - [x] plan.md's open question now says the dispatched agents run the manifest suite (host's decision after round 1, for the owner's veto), in the background, well over 10 minutes — `.agent/work-plans/issue-696/plan.md:142` (b0ef3d9f)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 17:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #702 at `b1a8c948`
+**Commits**: b1a8c948
+
+Merge of origin/main into feature/issue-696 (merge commit, not a rebase) after PR 703 (issue 700, nightly tests clone from the public repository) landed.
+
+Conflicts: one, in `docs/design.md`'s change log, the last row of each side. Both rows kept, in date order; both are dated 2026-12-04, so main's #700 row (already on main) comes first and #696's row after it, as earlier merges ordered them. Each row keeps its own line count. Every other file merged cleanly: the #700 files (`background_checks/test_suite`, `background_checks.sh`, `knowledge/background_checks.md`, their three suites, issue-700 records) do not overlap this branch's.
+
+Wording check: #700 rewrote the Background checks section (`test_suite` clones the default branch anonymously from the public address and still runs `run_script_tests.sh`; "Nothing fetches", `BG_FETCH` gone). This branch's text in the Review loop, the Merge gate, the skills, the rules file, ADR-0005 and `dispatch_phase.sh` says "the nightly check where it is switched on", that it runs the shell suites and that its failures show in the sit-rep's background-check results. That still holds after #700 (the check runs `run_script_tests.sh`; the sit-rep reads it through `sitrep_background.sh`), and nothing on this branch speaks of the fetch or the copy of the main checkout, so no text changed.
+
+Suites run (each on its own, all exit 0): test_skill_paths 305 passed, 0 failed; test_dispatch_phase 244/0; test_design_anchors 82/0; test_test_suite_check 216/0; test_background_checks 275/0; test_sitrep_background 114/0. Nothing broke; no fix was needed.
