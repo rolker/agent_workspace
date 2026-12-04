@@ -2012,3 +2012,11 @@ All three must-fixes and four suggestions are answered correctly, each with a te
 
 - [ ] Word the probe-stop bound as the probe plus the retake (about 150 s) in the header and knowledge note
 - [ ] Use `id -un` rather than `$USER` for the lingering query
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
+**After**: plan
+**Decision**: proceed
