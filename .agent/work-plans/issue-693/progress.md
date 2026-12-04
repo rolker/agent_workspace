@@ -78,3 +78,45 @@ Directions for the plan, from the Issue Review:
 **Plan**: `.agent/work-plans/issue-693/plan.md` at `c8996459`
 
 Generic `test_suite` check runs the root's tests in a `git clone --local` copy under BG_STATE at origin's default commit; the runner (not the check) does a bounded fetch of origin before the checks. Finding id is the commit, first_seen kept in BG_STATE; step 1 measures the fresh-copy suite time and needs before setting the timeout. Single PR; the owner switch-on step goes in the PR description.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 14:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #693 — Nightly test-suite check: run a root's tests on this machine on a schedule, starting with the workspace
+**Plan**: `.agent/work-plans/issue-693/plan.md` at `c8996459`
+**Branch**: `feature/issue-693`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One check, one runner step, one suite, docs; single PR. |
+| Issue alignment | Good | Covers every Issue Review action (fresh-copy measurement, fetch owner, sha recorded, id = commit, first_seen in BG_STATE, own test). Serves: "Trust, control and information (README workspace goals), and 'A safeguard has to earn its cost': `docs/design.md#background-checks`" — goal and anchor exist. |
+| File targeting | Good | Right files. `run_script_tests.sh` is not changed; fine unless step 1 finds a suite that leans on the layout. |
+| Consequences | Good | Contract text, design, roadmap, settings example listed. A new env var in the contract (finding 3) adds a row to the `run` table in `background_checks.md`. |
+| Principle alignment | Needs work | "Know whether it works": a pass on stale main is invisible (finding 3). "Test what breaks": isolation of the real home and leftover processes is not tested (findings 1, 2). |
+| ADR compliance | Good | ADR-0017 design update in the same PR; ADR-0016 paths from `BG_*`. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment: isolation]** — Step 1 sets `HOME`/git identity only "if missing", after measuring. The suites run real workspace scripts, and those read `~/.claude/agent-workspace-root` (WS_ROOT idiom), `~/.config/gh` and git's global config; under the real `HOME` a suite or a script it calls can resolve the real main checkout and write there (for example under gitignored `worktrees/`, which the backstop's `git status` does not see) or reach GitHub with the owner's credentials. Also, a `git clone --local` copy's `origin` is the main checkout's path, so any `git push origin` in a suite writes the real repo's refs. Resolution: always run the command with `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME` and `GIT_CONFIG_GLOBAL` pointed into `$BG_STATE/work` (`GIT_CONFIG_NOSYSTEM=1`, identity set there), `GH_TOKEN`/`GITHUB_TOKEN`/`SSH_AUTH_SOCK` unset, cwd = the copy, and the copy's `origin` set to the main checkout's origin URL with its push URL disabled (or the remote removed if step 1 shows no suite needs it). Test: a fake real `HOME` with a marker file and an `agent-workspace-root` pointing at a fixture "main checkout" is byte-identical after a run, and the fixture main checkout gains no file, ignored ones included.
+2. **[Principle alignment: leftovers]** — The contract says a check leaves nothing running and the runner kills only the check's process group. Plain `timeout` puts itself and its child in a new process group, and `run_script_tests.sh` starts each suite under `set -m` in a group of its own, so a runner cut (or the check's own `BG_DEADLINE` cut) can leave suites running and writing after the backstop looked. Resolution: run the command with `timeout --foreground -k <grace>` (or trap TERM in the check and forward it to the runner's PID, which already TERMs its suites' groups), and wait for it to exit before removing the copy. Add a test: a stub command that starts a background `sleep` in its own group; after a deadline cut and after a runner TERM, no process of it is left and the copy is gone.
+3. **[Principle alignment: Know whether it works / open question 1]** — Origin is `git@github.com:...` and this machine's ssh key needs its passphrase each login, so an unattended systemd fetch will usually fail; then every nightly pass is a pass on stale main, and a pass writes no finding, so nothing in the sit-rep says so. "Noted in the run's result" has no slot `sitrep_background.sh` reads (results.json schema 1 carries per-check entries only). Resolution: the fetch runs with `GIT_TERMINAL_PROMPT=0` and `GIT_SSH_COMMAND='ssh -o BatchMode=yes'` (no passphrase prompt or askpass dialog), and its outcome reaches the check through a new contract variable (for example `BG_FETCH=ok` or `failed: <reason>`; documented in the `run` table). The check then: fetch failed and the sha equals the last tested sha (pass or fail) → exit 75 with reason `fetch failed (<reason>); <short sha> already tested <date>`, which the sit-rep shows under skipped; fetch failed and sha untested → run, and say "main as last fetched" in the finding or skip reason. Answer to open question 1: run on stale main only when that commit is untested; otherwise skip with the visible reason. The PR description's owner step names what makes the fetch work unattended (an https remote with a token helper, or an agent socket the user service can reach).
+4. **[Scope: timeout, open question 2]** — `background_run_limit` (7200 s) is shared with `done_not_closed`, which runs a model. "Measured x 3" may starve whichever check runs second. Resolution: set the timeout to about 2x the measured time, state in the doc section the order the checks run in (the setting's order) and the share it leaves `done_not_closed`, and pass an explicit job count (`-j N`) to `run_script_tests.sh` rather than the CPU-derived default, so the measurement holds on this machine at night.
+5. **[File targeting: test hook]** — Step 6's sentence about `BG_TEST_SUITE_CMD` is garbled ("ignored outside tests is not possible, so..."). A variable that swaps the command run nightly is fine if the check's header names it test-only and the runner never sets it; say that plainly in the plan and the header.
+
+### Summary
+
+The approach (runner fetches, check tests a hardlinked copy, finding keyed by sha) is sound and answers the issue review. Three things must be settled before implementing: the suites run against a sandbox home and a copy that cannot write back to the real checkout, a cut leaves no suite running, and a failed nightly fetch is visible in the sit-rep instead of producing a silent stale pass.
+
+### Recommended Actions
+
+- [ ] Always sandbox the command's environment (HOME, TMPDIR, XDG_*, GIT_CONFIG_GLOBAL/NOSYSTEM, unset tokens and SSH_AUTH_SOCK, copy's origin unpushable) and test that the real home and main checkout are untouched (finding 1).
+- [ ] Use `timeout --foreground` or a TERM-forwarding trap so a cut stops every suite group; test no process is left (finding 2).
+- [ ] Non-interactive fetch; pass its outcome to the check through a documented variable; skip with a visible reason when the fetch failed and the commit was already tested, else run and say "as last fetched" (finding 3).
+- [ ] Timeout about 2x measured, explicit `-j`, and the check order and budget share written in the doc section (finding 4).
+- [ ] Reword the test-hook sentence; name the variable test-only in the check's header (finding 5).
