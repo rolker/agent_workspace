@@ -1837,3 +1837,21 @@ test_sitrep_background.sh 95 → 105 checks. The fixture helper now writes the r
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 09:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac86659ac97193824, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #688 at `ea6f763c`
+**Sources**: 2 (Local Review @ `378ca31e` (covers ea6f763c via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is the first triage of #688 (part (c) of #644: the sit-rep shows the nightly results); I read only the entries after my #659 triage at 39e7da62. The PR has no reviews or conversation comments (no Copilot request). The fetch found 0 check-runs on head ea6f763c and printed no warning, so CI is none (ci_wait is never). The cold read at 41ea5c4b raised two must-fixes and three suggestions. b71ea6f9 fixed all five, and the re-review at 378ca31e approved with no findings. 378ca31e..ea6f763c changes only this issue's progress.md. I checked the two must-fixes in the code. The fingerprint test in `.agent/scripts/sitrep_background.sh:320` is now `\A[0-9a-f]{64}\z`: jq returns false for 64 hex digits plus a newline and true without it. A results.json written for another root, a symlinked store entry and a symlinked results.json now read unknown (lines 193 and 263). test_sitrep_background.sh at the head: Results: 105 passed, 0 failed. The two stale entries the helper listed (Local Review (Pre-Push) at 61fd45f and the cold read at 41ea5c4b) were closed by b71ea6f9 and the later approvals. No open findings.
+
+### Findings
+
+### False positives
