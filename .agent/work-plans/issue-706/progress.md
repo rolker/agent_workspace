@@ -267,3 +267,21 @@ The fix: end_pidfiles kills a pid only when its environment carries this run's o
 ### Tests
 - Two copies of `test_test_suite_check.sh` started together: A `=== Results: 231 passed, 0 failed ===`, B `=== Results: 231 passed, 0 failed ===`, both exit 0. In each copy, the five mark assertions passed: the different mark left alive, the recorded mark stopped, the other mark's process alive, the stale leftover reaped, and nothing carrying the mark afterwards.
 - `test_background_checks.sh`, whole: `=== Results: 283 passed, 0 failed ===`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-706 at `75f45b18`
+**Base**: main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 4 | **Ship**: recommended — round 4: 1 mechanical must-fix (prev 1), not rising; fix and ship rather than another full round
+
+Cross-model: skipped (round-4 convergence check, per handoff). The round-3 must-fix is fixed (86505784). end_pidfiles reads `<pid> <mark>` and kills only when /proc/<pid>/environ holds exactly TEST_SUITE_RUN_MARK=<mark> (grep -zxF). Every pid-file writer in test_test_suite_check.sh writes a mark: the stub at lines 191-199, and lines 292, 478 and 959. A one-field line leaves the mark empty and is skipped. The other kills in that suite (lines 263, 303, 328, 515, 701, 825, 856, 874) all target a child the test started and has just seen alive. Checked: test_test_suite_check.sh 231 passed, 0 failed; shellcheck clean.
+
+### Findings
+- [ ] (must-fix) Older code, outside the fix diff, in another of the branch's suites: test_background_checks.sh still signals pids that may have been reused. Lines 1353, 1378 and 1688 kill a pid read from a file right after asserting that it is gone, so when the assertion passes the kill can only reach a reused pid. The exit cleanup at line 67 signals the holder that line 486 already stopped and collected. stop_leftover at line 1251 checks only that the pid runs `sleep`. Drop the three kills after "gone", drop the holder from BG_PIDS once stopped, and match stop_leftover's process exactly (for example by a marker in its environment) — `.agent/scripts/tests/test_background_checks.sh:67,486,1251,1353,1378,1688`
+- [ ] (suggestion) test_end_pidfiles_matches_the_recorded_mark covers a mismatched mark but not an old one-field line. Add a `<pid>` line for a live marked process and assert it survives — `.agent/scripts/tests/test_test_suite_check.sh:308-330`
