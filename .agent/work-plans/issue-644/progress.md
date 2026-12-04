@@ -1953,3 +1953,12 @@ Part (d) is sound and grounded in the merged runner; the stop-time derivation is
 **Decided-by**: host (plan review needs-work: three must-fixes, all mechanism; --after is dropped, since the model server here is a system unit a user timer cannot order after, and the runner already records skipped when the model does not answer)
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 12:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 3 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`
+
+Revised part (d) after the plan review of 2ee2ac5c: `--after` dropped (boot catch-up consequence documented), the residual stop names `adapter repos` alone, the recorded `PATH` is cleaned and read back from the installed file by `status` and a repeat `install` (tested from a different `PATH`), `remove` runs `daemon-reload`, the tests build `PATH` from a folder of links with no `systemctl`, and `status` shows the lingering setting read-only.
