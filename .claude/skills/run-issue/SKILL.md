@@ -500,8 +500,10 @@ to a takeover, step 5) and no `**Addressed**` field (that one is
 `## Implementation` on).
 
 **Hook rule for the dispatched implement and fix passes** (owner-decided
-2026-11-13, issue #465: "yes, do the third option on both machines", "yes,
-one local run before a pr"). A workspace `implement` or `address-findings`
+2026-11-13, issue #465: "yes, do the third option on both machines"; and
+2026-12-04, issue 696: "Drop it now", which dropped the host's local run
+before a pull request that his 2026-11-13 "yes, one local run before a
+pr" had set). A workspace `implement` or `address-findings`
 handoff's `conventions=` carries it; paste it verbatim. The pass sets
 `SKIP=validate-script-tests` on every commit, its progress entry's commit
 included; every other hook still runs, and `--no-verify` is never allowed.
@@ -511,20 +513,63 @@ changed, each on its own with `bash`: for each script it changed, its
 name without a leading `_` and without `.sh` or `.py`), and every suite that
 names the script's file, which one grep lists: `grep -lwF <file name>
 <worktree>/.agent/scripts/tests/test_*.sh`;
-`test_skill_paths.sh` when it changed skill or knowledge text; and any suite
-file it changed. A suite that reaches a script only through another script
-or an import is left to the host's full pass. Its entry names each suite with its result line, names a changed script that has no
-suite of its own, and says the full pass was left to the host. The full
-pass is the host's: when the `publish` checkpoint is raised (step 7),
-where a failed pass runs again once its fix is approved, and again before
-the merge question when code changed or main moved since the last pass
-(step 9, "The full pass again, before the merge question").
-After publish, fix passes follow the same rule; where this root's merges
-wait for CI (its `ci_wait` is `wait`, step 9), CI on each push is the
-check, confirmed before the merge checkpoint.
+`test_skill_paths.sh` when it changed skill or knowledge text;
+when it changed a file under `tools/repos-manifest/`, that tool's
+`pytest` suite, which no hook runs, with the one command below; and any
+suite file it changed. A suite that reaches a script only through another script
+or an import is left to CI on `main` after the merge and the nightly
+check where it is switched on. Its entry names each suite with its result line and names a
+changed script that has no suite of its own. The host runs no full
+pre-commit pass of its own, before the push or before the merge
+(owner, 2026-12-04: "This is the kind of test I don't want to have to
+wait on, especially if we run it nightly"; his choice, "Drop it now",
+issue 696). After publish, fix passes follow the same rule; where this
+root's merges wait for CI (its `ci_wait` is `wait`, step 9), CI on each
+push is the check, confirmed before the merge checkpoint.
 Review phases and project handoffs carry no
-such rule: a project pass commits with every hook, and the host runs no
-full pass for it.
+such rule: a project pass commits with every hook.
+
+
+**The manifest tool's suite** (when the pass changed a file under
+`tools/repos-manifest/`) runs as this one chained command, in one call,
+so the export holds for `pytest`; the check stops the chain, with a
+message, unless `repos_manifest` imports from the worktree's own code (the
+main checkout's venv has the tool installed from the main checkout, so a
+plain run tests main's code).
+
+First check its prerequisites, the tool's `[test]` extra in the main
+checkout's venv (`pytest`, and `vcs2l`, which gives the `vcs` command;
+`make setup` installs the tool without that extra):
+
+```bash
+<main checkout>/.venv/bin/python -c 'import pytest' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo "prerequisites: present" || echo "not run: prerequisites missing"
+```
+
+When it prints `not run: prerequisites missing`, the suite is not run and
+its failures are never read as the pass's own: the entry says "manifest
+suite: not run: prerequisites missing" and names, for the owner, the
+command that installs them (the same editable install from the main
+checkout that `make setup` makes, with the extra):
+`<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"`.
+The pass does not run that install itself. With the prerequisites
+present, the suite runs:
+
+```bash
+cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
+  && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
+  && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests
+```
+
+`<main checkout>` is the path in `~/.claude/agent-workspace-root`. It can
+take well over 10 minutes: run that one call in the background and wait
+for its exit. What skips and what fails (`tools/repos-manifest/tests/conftest.py`,
+`test_build.py`): without `vcs`, every test that clones fails, not skips
+(the `vcs` fixture fails, naming what to install), which is why `vcs` is
+checked first; without `colcon` or `cmake`, the tests marked `colcon`
+skip; a few tests skip where the platform cannot run them (run as root,
+a git with no `worktree add --orphan`). `-rs` prints each skip's reason,
+and a skipped test is named as skipped, never passed. A failed check or
+import is a failed suite.
 
 ### 4a. Reusing a running sub-agent for a repeat phase
 
@@ -788,123 +833,10 @@ acme-widgets#57 (PR #61): Retry failed uploads — phase 5 of 8 (review-code); r
 
 ### 7. Publish
 
-**The host's full pass comes first** (a workspace issue; the Hook rule in
-step 4, owner-decided 2026-11-13). When `next` prints
-`action=checkpoint:publish`, the host runs every hook once over the
-branch, with no SKIP, before the checkpoint dialog is shown: the host
-answers a failure itself, without asking the owner (below), so only a
-branch that passed reaches the dialog. At `checkpoint:rounds` the pass
-runs only once `publish` is the chosen answer, by the owner or by the
-host, and before that answer is recorded: an `address` answer changes the
-code anyway, so a pass before it would be spent on a head that is never
-pushed. A failure there is recorded as the host's `address` instead, as
-below, the chosen `publish` and who chose it named in the entry's body.
-
-```text
-cd <worktree> && <main checkout>/.venv/bin/pre-commit run --files $(git diff --name-only origin/main...HEAD)
-```
-
-`<main checkout>` is the workspace root by absolute path (the path
-`~/.claude/agent-workspace-root` holds): a worktree has no `.venv`, and the
-absolute form is the one the permission allowlist matches. The file list
-is left unquoted because no repository path has a space; on a sub-issue
-branch it also covers the parent's files. The pass
-runs on the exact head that will be pushed: after the pre-push review
-approved it and after step 8's merge of the base, never alongside the
-review. If anything other than record commits (progress entries, box
-ticks) lands before the push, it runs again. Main moving after that is
-checked again before the merge question, on the branch merged with main
-(step 9, "The full pass again, before the merge question"). A pass that
-passed writes its `Full pass:` line (described there) into the
-`## Checkpoint` that answers it, here the `publish` one, or the `rounds`
-one answered `publish`.
-
-When every suite runs (the branch touches the runner, a shared helper or
-the hook config) it took about 4 minutes at 4 jobs (240 s), against 14 to
-18 minutes at one job (824 to 1069 s), measured 2026-11-13 on a 16-CPU
-machine. The runner's default is a quarter of the CPUs, between 2 and 6
-jobs, so a smaller machine takes roughly 6 to 9 minutes, near the Bash
-tool's 600000 ms limit. Run it in the background and wait for its exit,
-or give the call a long timeout (600000 ms); a run that was cut off has
-not passed.
-
-- **It passes**: the checkpoint is answered as usual and recorded
-  (step 6), at `publish` through its dialog; on `publish`, push and
-  create the pull request (below).
-- **It fails**: the host answers the checkpoint `address` and fixes
-  nothing itself, without showing the dialog (a second failure in a row
-  is the owner's, below). The `## Checkpoint`
-  entry (`**After**: publish`, or `rounds` at that checkpoint,
-  `**Decision**: address`, `**Decided-by**: host (the full pass failed;
-  the owner's 2026-11-13 rule sends a failure back as findings)`) quotes
-  each failing hook or suite with its failing lines, and the
-  `address-findings` handoff quotes the same; that skill's step 2 takes
-  it as its open finding until a fix pass's `## Implementation` with
-  `**Status**: complete` follows that checkpoint (a `partial` or `failed`
-  one leaves it open, so a retry still fixes it). A fixing hook (trailing whitespace, end of file,
-  line endings, `black`) that rewrote a file is a failure too: quote it,
-  then `git restore` that file so the fix is the fix pass's commit. The
-  fix pass's `## Implementation` routes to another `review-code --branch`
-  round, and that round's approval raises `publish` again, with a fresh
-  full pass. That is before publish. After a failure of the pass before
-  the merge question (step 9) the pull request is open, so the fix pass's
-  `## Implementation` routes to the PR-mode `review-code`, then
-  `triage-reviews`, and back to `checkpoint:merge`, where the pass runs
-  again.
-- **It fails again**: a second failure in a row goes to the owner. "In a
-  row" is judged by the previous full-pass result, not by the checkpoints
-  between (a `rounds` `address` for review findings between two failed
-  passes does not hide the first). On the timeline, each full pass ends
-  in the `## Checkpoint` that answers it: an entry with `**After**:
-  publish` (the pass runs before that dialog), or one with `**After**:
-  rounds` whose `**Decision**` is `publish` or which quotes a full-pass
-  failure (at `rounds` the pass runs only once `publish` is chosen), or
-  one with `**After**: merge`, `findings` or `merge-refused` that carries
-  a `Full pass: passed` line or quotes a full-pass failure (the pass
-  before the merge question, step 9). Every pass, step 7's included,
-  reads all of these, from the current pull request's work only: the
-  pass before the merge question from its `createdAt` (below), and step
-  7's pass, which may run before a pull request exists, from the
-  pull-request start step 13 describes ("Where a pull request ends",
-  `pr_start.py`'s `pr_start`). That boundary follows a `merge` answer
-  only, so a pull request of this issue closed unmerged draws none: its
-  failure still counts, and the owner is asked one round early. The
-  previous result was a failure when the newest such entry before this
-  pass quotes a full-pass failure and is not one of the two answers that
-  reset it. A failure followed by a `## Checkpoint` with `**Decision**:
-  publish` is not the previous result: that decision is reached only
-  after a pass that passed, or on the owner's own say after a failure,
-  and the push ended that run, so a failure from an earlier pull request
-  of the same issue does not count. A `merge` answer resets it once that
-  merge landed: only the owner gives it, and the merge ends that pull
-  request. While the same pull request is still open (`gh pr view <M>
-  --json state,mergedAt` reads `OPEN`), his `merge` did
-  not land (step 11's failures come back to the merge checkpoint), and a
-  `merge` answer that quotes a full-pass failure leaves that failure the
-  previous result. For the pass before the merge question (step 9) the
-  previous result is read from the newest entry with `**After**: merge`,
-  `findings` or `merge-refused` that ends a pass and was written for the
-  current pull request (its `**When**` not before `gh pr view <M> --json
-  createdAt`: a failure from an earlier pull request of the issue, merged
-  or closed unmerged, is not this one's), and a `publish` or `rounds`
-  entry after it does not reset it, whichever pass ended in it: step
-  7's makes no trial merge and runs no manifest suite, so it can pass
-  while that failure stands (the host's own `publish` after a "full-pass
-  fix" under the manifest-work rule in `host_standing_rules.md` does not
-  reset it either).
-  So a failure there that lasts reaches the owner at its second showing
-  before the merge question, whatever checkpoints lie between. A
-  `restart` does not reset it: the
-  previous result is still the last pass's. When this pass fails and the
-  previous result was a failure too, the host does not answer: it shows
-  the checkpoint dialog with the failure quoted, and the answer is the
-  owner's. His `## Checkpoint` entry (`**Decided-by**: owner`, his words
-  in the body) quotes the failure as the host's would, whatever he
-  answers; on `address` the `address-findings` handoff quotes it too, so
-  that skill's step 2 finds it open. A host `address` answer to a
-  failed full pass does not count toward `/orchestrator`'s limit of two
-  host `address` answers at `rounds` in a row; that limit counts review
-  rounds.
+`action=checkpoint:publish`, and a `rounds` checkpoint answered
+`publish`, go straight to the checkpoint dialog and its record (step 6)
+and, on `publish`, to the push below: the host runs no full pass first
+(step 4; owner, 2026-12-04, issue 696).
 
 `action=publish` (`--pr none` only, row 16): push the branch, then create
 the PR:
@@ -1087,13 +1019,20 @@ Two checks on its output:
 
 Where this root's `ci_wait` is `wait`, after publish CI on each push is
 the check on a fix pass's commits: under the Hook rule (step 4) the pass
-ran only the suites that test what it changed, and the host's full pass
-last ran before publish (step 7), so CI's verdict on the pushed head is
-confirmed before the merge checkpoint, never assumed. The host's own pass
-runs again before the merge question too (below); for the workspace under
-`never`, that pass is the check before the merge. A project under `never`
-has no such pass (step 4): only what its own CI checks after the merge, if
-it runs there.
+ran only the suites that test what it changed, so CI's verdict on the
+pushed head is confirmed before the merge checkpoint, never assumed. The
+host runs no full local pass before the merge question or on the merge
+answer: the owner dropped it on 2026-12-04 ("This is the kind of test I
+don't want to have to wait on, especially if we run it nightly"; his
+choice, "Drop it now", issue 696). So under `never`, the workspace's
+setting included, no CI wait and no local pass hold the merge; only a
+review check-run still in progress (`merge_pr.sh`) and the owner's own
+answer do. What catches a bad merge is
+the root's CI after it (for the workspace, `validate.yml` on `main`,
+which runs every hook and the manifest tool's suite), whose failure shows
+in the sit-rep's line for a failing CI run on the default branch, and the
+nightly check where it is switched on, which runs the shell suites and
+whose failures show in the sit-rep's background-check results.
 
 If CI has since *failed*, **do not dispatch anything off the table.** The
 loop was about to raise a checkpoint here anyway (`checkpoint:merge`, or
@@ -1102,7 +1041,9 @@ boxes) — raise that same checkpoint, with the failing checks quoted
 verbatim in the dialog, so the question the owner answers is "merge, or
 address the CI failure first?" rather than "merge?". Record the answer as
 the ordinary `## Checkpoint` entry (step 6): `**After**: merge` (or
-`findings`, whichever the loop raised) with `**Decision**: address`, which
+`findings`, whichever the loop raised) with `**Decision**: address`, its
+body quoting the failing checks (the `address-findings` handoff quotes
+them too, and that skill's step 2 takes them as an open finding), which
 `next` routes to `address-findings` on the following call — row 22, the
 `if after in ("findings", "merge")` block. `**Decision**: stop` and
 `**Decision**: merge` are the other two answers; `merge`'s vocabulary has
@@ -1120,229 +1061,6 @@ that passed records no entry at all (`merge_pr.sh`'s
 it prints its approval and records nothing; the caveat step 11 repeats),
 so a merge that then fails on CI leaves `next` with no
 newest entry to route on and no `checkpoint:merge-refused` re-route.
-
-**The full pass again, before the merge question** (a workspace issue,
-the issues step 7's pass is for; a project issue has no host pass, step
-4). The owner's words, 2026-11-30: "the host re-runs the full local pass
-before the merge question whenever code changed, or main was merged in,
-since the last pass"; "a trial merge with main before the pre-merge local
-pass: yes". Fix passes after publish run only their own suites (step 4),
-and `merge_pr.sh` merges with `gh pr merge --merge`, so what lands on main
-is the branch merged with main as main stands at the merge. The host
-checks whether the last full pass still stands for that tree and runs it
-again when it does not. It never waits on GitHub.
-
-- **When.** At `action=checkpoint:merge`, once the re-fetch above and
-  step 9a have nothing left to route, before the dialog is shown. And
-  again at every `action=merge` (step 11: the owner's merge answer at
-  `merge` or `findings`, a resumed run included), after step 11's
-  re-fetch and step 9a, before the record push and `merge_pr.sh`: he may
-  answer hours later, and main moves meanwhile. Not when the
-  `## Checkpoint` that holds his merge answer quotes a full-pass failure:
-  he answered a dialog that showed it (the second failure in a row
-  before the question, or a failure after his earlier merge answer), so
-  that answer stands as given for the tree that dialog showed, and the
-  pass does not run again for it while that tree is current: the head
-  and main SHAs of the entry's `Full pass: failed on` line (below; read
-  it with `grep '^Full pass: failed on ' <progress.md> | tail -n 1`) pass
-  the head and main parts of the test a passed line does ("Whether the
-  last pass stands"), with no manifest count condition, which a failed
-  line can lack when the guard failed or the suite never ran.
-  When either moved, the pass runs again, and a failure goes back to him
-  as after his merge answer. A fix round the cold read
-  causes comes back to the first point, so the pass always reads the
-  head that merges.
-- **The record.** Every full pass that passes, step 7's included, writes
-  one line into the body of the `## Checkpoint` that ends it (`publish`,
-  `rounds`, `merge`, `findings` or `merge-refused`):
-
-  ```text
-  Full pass: passed on <head sha>, trial-merged with main <main sha>
-  Full pass: passed on <head sha>, contains main <main sha>
-  Full pass: passed on <head sha>, main <main sha> not merged in
-  ```
-
-  One of the three, with both SHAs in full: `<main sha>` is the
-  `origin/main` tip read once, right after `git fetch origin main`
-  (`cd <worktree> && git fetch origin main && git rev-parse origin/main`),
-  and in step 9 the trial merge, the pass's file list and this line all
-  use that one SHA, never `origin/main` again: a parallel host's fetch
-  can move `origin/main` while the pass runs, and the line would then
-  name a main that was never tested. Step 7's pass lists its files
-  against `origin/main`, as its command shows; its line names the SHA
-  read just before that pass. `contains` when
-  `git merge-base --is-ancestor <main sha> HEAD` exits 0 in the issue's
-  worktree, `trial-merged with` when the pass ran on a trial merge
-  (below), and `not merged in` for step 7's pass on a branch behind main
-  (it makes no trial merge). With the manifest suite (below) the line
-  ends with `; manifest suite: ` and the count line pytest printed. A
-  pass that fails writes the same line with `failed on` in place of
-  `passed on` into the entry that quotes the failure, the host's
-  `address` or the owner's answer at any checkpoint, a trial merge that
-  conflicts included (as `trial-merged with`). A
-  pass at `action=merge` that passes goes straight on to the merge, with
-  no checkpoint to hold its line; when the merge then does not land, the
-  line goes into the next `## Checkpoint` written for this pull request
-  (step 11's failures come back to the merge checkpoint, or to
-  `merge-refused` when the run recorded a merge entry). A run cut off
-  between that pass and the merge runs it again: a cost, not a gap.
-- **Whether the last pass stands.** Read the newest such line
-  (`grep '^Full pass: passed on ' <progress.md> | tail -n 1`). It stands
-  only when `bash $WS_ROOT/.agent/scripts/_bookkeeping.sh --review
-  <worktree> <its head sha> $(git -C <worktree> rev-parse HEAD) <N>` exits 0 (its head is
-  an ancestor of the current head, and only this issue's records and the
-  roadmap changed since; 1, anything else changed, a merge of main
-  included, and 3, cannot tell, mean it does not), and its form is
-  `trial-merged with` or `contains` with a main SHA equal to the current
-  `origin/main` tip after `git fetch origin main`, and, when the branch
-  touches `tools/repos-manifest/`, it carries the manifest suite's count
-  (step 7's pass never does). Main moving by any
-  commit, documentation included, means the pass runs again: telling
-  whether main's change reaches what the pass reads is the same diff the
-  pass starts with. No line, or one that does not stand: the pass runs.
-  When nothing changed and main has not moved, this costs nothing.
-- **The trial merge.** When the head does not contain the current
-  `origin/main`, the pass runs on the branch merged with it, committed in
-  a throw-away worktree under the session's scratchpad, so the issue's
-  worktree, the branch and the pushed head are never touched and no
-  review goes stale. First remove a leftover from a run that was cut off:
-  each path `git worktree list --porcelain` names that ends in
-  `/trial-merge-issue-<N>` is removed with the remove command below, each
-  alone in its command, and `git worktree prune` drops one whose folder
-  is already gone (a scratchpad cleared by a reboot). Then, with the
-  `<main sha>` read above:
-
-  ```bash
-  cd <worktree> && git worktree add --detach <scratchpad>/trial-merge-issue-<N> HEAD
-  ```
-
-  ```bash
-  WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-  cd <scratchpad>/trial-merge-issue-<N> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent claude-code "<your model id>" && git merge --no-ff --no-edit <main sha>
-  ```
-
-  The merge is committed, so `HEAD` in the trial worktree is the merged
-  tree: a suite that reads `HEAD` (one that exports it with `git archive
-  HEAD`) tests what would land, not the branch tip. The commit is made
-  with the host's agent identity on the detached head, so no branch
-  names it; it is never pushed, and git's garbage collection drops it
-  once the trial worktree is removed. `<head sha>` in the record is the
-  branch head the trial worktree was made from, never this merge commit.
-  The Makefile's `pre-commit install` installs only the `pre-commit` hook
-  type (`.pre-commit-config.yaml` names no other), which `git merge` does
-  not run, so the commit runs no hook and needs no `--no-verify`. If the
-  identity script fails, the chain stops before the merge: no pass ran,
-  so nothing passed and no failure of the branch is recorded. Remove the
-  trial worktree (below), fix what the script names, and make the trial
-  merge again; when that cannot be fixed, say so to the owner at the
-  checkpoint instead of answering it, or, at `action=merge`, where he
-  has already answered and no dialog is up, do not merge: stop and
-  report it to him.
-
-  The `git merge` itself has three outcomes, told apart by its exit
-  status and, when that is not 0, by whether `git diff --name-only
-  --diff-filter=U` in the trial worktree lists unmerged files:
-
-  - **Exit 0.** The merge is committed and the pass (below) runs on the
-    merged tree. Only this outcome lets a `Full pass: passed on` line
-    say `trial-merged with`.
-  - **Non-zero, with unmerged files: a conflict.** No pass runs: the
-    conflict is the failure (below), quoted with the files that command
-    lists, and the fix pass merges the recorded `<main sha>` into the
-    branch and resolves it. That merge makes the review stale (step 8),
-    so the loop reviews it like any other change: the one case where the
-    trial merge costs a review round, and the case where the pull request
-    could not merge as it stood.
-  - **Non-zero, with no unmerged files** (a commit-signing failure, for
-    one): an operational failure, not a result of the branch. No pass
-    ran, so nothing passed and no failure of the branch is recorded: no
-    `Full pass:` line, `trial-merged with` or otherwise. Handle it as the
-    identity script's failure above: remove the trial worktree (below),
-    fix what git names, and make the trial merge again; when that cannot
-    be fixed, say so to the owner at the checkpoint instead of answering
-    it, or, at `action=merge`, do not merge: stop and report it to him.
-
-  A failure of the pass itself (a hook or suite) on the trial merge's
-  tree goes back the same way as a conflict. The issue's worktree is not merged with main, so
-  the fix pass could not reproduce it there: the failure entry carries
-  `Full pass: failed on <head sha>, trial-merged with main <main sha>`
-  beside the quote, and the `address-findings` handoff tells the fix
-  pass to merge that line's `<main sha>` into the branch first, after
-  `git fetch origin main` (a commit of its own; never the moving
-  `origin/main`, so the tree is the one that failed), reproduce the
-  failure on that tree with the quoted suite or hook, then fix it. A
-  failure of the manifest suite is reproduced with the guarded command
-  under "The manifest suite" (below), run in the issue's worktree, never
-  a plain `pytest`, which imports the main checkout's code and passes. That merge makes the review stale, as a conflict's does:
-  the cost of a failure the branch alone cannot show. After the pass, the
-  conflict or the operational failure, whatever the result, remove the
-  trial worktree, alone in
-  its command (the owner's rule on deletes):
-
-  ```bash
-  cd <worktree> && git worktree remove --force <scratchpad>/trial-merge-issue-<N>
-  ```
-
-- **The pass.** Step 7's command, run in the trial worktree when one was
-  made, else in the issue's worktree, with step 7's timing (in the
-  background, or with a 600000 ms timeout), with `<main sha>` in place
-  of `origin/main`. In the trial worktree
-  `git diff --name-only <main sha>...HEAD` lists the branch's own files,
-  and the hooks read them as they would merge.
-- **The manifest suite.** When that file list holds a file under
-  `tools/repos-manifest/`, the pass also runs the manifest tool's `pytest`
-  suite, which no hook runs (owner, 2026-11-30: "the manifest tool's test
-  suite runs locally before a merge when the branch touches the tool:
-  yes"). It runs here only, not in step 7's pass, so its cost is spent
-  once per tree that merges. It must import the tree's own code: the main
-  checkout's venv has the tool installed editable from the main checkout,
-  so a plain run passes silently on main's code. The guard line stops the
-  chain, with a message, when the import comes from anywhere else:
-
-  ```bash
-  cd <the tree the pass runs in> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
-    && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
-    && <main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests
-  ```
-
-  A failed guard or import is a failed pass. The suite needs `pytest` and
-  `PyYAML` in that venv, `vcs` on `PATH` (without it the `vcs` fixture
-  fails, not skips) and, for the tests marked `colcon`, `colcon` and
-  `cmake` (they skip without them). A test skipped for a missing tool is
-  said in the dialog and the hand-back: skipped, never passed. Its local
-  cost is not yet measured: the one run so far (2026-12-01, on a machine
-  other suites were sharing) reached about 18% in about 10 minutes and
-  was stopped, so a full run is expected to take well over the 12 to 13
-  minutes of CI's job and past the Bash tool's 600000 ms limit. Run it in
-  the background and wait for its exit, and give its time in the
-  hand-back: the first full run is the measurement. The Python
-  3.10 run stays CI's.
-- **A failure before the merge question** (at `action=checkpoint:merge`):
-  as in step 7, the host fixes nothing and shows no dialog. It records
-  `**After**: merge`, `**Decision**: address`, `**Decided-by**: host (the
-  full pass failed before the merge question; the owner's 2026-11-13
-  rule sends a failure back as findings)`, quoting each failing hook or
-  suite with its failing lines, or the trial merge's conflict, and the
-  `address-findings` handoff quotes the same. `next` routes `address` at
-  `merge` to `address-findings` (row 22), and the loop comes back here
-  with a fresh pass on the new head. A second failure in a row is the
-  owner's, by step 7's "It fails again", read from this pull
-  request's `merge`, `findings` and `merge-refused` entries alone, so a
-  `publish` checkpoint between does not reset it: the host shows the merge dialog with the failure quoted.
-- **A failure after his merge answer** (at `action=merge`): no merge. The
-  host shows the checkpoint he answered (`merge`, or `findings`) again,
-  with the failure quoted, as for a CI failure (above), and records his
-  new answer as a `## Checkpoint` (`**Decided-by**: owner`) that quotes
-  the failure; on `address` the handoff quotes it too, with the merge of
-  the recorded `<main sha>` first when the pass ran on a trial merge (above). A `merge` answer
-  to that dialog stands as given, like one to the second-failure dialog
-  before the question: the pass does not run again for it while that
-  tree is current (its entry quotes the failure and carries its
-  `Full pass: failed on` line, which is what a resumed host reads,
-  "When" above).
-- **What remains.** Main can still move between the pass and the merge
-  itself (the pass's own minutes and `merge_pr.sh`'s run). A clash then
-  shows on main and in the sit-rep's line for a failing CI run on main.
 
 `triage-reviews` with only the local review as
 a source still writes `## Integrated Review` — the only entry type that
@@ -1379,8 +1097,7 @@ entry routes through `next` as below, and the loop comes back to a
 merge answer stands when 9a has nothing to route (step 1 said `yes`),
 and when it was given after 9a said no cold read is possible (item 2,
 neither agent available): 9a does not run again for that answer, so the
-owner is asked once, not in a loop. Step 9's full pass before the merge
-question runs after 9a, once it has nothing left to route.
+owner is asked once, not in a loop.
 
 Nothing new is stored for "once": the record is the cold read's own
 entry on the timeline, checked first.
@@ -1535,17 +1252,8 @@ and call `next` again (after that triage it may raise `checkpoint:findings`
 rather than the merge checkpoint). When the answer was `merge` at a
 `findings` checkpoint, step 9a runs next, before `merge_pr.sh` (step 9a
 says when the answer stands), except for a merge answer given after 9a
-said no cold read is possible, which stands as given. Then, for a
-workspace issue, at every `action=merge` (a resumed run's too), step 9's
-"The full pass again, before the merge question" checks whether the last
-full pass still stands for the head and the current `origin/main`, and
-runs it again, on a trial merge when main moved, when it does not. A
-failure there does not merge: it goes back to him at the checkpoint he
-answered, with the failure quoted (step 9). A merge answer he gives to
-a dialog that quoted a full-pass failure (that one, or the second failure
-in a row before the question) stands as given, and the pass does not run
-again for it while the head and main that dialog showed are current
-(step 9, "When"). Before
+said no cold read is possible, which stands as given. No local pass
+runs on his merge answer (step 9). Before
 `action=merge` (row 21), still in the worktree, push the outstanding
 record commits and check that nothing is left unpushed or uncommitted
 (step 10). Then `cd` to this session's root: the `root=`

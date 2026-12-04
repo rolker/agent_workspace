@@ -927,12 +927,11 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `**Depth**` line. "Once" is read from that entry since the pull request's start
   (`review_progress.sh cold-read --pr <M>`, `pr_start.py`); nothing else is stored. The cold read's
   `## Local Review` routes as any PR-mode review: approved to `triage-reviews`, otherwise
-  `address-findings`, the re-review, then triage. Then, for a workspace issue, the host's full pre-commit
-  pass runs again when code changed or main moved since the last one, on the branch merged with current
-  main in a throw-away worktree (nothing pushed, the head unchanged), with the manifest tool's test
-  suite when the branch touches the tool; it is checked again on the owner's merge answer. Each pass that
-  passes writes its head and main SHAs into a `## Checkpoint` body, which is how the next check tells
-  whether it still stands (step 9).
+  `address-findings`, the re-review, then triage. The host runs no full local pre-commit pass, before
+  the push or before the merge (owner, 2026-12-04, issue 696: "This is the kind of test I don't want to
+  have to wait on, especially if we run it nightly"); dispatched passes run the suites that test what
+  they changed (the manifest tool's suite when they change the tool), and CI on `main` and the nightly check where it is switched on (the shell suites; its
+  failures show in the sit-rep's background-check results) catch the rest after the merge.
 - **The host checks the exit, not the sub-agent's word.** `dispatch_phase.sh --check-exit` compares the
   count of entries of the phase's type before and after, and returns `OK`, `PARTIAL`, `FAILED` or
   `MISSING`; anything but `OK` goes to the `phase-failed` checkpoint: retry or stop, or take over, which
@@ -1010,8 +1009,11 @@ Status: `decided`
   Every run prints the value and its source, and a value that is not `wait` or `never` refuses the
   merge with exit 2 before anything is pushed. Under `wait` the script waits for CI on the reviewed
   head, not on whatever the head has moved to. Under `never` it reads no CI verdict and does not wait
-  for CI, and CI holds the merge only where the hosting service itself requires the checks; the
-  workspace backs that with its local full pass before the merge, and its CI (`validate.yml`) runs
+  for CI, and CI holds the merge only where the hosting service itself requires the checks. The
+  workspace is on `never` with no local pass before the merge (issue 696): a bad merge is caught after
+  it, by its CI (`validate.yml`, every hook and the manifest tool's suite), shown in the sit-rep's line
+  for a failing CI run on the default branch, and by the nightly check where it is switched on (the
+  shell suites), shown in the sit-rep's background-check results. That CI runs
   after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so
   `ci_wait=wait` no longer works for the workspace (no check registers on its pull requests, and the
   merge script waits 120 s and refuses) unless the pull-request trigger returns; a project that chooses
@@ -1501,6 +1503,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Sessions and roots | The status line bullet: `agent_status.sh` decides the scope by the session's folder, which the draw script records once in scope, not by the shell's current folder (round 1 review of issue 649) | #649 | 1486 |
 | 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
 | 2026-12-04 | Background checks | Issue 700: `test_suite` clones its default branch anonymously from the public address (from the origin through `extract_gh_slug`; none: skipped) in the clean environment, bounded, instead of copying the main checkout; the runner's fetch bullet becomes "Nothing fetches", `BG_FETCH` gone. Detail stays in the knowledge note | #700 | 1557 |
+| 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge; the manifest tool's suite moves to the dispatched pass that changes the tool; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
 
 ## Glossary
 

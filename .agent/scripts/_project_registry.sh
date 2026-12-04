@@ -152,9 +152,10 @@
 #                           for CI on this project's pull requests before
 #                           merging (issue 550). Absent is 'wait'. 'never'
 #                           reads no CI verdict (a review check-run still in
-#                           progress still holds the merge); a project has
-#                           no local full pass, so with 'never' its CI, if
-#                           it runs after the merge, is its only check.
+#                           progress still holds the merge); no root has a
+#                           local pass before the merge (issue 696), so with
+#                           'never' its CI, if it runs after the merge, and
+#                           a nightly check where it is switched on, are its checks.
 #                           Per machine like every key here: set it on each
 #                           machine (a machine without it waits). The
 #                           workspace's own value is the tracked

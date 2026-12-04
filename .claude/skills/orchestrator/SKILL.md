@@ -75,8 +75,8 @@ else waits for the owner, written `**Decided-by**: owner`.
 | `issue-actions` | `proceed` | anything that changes scope |
 | `plan` | `proceed`, `revise`; at the plan checkpoint raised after a merge, `proceed` only under run-issue step 13's conditions (the plan unchanged since its last review, and naming a part not yet delivered), otherwise `revise` | — |
 | `publish`, `rounds` | `publish`, `address` | — |
-| `findings` | `address` | `merge` (deferring open findings); every answer to a `findings` dialog shown again because the full pass failed after his merge answer (`run-issue` step 9) |
-| `merge` | `address`, only for a full pass that failed before the merge dialog was shown (`run-issue` step 9) | every other answer |
+| `findings` | `address` | `merge` (deferring open findings) |
+| `merge` | — | every answer |
 | `merge-refused` | — | every answer |
 | `phase-failed` | `retry` | `takeover` |
 | `unexpected` | only when the state is one of the other checkpoints under a name the table missed: that checkpoint's `**After**` and an allowed token; or the newest entry is a `restart` checkpoint (recipe (a); its comment is checked for first and, when not there, still waits for his yes) | otherwise |
@@ -85,22 +85,14 @@ While the manifest work's dated lighter review level is in force (until the Roll
 
 A host answer that repeats does not loop without the owner: after two
 host `retry` answers in a row for the same phase, two host `revise`
-answers at `plan` in a row, two host `address` answers at `rounds` in
-a row (each one a review round past the limit), or a full pass that fails
-when the previous full-pass result was a failure too (`run-issue` step 7;
-a failure followed by a `## Checkpoint` with `**Decision**: publish` is
-not the previous result, except for the pass before the merge question,
-whose previous result is read from this pull request's `merge`,
-`findings` and `merge-refused` entries alone; a `merge` answer resets it only once that merge landed; a host `address` answer to a failed full pass
-does not count toward the two at `rounds`), that checkpoint's next answer
-is the owner's.
+answers at `plan` in a row, or two host `address` answers at `rounds`
+in a row (each one a review round past the limit), that checkpoint's next
+answer is the owner's.
 Count the `**Decided-by**: host` checkpoints on the timeline, not from
 memory, so a resumed session counts the same.
 
 `stop` is open to the host at every checkpoint except `merge` and
-`merge-refused`, where every answer, `stop` included, is the owner's
-(but for the host's `address` above for a full pass that failed before
-the merge dialog was shown); a
+`merge-refused`, where every answer, `stop` included, is the owner's; a
 host `stop` is recorded `**Decided-by**: host (<reason>)` like any other
 host answer. A host-answered checkpoint
 never lets the host do a phase's work itself. A host answer that hits one

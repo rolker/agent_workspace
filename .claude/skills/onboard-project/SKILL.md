@@ -111,8 +111,9 @@ for CI on this project's pull requests, `wait` (absent, the default) or
 `never`. Onboarding does not ask it; it is the project's choice, set when
 the project makes it (`project_setting.sh set <settings-name>
 ci_wait=never`), per machine like every key there, so a machine without it
-waits. A project has no local full pass: with `never`, what its own CI
-checks after the merge, if it runs there, is its only check. The report
+waits. No root has a local pass before the merge (issue 696): with
+`never`, what its own CI checks after the merge, if it runs there, and a
+nightly check where it is switched on, are its checks. The report
 shows the value in use:
 
 ```bash
