@@ -1607,3 +1607,12 @@ Part (c) is well grounded in the merged code and its interface changes are sound
 **Decided-by**: host (plan review needs-work: five must-fixes, all mechanism; the four interface choices accepted as mechanism, listed for the owner's veto)
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 09:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`
+
+Revised part (c) after the plan review of 084e5060: newest findings first with new ones never cut by the cap, `background_root=` and an absolute `background_script=`, exact id and fingerprint with safe quoting and no offer for a control-character id, a parent root prints `background=off`, stale means more than 48 hours (tested at 47, 48 and 49), skipped lines say earlier findings are not shown, and the step 5 call sits inside the `pr_source` guard. Parts (a), (b) and (d) untouched.
