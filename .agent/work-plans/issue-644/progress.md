@@ -1524,3 +1524,13 @@ Read the entries after the Integrated Review at e0524b20. The PR has no reviews 
 **Decision**: merge
 
 Owner chose "Merge (Recommended)" for PR #659 (part 2 of #644).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part (c) is only an outline in the plan, and the plan changed after its last review; the owner said "yes, start part c")
+**After**: plan
+**Decision**: revise
+
+Plan part (c) in full (the sit-rep reads the nightly results), against what parts (a) and (b) merged.
