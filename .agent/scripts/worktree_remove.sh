@@ -590,7 +590,8 @@ done
 # failed status, or one that exits 0 but writes anything on stderr, counts
 # as "cannot tell" and is refused like a dirty entry; git's first stderr
 # line is shown, never matched (#691: its wording is not a contract); git's
-# tracing is switched off for that call, so GIT_TRACE=1 is no warning. An
+# tracing and an fsmonitor hook are switched off for that call, so neither
+# reads as a warning. An
 # ignored folder git cannot open writes nothing (git never opens it), so a
 # root-owned build/ does not block removal.
 declare -a DIRTY_DESTS=()
@@ -601,15 +602,18 @@ for _i in "${!ENTRY_DESTS[@]}"; do
     [ -n "${ENTRY_OWNERS[$_i]}" ] || continue
     _dest="${ENTRY_DESTS[$_i]}"
     _status_rc=0
-    # Git's own tracing (GIT_TRACE*, set in the caller's environment, or
-    # trace2 targets in config) writes to stderr too; it is switched off
-    # for this one call so only a warning about the tree counts.
+    # Git's own tracing (GIT_TRACE* in the caller's environment, trace2
+    # targets in the global or system config) and a core.fsmonitor hook
+    # write to stderr too; they are switched off for this one call so only
+    # a warning about the tree counts. trace2 targets in config are read
+    # before -c applies, so they are switched off by the environment
+    # (GIT_TRACE2*=0 wins over config); the fsmonitor by -c.
     _porcelain="$(
         for _v in $(compgen -e); do
             case "$_v" in GIT_TRACE*) unset "$_v" ;; esac
         done
-        git -c trace2.normalTarget=false -c trace2.perfTarget=false -c trace2.eventTarget=false \
-            -C "$_dest" status --porcelain 2>"$_status_err"
+        export GIT_TRACE2=0 GIT_TRACE2_PERF=0 GIT_TRACE2_EVENT=0
+        git -c core.fsmonitor=false -C "$_dest" status --porcelain 2>"$_status_err"
     )" || _status_rc=$?
     if [ "$_status_rc" -ne 0 ] || [ -s "$_status_err" ]; then
         UNREAD_DESTS+=("$_dest")

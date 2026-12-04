@@ -343,11 +343,31 @@ rc=0; out="$(GIT_TRACE=1 GIT_TRACE2=1 GIT_TRACE2_PERF=1 GIT_TRACE_SETUP=1 GIT_TR
 check "traced: exit 0" test "$rc" -eq 0
 check "traced: the worktree directory is gone" test ! -e "$wt"
 check "traced: not refused as unreadable" bash -c '! grep -q "cannot read all of" <<<"$1"' _ "$out"
+# trace2 targets are read from the global and system config only (a
+# repository's own config is ignored for them), so the target is set in a
+# global config of the test's own (GIT_CONFIG_GLOBAL), never the real one.
 sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
-git -C "$sb" config trace2.normalTarget 2
+gcfg="$(mktemp -p "$SANDBOX")"
+printf '[trace2]\n\tnormalTarget = 2\n\tperfTarget = 2\n\teventTarget = 2\n' > "$gcfg"
+check "fixture: the global trace2 target writes to git status's stderr" \
+    bash -c '[ -n "$(GIT_CONFIG_GLOBAL="$1" git -C "$2" status --porcelain 2>&1 >/dev/null)" ]' _ "$gcfg" "$wt"
+rc=0; out="$(GIT_CONFIG_GLOBAL="$gcfg" run_remove "$sb" 2>&1)" || rc=$?
+check "trace2 in the global config: exit 0" test "$rc" -eq 0
+check "trace2 in the global config: the worktree directory is gone" test ! -e "$wt"
+
+# Review suggestion (#691): a core.fsmonitor hook's stderr is no warning
+# about the tree either (and --force would also skip the dirty check).
+echo "TEST: an fsmonitor hook that writes to stderr does not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+hook="$sb/fsmon-hook"
+printf '#!/usr/bin/env bash\necho "fsmonitor: daemon unreachable" >&2\nexit 1\n' > "$hook"
+chmod +x "$hook"
+git -C "$sb" config core.fsmonitor "$hook"
+check "fixture: the hook writes to git status's stderr" \
+    bash -c '[ -n "$(git -C "$1" status --porcelain 2>&1 >/dev/null)" ]' _ "$wt"
 rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
-check "trace2 in the repository's config: exit 0" test "$rc" -eq 0
-check "trace2 in the repository's config: the worktree directory is gone" test ! -e "$wt"
+check "fsmonitor hook: exit 0" test "$rc" -eq 0
+check "fsmonitor hook: the worktree directory is gone" test ! -e "$wt"
 
 echo "TEST: an entry that is genuinely absent is skipped, the rest removed"
 sb="$(make_sandbox)"; c="$sb/worktrees/workspace/issue-workspace-7"
