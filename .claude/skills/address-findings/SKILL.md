@@ -105,35 +105,7 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
   address — run `review-code --branch` (pre-push) or `triage-reviews`
   (post-PR) first" and exit without a commit. Do **not** act on other entry
   types.
-- **A host full-pass failure** — when the handoff, or the newest
-  `## Checkpoint` entry (`**After**: publish`, `rounds`, `merge` or
-  `findings`, `**Decision**: address`), quotes a failure of the host's
-  full pre-commit pass (`run-issue` step 7, or step 9's pass before the
-  merge question, a conflict of its trial merge with main included;
-  whenever the entry says the pass ran `trial-merged with main <main
-  sha>`, a conflict or any other failure, the fix first merges that
-  `<main sha>` into the branch, after `git fetch origin main` (a commit
-  of its own, never the moving `origin/main`): a conflict is resolved in
-  that merge, and any other failure is reproduced on that tree with the
-  quoted suite or hook, then fixed; a failure of the manifest tool's
-  suite is reproduced with run-issue step 9's guarded command
-  (`PYTHONPATH` set to the worktree's `tools/repos-manifest/src` and the
-  import guard before `pytest`), never a plain `pytest`, which imports
-  the main checkout's code and passes; that merge makes the review stale, as a conflict's
-  does), that failure is an open finding only while no
-  `## Implementation` entry with `**Status**: complete` follows the
-  checkpoint that quotes it. Once one does, a fix pass has answered it: a
-  later pass (a changes-requested review of that fix routes here with no
-  new checkpoint) does not act on it again or name it in `**Addressed**`,
-  even when its handoff still quotes it. A `partial` or `failed`
-  `## Implementation` leaves it open, so a retry still fixes it. The
-  headings and statuses in file order tell which:
-  `grep -nE '^(## |\*\*Status\*\*)' <progress.md>`. While open, it
-  counts in addition to `open` and even when `open` is empty (an approved
-  review leaves it empty). Act on it in step 3 like any other finding,
-  with no box to check (skip 3.4 for it), and list it under Actions in
-  step 5.
-- **`open` is empty and no host full-pass failure is open** — report
+- **`open` is empty** — report
   "nothing to address — the latest review has no open actions" and exit
   without a commit.
 
@@ -202,14 +174,13 @@ already ran, plus any suite the changes touch). This is not a full
 `review-code` — it's a sanity pass before handing to the re-review.
 
 A dispatched pass whose handoff carries the hook rule (step 3) runs no
-full pre-commit pass over the branch: that pass is the host's, before
-the push (`run-issue` step 7) and again before the merge question when
-code changed or main moved (step 9). Whether CI also checks the branch's
-pushes after publish depends on the root's own CI setup: where it runs on
-them, it is a gate on the merge only where the root's `ci_wait` is
-`wait` (`run-issue` step 9); where it does not, as for the workspace,
-whose CI runs on `main` after the merge and daily, the host's full pass
-is the check before the merge. Follow the rule as the handoff prints it: run the
+full pre-commit pass over the branch, and the host runs none either
+(owner, 2026-12-04, issue 696). Whether CI checks the branch's pushes
+after publish depends on the root's own CI setup: where it runs on them,
+it is a gate on the merge only where the root's `ci_wait` is `wait`
+(`run-issue` step 9); where it does not, as for the workspace, whose CI
+runs on `main` after the merge and daily, that CI and the nightly check
+catch a failure after the merge. Follow the rule as the handoff prints it: run the
 suites that test what you changed, each on its own with
 `bash <worktree>/.agent/scripts/tests/<suite>`, the issue worktree's own
 copy (never `$WS_ROOT`'s, which is the main checkout's): for each script
@@ -219,14 +190,14 @@ and every suite that names the script's file, which one grep lists:
 `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`;
 `test_skill_paths.sh` when you changed skill or knowledge text; and any
 suite file you changed. A suite that reaches a script only through
-another script or an import is left to the host's full pass. A changed
+another script or an import is left to CI on `main` after the merge
+and the nightly check. A changed
 script with no suite of its own gets none; name it in step 5's entry. If a suite fails, fix the cause (a commit
 of its own) and run that suite again before step 5. Step 5's entry names
-each suite you ran with its result line and says the full pass was left
-to the host. A run of every suite takes about 4 minutes at 4 jobs (240 s),
-against 14 to 18 minutes at one job (824 to 1069 s), measured 2026-11-13
-on a 16-CPU machine; that cost is why it runs only at those two points,
-not in each pass.
+each suite you ran with its result line. A run of every suite takes
+about 4 minutes at 4 jobs (240 s), against 14 to 18 minutes at one job
+(824 to 1069 s), measured 2026-11-13 on a 16-CPU machine; that cost is
+why no pass runs them all.
 
 ### 5. Write the `## Implementation` entry
 
@@ -260,13 +231,9 @@ ENTRY
 `**Branch**`/`**PR**` line is required — without it the entry's
 correlation parses as null. `**Addressed**` names the source entry's type
 and correlation SHA so a reader (and the next review's round counter) can
-tie the two together. When the pass acted on a host full-pass failure
-(step 2), `**Addressed**` names it, never left empty (`next` tells this
-pass from the implement pass by that field), as
-`**Addressed**: host full pass at <head sha> (Checkpoint <its When>)`,
-followed by the review entry as above when that entry's open boxes were
-worked too. Every finding
-from the source entry, and a quoted host-pass failure, appears under
+tie the two together; it is never left empty (`next` tells this pass
+from the implement pass by that field). Every finding
+from the source entry appears under
 Actions, either fixed-and-checked or deferred-checked-with-reason. Do not
 push here; the calling session decides when to push.
 
@@ -274,12 +241,13 @@ The entry is committed like the fixes: with every hook, or, in a
 dispatched pass whose handoff carries the hook rule, with
 `SKIP=validate-script-tests` too (step 3). It touches only the issue's
 work-plan directory, which `validate-script-tests` excludes either way.
-The checks on a dispatched pass's commits are the host's full pass before
-the push and again before the merge question when code changed or main
-moved, and CI where the root's own CI setup runs it: the workspace's
+The checks on a dispatched pass's commits are the suites it ran and CI
+where the root's own CI setup runs it, with no host pass (owner,
+2026-12-04, issue 696): the workspace's
 (`make lint`, every hook on all files) runs on `main` after a merge,
 daily and when started by hand, no longer on pull requests; a root whose
-CI runs on its pull requests checks each push too. `merge_pr.sh` waits
+CI runs on its pull requests checks each push too; the nightly check,
+once on, comes after the merge. `merge_pr.sh` waits
 for CI only where the root's `ci_wait` is `wait` (the default;
 `$WS_ROOT/.agent/scripts/ci_wait.sh` prints a root's value).
 
