@@ -1865,3 +1865,13 @@ This is the first triage of #688 (part (c) of #644: the sit-rep shows the nightl
 **Decision**: merge
 
 Owner chose "Merge (Recommended)" for PR #688 (part (c) of #644).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part (d) is only an outline in the plan; the owner said "yes, start part d")
+**After**: plan
+**Decision**: revise
+
+Plan part (d) in full (the nightly timer), against what parts (a) to (c) merged.
