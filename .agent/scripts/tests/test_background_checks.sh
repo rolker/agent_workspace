@@ -62,6 +62,13 @@ assert_contains() {
 
 SANDBOX="$(mktemp -d)"
 BG_PIDS=()
+# Drop <pid> from BG_PIDS: called once a background process has been
+# stopped and collected, whose pid may then be reused.
+forget_bg_pid() {
+    local p keep=()
+    for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && [ "$p" != "$1" ] && keep+=("$p"); done
+    BG_PIDS=(${keep[@]+"${keep[@]}"})
+}
 cleanup() {
     local p
     for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
@@ -485,6 +492,9 @@ test_lock_held() {
     # Stopping the holder frees the lock: no child of it is left holding it.
     kill "$holder" 2>/dev/null || true
     wait "$holder" 2>/dev/null || true
+    # Collected now, so its pid may be reused: the exit cleanup must not
+    # signal it.
+    forget_bg_pid "$holder"
     assert_eq "the holder's process was the one holding the lock" "free" \
         "$(flock -n "$d/store/.lock" true 2>/dev/null && echo free || echo held)"
 }
@@ -1241,13 +1251,17 @@ start_runner() {
 }
 
 # Stop the fixture's own leftover process, whose pid is in <pid file> (a
-# check's child that outlived the runner), if it is still a running
-# `sleep`; prints 1 when it was, 0 when not. Never matches another
-# process by its command line, so a parallel test run is left alone.
+# check's child that outlived the runner), if it is still running; prints
+# 1 when it was, 0 when not. The fixture starts that process with
+# BG_TEST_LEFTOVER=<sandbox dir> in its environment, a value no other
+# process carries, and only a pid whose environment holds exactly that
+# is signalled: a reused pid, the real nightly runner or a parallel test
+# run is left alone (#706).
 stop_leftover() {
-    local p
+    local p mark="$2"
     p="$(cat "$1" 2>/dev/null || true)"
-    if [ -n "$p" ] && [ "$(ps -o comm= -p "$p" 2>/dev/null)" = sleep ]; then
+    if [ -n "$p" ] && [ -n "$mark" ] \
+        && grep -qzxF -- "BG_TEST_LEFTOVER=$mark" "/proc/$p/environ" 2>/dev/null; then
         kill "$p" 2>/dev/null || true
         echo 1
     else
@@ -1261,7 +1275,7 @@ test_interrupt_stops_the_run() {
     for sig in INT TERM; do
         d="$(make_sandbox)"
         marker="$d/marker"
-        mkcheck "$d" waiter 'needs:\n' "        sleep 37 & echo \$! > '$d/waiter.pid'; touch '$marker'; wait"
+        mkcheck "$d" waiter 'needs:\n' "        env BG_TEST_LEFTOVER='$d' sleep 37 & echo \$! > '$d/waiter.pid'; touch '$marker'; wait"
         mkcheck "$d" after 'needs:\n' '        exit 0'
         settings "$d" "background_checks=example waiter after"
         make_single_project "$d" alpha example >/dev/null
@@ -1274,7 +1288,7 @@ test_interrupt_stops_the_run() {
         code=130; [ "$sig" = TERM ] && code=143
         assert_eq "$sig: the runner exits $code" "$code" "$rc"
         assert_eq "$sig: at once (took ${took}s)" "yes" "$([ "$took" -lt 10 ] && echo yes || echo no)"
-        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover "$d/waiter.pid")"
+        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover "$d/waiter.pid" "$d")"
         assert_eq "$sig: the finished check is written" "ran: " "$(st "$d" _workspace example)"
         assert_eq "$sig: the cut check" "failed: interrupted ($sig)" "$(st "$d" _workspace waiter)"
         assert_eq "$sig: the check not started" "skipped: run interrupted ($sig)" "$(st "$d" _workspace after)"
@@ -1350,7 +1364,6 @@ test_leftover_worker_stopped() {
     sleep 3
     worker="$(cat "$pidfile" 2>/dev/null || true)"
     assert_eq "the worker is gone" "no" "$([ -n "$worker" ] && kill -0 "$worker" 2>/dev/null && echo yes || echo no)"
-    [ -z "$worker" ] || kill "$worker" 2>/dev/null || true
     assert_eq "nothing was written after the check" "no" "$(grep -q leaked "$p/README" && echo yes || echo no)"
     assert_eq "leaver ran" "ran: " "$(st "$d" alpha leaver)"
 }
@@ -1375,7 +1388,6 @@ EOF
     assert_eq "holder ran" "ran: " "$(st "$d" _workspace holder)"
     left="$(cat "$d/holder.pid" 2>/dev/null || true)"
     assert_eq "the describe leftover is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
-    [ -z "$left" ] || kill "$left" 2>/dev/null || true
 }
 
 test_git_dir_from_the_caller_ignored() {
@@ -1685,7 +1697,6 @@ EOF
     assert_eq "the check ran" "ran: " "$(st "$d" _workspace carder)"
     left="$(cat "$d/worker.pid" 2>/dev/null || true)"
     assert_eq "the worker is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
-    [ -z "$left" ] || kill -KILL "$left" 2>/dev/null || true
 
     # A stop during the probe: the card command itself ignores TERM and
     # holds its stdout; the stop is not held for the probe's 30 s.
@@ -1694,7 +1705,7 @@ EOF
     cat > "$d/card" <<EOF
 #!/usr/bin/env bash
 trap '' TERM
-sleep 33 &
+env BG_TEST_LEFTOVER='$d' sleep 33 &
 echo \$! > '$d/worker.pid'
 touch '$d/marker'
 wait
@@ -1710,7 +1721,7 @@ EOF
     assert_eq "stop: the runner exits 143" "143" "$rc"
     assert_eq "stop: at once (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
     assert_eq "stop: interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
-    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid")"
+    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid" "$d")"
 }
 
 # Run the tests named as arguments, or every test.
