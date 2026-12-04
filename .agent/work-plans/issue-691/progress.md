@@ -313,3 +313,13 @@ All six round-1 suggestions are addressed. Lead checked: the git log probe with 
 - [ ] (suggestion) The first merge is still unbound; pass --match-head-commit "$HEAD_NOW" there too, or open a follow-up issue (this gap predates the branch) — `.agent/scripts/merge_pr.sh:2521`
 - [ ] (suggestion) For a cross-repository PR, _current_head reads origin/$PR_BRANCH, which can be a same-named upstream branch; now that it feeds --match-head-commit, use headRefOid when PR_CROSS_REPO is true (fails safe: a valid retry is refused) — `.agent/scripts/merge_pr.sh:1797`
 - [ ] (suggestion) Stale test comment "only the walk up finds it": the walk-up is gone, replaced by lstat's errno — `.agent/scripts/tests/test_sitrep_background.sh:273`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved with suggestions only; the full pre-commit pass passed)
+**After**: publish
+**Decision**: publish
+
+Full pre-commit pass on the head: passed (exit 0); main has not moved. Round 2's four suggestions go to the merge question.
