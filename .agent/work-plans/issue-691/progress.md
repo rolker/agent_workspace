@@ -234,3 +234,25 @@ Not run: test_ros2_colcon.sh (its `_pr_base` assertion at 422 is the tag refusal
 Commands (excluding tests/): `grep -rnE 'grep -[a-zA-Z]*q[a-zA-Z]* .*(denied|not found|No such|unable|failed|error|refused|mergeable|unverified|exist|already)'`, `grep -rnE '(==|=~) \*?"?[^"]*(denied|No such|...)'`, `grep -rnE 'grep [^|]*(\$_?[a-z_]*err|\$out|errf|stderr)'`, `grep -rnE 'case "?\$\{?[a-z_]*(err|msg|out)'`, `grep -rnE '2>&1[^|]*\| *grep -[a-zA-Z]*q'`, `grep -rnE '\*"[A-Za-z][^"]*"\*\)'` over `.agent/scripts .agent/background_checks .agent/project_types .claude/hooks`, and Python `" in <err|out>` over `tools/repos-manifest/src` plus those folders.
 - New find, not fixed: `merge_pr.sh:463` `query_pr` matches gh's wording ("Could not resolve to", "not found", "404", ...) to tell a missing PR from an auth or network failure. It fails closed (an unmatched not-found asks for `--type`), and its comment says so. A fact-based fix (GraphQL `errors[].type == NOT_FOUND`, or `gh api -i` status) needs every merge_pr test's fake gh reworked and a check against real GitHub, so it is left for the host to decide: fold in or follow-up.
 - Keep: `cross_model_review.sh:786` (`flock --version | grep util-linux`, a feature probe on version output, not an error message); `project_integration_audit.sh:1004` (`^FAIL:` from our own script, a key line); `main.py:163`, `sync.py:95` (message-only, as the plan decided).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-691 at `c008ad63`
+**Base**: main
+**Depth**: Standard (reason: touches principles_review_guide.md (governance) and merge_pr.sh / worktree_remove.sh; ~300 code lines across 12 files)
+**Must-fix**: 0 | **Suggestions**: 6
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static (shellcheck clean on 8 changed .sh; flake8 only pre-existing E203 on untouched lines), governance, plan drift (none beyond the plan's own corrections), Claude adversarial (ran 6 suites, all pass; new tests fail on old code), cross-model gemini + codex (both completed). Seventh site `merge_pr.sh:463` query_pr (gh wording decides not-found vs auth/network): fails closed; leaving it is acceptable only with a follow-up issue opened before merge, since it breaks the rule this PR writes down. Not counted as a defect.
+
+### Findings
+- [ ] (suggestion) Partial-clone branch catches every failed search: a bad model regex (git exits 128) reads as "partial clone, may be short" and counts in short_answers; search_changes (git log --grep) never needs blobs, so the label is never right there. Limit it to search_files, or test the pattern first — `.agent/background_checks/done_not_closed_lib/evidence.py:180`
+- [ ] (suggestion) The single unknown-kind message always says "the adapter's NOTE above says so", but origin answering with no such ref prints no NOTE; make it conditional ("if a NOTE is above") — `.agent/scripts/_pr_base.sh:132`
+- [ ] (suggestion) Any failed merge now waits up to MERGE_PR_CI_GRACE_SECONDS and retries: stop at once when `_pr_state` is CLOSED, and say the wait in the PR body. The retry is not bound to the gated head (no `--match-head-commit`; pre-existing, window now wider): open a follow-up — `.agent/scripts/merge_pr.sh:2509`
+- [ ] (suggestion) The walk-up turns non-ENOENT lookup errors into "none" (Codex reproduced ENAMETOOLONG reaching searchable /tmp); the old stat check said unknown. Treat only a not-found as missing, e.g. via an errno-reporting lookup — `.agent/scripts/sitrep_background.sh:209`
+- [ ] (suggestion) mr-1/mr-2 do not assert rc 0, and the MERGED-after-retry branch has no case — `.agent/scripts/tests/test_merge_pr_gate.sh:2786`
+- [ ] (suggestion) The chmod-000 ignored-folder case has no root skip and no restore if removal fails — `.agent/scripts/tests/test_worktree_remove.sh:326`
