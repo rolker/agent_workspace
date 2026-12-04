@@ -264,3 +264,30 @@ Specialists: shellcheck clean on the 5 changed shell files; governance (design.m
 - [x] Test gaps: failed copy, no-banner failure, SSH_ASKPASS stripped, whitespace-only BG_TEST_SUITE_CMD, sit-rep fixture for the finding and the skip — `.agent/scripts/tests/test_test_suite_check.sh`, `.agent/scripts/tests/test_sitrep_background.sh`
 
 Suites run (each on its own, this worktree): `test_test_suite_check.sh` 119 passed, 0 failed; `test_background_checks.sh` 297 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed. Not run: `test_background_checks_timer.sh` (denied by the permission classifier in the first pass; the timer script is unchanged). The full pass is left to the host. No process left running after the suites.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 15:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-693 at `63c8a92f`
+**Base**: main
+**Depth**: Deep (reason: whole-branch classification as in round 1; the fix diff since `7f649ef9` reviewed for each round-1 must-fix)
+**Must-fix**: 2 | **Suggestions**: 9
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 5), not rising; fix and ship rather than another full round
+
+All 5 round-1 must-fix items are fixed, each with a test: the failing steps in make_copy (`|| return 1` and the push URL read back); remove_tree chmods directories only; a known failure is carried on a fetch-failed night (exit 0); the stop path uses KILL_GRACE/STOP_WAIT of 10 and re-checks STOPPED after the CHILD is set; the fetch uses `--no-tags` and an explicit refspec. Round-1 suggestions were addressed as well. Ran shellcheck (clean), test_test_suite_check.sh (119 passed), test_sitrep_background.sh (111 passed) and test_background_checks.sh (297 passed); nothing was left running. Gemini and Codex both completed. A sandbox repro of the refmap and pruneTags behaviour was denied by the permission system, so must-fix 2 rests on git's documented behaviour.
+
+### Findings
+- [ ] (must-fix) The copy's origin URL is read with plain `git remote get-url`, which applies the user's `url.*.insteadOf` and keeps any userinfo, so an https token can land in the copy's .git/config, where a suite can read it. Read the raw URL through gitw (`config --get remote.origin.url`), strip `user:pass@` and test it — `.agent/background_checks/test_suite:244` (Gemini, Codex)
+- [ ] (must-fix) The fetch can still write outside `refs/remotes/origin/*` under some configs: a configured `remote.origin.fetch` mapping is applied opportunistically to the branches fetched on the command line, and fetch.pruneTags can prune local tags. Add `--refmap=` and `--no-prune-tags`, and test a configured mapping of refs/heads/main — `.agent/scripts/background_checks.sh:400-402` (Codex, Gemini)
+- [ ] (suggestion) The hard-linked objects mean a suite that chmods its own tree recursively changes the main checkout's object modes; `--no-hardlinks` (57 MB vs 22 MB) closes it. This is the owner's call on cost vs isolation; otherwise note it — `.agent/background_checks/test_suite:239` (Codex, Gemini)
+- [ ] (suggestion) origin/HEAD is not refreshed by the fetch, so an upstream default-branch switch is not followed; `remote set-head origin --auto` inside the bounded fetch, or a doc line — `.agent/background_checks/test_suite:189` (Codex)
+- [ ] (suggestion) An interrupted or timed-out re-run overwrites last_tests.log while the carried finding still points at it; keep the failing run's log separately (e.g. failing.log) — `.agent/background_checks/test_suite:373` (Codex)
+- [ ] (suggestion) `find ... -exec chmod {} +` cannot unlock nested unsearchable directories before it descends; use `-exec ... ';'` (preorder) — `.agent/background_checks/test_suite:149` (Gemini)
+- [ ] (suggestion) A failure does not remove last_pass; with failing.json missing, a fetch-failed night could skip a commit that failed as "passed" — `.agent/background_checks/test_suite:397` (Gemini)
+- [ ] (suggestion) A stop during make_copy is reported as "the copy could not be made" and exits 1 rather than re-raising the signal (the runner records the interrupt itself) — `.agent/background_checks/test_suite:325-331` (Gemini)
+- [ ] (suggestion) An existing `-o BatchMode=no` in core.sshCommand wins over the appended `-o BatchMode=yes` (ssh takes the first value) — `.agent/scripts/background_checks.sh:401` (Gemini)
+- [ ] (suggestion) failed_suites drops a suite with no end trailer and gives no "+N more" past 10 — `.agent/background_checks/test_suite:262` (Gemini)
+- [ ] (suggestion) The PR description should name the plan changes: a carried failure exits 0 instead of skipping, KILL_GRACE 10 instead of 30, and no `--local`; also remove the dead `rm -f "$d/started.log"` — `.agent/scripts/tests/test_test_suite_check.sh:286` (Codex, Gemini)
