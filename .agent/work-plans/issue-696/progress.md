@@ -262,3 +262,13 @@ Suites: test_skill_paths 301 passed, 0 failed; test_dispatch_phase 244 passed, 0
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 findings)
+**After**: publish
+**Decision**: publish
+
+No full local pass, by the owner's decision of 2026-12-04 (the change this branch writes down). The branch is level with main and merges cleanly.
