@@ -46,6 +46,15 @@
 # and of one layer's colcon test under `adapter test`; absent is the
 # adapter's default (1200 and 14400).
 #
+# test_suite_command, test_suite_repo, test_suite_branch, test_suite_timeout
+# and test_suite_grace (issue 694) set what the nightly test_suite check runs
+# for the project: its command (quote the argument, `set <name>
+# "test_suite_command=tools/nightly.sh all"`; the first word a relative path
+# inside the project), the owner/repo on github.com it is cloned from, the
+# branch, the timeout (1 to 86400 s, absent 3600) and the seconds the command
+# gets after TERM (1 to 70, absent 10). Unset test_suite_command skips the
+# project; the contract is in .agent/knowledge/background_checks.md.
+#
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
 # records lookup lands (#393) only the default combination (project,

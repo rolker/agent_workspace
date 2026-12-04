@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1806,6 +1806,49 @@ test_background_checks_key() {
     assert_eq "ros2_colcon accepts it" "0" "$rc"
 }
 
+test_test_suite_keys() {
+    echo "TEST: test_suite_command, _repo, _branch, _timeout, _grace (issue 694): each value accepted or refused, read by both types"
+    local sb out rc f kv k
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+    for kv in "test_suite_command=tools/nightly.sh all all" "test_suite_command=run.sh" \
+        "test_suite_repo=owner/example" "test_suite_repo=o-1/r_2.x" "test_suite_branch=rolling" \
+        "test_suite_branch=release/2" "test_suite_timeout=1" "test_suite_timeout=86400" \
+        "test_suite_grace=1" "test_suite_grace=70"; do
+        rc=0; out="$(ps_run "$sb" set alpha "$kv" 2>&1)" || rc=$?
+        assert_eq "accepted: '$kv'" "0" "$rc"
+        assert_eq "get returns it: '$kv'" "${kv#*=}" "$(ps_run "$sb" get alpha "${kv%%=*}")"
+    done
+    for kv in "test_suite_command=none" "test_suite_command=/usr/bin/x" "test_suite_command=../x" \
+        "test_suite_command=tools/../../x" "test_suite_command=-x" "test_suite_command=~/x" \
+        "test_suite_command=x;y" "test_suite_command=A=b x" \
+        "test_suite_repo=example" "test_suite_repo=o/r.git" "test_suite_repo=https://github.com/o/r" \
+        "test_suite_repo=o/.." "test_suite_repo=o/r/x" "test_suite_repo=-o/r" \
+        "test_suite_branch=HEAD" "test_suite_branch=-x" "test_suite_branch=a..b" "test_suite_branch=a b" \
+        "test_suite_branch=@{-1}" "test_suite_branch=x.lock" \
+        "test_suite_timeout=0" "test_suite_timeout=86401" "test_suite_timeout=010" "test_suite_timeout=none" \
+        "test_suite_grace=0" "test_suite_grace=71" "test_suite_grace=1.5"; do
+        k="${kv%%=*}"
+        rc=0; out="$(ps_run "$sb" set alpha "$kv" 2>&1)" || rc=$?
+        assert_eq "refused: '$kv'" "2" "$rc"
+        assert_contains "refusal names the key: '$kv'" "$k" "$out"
+    done
+    assert_eq "the refusals left the stored command" "run.sh" "$(ps_run "$sb" get alpha test_suite_command)"
+    assert_eq "the refusals left the stored grace" "70" "$(ps_run "$sb" get alpha test_suite_grace)"
+    rc=0; out="$(ps_run "$sb" set alpha "test_suite_command=/abs/x" 2>&1)" || rc=$?
+    assert_contains "an absolute first word: told to stay inside the copy" "relative path inside the project's copy" "$out"
+    printf 'test_suite_grace=99\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written grace over 70 fails check: exit 2" "2" "$rc"
+    assert_contains "named with file:line" "$f:1: test_suite_grace must be a whole number of seconds from 1 to 70" "$out"
+    # A ros2_colcon project reads them too (in neither of its lists).
+    echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
+    rc=0; out="$(ps_run "$sb" set beta "test_suite_command=tools/nightly.sh all" test_suite_repo=owner/example \
+        test_suite_branch=rolling test_suite_timeout=5400 test_suite_grace=60 2>&1)" || rc=$?
+    assert_eq "ros2_colcon accepts all five" "0" "$rc"
+}
+
 test_source_keys() {
     echo "TEST: source, source_ref, source_path (#436): values, the cross-key rules, set/unset judged as the whole file"
     local sb rc_dir f out rc v
@@ -2081,6 +2124,7 @@ test_settings_command_gets_no_config_environment
 test_bootstrap_url_precedence
 test_source_keys
 test_background_checks_key
+test_test_suite_keys
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
