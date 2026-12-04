@@ -935,10 +935,10 @@ else
 fi
 has "$WS_ROOT/.agent/knowledge/script_reference.md" "script reference: the run_script_tests.sh row says the host runs no full pass (issue 696)" \
     'the host runs no full pass of its own (owner, 2026-12-04, issue #696)'
-if grep -qF 'once per pull request, with no SKIP' "$WS_ROOT/.agent/knowledge/script_reference.md"; then
-    fail "script reference: the run_script_tests.sh row still says the host runs the full pass once per pull request"
+if grep -qF "the host runs the main checkout's" "$WS_ROOT/.agent/knowledge/script_reference.md"; then
+    fail "script reference: the run_script_tests.sh row still has the host run the main checkout's pre-commit over the branch"
 else
-    pass "script reference: the run_script_tests.sh row no longer says once per pull request"
+    pass "script reference: the run_script_tests.sh row no longer has the host run pre-commit over the branch"
 fi
 TR="$SKILLS/triage-reviews/SKILL.md"
 has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \
@@ -1013,19 +1013,37 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
     '"This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; offered options, he chose "Drop it now", knowing GitHub CI runs on `main` after the merge (owner, 2026-12-04, issue 696).' \
     'Superseded history: "yes, do the third option on both machines" and "yes, one local run before a pr" (owner, 2026-11-13)' \
     'issue 696 removed both.'
-# Issue 696: nothing that drives the loop says the host runs a full pass,
-# and no Full pass: record line is defined any more.
-# design.md's change log keeps its history, so only its Review loop and
-# Merge gate text is checked, positively.
+# Issue 696: nothing that drives the loop, and no current design text,
+# keeps the host's full pass. The checks look for its structural markers,
+# not for phrases: the `Full pass:` record field, the step heading "The full
+# pass again", the trial worktree's name `trial-merge-issue`, and the
+# `**Addressed**: host full pass` form. Files whose old text held none of
+# these are pinned elsewhere: the orchestrator's table rows (above),
+# dispatch_phase.sh's handoff (test_dispatch_phase.sh), design.md's
+# Review loop and Merge gate (positively, below; it stays in the loop so a
+# marker cannot come back). design.md's change log keeps its history, so
+# only the text before "## Change log" is read.
 has "$WS_ROOT/docs/design.md" "design.md: the review loop and the merge gate say the host runs no local pass (issue 696)" \
     'The host runs no full local pre-commit pass, before the push or before the merge (owner, 2026-12-04, issue 696' \
     'The workspace is on `never` with no local pass before the merge (issue 696)'
-for f in "$RI" "$AF" "$ORCH" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" "$WS_ROOT/.agent/knowledge/host_standing_rules.md"; do
-    flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
-    if grep -qiE "host's full (pre-commit )?pass|host runs the full|full-pass|full pass that fail|host runs every hook|Full pass: (passed|failed)|trial-merge-issue|The full pass again" <<< "$flat"; then
-        fail "issue 696: $(basename "$f") still describes the host's full pass"
+for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md"; do
+    rel="${f#"$WS_ROOT"/}"
+    flat="$(sed '/^## Change log/,$d' "$f" | tr '\n' ' ' | tr -s ' ')"
+    if grep -qE 'Full pass:|The full pass again|trial-merge-issue|\*\*Addressed\*\*: host full pass' <<< "$flat"; then
+        fail "issue 696: $rel still has a marker of the host's full pass (Full pass:, The full pass again, trial-merge-issue, **Addressed**: host full pass)"
     else
-        pass "issue 696: $(basename "$f") no longer describes the host's full pass"
+        pass "issue 696: $rel has no marker of the host's full pass"
+    fi
+done
+# One wording for the nightly check (issue 696 review): "where it is
+# switched on", never "once it is on" or "where one is on".
+for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" "$WS_ROOT/.agent/scripts/ci_wait.sh" "$SKILLS/onboard-project/SKILL.md"; do
+    rel="${f#"$WS_ROOT"/}"
+    flat="$(tr '\n#' '  ' < "$f" | tr -s ' ')"
+    if grep -qE 'nightly check,? once (it is )?on|nightly check where one is on' <<< "$flat"; then
+        fail "issue 696: $rel words the nightly check other than \"where it is switched on\""
+    else
+        pass "issue 696: $rel words the nightly check one way"
     fi
 done
 for f in "$RI" "$AF"; do
