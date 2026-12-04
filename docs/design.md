@@ -1213,7 +1213,8 @@ sit-rep's read of the results, and part (d) the nightly timer.
   a schedule so merges can occure without waiting on CI. This would go for the workspace and
   projects." It runs a root's own tests (the workspace's: `run_script_tests.sh` with a fixed job
   count) against origin's default branch, in a copy made under the check's state directory, never in
-  the main checkout, so the read-only contract holds. The copy's origin pushes nowhere, a copy that
+  the main checkout, so the read-only contract holds. The copy has objects of its own (no hard links
+  to the main checkout's), its origin carries no credentials and pushes nowhere, a copy that
   could not be made fails the check before any test runs, and the command runs with a clean
   environment whose home and config directories are inside that state, with no token or ssh agent,
   so a suite does not find the real checkout, `~/.claude` or `~/.config` through its environment; a
@@ -1222,8 +1223,8 @@ sit-rep's read of the results, and part (d) the nightly timer.
   and the copy removed before it exits. GitHub CI is left as it is. Projects are #694.
 - To read origin's default branch as it is, the runner fetches the workspace's main checkout once,
   before the first check of a run that includes the workspace root: bounded, non-interactive, writing
-  only `refs/remotes/origin/*` (an explicit refspec, `--no-tags`), which the backstop does not
-  compare. Checks still never fetch. The outcome reaches the checks as `BG_FETCH`. When the fetch
+  only `refs/remotes/origin/*` and deleting nothing (an explicit refspec, `--refmap=`, `--no-tags`,
+  `--no-prune`, `--no-prune-tags`), which the backstop does not compare. Checks still never fetch. The outcome reaches the checks as `BG_FETCH`. When the fetch
   failed, `test_suite` skips a commit that last passed, with a reason the sit-rep shows; carries a
   commit's known failure again, marked not re-run, so it stays in Problems; and tests a commit never
   tested as "<branch> as last fetched".
