@@ -155,6 +155,9 @@ for _git_var in GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETER
     unset "$_git_var"
 done
 unset _git_var
+# The test_suite check's test-only hooks: never honoured from a runner's
+# environment (a stray export would clone and run another repository).
+unset BG_TEST_SUITE_CMD BG_TEST_SUITE_URL
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 WS_COPY="$(dirname "$(dirname "$SCRIPT_DIR")")"

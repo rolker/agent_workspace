@@ -450,6 +450,17 @@ test_runner_does_not_fetch() {
     assert_eq "no BG_FETCH in the check's environment" "unset" "$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
 }
 
+test_runner_drops_test_suite_hooks() {
+    echo "TEST: the test_suite check's test-only hooks (BG_TEST_SUITE_CMD, BG_TEST_SUITE_URL) never reach a check from the runner"
+    local d
+    d="$(make_sandbox)"
+    mkcheck "$d" hookseen 'needs:\ntimeout: 60\n' '        printf "%s|%s\n" "${BG_TEST_SUITE_CMD-unset}" "${BG_TEST_SUITE_URL-unset}" > "$BG_STATE/hooks"'
+    settings "$d" "background_checks=hookseen"
+    BG_TEST_SUITE_CMD="/bin/true" BG_TEST_SUITE_URL="file:///elsewhere.git" bg "$d" run >/dev/null 2>&1
+    assert_eq "the check ran" "ran: " "$(st "$d" _workspace hookseen)"
+    assert_eq "both unset in the check" "unset|unset" "$(cat "$d/store/_workspace/state/hookseen/hooks" 2>&1)"
+}
+
 # ---- Lock ----
 
 test_lock_held() {
@@ -1714,6 +1725,7 @@ ALL_TESTS=(
     test_signal_during_probe_is_interrupted
     test_card_probe_worker_does_not_hold_the_run
     test_runner_does_not_fetch
+    test_runner_drops_test_suite_hooks
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
