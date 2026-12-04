@@ -315,3 +315,20 @@ Sweep of test_background_checks.sh: every other kill targets a process the test 
 - test_background_checks.sh (whole): 283 passed, 0 failed
 - test_test_suite_check.sh, two copies at once: 232 passed, 0 failed each
 - shellcheck -S warning on both suites: clean
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-706 at `28884d04`
+**Base**: main
+**Depth**: Standard (reason: round 5 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 5 | **Ship**: recommended — no must-fix findings
+
+Cross-model: skipped (round-5 convergence check, per handoff). Scope: the round-4 entry's findings (6c39d5df) and the fix diff 2bc53164, b91f3986. Both are fixed. The three kills after "gone" are dropped; the lock holder leaves BG_PIDS through forget_bg_pid once waited, so the exit cleanup cannot signal a reused pid; stop_leftover signals only a pid whose /proc environ holds exactly BG_TEST_LEFTOVER=<mktemp sandbox dir>, which only the two fixtures' leftover sleeps carry (set by `env`, which execs sleep on the recorded pid); a pid of another user, a reused pid or the real nightly runner fails the match. The one-field-line test proves survival: a mutant end_pidfiles that kills a markless line fails "a one-field line: left alive". Checked: test_background_checks.sh on the five touched tests 34 passed, 0 failed; test_test_suite_check.sh 232 passed, 0 failed; shellcheck -S warning on both suites clean.
+
+### Findings
+- [ ] No issues found. LGTM.
