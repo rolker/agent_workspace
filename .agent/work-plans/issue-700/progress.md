@@ -310,3 +310,13 @@ Verified: `test_test_suite_check.sh` 216 passed, `test_background_checks.sh` 275
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 findings)
+**After**: publish
+**Decision**: publish
+
+No full local pass (owner's decision, 2026-12-04). The branch merges cleanly with main; it conflicts with #696's branch (PR 702) in docs/design.md's change log, expected and resolved by keeping both rows in whichever merges second.
