@@ -333,3 +333,26 @@ Contract checks (host's list): stop arithmetic matches (check asks g+20 <= 90 = 
 - test_skill_paths.sh: 304 passed, 0 failed
 - Also a scoped run_script_tests.sh -j 4 of 63 suites for the changed files: 62 passed, test_background_checks.sh failed as above before its fix.
 - shellcheck (warning) on the changed scripts: clean.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-694 at `b9f57f0e`
+**Base**: main
+**Depth**: Deep (reason: fix-round re-review classified on the whole branch diff, ~1300 lines of runner, check and registry code)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+Round 1 confirmed fixed: both must-fix (counts.json summary on stdin, tested with a 190 KB summary; exit 4's first line inside jq, tested with a 300 KB second line) and the suggestions, with the 706 stub deferred to feature/issue-706 as the host decided. Host decisions checked: a project with no more than KEEP + g (2g + 50) seconds left is skipped (exit 75, "run time limit reached (...)") before the clone, and again after a clone that used the time (t <= g), never failed; the runner's budget now subtracts the check's grace, the sweep's GRACE and the reserve (which holds the second snapshot's share and its own grace), tested by test_budget_counts_the_sweep. The 0128 -> 0168 limit only follows the new budget: 128 - 30 - 30 - 33 = 35 would fall under the 60 s floor and skip the check; 168 leaves 75, and 0168 still has a non-octal 8, so the test still exercises the leading-zero parse; it hides nothing. Suites run, all pass: test_test_suite_check.sh 348, test_background_checks.sh 297, test_background_checks_timer.sh 222, test_project_file.sh 895, test_sitrep_background.sh 121. Cross-model: gemini and codex completed; plus a Claude adversarial pass on the fix diff.
+
+### Findings
+- [ ] (must-fix) exit 4 with a valid summary.json that has no string reason: `jq -r '(.reason // "") | split("\n")[0]'` prints `null` ("" splits to [], [0] is null; reproduced on jq 1.8.1), so the reason reads "...; null" and the log fallback never runs; a regression of the round-1 fix. Use `(split("\n")[0] // "")`; add a test with a schema-1 summary, no reason, and assert the log's last line (lead, Claude) — `.agent/background_checks/test_suite:763`
+- [ ] (suggestion) the log fallback's grep has no `-a`: a NUL byte in a container or build log makes GNU grep treat it as binary and drop the line; use `grep -a` (gemini) — `.agent/background_checks/test_suite:766`
+- [ ] (suggestion) the skip after the clone (t <= g) has no test: exit 75 with its reason, and the EXIT trap still removing work and run.mark; a boundary case at exactly 2g+50 and 2g+51 left would pin the documented threshold (Claude) — `.agent/background_checks/test_suite:705`
+- [ ] (suggestion) on a stop, read_summary (up to 11 s plus three jq passes over 1 MiB) and the last_summary.json replace run before the STOPPED check, inside the ~15 s the stop leaves for removal; check STOPPED first (gemini) — `.agent/background_checks/test_suite:730`
+- [ ] (suggestion) a project whose adapter `repos` verb fails or returns nothing is skipped "no repo list" by the runner even when test_suite_repo names the repo; say so in the contract, or let a check that needs no repo list run (codex) — `.agent/scripts/background_checks.sh:955`
+- [ ] (suggestion) distro_results cuts at 160 characters, so with several non-pass distros or long names a failing one can still be cut; fit whole entries and say "(+n more)" (codex) — `.agent/background_checks/test_suite:569`
+- [ ] (suggestion) tiers[].result goes through tostring, so an object or array result is printed into the finding; keep strings only, as for every other field (gemini) — `.agent/background_checks/test_suite:555`
