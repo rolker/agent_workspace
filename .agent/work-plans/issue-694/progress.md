@@ -269,3 +269,30 @@ Tests, all with `run_script_tests.sh -j 4`:
 - `--files` over the changed scripts (`_project_registry.sh` reaches every suite) selected all 71 suites, and all passed in 397 s.
 
 No test signals a process it did not start. No podman, systemd unit, real nightly run, fetch, real `~/.claude` or real state directory was touched.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-694 at `10bac90a`
+**Base**: main
+**Depth**: Deep (reason: ~1100 lines of runner, check and registry code across 9 non-plan files; process-signal and stop-time paths)
+**Must-fix**: 2 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Contract checks (host's list): stop arithmetic matches (check asks g+20 <= 90 = MAX_CHECK_GRACE; worst stop 90+30+60+30 = 210 s < TimeoutStopSec 240; KEEP = g+50; --deadline = cut - g); only XDG_RUNTIME_DIR is added to the env -i set, project roots only (test_suite:672); exit map 0/1/3 tests failed, 2 setup or build failed finding, 4 failed check with no finding, 124 own deadline, 143 stop matches the plan; no project11 name in workspace code or docs (grep of the diff). Suites run, all pass: test_test_suite_check.sh 318, test_background_checks.sh 295, test_background_checks_timer.sh 222, test_project_file.sh 895, test_project_registry.sh 423, test_sitrep_background.sh 121. shellcheck --severity=warning clean. Cross-model: gemini and codex completed.
+
+### Findings
+- [ ] (must-fix) counts.json passes the whole normalized summary as one jq argument (`--argjson s "$SUMMARY"`); over 128 KiB (MAX_ARG_STRLEN, SUMMARY_MAX allows 1 MiB) jq fails with E2BIG (rc 126, reproduced), set -e kills the check: no finding, failing not updated or cleared. Feed it on stdin; add a >128 KiB summary test (Claude, codex) — `.agent/background_checks/test_suite:738`
+- [ ] (must-fix) exit 4's reason: `jq -r '.reason // empty' | head -n 1` under pipefail + set -e aborts the check (SIGPIPE/EPIPE, reproduced by codex) when reason has a long later line; take the first line inside jq; add a test (Claude, gemini, codex) — `.agent/background_checks/test_suite:727`
+- [ ] (suggestion) exit 4 with no summary reason and a silent command: the log fallback's last line is the check's own `command: ...` header, given as the reason; skip the two header lines (gemini) — `.agent/background_checks/test_suite:728`
+- [ ] (suggestion) a schema-1 summary with an empty (or all-malformed) distros list gives exit 1 a finding with an empty summary; fall back to the exit-code/log text (gemini) — `.agent/background_checks/test_suite:778`
+- [ ] (suggestion) a failed reason puts the free-form why and passing distros before failing ones, and fail_with cuts the end, so the failing distro the header promises can be cut off; put non-passing distros first or budget for them (codex, gemini) — `.agent/background_checks/test_suite:729`
+- [ ] (suggestion) summary.json is checked, parsed and copied through separate opens while unreaped helpers may still run; read one bounded snapshot and use it for parse and retention (codex) — `.agent/background_checks/test_suite:516`
+- [ ] (suggestion) budget subtracts only D_GRACE, but the leftover sweep after the check waits the runner's GRACE (30); a grace below 30 (test_suite_grace < 10) lets the sweep run past DEADLINE; subtract max(D_GRACE, GRACE) (Claude) — `.agent/scripts/background_checks.sh:837`
+- [ ] (suggestion) KEEP = g+50 (up to 120) exceeds the runner's FLOOR 60, so a short effective limit makes "failed: no time left" instead of a skip; exit 75 there, and validate or document that test_suite_timeout must exceed KEEP + g (Claude, codex) — `.agent/background_checks/test_suite:675`
+- [ ] (suggestion) the stop path leaves ~15 s (RUNNER_EXTRA 20 - 5 s reap) to remove the copy before the runner's KILL, against ~45 s on the deadline path; raise RUNNER_EXTRA or say the command builds outside the copy (Claude) — `.agent/background_checks/test_suite:140`
+- [ ] (suggestion) small hardening: read_summary iterates an object given for failed/repos/tiers as values (guard type == "array"); describe_check's invalid second `grace:` line warns without resetting D_GRACE (gemini) — `.agent/background_checks/test_suite:536`, `.agent/scripts/background_checks.sh:417`
+- [ ] (suggestion, issue 706, pre-existing on main, fix under 706 not here) cause of the real runner's TERM: the stub curl and signal_runner_lines send TERM to the farthest ancestor whose cmdline is `bash */.agent/scripts/background_checks.sh run`; the installed unit's ExecStart is /home/roland/agent_workspace/.agent/scripts/background_checks.sh run (checked with systemctl --user cat), which runs through the shebang as exactly that cmdline, so under the nightly test_suite check the farthest match is the real runner. Match argv[1] against the sandbox's own $d/ws path (Claude) — `.agent/scripts/tests/test_background_checks.sh:1640`, `:1660`
