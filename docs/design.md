@@ -1212,24 +1212,22 @@ sit-rep's read of the results, and part (d) the nightly timer.
   before a merge: "replace (or not depend on) CI running on github with CI running on this machine on
   a schedule so merges can occure without waiting on CI. This would go for the workspace and
   projects." It runs a root's own tests (the workspace's: `run_script_tests.sh` with a fixed job
-  count) against origin's default branch, in a copy made under the check's state directory, never in
-  the main checkout, so the read-only contract holds. The copy has objects of its own (no hard links
-  to the main checkout's, no alternates) and no template hooks, its origin carries no credentials and
-  pushes nowhere, a copy that
-  could not be made fails the check before any test runs, and the command runs with a clean
-  environment whose home and config directories are inside that state, with no token or ssh agent,
-  so a suite does not find the real checkout, `~/.claude` or `~/.config` through its environment; a
-  suite that names an absolute path still reaches it (isolation by environment, not a sandbox). A
-  failure is one finding keyed by the commit; a pass clears it. What it leaves running is stopped
-  and the copy removed before it exits. GitHub CI is left as it is. Projects are #694.
-- To read origin's default branch as it is, the runner fetches the workspace's main checkout once,
-  before the first check of a run that includes the workspace root: bounded, non-interactive, writing
-  only `refs/remotes/origin/*` and deleting nothing (an explicit refspec, `--refmap=`, `--no-tags`,
-  `--no-prune`, `--no-prune-tags`), which the backstop does not compare, and running no hook of the
-  checkout. Checks still never fetch. The outcome reaches the checks as `BG_FETCH`. When the fetch
-  failed, `test_suite` skips a commit that last passed, with a reason the sit-rep shows; carries a
-  commit's known failure again, marked not re-run, so it stays in Problems; and tests a commit never
-  tested as "<branch> as last fetched".
+  count) against its default branch's tip, cloned anonymously from the repository's public address
+  (`https://github.com/<owner>/<repo>.git`, from the root repo's origin through `extract_gh_slug`; an
+  origin with no such address is skipped with the reason) into the check's state directory, never in
+  or from the main checkout, so the read-only contract holds and no login is needed. The clone runs in
+  the same clean environment as the tests, so no token, askpass or `.netrc` reaches it, and is
+  bounded; a clone that fails (a private repository included) or a copy that could not be made fails
+  the check with its reason before any test runs. The copy has no template hooks, its origin is the
+  public URL and pushes nowhere, and the command runs with a clean environment whose home and config
+  directories are inside that state, with no token or ssh agent, so a suite does not find the real
+  checkout, `~/.claude` or `~/.config` through its environment; a suite that names an absolute path
+  still reaches it (isolation by environment, not a sandbox). A failure is one finding keyed by the
+  commit; a pass clears it. What it leaves running is stopped and the copy removed before it exits.
+  GitHub CI is left as it is. Projects are #694.
+- Nothing fetches: neither the checks nor the runner update the main checkout's refs (#700 removed
+  the runner's nightly fetch, which failed on a key that needs its passphrase), so `done_not_closed`
+  reads each default branch as of the main checkout's last fetch or pull.
 - The sit-rep reads its root's result file through `.agent/scripts/sitrep_background.sh` (part (c)),
   which only reads. It reads only the checks switched on now and nothing for a root with none on or a
   parent root; it shows under Problems each finding of a check that ran (new ones first and never cut,
@@ -1502,6 +1500,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Change log | Main merged into issue 649's branch after #644 part (a), #643 and #550 landed (pull requests 647, 650 and 651): the rows of both sides are kept, main's seven (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1484 |
 | 2026-12-02 | Sessions and roots | The status line bullet: `agent_status.sh` decides the scope by the session's folder, which the draw script records once in scope, not by the shell's current folder (round 1 review of issue 649) | #649 | 1486 |
 | 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
+| 2026-12-04 | Background checks | Issue 700: `test_suite` clones its default branch anonymously from the public address (from the origin through `extract_gh_slug`; none: skipped) in the clean environment, bounded, instead of copying the main checkout; the runner's fetch bullet becomes "Nothing fetches", `BG_FETCH` gone. Detail stays in the knowledge note | #700 | 1557 |
 
 ## Glossary
 
