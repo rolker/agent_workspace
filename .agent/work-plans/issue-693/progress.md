@@ -445,6 +445,16 @@ Cross-model: skipped (round-5 convergence check, per handoff). b8eb561d moves th
 No pull-request reviews or conversation comments on #698; no Copilot was requested. The cold read's 7 findings (Local Review @ `072f9acd`) and the round-4 alternates must-fix (@ `d33303a3`) are all closed and re-checked by the round-5 review. Of the stale round-3 pre-push entry's two open suggestions: the remove_tree hard-link comment is gone (`.agent/background_checks/test_suite:151-155`); the BatchMode one is fixed for a quoted program and an escaped blank and documented, but its wrapper case is still open (below). Workspace CI runs only on pushes to main, so no checks ran on this head. No full local pass ran, by the owner's decision of 2026-12-04; test_background_checks_timer.sh was not run (denied; timer script unchanged).
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ `c42a4b8b`) A wrapper ssh command such as `env VAR=x ssh ...` in GIT_SSH_COMMAND or core.sshCommand still has `-o BatchMode=yes` inserted after its first word (`env -o BatchMode=yes VAR=x ssh ...`), so env rejects the option and the nightly fetch fails every run; the knowledge note documents only the quoted-program limit. Append at the end when the first word is not an ssh program, or note the wrapper limit beside the quoted one — `.agent/scripts/background_checks.sh:412-420`, `.agent/knowledge/background_checks.md:119-120`
+- [x] (suggestion, Local Review (Pre-Push) @ `c42a4b8b`) A wrapper ssh command such as `env VAR=x ssh ...` in GIT_SSH_COMMAND or core.sshCommand still has `-o BatchMode=yes` inserted after its first word (`env -o BatchMode=yes VAR=x ssh ...`), so env rejects the option and the nightly fetch fails every run; the knowledge note documents only the quoted-program limit. Append at the end when the first word is not an ssh program, or note the wrapper limit beside the quoted one — `.agent/scripts/background_checks.sh:412-420`, `.agent/knowledge/background_checks.md:119-120` (deferred: issue #699, at the owner's merge answer)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner answered "Merge" with one suggestion open (BatchMode with a wrapper ssh command), deferred to issue #699, opened by the host on that answer. The cold read ran (Codex). No full local pass, by his decision of 2026-12-04.
