@@ -114,3 +114,13 @@ A careful, well-checked plan; the owner's decision is quoted and the workspace `
 - [ ] Add `.pre-commit-config.yaml` and `run_script_tests.sh` comment edits to the plan (Finding 1)
 - [ ] Run `test_package_issue_loop.sh` with the other suites (Finding 2)
 - [ ] Keep the sit-rep pointer and remove the 9a ordering sentence (Finding 3)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one comment-only must-fix, passed to implement as a direction)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement: (1) also update the comments in .pre-commit-config.yaml (validate-script-tests, ~lines 85-93) and .agent/scripts/tests/run_script_tests.sh (~lines 153-158); the .pre-commit-config.yaml edit is comment-only, no hook or setting changes, so it is not the Ask First CI change. (2) Run test_package_issue_loop.sh: step 7's publish block must stay whole and the only one of its kind. (3) Keep the sit-rep failing-CI pointer in the paragraph replacing step 9's section, and remove the 9a line "Step 9's full pass before the merge question runs after 9a".
