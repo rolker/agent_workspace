@@ -307,7 +307,7 @@ test_reap_spares_another_runs_mark() {
 
 test_end_pidfiles_matches_the_recorded_mark() {
     echo "TEST: the per-test cleanup signals a pid only when it carries the mark recorded for it (#706)"
-    local d f pid kpid
+    local d f pid kpid opid
     d="$(mktemp -d -p "$SANDBOX")"; f="$d/pids"
     # A process carrying another mark than the one recorded for its pid:
     # another run's process on a reused pid.
@@ -316,17 +316,22 @@ test_end_pidfiles_matches_the_recorded_mark() {
     # A process carrying its recorded mark.
     setsid env TEST_SUITE_RUN_MARK="$$.own" sleep 300 </dev/null >/dev/null 2>&1 &
     kpid=$!
-    for _ in $(seq 1 50); do [ -n "$(marked "$$.foreign")" ] && [ -n "$(marked "$$.own")" ] && break; sleep 0.1; done
-    printf '%s\n' "$pid $$.recorded" "$kpid $$.own" > "$f"
+    # A live marked process recorded on an old one-field `<pid>` line, with
+    # no mark to match: never signalled.
+    setsid env TEST_SUITE_RUN_MARK="$$.oneline" sleep 300 </dev/null >/dev/null 2>&1 &
+    opid=$!
+    for _ in $(seq 1 50); do [ -n "$(marked "$$.foreign")" ] && [ -n "$(marked "$$.own")" ] && [ -n "$(marked "$$.oneline")" ] && break; sleep 0.1; done
+    printf '%s\n' "$pid $$.recorded" "$kpid $$.own" "$opid" > "$f"
     PIDFILES+=("$f")
     end_pidfiles
     assert_contains "a different mark: left alive" "$pid" "$(marked "$$.foreign")"
+    assert_contains "a one-field line: left alive" "$opid" "$(marked "$$.oneline")"
     for _ in $(seq 1 50); do [ -z "$(marked "$$.own")" ] && break; sleep 0.1; done
     assert_eq "the recorded mark: stopped" "" "$(marked "$$.own")"
     assert_eq "the pid file is cleared" "" "$(cat "$f")"
-    # Still ours and alive (just seen): stopped here, then both collected.
-    kill -KILL "$pid" 2>/dev/null || true
-    wait "$pid" "$kpid" 2>/dev/null || true
+    # Still ours and alive (just seen): stopped here, then all collected.
+    kill -KILL "$pid" "$opid" 2>/dev/null || true
+    wait "$pid" "$kpid" "$opid" 2>/dev/null || true
 }
 
 no_leftovers() {  # <d>
