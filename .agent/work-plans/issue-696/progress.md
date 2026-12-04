@@ -340,3 +340,21 @@ Suites run: test_dispatch_phase 244 passed, 0 failed; test_skill_paths 305/0; te
 
 ### Findings
 - [ ] (suggestion) "manifest suite: not run: prerequisites missing" reaches only the pass's progress entry. Nothing in run-issue has the host carry it into the merge question, so the owner could answer `merge` on a manifest change whose suite never ran, and only CI on `main` would read it afterwards. Have the host name a "not run" suite in the merge question. — `.claude/skills/run-issue/SKILL.md:548-554`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 17:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #702 at `4dc6f33`
+**Sources**: 1 (Local Review @ `4556f9f` (covers 4dc6f33 via bookkeeping)); no PR reviews or conversation comments; no Copilot requested; CI: no check-runs on the head (workspace CI runs only on pushes to main)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The cold read (Codex, Local Review @ `7047a70`) is closed: its must-fix and suggestion are ticked and the convergence review at `4556f9f` confirmed both fixes. One open suggestion carries forward. Verified valid: run-issue's merge-checkpoint text (around line 1020-1035) says no CI wait and no local pass hold the merge under `ci_wait=never` (the workspace's setting), and nothing there carries a fix pass's "manifest suite: not run: prerequisites missing" into the merge question; the only catch is `validate.yml` on main after the merge.
+
+### Findings
+- [ ] (suggestion, Local Review @ `4556f9f`) Have the host name any suite a pass reported "not run" (e.g. "manifest suite: not run: prerequisites missing") in the merge question, so the owner does not answer `merge` on a manifest change whose suite never ran — `.claude/skills/run-issue/SKILL.md`
+
+### False positives
