@@ -562,13 +562,26 @@ read_summary() {  # <dir>
 }
 
 # "distros: <name> <result>, ..." from SUMMARY, those that did not pass
-# (or were not skipped) first, or nothing.
+# (or were not skipped) first, or nothing. Whole entries only, within 160
+# characters: those that do not fit are counted, "(+<n> more)".
 distro_results() {
     [ -n "$SUMMARY" ] || return 0
     jq -r '[(.distros[] | select(.result != "pass" and .result != "skipped")),
             (.distros[] | select(.result == "pass" or .result == "skipped"))
-            | "\(.name) \(.result)"] | if length > 0 then "distros: " + join(", ") else empty end' \
-        <<< "$SUMMARY" | clean 160
+            | "\(.name) \(.result)" | gsub("[[:cntrl:]]"; " ")] as $e
+        | ($e | length) as $n
+        | if $n == 0 then empty else
+            # 160 less "distros: " (9) and room for " (+<n> more)" (12).
+            (reduce $e[] as $x ({out: [], len: 0, full: false};
+                if .full then .
+                else ((($x | length) + (if (.out | length) > 0 then 2 else 0 end)) as $add
+                      | if .len + $add <= (if (.out | length) + 1 == $n then 151 else 139 end)
+                           or (.out | length) == 0
+                        then .out += [$x] | .len += $add else .full = true end)
+                end)) as $f
+            | "distros: " + ($f.out | join(", "))
+              + (if ($f.out | length) < $n then " (+\($n - ($f.out | length)) more)" else "" end)
+          end' <<< "$SUMMARY" | clean 160
 }
 
 # Each distro's line for a finding: "<name> <result>[: <first failed> (+n
