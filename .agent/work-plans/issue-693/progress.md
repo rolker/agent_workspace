@@ -209,3 +209,32 @@ Deviations from the plan, each small: `git clone` without `--local` (`--local` r
 Sit-rep wording (step 5) checked ad hoc on fixture results: the finding's title and summary reach Problems, and the skip reason shows on the check line. Known wart, documented, reader not changed: the sit-rep adds "no mark-wrong offer: no fingerprint" after a `test_suite` finding and prints its id empty (the sha stays in the title and evidence).
 
 Suites run: `test_test_suite_check.sh` 70/70 (and a mutation with the reap disabled fails its two leftover cases); `test_background_checks.sh` 289/289 (4 new fetch cases); `test_script_tests_hook_scope.sh` 470/470. Not run: `test_background_checks_timer.sh` (denied by the session's permission classifier; the timer script is unchanged). Owner step for the PR: pick how the fetch runs unattended (https remote with a credential helper, an ssh agent the user service can reach, or a passphrase-free deploy key), then `background_checks=done_not_closed test_suite`, then `background_checks_timer.sh install --enable`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-693 at `7f649ef9`
+**Base**: main
+**Depth**: Deep (reason: 1419 lines across 11 files; a new scheduled check that runs code and a runner change that fetches in the main checkout)
+**Must-fix**: 5 | **Suggestions**: 8
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+Specialists: shellcheck clean on the 5 changed shell files; governance (design.md, roadmap, knowledge note and settings example updated with the change, ADR-0017 met); plan drift none (every planned file changed); Claude adversarial; Gemini and Codex both completed. Ran test_test_suite_check.sh (70 passed) and test_background_checks.sh's four fetch tests (21 passed); nothing left running afterwards. The rest of test_background_checks.sh and test_background_checks_timer.sh were not run.
+
+### Findings
+- [ ] (must-fix) make_copy runs inside `if ! err="$(make_copy ...)"`, so errexit is off in it (verified): a failed clone, checkout or push-URL set falls through to a successful return, then the check reports bogus "tests failed" or tests with origin still pushable; add `|| return 1` to each step and a test of a failed copy — `.agent/background_checks/test_suite:183-201,261`
+- [ ] (must-fix) remove_tree's fallback `chmod -R u+rwX` over the copy changes the modes of the main checkout's object files, which the clone hard-links; a suite leaving a read-only directory triggers it. chmod directories only, or clone with --no-hardlinks — `.agent/background_checks/test_suite:125-128,186`
+- [ ] (must-fix) A failing main drops out of the sit-rep's Problems on a night the fetch fails: the same sha already in `failing` makes the check skip (75), and sitrep_background.sh shows findings only for a check that ran; re-emit the finding from `failing` (exit 0, "not re-tested: fetch failed") — `.agent/background_checks/test_suite:238-252`
+- [ ] (must-fix) Stop path can leave suites and the copy behind: the check's KILL_GRACE (30) equals the runner's GRACE (30), so a runner interrupt can KILL the check before reap and removal; and a signal between the STOPPED test and `CHILD=$!` is not forwarded, so the tests run on to the timeout. Make the inner grace well under the runner's, recheck STOPPED after CHILD is set, and test through the runner with a TERM-resistant command — `.agent/background_checks/test_suite:72,256-290`
+- [ ] (must-fix) The fetch writes more than `refs/remotes/origin/*`, as the docs say it does: `git fetch origin` auto-follows tags and honours any configured refspec. Add `--no-tags` and an explicit `+refs/heads/*:refs/remotes/origin/*` refspec (or correct the header, knowledge note and design.md) — `.agent/scripts/background_checks.sh:389-393`
+- [ ] (suggestion) make_copy's clone and checkout run with the real global and system git config (core.hooksPath, init.templateDir, LFS filters); run them with the work home's config and `-c core.hooksPath=/dev/null` — `.agent/background_checks/test_suite:186-187`
+- [ ] (suggestion) design.md says a suite "cannot reach the real checkout, ~/.claude or ~/.config"; the isolation is by environment only (absolute paths still work, ssh reads the real ~/.ssh). Reword as the knowledge note does, and add `GIT_SSH_COMMAND="ssh -o BatchMode=yes"` to the suite's env — `docs/design.md:1216-1218`
+- [ ] (suggestion) Setting GIT_SSH_COMMAND overrides a `core.sshCommand` deploy key, one of the unattended options the owner may pick; keep an existing setting or document the limit — `.agent/scripts/background_checks.sh:391`
+- [ ] (suggestion) `printf | tr | head -c` under pipefail can SIGPIPE on a stderr line over the pipe buffer and abort the run; truncate with `${FETCH_RESULT:0:FETCH_REASON_MAX}` — `.agent/scripts/background_checks.sh:406`
+- [ ] (suggestion) marked_pids forks one grep per process per poll (up to 50 polls); one `grep -lzxF` pass keeps the reap inside its time — `.agent/background_checks/test_suite:99-123`
+- [ ] (suggestion) The note hardcodes "main" rather than the branch; a dangling origin/HEAD should fall back to origin/main — `.agent/background_checks/test_suite:151-152,239`
+- [ ] (suggestion) The fetch runs even when no workspace check uses it; a leftover copy from a killed run is removed only by make_copy, not on the skip paths — `.agent/scripts/background_checks.sh:1089-1092`
+- [ ] (suggestion) Test gaps: a failed copy, a failing command with no FAILED banner, SSH_ASKPASS stripped in the suite, a whitespace-only BG_TEST_SUITE_CMD, and a sit-rep fixture for the finding and the fetch-failed skip — `.agent/scripts/tests/test_test_suite_check.sh`
