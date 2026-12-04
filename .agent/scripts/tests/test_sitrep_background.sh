@@ -521,6 +521,27 @@ after="$(cd "$SB" && find . \( -path ./calls -o -path ./err \) -prune -o -print0
 [[ "$before" == "$after" ]] && pass "the sandbox tree is unchanged" || fail "the sandbox tree changed: $(diff <(echo "$before") <(echo "$after"))"
 [[ ! -s "$CALLS" ]] && pass "no gh or curl call" || fail "calls: $(cat "$CALLS")"
 
+echo "TEST: the test_suite check's finding and its fetch-failed skip read plainly (issue #693)"
+settings background_checks=test_suite
+SHA=d4531b211af1474e144c835a4c1b64691da378c4
+TSF="$(jq -nc --arg sha "$SHA" '{id: $sha, title: "Nightly tests on main failed at d4531b211af1",
+    verdict: "tests failed", summary: "Failed: test_alpha.sh (FAIL: alpha broke) (not re-run: fetch failed (Permission denied (publickey).); last tested 2026-12-03)",
+    evidence: [{repo: "agent_workspace", ref: $sha, note: "log: /s/last_tests.log"}], first_seen: "2026-12-03"}')"
+put _workspace "$(file "{\"test_suite\": $(ran "[$TSF]")}")"
+bg "$WS"
+f="$(line background_finding)"
+[[ "$(field 1 "$f")" == test_suite && "$(field 3 "$f")" == "tests failed" ]] && pass "the finding reaches Problems with its verdict" || fail "finding: '$f'"
+[[ "$(field 7 "$f")" == "Nightly tests on main failed at d4531b211af1" ]] && pass "title whole" || fail "title: '$(field 7 "$f")'"
+[[ "$(field 8 "$f")" == *"not re-run: fetch failed (Permission denied (publickey).); last tested 2026-12-03)" ]] \
+    && pass "summary whole, the not-re-run note kept" || fail "summary: '$(field 8 "$f")'"
+[[ "$(field 10 "$f")" == "agent_workspace@$SHA: log: /s/last_tests.log" ]] && pass "evidence names the sha" || fail "evidence: '$(field 10 "$f")'"
+[[ "$(line background_finding_note)" == "no mark-wrong offer: no fingerprint" ]] && pass "no mark-wrong offer, as documented" || fail "note: '$(line background_finding_note)'"
+put _workspace "$(file "{\"test_suite\": {\"status\": \"skipped\", \"reason\": \"fetch failed (Permission denied (publickey).); d4531b211af1 already tested 2026-12-03: passed\", \"started\": \"2026-12-04T02:30:00-05:00\", \"seconds\": 1, \"findings\": [], \"counts\": {}}}")"
+bg "$WS"
+[[ "$(line background_check)" == $'test_suite\tskipped\t2026-12-04T02:30:00-05:00\t4\tfetch failed (Permission denied (publickey).); d4531b211af1 already tested 2026-12-03: passed' ]] \
+    && pass "the skip reason shows whole on the check line" || fail "check: '$(line background_check)'"
+settings background_checks=dnc
+
 # --- the sit-rep skill's own blocks ---------------------------------------------
 skill_step() {  # <n> [k]: the k-th (default first) bash block of step n
     awk -v n="$1" -v k="${2:-1}" '
