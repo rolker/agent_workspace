@@ -1945,3 +1945,11 @@ Part (d) is sound and grounded in the merged runner; the stop-time derivation is
 - [ ] Drop `--after`, or limit it to user units with a refusal and a `status` line when the unit is not one; document the boot catch-up case
 - [ ] Correct the residual stop to `adapter repos` (the first snapshot is cut at once; the probes fit in 240 s) in plan, header, knowledge note and design
 - [ ] `status` and a repeat `install` read `PATH` from the unit and compare the other lines; test from a different `PATH`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 10:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: three must-fixes, all mechanism; --after is dropped, since the model server here is a system unit a user timer cannot order after, and the runner already records skipped when the model does not answer)
+**After**: plan
+**Decision**: revise
