@@ -901,6 +901,7 @@ AF="$SKILLS/address-findings/SKILL.md"
 has "$RI" "run-issue step 4: the hook rule skips the suites on every commit, runs only the pass's own suites, and the host runs no full pass (issue 696)" \
     '`SKIP=validate-script-tests` on every commit, its progress entry'"'"'s commit included' \
     'It runs no full pre-commit pass.' \
+    '2026-12-04, issue 696: "Drop it now", which dropped the host'"'"'s local run before a pull request that his 2026-11-13 "yes, one local run before a pr" had set)' \
     'The host runs no full pre-commit pass of its own, before the push or before the merge (owner, 2026-12-04: "This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; his choice, "Drop it now", issue 696).'
 has "$RI" "run-issue step 7: publish goes straight to the dialog and the push, no host pass first (issue 696)" \
     '`action=checkpoint:publish`, and a `rounds` checkpoint answered `publish`, go straight to the checkpoint dialog and its record (step 6) and, on `publish`, to the push below: the host runs no full pass first'

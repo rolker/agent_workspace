@@ -953,7 +953,7 @@ out=$(run_handoff --issue 9 --skill implement)
 for sk in implement address-findings; do
     out=$(run_handoff --issue 9 --skill "$sk")
     conv=$(printf '%s\n' "$out" | grep '^conventions=')
-    [[ "$conv" == *"owner-decided 2026-11-13, issue #465"* \
+    [[ "$conv" == *"owner-decided 2026-11-13, issue #465; no host pass since 2026-12-04, issue 696: \"Drop it now\")"* \
         && "$conv" == *"\`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included"* \
         && "$conv" == *"\`--no-verify\` is never allowed"* \
         && "$conv" == *"Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\`"* \

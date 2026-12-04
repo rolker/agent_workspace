@@ -166,7 +166,8 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
    box-check (next step) is the one permitted addition to a finding's
    commit beyond the finding's own files.
 
-   **Dispatched pass** (owner-decided 2026-11-13, issue #465): only when
+   **Dispatched pass** (owner-decided 2026-11-13, issue #465; no host
+   pass since 2026-12-04, issue 696: "Drop it now"): only when
    the handoff's `conventions=` line carries the hook rule — a workspace
    pass dispatched by `/run-issue` — set `SKIP=validate-script-tests` on
    every commit, the step 5 entry's commit included, so the script suites

@@ -500,8 +500,10 @@ to a takeover, step 5) and no `**Addressed**` field (that one is
 `## Implementation` on).
 
 **Hook rule for the dispatched implement and fix passes** (owner-decided
-2026-11-13, issue #465: "yes, do the third option on both machines", "yes,
-one local run before a pr"). A workspace `implement` or `address-findings`
+2026-11-13, issue #465: "yes, do the third option on both machines"; and
+2026-12-04, issue 696: "Drop it now", which dropped the host's local run
+before a pull request that his 2026-11-13 "yes, one local run before a
+pr" had set). A workspace `implement` or `address-findings`
 handoff's `conventions=` carries it; paste it verbatim. The pass sets
 `SKIP=validate-script-tests` on every commit, its progress entry's commit
 included; every other hook still runs, and `--no-verify` is never allowed.
