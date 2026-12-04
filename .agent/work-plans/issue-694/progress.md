@@ -461,3 +461,11 @@ Scope: the round-3 findings and the fix diff 6a838bd4, 8b1cc63a, 33da35d1, 0f7dd
 
 ### Findings
 - [ ] (suggestion, follow-up) the round-3 Implementation entry still lists `repo_list: optional` under "Contract changes (rolker/unh_marine_autonomy#457)"; the latest entry withdraws it. When the PR body or the message to #457 is written, take the contract changes from the latest entry — `.agent/work-plans/issue-694/progress.md:379`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push review approved, 0 must-fix; its one suggestion is met in the PR body, which takes the contract changes from the latest entry)
+**After**: publish
+**Decision**: publish
