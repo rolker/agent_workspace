@@ -1495,6 +1495,39 @@ EOF
     assert_eq "model: skipped as interrupted, the model not asked" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
 }
 
+test_no_card_probe_after_signal_in_model_probe() {
+    echo "TEST: a signal during the model probe: the card probe is not started"
+    local d rc
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
+    chmod +x "$d/card"
+    # A stub curl stands in for the model server: it answers that the
+    # model is installed, then sends TERM to the runner while the probe is
+    # still running. The runner is its farthest ancestor whose command line
+    # is exactly `bash <path>/.agent/scripts/background_checks.sh run` (the
+    # command substitution's subshell has the same command line). The runner handles the signal once the probe
+    # returns, with the model found.
+    mkdir -p "$d/stubbin"
+    cat > "$d/stubbin/curl" <<'EOF'
+#!/usr/bin/env bash
+echo '{"models":[{"name":"m","model":"m"}]}'
+pid=$PPID; runner=""
+while [ "$pid" -gt 1 ]; do
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
+    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    pid="$(awk '{print $4}' "/proc/$pid/stat")"
+done
+[ -z "$runner" ] || kill -TERM "$runner"
+EOF
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "the runner exits 143" "143" "$rc"
+    assert_eq "the card probe did not run" "no" "$([ -e "$d/card_ran" ] && echo yes || echo no)"
+    assert_eq "skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1562,6 +1595,7 @@ ALL_TESTS=(
     test_stop_snapshot_cap_only_after_signal
     test_stop_snapshot_cap_in_header
     test_no_probe_after_signal
+    test_no_card_probe_after_signal_in_model_probe
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
