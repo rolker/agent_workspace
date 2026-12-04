@@ -1102,6 +1102,12 @@ test_project_exit_codes() {
     prun "$d"
     assert_contains "4 with no summary.json: the log's last line" \
         "the test command could not run (exit 4); the last line of the log" "$(cat "$d/stderr")"
+    jq -n '{schema: 1, distros: [{name: "rolling", result: "error"}]}' > "$d/psum"
+    prun "$d"
+    assert_contains "4 with a summary.json and no reason: the log's last line" \
+        "the test command could not run (exit 4); distros: rolling error; the last line of the log" "$(cat "$d/stderr")"
+    assert_not_contains "4 with no reason: never null" "null" "$(cat "$d/stderr")"
+    rm -f "$d/psum"
 
     echo own124 > "$d/pmode"; psum "$d" deadline fail
     prun "$d"

@@ -759,8 +759,9 @@ cmd_run() {
                 local why=""
                 # The first line taken inside jq: a reader that stopped
                 # early would leave jq writing into a closed pipe, and
-                # pipefail would end the check.
-                [ -z "$SUMMARY" ] || why="$(jq -r '(.reason // "") | split("\n")[0]' <<< "$SUMMARY" | clean 150)"
+                # pipefail would end the check. An empty reason splits to
+                # no line at all: "" then, never null.
+                [ -z "$SUMMARY" ] || why="$(jq -r '(.reason // "") | (split("\n")[0] // "")' <<< "$SUMMARY" | clean 150)"
                 # Else the command's own last line: the log's first two
                 # lines are the check's header, never the command's word.
                 [ -n "$why" ] || why="$(command_output "$log" | { grep -E '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
