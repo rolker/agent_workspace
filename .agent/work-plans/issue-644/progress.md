@@ -1674,3 +1674,34 @@ All five must-fixes and both suggestions are answered correctly and each has a t
 **Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
 **After**: plan
 **Decision**: proceed
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`, part (c)
+**Commits**: c8bd5f7b (script, skill, tests), c5cc6a00 (design, knowledge, script reference)
+
+### Built
+- `.agent/scripts/sitrep_background.sh --root <dir> [--finding <owner/repo#N>]`: read-only, bash and jq; states off, none, unknown, ok; per switched-on check its status (ran, skipped, failed, missing), start, age and reason; findings of checks that ran, new first and never cut, old ones filling to 20 lines, then a count; stale past 172800 s; the measure's three counts; id and fingerprint exact or empty with a note; other text cleaned and cut at a word.
+- Sitrep skill: step 5 notes a `nightly` row on the next step's issue (inside the `pr_source` guard); step 6 gains a second block that prints the facts and a `'\''`-quoted `mark-wrong` offer after each finding with an id, and a Background checks bullet; step 8 template and "What it is" updated; step 7 and the run record untouched.
+- Plan-review notes taken: new is `first_seen` on or after the check's start date (tested with a run started 23:50); the knowledge note says new findings are never cut, so a first night lists every finding.
+
+### Tests
+`test_sitrep_background.sh` (new, 75 checks): every state in the plan, the skill's step 5 and step 6 blocks read from SKILL.md, the offer run against a stub runner with an id holding `'`, `$` and a backtick. Without the code each fails (the script is new); mutations checked one at a time, each making the suite fail: `>=` to `==` for new (midnight case), cap applied to new ones, stale at `>=`, parent check removed, control-character id check removed, failed/skipped findings shown, cleaning removed, case-sensitive repo match, off check removed, the skill's quoting removed, the step 5 call's argument changed.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 75 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed` (first run 311/1: a "; " inside a step 8 template bullet; reworded, rerun)
+- test_background_checks.sh: `=== Results: 238 passed, 0 failed ===`
+- test_checkpoint_269.sh 43/0, test_issue_repo.sh 116/0, test_plugin_manifest.sh 12/0, test_package_issue_loop.sh 228/0, test_design_anchors.sh 82/0, test_dispatch_phase.sh 244/0, test_review_code_convergence.sh 54/0, test_project_integration_audit.sh 286/0, test_user_tier_install.sh 276/0, test_discover_governance.sh 32/0, test_update_roadmap.sh 26/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_ros2_colcon.sh 1810/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0 (each "<n> passed, 0 failed")
+- check_design_anchors.sh: exit 0
+
+### Deviations from the plan
+- The cap is 20 lines in all with new findings exempt (3 new + 17 old in the plan's own test), not "20 old after the new ones" as one sentence of the plan reads; the test is the plan's.
+- `_issue_helpers.sh` is not sourced: nothing in the script uses it (the `--finding` grammar is the plan's own regex).
+- A finding with no fingerprint keeps its id and gets an offer without one (the runner's `mark-wrong` takes it as optional); only a fingerprint present and not 64 hex digits blanks both.
+- The "never writes" check compares a listing with mtimes and a sha256 of every file, not a single tree hash.
