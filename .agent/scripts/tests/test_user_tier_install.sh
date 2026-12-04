@@ -2518,8 +2518,21 @@ out="$(RUN_PATH_PREFIX="$SANDBOX/sl-rm-shim" srun --uninstall)"; rc=$?
 [[ "$rc" -eq 1 && "$out" == *"could not remove $SLREC"* && "$out" != *"user tier removed."* && -f "$SLREC" ]] \
     && pass "--uninstall that cannot delete the opt-in record: exit 1, the failure named" \
     || fail "--uninstall, record not deleted (rc=$rc out=${out:0:400})"
-rm -rf "$SLH" "$SANDBOX/sl-rm-shim"
+rm -rf "$SLH" "$SANDBOX/sl-rm-shim"; mkdir -p "$SLH/.claude"
 
+# A record of another checkout's, while statusLine names this checkout's
+# status_line_command.sh (that checkout's opt-in left it in place, recorded
+# other): --uninstall here leaves statusLine, which that record relies on.
+srun --status-line >/dev/null
+OAS="$SL_OTHER/.agent/scripts/agent_status.sh"
+printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=other\nstatusline_command=%s\nallow=Bash(%s)\nallow=Bash(%s:*)\n' \
+    "$SL_OTHER" "$OAS" "$SL_CMD" "$OAS" "$OAS" > "$SLREC"
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r '.statusLine.command // ""' "$SLS")" == "$SL_CMD" && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_OTHER" \
+   && "$out" == *"statusLine"*"left"* ]] \
+    && pass "--uninstall with another checkout's record: statusLine naming this checkout's script is left, with a note" \
+    || fail "--uninstall, another checkout's record over this statusLine (rc=$rc sl=$(jq -c .statusLine "$SLS") out=${out:0:400})"
+rm -rf "$SLH"
 
 echo ""
 echo "test_user_tier_install: $PASS passed, $FAIL failed"

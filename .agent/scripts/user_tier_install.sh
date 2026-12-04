@@ -119,7 +119,8 @@
 #      checkout's, `statusLine`, in the one settings rewrite, and only then
 #      delete the file. A record made by another checkout (its --force
 #      takeover) is that checkout's: --no-status-line refuses it, and
-#      --uninstall leaves it and its rules but still removes
+#      --uninstall leaves it, its rules and a statusLine naming this
+#      checkout's script (that record may rely on it), but still removes
 #      this checkout's own two rules, which the takeover left behind. With
 #      no record, both remove this checkout's two rules. Something
 #      at the file's path that is not a readable file (a directory, a file
@@ -1426,11 +1427,13 @@ if [[ "$MODE" == "uninstall" ]]; then
         }
         # The status line opt-in (item 6), in the same rewrite. When the
         # record is this checkout's, or there is none: the rules
-        # --no-status-line removes. statusLine when it is this checkout's.
-        # A record made by another checkout is left whole (its rules and
-        # file), as its hook commands are; this checkout's two rules still
-        # go (that checkout's --force takeover left them behind, and its
-        # record no longer tells whether the user had them first).
+        # --no-status-line removes, and statusLine when it is this
+        # checkout's. A record made by another checkout is left whole (its
+        # rules and file), as its hook commands are, and so is a statusLine
+        # naming this checkout's script, which that record may rely on;
+        # this checkout's two rules still go (that checkout's --force
+        # takeover left them behind, and its record no longer tells whether
+        # the user had them first).
         uninstall_drop_sl=false
         uninstall_sl_rec="$(recorded_status_checkout)"
         uninstall_sl_ours=false
@@ -1447,7 +1450,13 @@ if [[ "$MODE" == "uninstall" ]]; then
             echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
             exit 1
         }
-        [[ "${uninstall_slc%%$'\t'*}" == self ]] && uninstall_drop_sl=true
+        if [[ "${uninstall_slc%%$'\t'*}" == self ]]; then
+            if [[ "$uninstall_sl_ours" == true ]]; then
+                uninstall_drop_sl=true
+            else
+                uninstall_sl_left_note="  NOTE: statusLine in $SETTINGS names this checkout's status_line_command.sh, and the status line opt-in was recorded by another checkout ($uninstall_sl_rec), which relies on it -- left in place; that checkout's --no-status-line or --uninstall, or its installer with --status-line --force, deals with it"
+            fi
+        fi
         uninstall_merged="$(jq --arg tag "$TAG" --argjson force false --argjson dead false \
             --argjson cls "$uninstall_cls" \
             --argjson srules "$uninstall_srules" --argjson drop_sl "$uninstall_drop_sl" \
@@ -1471,6 +1480,7 @@ if [[ "$MODE" == "uninstall" ]]; then
             exit 1
         }
         echo "  removed this checkout's hook commands and allow-rules from $SETTINGS"
+        [[ -z "${uninstall_sl_left_note:-}" ]] || echo "$uninstall_sl_left_note"
     fi
     [[ -f "$ROOT_FILE" ]] && [[ "$(cat "$ROOT_FILE")" == "$WS_ROOT" ]] && rm -f "$ROOT_FILE" \
         && echo "  removed $ROOT_FILE"
