@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
 EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
-unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
+unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_FETCH_TIMEOUT BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
 
 PASS=0
 FAIL=0
@@ -426,6 +426,181 @@ test_deadline_inside_a_check() {
     assert_eq "after: not started" "skipped: run time limit reached" "$(st "$d" _workspace after)"
     assert_eq "the next root still gets its file" "skipped: run time limit reached" "$(st "$d" alpha after)"
     assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
+}
+
+# ---- The runner's fetch ----
+
+# A check that records BG_FETCH in its state.
+mkfetchcheck() {
+    mkcheck "$1" fetchseen 'needs:\ntimeout: 60\n' '        printf "%s\n" "${BG_FETCH-unset}" > "$BG_STATE/fetch"'
+}
+
+# A stub ssh on <dir>/bin that records its environment and arguments in
+# <dir>/ssh.log, sleeps <seconds> and fails as an unreachable host does.
+mkstubssh() {
+    local d="$1" secs="${2:-0}"
+    mkdir -p "$d/bin"
+    {
+        echo '#!/usr/bin/env bash'
+        echo "{ echo \"GIT_TERMINAL_PROMPT=\${GIT_TERMINAL_PROMPT-unset}\"; echo \"SSH_ASKPASS=\${SSH_ASKPASS-unset}\"; echo \"args: \$*\"; } >> '$d/ssh.log'"
+        echo "sleep $secs"
+        echo "if [ -e '$d/ssh.long' ]; then printf 'x%.0s' \$(seq 1 200000) >&2; echo >&2; exit 255; fi"
+        echo 'echo "ssh: connect to host example.invalid: stub" >&2'
+        echo 'exit 255'
+    } > "$d/bin/ssh"
+    chmod +x "$d/bin/ssh"
+}
+
+test_fetch_updates_origin_and_passes_ok() {
+    echo "TEST: the runner fetches the main checkout before the checks: origin's ref moves, BG_FETCH=ok, a project root gets 'not fetched', the backstop is quiet"
+    local d up other new before after
+    d="$(make_sandbox)"
+    up="$d/up.git"
+    gitq clone --quiet --bare "$d/ws" "$up"
+    gitq -C "$d/ws" remote add origin "$up"
+    gitq -C "$d/ws" fetch --quiet --no-write-fetch-head origin
+    other="$d/other"
+    gitq clone --quiet "$up" "$other"
+    echo new > "$other/new"
+    gitq -C "$other" add new
+    gitq -C "$other" commit --quiet -m new
+    gitq -C "$other" push --quiet origin HEAD:main
+    gitq -C "$other" tag -a -m t v-upstream
+    gitq -C "$other" push --quiet origin v-upstream
+    gitq -C "$other" push --quiet origin HEAD:refs/notes/extra
+    # A configured refspec beyond the branches: the runner's explicit one
+    # replaces it.
+    gitq -C "$d/ws" config --add remote.origin.fetch '+refs/notes/*:refs/notes/*'
+    # A configured mapping of the default branch (applied alongside a
+    # command-line refspec unless --refmap= is given), pruning switched on,
+    # a local tag, branch and stale origin ref that pruning would delete.
+    gitq -C "$d/ws" config --add remote.origin.fetch '+refs/heads/main:refs/heads/mirror'
+    gitq -C "$d/ws" config fetch.prune true
+    gitq -C "$d/ws" config fetch.pruneTags true
+    gitq -C "$d/ws" tag local-tag
+    gitq -C "$d/ws" branch keep
+    gitq -C "$d/ws" update-ref refs/remotes/origin/gone HEAD
+    local outside_before
+    outside_before="$(git -C "$d/ws" for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/remotes/origin/' || true)"
+    new="$(git -C "$other" rev-parse HEAD)"
+    mkfetchcheck "$d"
+    settings "$d" "background_checks=fetchseen"
+    make_single_project "$d" alpha fetchseen >/dev/null
+    printf 'ws:%s\n' "$d/ws" > "$d/repos.list"
+    # A main-checkout hook that fires on every ref update: the fetch runs
+    # no hook.
+    printf '#!/bin/sh\n: > "%s/hook_ran"\n' "$d" > "$d/ws/.git/hooks/reference-transaction"
+    chmod +x "$d/ws/.git/hooks/reference-transaction"
+    before="$("$d/ws/.agent/scripts/background_checks.sh" __snapshot "$d/repos.list")"
+    bg "$d" run >/dev/null 2>&1
+    after="$("$d/ws/.agent/scripts/background_checks.sh" __snapshot "$d/repos.list")"
+    assert_eq "origin/main is upstream's new commit" "$new" "$(git -C "$d/ws" rev-parse refs/remotes/origin/main)"
+    assert_eq "HEAD did not move" "no" "$([ "$(git -C "$d/ws" rev-parse HEAD)" = "$new" ] && echo yes || echo no)"
+    assert_eq "BG_FETCH is ok for the workspace" "ok" "$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    assert_eq "BG_FETCH is 'not fetched' for a project" "not fetched" "$(cat "$d/store/alpha/state/fetchseen/fetch" 2>&1)"
+    assert_eq "the check ran (backstop quiet)" "ran: " "$(st "$d" _workspace fetchseen)"
+    assert_eq "the backstop's snapshot of the main checkout is the same across the fetch" "$before" "$after"
+    assert_eq "no FETCH_HEAD written" "no" "$([ -e "$d/ws/.git/FETCH_HEAD" ] && echo yes || echo no)"
+    assert_eq "no hook of the main checkout ran" "no" "$([ -e "$d/hook_ran" ] && echo yes || echo no)"
+    assert_eq "no tag fetched, the local tag kept" "local-tag" "$(git -C "$d/ws" tag)"
+    assert_eq "no ref outside refs/remotes/origin/ changed" "$outside_before" \
+        "$(git -C "$d/ws" for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/remotes/origin/' || true)"
+    assert_eq "the configured mapping not applied (no refs/heads/mirror)" "no" \
+        "$(git -C "$d/ws" rev-parse --verify --quiet refs/heads/mirror >/dev/null && echo yes || echo no)"
+    assert_eq "nothing pruned (stale origin ref kept)" "yes" \
+        "$(git -C "$d/ws" rev-parse --verify --quiet refs/remotes/origin/gone >/dev/null && echo yes || echo no)"
+    assert_eq "the configured extra refspec not used" "" "$(git -C "$d/ws" for-each-ref refs/notes)"
+}
+
+test_fetch_failure_is_passed_on() {
+    echo "TEST: a failed fetch (ssh refuses) does not fail the run: BG_FETCH=failed: <reason>, no prompt (GIT_TERMINAL_PROMPT=0, BatchMode, no askpass)"
+    local d rc=0 v
+    d="$(make_sandbox)"
+    mkstubssh "$d"
+    gitq -C "$d/ws" remote add origin "ssh://git@example.invalid/x.git"
+    mkfetchcheck "$d"
+    settings "$d" "background_checks=fetchseen"
+    PATH="$d/bin:$PATH" SSH_ASKPASS=/bin/true bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "exit 0" "0" "$rc"
+    assert_eq "the check ran" "ran: " "$(st "$d" _workspace fetchseen)"
+    v="$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    assert_contains "BG_FETCH says failed" "failed: " "$v"
+    assert_contains "with git's first line" "example.invalid" "$v"
+    assert_contains "ssh saw GIT_TERMINAL_PROMPT=0" "GIT_TERMINAL_PROMPT=0" "$(cat "$d/ssh.log" 2>&1)"
+    assert_contains "ssh ran in batch mode" "BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+    assert_contains "no askpass reached it" "SSH_ASKPASS=unset" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A deploy key set as core.sshCommand is kept, batch mode added.
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "ssh -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "core.sshCommand's key kept" "-i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
+    assert_contains "and batch mode" "BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A configured BatchMode=no loses: batch mode comes first.
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "ssh -o BatchMode=no -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "BatchMode=yes before the configured BatchMode=no" "-o BatchMode=yes -o BatchMode=no -i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A program in quotes, its path with a blank: still run, the option
+    # appended at the end.
+    mkdir -p "$d/bin dir"
+    sed 's/args: /myssh args: /' "$d/bin/ssh" > "$d/bin dir/my ssh"
+    chmod +x "$d/bin dir/my ssh"
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "'$d/bin dir/my ssh' -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "a quoted program with a blank runs, batch mode appended" "myssh args: -i $d/deploy_key -o BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # GIT_SSH (a program, no arguments) when nothing else is set.
+    gitq -C "$d/ws" config --unset core.sshCommand
+    rm -f "$d/ssh.log"
+    PATH="$d/bin:$PATH" GIT_SSH="$d/bin dir/my ssh" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "GIT_SSH's program used, in batch mode" "myssh args: -o BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A 200 000-character error line: cut, the run not aborted.
+    : > "$d/ssh.long"
+    rc=0
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    v="$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    assert_eq "exit 0 with a huge error line" "0" "$rc"
+    assert_eq "the reason cut at 300 characters" "300" "${#v}"
+    assert_contains "still says failed" "failed: " "$v"
+}
+
+test_fetch_no_origin_and_timeout() {
+    echo "TEST: no origin remote: BG_FETCH=failed: no remote named origin; a fetch that hangs is cut at its bound"
+    local d t0 secs
+    d="$(make_sandbox)"
+    mkfetchcheck "$d"
+    settings "$d" "background_checks=fetchseen"
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "no origin" "failed: no remote named origin" "$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    mkstubssh "$d" 60
+    gitq -C "$d/ws" remote add origin "ssh://git@example.invalid/x.git"
+    t0="$(date +%s)"
+    PATH="$d/bin:$PATH" BG_FETCH_TIMEOUT=2 BG_KILL_GRACE=2 bg "$d" run >/dev/null 2>&1
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "cut at the bound" "failed: timed out after 2s" "$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    assert_eq "the run did not wait for the hung fetch (${secs}s)" "yes" "$([ "$secs" -lt 30 ] && echo yes || echo no)"
+    assert_eq "the check still ran" "ran: " "$(st "$d" _workspace fetchseen)"
+}
+
+test_fetch_not_in_dry_run_or_other_root() {
+    echo "TEST: --dry-run fetches nothing; nor does a run limited to another root"
+    local d
+    d="$(make_sandbox)"
+    mkstubssh "$d"
+    gitq -C "$d/ws" remote add origin "ssh://git@example.invalid/x.git"
+    mkfetchcheck "$d"
+    settings "$d" "background_checks=fetchseen"
+    make_single_project "$d" alpha fetchseen >/dev/null
+    PATH="$d/bin:$PATH" bg "$d" run --dry-run >/dev/null 2>&1
+    assert_eq "no ssh call in a dry run" "no" "$([ -e "$d/ssh.log" ] && echo yes || echo no)"
+    PATH="$d/bin:$PATH" bg "$d" run --root alpha >/dev/null 2>&1
+    assert_eq "no ssh call for --root alpha" "no" "$([ -e "$d/ssh.log" ] && echo yes || echo no)"
+    assert_eq "alpha's check ran with 'not fetched'" "not fetched" "$(cat "$d/store/alpha/state/fetchseen/fetch" 2>&1)"
 }
 
 # ---- Lock ----
@@ -1691,6 +1866,10 @@ ALL_TESTS=(
     test_no_card_probe_after_signal_in_model_probe
     test_signal_during_probe_is_interrupted
     test_card_probe_worker_does_not_hold_the_run
+    test_fetch_updates_origin_and_passes_ok
+    test_fetch_failure_is_passed_on
+    test_fetch_no_origin_and_timeout
+    test_fetch_not_in_dry_run_or_other_root
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

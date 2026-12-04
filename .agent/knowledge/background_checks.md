@@ -49,6 +49,7 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
 | `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less the grace and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
+| `BG_FETCH` | the runner's fetch of origin before the first check (see "Read-only"): `ok`, or `failed: <reason>` (git's first line, or the cut), for the workspace root; `not fetched` for every other root, which the runner does not fetch. A check reads origin's refs as they are and never fetches itself. |
 
 Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
 `git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and
@@ -105,6 +106,30 @@ A check reads; it never writes to a repo or a forge. It does not commit, check o
 or edit a file in a repo, and does not close, edit or comment on an issue or pull request. The
 `done_not_closed` check enforces this inside itself, through one process wrapper that allows only read
 commands (below).
+
+The runner itself fetches once: a run that includes the workspace root (not `--dry-run`, and not a
+`--root` run of another root) starts with one `git fetch origin` in the workspace's main checkout,
+before the first backstop snapshot, so a check that reads origin's default branch (`test_suite`)
+sees it current. The fetch is bounded at 120 seconds (less when the run has less left), cut at once by
+a stop, and non-interactive: `GIT_TERMINAL_PROMPT=0`, `SSH_ASKPASS`, `GIT_ASKPASS` and
+`SSH_ASKPASS_REQUIRE` unset, and `-o BatchMode=yes` put right after the program of the ssh command
+git would use (in git's order: `GIT_SSH_COMMAND`, the main checkout's `core.sshCommand`, so a deploy key
+set there is kept, `GIT_SSH` quoted as a program, else `ssh`; ssh takes an option's first value, so a
+configured `BatchMode=no` loses), so a key that needs its passphrase fails at once instead of
+prompting. A program written in quotes or with an escaped blank is not split: the option is appended
+at the end, where a `BatchMode=no` earlier in that command would win. No hook of the main checkout
+runs (`core.hooksPath=/dev/null`): `reference-transaction` fires on ref updates, and its change would
+become the backstop's baseline. It writes only `refs/remotes/origin/*`
+and deletes nothing: the refspec is given, `+refs/heads/*:refs/remotes/origin/*`, with `--refmap=` (a
+mapping in the repo's `remote.origin.fetch` is not applied alongside it), `--no-tags`, `--no-prune`
+and `--no-prune-tags` (whatever `fetch.prune` and `fetch.pruneTags` say), `--no-write-fetch-head`,
+`--no-auto-maintenance` and `--no-recurse-submodules`; the backstop does not compare those refs. It
+does not refresh `refs/remotes/origin/HEAD`: after the forge's default branch changes, run `git remote
+set-head origin --auto` in the main checkout once, or `test_suite` keeps testing the old one. A failed
+fetch never fails the run; its outcome reaches the workspace root's checks as `BG_FETCH`. An
+unattended fetch needs a way in that asks nothing: an https remote with a credential helper, an ssh
+agent the user service can reach, or a key without a passphrase. Which one is the owner's choice for
+the machine; until then the fetch fails each night and `test_suite` says so (below).
 
 The runner adds a backstop that does not rely on the check: before the check's `describe` and after
 its `run` (or after a skip decided once `describe` ran) it records, for each repo (told apart by its
@@ -368,6 +393,117 @@ afterwards; `counts.json` says what each item came to (judged, reused, malformed
 item_errors, context_full, not_judged_time and the rest). An item is `context_full` when its prompt
 is larger than the model's context holds, by a bound the check computes before sending (about three
 characters a token) or by the server's own count.
+
+## The nightly test-suite check
+
+`.agent/background_checks/test_suite` (issue #693) runs a root's own tests on this machine against
+its default branch as last fetched, so a failure on main shows in the sit-rep the next morning
+without waiting on GitHub CI (which is left as it is). `describe` says no `needs` and `timeout: 720`.
+Switch it on with `background_checks=... test_suite`. Today it knows the workspace's tests only; a
+root with no test command is `skipped: no test command for this root`. Projects are #694, which adds
+a source to the check's `test_command` function.
+
+What it runs: `.agent/scripts/tests/run_script_tests.sh -j 4`, an explicit job count (the runner's
+own default follows the CPU count), from the top of a copy of the workspace repository at origin's
+default branch (`refs/remotes/origin/HEAD`, else `origin/main`, resolved with read-only git in the
+main checkout; one that does not resolve is `skipped: no default branch resolves ...`).
+
+Fetch. The check never fetches; the runner fetches the main checkout first (see "Read-only") and
+passes `BG_FETCH`. When the fetch did not succeed (`failed: ...`, or `not fetched`):
+
+- origin's commit last passed: the check skips, and the reason says why and when it passed, for
+  example `fetch failed (Permission denied (publickey).); d4531b211af1 already tested 2026-12-03:
+  passed`, which the sit-rep shows on the check's line;
+- it last failed: the check runs no test and exits 0 with that failure's finding again (kept in
+  `$BG_STATE/failing.json`), its first date kept and its summary ending `(not re-run: fetch failed
+  (...); last tested <date>)`, so a known failure stays in the sit-rep's Problems on a night the fetch
+  fails (a skipped check's findings are not shown); `counts.json` is `{"rerun": 0}`;
+- it was never tested: it runs, and the finding's summary and the log's first line say "<branch> as
+  last fetched".
+
+The copy. `git clone --no-checkout --no-hardlinks --template= <main checkout>` into `$BG_STATE/work`:
+the objects are copied, never hard-linked (the owner's choice over the smaller hard-linked copy), so
+nothing a suite does to them, a recursive `chmod` included, reaches the main checkout's; no template
+is used (an inherited `GIT_TEMPLATE_DIR` included), so no template hook lands in the copy for a
+suite's own git to run; and when the source borrows objects (`objects/info/alternates`), the copy
+repacks them in and drops the file, so it borrows from no repository. It is checked out detached at
+the commit, with its default branch and `origin/<default>` set to it, as a fresh clone of origin at
+that commit would have them. Its `origin` is the main checkout's origin URL as configured
+(`remote.origin.url`, read without the user's `insteadOf` rewriting) with any credentials taken out
+(any user part of an http(s) URL, since a token can be the user name alone, and a `user:password@` of
+any other scheme; an ssh user such as `git@` stays), or removed when there is none; never the main
+checkout's path, and with the push URL `no-push://disabled`, so nothing a suite does can push or write
+the real repository, and no token is there for a suite to read. The copy's git calls read the work home's config only (not the
+user's or the system's) with `core.hooksPath=/dev/null`, so no hook, template or filter of the user's
+runs. Each step must succeed and the push URL is read back; a copy that could not be made fails the
+check (`exit 1` with "the copy of <repo> at <sha> could not be made: <why>"), and no test runs; a
+stop while it is made ends the check by that signal, and no test runs either. The
+copy and the work home are removed before the check exits, and a leftover from a killed run is
+removed at the start of the next, whichever way that run goes. A copy a suite left read-only is
+emptied by making its directories writable, outside in (`find -exec ... ';'`, so a nested directory
+that cannot be searched is opened before find descends), never its files.
+
+Isolation. The command runs with `env -i` and only: `PATH`, `LANG=C.UTF-8`, `HOME`, `TMPDIR`,
+`XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `GIT_CONFIG_GLOBAL` inside
+`$BG_STATE/work-home`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, and a git identity
+(`Nightly tests`) in that config, and `GIT_SSH_COMMAND='ssh -o BatchMode=yes'`. No `GH_TOKEN`,
+`GITHUB_TOKEN`, `SSH_AUTH_SOCK` or askpass reaches it, and a suite cannot find the real
+`~/.claude/agent-workspace-root`, `~/.config/gh` or the main checkout through the home directory. The
+isolation is by environment only: a suite that names an absolute path still reaches it, and ssh still
+reads the real `~/.ssh` (it looks up the home directory itself). `LANG=C.UTF-8` is there because the measurement showed one suite
+needing it: without a UTF-8 locale `test_sitrep_background.sh` fails its cut-at-a-word case, which
+counts characters.
+
+Time and leftovers. The command runs under `timeout --foreground -k 10 <t>`, `t` ending 60 seconds
+before `BG_DEADLINE` (the kill grace and the copy's removal), so the check ends a run that is too long
+itself, as `failed: exit 1` with "did not finish in the <t>s left", rather than the runner's cut. A
+TERM, INT or HUP to the check is passed on to the command (`run_script_tests.sh` then stops its
+suites' process groups), also one that came while the copy was being made (no test then starts). The
+check waits at most 10 seconds for the command, then KILLs it, so its whole stop (that wait, the
+reap's 5 seconds and the removal) ends well inside the runner's 30-second grace before its KILL. Every process the command starts carries a mark
+in its environment (`TEST_SUITE_RUN_MARK`); after the command exits, any process still carrying it, one
+in a group or session of its own included, gets TERM, then KILL, before the copy is removed. A
+process that clears its whole environment (`env -i`) loses the mark: such a leftover is the suite's
+own to stop. While the command runs the mark is also kept in `$BG_STATE/run.mark`: a check killed
+outright (KILL, so no trap runs) leaves it, and the next run reaps what still carries it before it
+removes the old copy.
+
+Measured (2026-12-04, this machine, 20 CPUs, the 70 suites of main at d4531b21, a fresh clone, a
+sandbox home, `-j 4`): 340 seconds by hand without a locale (one suite failed, above), and 358
+seconds through the check itself (`LANG=C.UTF-8`; all 70 passed; its copy was at e0d7ff4b, main plus
+this issue's plan files). The copy is about 79 MB, the 22 MB working tree and 57 MB of objects
+copied (`--no-hardlinks`), on the result store's disk for the length of the run. `run_script_tests.sh` puts each suite's temporary directory under
+`/tmp/run-script-tests.*` whatever `TMPDIR` says (its leak guard), up to about 130 MB at a time,
+and removes it; the work home stays near empty. No suite needed a git identity or a worktree layout
+from outside. The timeout, 720 seconds, is about twice the measured run.
+
+Order and the run limit. Checks run in the order the setting names them, each root in turn, all
+inside `background_run_limit` (7200 seconds by default). With
+`background_checks=done_not_closed test_suite`, `done_not_closed` takes at most 3000 seconds and
+`test_suite` at most 720, about 3800 with the fetch and the snapshots, which leaves some 3400 seconds of
+the default limit for projects' checks. In the other order `test_suite` goes first and
+`done_not_closed` still has its whole 3000 seconds; either order fits.
+
+Findings and state. A failing run is one finding: `id` the full commit sha, `verdict` `tests failed`,
+title `Nightly tests on <branch> failed at <short sha>`, summary the failing suites, each with its
+first line that says FAIL (else its first line), from the runner's `===== FAILED: <suite> =====`
+banners (a failing command with no banner: its exit code and last lines), evidence the repo, the
+sha and where that run's log is kept (`$BG_STATE/failing.log`, which a later cut or stopped run does
+not overwrite; `$BG_STATE/last_tests.log` is every run's, and `$BG_OUT/tests.log` goes with the run's
+work directory). The summary names at most ten suites and counts the rest (`(+N more)`); a suite whose
+output ends without its end banner still counts. `$BG_STATE/failing` holds `<sha> <first_seen> <last
+tested>`: the same sha failing again keeps its first date, a new failing sha starts today;
+`$BG_STATE/failing.json` keeps the finding, for a night the fetch fails (above). A failure removes
+`last_pass`, so a later night never reads that commit as passed. A pass writes no finding, removes
+`failing`, `failing.json` and `failing.log`, and writes `$BG_STATE/last_pass` (`<sha> <date>`). A run cut at the deadline, stopped by a signal, or whose copy
+could not be made exits non-zero, so the runner records it failed with the reason; it is never a
+"tests failed" finding. `counts.json`: `suites`, `failed`, `seconds`. The
+sit-rep shows the finding with "no mark-wrong offer: no fingerprint": the check takes no `mark-wrong`,
+since a failure clears when a later commit passes.
+
+Test hook: `BG_TEST_SUITE_CMD` replaces the test command (split on blanks, no shell). It is
+test-only: the runner and the nightly timer never set it; only the check's own suite,
+`.agent/scripts/tests/test_test_suite_check.sh`, does.
 
 ## The result file
 

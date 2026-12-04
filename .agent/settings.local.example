@@ -29,11 +29,20 @@
 # background_checks        the workspace's own checks: check names
 #                          separated by blanks, or none. Absent is off. A
 #                          project's go in .agent/projects.d/<name>.
+#                          Two exist: done_not_closed (the local model, up
+#                          to 3000 s) and test_suite (the workspace's test
+#                          suites against origin's default branch in a
+#                          sandboxed copy, up to 720 s). They run in the
+#                          order named; both fit the default run limit:
+#                          background_checks=done_not_closed test_suite
 # background_model         the local model checks use (an Ollama model
 #                          name). Unset: a check that needs a model is
 #                          recorded "skipped: no model set".
 # background_model_url     the model server, default http://127.0.0.1:11434
 # background_run_limit     seconds the whole run may take, default 7200
+#                          (shared by every check of every root, in turn;
+#                          the checks' own timeouts say how much each may
+#                          take)
 #                          (the installed nightly timer's limit follows it:
 #                          run background_checks_timer.sh install again after
 #                          a change; its status says when they differ)

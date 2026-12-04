@@ -1,0 +1,497 @@
+#!/usr/bin/env bash
+# .agent/background_checks/test_suite
+# The nightly test-suite check (issue #693): runs a root's own tests on
+# this machine against its default branch as last fetched, in a copy made
+# for the run, so a failure on main shows in the sit-rep the next morning
+# without waiting on GitHub CI. The contract is
+# .agent/knowledge/background_checks.md, which has this check's section
+# (what it runs, the copy, the isolation, the measured cost).
+#
+#   test_suite describe
+#   test_suite run          (from the runner: BG_* set)
+#
+# run:
+#   1. The root's test command (test_command; the workspace's is
+#      .agent/scripts/tests/run_script_tests.sh -j JOBS). A root with none
+#      is skipped (75, "no test command for this root"); #694 adds
+#      projects there.
+#   2. The repo of BG_REPOS that is the root's own directory, and its
+#      default branch's commit, resolved with read-only git
+#      (refs/remotes/origin/HEAD, or refs/remotes/origin/main when that is
+#      absent or names a ref that does not resolve). This check never
+#      fetches: the runner fetches the workspace's main checkout before the
+#      first check and says how in BG_FETCH (`ok`, `failed: <reason>`, `not
+#      fetched`). When BG_FETCH is not `ok`: a commit that last passed is
+#      skipped with the reason; a commit that last failed carries its
+#      finding again, marked "not re-run" with the reason (exit 0, so the
+#      failure stays in the sit-rep's Problems); a commit never tested runs
+#      and says "<branch> as last fetched".
+#   3. A copy: `git clone --no-checkout --no-hardlinks --template= <repo>`
+#      into $BG_STATE/work (the objects copied, never hard-linked, so
+#      nothing a suite does to them reaches the main checkout's; no
+#      template, so no template hook; a source's alternates repacked in and
+#      dropped, so the copy borrows from no repository), checked out
+#      detached at the commit, its default branch and origin/<default>
+#      set to the commit, and origin set to the repo's own origin URL (as
+#      configured, no insteadOf rewriting, credentials stripped) with
+#      the push URL no-push://disabled (removed when the repo has no
+#      origin), so the copy never points at the real checkout and nothing a
+#      suite does can push. These git calls read the work home's config,
+#      not the user's or the system's, with core.hooksPath=/dev/null, so no
+#      hook, template or filter of the user's runs. Every step must succeed
+#      and the copy's push URL is read back; anything else fails the check
+#      ("the copy ... could not be made") and no test runs. Leftovers of a
+#      killed run are removed at the start of every run.
+#   4. The command, from the copy, in a clean environment (env -i): PATH,
+#      LANG=C.UTF-8, and HOME, TMPDIR, XDG_CONFIG_HOME, XDG_CACHE_HOME,
+#      XDG_STATE_HOME and GIT_CONFIG_GLOBAL inside $BG_STATE/work-home,
+#      GIT_CONFIG_NOSYSTEM=1 and a git identity in that config; no token, no
+#      ssh agent, no askpass reach it, and ssh runs in batch mode
+#      (GIT_SSH_COMMAND). This is isolation by environment: a suite that
+#      names an absolute path can still reach it. It runs under
+#      `timeout --foreground -k KILL_GRACE <t>`, t ending KEEP seconds
+#      before BG_DEADLINE (the kill grace and the removal of the copy), so
+#      the check, not the runner, ends a run that is too long. Output goes
+#      to $BG_OUT/tests.log (kept as $BG_STATE/last_tests.log), whose first
+#      line names the commit tested.
+#   5. Leftovers: TERM, INT or HUP to the check is passed on to the
+#      command (also one that came before the command started), which
+#      stops its suites' groups; after STOP_WAIT seconds the command is
+#      KILLed; whatever still carries the
+#      run's mark in its environment (TEST_SUITE_RUN_MARK, set only for
+#      the command) after it exits, a process in a group or session of its
+#      own included, gets TERM, then KILL; then the copy and the work home
+#      are removed. The check leaves nothing running and no copy behind,
+#      and its stop (STOP_WAIT + the reap's 5 s + the removal) ends well
+#      inside the runner's 30-second grace before its KILL. The mark is
+#      also kept in $BG_STATE/run.mark while the command runs, so a check
+#      killed outright (no trap runs) has what it left reaped by the next
+#      run, before that run removes the old copy.
+#
+# Findings and state: a failing run is one finding, id = the full commit
+# sha, verdict `tests failed`; $BG_STATE/failing holds `<sha> <first_seen>
+# <last tested>` (the same sha keeps its first_seen; a new one takes
+# today's date), $BG_STATE/failing.json the finding, for a night the
+# fetch fails, and $BG_STATE/failing.log that run's log, which the finding
+# names; a failure removes last_pass. A pass writes no finding, removes
+# the three and writes
+# $BG_STATE/last_pass (`<sha> <date>`). A run cut by the deadline, a TERM,
+# or a copy that could not be made is not a finding: the check exits
+# non-zero, and the runner records it failed with the reason.
+# counts.json: suites, failed, seconds.
+#
+# BG_TEST_SUITE_CMD is a test hook only: a command line (split on blanks,
+# run without a shell) used in place of the root's test command. The
+# runner and the nightly timer never set it; only the check's own test
+# suite (test_test_suite_check.sh) does.
+
+set -euo pipefail
+
+JOBS=4
+# describe's timeout: about twice the measured run (see the knowledge
+# note's "The nightly test-suite check").
+TIMEOUT=720
+# Under the runner's 30-second grace: timeout's KILL after its TERM, and
+# how long a stop waits for the command before it KILLs it.
+KILL_GRACE=10
+STOP_WAIT=10
+# Seconds kept before BG_DEADLINE: the kill grace and the copy's removal.
+KEEP=60
+MARK_VAR=TEST_SUITE_RUN_MARK
+
+WORK=""; WORK_HOME=""; CHILD=""; MARK=""; STOPPED=""
+
+say_skip() {  # <reason>
+    printf '%s\n' "$1" > "$BG_OUT/reason"
+    exit 75
+}
+
+# The root's test command, one word per line, run from the copy's top.
+test_command() {
+    if [ -n "${BG_TEST_SUITE_CMD:-}" ]; then
+        local -a w=()
+        read -r -a w <<< "$BG_TEST_SUITE_CMD"
+        [ "${#w[@]}" -gt 0 ] || return 1
+        printf '%s\n' "${w[@]}"
+        return 0
+    fi
+    case "$BG_ROOT_NAME" in
+        _workspace) printf '%s\n' .agent/scripts/tests/run_script_tests.sh -j "$JOBS" ;;
+        *) return 1 ;;
+    esac
+}
+
+# Processes whose environment holds the run's mark.
+# One grep over every process's environment; another user's processes are
+# not readable and are skipped.
+marked_pids() {
+    local e pid
+    [ -n "$MARK" ] || return 0
+    while IFS= read -r e; do
+        pid="${e#/proc/}"; pid="${pid%/environ}"
+        [ "$pid" != "$$" ] && [ "$pid" != "$BASHPID" ] && echo "$pid"
+    done < <(grep -lzxF -- "$MARK_VAR=$MARK" /proc/[0-9]*/environ 2>/dev/null || true)
+    return 0
+}
+
+reap_marked() {
+    local pids i
+    pids="$(marked_pids)"
+    [ -n "$pids" ] || return 0
+    # shellcheck disable=SC2086
+    kill -TERM $pids 2>/dev/null || true
+    for (( i = 0; i < 50; i++ )); do
+        pids="$(marked_pids)"
+        [ -n "$pids" ] || return 0
+        sleep 0.1
+    done
+    # shellcheck disable=SC2086
+    kill -KILL $pids 2>/dev/null || true
+}
+
+remove_tree() {  # <dir>
+    [ -n "$1" ] && [ -e "$1" ] || return 0
+    # A suite may leave a directory it cannot be emptied through. Only
+    # directories are made writable; files are removed as they are.
+    rm -rf "$1" 2>/dev/null || {
+        # -exec ... ';' runs before find descends, so a nested directory
+        # that cannot be searched is opened first.
+        find "$1" -type d ! -perm -u=rwx -exec chmod u+rwx {} ';' 2>/dev/null || true
+        rm -rf "$1"
+    }
+}
+
+# TERM to the command, STOP_WAIT seconds for it to end, then KILL (what it
+# leaves is reaped by its mark).
+stop_child() {
+    local i
+    [ -n "$CHILD" ] || return 0
+    kill -TERM "$CHILD" 2>/dev/null || true
+    for (( i = 0; i < STOP_WAIT * 10; i++ )); do
+        kill -0 "$CHILD" 2>/dev/null || return 0
+        sleep 0.1
+    done
+    kill -KILL "$CHILD" 2>/dev/null || true
+}
+
+cleanup() {
+    if [ -n "$CHILD" ]; then
+        stop_child
+        wait "$CHILD" 2>/dev/null || true
+        CHILD=""
+    fi
+    reap_marked
+    if [ -n "$MARK" ]; then rm -f "$BG_STATE/run.mark"; fi
+    remove_tree "$WORK"
+    remove_tree "$WORK_HOME"
+}
+
+# Clean up, then end by the signal that stopped the check.
+stop_self() {
+    cleanup
+    trap - EXIT "$STOPPED"
+    kill -s "$STOPPED" "$$"
+    exit 1
+}
+
+on_stop() {  # <signal>
+    STOPPED="$1"
+    # The command gets the signal (timeout passes it on); the wait in run
+    # returns, and run cleans up and exits with the signal's code.
+    if [ -n "$CHILD" ]; then kill -s "$1" "$CHILD" 2>/dev/null || true; fi
+}
+
+# The default branch's commit of <repo>, and its name: "<sha> <branch>".
+default_commit() {  # <repo>
+    local repo="$1" ref sha
+    ref="$(git -C "$repo" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
+    [ -n "$ref" ] || ref=refs/remotes/origin/main
+    if ! sha="$(git -C "$repo" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)"; then
+        # A dangling origin/HEAD falls back to origin/main.
+        ref=refs/remotes/origin/main
+        sha="$(git -C "$repo" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)" || return 1
+    fi
+    printf '%s %s\n' "$sha" "${ref#refs/remotes/origin/}"
+}
+
+# The repo of BG_REPOS that is the root's own directory.
+root_repo() {
+    local root_real line path p_real
+    root_real="$(cd "$BG_ROOT_PATH" 2>/dev/null && pwd -P)" || return 1
+    while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] || continue
+        path="${line#*:}"
+        p_real="$(cd "$path" 2>/dev/null && pwd -P)" || continue
+        if [ "$p_real" = "$root_real" ]; then printf '%s\t%s\n' "${line%%:*}" "$path"; return 0; fi
+    done < "$BG_REPOS"
+    return 1
+}
+
+state_field() {  # <file> <n>
+    local -a f=()
+    [ -f "$1" ] || return 0
+    read -r -a f < "$1" || true
+    printf '%s\n' "${f[$2]:-}"
+}
+
+# Collapse whitespace, drop control characters, cut at <n> characters.
+clean() {  # <n>
+    tr -d '\000-\010\013-\037\177' | tr '\n\t' '  ' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//' \
+        | cut -c "1-$1"
+}
+
+# git for the copy: the work home's config only, no hooks.
+gitw() {
+    env -u GIT_TEMPLATE_DIR GIT_CONFIG_GLOBAL="$WORK_HOME/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+        GIT_TERMINAL_PROMPT=0 git -c core.hooksPath=/dev/null "$@"
+}
+
+# A URL without the credentials in it: for http(s) any userinfo (a token
+# can be the user name alone), for other schemes a `user:password@`; an
+# ssh user (`ssh://git@host/...`, `git@host:path`) stays.
+strip_userinfo() {  # <url>
+    local u="$1" re_http='^(https?://)[^/@]*@(.*)$' re_pass='^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@:]*:[^/@]*@(.*)$'
+    if [[ "$u" =~ $re_http ]] || [[ "$u" =~ $re_pass ]]; then
+        u="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+    fi
+    printf '%s\n' "$u"
+}
+
+# Every step must succeed (errexit does not hold inside `if`): a copy that
+# could not be made, or whose push URL is not the disabled one, fails.
+make_copy() {  # <repo> <sha> <branch>
+    local repo="$1" sha="$2" branch="$3" url push
+    remove_tree "$WORK" || return 1
+    remove_tree "$WORK_HOME" || return 1
+    mkdir -p "$WORK_HOME/tmp" "$WORK_HOME/.config" "$WORK_HOME/.cache" "$WORK_HOME/.local/state" || return 1
+    printf '[user]\n\tname = Nightly tests\n\temail = nightly-tests@localhost.invalid\n[init]\n\tdefaultBranch = main\n' \
+        > "$WORK_HOME/.gitconfig" || return 1
+    # --no-hardlinks: the copy's objects are its own, so nothing a suite
+    # does to them (a recursive chmod) reaches the main checkout's.
+    # --template= (empty): no template directory, so no hook of a template
+    # lands in the copy for a suite's own git to run.
+    gitw clone --quiet --no-checkout --no-hardlinks --template= -- "$repo" "$WORK" 2>&1 || return 1
+    gitw -C "$WORK" checkout --quiet --detach "$sha" 2>&1 || return 1
+    gitw -C "$WORK" update-ref "refs/heads/$branch" "$sha" || return 1
+    gitw -C "$WORK" update-ref "refs/remotes/origin/$branch" "$sha" || return 1
+    gitw -C "$WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$branch" || return 1
+    # A source that borrows objects (objects/info/alternates) passes the
+    # borrowing on: copy them in and stop borrowing, so the copy holds
+    # its objects whole and nothing points back at another repository.
+    # After the refs above point at the tested commit: repack keeps only
+    # what a ref reaches, and the commit (origin's, ahead of the local
+    # branch) is reachable from none of the refs the clone brought.
+    if [ -e "$WORK/.git/objects/info/alternates" ]; then
+        gitw -C "$WORK" repack -a -d -q 2>&1 || return 1
+        rm -f "$WORK/.git/objects/info/alternates" || return 1
+    fi
+    # The URL as configured in the repo (no insteadOf rewriting from the
+    # user's config), without credentials, so no token reaches the copy.
+    url="$(gitw -C "$repo" config --get remote.origin.url 2>/dev/null)" || url=""
+    url="$(strip_userinfo "$url")"
+    if [ -n "$url" ]; then
+        gitw -C "$WORK" remote set-url origin "$url" || return 1
+        gitw -C "$WORK" remote set-url --push origin no-push://disabled || return 1
+        push="$(gitw -C "$WORK" remote get-url --push origin 2>&1)" || return 1
+        if [ "$push" != no-push://disabled ]; then
+            echo "the copy's push URL is '$push', not no-push://disabled"; return 1
+        fi
+    else
+        gitw -C "$WORK" remote remove origin || return 1
+    fi
+    if [ -n "$(gitw -C "$WORK" remote)" ] && [ -z "$url" ]; then
+        echo "the copy still has a remote"; return 1
+    fi
+    return 0
+}
+
+# Failing suites from the log, "name (first line)" joined by "; ".
+failed_suites() {  # <log>
+    awk '
+        /^===== FAILED: .* =====$/ {
+            if (inside) add()
+            name = $0; sub(/^===== FAILED: /, "", name); sub(/ =====$/, "", name)
+            first = ""; fail = ""; inside = 1; next
+        }
+        inside && /^===== end of / { add(); inside = 0; next }
+        inside && /[^[:space:]]/ {
+            if (first == "") first = $0
+            if (fail == "" && $0 ~ /FAIL/) fail = $0
+        }
+        function add(   line) {
+            line = (fail != "" ? fail : first)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+            if (n < 10) out = out (n ? "; " : "") name (line == "" ? "" : " (" line ")")
+            n++
+        }
+        END {
+            # A suite whose output ends without its end banner still counts.
+            if (inside) add()
+            if (n > 10) out = out " (+" (n - 10) " more)"
+            print out
+        }
+    ' "$1" | clean 500 || true
+}
+
+cmd_run() {
+    local -a cmd=()
+    local repo_line name repo dc sha branch short fetch note="" t rc=0 started secs today
+    local fr log suites failed list summary first_seen
+
+    # What a run killed outright (no trap ran) left: processes still
+    # carrying its mark (kept in run.mark), then its copy and work home. On
+    # every path, first.
+    WORK="$BG_STATE/work"; WORK_HOME="$BG_STATE/work-home"
+    if [ -f "$BG_STATE/run.mark" ]; then
+        MARK="$(head -c 100 "$BG_STATE/run.mark")"
+        [[ "$MARK" =~ ^[0-9.]+$ ]] && reap_marked
+        MARK=""
+        rm -f "$BG_STATE/run.mark"
+    fi
+    remove_tree "$WORK"; remove_tree "$WORK_HOME"
+
+    mapfile -t cmd < <(test_command) || true
+    [ "${#cmd[@]}" -gt 0 ] || say_skip "no test command for this root"
+    repo_line="$(root_repo)" || say_skip "no repo of the root's list is its own directory"
+    name="${repo_line%%$'\t'*}"; repo="${repo_line#*$'\t'}"
+    dc="$(default_commit "$repo")" || say_skip "no default branch resolves in $name (no origin/HEAD or origin/main)"
+    sha="${dc%% *}"; branch="${dc#* }"; short="${sha:0:12}"
+    today="$(date +%F)"
+
+    fetch="${BG_FETCH:-not fetched}"
+    if [ "$fetch" != ok ]; then
+        note="$branch as last fetched ($(printf '%s' "$fetch" | clean 200))"
+        case "$fetch" in
+            "failed: "*) fr="fetch failed (${fetch#failed: })" ;;
+            *) fr="$fetch" ;;
+        esac
+        fr="$(printf '%s' "$fr" | clean 300)"
+        if [ "$(state_field "$BG_STATE/failing" 0)" = "$sha" ] && [ -s "$BG_STATE/failing.json" ] \
+            && jq -e --arg id "$sha" '.id == $id' "$BG_STATE/failing.json" >/dev/null 2>&1; then
+            # A known failure stays in the sit-rep's Problems: its finding
+            # again, marked not re-run, the check ran (exit 0).
+            jq -c --arg r "$fr" --arg d "$(state_field "$BG_STATE/failing" 2)" \
+                '.summary = (.summary + " (not re-run: " + $r + "; last tested " + $d + ")")' \
+                "$BG_STATE/failing.json" > "$BG_OUT/findings.jsonl"
+            echo '{"rerun": 0}' > "$BG_OUT/counts.json"
+            return 0
+        fi
+        if [ "$(state_field "$BG_STATE/last_pass" 0)" = "$sha" ]; then
+            say_skip "$fr; $short already tested $(state_field "$BG_STATE/last_pass" 1): passed"
+        fi
+    fi
+
+    trap 'on_stop TERM' TERM
+    trap 'on_stop INT' INT
+    trap 'on_stop HUP' HUP
+    trap cleanup EXIT
+    local err copy_rc=0
+    err="$(make_copy "$repo" "$sha" "$branch" 2>&1)" || copy_rc=$?
+    if [ -n "$STOPPED" ]; then
+        # A stop while the copy was made: no test starts, and the check ends
+        # by the signal, as the runner expects of a stopped check.
+        echo "stopped by $STOPPED before the tests started" >&2
+        stop_self
+    fi
+    if [ "$copy_rc" -ne 0 ]; then
+        echo "the copy of $name at $short could not be made: $(printf '%s' "$err" | clean 400)" >&2
+        exit 1
+    fi
+
+    t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
+    if [ "$t" -lt 1 ]; then
+        echo "no time left before the deadline to start the tests" >&2
+        exit 1
+    fi
+    log="$BG_OUT/tests.log"
+    {
+        printf 'commit %s of %s (%s)%s\n' "$sha" "$name" "$branch" "${note:+, $note}"
+        printf 'command: %s\n' "${cmd[*]}"
+    } > "$log"
+    MARK="$$.$(date +%s%N)"
+    printf '%s\n' "$MARK" > "$BG_STATE/run.mark"
+    started="$(date +%s)"
+    (
+        cd "$WORK" || exit 1
+        exec env -i PATH="$PATH" LANG=C.UTF-8 HOME="$WORK_HOME" TMPDIR="$WORK_HOME/tmp" \
+            XDG_CONFIG_HOME="$WORK_HOME/.config" XDG_CACHE_HOME="$WORK_HOME/.cache" \
+            XDG_STATE_HOME="$WORK_HOME/.local/state" GIT_CONFIG_GLOBAL="$WORK_HOME/.gitconfig" \
+            GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
+            "$MARK_VAR=$MARK" \
+            timeout --foreground -k "$KILL_GRACE" "$t" "${cmd[@]}"
+    ) >> "$log" 2>&1 < /dev/null &
+    CHILD=$!
+    # A signal that came before CHILD was set was not passed on.
+    if [ -n "$STOPPED" ]; then kill -s "$STOPPED" "$CHILD" 2>/dev/null || true; fi
+    while :; do
+        rc=0; wait "$CHILD" || rc=$?
+        # A trapped signal ends the wait early; wait for the command itself,
+        # at most STOP_WAIT seconds once a stop has come.
+        if kill -0 "$CHILD" 2>/dev/null; then
+            [ -z "$STOPPED" ] || stop_child
+            continue
+        fi
+        break
+    done
+    CHILD=""
+    secs=$(( $(date +%s) - started ))
+    cp -f "$log" "$BG_STATE/last_tests.log" 2>/dev/null || true
+    if [ -n "$STOPPED" ]; then
+        echo "stopped by $STOPPED while the tests ran" >&2
+        stop_self
+    fi
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$secs" -ge "$t" ]; then
+        echo "the tests did not finish in the ${t}s left before the deadline (log: $BG_STATE/last_tests.log)" >&2
+        exit 1
+    fi
+
+    suites="$(grep -oE '^run_script_tests: (all [0-9]+ suites passed|[0-9]+ of [0-9]+ suites failed)' "$log" \
+        | grep -oE '[0-9]+ suites' | grep -oE '[0-9]+' | tail -n 1)" || suites=""
+    failed="$(grep -cE '^===== FAILED: ' "$log")" || failed=0
+    jq -n --argjson s "${suites:-0}" --argjson f "$failed" --argjson t "$secs" \
+        '{suites: $s, failed: $f, seconds: $t}' > "$BG_OUT/counts.json"
+
+    if [ "$rc" -eq 0 ]; then
+        rm -f "$BG_STATE/failing" "$BG_STATE/failing.json" "$BG_STATE/failing.log"
+        printf '%s %s\n' "$sha" "$today" > "$BG_STATE/last_pass"
+        return 0
+    fi
+
+    first_seen="$today"
+    if [ "$(state_field "$BG_STATE/failing" 0)" = "$sha" ]; then
+        first_seen="$(state_field "$BG_STATE/failing" 1)"
+        [[ "$first_seen" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || first_seen="$today"
+    fi
+    printf '%s %s %s\n' "$sha" "$first_seen" "$today" > "$BG_STATE/failing"
+    # A failure is no pass: a later night never reads this commit as passed.
+    rm -f "$BG_STATE/last_pass"
+    # The failing run's own log, which a later cut or stopped run does not
+    # overwrite (last_tests.log is every run's).
+    cp -f "$log" "$BG_STATE/failing.log" 2>/dev/null || true
+    list="$(failed_suites "$log")"
+    if [ -n "$list" ]; then
+        summary="Failed: $list"
+    else
+        summary="The test command exited $rc and named no failing suite: $(tail -n 3 "$log" | clean 300)"
+    fi
+    [ -z "$note" ] || summary="$summary ($note)"
+    jq -nc --arg id "$sha" --arg short "$short" --arg branch "$branch" --arg s "$summary" \
+        --arg repo "$name" --arg n "log: $BG_STATE/failing.log" --arg d "$first_seen" \
+        '{id: $id, title: ("Nightly tests on " + $branch + " failed at " + $short), verdict: "tests failed",
+          summary: $s, evidence: [{repo: $repo, ref: $id, note: $n}], first_seen: $d}' \
+        > "$BG_OUT/findings.jsonl"
+    cp -f "$BG_OUT/findings.jsonl" "$BG_STATE/failing.json"
+}
+
+case "${1:-}" in
+    describe)
+        printf 'needs:\ntimeout: %s\nsummary: the root'"'"'s test suite on its default branch as last fetched, in a sandboxed copy\n' "$TIMEOUT"
+        ;;
+    run)
+        cmd_run
+        ;;
+    *)
+        echo "usage: test_suite describe | run" >&2
+        exit 64
+        ;;
+esac
