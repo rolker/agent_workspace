@@ -278,22 +278,27 @@ test_reap_spares_another_runs_mark() {
     assert_eq "the two marks differ" "yes" "$([ "$m1" != "$m2" ] && echo yes || echo no)"
 
     # Another run's process (another mark, in a session of its own) lives
-    # through a run that also reaps a stale run.mark of its own. Both marks
-    # are this suite's own ($$), so a copy of the suite running at the same
-    # time is never reached; the process is killed and waited for here, and
-    # dropped from the pid file, so cleanup signals no reused pid.
-    local other="$$.9" stale="$$.11"
+    # through a run that reaps a stale run.mark, whose own leftover is
+    # reaped. Both marks are this suite's own ($$), so a copy of the suite
+    # running at the same time is never reached.
+    local other="$$.9" stale="$$.11" spid
     setsid env TEST_SUITE_RUN_MARK="$other" sleep 300 </dev/null >/dev/null 2>&1 &
     pid=$!
-    printf '%s\n' "$pid" > "$d/pids"; PIDFILES+=("$d/pids")
-    for _ in $(seq 1 50); do [ -n "$(marked "$other")" ] && break; sleep 0.1; done
+    setsid env TEST_SUITE_RUN_MARK="$stale" sleep 300 </dev/null >/dev/null 2>&1 &
+    spid=$!
+    printf '%s\n' "$pid" "$spid" > "$d/pids"; PIDFILES+=("$d/pids")
+    for _ in $(seq 1 50); do [ -n "$(marked "$other")" ] && [ -n "$(marked "$stale")" ] && break; sleep 0.1; done
     assert_contains "the other mark's process is found" "$pid" "$(marked "$other")"
+    assert_contains "the stale mark's leftover is found" "$spid" "$(marked "$stale")"
     printf '%s\n' "$stale" > "$d/state/run.mark"
     CMD="$d/markcmd $d" run_check "$d"
     assert_eq "with the other process alive: exit 0" "0" "$RC"
-    assert_eq "the other mark's process is alive" "yes" "$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
+    assert_eq "the stale mark's leftover is reaped" "" "$(marked "$stale")"
+    assert_contains "the other mark's process is alive" "$pid" "$(marked "$other")"
+    # The other process is still alive (just seen): stopped here. The
+    # reaped one is only collected, never signalled again.
     kill -KILL "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
+    wait "$pid" "$spid" 2>/dev/null || true
     : > "$d/pids"
 }
 
@@ -927,9 +932,11 @@ test_leftover_of_a_killed_run_reaped() {
     echo "$pid" >> "$d/pids"
     echo "$mark" > "$d/state/run.mark"
     mkdir -p "$d/state/work"
-    sleep 0.3
+    for _ in $(seq 1 50); do [ -n "$(marked "$mark")" ] && break; sleep 0.1; done
+    assert_contains "the leftover carries the killed run's mark" "$pid" "$(marked "$mark")"
     run_check "$d"
     assert_eq "ran" "0" "$RC"
+    assert_eq "nothing carries the mark afterwards" "" "$(marked "$mark")"
     assert_eq "the old marked process is gone" "none" "$(no_leftovers "$d")"
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
     # Reaped by the check: collected and dropped, never signalled again
