@@ -359,3 +359,29 @@ Full pre-commit pass on the head: passed (exit 0); main has not moved. Round 2's
 - [x] (suggestion) After a MERGED recovery (or any success), remote-branch cleanup deletes the branch unconditionally; a lease on the merged head would keep a newer tip (pre-existing on the normal path) — `.agent/scripts/merge_pr.sh:2524` (deferred: older than this branch and more than a line or two: delete_remote_branch has two call sites (own repo and package path), the lease needs the merged head, which a MERGED recovery does not know (only HEAD_NOW for a bound merge; else GitHub's headRefOid at merge), and a lease refusal needs its own outcome and tests; for a follow-up issue)
 - [x] (suggestion) Any stderr from git status blocks removal; GIT_TRACE=1 (verified by Codex) makes a clean worktree unremovable. Fails safe, but a test or a GIT_TRACE*-cleared env for that call would avoid the false refusal — `.agent/scripts/worktree_remove.sh:604`
 - [x] (suggestion) Partial-clone "may be short" handling applies to file searches only (probe given); a commit-message search failing on a missing object in a partial clone reads "the search failed". Cover it or note the narrower scope — `.agent/background_checks/done_not_closed_lib/evidence.py:188` (deferred: does not apply: git log --grep reads only commits, which no partial-clone filter leaves out (blob:none and tree:0 clones searched with lazy fetch off: rc 0, nothing on stderr); the narrower scope is now written in _search's docstring)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 14:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #695 at `6617fc99`
+**Addressed**: Local Review at `143899b` (2026-12-04 14:43 -05:00)
+**Commits**: 9a219ce9, 06dc3c85, ee09b94c, 6c09fd79, 6617fc99
+
+### Actions
+- [x] (must-fix) When HEAD_NOW could not be read, the retry was bound to no checked head. It is now refused with its own message ("the head the checks passed could not be read before the merge ... not retried"), separate from the moved-head message, and the header and Step 3 comments say so. New test mr-8 makes the fetch fail through a git wrapper and has gh's headRefOid read answer nothing; it failed before — `.agent/scripts/merge_pr.sh:2535`
+- [x] The first merge attempt is now bound to HEAD_NOW with --match-head-commit as well. With no HEAD_NOW it stays unbound, as before, and no retry follows. mr-1 now checks that both attempts are bound; it failed before. Same commit as the must-fix, since they share hunks — `.agent/scripts/merge_pr.sh:2521`
+- [x] Remote-branch cleanup ignores the branch's tip — `.agent/scripts/merge_pr.sh:2524` (deferred: older than this branch and more than a line or two. It has two call sites, a lease needs the merged head, which a MERGED recovery does not know, and a lease refusal needs its own outcome and tests; for a follow-up issue)
+- [x] GIT_TRACE made a clean worktree unremovable. The status call now runs with every GIT_TRACE* variable unset and the trace2 targets switched off by -c. Tests: tracing set in the environment (failed before) and trace2 set in the repository's config, both removing a clean worktree — `.agent/scripts/worktree_remove.sh:604`
+- [x] Commit-message searches get no partial-clone note — `.agent/background_checks/done_not_closed_lib/evidence.py:188` (deferred: does not apply. git log --grep reads only commits, and no partial-clone filter leaves a commit out. Checked on blob:none and tree:0 clones with lazy fetch off: rc 0, nothing on stderr. _search's docstring now says so, in 6c09fd79)
+- [x] Stale comment in test_sitrep_background.sh (round-2 review): it now describes the ENOENT lookup, not the walk-up (6617fc99)
+
+Not in this pass: the seventh site (merge_pr.sh query_pr), which waits for the owner.
+
+### Suites run (this worktree's copies)
+- test_merge_pr_gate.sh: 258 passed, 0 failed; test_merge_pr.sh: 187 passed; test_merge_pr_skill.sh: 138 passed; test_merge_pr_root_resolution.sh: 6 passed
+- test_worktree_remove.sh: 147 passed, 0 failed; test_worktree_main_root.sh: 250 passed; test_project_registry.sh: 423 passed
+- test_done_not_closed.py: 119 passed
+- test_sitrep_background.sh: 108 passed, 0 failed
+Full pass left to the host.
