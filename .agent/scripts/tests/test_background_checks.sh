@@ -444,6 +444,7 @@ mkstubssh() {
         echo '#!/usr/bin/env bash'
         echo "{ echo \"GIT_TERMINAL_PROMPT=\${GIT_TERMINAL_PROMPT-unset}\"; echo \"SSH_ASKPASS=\${SSH_ASKPASS-unset}\"; echo \"args: \$*\"; } >> '$d/ssh.log'"
         echo "sleep $secs"
+        echo "if [ -e '$d/ssh.long' ]; then printf 'x%.0s' \$(seq 1 200000) >&2; echo >&2; exit 255; fi"
         echo 'echo "ssh: connect to host example.invalid: stub" >&2'
         echo 'exit 255'
     } > "$d/bin/ssh"
@@ -464,6 +465,12 @@ test_fetch_updates_origin_and_passes_ok() {
     gitq -C "$other" add new
     gitq -C "$other" commit --quiet -m new
     gitq -C "$other" push --quiet origin HEAD:main
+    gitq -C "$other" tag -a -m t v-upstream
+    gitq -C "$other" push --quiet origin v-upstream
+    gitq -C "$other" push --quiet origin HEAD:refs/notes/extra
+    # A configured refspec beyond the branches: the runner's explicit one
+    # replaces it.
+    gitq -C "$d/ws" config --add remote.origin.fetch '+refs/notes/*:refs/notes/*'
     new="$(git -C "$other" rev-parse HEAD)"
     mkfetchcheck "$d"
     settings "$d" "background_checks=fetchseen"
@@ -479,6 +486,9 @@ test_fetch_updates_origin_and_passes_ok() {
     assert_eq "the check ran (backstop quiet)" "ran: " "$(st "$d" _workspace fetchseen)"
     assert_eq "the backstop's snapshot of the main checkout is the same across the fetch" "$before" "$after"
     assert_eq "no FETCH_HEAD written" "no" "$([ -e "$d/ws/.git/FETCH_HEAD" ] && echo yes || echo no)"
+    assert_eq "no tag fetched" "" "$(git -C "$d/ws" tag)"
+    assert_eq "the configured extra refspec not used" "" "$(git -C "$d/ws" for-each-ref refs/notes)"
+    assert_eq "only origin's refs moved" "" "$(git -C "$d/ws" for-each-ref --format='%(refname)' | grep -v '^refs/remotes/origin/' | grep -v '^refs/heads/main$' || true)"
 }
 
 test_fetch_failure_is_passed_on() {
@@ -498,6 +508,22 @@ test_fetch_failure_is_passed_on() {
     assert_contains "ssh saw GIT_TERMINAL_PROMPT=0" "GIT_TERMINAL_PROMPT=0" "$(cat "$d/ssh.log" 2>&1)"
     assert_contains "ssh ran in batch mode" "BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
     assert_contains "no askpass reached it" "SSH_ASKPASS=unset" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A deploy key set as core.sshCommand is kept, batch mode added.
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "ssh -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "core.sshCommand's key kept" "-i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
+    assert_contains "and batch mode" "BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A 200 000-character error line: cut, the run not aborted.
+    : > "$d/ssh.long"
+    rc=0
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    v="$(cat "$d/store/_workspace/state/fetchseen/fetch" 2>&1)"
+    assert_eq "exit 0 with a huge error line" "0" "$rc"
+    assert_eq "the reason cut at 300 characters" "300" "${#v}"
+    assert_contains "still says failed" "failed: " "$v"
 }
 
 test_fetch_no_origin_and_timeout() {

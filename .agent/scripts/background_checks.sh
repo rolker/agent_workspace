@@ -28,9 +28,10 @@
 # Fetch: a run that includes the workspace root (not --dry-run) first runs
 #   one `git fetch origin` in the workspace's main checkout, before the
 #   first backstop snapshot, bounded at FETCH_TIMEOUT (120 s) and
-#   non-interactive (GIT_TERMINAL_PROMPT=0, ssh -o BatchMode=yes, no
-#   askpass). It writes only refs/remotes/origin/*, which the backstop does
-#   not compare. Its outcome reaches the workspace root's checks as
+#   non-interactive (GIT_TERMINAL_PROMPT=0, ssh -o BatchMode=yes added to
+#   the ssh command git would use, no askpass). With --no-tags and the
+#   explicit refspec +refs/heads/*:refs/remotes/origin/* it writes only
+#   refs/remotes/origin/*, which the backstop does not compare. Its outcome reaches the workspace root's checks as
 #   BG_FETCH (`ok` or `failed: <reason>`; other roots get `not fetched`).
 #   A failed fetch never fails the run. This is the runner's fetch: a check
 #   itself never fetches (the contract's "Read-only").
@@ -368,9 +369,13 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 # fetches. Bounded by FETCH_TIMEOUT (less when the run has less left) and
 # run through run_bounded, so a signal cuts it at once. Non-interactive: no
 # terminal prompt, ssh in batch mode, no askpass program, so a key that
-# needs its passphrase fails at once instead of waiting. It writes only
-# refs/remotes/origin/* (no FETCH_HEAD, no auto maintenance, no
-# submodules), which the backstop does not compare, and runs before the
+# needs its passphrase fails at once instead of waiting. The ssh command
+# is the one git would use (GIT_SSH_COMMAND, else the main checkout's
+# core.sshCommand, else ssh) with `-o BatchMode=yes` added, so a deploy key
+# set there is kept. It writes only refs/remotes/origin/*: an explicit
+# refspec +refs/heads/*:refs/remotes/origin/* (no configured refspec),
+# --no-tags, no FETCH_HEAD, no auto maintenance, no submodules; the
+# backstop does not compare those refs, and the fetch runs before the
 # first snapshot. Sets FETCH_RESULT, passed to the workspace root's checks
 # as BG_FETCH: `ok`, or `failed: <reason>` (the first line of git's stderr,
 # or the cut, cleaned and cut at FETCH_REASON_MAX). A failed fetch never
@@ -386,11 +391,16 @@ fetch_main() {
         FETCH_RESULT="failed: run time limit reached"; return 0
     fi
     err="$(mktemp -p "$WORK")"
+    local ssh_cmd="${GIT_SSH_COMMAND:-}"
+    if [ -z "$ssh_cmd" ]; then
+        ssh_cmd="$(git -C "$WS_MAIN" config --get core.sshCommand 2>/dev/null)" || ssh_cmd=""
+    fi
+    [ -n "$ssh_cmd" ] || ssh_cmd=ssh
     run_bounded "$WS_MAIN" "$lim" /dev/null "$err" \
         env -u SSH_ASKPASS -u GIT_ASKPASS -u SSH_ASKPASS_REQUIRE GIT_TERMINAL_PROMPT=0 \
-        GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
-        git -C "$WS_MAIN" fetch --quiet --no-write-fetch-head --no-auto-maintenance \
-        --no-recurse-submodules origin || rc=$?
+        GIT_SSH_COMMAND="$ssh_cmd -o BatchMode=yes" \
+        git -C "$WS_MAIN" fetch --quiet --no-tags --no-write-fetch-head --no-auto-maintenance \
+        --no-recurse-submodules origin '+refs/heads/*:refs/remotes/origin/*' || rc=$?
     if [ "$rc" -eq 0 ]; then FETCH_RESULT=ok; return 0; fi
     if [ "$RB_CUT" -eq 1 ]; then
         FETCH_RESULT="failed: interrupted ($STOP)"
@@ -403,7 +413,11 @@ fetch_main() {
         [ -n "$line" ] || line="git fetch exited $rc"
         FETCH_RESULT="failed: $line"
     fi
-    FETCH_RESULT="$(printf '%s' "$FETCH_RESULT" | LC_ALL=C tr -d '\000-\037\177' | head -c "$FETCH_REASON_MAX")"
+    # Control characters dropped and the length cut in bash: no pipe that
+    # could take SIGPIPE under pipefail.
+    local LC_ALL=C
+    FETCH_RESULT="${FETCH_RESULT//[$'\001'-$'\037'$'\177']/}"
+    FETCH_RESULT="${FETCH_RESULT:0:FETCH_REASON_MAX}"
 }
 
 # ---- pre-skips ----
