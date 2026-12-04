@@ -487,6 +487,10 @@ test_fetch_updates_origin_and_passes_ok() {
     settings "$d" "background_checks=fetchseen"
     make_single_project "$d" alpha fetchseen >/dev/null
     printf 'ws:%s\n' "$d/ws" > "$d/repos.list"
+    # A main-checkout hook that fires on every ref update: the fetch runs
+    # no hook.
+    printf '#!/bin/sh\n: > "%s/hook_ran"\n' "$d" > "$d/ws/.git/hooks/reference-transaction"
+    chmod +x "$d/ws/.git/hooks/reference-transaction"
     before="$("$d/ws/.agent/scripts/background_checks.sh" __snapshot "$d/repos.list")"
     bg "$d" run >/dev/null 2>&1
     after="$("$d/ws/.agent/scripts/background_checks.sh" __snapshot "$d/repos.list")"
@@ -497,6 +501,7 @@ test_fetch_updates_origin_and_passes_ok() {
     assert_eq "the check ran (backstop quiet)" "ran: " "$(st "$d" _workspace fetchseen)"
     assert_eq "the backstop's snapshot of the main checkout is the same across the fetch" "$before" "$after"
     assert_eq "no FETCH_HEAD written" "no" "$([ -e "$d/ws/.git/FETCH_HEAD" ] && echo yes || echo no)"
+    assert_eq "no hook of the main checkout ran" "no" "$([ -e "$d/hook_ran" ] && echo yes || echo no)"
     assert_eq "no tag fetched, the local tag kept" "local-tag" "$(git -C "$d/ws" tag)"
     assert_eq "no ref outside refs/remotes/origin/ changed" "$outside_before" \
         "$(git -C "$d/ws" for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/remotes/origin/' || true)"
@@ -537,6 +542,22 @@ test_fetch_failure_is_passed_on() {
     gitq -C "$d/ws" config core.sshCommand "ssh -o BatchMode=no -i $d/deploy_key"
     PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
     assert_contains "BatchMode=yes before the configured BatchMode=no" "-o BatchMode=yes -o BatchMode=no -i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A program in quotes, its path with a blank: still run, the option
+    # appended at the end.
+    mkdir -p "$d/bin dir"
+    sed 's/args: /myssh args: /' "$d/bin/ssh" > "$d/bin dir/my ssh"
+    chmod +x "$d/bin dir/my ssh"
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "'$d/bin dir/my ssh' -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "a quoted program with a blank runs, batch mode appended" "myssh args: -i $d/deploy_key -o BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # GIT_SSH (a program, no arguments) when nothing else is set.
+    gitq -C "$d/ws" config --unset core.sshCommand
+    rm -f "$d/ssh.log"
+    PATH="$d/bin:$PATH" GIT_SSH="$d/bin dir/my ssh" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "GIT_SSH's program used, in batch mode" "myssh args: -o BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
 
     # A 200 000-character error line: cut, the run not aborted.
     : > "$d/ssh.long"

@@ -374,7 +374,11 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 # is the one git would use (GIT_SSH_COMMAND, else the main checkout's
 # core.sshCommand, else ssh) with `-o BatchMode=yes` put right after the
 # program (ssh takes an option's first value), so a deploy key set there is
-# kept. It writes only refs/remotes/origin/*: an explicit refspec
+# kept (GIT_SSH too, quoted, when nothing else is set); a program in quotes
+# gets the option appended at the end instead. No hook of the main
+# checkout runs (core.hooksPath=/dev/null; reference-transaction would
+# fire on the ref updates, before the backstop's baseline). It writes only
+# refs/remotes/origin/*: an explicit refspec
 # +refs/heads/*:refs/remotes/origin/*, --refmap= (no configured mapping
 # applied alongside it), --no-tags, --no-prune and --no-prune-tags (nothing
 # deleted, whatever fetch.prune and fetch.pruneTags say), no FETCH_HEAD,
@@ -395,14 +399,21 @@ fetch_main() {
         FETCH_RESULT="failed: run time limit reached"; return 0
     fi
     err="$(mktemp -p "$WORK")"
+    # The ssh command git would use, in git's order: GIT_SSH_COMMAND,
+    # core.sshCommand, GIT_SSH (a program, no arguments), ssh.
     local ssh_cmd="${GIT_SSH_COMMAND:-}"
     if [ -z "$ssh_cmd" ]; then
         ssh_cmd="$(git -C "$WS_MAIN" config --get core.sshCommand 2>/dev/null)" || ssh_cmd=""
     fi
+    if [ -z "$ssh_cmd" ] && [ -n "${GIT_SSH:-}" ]; then
+        ssh_cmd="$(printf '%q' "$GIT_SSH")"
+    fi
     [ -n "$ssh_cmd" ] || ssh_cmd=ssh
     # BatchMode right after the program: ssh takes an option's first value,
-    # so a later `-o BatchMode=no` in the configured command loses.
-    if [[ "$ssh_cmd" == *" "* ]]; then
+    # so a later `-o BatchMode=no` in the configured command loses. A
+    # program written in quotes (or with an escaped blank) cannot be split
+    # safely here: the option is appended at the end instead.
+    if [[ "$ssh_cmd" == *" "* ]] && [[ "$ssh_cmd" != [\'\"]* ]] && [[ "${ssh_cmd%% *}" != *\\* ]]; then
         ssh_cmd="${ssh_cmd%% *} -o BatchMode=yes ${ssh_cmd#* }"
     else
         ssh_cmd="$ssh_cmd -o BatchMode=yes"
@@ -410,7 +421,7 @@ fetch_main() {
     run_bounded "$WS_MAIN" "$lim" /dev/null "$err" \
         env -u SSH_ASKPASS -u GIT_ASKPASS -u SSH_ASKPASS_REQUIRE GIT_TERMINAL_PROMPT=0 \
         GIT_SSH_COMMAND="$ssh_cmd" \
-        git -C "$WS_MAIN" fetch --quiet --no-tags --no-prune --no-prune-tags --refmap= \
+        git -c core.hooksPath=/dev/null -C "$WS_MAIN" fetch --quiet --no-tags --no-prune --no-prune-tags --refmap= \
         --no-write-fetch-head --no-auto-maintenance --no-recurse-submodules \
         origin '+refs/heads/*:refs/remotes/origin/*' || rc=$?
     if [ "$rc" -eq 0 ]; then FETCH_RESULT=ok; return 0; fi
