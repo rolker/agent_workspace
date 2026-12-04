@@ -296,3 +296,40 @@ Contract checks (host's list): stop arithmetic matches (check asks g+20 <= 90 = 
 - [x] (suggestion) the stop path leaves ~15 s (RUNNER_EXTRA 20 - 5 s reap) to remove the copy before the runner's KILL, against ~45 s on the deadline path; raise RUNNER_EXTRA or say the command builds outside the copy (Claude) — `.agent/background_checks/test_suite:140`
 - [x] (suggestion) small hardening: read_summary iterates an object given for failed/repos/tiers as values (guard type == "array"); describe_check's invalid second `grace:` line warns without resetting D_GRACE (gemini) — `.agent/background_checks/test_suite:536`, `.agent/scripts/background_checks.sh:417`
 - [x] (suggestion, issue 706, pre-existing on main, fix under 706 not here) cause of the real runner's TERM: the stub curl and signal_runner_lines send TERM to the farthest ancestor whose cmdline is `bash */.agent/scripts/background_checks.sh run`; the installed unit's ExecStart is /home/roland/agent_workspace/.agent/scripts/background_checks.sh run (checked with systemctl --user cat), which runs through the shebang as exactly that cmdline, so under the nightly test_suite check the farthest match is the real runner. Match argv[1] against the sandbox's own $d/ws path (Claude) — `.agent/scripts/tests/test_background_checks.sh:1640`, `:1660` (deferred: issue 706's cause, pre-existing on main; the coordinator leaves it to the fix under 706)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-694 at `859534e8`
+**Addressed**: Local Review (Pre-Push) at `10bac90a` (2026-12-04 18:08 -05:00)
+**Commits**: d1d892e6, d084d733, d2e02037, 865a01ad, cef6731f, 6a60c0ac, 80eced62, 93eb319c, 00a1d601, f8e101a4, 930c32cd, 859534e8
+
+### Actions
+- [x] (must-fix) counts.json takes the summary on stdin, not as one jq argument (E2BIG over 128 KiB); test_project_large_summary (190 KB summary) failed on the old code — `.agent/background_checks/test_suite` (d1d892e6)
+- [x] (must-fix) exit 4's first reason line is split inside jq, no `| head` under pipefail; test_project_exit4_long_reason (300 KB second line) failed on the old code — `.agent/background_checks/test_suite` (d084d733)
+- [x] exit 4's log fallback and the finding's last lines skip the check's two header lines; grep with no match no longer aborts; test_project_exit4_silent — (d2e02037)
+- [x] a schema-1 summary with no usable distro falls back to the exit code and log ("lists no usable distro"); test_project_summary_no_distro — (6a60c0ac)
+- [x] failed reasons list non-passing distros first and put them before exit 4's cause; test_project_failed_reason_keeps_the_failing_distro — (80eced62)
+- [x] summary.json read once, bounded (10 s, SUMMARY_MAX+1 bytes) into a snapshot used for every check and both kept copies; no deterministic race test, the summary tests cover the path — (865a01ad)
+- [x] leftover sweep counted in a check's budget (coordinator decision); test_budget_counts_the_sweep (~152 s of 200), test_run_limit limits raised 130→160 and 0128→0168 — `.agent/scripts/background_checks.sh` (00a1d601, 859534e8)
+- [x] a project with no more than KEEP+g (2g+50) left is skipped "run time limit reached (...)" before the clone, and after a clone that took the time (coordinator decision); test_project_too_little_time_skips — (93eb319c)
+- [x] RUNNER_EXTRA documented, not raised (g ≤ 70 and MAX_CHECK_GRACE 90 leave no room): the copy is the clone alone, removal gets about 15 s, a KILLed copy is removed next run — knowledge note and check header (f8e101a4)
+- [x] failed/repos/tiers read only when lists; a bad later `grace:` resets to the runner's; tests in both suites — (cef6731f)
+- [x] curl stub and signal_runner_lines in test_background_checks.sh — `.agent/scripts/tests/test_background_checks.sh` (deferred: issue 706's cause, pre-existing on main; the coordinator leaves it to the fix under 706)
+
+### Contract changes (rolker/unh_marine_autonomy#457)
+- Exit 4's failed reason now reads `the test command could not run (exit 4); distros: <non-pass first>, ...; <cause>` (was `...(exit 4): <cause>; distros: ...`). The distros list in every failed reason puts non-pass distros first.
+- A project run with no more than 2g + 50 seconds left is skipped, not failed; test_suite_timeout should be well above 2g + 50.
+- The copy holds only the clone: the command builds and caches outside it.
+
+### Suites run (each on its own, worktree copy)
+- test_test_suite_check.sh: 348 passed, 0 failed
+- test_background_checks.sh: 297 passed, 0 failed (failed once in a scoped run on test_run_limit_leading_zero; fixed in 859534e8, rerun)
+- test_background_checks_timer.sh: 222 passed, 0 failed, 0 skipped
+- test_sitrep_background.sh: 121 passed, 0 failed
+- test_project_file.sh: 895 passed, 0 failed
+- test_skill_paths.sh: 304 passed, 0 failed
+- Also a scoped run_script_tests.sh -j 4 of 63 suites for the changed files: 62 passed, test_background_checks.sh failed as above before its fix.
+- shellcheck (warning) on the changed scripts: clean.
