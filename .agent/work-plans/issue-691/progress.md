@@ -266,3 +266,30 @@ Specialists: static (shellcheck clean on 8 changed .sh; flake8 only pre-existing
 **Decision**: address
 
 Fix the six suggestions of the Local Review (Pre-Push), round 1. Of them: the retry tied to the reviewed head is an older race this change widens; fix it here if it is small (re-check the head SHA before the retry), otherwise defer it with a reason. The seventh site (merge_pr.sh query_pr) is not in this pass; it waits for the owner's answer.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-691 at `e78cf1be`
+**Addressed**: Local Review (Pre-Push) at `c008ad63` (2026-12-04 14:15 -05:00)
+**Commits**: fb28aa7d, 2d17141e, 9fba4951, d0148e3b, e78cf1be
+
+### Actions
+- [x] A bad pattern read as "partial clone, may be short": the partial-clone label now applies only to search_files, and only when a probe that compiles the same pattern and reads no file (git log --max-count=0, same -i -E --grep) succeeds; a refused probe means "the search failed". search_changes never gets the label. Tests: invented probe results, plus a real blobless clone searched with "frob(" (both failed before) — `.agent/background_checks/done_not_closed_lib/evidence.py:180`
+- [x] The unknown-kind message claimed a NOTE when none is printed: it now says "(then the adapter's NOTE above says so)" and "(then there is no NOTE)". The test's origin-answered case asserts no NOTE and no claim of one (failed before) — `.agent/scripts/_pr_base.sh:132`
+- [x] Merge retry: CLOSED now stops at once, with no wait and no retry. The retry is now tied to the checked head. The head is read again the way HEAD_NOW was (`_current_head`, factored out of Step 2). A moved head is refused ("run merge_pr.sh again"), and the retry passes `--match-head-commit HEAD_NOW`. This was small, so I fixed it here rather than deferring it. The first merge is still not bound to the head, as before this PR. The grace-period wait on a network or auth failure is for the host to state in the PR body. Tests mr-1 (the retry carries --match-head-commit), mr-6 (CLOSED) and mr-7 (a push during the first merge) failed before — `.agent/scripts/merge_pr.sh:2509`
+- [x] The walk-up read ENAMETOOLONG as missing. Missing is now os.lstat failing with ENOENT (FileNotFoundError, read as an exception type through python3, not as a message). Any other failure is unknown; with no python3 the reason says so. The header and the plan's site 5 are updated. A test with a name past NAME_MAX failed before — `.agent/scripts/sitrep_background.sh:209`
+- [x] mr-1 and mr-2 now assert rc 0. New mr-5 covers the MERGED-after-retry branch. The fake gh gains per-call state fixtures and a merge hook. Same commit as the item above, since both touch the same hunks — `.agent/scripts/tests/test_merge_pr_gate.sh:2786`
+- [x] The chmod-000 ignored-folder case now gets its mode back after the run. The root skip already exists for the whole file (line 40). This is test hygiene, with nothing to fail before — `.agent/scripts/tests/test_worktree_remove.sh:326`
+
+Not in this pass: the seventh site (`merge_pr.sh:463` query_pr), which waits for the owner.
+
+### Suites run (this worktree's copies)
+- test_done_not_closed.py: 119 passed
+- test_package_issue_loop.sh: 228 passed, 0 failed
+- test_merge_pr_gate.sh: 257 passed, 0 failed; test_merge_pr.sh: 187 passed; test_merge_pr_skill.sh: 138 passed; test_merge_pr_root_resolution.sh: 6 passed
+- test_sitrep_background.sh: 108 passed, 0 failed; test_script_tests_hook_scope.sh: 464 passed, 0 failed
+- test_worktree_remove.sh: 142 passed, 0 failed
+Full pass left to the host.
