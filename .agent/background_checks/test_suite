@@ -26,9 +26,11 @@
 #      finding again, marked "not re-run" with the reason (exit 0, so the
 #      failure stays in the sit-rep's Problems); a commit never tested runs
 #      and says "<branch> as last fetched".
-#   3. A copy: `git clone --no-checkout --no-hardlinks <repo>` into
-#      $BG_STATE/work (the objects copied, never hard-linked, so nothing a
-#      suite does to them reaches the main checkout's), checked out
+#   3. A copy: `git clone --no-checkout --no-hardlinks --template= <repo>`
+#      into $BG_STATE/work (the objects copied, never hard-linked, so
+#      nothing a suite does to them reaches the main checkout's; no
+#      template, so no template hook; a source's alternates repacked in and
+#      dropped, so the copy borrows from no repository), checked out
 #      detached at the commit, its default branch and origin/<default>
 #      set to the commit, and origin set to the repo's own origin URL (as
 #      configured, no insteadOf rewriting, credentials stripped) with
@@ -61,7 +63,10 @@
 #      own included, gets TERM, then KILL; then the copy and the work home
 #      are removed. The check leaves nothing running and no copy behind,
 #      and its stop (STOP_WAIT + the reap's 5 s + the removal) ends well
-#      inside the runner's 30-second grace before its KILL.
+#      inside the runner's 30-second grace before its KILL. The mark is
+#      also kept in $BG_STATE/run.mark while the command runs, so a check
+#      killed outright (no trap runs) has what it left reaped by the next
+#      run, before that run removes the old copy.
 #
 # Findings and state: a failing run is one finding, id = the full commit
 # sha, verdict `tests failed`; $BG_STATE/failing holds `<sha> <first_seen>
@@ -147,8 +152,7 @@ reap_marked() {
 remove_tree() {  # <dir>
     [ -n "$1" ] && [ -e "$1" ] || return 0
     # A suite may leave a directory it cannot be emptied through. Only
-    # directories are made writable: the copy's object files are hard links
-    # to the main checkout's, whose modes must not change.
+    # directories are made writable; files are removed as they are.
     rm -rf "$1" 2>/dev/null || {
         # -exec ... ';' runs before find descends, so a nested directory
         # that cannot be searched is opened first.
@@ -177,6 +181,7 @@ cleanup() {
         CHILD=""
     fi
     reap_marked
+    if [ -n "$MARK" ]; then rm -f "$BG_STATE/run.mark"; fi
     remove_tree "$WORK"
     remove_tree "$WORK_HOME"
 }
@@ -237,8 +242,8 @@ clean() {  # <n>
 
 # git for the copy: the work home's config only, no hooks.
 gitw() {
-    GIT_CONFIG_GLOBAL="$WORK_HOME/.gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
-        git -c core.hooksPath=/dev/null "$@"
+    env -u GIT_TEMPLATE_DIR GIT_CONFIG_GLOBAL="$WORK_HOME/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+        GIT_TERMINAL_PROMPT=0 git -c core.hooksPath=/dev/null "$@"
 }
 
 # A URL without the credentials in it: for http(s) any userinfo (a token
@@ -263,7 +268,16 @@ make_copy() {  # <repo> <sha> <branch>
         > "$WORK_HOME/.gitconfig" || return 1
     # --no-hardlinks: the copy's objects are its own, so nothing a suite
     # does to them (a recursive chmod) reaches the main checkout's.
-    gitw clone --quiet --no-checkout --no-hardlinks -- "$repo" "$WORK" 2>&1 || return 1
+    # --template= (empty): no template directory, so no hook of a template
+    # lands in the copy for a suite's own git to run.
+    gitw clone --quiet --no-checkout --no-hardlinks --template= -- "$repo" "$WORK" 2>&1 || return 1
+    # A source that borrows objects (objects/info/alternates) passes the
+    # borrowing on: copy them in and stop borrowing, so the copy holds
+    # its objects whole and nothing points back at another repository.
+    if [ -e "$WORK/.git/objects/info/alternates" ]; then
+        gitw -C "$WORK" repack -a -d -q 2>&1 || return 1
+        rm -f "$WORK/.git/objects/info/alternates" || return 1
+    fi
     gitw -C "$WORK" checkout --quiet --detach "$sha" 2>&1 || return 1
     gitw -C "$WORK" update-ref "refs/heads/$branch" "$sha" || return 1
     gitw -C "$WORK" update-ref "refs/remotes/origin/$branch" "$sha" || return 1
@@ -321,8 +335,16 @@ cmd_run() {
     local repo_line name repo dc sha branch short fetch note="" t rc=0 started secs today
     local fr log suites failed list summary first_seen
 
-    # A copy or work home left by a killed run goes first, on every path.
+    # What a run killed outright (no trap ran) left: processes still
+    # carrying its mark (kept in run.mark), then its copy and work home. On
+    # every path, first.
     WORK="$BG_STATE/work"; WORK_HOME="$BG_STATE/work-home"
+    if [ -f "$BG_STATE/run.mark" ]; then
+        MARK="$(head -c 100 "$BG_STATE/run.mark")"
+        [[ "$MARK" =~ ^[0-9.]+$ ]] && reap_marked
+        MARK=""
+        rm -f "$BG_STATE/run.mark"
+    fi
     remove_tree "$WORK"; remove_tree "$WORK_HOME"
 
     mapfile -t cmd < <(test_command) || true
@@ -384,6 +406,7 @@ cmd_run() {
         printf 'command: %s\n' "${cmd[*]}"
     } > "$log"
     MARK="$$.$(date +%s%N)"
+    printf '%s\n' "$MARK" > "$BG_STATE/run.mark"
     started="$(date +%s)"
     (
         cd "$WORK" || exit 1

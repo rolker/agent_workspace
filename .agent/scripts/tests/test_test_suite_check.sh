@@ -123,6 +123,9 @@ echo "origin=$(git remote get-url origin 2>&1)"
 echo "email=$(git config user.email)"
 echo "linked_objects=$(find .git/objects -type f -links +1 | wc -l)"
 echo "token_in_config=$(grep -c tok .git/config)"
+echo "hooks=$(ls .git/hooks 2>/dev/null | tr '\n' ' ')"
+echo "alternates=$([ -e .git/objects/info/alternates ] && echo yes || echo no)"
+echo "fsck=$(git fsck --connectivity-only >/dev/null 2>&1 && echo ok || echo bad)"
 # What a suite might do: write in HOME, in the copy, follow the root
 # pointer, push.
 echo x > "$HOME/written"
@@ -610,6 +613,49 @@ test_many_failures_and_no_end_banner() {
     assert_contains "the rest counted" "(+3 more)" "$sum"
 }
 
+test_no_template_hooks_in_the_copy() {
+    echo "TEST: a caller's GIT_TEMPLATE_DIR puts no hook in the copy"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkdir -p "$d/tpl/hooks"
+    printf '#!/bin/sh\n: > "%s/tpl_hook_ran"\n' "$d" > "$d/tpl/hooks/post-checkout"
+    cp "$d/tpl/hooks/post-checkout" "$d/tpl/hooks/pre-push"
+    chmod +x "$d/tpl/hooks/post-checkout" "$d/tpl/hooks/pre-push"
+    GIT_TEMPLATE_DIR="$d/tpl" run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "no hook in the copy" "hooks="$'\n' "$(cat "$d/out/tests.log")"$'\n'
+    assert_eq "no template hook ran" "no" "$([ -e "$d/tpl_hook_ran" ] && echo yes || echo no)"
+}
+
+test_alternates_dropped() {
+    echo "TEST: a main checkout that borrows objects (alternates): the copy holds its own and borrows nothing"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    rm -rf "$d/main"
+    gitq clone --quiet --shared "$d/up.git" "$d/main"
+    [ -e "$d/main/.git/objects/info/alternates" ] || echo "  (fixture has no alternates)"
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "no alternates in the copy" "alternates=no" "$(cat "$d/out/tests.log")"
+    assert_contains "the copy is whole" "fsck=ok" "$(cat "$d/out/tests.log")"
+}
+
+test_leftover_of_a_killed_run_reaped() {
+    echo "TEST: a run killed outright left a marked process: the next run reaps it before removing the old copy"
+    local d pid
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    setsid env TEST_SUITE_RUN_MARK=4242.1 sleep 300 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    echo "$pid" >> "$d/pids"
+    echo "4242.1" > "$d/state/run.mark"
+    mkdir -p "$d/state/work"
+    sleep 0.3
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "the old marked process is gone" "none" "$(no_leftovers "$d")"
+    assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
+}
+
 test_describe() {
     echo "TEST: describe: no needs, a timeout, a summary; writes nothing"
     local out
@@ -640,6 +686,9 @@ ALL_TESTS=(
     test_nested_locked_directories_removed
     test_failing_log_kept_and_last_pass_cleared
     test_many_failures_and_no_end_banner
+    test_no_template_hooks_in_the_copy
+    test_alternates_dropped
+    test_leftover_of_a_killed_run_reaped
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
