@@ -2266,3 +2266,20 @@ Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 
 - test_background_checks_timer.sh with TMPDIR=`<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 221 passed, 0 failed, 0 skipped ===`, nothing left in that TMPDIR
 - test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`; test_script_tests_hook_scope.sh: `455 passed, 0 failed`; test_sitrep_background.sh: `Results: 105 passed, 0 failed`
 - the runner's /tmp-mktemp lint regex: no hit in the tests dir. shellcheck hook passed on both commits. No real install, enable, daemon-reload or systemctl --user call.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 11:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #689 at `4eaf9f40`
+**Depth**: Deep (reason: fix-round re-review of the cold read's six findings, narrow per handoff: diff 6a0caa2d..4eaf9f40; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+All six cold-read findings fixed. (1) install applies the runner's own `read_store` rule (`settings_get` already expands `~/`, so `[[ $store == /* ]]` is the same test). (2) `clean_path` drops an entry when it or its resolved form is under a temp root, written or resolved; it cannot drop a good entry the other way: a root of `/` or an empty root matches nothing (`under` requires a non-root absolute path), resolution only adds a drop when the real directory is under a temp root, and an entry that cannot be entered is now dropped, which the service could not use either. (3) The card probe through `run_bounded` keeps its reading (stdout read from the file; `the reading is kept` 5%, rc unchanged since the subshell execs `timeout`, which leads its own group), and the stop bound holds: TERM to the group, `timeout`'s kill-after GRACE, then the leftover loop GRACE, then the retake 60 + 30 = 150 s, which `test_stop_timeout_derivation` now sums as 3 x GRACE + cap; a worker left after a normal exit costs at most one GRACE. (4) A directory or link to one at a unit path refuses before anything is written; `mv -fT`. (5) `remove` with nothing installed still reloads where systemctl is called, not with `--unit-dir`. (6) `STOP` checked right after each probe.
+Verified: test_background_checks_timer.sh 221 passed, 0 failed, 0 skipped; test_background_checks.sh test_card_probe_worker_does_not_hold_the_run, test_signal_during_probe_is_interrupted, test_no_card_probe_after_signal_in_model_probe, test_no_probe_after_signal: 20 passed, 0 failed; shellcheck --severity=warning clean on both scripts; real ~/.config/systemd/user listing hash identical before and after. No systemctl call.
