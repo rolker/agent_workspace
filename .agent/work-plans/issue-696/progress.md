@@ -170,3 +170,26 @@ Outside reviewers: gemini complete, codex complete (Claude adversarial subagent 
 - [x] (suggestion) With the pre-merge manifest-suite run gone, the hook rule gives a change under `tools/repos-manifest/` no suite ("any other changed file ... gets none"); the plan put the manifest suite up for the owner's veto — either name `pytest tools/repos-manifest/tests` as that pass's own suite or record his answer (gemini) — `.agent/scripts/dispatch_phase.sh:626`
 - [x] (suggestion) Stale comment: "the full pre-commit pass is the host's (run-issue step 7)" (Claude adversarial) — `.agent/scripts/tests/test_dispatch_phase.sh:947`
 - [x] (suggestion) The Hook rule still cites "yes, one local run before a pr" as its authority, which this change supersedes; mark it superseded as host_standing_rules.md does (Claude adversarial) — `.claude/skills/run-issue/SKILL.md:502-504`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-696 at `21ae5a34`
+**Addressed**: Local Review (Pre-Push) at `388ace0e` (2026-12-04 16:27 -05:00)
+**Commits**: 8a4ba9ca, 9558db9f, c5c319c3, 4a4a5099, 6fbbb429, 831c5f12, 2bf6246c, 21ae5a34
+
+Fix pass for round 1, with the host's decisions on each suggestion applied.
+
+Suites run (each on its own, all exit 0): test_skill_paths 294 passed, 0 failed; test_dispatch_phase 244/0; test_package_issue_loop 228/0; test_ci_wait_setting 50/0; test_merge_pr 187/0; test_merge_pr_skill 138/0; test_merge_pr_gate 259/0; test_script_tests_hook_scope 470/0; test_run_script_tests 170/0; test_project_registry 423/0; test_design_anchors 82/0; test_records_write_gate 68/0; test_review_code_convergence 54/0; test_sitrep_carried 78/0. Changed script with no suite of its own beyond those: none. The manifest tool's suite was not run: no file under tools/repos-manifest/ changed.
+
+### Actions
+- [x] (must-fix) Manifest-work row: the fix pass's own suites and the cold read read the fix before the merge; CI on `main` reads it after — `.agent/knowledge/host_standing_rules.md:48` (8a4ba9ca)
+- [x] Under `never`, no CI wait and no local pass hold the merge; a review check-run in progress and the owner's answer still do (run-issue, rules row, test pin) — `.claude/skills/run-issue/SKILL.md:981` (9558db9f)
+- [x] One nightly wording, "where it is switched on"; it runs the shell suites and its failures show in the sit-rep's background-check results (run-issue, address-findings, rules, design.md Review loop and Merge gate only, ADR-0005 note, dispatch_phase.sh, ci_wait comments); background-checks sections left to #700 — (c5c319c3)
+- [x] Negative checks use structural markers (`Full pass:`, "The full pass again", `trial-merge-issue`, `**Addressed**: host full pass`), design.md read up to its change log, relative paths printed, script-reference check now tests text main had; a pin for the one nightly wording — `.agent/scripts/tests/test_skill_paths.sh` (4a4a5099). The marker loop covers run-issue, address-findings, the rules file and design.md; orchestrator and dispatch_phase.sh held none of the markers, so they stay pinned by the table check and test_dispatch_phase.sh; design.md's old text held none either, so it is pinned positively and kept in the loop
+- [x] address-findings step 2: a CI failure the owner answered `address` is an open finding until a complete Implementation follows, `**Addressed**: CI failure at <head sha> (Checkpoint <its When>)`; run-issue step 9 has the checkpoint and handoff quote the failing checks — (6fbbb429)
+- [x] A change under `tools/repos-manifest/` runs that tool's pytest suite against the worktree's code (PYTHONPATH and an import-path check), in run-issue step 4, address-findings step 4 and the handoff; rules row and design.md say so — (831c5f12)
+- [x] Stale comment — `.agent/scripts/tests/test_dispatch_phase.sh:947` (2bf6246c)
+- [x] Hook rule's authority cites 2026-12-04 "Drop it now", the 2026-11-13 local-run quote named as superseded — `.claude/skills/run-issue/SKILL.md:502` (21ae5a34)
