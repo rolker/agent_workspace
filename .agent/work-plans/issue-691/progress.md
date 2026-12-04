@@ -186,3 +186,20 @@ All four earlier must-fix items are taken as the host chose. One new must-fix it
 
 - [ ] Site 5: missing means the first existing path is a searchable directory; drop "and is `$FILE`'s parent"; keep the two existing `none` tests passing alongside the new store-parent `chmod 000` test
 - [ ] Reconcile the worktree_remove test row's "locale case" with step 2
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the one must-fix is a single condition the review states exactly; it goes to the implementer as a direction rather than a third plan round)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implementer, from the Plan Review at 3bc767bf:
+- Site 5: drop the "is $FILE's parent" condition. The file is missing when the first existing path walking up is a searchable directory. Keep the chmod-000 test on the store's parent (expects unknown) and keep test_sitrep_background.sh's two existing "none" cases (a check folder not yet made, a store not yet made) passing. Correct plan.md to say so in the same commit.
+- Plan's Files table: drop "locale case" from the worktree_remove test row, or keep a test under another locale.
+- Site 2: run the experiment first (an unreadable ignored folder leaves stderr empty, an unreadable untracked one does not); the find + git check-ignore fallback only if stderr is noisy.
+- Site 3: on a merge failure, read --json state first; MERGED is success.
+
+### Decisions made (owner may veto)
+- Proceeding with the one plan must-fix sent as a direction instead of a third plan review. Undoing it: answer revise and the plan goes round again (about 10 minutes).
