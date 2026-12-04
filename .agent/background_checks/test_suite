@@ -508,24 +508,33 @@ failed_suites() {  # <log>
 
 # Read <dir>/summary.json into SUMMARY (the read set, normalized: reason,
 # distros[] with name, result, failed[], repos[], tiers[]) or, when it
-# cannot be used, SUMMARY="" and SUMMARY_WHY (why).
-SUMMARY=""; SUMMARY_WHY=""
+# cannot be used, SUMMARY="" and SUMMARY_WHY (why). The file is read once,
+# bounded, into SUMMARY_SNAP ($BG_OUT/summary.read.json): every check, the
+# parse and the kept copies use that snapshot, so a process still writing
+# the file cannot make them disagree.
+SUMMARY=""; SUMMARY_WHY=""; SUMMARY_SNAP=""
 read_summary() {  # <dir>
-    local sf="$1/summary.json" schema
-    SUMMARY=""; SUMMARY_WHY=""
+    local sf="$1/summary.json" schema snap="$BG_OUT/summary.read.json"
+    SUMMARY=""; SUMMARY_WHY=""; SUMMARY_SNAP=""
+    rm -f "$snap"
     if [ ! -e "$sf" ] && [ ! -L "$sf" ]; then SUMMARY_WHY="it wrote no summary.json"; return 1; fi
-    # Only a regular file (a FIFO would block, a link may point anywhere).
+    # Only a regular file (a FIFO would block, a link may point anywhere);
+    # the read itself is bounded in time and size too, should the file be
+    # swapped between this test and the read.
     if [ -L "$sf" ] || [ ! -f "$sf" ]; then SUMMARY_WHY="its summary.json is not a regular file"; return 1; fi
-    if [ "$(stat -c %s "$sf" 2>/dev/null || echo 0)" -gt "$SUMMARY_MAX" ]; then
-        SUMMARY_WHY="its summary.json is larger than $SUMMARY_MAX bytes"; return 1
+    if ! timeout -k 1 10 head -c $(( SUMMARY_MAX + 1 )) -- "$sf" > "$snap" 2>/dev/null; then
+        rm -f "$snap"; SUMMARY_WHY="its summary.json could not be read"; return 1
     fi
-    if ! jq -se 'length == 1 and (.[0] | type == "object")' "$sf" >/dev/null 2>&1; then
-        SUMMARY_WHY="its summary.json is not one JSON object"; return 1
+    if [ "$(stat -c %s "$snap" 2>/dev/null || echo 0)" -gt "$SUMMARY_MAX" ]; then
+        rm -f "$snap"; SUMMARY_WHY="its summary.json is larger than $SUMMARY_MAX bytes"; return 1
     fi
-    schema="$(jq -c '.schema' "$sf" 2>/dev/null | clean 20)"
-    if [ "$schema" != 1 ]; then SUMMARY_WHY="its summary.json has schema ${schema:-none}, not 1"; return 1; fi
-    if ! jq -e '(.distros | type) == "array"' "$sf" >/dev/null 2>&1; then
-        SUMMARY_WHY="its summary.json has no distros list"; return 1
+    if ! jq -se 'length == 1 and (.[0] | type == "object")' "$snap" >/dev/null 2>&1; then
+        rm -f "$snap"; SUMMARY_WHY="its summary.json is not one JSON object"; return 1
+    fi
+    schema="$(jq -c '.schema' "$snap" 2>/dev/null | clean 20)"
+    if [ "$schema" != 1 ]; then rm -f "$snap"; SUMMARY_WHY="its summary.json has schema ${schema:-none}, not 1"; return 1; fi
+    if ! jq -e '(.distros | type) == "array"' "$snap" >/dev/null 2>&1; then
+        rm -f "$snap"; SUMMARY_WHY="its summary.json has no distros list"; return 1
     fi
     SUMMARY="$(jq -c '
         def str: type == "string";
@@ -537,8 +546,9 @@ read_summary() {  # <dir>
                repos: [(.repos // [])[]? | select(type == "object" and (.name | str) and (.commit | str))
                        | {name, commit}],
                tiers: [(.tiers // [])[]? | select(type == "object" and (.name | str))
-                       | {name, gating: (.gating == true), result: ((.result // "") | tostring)}]}]}' "$sf" 2>/dev/null)" \
-        || { SUMMARY=""; SUMMARY_WHY="its summary.json could not be read"; return 1; }
+                       | {name, gating: (.gating == true), result: ((.result // "") | tostring)}]}]}' "$snap" 2>/dev/null)" \
+        || { SUMMARY=""; rm -f "$snap"; SUMMARY_WHY="its summary.json could not be read"; return 1; }
+    SUMMARY_SNAP="$snap"
     return 0
 }
 
@@ -697,7 +707,7 @@ cmd_run() {
     if [ "$PROJECT" -eq 1 ]; then
         read_summary "$BG_OUT/run" || true
         rm -f "$BG_STATE/last_summary.json"
-        if [ -n "$SUMMARY" ]; then cp -f "$BG_OUT/run/summary.json" "$BG_STATE/last_summary.json" 2>/dev/null || true; fi
+        if [ -n "$SUMMARY_SNAP" ]; then cp -f "$SUMMARY_SNAP" "$BG_STATE/last_summary.json" 2>/dev/null || true; fi
     fi
     if [ -n "$STOPPED" ]; then
         echo "stopped by $STOPPED while the tests ran" >&2
@@ -783,7 +793,7 @@ cmd_run() {
             *) summary="" ;;
         esac
         if [ -n "$SUMMARY" ]; then
-            cp -f "$BG_OUT/run/summary.json" "$BG_STATE/failing.summary.json" 2>/dev/null || true
+            cp -f "$SUMMARY_SNAP" "$BG_STATE/failing.summary.json" 2>/dev/null || true
             note="$note; summary: $BG_STATE/failing.summary.json"
             summary="$summary$(distro_summary)"
         else
