@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for the nightly test-suite check, .agent/background_checks/test_suite
-# (issues #693, #700): pass and fail, the finding and its first_seen kept
+# (issues #693, #700, #694): pass and fail, the finding and its first_seen kept
 # across nights, a pass clearing a failure, the public address (from the
 # origin's github.com slug; none: skipped), the clone (upstream's default
 # branch tip, not the main checkout's; anonymous, no askpass or .netrc
@@ -8,7 +8,11 @@
 # (origin the public URL, unpushable, removed afterwards), the isolation of
 # the command (a stand-in real HOME and the fixture main checkout come out
 # unchanged; tokens and the ssh agent unset), and nothing left running after
-# a deadline cut or a TERM to the check.
+# a deadline cut or a TERM to the check. A project root (#694): its
+# test_suite_* settings, the arguments and environment its command gets,
+# each exit code's outcome, summary.json (good, missing, malformed, another
+# schema), the key that follows member repos' commits, and a TERM mid-run
+# with a detached process the run's mark cannot reach.
 #
 # The check is run directly with the BG_* variables the runner would set,
 # against a synthetic main checkout (origin https://github.com/o/r.git) and
@@ -188,17 +192,18 @@ EOF
     echo "$d"
 }
 
-# Run the check for fixture <d>; extra environment through the caller.
-# Sets RC and REASON.
+# Run the check for fixture <d>; extra environment through the caller
+# (ROOT_NAME, WS the workspace, CMD the hook, URL, DEADLINE, UNSET_XRD=1 to
+# drop XDG_RUNTIME_DIR). Sets RC and REASON.
 RC=0; REASON=""
 run_check() {
     local d="$1"
     rm -rf "$d/out"; mkdir -p "$d/out"
     RC=0
-    (cd "$d/out" && env HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
+    (cd "$d/out" && env ${UNSET_XRD:+-u XDG_RUNTIME_DIR} HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
         SSH_ASKPASS="${SSH_ASKPASS-/bin/true}" GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
         BG_ROOT_NAME="${ROOT_NAME:-_workspace}" BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" \
-        BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
+        BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="${WS:-$d/main}" \
         BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_TEST_SUITE_URL="${URL-file://$d/up.git}" \
         BG_TEST_SUITE_CMD="${CMD-$d/stub $d}" "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") || RC=$?
     REASON="$(cat "$d/out/reason" 2>/dev/null || true)"
@@ -880,12 +885,339 @@ test_leftover_of_a_killed_run_reaped() {
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
 }
 
+# ---- A project root (issue #694) ----
+
+# A project fixture: make_fixture's, plus <d>/ws (a workspace whose
+# .agent/projects.d/proj holds the settings), and upstream given
+# tools/nightly.sh (the project's script, committed executable) and
+# tools/out.sh (a link out of the copy). The script records its arguments
+# (<d>/seen_args), its environment (<d>/seen_env), copies <d>/psum to its
+# --out as summary.json when present, and acts on <d>/pmode: exit
+# <d>/prc (default), `own124` (exit 124 at once), `hang` (ignores its
+# deadline), `detach` (a detached process without the run's mark, removed
+# on TERM), `stubborn` (ignores TERM). Prints <d>.
+make_project_fixture() {
+    local d w
+    d="$(make_fixture)"
+    mkdir -p "$d/ws/.agent/projects.d"
+    w="$(mktemp -d -p "$SANDBOX")"
+    gitq clone --quiet "$d/up.git" "$w/c"
+    mkdir -p "$w/c/tools"
+    cat > "$w/c/tools/nightly.sh" <<'EOF'
+#!/usr/bin/env bash
+d="$1"; shift
+printf '%s\n' "$*" > "$d/seen_args"
+out=""; dl=""
+while [ $# -gt 0 ]; do
+    case "$1" in --out) out="$2"; shift 2 ;; --deadline) dl="$2"; shift 2 ;; *) shift ;; esac
+done
+env | LC_ALL=C sort > "$d/seen_env"
+echo "head=$(git rev-parse HEAD)"
+echo "origin=$(git remote get-url origin 2>&1)"
+[ -e "$d/psum" ] && cp "$d/psum" "$out/summary.json"
+case "$(cat "$d/pmode" 2>/dev/null)" in
+    own124) echo "deadline $dl reached"; exit 124 ;;
+    hang) : > "$d/started"; sleep 300 & echo "$!" >> "$d/pids"; wait; exit 0 ;;
+    detach)
+        env -u TEST_SUITE_RUN_MARK setsid sleep 300 </dev/null >/dev/null 2>&1 &
+        kid=$!
+        echo "$kid" >> "$d/pids"; echo "$kid" > "$d/detached"
+        trap 'kill -TERM "$kid"; : > "$d/cleaned"; exit 143' TERM
+        : > "$d/started"
+        while :; do sleep 0.2; done ;;
+    stubborn) trap '' TERM; sleep 300 & echo "$!" >> "$d/pids"; : > "$d/started"; wait; exit 0 ;;
+esac
+echo "the last line of the log"
+exit "$(cat "$d/prc" 2>/dev/null || echo 0)"
+EOF
+    chmod +x "$w/c/tools/nightly.sh"
+    ln -s /bin/true "$w/c/tools/out.sh"
+    gitq -C "$w/c" add -A
+    gitq -C "$w/c" commit --quiet -m nightly
+    gitq -C "$w/c" push --quiet origin HEAD:main
+    psettings "$d" "test_suite_command=tools/nightly.sh $d"
+    echo "$d"
+}
+
+# Write the project's settings file (each argument one key=value line).
+psettings() {  # <d> <key=value>...
+    local d="$1"; shift
+    printf '%s\n' "$@" > "$d/ws/.agent/projects.d/proj"
+}
+
+# A summary.json for <d>: <rolling result> <jazzy result> [<member commit>],
+# a reason line, failed names and a non-gating tier that failed.
+psum() {  # <d> <rolling> <jazzy> [<commit>] [<schema>]
+    jq -n --arg r "$2" --arg j "$3" --arg c "${4:-aaaa}" --argjson s "${5:-1}" '
+        {schema: $s, reason: "lock held by another run\nsecond line",
+         distros: [
+            {name: "rolling", result: $r, failed: ["pkg_a.test_one", "pkg_b"],
+             repos: [{name: "pkg_a", commit: $c}, {name: "pkg_b", commit: "bbbb"}],
+             tiers: [{name: "unit", gating: true, result: $r}, {name: "sim", gating: false, result: "fail"}]},
+            {name: "jazzy", result: $j, repos: [{name: "pkg_a", commit: "cccc"}]}]}' > "$1/psum"
+}
+
+# run_check for the project root of <d>: the settings' command (no hook).
+prun() {  # <d>
+    ROOT_NAME=proj CMD="" WS="$1/ws" run_check "$1"
+}
+
+test_project_settings() {
+    echo "TEST: a project: the command from test_suite_command, unset skips; the repo and branch from their settings; describe's timeout and grace"
+    local d sha out
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    psettings "$d" "test_suite_repo=owner/example"
+    prun "$d"
+    assert_eq "no test_suite_command: skipped" "75" "$RC"
+    assert_eq "reason" "no test command for this root" "$REASON"
+
+    psettings "$d" "test_suite_command=tools/nightly.sh $d"
+    sha="$(upsha "$d")"
+    prun "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "the root's own repo by default" "commit $sha of main (main), cloned from https://github.com/o/r.git" \
+        "$(head -n 1 "$d/out/tests.log")"
+    assert_contains "the script ran at the remote HEAD's tip" "head=$sha" "$(cat "$d/out/tests.log")"
+
+    advance "$d" rolling
+    sha="$(upsha "$d" rolling)"
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_repo=owner/example test_suite_branch=rolling
+    prun "$d"
+    assert_eq "repo and branch: ran" "0" "$RC"
+    assert_eq "named owner/example on rolling" "commit $sha of owner/example (rolling), cloned from https://github.com/owner/example.git" \
+        "$(head -n 1 "$d/out/tests.log")"
+    assert_contains "the script ran at rolling's tip" "head=$sha" "$(cat "$d/out/tests.log")"
+    assert_contains "the copy's origin is the repo's public URL" "origin=https://github.com/owner/example.git" "$(cat "$d/out/tests.log")"
+
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_branch=gone
+    prun "$d"
+    assert_eq "a missing branch: failed" "1" "$RC"
+    assert_contains "says so" "has no branch gone" "$(cat "$d/stderr")"
+
+    out="$(cd "$SANDBOX" && env BG_ROOT_NAME=proj BG_WORKSPACE="$d/ws" "$CHECK" describe)"
+    assert_contains "describe: the default project timeout" "timeout: 3600" "$out"
+    assert_contains "describe: the default grace 10 + 20" "grace: 30" "$out"
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_timeout=5400 test_suite_grace=70
+    out="$(cd "$SANDBOX" && env BG_ROOT_NAME=proj BG_WORKSPACE="$d/ws" "$CHECK" describe)"
+    assert_contains "describe: the root's timeout" "timeout: 5400" "$out"
+    assert_contains "describe: its grace 70 + 20" "grace: 90" "$out"
+
+    psettings "$d" "test_suite_command=tools/out.sh"
+    prun "$d"
+    assert_eq "a first word that links out of the copy: failed" "1" "$RC"
+    assert_contains "says so" "the test command tools/out.sh is not an executable file inside main" "$(cat "$d/stderr")"
+    psettings "$d" "test_suite_command=tools/missing.sh"
+    prun "$d"
+    assert_eq "a missing script: failed" "1" "$RC"
+    assert_contains "says so" "the test command tools/missing.sh is not an executable file" "$(cat "$d/stderr")"
+    assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+}
+
+test_project_arguments_and_environment() {
+    echo "TEST: a project command gets --out, --deadline (the cut less g) and --jobs 4, and the clean environment plus XDG_RUNTIME_DIR alone"
+    local d t0 dl want names
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=5
+    t0="$(date +%s)"
+    mkdir -p "$d/rt"
+    XDG_RUNTIME_DIR="$d/rt" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/rt/bus" DEADLINE=$(( t0 + 600 )) prun "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "--out is the run directory, outside the copy" "--out $d/out/run --deadline " "$(cat "$d/seen_args")"
+    assert_contains "--jobs 4" "--jobs 4" "$(cat "$d/seen_args")"
+    dl="$(sed -n 's/.*--deadline \([0-9]*\).*/\1/p' "$d/seen_args")"
+    # KEEP = g + 50 = 55, then g = 5 more: the cut less 60.
+    want=$(( t0 + 600 - 60 ))
+    assert_eq "--deadline is the cut less KEEP and g ($dl vs $want)" "yes" \
+        "$([ -n "$dl" ] && [ "$dl" -ge $(( want - 2 )) ] && [ "$dl" -le $(( want + 2 )) ] && echo yes || echo no)"
+    assert_contains "XDG_RUNTIME_DIR passed" "XDG_RUNTIME_DIR=$d/rt" "$(cat "$d/seen_env")"
+    assert_not_contains "no DBUS_SESSION_BUS_ADDRESS" "DBUS_SESSION_BUS_ADDRESS" "$(cat "$d/seen_env")"
+    assert_not_contains "no GH_TOKEN" "GH_TOKEN" "$(cat "$d/seen_env")"
+    assert_not_contains "no SSH_AUTH_SOCK" "SSH_AUTH_SOCK" "$(cat "$d/seen_env")"
+    names="$(sed 's/=.*//' "$d/seen_env" | grep -vxE 'PWD|OLDPWD|SHLVL|_' | tr '\n' ' ')"
+    assert_eq "nothing else" "GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM GIT_SSH_COMMAND GIT_TERMINAL_PROMPT HOME LANG PATH TEST_SUITE_RUN_MARK TMPDIR XDG_CACHE_HOME XDG_CONFIG_HOME XDG_RUNTIME_DIR XDG_STATE_HOME " "$names"
+    UNSET_XRD=1 prun "$d"
+    assert_eq "without it: ran" "0" "$RC"
+    assert_not_contains "XDG_RUNTIME_DIR absent when the runner has none" "XDG_RUNTIME_DIR" "$(cat "$d/seen_env")"
+    assert_eq "a pass: ran, no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+}
+
+test_project_exit_codes() {
+    echo "TEST: a project's exit codes: 0 pass, 1 and 3 tests failed, 2 setup or build failed (first_seen kept), 4 failed with its reason, 124 its deadline, others failed"
+    local d sha f key
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+
+    psum "$d" fail pass
+    echo 1 > "$d/prc"
+    prun "$d"
+    f="$(cat "$d/out/findings.jsonl")"
+    assert_eq "1: ran" "0" "$RC"
+    assert_eq "1: tests failed" "tests failed" "$(jq -r .verdict <<< "$f")"
+    assert_eq "1: title" "Nightly tests on main failed at ${sha:0:12}" "$(jq -r .title <<< "$f")"
+    assert_eq "1: summary per distro, non-gating tier named" \
+        "rolling fail: pkg_a.test_one, pkg_b; non-gating sim fail; jazzy pass" "$(jq -r .summary <<< "$f")"
+    key="$(jq -r .id <<< "$f")"
+    assert_eq "1: the key is the sha and the members' hash" "yes" "$([[ "$key" =~ ^$sha-[0-9a-f]{12}$ ]] && echo yes || echo no)"
+    assert_eq "1: evidence names the commit" "$sha" "$(jq -r '.evidence[0].ref' <<< "$f")"
+    assert_contains "1: evidence names the kept summary" "summary: $d/state/failing.summary.json" "$(jq -r '.evidence[0].note' <<< "$f")"
+    assert_eq "1: counts" '{"distros":2,"distros_failed":1,"failed":2}' "$(jq -c '{distros, distros_failed, failed}' "$d/out/counts.json")"
+    assert_eq "1: last_summary.json kept" "yes" "$([ -s "$d/state/last_summary.json" ] && echo yes || echo no)"
+    assert_eq "1: failing.summary.json kept" "yes" "$([ -s "$d/state/failing.summary.json" ] && echo yes || echo no)"
+
+    echo 3 > "$d/prc"; psum "$d" flaky pass
+    prun "$d"
+    assert_eq "3: tests failed" "tests failed" "$(jq -r .verdict "$d/out/findings.jsonl")"
+    assert_contains "3: says flaky only" "Flaky only. rolling flaky" "$(jq -r .summary "$d/out/findings.jsonl")"
+
+    echo 2 > "$d/prc"; psum "$d" error pass
+    echo "$key 2026-01-02 2026-01-03 main" > "$d/state/failing"
+    prun "$d"
+    f="$(cat "$d/out/findings.jsonl")"
+    assert_eq "2: a finding" "setup or build failed" "$(jq -r .verdict <<< "$f")"
+    assert_eq "2: its title" "Nightly tests on main: setup or build failed at ${sha:0:12}" "$(jq -r .title <<< "$f")"
+    assert_contains "2: its summary" "Setup or build failed. rolling error" "$(jq -r .summary <<< "$f")"
+    assert_eq "2: the same key keeps first_seen" "2026-01-02" "$(jq -r .first_seen <<< "$f")"
+    prun "$d"
+    assert_eq "2: a second night keeps it" "2026-01-02" "$(jq -r .first_seen "$d/out/findings.jsonl")"
+
+    psum "$d" fail pass dddd
+    echo 1 > "$d/prc"
+    prun "$d"
+    assert_eq "a member repo's new commit is a new key" "no" "$([ "$(jq -r .id "$d/out/findings.jsonl")" = "$key" ] && echo yes || echo no)"
+    assert_eq "and a new first_seen" "$(today)" "$(jq -r .first_seen "$d/out/findings.jsonl")"
+    key="$(jq -r .id "$d/out/findings.jsonl")"
+
+    echo 4 > "$d/prc"; psum "$d" fail error
+    prun "$d"
+    assert_eq "4: failed" "1" "$RC"
+    assert_eq "4: one line" "1" "$(wc -l < "$d/stderr")"
+    assert_contains "4: summary.json's reason, its first line, and each distro" \
+        "the test command could not run (exit 4): lock held by another run; distros: rolling fail, jazzy error" "$(cat "$d/stderr")"
+    assert_not_contains "4: not the reason's second line" "second line" "$(cat "$d/stderr")"
+    assert_contains "4: the known failure named" "; main was failing at ${sha:0:12} since $(today)" "$(cat "$d/stderr")"
+    assert_eq "4: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+    assert_eq "4: failing unchanged" "$key" "$(cut -d' ' -f1 "$d/state/failing")"
+    rm -f "$d/psum"
+    prun "$d"
+    assert_contains "4 with no summary.json: the log's last line" \
+        "the test command could not run (exit 4): the last line of the log" "$(cat "$d/stderr")"
+
+    echo own124 > "$d/pmode"; psum "$d" deadline fail
+    prun "$d"
+    assert_eq "124: failed" "1" "$RC"
+    assert_contains "124: its own deadline, each distro" "the test command stopped at its deadline (" "$(cat "$d/stderr")"
+    assert_contains "124: a distro's failure is not hidden" "distros: rolling deadline, jazzy fail" "$(cat "$d/stderr")"
+    assert_eq "124: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+    : > "$d/pmode"
+
+    echo 7 > "$d/prc"
+    prun "$d"
+    assert_eq "7: failed" "1" "$RC"
+    assert_contains "7: exit named" "the test command exited 7; distros: rolling deadline, jazzy fail" "$(cat "$d/stderr")"
+    echo 143 > "$d/prc"
+    prun "$d"
+    assert_contains "143 with no stop: an exit like another" "the test command exited 143" "$(cat "$d/stderr")"
+
+    echo 0 > "$d/prc"; psum "$d" pass pass
+    prun "$d"
+    assert_eq "0: ran" "0" "$RC"
+    assert_eq "0: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+    assert_eq "0: the known failure cleared" "no" "$([ -e "$d/state/failing" ] || [ -e "$d/state/failing.summary.json" ] && echo yes || echo no)"
+    assert_eq "0: counts" '{"distros":2,"distros_failed":0,"failed":2}' "$(jq -c '{distros, distros_failed, failed}' "$d/out/counts.json")"
+}
+
+test_project_summary_unusable() {
+    echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
+    local d want sum
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    echo 1 > "$d/prc"
+    for want in "it wrote no summary.json" "its summary.json is not one JSON object" "its summary.json has schema 2, not 1"; do
+        case "$want" in
+            *"no summary"*) rm -f "$d/psum" ;;
+            *"not one"*) echo '{"schema": 1,' > "$d/psum" ;;
+            *) psum "$d" fail pass aaaa 2 ;;
+        esac
+        prun "$d"
+        sum="$(jq -r .summary "$d/out/findings.jsonl")"
+        assert_eq "$want: a finding" "tests failed" "$(jq -r .verdict "$d/out/findings.jsonl")"
+        assert_contains "$want: says so" "The test command exited 1 and $want, so the finding is made from the exit code" "$sum"
+        assert_contains "$want: with the log's last lines" "the last line of the log" "$sum"
+        assert_eq "$want: the key is the sha alone" "$(upsha "$d")" "$(jq -r .id "$d/out/findings.jsonl")"
+        assert_eq "$want: no last_summary.json" "no" "$([ -e "$d/state/last_summary.json" ] && echo yes || echo no)"
+    done
+}
+
+test_project_deadline_cut() {
+    echo "TEST: a project command that runs past its time is cut by timeout ('did not finish'), told apart from its own 124 by the time it took"
+    local d t0 secs
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=1
+    echo hang > "$d/pmode"; psum "$d" fail pass
+    t0="$(date +%s)"
+    # KEEP is g + 50 = 51: 55 s ahead leaves the command 4 s.
+    DEADLINE=$(( t0 + 55 )) prun "$d"
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "failed" "1" "$RC"
+    assert_contains "did not finish, with each distro" "did not finish in the" "$(cat "$d/stderr")"
+    assert_contains "each distro listed" "distros: rolling fail, jazzy pass" "$(cat "$d/stderr")"
+    assert_not_contains "not its own deadline" "stopped at its deadline" "$(cat "$d/stderr")"
+    assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
+    assert_eq "within the cut and the reap (${secs}s)" "yes" "$([ "$secs" -lt 20 ] && echo yes || echo no)"
+}
+
+# Start the check for the project root of <d> in the background; sets PID.
+start_project_check() {  # <d>
+    local d="$1"
+    mkdir -p "$d/out"
+    (cd "$d/out" && exec env HOME="$d/realhome" BG_ROOT_NAME=proj BG_ROOT_PATH="$d/main" \
+        BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/ws" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" \
+        "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
+    PID=$!
+}
+
+test_project_term_with_an_unmarked_process() {
+    echo "TEST: TERM mid-run: a script's detached process without the mark is removed by the script inside its grace; one that ignores TERM is KILLed at the grace"
+    local d i rc=0 kid t0 secs
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=3
+    echo detach > "$d/pmode"
+    start_project_check "$d"
+    for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
+    assert_eq "the script started" "yes" "$([ -e "$d/started" ] && echo yes || echo no)"
+    kid="$(cat "$d/detached" 2>/dev/null || true)"
+    assert_eq "its detached process runs" "yes" "$([ -n "$kid" ] && [ -r "/proc/$kid/environ" ] && echo yes || echo no)"
+    assert_eq "its detached process does not carry the mark (the reaper cannot see it)" "0" \
+        "$(tr '\0' '\n' < "/proc/$kid/environ" 2>/dev/null | grep -c '^TEST_SUITE_RUN_MARK=' || true)"
+    kill -TERM "$PID"
+    wait "$PID" || rc=$?
+    assert_eq "ended by the signal (143)" "143" "$rc"
+    assert_eq "the script cleaned up on TERM" "yes" "$([ -e "$d/cleaned" ] && echo yes || echo no)"
+    assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=3
+    echo stubborn > "$d/pmode"
+    start_project_check "$d"
+    for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
+    t0="$(date +%s)"
+    rc=0; kill -TERM "$PID"
+    wait "$PID" || rc=$?
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "stubborn: ended by the signal (143)" "143" "$rc"
+    assert_eq "stubborn: after its 3 s grace and the reap, inside g + 20 (${secs}s)" "yes" \
+        "$([ "$secs" -ge 3 ] && [ "$secs" -le 23 ] && echo yes || echo no)"
+    assert_eq "stubborn: nothing left running" "none" "$(no_leftovers "$d")"
+}
+
 test_describe() {
     echo "TEST: describe: no needs, a timeout, a summary; writes nothing"
     local out
     out="$(cd "$SANDBOX" && "$CHECK" describe)"
     assert_contains "needs nothing" "needs:"$'\n' "$out"$'\n'
     assert_contains "timeout" "timeout: 720" "$out"
+    assert_contains "grace: its 10 s and 20 for the reap and removal" "grace: 30" "$out"
     assert_contains "summary" "summary: " "$out"
 }
 
@@ -920,6 +1252,12 @@ ALL_TESTS=(
     test_many_failures_and_no_end_banner
     test_no_template_hooks_in_the_copy
     test_leftover_of_a_killed_run_reaped
+    test_project_settings
+    test_project_arguments_and_environment
+    test_project_exit_codes
+    test_project_summary_unusable
+    test_project_deadline_cut
+    test_project_term_with_an_unmarked_process
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

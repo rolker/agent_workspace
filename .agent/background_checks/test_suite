@@ -1,21 +1,34 @@
 #!/usr/bin/env bash
 # .agent/background_checks/test_suite
-# The nightly test-suite check (issue #693): runs a root's own tests on
-# this machine against its default branch's tip, cloned from its public
-# address for the run, so a failure on main shows in the sit-rep the next
-# morning without waiting on GitHub CI. The contract is
+# The nightly test-suite check (issues #693, #694): runs a root's own tests
+# on this machine against a branch's tip, cloned from its public address
+# for the run, so a failure shows in the sit-rep the next morning without
+# waiting on GitHub CI. The contract is
 # .agent/knowledge/background_checks.md, which has this check's section
-# (what it runs, the clone, the isolation, the measured cost).
+# (what it runs, the clone, the isolation, the project command's contract,
+# the measured cost).
 #
-#   test_suite describe
+#   test_suite describe     (BG_ROOT_NAME, BG_WORKSPACE: the root's timeout
+#                           and grace)
 #   test_suite run          (from the runner: BG_* set)
 #
+# A project's settings (.agent/projects.d/<name>, read through
+# _project_registry.sh from BG_WORKSPACE): test_suite_command,
+# test_suite_repo, test_suite_branch, test_suite_timeout (describe's
+# timeout, default 3600; the workspace's is 720) and test_suite_grace (g,
+# default 10: the command's time after TERM before KILL; describe says
+# `grace: g + 20`, the runner's kill-after for this check). The check keeps
+# KEEP = g + 50 seconds before BG_DEADLINE (the command's KILL g after its
+# cut, the 5 s reap, the copy's removal).
+#
 # run:
-#   1. The root's test command (test_command; the workspace's is
-#      .agent/scripts/tests/run_script_tests.sh -j JOBS). A root with none
-#      is skipped (75, "no test command for this root"); #694 adds
-#      projects there.
-#   2. The repo of BG_REPOS that is the root's own directory, and its
+#   1. The root's test command (test_command): the workspace's is
+#      .agent/scripts/tests/run_script_tests.sh -j JOBS; a project's is its
+#      test_suite_command. A root with none is skipped (75, "no test
+#      command for this root").
+#   2. The repository: a project's test_suite_repo (owner/repo, address
+#      https://github.com/<owner>/<repo>.git), else the repo of BG_REPOS
+#      that is the root's own directory, and its
 #      public address: its first origin URL in the repo's own config
 #      (read-only `git config --local --get-all`, no insteadOf rewriting,
 #      no global, system or environment value) through extract_gh_slug
@@ -34,8 +47,10 @@
 #      core.hooksPath=/dev/null and no template, bounded at CLONE_TIMEOUT
 #      (less when the deadline is nearer). A repository that is private or
 #      gone fails at once. The commit tested is the clone's
+#      refs/remotes/origin/<test_suite_branch>, else
 #      refs/remotes/origin/HEAD (the remote's HEAD), so one sha keys the
-#      log, the finding and the state. The copy is checked out detached
+#      log, the finding and the state ("the clone of <url> has no branch
+#      <b>" when it is missing). The copy is checked out detached
 #      at it, origin set to the public URL and the push URL to
 #      no-push://disabled, read back. A clone that fails or times out
 #      fails the check ("could not clone <url>: <git's first line>" or
@@ -48,8 +63,15 @@
 #      XDG_STATE_HOME and GIT_CONFIG_GLOBAL inside $BG_STATE/work-home,
 #      GIT_CONFIG_NOSYSTEM=1 and a git identity in that config; no token, no
 #      ssh agent, no askpass reach it, and ssh runs in batch mode
-#      (GIT_SSH_COMMAND). This is isolation by environment: a suite that
-#      names an absolute path can still reach it. It runs under
+#      (GIT_SSH_COMMAND). A project's command also gets XDG_RUNTIME_DIR
+#      from the runner's environment when it is set (its container tool
+#      needs it); that directory holds the user's session sockets, so the
+#      command runs with the trust of the project's script run by hand.
+#      This is isolation by environment, not a security boundary: a suite
+#      that names an absolute path can still reach it. A project's command
+#      gets `--out $BG_OUT/run --deadline <epoch> --jobs JOBS`, the
+#      deadline g seconds before its cut, and its first word must be an
+#      executable file inside the copy. It runs under
 #      `timeout --foreground -k KILL_GRACE <t>`, t ending KEEP seconds
 #      before BG_DEADLINE (the kill grace and the removal of the copy), so
 #      the check, not the runner, ends a run that is too long. Output goes
@@ -58,30 +80,43 @@
 #   5. Leftovers: TERM, INT or HUP to the check is passed on to the
 #      clone, the checkout or the command (also one that came before),
 #      which stops (the command its suites' groups); after STOP_WAIT
-#      seconds it is KILLed; whatever still carries the run's mark in its
+#      seconds (g) it is KILLed; whatever still carries the run's mark in its
 #      environment (TEST_SUITE_RUN_MARK, set only for the clone, checkout and
 #      command) after it exits, a process in a group or session of its
 #      own included, gets TERM, then KILL; then the copy and the work home
 #      are removed. The check leaves nothing running and no copy behind,
-#      and its stop (STOP_WAIT + the reap's 5 s + the removal) ends well
-#      inside the runner's 30-second grace before its KILL. The mark is
+#      and its stop (STOP_WAIT + the reap's 5 s + the removal) ends inside
+#      the g + 20 seconds describe asks of the runner before its KILL. A
+#      project's containers do not carry the mark: its script removes them
+#      inside g, and a killed run's at its next start. The mark is
 #      also kept in $BG_STATE/run.mark from the clone on, so a check
 #      killed outright (no trap runs) has what it left reaped by the next
 #      run, before that run removes the old copy.
 #
-# Findings and state: a failing run is one finding, id = the full commit
-# sha, verdict `tests failed`; $BG_STATE/failing holds `<sha> <first_seen>
-# <last tested> <branch>` (the same sha keeps its first_seen; a new one
-# takes today's date) and $BG_STATE/failing.log that run's log, which the
-# finding names. A pass writes no finding and removes both. Every night
-# runs the tests, an unchanged commit included. A run cut by the
+# Findings and state: a failing run is one finding, verdict `tests failed`
+# (a project's exit 1, or 3 "flaky only"; the workspace's any non-zero) or
+# `setup or build failed` (a project's exit 2), id = the key: the full
+# commit sha, or for a project whose summary.json lists repos `<sha>-<12
+# hex of sha256 of the sorted "distro repo commit" lines>`, so a member
+# repo's new commit is a new failure. $BG_STATE/failing holds `<key>
+# <first_seen> <last tested> <branch>` (the same key keeps its first_seen;
+# a new one takes today's date), $BG_STATE/failing.log that run's log, and
+# for a project failing.summary.json its summary, which the finding names.
+# A pass writes no finding and removes them. Every night runs the tests,
+# an unchanged commit included. A project's exit 4 (the run failed for a
+# reason outside the branch: summary.json's `reason`, else the log's last
+# line), 124 (its own deadline) or another code is a failed check, no
+# finding; every such reason lists each distro's result from summary.json,
+# so one distro's stop never hides another's failure. A run cut by the
 # deadline, a TERM, or a clone or copy that failed is not a finding: the
 # check exits non-zero, the runner records it failed with the reason,
 # and `failing` is left as it was. Since the runner shows no finding of a
 # failed check, every such failure names the known failure in its reason:
 # "<branch> was failing at <sha> since <date>, last tested <date>", the
 # rest cut so the line fits the sit-rep's 300-character reason.
-# counts.json: suites, failed, seconds.
+# counts.json: suites, failed, seconds (the workspace); distros,
+# distros_failed, failed, seconds (a project). $BG_STATE/last_summary.json
+# is every project run's summary.json.
 #
 # BG_TEST_SUITE_CMD and BG_TEST_SUITE_URL are test hooks only: a command
 # line (split on blanks, run without a shell) used in place of the root's
@@ -93,20 +128,34 @@
 set -euo pipefail
 
 JOBS=4
-# describe's timeout: about twice the measured run (see the knowledge
-# note's "The nightly test-suite check").
-TIMEOUT=720
-# Under the runner's 30-second grace: timeout's KILL after its TERM, and
-# how long a stop waits for the command before it KILLs it.
-KILL_GRACE=10
-STOP_WAIT=10
-# Seconds kept before BG_DEADLINE: the kill grace and the copy's removal.
-KEEP=60
+# describe's timeout for the workspace: about twice the measured run (see
+# the knowledge note's "The nightly test-suite check"); a project's is its
+# test_suite_timeout, default PROJECT_TIMEOUT.
+WORKSPACE_TIMEOUT=720
+PROJECT_TIMEOUT=3600
+# g: timeout's KILL after its TERM, and how long a stop waits for the
+# command before it KILLs it; a project's test_suite_grace, default 10.
+DEFAULT_GRACE=10
+# What describe asks of the runner beyond g (the reap and the removal).
+RUNNER_EXTRA=20
+# Seconds kept before BG_DEADLINE beyond g: the 5 s reap and the copy's
+# removal.
+KEEP_EXTRA=50
+# The most of summary.json read, and of its reason used.
+SUMMARY_MAX=1048576
 # The clone's own bound: measured under a second for the workspace.
 CLONE_TIMEOUT=300
 MARK_VAR=TEST_SUITE_RUN_MARK
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(dirname "$HERE")/scripts"
+WORKSPACE_ROOT_NAME=_workspace
+
+# The root's settings (root_settings): PROJECT 1 for a project root; its
+# test_suite_* values (empty when unset); SETTINGS_ERR when its settings
+# file is invalid.
+PROJECT=0; P_CMD=""; P_REPO=""; P_BRANCH=""; P_TIMEOUT=""; P_GRACE=""; SETTINGS_ERR=""
+TIMEOUT="$WORKSPACE_TIMEOUT"; KILL_GRACE="$DEFAULT_GRACE"; STOP_WAIT="$DEFAULT_GRACE"
+KEEP=$(( DEFAULT_GRACE + KEEP_EXTRA ))
 
 WORK=""; WORK_HOME=""; CHILD=""; MARK=""; STOPPED=""; RC=0; CLONE_ERR=""; COPY_ERR=""
 SANDBOX=()
@@ -116,17 +165,61 @@ say_skip() {  # <reason>
     exit 75
 }
 
-# The root's test command, one word per line, run from the copy's top.
+# Read the root's settings and set TIMEOUT, KILL_GRACE, STOP_WAIT and
+# KEEP from them. A root with no name is the workspace (an older runner's
+# describe).
+root_settings() {
+    local entries k v
+    PROJECT=0; P_CMD=""; P_REPO=""; P_BRANCH=""; P_TIMEOUT=""; P_GRACE=""; SETTINGS_ERR=""
+    if [ -n "${BG_ROOT_NAME:-}" ] && [ "$BG_ROOT_NAME" != "$WORKSPACE_ROOT_NAME" ]; then
+        PROJECT=1
+        # shellcheck source=../scripts/_project_registry.sh
+        source "$SCRIPTS/_project_registry.sh"
+        if entries="$(project_file_entries "${BG_WORKSPACE:-}" "$BG_ROOT_NAME" 2>&1)"; then
+            while IFS=$'\t' read -r k v; do
+                case "$k" in
+                    test_suite_command) P_CMD="$v" ;;
+                    test_suite_repo) P_REPO="$v" ;;
+                    test_suite_branch) P_BRANCH="$v" ;;
+                    test_suite_timeout) P_TIMEOUT="$v" ;;
+                    test_suite_grace) P_GRACE="$v" ;;
+                esac
+            done <<< "$entries"
+        else
+            SETTINGS_ERR="$(printf '%s' "$entries" | head -n 1)"
+            SETTINGS_ERR="${SETTINGS_ERR:-its settings file is invalid}"
+        fi
+    fi
+    # The registry validated them; checked again, as the arithmetic below
+    # trusts them.
+    [[ "$P_TIMEOUT" =~ ^[1-9][0-9]{0,4}$ ]] || P_TIMEOUT=""
+    [[ "$P_GRACE" =~ ^[1-9][0-9]?$ ]] && [ "$P_GRACE" -le 70 ] || P_GRACE=""
+    if [ "$PROJECT" -eq 1 ]; then TIMEOUT="${P_TIMEOUT:-$PROJECT_TIMEOUT}"; else TIMEOUT="$WORKSPACE_TIMEOUT"; fi
+    KILL_GRACE="${P_GRACE:-$DEFAULT_GRACE}"
+    STOP_WAIT="$KILL_GRACE"
+    KEEP=$(( KILL_GRACE + KEEP_EXTRA ))
+}
+
+# The root's test command, one word per line, run from the copy's top. A
+# project's first word, a path inside the copy, is given as ./<path> when
+# it has no '/', so exec does not look it up on PATH.
 test_command() {
+    local -a w=()
     if [ -n "${BG_TEST_SUITE_CMD:-}" ]; then
-        local -a w=()
         read -r -a w <<< "$BG_TEST_SUITE_CMD"
         [ "${#w[@]}" -gt 0 ] || return 1
         printf '%s\n' "${w[@]}"
         return 0
     fi
-    case "$BG_ROOT_NAME" in
-        _workspace) printf '%s\n' .agent/scripts/tests/run_script_tests.sh -j "$JOBS" ;;
+    if [ "$PROJECT" -eq 1 ]; then
+        read -r -a w <<< "$P_CMD"
+        [ "${#w[@]}" -gt 0 ] || return 1
+        [[ "${w[0]}" == */* ]] || w[0]="./${w[0]}"
+        printf '%s\n' "${w[@]}"
+        return 0
+    fi
+    case "${BG_ROOT_NAME:-}" in
+        "$WORKSPACE_ROOT_NAME") printf '%s\n' .agent/scripts/tests/run_script_tests.sh -j "$JOBS" ;;
         *) return 1 ;;
     esac
 }
@@ -360,11 +453,12 @@ finish_copy() {  # <sha> <url>
 }
 
 # "; <branch> was failing at <sha> since <date>, last tested <date>" when
-# $BG_STATE/failing holds a known failure, else nothing.
+# $BG_STATE/failing holds a known failure (its key a sha, or a sha and
+# the member repos' hash), else nothing.
 known_failure() {
     local sha first last branch
     sha="$(state_field "$BG_STATE/failing" 0)"
-    [[ "$sha" =~ ^[0-9a-f]{7,64}$ ]] || return 0
+    [[ "$sha" =~ ^[0-9a-f]{7,64}(-[0-9a-f]{12})?$ ]] || return 0
     first="$(state_field "$BG_STATE/failing" 1)"; last="$(state_field "$BG_STATE/failing" 2)"
     branch="$(state_field "$BG_STATE/failing" 3)"
     printf '; %s was failing at %s since %s, last tested %s' "${branch:-the default branch}" "${sha:0:12}" \
@@ -410,10 +504,80 @@ failed_suites() {  # <log>
     ' "$1" | clean 500 || true
 }
 
+# ---- a project command's summary.json ----
+
+# Read <dir>/summary.json into SUMMARY (the read set, normalized: reason,
+# distros[] with name, result, failed[], repos[], tiers[]) or, when it
+# cannot be used, SUMMARY="" and SUMMARY_WHY (why).
+SUMMARY=""; SUMMARY_WHY=""
+read_summary() {  # <dir>
+    local sf="$1/summary.json" schema
+    SUMMARY=""; SUMMARY_WHY=""
+    if [ ! -e "$sf" ] && [ ! -L "$sf" ]; then SUMMARY_WHY="it wrote no summary.json"; return 1; fi
+    # Only a regular file (a FIFO would block, a link may point anywhere).
+    if [ -L "$sf" ] || [ ! -f "$sf" ]; then SUMMARY_WHY="its summary.json is not a regular file"; return 1; fi
+    if [ "$(stat -c %s "$sf" 2>/dev/null || echo 0)" -gt "$SUMMARY_MAX" ]; then
+        SUMMARY_WHY="its summary.json is larger than $SUMMARY_MAX bytes"; return 1
+    fi
+    if ! jq -se 'length == 1 and (.[0] | type == "object")' "$sf" >/dev/null 2>&1; then
+        SUMMARY_WHY="its summary.json is not one JSON object"; return 1
+    fi
+    schema="$(jq -c '.schema' "$sf" 2>/dev/null | clean 20)"
+    if [ "$schema" != 1 ]; then SUMMARY_WHY="its summary.json has schema ${schema:-none}, not 1"; return 1; fi
+    if ! jq -e '(.distros | type) == "array"' "$sf" >/dev/null 2>&1; then
+        SUMMARY_WHY="its summary.json has no distros list"; return 1
+    fi
+    SUMMARY="$(jq -c '
+        def str: type == "string";
+        {reason: (if (.reason | str) then .reason else null end),
+         distros: [.distros[] | select(type == "object" and (.name | str) and (.result | str))
+            | {name, result: (if (.result | IN("pass", "fail", "flaky", "error", "deadline", "skipped"))
+                              then .result else "unknown" end),
+               failed: [(.failed // [])[]? | select(str)],
+               repos: [(.repos // [])[]? | select(type == "object" and (.name | str) and (.commit | str))
+                       | {name, commit}],
+               tiers: [(.tiers // [])[]? | select(type == "object" and (.name | str))
+                       | {name, gating: (.gating == true), result: ((.result // "") | tostring)}]}]}' "$sf" 2>/dev/null)" \
+        || { SUMMARY=""; SUMMARY_WHY="its summary.json could not be read"; return 1; }
+    return 0
+}
+
+# "distros: <name> <result>, ..." from SUMMARY, or nothing.
+distro_results() {
+    [ -n "$SUMMARY" ] || return 0
+    jq -r '[.distros[] | "\(.name) \(.result)"] | if length > 0 then "distros: " + join(", ") else empty end' \
+        <<< "$SUMMARY" | clean 160
+}
+
+# Each distro's line for a finding: "<name> <result>[: <first failed> (+n
+# more)][; non-gating <tier> <result>]", joined by "; ".
+distro_summary() {
+    jq -r '[.distros[] |
+        .name + " " + .result
+        + (if (.failed | length) > 0
+           then ": " + (.failed[:5] | join(", ")) + (if (.failed | length) > 5 then " (+\((.failed | length) - 5) more)" else "" end)
+           else "" end)
+        + ([.tiers[] | select(.gating | not) | select(.result != "pass" and .result != "skipped" and .result != "")
+            | "; non-gating " + .name + " " + .result] | join(""))
+        ] | join("; ")' <<< "$SUMMARY" | clean 900
+}
+
+# The finding's key: <sha>, or <sha>-<12 hex> when SUMMARY lists repos.
+finding_key() {  # <sha>
+    local lines
+    lines="$( [ -z "$SUMMARY" ] || jq -r '.distros[] | .name as $d | .repos[] | "\($d) \(.name) \(.commit)"' <<< "$SUMMARY" \
+        | LC_ALL=C sort)"
+    if [ -n "$lines" ]; then
+        printf '%s-%s\n' "$1" "$(printf '%s\n' "$lines" | sha256sum | cut -c 1-12)"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+
 cmd_run() {
-    local -a cmd=()
-    local repo_line name repo url src ref sha branch short t started secs today
-    local log suites failed list summary first_seen err
+    local -a cmd=() cenv=()
+    local repo_line name repo url src ref sha branch short t started secs today dl=0
+    local log suites failed list summary first_seen key verdict title first real note
 
     # What a run killed outright (no trap ran) left: processes still
     # carrying its mark (kept in run.mark), then its copy and work home. On
@@ -427,14 +591,20 @@ cmd_run() {
     fi
     remove_tree "$WORK"; remove_tree "$WORK_HOME"
 
+    root_settings
+    [ -z "$SETTINGS_ERR" ] || fail_with "the settings of $BG_ROOT_NAME cannot be read: $SETTINGS_ERR"
     mapfile -t cmd < <(test_command) || true
     [ "${#cmd[@]}" -gt 0 ] || say_skip "no test command for this root"
-    repo_line="$(root_repo)" || say_skip "no repo of the root's list is its own directory"
-    name="${repo_line%%$'\t'*}"; repo="${repo_line#*$'\t'}"
     # shellcheck source=../scripts/_issue_helpers.sh
     source "$SCRIPTS/_issue_helpers.sh"
-    url="$(public_url "$repo")" \
-        || say_skip "no public https address known for $name (origin is not a github.com URL)"
+    if [ -n "$P_REPO" ]; then
+        name="$P_REPO"; url="https://github.com/$P_REPO.git"
+    else
+        repo_line="$(root_repo)" || say_skip "no repo of the root's list is its own directory"
+        name="${repo_line%%$'\t'*}"; repo="${repo_line#*$'\t'}"
+        url="$(public_url "$repo")" \
+            || say_skip "no public https address known for $name (origin is not a github.com URL)"
+    fi
     src="${BG_TEST_SUITE_URL:-$url}"
     today="$(date +%F)"
 
@@ -457,16 +627,21 @@ cmd_run() {
     if [ "$copy_rc" -ne 0 ]; then
         fail_with "$CLONE_ERR"
     fi
-    ref="$(gitw -C "$WORK" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
+    if [ -n "$P_BRANCH" ]; then
+        ref="refs/remotes/origin/$P_BRANCH"
+    else
+        ref="$(gitw -C "$WORK" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
+    fi
     sha=""
     [ -z "$ref" ] || sha="$(gitw -C "$WORK" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)" || sha=""
     if [ -n "$STOPPED" ]; then
         # A stop (to the whole group, too) can end these reads: it is a
-        # stop, not a missing default branch.
+        # stop, not a missing branch.
         echo "stopped by $STOPPED before the tests started" >&2
         stop_self
     fi
     if [ -z "$sha" ]; then
+        if [ -n "$P_BRANCH" ]; then fail_with "the clone of $src has no branch $P_BRANCH"; fi
         fail_with "the clone of $src has no default branch"
     fi
     branch="${ref#refs/remotes/origin/}"; short="${sha:0:12}"
@@ -480,9 +655,35 @@ cmd_run() {
         fail_with "the copy of $name at $short could not be made: $COPY_ERR"
     fi
 
+    cenv=("${SANDBOX[@]}" "$MARK_VAR=$MARK")
+    if [ "$PROJECT" -eq 1 ]; then
+        # The project's script: an executable file inside the copy (not a
+        # link out of it). The test hook's stand-in is not checked.
+        if [ -z "${BG_TEST_SUITE_CMD:-}" ]; then
+            first="${cmd[0]}"
+            real="$(realpath -e -- "$WORK/$first" 2>/dev/null)" || real=""
+            if [ -z "$real" ] || [ ! -f "$real" ] || [ ! -x "$real" ] \
+                || [[ "$real" != "$(realpath -e -- "$WORK")"/* ]]; then
+                fail_with "the test command ${first#./} is not an executable file inside $name at $short"
+            fi
+        fi
+        # The one variable taken from the runner's environment: the
+        # project's container tool needs the user's runtime directory.
+        [ -z "${XDG_RUNTIME_DIR:-}" ] || cenv+=("XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR")
+    fi
+
     t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
-    if [ "$t" -lt 1 ]; then
+    if [ "$t" -lt 1 ] || { [ "$PROJECT" -eq 1 ] && [ "$t" -le "$KILL_GRACE" ]; }; then
         fail_with "no time left before the deadline to start the tests"
+    fi
+    if [ "$PROJECT" -eq 1 ]; then
+        # The script's own deadline comes g seconds before timeout's TERM,
+        # so it stops itself first. Its output directory is new and empty,
+        # outside the copy.
+        dl=$(( $(date +%s) + t - KILL_GRACE ))
+        rm -rf "${BG_OUT:?}/run"
+        mkdir -p "$BG_OUT/run"
+        cmd+=(--out "$BG_OUT/run" --deadline "$dl" --jobs "$JOBS")
     fi
     log="$BG_OUT/tests.log"
     {
@@ -490,54 +691,122 @@ cmd_run() {
         printf 'command: %s\n' "${cmd[*]}"
     } > "$log"
     started="$(date +%s)"
-    run_child "$WORK" "$log" "${SANDBOX[@]}" "$MARK_VAR=$MARK" \
-        timeout --foreground -k "$KILL_GRACE" "$t" "${cmd[@]}"
+    run_child "$WORK" "$log" "${cenv[@]}" timeout --foreground -k "$KILL_GRACE" "$t" "${cmd[@]}"
     secs=$(( $(date +%s) - started ))
     cp -f "$log" "$BG_STATE/last_tests.log" 2>/dev/null || true
+    if [ "$PROJECT" -eq 1 ]; then
+        read_summary "$BG_OUT/run" || true
+        rm -f "$BG_STATE/last_summary.json"
+        if [ -n "$SUMMARY" ]; then cp -f "$BG_OUT/run/summary.json" "$BG_STATE/last_summary.json" 2>/dev/null || true; fi
+    fi
     if [ -n "$STOPPED" ]; then
         echo "stopped by $STOPPED while the tests ran" >&2
         stop_self
     fi
+    # timeout's own cut (124 after TERM, 137 after KILL) only when the
+    # command lasted its whole time: a script's own 124 comes sooner.
     if { [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; } && [ "$secs" -ge "$t" ]; then
-        fail_with "the tests did not finish in the ${t}s left before the deadline (log: $BG_STATE/last_tests.log)"
+        fail_with "the tests did not finish in the ${t}s left before the deadline$(with_distros) (log: $BG_STATE/last_tests.log)"
     fi
 
-    suites="$(grep -oE '^run_script_tests: (all [0-9]+ suites passed|[0-9]+ of [0-9]+ suites failed)' "$log" \
-        | grep -oE '[0-9]+ suites' | grep -oE '[0-9]+' | tail -n 1)" || suites=""
-    failed="$(grep -cE '^===== FAILED: ' "$log")" || failed=0
-    jq -n --argjson s "${suites:-0}" --argjson f "$failed" --argjson t "$secs" \
-        '{suites: $s, failed: $f, seconds: $t}' > "$BG_OUT/counts.json"
+    verdict="tests failed"
+    if [ "$PROJECT" -eq 0 ]; then
+        suites="$(grep -oE '^run_script_tests: (all [0-9]+ suites passed|[0-9]+ of [0-9]+ suites failed)' "$log" \
+            | grep -oE '[0-9]+ suites' | grep -oE '[0-9]+' | tail -n 1)" || suites=""
+        failed="$(grep -cE '^===== FAILED: ' "$log")" || failed=0
+        jq -n --argjson s "${suites:-0}" --argjson f "$failed" --argjson t "$secs" \
+            '{suites: $s, failed: $f, seconds: $t}' > "$BG_OUT/counts.json"
+    else
+        case "$RC" in
+            0|1|2|3) ;;
+            4)
+                # The script's own problem (its lock, the container tool,
+                # the cache, the network): summary.json's reason, one line,
+                # else the log's last line.
+                local why=""
+                [ -z "$SUMMARY" ] || why="$(jq -r '.reason // empty' <<< "$SUMMARY" | head -n 1 | clean 150)"
+                [ -n "$why" ] || why="$(grep -E '[^[:space:]]' "$log" | tail -n 1 | clean 150)"
+                fail_with "the test command could not run (exit 4): ${why:-no reason given}$(with_distros)"
+                ;;
+            124)
+                fail_with "the test command stopped at its deadline ($(( dl - started ))s)$(with_distros)"
+                ;;
+            *)
+                fail_with "the test command exited $RC$(with_distros)"
+                ;;
+        esac
+        jq -n --argjson t "$secs" --argjson s "${SUMMARY:-null}" '
+            ($s.distros // []) as $d |
+            {distros: ($d | length),
+             distros_failed: ([$d[] | select(.result != "pass" and .result != "skipped")] | length),
+             failed: ([$d[].failed[]] | length), seconds: $t}' > "$BG_OUT/counts.json"
+        [ "$RC" -ne 2 ] || verdict="setup or build failed"
+    fi
 
     if [ "$RC" -eq 0 ]; then
-        rm -f "$BG_STATE/failing" "$BG_STATE/failing.log"
+        rm -f "$BG_STATE/failing" "$BG_STATE/failing.log" "$BG_STATE/failing.summary.json"
         return 0
     fi
 
+    key="$sha"
+    [ "$PROJECT" -eq 0 ] || key="$(finding_key "$sha")"
     first_seen="$today"
-    if [ "$(state_field "$BG_STATE/failing" 0)" = "$sha" ]; then
+    if [ "$(state_field "$BG_STATE/failing" 0)" = "$key" ]; then
         first_seen="$(state_field "$BG_STATE/failing" 1)"
         [[ "$first_seen" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || first_seen="$today"
     fi
-    printf '%s %s %s %s\n' "$sha" "$first_seen" "$today" "$branch" > "$BG_STATE/failing"
+    printf '%s %s %s %s\n' "$key" "$first_seen" "$today" "$branch" > "$BG_STATE/failing"
     # The failing run's own log, which a later cut or stopped run does not
     # overwrite (last_tests.log is every run's).
     cp -f "$log" "$BG_STATE/failing.log" 2>/dev/null || true
-    list="$(failed_suites "$log")"
-    if [ -n "$list" ]; then
-        summary="Failed: $list"
+    note="log: $BG_STATE/failing.log"
+    title="Nightly tests on $branch failed at $short"
+    if [ "$PROJECT" -eq 0 ]; then
+        list="$(failed_suites "$log")"
+        if [ -n "$list" ]; then
+            summary="Failed: $list"
+        else
+            summary="The test command exited $RC and named no failing suite: $(tail -n 3 "$log" | clean 300)"
+        fi
     else
-        summary="The test command exited $RC and named no failing suite: $(tail -n 3 "$log" | clean 300)"
+        rm -f "$BG_STATE/failing.summary.json"
+        case "$RC" in
+            2) summary="Setup or build failed. "; title="Nightly tests on $branch: setup or build failed at $short" ;;
+            3) summary="Flaky only. " ;;
+            *) summary="" ;;
+        esac
+        if [ -n "$SUMMARY" ]; then
+            cp -f "$BG_OUT/run/summary.json" "$BG_STATE/failing.summary.json" 2>/dev/null || true
+            note="$note; summary: $BG_STATE/failing.summary.json"
+            summary="$summary$(distro_summary)"
+        else
+            summary="${summary}The test command exited $RC and $SUMMARY_WHY, so the finding is made from the exit code: $(tail -n 3 "$log" | clean 300)"
+        fi
     fi
-    jq -nc --arg id "$sha" --arg short "$short" --arg branch "$branch" --arg s "$summary" \
-        --arg repo "$name" --arg n "log: $BG_STATE/failing.log" --arg d "$first_seen" \
-        '{id: $id, title: ("Nightly tests on " + $branch + " failed at " + $short), verdict: "tests failed",
-          summary: $s, evidence: [{repo: $repo, ref: $id, note: $n}], first_seen: $d}' \
+    jq -nc --arg id "$key" --arg sha "$sha" --arg t "$title" --arg v "$verdict" --arg s "$summary" \
+        --arg repo "$name" --arg n "$note" --arg d "$first_seen" \
+        '{id: $id, title: $t, verdict: $v,
+          summary: $s, evidence: [{repo: $repo, ref: $sha, note: $n}], first_seen: $d}' \
         > "$BG_OUT/findings.jsonl"
+}
+
+# "; distros: ..." from SUMMARY for a failed reason, or nothing.
+with_distros() {
+    local r
+    r="$(distro_results)"
+    [ -z "$r" ] || printf '; %s' "$r"
 }
 
 case "${1:-}" in
     describe)
-        printf 'needs:\ntimeout: %s\nsummary: the root'"'"'s test suite on its default branch, cloned from its public address into a sandboxed copy\n' "$TIMEOUT"
+        root_settings
+        if [ "$PROJECT" -eq 1 ]; then
+            printf 'needs:\ntimeout: %s\ngrace: %s\nsummary: the project'"'"'s test_suite_command on %s, cloned from %s into a sandboxed copy\n' \
+                "$TIMEOUT" "$(( KILL_GRACE + RUNNER_EXTRA ))" "${P_BRANCH:-its default branch}" "${P_REPO:-its public address}"
+        else
+            printf 'needs:\ntimeout: %s\ngrace: %s\nsummary: the root'"'"'s test suite on its default branch, cloned from its public address into a sandboxed copy\n' \
+                "$TIMEOUT" "$(( KILL_GRACE + RUNNER_EXTRA ))"
+        fi
         ;;
     run)
         cmd_run
