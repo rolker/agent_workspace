@@ -2799,8 +2799,9 @@ write_merge_fixture "$sb" 1 "gh: zut, la fusion a échoué (HTTP 405)" 1
 write_merge_fixture "$sb" 0 "" 2
 rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
 if [[ "$rc" -eq 0 ]] && [[ "$(merge_count "$sb")" == "2" ]] && [[ "$out" == *"re-polling mergeability once and retrying"* ]] && [[ "$out" == *"PR merged"* ]] \
+    && [[ "$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)" =~ --match-head-commit\ [0-9a-f]{40}$ ]] \
     && [[ "$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 2p)" =~ --match-head-commit\ [0-9a-f]{40}$ ]]; then
-    pass "(mr-1) first merge failed in other words, state OPEN, mergeable: retried once bound to the checked head, merged, rc 0"
+    pass "(mr-1) first merge failed in other words, state OPEN, mergeable: both attempts bound to the checked head, retried once, merged, rc 0"
 else
     fail "(mr-1) (rc=$rc merges=$(merge_count "$sb") calls=$(grep "^pr merge" "$sb/gh_calls.log" | tr '\n' '|') out=${out:0:400})"
 fi
@@ -2885,6 +2886,31 @@ if [[ "$rc" -ne 0 ]] && [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"no
     pass "(mr-7) head moved during the failed merge: error, no second gh pr merge"
 else
     fail "(mr-7) (rc=$rc merges=$(merge_count "$sb") out=${out:0:400})"
+fi
+
+echo "TEST: a failed merge with no checked head read is not retried, and says why (#691)"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+write_merge_fixture "$sb" 1 "gh: zut" 1
+write_merge_fixture "$sb" 0 "" 2
+# HEAD_NOW stays empty: the fetch of the PR branch fails (a git wrapper)
+# and gh's headRefOid read answers nothing.
+real_git="$(command -v git)"
+cat > "$sb/stubbin/git" <<WRAP
+#!/usr/bin/env bash
+for a in "\$@"; do
+    [ "\$a" = "+refs/heads/feature/issue-7:refs/remotes/origin/feature/issue-7" ] && exit 1
+done
+exec "$real_git" "\$@"
+WRAP
+chmod +x "$sb/stubbin/git"
+printf '{}\n' > "$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.head_now.json"
+rc=0; out="$(run_merge "$sb" --report-only 2>&1)" || rc=$?
+first="$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)"
+if [[ "$rc" -ne 0 ]] && [[ "$(merge_count "$sb")" == "1" ]] && [[ "$out" == *"the head the checks passed could not be read"*"not retried"* ]] \
+    && [[ "$out" != *"not the checked"* ]] && [[ "$first" != *"--match-head-commit"* ]]; then
+    pass "(mr-8) no checked head read: the first merge unbound, its failure not retried, its own message"
+else
+    fail "(mr-8) (rc=$rc merges=$(merge_count "$sb") first=$first out=${out:0:600})"
 fi
 
 echo "TEST: mergeability — CONFLICTING settles to a distinct fail-fast error, not a merge attempt"
