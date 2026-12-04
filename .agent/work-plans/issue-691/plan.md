@@ -35,53 +35,57 @@ Atomic commits in this order; each fix's test fails before the fix.
    invented fatal text, for a partial and a non-partial repo, so no wording
    is relied on.
 2. **`worktree_remove.sh:602`.** Keep the protection that "exit 0 but
-   unreadable" counts as cannot-tell, decided by a direct check instead of
-   `grep 'Permission denied'`. Candidate: `find "$_dest" -name .git -prune -o
-   -print >/dev/null` exit status (find exits non-zero when it cannot open a
-   directory), run only after `git status` succeeds. Verify first, with a
-   short experiment, that an unreadable directory that git ignores does not
-   newly refuse removal (git status never opens it); if find is too broad,
-   scope it to `git ls-files --others --exclude-standard --directory`'s
-   directories. Test in the worktree_remove tests: a real `chmod 000`
-   untracked folder with work in it, `git status` exiting 0, removal refused
-   with the existing message; same under a changed locale (`LC_ALL=de_DE` or
-   unset `LC_ALL=C`) to show wording is irrelevant. Skipped with a stated
-   reason when running as root (root bypasses permissions). Update the
-   comment above the loop (it says "C locale, so the text is git's own
-   English").
-3. **`merge_pr.sh:2499`.** Drop the `grep "not mergeable"` trigger. After any
-   `gh pr merge` failure, run the existing `_wait_for_mergeable` (a
-   `--json mergeable` poll that already re-polls through `UNKNOWN`) and
-   retry once: `CONFLICTING` (rc 2) stops with the existing conflict error;
-   `MERGEABLE` and a settle timeout (`UNKNOWN`, `LOOKUP_FAILED`) retry once.
-   Rationale: the race this retry exists for ends with `MERGEABLE` by the
-   time we read, so a state-only trigger would miss it; a second attempt at
-   a non-transient failure fails again and shows its message, which costs
-   one call. Update the header comment at line 62 and the comment at 2481.
-   Tests in the merge_pr tests (fake `gh` already supports `UNKNOWN`
-   sequences, line 88): first merge fails with a message that does not say
-   "not mergeable" (different wording), state `MERGEABLE`, second succeeds
-   -> merged; first fails and state `CONFLICTING` -> conflict error, no
+   unreadable" counts as cannot-tell. The fact, the same as site 1: `git
+   status` exited 0 but wrote anything on stderr (git warns and exits 0 for
+   a folder it cannot open). Cannot-tell is refused like a dirty entry, with
+   git's first stderr line shown; no wording is matched. First an
+   experiment confirms that an unreadable ignored folder writes nothing to
+   stderr (removal stays allowed, as today) and an unreadable untracked one
+   does. If stderr proves noisy, fall back to `find -type d \( ! -readable
+   -o ! -executable \) -print` filtered through `git check-ignore`, deciding
+   from the printed paths, never find's exit code (`git ls-files --others`
+   warns and exits 0 as well, so it gives no fact). Tests in the
+   worktree_remove tests: a real `chmod 000` untracked folder (refused) and
+   a `chmod 000` ignored folder (removal allowed), with `git status` exiting
+   0; skipped with a stated reason when running as root. Update the comment
+   above the loop (it says "C locale, so the text is git's own English").
+3. **`merge_pr.sh:2499`.** Drop the `grep "not mergeable"` trigger. After
+   any `gh pr merge` failure, first read `gh pr view --json state`: `MERGED`
+   (merged by a race, or `gh` exited non-zero after the server merged) is
+   success, with no second merge. Otherwise run the existing
+   `_wait_for_mergeable` (a `--json mergeable` poll that re-polls through
+   `UNKNOWN`) and retry once: `CONFLICTING` (rc 2) stops with the existing
+   conflict error; `MERGEABLE` and a settle timeout (`UNKNOWN`,
+   `LOOKUP_FAILED`) retry once. Why any failure: the race the retry exists
+   for ends with `MERGEABLE` by the time we read, so a state-only trigger
+   would miss it. Cost, stated: a network or auth failure now waits the
+   `MERGE_PR_CI_GRACE_SECONDS` grace period before its single retry, then
+   fails with its own message. Update the header comment at line 62 and the
+   comment at 2481. Tests (fake `gh` supports `UNKNOWN` sequences, line 88):
+   first merge fails with wording that does not say "not mergeable", state
+   `MERGEABLE`, second succeeds; first fails and state `MERGED` -> success,
+   no second merge; first fails and `CONFLICTING` -> conflict error, no
    second merge; persistent failure -> one retry, then "Merge failed".
-4. **`_pr_base.sh:102` and the `ros2_colcon` adapter.** Contract change:
-   `repo_pin` prints `<ref><TAB><kind>` and, when the kind came from local
-   refs because origin was not asked or did not answer, a third field
-   `unverified` (`<ref><TAB><kind><TAB>unverified`). `_pr_base.sh` parses
-   the field and no longer greps stderr; the adapter's NOTE text on stderr
-   stays for people. Update the header comment (lines 34 and 41), the
-   one-line-with-one-TAB validation, `adapter.sh` (3059, 3066 and the
-   place that prints the pair), `test_ros2_colcon.sh:2285` (also assert the
-   field), and `test_package_issue_loop.sh` (817, 910, 916; fakes of the
-   adapter print the third field instead of relying on the NOTE). Check
-   `script_reference.md` and the adapter protocol doc for the `repo_pin`
-   line and update them.
+4. **`_pr_base.sh:102`: message-only, no contract change.** The
+   "(unverified)" match only picks which of three `unknown` refusal messages
+   is shown; every branch returns 2, so no behaviour hangs on it. Remove the
+   `unverified` variable and branch; one refusal message for an `unknown`
+   kind covers both causes (origin not asked or not answering, or no such
+   name) and says to look at the adapter's NOTE above it, which is already
+   passed through on stderr. The adapter's output and ADR-0019 are not
+   changed (a third field would need a new ADR superseding part of
+   ADR-0019; left as a follow-up if the owner wants it). Update the header
+   comment (lines 34 and 41) and `test_package_issue_loop.sh` (817, 910,
+   916: they expect the unverified-specific message; the NOTE assertions
+   in `test_ros2_colcon.sh:2285` check the adapter's own message and stay).
 5. **`sitrep_background.sh:205`.** Replace the `stat` message match with a
-   state check: after the store and `$STORE/$NAME` loop above has shown both
-   are searchable directories, a file that is neither `-e` nor `-L` is
-   missing; anything else is "cannot be reached". Test: missing file ->
-   `background=none`; file under a `chmod 000` run folder ->
-   `background=unknown`; run under a non-C locale to show wording is
-   irrelevant (skipped as root).
+   state check that walks up from `$FILE` to the first path that exists
+   (`-e` or `-L`). The file is missing only if that path is a searchable
+   directory (`-d` and `-x`) and is `$FILE`'s parent, i.e. everything above
+   was searchable: `background=none`; otherwise `background=unknown`. Tests:
+   missing file under a searchable store -> `none`; file under a `chmod 000`
+   run folder -> `unknown`; `chmod 000` on the store's parent -> `unknown`
+   (the regression the plain `-e` test would cause); skipped as root.
 6. **The rule where reviews read it.** Extend the "Enforce what matters, as
    simply as possible" row of
    `.agent/knowledge/principles_review_guide.md` (Adherence: a check decides
@@ -99,15 +103,14 @@ Atomic commits in this order; each fix's test fails before the fix.
 |------|--------|
 | `.agent/background_checks/done_not_closed_lib/evidence.py` | `_search` decides from `r.partial`, rc and stderr presence |
 | `.agent/scripts/tests/test_done_not_closed.py` | different-wording unit cases |
-| `.agent/scripts/worktree_remove.sh` | direct readability check; comment |
+| `.agent/scripts/worktree_remove.sh` | stderr-presence check; comment |
 | worktree_remove test (find with `grep -ln worktree_remove .agent/scripts/tests`) | chmod-000 case, locale case |
-| `.agent/scripts/merge_pr.sh` | retry after any failure, via `--json` poll; comments |
+| `.agent/scripts/merge_pr.sh` | `--json state` first, then retry once after any failure; comments |
 | merge_pr tests | three cases above |
-| `.agent/scripts/_pr_base.sh`, `.agent/project_types/ros2_colcon/adapter.sh` | third `unverified` field; header |
-| `test_ros2_colcon.sh`, `test_package_issue_loop.sh` | follow the contract |
+| `.agent/scripts/_pr_base.sh` | drop the `(unverified)` branch; one `unknown` message; header |
+| `test_package_issue_loop.sh` | expect the one message |
 | `.agent/scripts/sitrep_background.sh` + its test | state check |
 | `.agent/knowledge/principles_review_guide.md`, `github_cli_patterns.md` | the rule, the pointer |
-| `.agent/knowledge/script_reference.md`, adapter protocol doc | only if they state the `repo_pin` line |
 
 ## Prior Art
 
@@ -145,10 +148,7 @@ Trust, control and information; Easy to use. `docs/design.md#rules`
 
 ## Design Picture
 
-No change to the design picture. `docs/design.md#rules` is not edited; the
-`repo_pin` field is an adapter-protocol detail, checked for mention in
-`docs/design.md#registry-and-adapters` during implementation and updated
-there only if the line is stated.
+No change to the design picture; `docs/design.md` is not edited (the adapter's `repo_pin` output is unchanged).
 
 ## Principles Self-Check
 
@@ -165,6 +165,7 @@ there only if the line is stated.
 | ADR | Triggered | How addressed |
 |---|---|---|
 | ADR-0004/0005 | Watch | Review-time enforcement only |
+| ADR-0019 | Triggered, unchanged | `repo_pin` output and its stderr NOTE stay as the ADR states; only `_pr_base.sh`'s message handling changes |
 | ADR-0013 | Yes | Plan Authored entry |
 | ADR-0017 | No | No design change |
 
@@ -172,17 +173,16 @@ there only if the line is stated.
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| `repo_pin` output | `_pr_base.sh` header, adapter and fakes in tests, script_reference | Yes |
+| `_pr_base.sh` message branch | its header comment, `test_package_issue_loop.sh` | Yes |
 | merge retry trigger | merge_pr header and comments, its tests | Yes |
 | review guide row | pointer in github_cli_patterns.md | Yes |
 
 ## Open Questions
 
-- Site 2: whether `find` or a git-scoped listing is the readability fact is
-  settled by the experiment in step 2 (ignored unreadable folders must not
-  newly block removal).
-- Site 3: retry once on any failure (chosen) versus only on listed states;
-  review-plan may challenge it.
+- Site 2: the experiment must confirm stderr is quiet for an unreadable
+  ignored folder; if not, the `find` + `git check-ignore` fallback applies.
+- Site 4: a third `unverified` field with a new ADR is a possible follow-up,
+  if the owner wants the distinction kept.
 
 ## Estimated Scope
 
