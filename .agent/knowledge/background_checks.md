@@ -591,7 +591,11 @@ run's, beside `failing.log`; the finding's evidence names both. A pass shows `ra
 The stop. TERM goes to the command (the check's, or the runner's to the check's group), then KILL
 after g. The script removes what it started (its containers) inside g and sweeps a killed run's
 leftovers at its next start: the check's mark reaper cannot reach a process that does not carry the
-mark, as a container's processes do not.
+mark, as a container's processes do not. On a stop the check waits g, KILLs, reaps for at most 5 seconds and removes the
+copy inside the g + 20 seconds it asks of the runner, which leaves the removal about 15 seconds (g is
+at most 70 and the runner allows at most 90). So the command builds and keeps its caches outside the
+copy (in `--out` or its own cache): the copy is the clone alone. A copy that takes longer to remove is
+cut by the runner's KILL, and the next run removes the leftover before it clones.
 
 Test hooks: `BG_TEST_SUITE_CMD` replaces the test command (split on blanks, no shell), and
 `BG_TEST_SUITE_URL` replaces only where the clone comes from (the copy's `origin` is still set to the

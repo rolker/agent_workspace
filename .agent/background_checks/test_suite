@@ -136,7 +136,13 @@ PROJECT_TIMEOUT=3600
 # g: timeout's KILL after its TERM, and how long a stop waits for the
 # command before it KILLs it; a project's test_suite_grace, default 10.
 DEFAULT_GRACE=10
-# What describe asks of the runner beyond g (the reap and the removal).
+# What describe asks of the runner beyond g: the reap (at most 5 s) and the
+# removal of the copy and the work home, about 15 s on a stop. It cannot
+# grow: g is at most 70 and the runner's MAX_CHECK_GRACE is 90. The copy is
+# the clone alone (a project's command writes to --out and keeps its build
+# and caches outside it, as the contract says), so its removal is the
+# clone's size; a project whose copy takes longer to remove than that is
+# KILLed by the runner, and the next run removes the leftover copy first.
 RUNNER_EXTRA=20
 # Seconds kept before BG_DEADLINE beyond g: the 5 s reap and the copy's
 # removal.
