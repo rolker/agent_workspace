@@ -944,9 +944,11 @@ out=$(run_handoff --issue 9 --skill implement)
 # review phase is never told to skip a hook. SKIP covers every commit, the
 # progress entry's included; --no-verify stays forbidden. The agent runs the
 # suites that test what it changed, each on its own, and names them in its
-# entry; the full pre-commit pass is the host's (run-issue step 7), so the
-# agent's text prints no pre-commit command and names no runner (a full run
-# per pass is what the rule removed). The old rule's scope word
+# entry. No one runs a full pre-commit pass before the merge: the host's
+# was dropped (owner, 2026-12-04, issue 696), and CI on main and the
+# nightly check come after it. So the agent's text prints no pre-commit
+# command and names no runner (a full run per pass is what the rule
+# removed). The old rule's scope word
 # ("intermediate" commits) must not come back either (plan review note 7).
 for sk in implement address-findings; do
     out=$(run_handoff --issue 9 --skill "$sk")
