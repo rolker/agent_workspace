@@ -461,3 +461,13 @@ The earlier open items are closed. The 4 suggestions in the Integrated Review at
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 15:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge". No full local pass ran on this head, by his decision of 2026-12-04; the cold read ran (Codex) and its findings were fixed.
