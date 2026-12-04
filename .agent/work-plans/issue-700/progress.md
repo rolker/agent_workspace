@@ -320,3 +320,20 @@ Verified: `test_test_suite_check.sh` 216 passed, `test_background_checks.sh` 275
 **Decision**: publish
 
 No full local pass (owner's decision, 2026-12-04). The branch merges cleanly with main; it conflicts with #696's branch (PR 702) in docs/design.md's change log, expected and resolved by keeping both rows in whichever merges second.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 16:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #703 at `2605b521`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 5
+
+### Findings
+- [ ] (suggestion) A local origin path shaped like the test fixtures' (.../fake_remotes/github.com/<owner>/<repo>) on a real checkout is taken as that public repo and cloned and run; consider accepting it only under the test hook (Codex rated must-fix; downgraded: documented exception, needs a contrived real origin) — `.agent/background_checks/test_suite:223`
+- [ ] (suggestion) The first origin value is cut at its first newline; a value with an embedded newline (quoted "\n" in config) yields its first line as the URL; read with `--null` and validate the whole value (Codex rated must-fix; downgraded: needs a malformed config the owner wrote) — `.agent/background_checks/test_suite:222`
+- [ ] (suggestion) known_failure cuts the whole note at 200 characters, so a very long branch name pushes out the sha and dates; shorten the branch name alone — `.agent/background_checks/test_suite:371`
+- [ ] (suggestion) The anonymous-clone test's control clones inherit the caller's proxy, XDG_CONFIG_HOME and system git config, which can make the control pass or fail for the wrong reason; give them an explicit environment — `.agent/scripts/tests/test_test_suite_check.sh:452`
+- [ ] (suggestion) Plan step 4 says a private repository's failure reason tells the owner to switch the check off for that root; the reason carries only git's line (the hint is in the knowledge note only); add it for an auth failure — `.agent/background_checks/test_suite:327`
