@@ -78,17 +78,17 @@
 # deadline, a TERM, or a clone or copy that failed is not a finding: the
 # check exits non-zero, the runner records it failed with the reason,
 # and `failing` is left as it was. Since the runner shows no finding of a
-# failed check, a clone that fails (or has no default branch) names the
-# known failure in its reason: "<branch> was failing at <sha> since
-# <date>, last tested <date>".
+# failed check, every such failure names the known failure in its reason:
+# "<branch> was failing at <sha> since <date>, last tested <date>", the
+# rest cut so the line fits the sit-rep's 300-character reason.
 # counts.json: suites, failed, seconds.
 #
 # BG_TEST_SUITE_CMD and BG_TEST_SUITE_URL are test hooks only: a command
 # line (split on blanks, run without a shell) used in place of the root's
 # test command, and a URL the clone comes from in place of the public one
-# (the copy's origin is still set to the public URL). The runner and the
-# nightly timer never set them; only the check's own test suite
-# (test_test_suite_check.sh) does.
+# (the copy's origin is still set to the public URL). The runner unsets
+# both and the nightly timer never sets them; only the check's own test
+# suite (test_test_suite_check.sh) does.
 
 set -euo pipefail
 
@@ -217,8 +217,9 @@ on_stop() {  # <signal>
 public_url() {  # <repo>
     local origin slug
     origin="$(env -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u GIT_CONFIG -u GIT_CONFIG_GLOBAL \
-        -u GIT_CONFIG_SYSTEM git -C "$1" config --local --no-includes --get-all remote.origin.url 2>/dev/null \
-        | head -n 1)" || origin=""
+        -u GIT_CONFIG_SYSTEM git -C "$1" config --local --no-includes --get-all remote.origin.url 2>/dev/null)" \
+        || origin=""
+    origin="${origin%%$'\n'*}"
     slug="$(extract_gh_slug "$origin")"
     [ -n "$slug" ] || return 1
     printf 'https://github.com/%s.git\n' "$slug"
@@ -269,6 +270,8 @@ gitw() {
 # Sets RC.
 run_child() {  # <dir> <log> <command>...
     local dir="$1" log="$2"; shift 2
+    # A stop that came first: nothing is started (the caller sees STOPPED).
+    if [ -n "$STOPPED" ]; then RC=1; return 0; fi
     ( cd "$dir" || exit 1; exec "$@" ) >> "$log" 2>&1 < /dev/null &
     CHILD=$!
     # A signal that came before CHILD was set was not passed on.
@@ -330,14 +333,22 @@ clone_copy() {  # <src>
 # disabled and read back. Not in a subshell: a stop must find CHILD.
 # Every step must succeed; sets COPY_ERR on failure.
 finish_copy() {  # <sha> <url>
-    local push t err="$WORK_HOME/checkout.err"
+    local push t started err="$WORK_HOME/checkout.err"
     COPY_ERR=""
     t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
     [ "$t" -le "$CLONE_TIMEOUT" ] || t="$CLONE_TIMEOUT"
     if [ "$t" -lt 1 ]; then COPY_ERR="no time left before the deadline"; return 1; fi
+    started="$(date +%s)"
     run_child "$WORK" "$err" "${SANDBOX[@]}" "$MARK_VAR=$MARK" timeout -k "$KILL_GRACE" "$t" \
         git -c core.hooksPath=/dev/null checkout --quiet --detach "$1"
-    if [ "$RC" -ne 0 ]; then COPY_ERR="$(cat "$err" 2>/dev/null)"; COPY_ERR="${COPY_ERR:-git checkout exited $RC}"; return 1; fi
+    if [ "$RC" -ne 0 ]; then
+        if { [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; } && [ $(( $(date +%s) - started )) -ge "$t" ]; then
+            COPY_ERR="the checkout timed out after ${t}s"
+        else
+            COPY_ERR="$(cat "$err" 2>/dev/null)"; COPY_ERR="${COPY_ERR:-git checkout exited $RC}"
+        fi
+        return 1
+    fi
     [ -z "$STOPPED" ] || return 1
     COPY_ERR="$(gitw -C "$WORK" remote set-url origin "$2" 2>&1)" || return 1
     COPY_ERR="$(gitw -C "$WORK" remote set-url --push origin no-push://disabled 2>&1)" || return 1
@@ -358,6 +369,17 @@ known_failure() {
     branch="$(state_field "$BG_STATE/failing" 3)"
     printf '; %s was failing at %s since %s, last tested %s' "${branch:-the default branch}" "${sha:0:12}" \
         "${first:-?}" "${last:-?}" | clean 200
+}
+
+# End the check failed (exit 1) with <message> and the known failure,
+# the message cut so that the runner's "exit 1: " and the whole line fit
+# the sit-rep's 300-character reason with the known failure whole.
+REASON_FIT=290
+fail_with() {  # <message>
+    local note
+    note="$(known_failure)"
+    printf '%s%s\n' "$(printf '%s' "$1" | clean $(( REASON_FIT - ${#note} )))" "$note" >&2
+    exit 1
 }
 
 # Failing suites from the log, "name (first line)" joined by "; ".
@@ -433,8 +455,7 @@ cmd_run() {
         stop_self
     fi
     if [ "$copy_rc" -ne 0 ]; then
-        printf '%s%s\n' "$(printf '%s' "$CLONE_ERR" | clean 400)" "$(known_failure)" >&2
-        exit 1
+        fail_with "$CLONE_ERR"
     fi
     ref="$(gitw -C "$WORK" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
     sha=""
@@ -446,8 +467,7 @@ cmd_run() {
         stop_self
     fi
     if [ -z "$sha" ]; then
-        echo "the clone of $src has no default branch$(known_failure)" >&2
-        exit 1
+        fail_with "the clone of $src has no default branch"
     fi
     branch="${ref#refs/remotes/origin/}"; short="${sha:0:12}"
     local finish_rc=0
@@ -457,14 +477,12 @@ cmd_run() {
         stop_self
     fi
     if [ "$finish_rc" -ne 0 ]; then
-        echo "the copy of $name at $short could not be made: $(printf '%s' "$COPY_ERR" | clean 400)" >&2
-        exit 1
+        fail_with "the copy of $name at $short could not be made: $COPY_ERR"
     fi
 
     t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
     if [ "$t" -lt 1 ]; then
-        echo "no time left before the deadline to start the tests" >&2
-        exit 1
+        fail_with "no time left before the deadline to start the tests"
     fi
     log="$BG_OUT/tests.log"
     {
@@ -481,8 +499,7 @@ cmd_run() {
         stop_self
     fi
     if { [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; } && [ "$secs" -ge "$t" ]; then
-        echo "the tests did not finish in the ${t}s left before the deadline (log: $BG_STATE/last_tests.log)" >&2
-        exit 1
+        fail_with "the tests did not finish in the ${t}s left before the deadline (log: $BG_STATE/last_tests.log)"
     fi
 
     suites="$(grep -oE '^run_script_tests: (all [0-9]+ suites passed|[0-9]+ of [0-9]+ suites failed)' "$log" \

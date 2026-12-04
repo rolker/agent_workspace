@@ -425,9 +425,11 @@ suite does can push and no token is there for a suite to read.
 
 Two ways it fails, both `failed: exit 1` with the reason and no test run, never a "tests failed"
 finding, and `$BG_STATE/failing` left as it was (a known failure keeps its first date). The sit-rep
-shows no finding of a failed check, so when a failure is known the reason names it, ending `; <branch>
-was failing at <short sha> since <first_seen>, last tested <date>`, and a failing main stays in view on
-a night the clone fails:
+shows no finding of a failed check, so when a failure is known every `exit 1` of the check (these two,
+a copy that could not be made, and a run cut at the deadline) names it, ending `; <branch> was failing
+at <short sha> since <first_seen>, last tested <date>`, and a failing main stays in view on such a
+night. The sit-rep shows a reason's first 300 characters, so the rest of the line is cut to leave
+room for the runner's `exit 1: ` and the whole notice:
 
 - `could not clone <url>: <git's line>` (its first `fatal:` or `error:` line, so a `warning:` before
   it does not hide the cause; else its first line), or `could not clone <url>: timed out after <n>s`.
@@ -437,7 +439,8 @@ a night the clone fails:
 - `the clone of <url> has no default branch`: the remote's `HEAD` names no branch.
 
 Any later step that fails (the checkout, the origin, the push URL) is `the copy of <repo> at <sha>
-could not be made: <why>`. The checkout, like the clone, runs as a bounded child that carries the
+could not be made: <why>`, a checkout past its bound `... the checkout timed out after <n>s`. The
+checkout, like the clone, runs as a bounded child that carries the
 run's mark, so a stop reaches it at once; a stop anywhere before the tests (a signal to the check's
 whole group ending a git read included) ends the check by that signal, never as a missing default
 branch, and no test runs. The copy and the work home are removed before the check exits, and a leftover from a
@@ -507,7 +510,8 @@ since a failure clears when a later commit passes.
 Test hooks: `BG_TEST_SUITE_CMD` replaces the test command (split on blanks, no shell), and
 `BG_TEST_SUITE_URL` replaces only where the clone comes from (the copy's `origin` is still set to the
 public URL; the suite passes `file://<upstream>`, so the clone goes through a transport as https
-would). They are test-only: the runner and the nightly timer never set them; only the check's own suite,
+would). They are test-only: the runner unsets both at its start, so a stray export never reaches the
+check, and the nightly timer never sets them; only the check's own suite,
 `.agent/scripts/tests/test_test_suite_check.sh`, does.
 
 ## The result file

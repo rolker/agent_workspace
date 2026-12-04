@@ -196,7 +196,7 @@ run_check() {
     rm -rf "$d/out"; mkdir -p "$d/out"
     RC=0
     (cd "$d/out" && env HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
-        SSH_ASKPASS=/bin/true GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
+        SSH_ASKPASS="${SSH_ASKPASS-/bin/true}" GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
         BG_ROOT_NAME="${ROOT_NAME:-_workspace}" BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" \
         BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
         BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_TEST_SUITE_URL="${URL-file://$d/up.git}" \
@@ -462,6 +462,57 @@ test_no_askpass_or_netrc_reaches_the_clone() {
     assert_eq "no askpass program ran" "no" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
     assert_eq "the server was asked" "yes" "$([ -s "$d/auth_seen" ] && echo yes || echo no)"
     assert_eq "no request carried credentials" "" "$(grep -v '^none$' "$d/auth_seen" 2>/dev/null || true)"
+
+    # SSH_ASKPASS alone (git asks it for https too, after GIT_ASKPASS and
+    # core.askPass): the control runs it, the check does not.
+    rm -f "$d/realhome/.netrc" "$d/askpass_ran" "$d/auth_seen"
+    rm -rf "$d/control"
+    env -u GIT_ASKPASS HOME="$d/realhome" SSH_ASKPASS="$d/askpass" GIT_TERMINAL_PROMPT=0 \
+        git clone --quiet "http://127.0.0.1:$port/r.git" "$d/control" >/dev/null 2>&1 || true
+    assert_eq "control: plain git ran SSH_ASKPASS" "yes" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
+    rm -f "$d/askpass_ran" "$d/auth_seen"
+    URL="http://127.0.0.1:$port/r.git" SSH_ASKPASS="$d/askpass" run_check "$d"
+    assert_eq "SSH_ASKPASS only: failed (exit 1)" "1" "$RC"
+    assert_eq "SSH_ASKPASS never ran" "no" "$([ -e "$d/askpass_ran" ] && echo yes || echo no)"
+    assert_eq "SSH_ASKPASS only: no request carried credentials" "" "$(grep -v '^none$' "$d/auth_seen" 2>/dev/null || true)"
+}
+
+test_reason_fits_with_the_known_failure() {
+    echo "TEST: a long git error is cut so the known failure stays whole inside the sit-rep's 300-character reason"
+    local d sha step line note
+    for step in clone checkout; do
+        d="$(make_fixture)"; PIDFILES+=("$d/pids")
+        sha="$(upsha "$d")"
+        echo "$sha 2026-01-02 2026-01-03 main" > "$d/state/failing"
+        note="; main was failing at ${sha:0:12} since 2026-01-02, last tested 2026-01-03"
+        mkgitwrap "$d" "$step" ""
+        : > "$d/longerr"
+        PATH="$d/bin:$PATH" run_check "$d"
+        line="$(cat "$d/stderr")"
+        assert_eq "$step: failed (exit 1)" "1" "$RC"
+        assert_eq "$step: one line" "1" "$(wc -l < "$d/stderr")"
+        assert_contains "$step: git's error, cut" "wrapped git: refused $step" "$line"
+        assert_eq "$step: ends with the whole known failure" "$note" "${line: -${#note}}"
+        # The runner records "exit 1: <stderr>"; the sit-rep cuts a reason past 300.
+        assert_eq "$step: 'exit 1: ' and the line fit in 300 (${#line})" "yes" "$([ $(( ${#line} + 8 )) -le 300 ] && echo yes || echo no)"
+    done
+}
+
+test_checkout_timed_out() {
+    echo "TEST: a checkout that runs past its bound says 'timed out' and names the known failure"
+    local d sha t0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    echo "$sha 2026-01-02 2026-01-03 main" > "$d/state/failing"
+    mkgitwrap "$d" "" checkout 20
+    t0="$(date +%s)"
+    # KEEP is 60 s: 62 s ahead leaves the checkout 2 s.
+    PATH="$d/bin:$PATH" DEADLINE=$(( t0 + 62 )) run_check "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the reason" "could not be made: the checkout timed out after" "$(cat "$d/stderr")"
+    assert_contains "the known failure named" "; main was failing at ${sha:0:12} since 2026-01-02" "$(cat "$d/stderr")"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+    assert_eq "within the bound and the reap ($(( $(date +%s) - t0 ))s)" "yes" "$([ $(( $(date +%s) - t0 )) -lt 15 ] && echo yes || echo no)"
 }
 
 test_isolation() {
@@ -536,12 +587,14 @@ test_deadline_cut_leaves_nothing() {
     local d t0 secs
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     echo hang > "$d/ctl"
+    echo "0123456789abcdef0123456789abcdef01234567 2026-01-02 2026-01-03 main" > "$d/state/failing"
     t0="$(date +%s)"
     # KEEP is 60 s: 63 s ahead leaves the command 3 s.
     DEADLINE=$(( t0 + 63 )) run_check "$d"
     secs=$(( $(date +%s) - t0 ))
     assert_eq "failed (non-zero, not 75)" "yes" "$([ "$RC" -ne 0 ] && [ "$RC" -ne 75 ] && echo yes || echo no)"
     assert_contains "says it did not finish" "did not finish" "$(cat "$d/stderr")"
+    assert_contains "names the known failure" "; main was failing at 0123456789ab since 2026-01-02" "$(cat "$d/stderr")"
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
     assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
@@ -575,15 +628,16 @@ test_term_leaves_nothing() {
 # words are written into the wrapper: the check's sandbox clears the
 # environment.
 # shellcheck disable=SC2016  # the wrapper's text is written as is
-mkgitwrap() {  # <d> <fail> <slow>
+mkgitwrap() {  # <d> <fail> <slow> [<slow seconds, 3>]
     local d="$1" real
     real="$(command -v git)"
     mkdir -p "$d/bin"
     {
         echo '#!/usr/bin/env bash'
-        printf 'FAILGIT=%q; SLOWGIT=%q\n' "$2" "$3"
-        echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "warning: a note first" >&2; echo "fatal: wrapped git: refused $FAILGIT" >&2; exit 1; fi'
-        printf 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then : > %q; sleep 3; fi\n' "$d/slow_started"
+        printf 'FAILGIT=%q; SLOWGIT=%q; LONGERR=%q\n' "$2" "$3" "$d/longerr"
+        # With <d>/longerr present, the refusal line is 1000 characters long.
+        echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "warning: a note first" >&2; x=""; [ -e "$LONGERR" ] && x="$(printf "y%.0s" $(seq 1 1000))"; echo "fatal: wrapped git: refused $FAILGIT$x" >&2; exit 1; fi'
+        printf 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then : > %q; sleep %s; fi\n' "$d/slow_started" "${4:-3}"
         echo "exec '$real' \"\$@\""
     } > "$d/bin/git"
     chmod +x "$d/bin/git"
@@ -844,6 +898,8 @@ ALL_TESTS=(
     test_marked_finds_a_leftover
     test_clone_timed_out_and_stopped
     test_no_askpass_or_netrc_reaches_the_clone
+    test_reason_fits_with_the_known_failure
+    test_checkout_timed_out
     test_isolation
     test_no_test_command_and_no_github_origin
     test_origin_from_the_repo_config_first_value
