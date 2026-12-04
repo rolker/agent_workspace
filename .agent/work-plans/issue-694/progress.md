@@ -64,3 +64,20 @@ issue: 694
 - [ ] Strike or tick the third box: `ci_wait=never` was set at the owner's request on 2026-12-04.
 - [ ] In the plan, keep the workspace side generic: one setting for the command, one for the repository it runs from (or a rule that finds it), one per-root timeout, and a stated contract for the command (`BG_JOBS` or a job-count argument it must honour, a result directory for the summary and junit, exit-code meaning). Nothing in the workspace names project11.
 - [ ] Get these from the project11 session (rolker/unh_marine_autonomy#457) before planning: the measured clean run time for both distros at `-j 4`, and with a warm image store; whether every repo the manifest names clones anonymously over https; which repository holds the manifest and the nightly script, and its origin URL; where the podman image store lives and which environment variables the script needs; how the script stops its containers on TERM; whether the job count is honoured inside the containers (`colcon --parallel-workers` and `MAKEFLAGS`).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 17:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (how the owner's goal is met: mechanism; listed for his veto)
+**After**: issue-actions
+**Decision**: proceed
+
+The route is the project's proposal: a per-project setting naming the test command (project11: nightly/run.sh from rolker/unh_marine_autonomy, rootless podman), not the ros2_colcon adapter's build/test verbs. The owner said "The project11 agent is already working on it and you can message them to coordinate", and that session (unh_marine_autonomy#457) is building the script; the setting is project-type neutral and keeps ROS and podman out of workspace code. Directions for the plan:
+- Start from main after #700's merge (merge origin/main into this branch first).
+- A setting for the repository to clone (and its branch) when the root is not itself a repository; the check still clones it anonymously over https.
+- Per-root timeout and run-limit handling, with the timer reinstalled when the limit changes (the owner runs that).
+- Container cleanup proven by a kill test; the check cannot rely on its process mark for podman's containers.
+- A short environment allow-list and a kept cache directory instead of the real HOME; the exact needs come from the project11 session (questions sent 2026-12-04).
+- Exit codes mapped per the project's contract (0 pass, 1 and 3 fail, 2 setup or build error, 124 its own deadline).
+- The ci_wait box is already done (never); the project sit-rep box is checked against sitrep_background.sh, not rebuilt.
