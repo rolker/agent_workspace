@@ -224,3 +224,20 @@ Round-1 findings: all three fixed. Marks are built from $$ and the pid comes fro
 ### Tests
 - Two copies of `test_test_suite_check.sh` started together: A `=== Results: 228 passed, 0 failed ===`, B `=== Results: 228 passed, 0 failed ===`, both exit 0. In each, the four reap assertions passed: the other mark's process is alive, the stale mark's leftover is reaped, the leftover carries the killed run's mark, and nothing carries it afterwards. No `sleep` or `python3` processes were added: `sleep` 3 before and 3 after, `python3` 2 before and 1 after.
 - `test_background_checks.sh`, whole: `=== Results: 283 passed, 0 failed ===`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-706 at `30e22736`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 1), not rising; fix and ship rather than another full round
+
+Cross-model: skipped (round-3 convergence check, per handoff). Round-2 findings: the kill after the reap is gone (c10033b1). The reap tests now show the stale-mark leftover reaped, the other run's process surviving, and the mark present before the run and absent after (c627a04d). The exit cleanup became end_pidfiles, run after each test, and it clears the files (3dc818e6), but see the must-fix. Checked: test_test_suite_check.sh 228 passed, 0 failed; no process carrying a TEST_SUITE_RUN_MARK was left after the run (0 before, 0 after); shellcheck clean.
+
+### Findings
+- [ ] (must-fix) end_pidfiles sends KILL to any pid whose environment has some TEST_SUITE_RUN_MARK, not a mark of this run. The real nightly test_suite check gives TEST_SUITE_RUN_MARK to every process it starts, and so does a copy of this suite running at the same time. A pid reused by one of those processes passes the guard and is killed, which is the failure class of #706. Signal a pid only when it carries this run's own mark, exactly: the test's own marks start with "$$."; for processes the check started, the stubs at lines 188-196 and 451 could write "pid mark" and end_pidfiles could match that mark with grep -zxF — `.agent/scripts/tests/test_test_suite_check.sh:82-91`
