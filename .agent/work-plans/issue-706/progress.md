@@ -79,3 +79,11 @@ So the defect is confined to `signal_runner_lines`, plus the same loop written o
 **Decision**: proceed
 
 The review's Actions are accepted. Box 2 decision: the backstop's failure names the changed repo and says a re-run clears it (no retry): simpler, and at 02:30 a change during the run is rare. The verification run by hand after merge is the host's, with the owner's yes for touching the real service.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 18:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-706/plan.md` at `b595a2cc`
+
+Both signalling stubs in test_background_checks.sh match the sandbox runner's exact path (one helper, the inline curl copy removed; farthest match kept, since the runner's subshell has the same argv), with a decoy-outer-runner regression test; a mark-uniqueness and other-mark-survives test in test_test_suite_check.sh; the backstop reason says a re-run clears it when another process made the change, with its tests, the design bullet, knowledge and script reference. Overlap with #694's branch named in the plan (expected conflict: the design.md Change log row). No draft PR: the host owns every push.
