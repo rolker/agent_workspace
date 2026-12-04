@@ -126,3 +126,13 @@ The plan is ready. The exact-path, farthest-match rule closes the hole, and the 
 - [ ] Correct the #694 overlap note in the PR description: #694 also changes `test_suite`, the knowledge file and the script reference; any `test_suite` fix goes on top of #694's version.
 - [ ] Start the decoy with exactly the `bash <path> run` argv, and record in the hand-back that the decoy test failed on the old stub.
 - [ ] Word the box 2 suffix so it reads correctly when several repos are listed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review: 0 must-fix; its three suggestions go to implement as directions)
+**After**: plan
+**Decision**: proceed
+
+Directions: start the decoy with exactly  (repeating the bg helper's directory and environment); fix the plural wording when several repos changed; the overlap note is corrected in the PR description (#694 also rewrites test_suite and both knowledge files; if the mark test needs a test_suite fix, say so and leave it for after #694).
