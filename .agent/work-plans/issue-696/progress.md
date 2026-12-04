@@ -56,3 +56,13 @@ issue: 696
 - [ ] Settle the workspace `ci_wait=never` case in the plan and bring it to the owner for veto: with the full pass gone, merges there depend on GitHub CI after merge and the nightly check, so a bad merge to main is caught afterward, not before.
 - [ ] Keep the manifest tool's pre-merge suite out with the rest, as the issue proposes, and name that in the plan for his veto; the issue asks for this.
 - [ ] Make the post-merge failure path concrete: check that the sit-rep actually reports a failing GitHub CI run on main (and the nightly result once on), since the issue relies on "a failure shows in the sit-rep".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the wider file list is mechanism; the ci_wait point is already the owner's decision)
+**After**: issue-actions
+**Decision**: proceed
+
+The review's point 2 is settled, not open: the workspace's ci_wait is never, and the owner chose "Drop it now" knowing that GitHub CI runs on main after the merge ("This is the kind of test I don't want to have to wait on, especially if we run it nightly"). The plan states it as his decision and does not keep the workspace on wait. The wider file list is in scope.
