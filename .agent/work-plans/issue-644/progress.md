@@ -2052,3 +2052,33 @@ All three must-fixes and four suggestions are answered correctly, each with a te
 - test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
 - test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
 - shellcheck --severity=warning on the four changed shell files: clean; commit hooks passed with `SKIP=validate-script-tests`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `f2ba60cc`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: ~1500 lines, new script driving systemd plus the runner's stop path; part (d) only)
+**Must-fix**: 3 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) Stop bound "about 150 s during a probe" is false: no `STOP` check between describe and the model/card probes, so a stop can run curl 10 + card 30+30 + retake 60+30 (and up to a further GRACE in describe's leftover loop), ~160-190 s; the derivation test checks only 3 x GRACE + cap. Add `[ -n "$STOP" ]` → skipped "run interrupted" after describe and before each probe (makes 150 true), or correct the docs and the test's sum — `.agent/scripts/background_checks.sh:747`
+- [ ] (must-fix) `--unit-dir` moves only the files: `install --enable`, `remove` (disable --now) and `status` still drive the real user manager, so `remove --unit-dir <scratch>` disables the real installed timer and `install --unit-dir X` reloads/enables the real one. Skip every `systemctl --user` call (and say so) when the unit dir is not the default, or refuse `--enable`/disable there; test it (Claude lead, codex 1, gemini 2) — `.agent/scripts/background_checks_timer.sh:325`
+- [ ] (must-fix) A failed or skipped `daemon-reload` (reload error, or no systemctl) is never retried: a repeat `install` sees "unchanged", skips the reload and exits 0 while the manager runs the old units. Reload whenever systemctl exists (cheap), or check `NeedDaemonReload`; test the retry (codex 2, gemini 4) — `.agent/scripts/background_checks_timer.sh:325`
+- [ ] (suggestion) `for entry in $1` glob-expands a PATH entry such as `/opt/*/bin` into real directories that then pass the checks; `local -; set -f` (Claude adversarial, gemini 1) — `.agent/scripts/background_checks_timer.sh:139`
+- [ ] (suggestion) A PATH reused from the installed unit is not re-checked against `SAFE_PATH_RE`/the tmp filter, and `unit_value Environment` reads only the first `Environment=` line — `.agent/scripts/background_checks_timer.sh:283`
+- [ ] (suggestion) `remove` deletes the files when `systemctl --user` does not answer, leaving a loaded timer that keeps firing while `status` says not installed; refuse (exit 2, files kept) as the "could not be asked" rule implies — `.agent/scripts/background_checks_timer.sh:366`
+- [ ] (suggestion) Real `systemctl is-enabled` on an unknown unit prints nothing on stdout (error on stderr), so `status` says "enabled: could not be asked" beside an answered `is-active`, and `remove` warns falsely; the stub prints `disabled` and masks it (gemini 3; not checked against a real manager here) — `.agent/scripts/background_checks_timer.sh:440`
+- [ ] (suggestion) `install` does not check that the main checkout's runner exists and is executable before writing and enabling (codex 3) — `.agent/scripts/background_checks_timer.sh:274`
+- [ ] (suggestion) A retake that needs KILL exits 137, not 124; the header and knowledge note promise "(exit 124)" (still failed, never unchanged) — `.agent/scripts/background_checks.sh:42`
+- [ ] (suggestion) `first_difference` (mapfile) ignores a missing final newline, so `status` can say "matches" where `install` rewrites — `.agent/scripts/background_checks_timer.sh:210`
+- [ ] (suggestion) `remove`'s "nothing installed" test misses dangling symlinks at the unit paths that the delete loop would handle (gemini 5) — `.agent/scripts/background_checks_timer.sh:340`
+- [ ] (suggestion) Tests: `clean_path` with blanks, `%`, `$`, quotes, globs; `remove` with a failing `disable --now` (exit 2, files kept) — `.agent/scripts/tests/test_background_checks_timer.sh:209`
+
+Deviations judged: all five accepted (PATH filters for $TMPDIR and unit syntax plus the checkout-path refusal; repeat install keeps the time; remove deletes the wants link; install-only options; systemd-analyze with a sandboxed XDG_RUNTIME_DIR).
+Cross-model: codex complete (6 findings: 2 taken as must-fix, 2 as suggestions, 2 dropped as contrived: `/var/../tmp` spellings and `mv` onto a directory); gemini complete (13 findings: 2 merged into must-fix, 7 kept as suggestions; LC_ALL, SIGPIPE in `unit_value`, `ExecStart` " run" display, `--runtime` disable and the `settings_get` empty-value worry dropped as low-value or unverified).
+Verified: test_background_checks_timer.sh 140 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing unchanged before and after); shellcheck --severity=warning clean on the four shell files; no unit installed, no systemctl run against the real manager.
