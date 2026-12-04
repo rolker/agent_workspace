@@ -702,14 +702,25 @@ test_systemd_analyze_verify() {
     fi
     new_ws
     tm -- install
-    # Reads the two files only; HOME, XDG_CONFIG_HOME and XDG_RUNTIME_DIR
-    # point into the sandbox, so its user search path is the sandbox's.
-    mkdir -p "$SANDBOX/runtime"
+    # Reads the two files only; HOME and XDG_CONFIG_HOME point into the
+    # sandbox, so its user search path is the sandbox's. XDG_RUNTIME_DIR is
+    # a short folder directly under /tmp, not under the sandbox: verify
+    # also loads the system's own user socket units, whose socket paths
+    # under it must fit the socket path limit (about 108 bytes), which a
+    # long TMPDIR (as under run_script_tests.sh) exceeds.
+    local runtime
+    runtime="$(mktemp -d /tmp/bgv.XXXXXX)"
     out="$(cd "$UNITS" && /usr/bin/env -i HOME="$HOME_SB" XDG_CONFIG_HOME="$CFG" \
-        XDG_RUNTIME_DIR="$SANDBOX/runtime" PATH="$LINKS:$GOOD_DIRS" \
+        XDG_RUNTIME_DIR="$runtime" PATH="$LINKS:$GOOD_DIRS" \
         "$sa" --user verify "$UNITS/$SVC_NAME" "$UNITS/$TMR_NAME" 2>&1)" || rc=$?
+    rm -rf "$runtime"
     assert_eq "verify exits 0 (output: ${out:-none})" "0" "$rc"
-    assert_eq "verify says nothing" "" "$out"
+    # Only what verify says about our two units is judged; a line about
+    # another unit of the machine's is shown, not failed.
+    assert_eq "verify says nothing about our units" "" "$(printf '%s\n' "$out" | grep -F 'agent-workspace-background-checks' || true)"
+    if [ -n "$out" ]; then
+        echo "  NOTE: verify said, about other units: $(printf '%s\n' "$out" | head -n 3)"
+    fi
     check_real_unchanged
 }
 
