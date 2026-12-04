@@ -1534,3 +1534,11 @@ Owner chose "Merge (Recommended)" for PR #659 (part 2 of #644).
 **Decision**: revise
 
 Plan part (c) in full (the sit-rep reads the nightly results), against what parts (a) and (b) merged.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 09:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `084e5060`
+
+Revised the plan: parts (a) and (b) marked delivered (pull requests 647 and 659), part (c) given in full against the merged code (`sitrep_background.sh --root <dir>` and `--finding <owner/repo#N>`, key=value output, skill steps 5, 6 and 8, `test_sitrep_background.sh`, design, knowledge and script-reference text). Interface changes from the outline: `--root` takes a directory, output is key=value lines with `background=off`. Part (d) stays an outline.
