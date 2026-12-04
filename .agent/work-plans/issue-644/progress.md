@@ -1666,3 +1666,11 @@ All five must-fixes and both suggestions are answered correctly and each has a t
 
 - [ ] Compare `first_seen` on or after the check's `started` date for `new` (and test a run crossing midnight)
 - [ ] Say in the knowledge note that new findings are not capped, so a first run can list many
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
+**After**: plan
+**Decision**: proceed
