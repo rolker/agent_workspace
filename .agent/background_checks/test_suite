@@ -116,7 +116,7 @@
 # rest cut so the line fits the sit-rep's 300-character reason.
 # counts.json: suites, failed, seconds (the workspace); distros,
 # distros_failed, failed, seconds (a project). $BG_STATE/last_summary.json
-# is every project run's summary.json.
+# is every project run's summary.json (not a stopped run's).
 #
 # BG_TEST_SUITE_CMD and BG_TEST_SUITE_URL are test hooks only: a command
 # line (split on blanks, run without a shell) used in place of the root's
@@ -727,14 +727,16 @@ cmd_run() {
     run_child "$WORK" "$log" "${cenv[@]}" timeout --foreground -k "$KILL_GRACE" "$t" "${cmd[@]}"
     secs=$(( $(date +%s) - started ))
     cp -f "$log" "$BG_STATE/last_tests.log" 2>/dev/null || true
+    # A stop first: its time is the copy's removal's, not summary.json's
+    # read, and a stopped run's summary does not replace the kept one.
+    if [ -n "$STOPPED" ]; then
+        echo "stopped by $STOPPED while the tests ran" >&2
+        stop_self
+    fi
     if [ "$PROJECT" -eq 1 ]; then
         read_summary "$BG_OUT/run" || true
         rm -f "$BG_STATE/last_summary.json"
         if [ -n "$SUMMARY_SNAP" ]; then cp -f "$SUMMARY_SNAP" "$BG_STATE/last_summary.json" 2>/dev/null || true; fi
-    fi
-    if [ -n "$STOPPED" ]; then
-        echo "stopped by $STOPPED while the tests ran" >&2
-        stop_self
     fi
     # timeout's own cut (124 after TERM, 137 after KILL) only when the
     # command lasted its whole time: a script's own 124 comes sooner.

@@ -585,7 +585,7 @@ key in `failing`, is the commit's sha, or `<sha>-<12 hex>` when summary.json lis
 hex digits of the sha256 of the sorted `<distro> <repo> <commit>` lines, so a member repo's new commit
 is a new failure with a new first date. `counts.json`: `distros`, `distros_failed` (those not `pass` or
 `skipped`), `failed` (the failed names) and `seconds`, kept in the file and not printed.
-`$BG_STATE/last_summary.json` is every run's summary.json, and `failing.summary.json` the failing
+`$BG_STATE/last_summary.json` is every run's summary.json (a stopped run's is not read), and `failing.summary.json` the failing
 run's, beside `failing.log`; the finding's evidence names both. A pass shows `ran` and nothing more.
 
 The stop. TERM goes to the command (the check's, or the runner's to the check's group), then KILL

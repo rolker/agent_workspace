@@ -1363,6 +1363,10 @@ test_project_term_with_an_unmarked_process() {
     d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
     psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=3
     echo detach > "$d/pmode"
+    # A summary.json the stopped run wrote, and the last run's kept copy:
+    # a stop reads neither (its time is the copy's removal's).
+    psum "$d" fail pass
+    mkdir -p "$d/state"; echo '{"kept": "the last run"}' > "$d/state/last_summary.json"
     start_project_check "$d"
     for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
     assert_eq "the script started" "yes" "$([ -e "$d/started" ] && echo yes || echo no)"
@@ -1376,6 +1380,8 @@ test_project_term_with_an_unmarked_process() {
     assert_eq "the script cleaned up on TERM" "yes" "$([ -e "$d/cleaned" ] && echo yes || echo no)"
     assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    assert_eq "the stopped run's summary.json is not read" "no" "$([ -e "$d/out/summary.read.json" ] && echo yes || echo no)"
+    assert_eq "the last run's kept summary stays" '{"kept": "the last run"}' "$(cat "$d/state/last_summary.json" 2>&1)"
 
     d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
     psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_grace=3
