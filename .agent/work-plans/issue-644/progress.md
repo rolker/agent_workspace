@@ -1855,3 +1855,13 @@ This is the first triage of #688 (part (c) of #644: the sit-rep shows the nightl
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 09:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner chose "Merge (Recommended)" for PR #688 (part (c) of #644).
