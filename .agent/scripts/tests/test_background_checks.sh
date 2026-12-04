@@ -930,16 +930,17 @@ test_glob_words() {
 }
 
 test_run_limit_leading_zero() {
-    echo "TEST: background_run_limit=0128 is 128 seconds, not an octal error (8 is no octal digit)"
+    echo "TEST: background_run_limit=0168 is 168 seconds, not an octal error (8 is no octal digit)"
     local d out rc=0
     d="$(make_sandbox)"
-    # 128 leaves the check 128-30-33=65 >= 60 seconds (see the test above).
-    settings "$d" background_checks=example background_run_limit=0128
+    # 168 leaves the check 168-30-30-33=75 >= 60 seconds (its kill grace,
+    # the sweep, the snapshot's share and grace; see the test above).
+    settings "$d" background_checks=example background_run_limit=0168
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
     out="$(bg "$d" run --dry-run 2>&1)" || true
-    assert_contains "--dry-run shows 128 s" "run limit 128s" "$out"
+    assert_contains "--dry-run shows 168 s" "run limit 168s" "$out"
 }
 
 test_unwritable_store() {
