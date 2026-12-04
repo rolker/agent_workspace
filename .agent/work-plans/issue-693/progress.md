@@ -397,3 +397,21 @@ Cross-model: skipped (round-4 convergence check, per handoff). Six of the cold r
 
 ### Findings
 - [x] (must-fix) The alternates repack runs before the copy's refs point at the commit: `repack -a -d` keeps only objects reachable from the clone's refs (the main checkout's refs/heads/*), so when origin/<default> is ahead of the local branch and the fetched objects are packed, the commit is dropped and checkout fails ("unable to read tree"), failing the check. Reproduced with a --shared main checkout whose local main is behind origin/main. Move the repack-and-drop block after the checkout and update-ref lines (confirmed to work), and make test_alternates_dropped use a main checkout whose local branch is behind origin — `.agent/background_checks/test_suite:277`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #698 at `b8eb561d`
+**Addressed**: Local Review at `d33303a3` (2026-12-04 15:55 -05:00)
+**Commits**: b8eb561d
+
+### Actions
+- [x] (must-fix) Alternates repack now runs after the checkout and the update-ref lines, so the tested commit is reachable when it runs; test_alternates_dropped now uses a main checkout whose local main is behind origin/main with the fetched objects in a pack, and asserts the copy's HEAD is origin's commit (it failed 4 of 4 on the old order) — `.agent/background_checks/test_suite:277`, `.agent/scripts/tests/test_test_suite_check.sh:630`
+
+### Checks
+- test_test_suite_check.sh: Results: 155 passed, 0 failed
+- test_sitrep_background.sh: Results: 111 passed, 0 failed
+- test_script_tests_hook_scope.sh: 470 passed, 0 failed
+- Full pre-commit pass left to the host.
