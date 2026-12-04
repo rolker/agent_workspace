@@ -31,11 +31,13 @@
 #   the default directory is the default.
 #
 # install: refuses (exit 2) when background_results is unset in
-#   .agent/settings.local (the nightly run would fail every night), when
-#   the main checkout's runner is not an executable file, when the cleaned
+#   .agent/settings.local or not an absolute or ~/ path (the runner's own
+#   rule: the nightly run would fail every night), when the main
+#   checkout's runner is not an executable file, when the cleaned
 #   PATH (below) is empty, when the main checkout's path holds a character
 #   a unit file would need escaped, and when the installed service's
-#   ExecStart is another path, unless --force. Writes the two files (each
+#   ExecStart is another path, unless --force, and when a directory (or a
+#   link to one) sits at a unit file's path. Writes the two files (each
 #   whole, under a temporary name renamed into place; a file that already
 #   says the same is left as it is, mtime kept, and said unchanged) and
 #   runs `systemctl --user daemon-reload` every time systemctl is there,
@@ -53,7 +55,9 @@
 #   and the runner and checks need git, gh, jq, python3, timeout, flock and
 #   the card command, so the service records the installer's PATH, cleaned:
 #   only absolute entries that are existing directories, none under /tmp
-#   or $TMPDIR (an agent session's scratch directories), none holding a
+#   or $TMPDIR (an agent session's scratch directories; an entry and the
+#   roots are compared as written and with links and `..` resolved, so
+#   `/usr/../tmp/x` or a link into /tmp is dropped too), none holding a
 #   character outside [A-Za-z0-9._/+@-] (a unit file would read a blank,
 #   %, $ or a quote as syntax; a glob is never expanded), no duplicates,
 #   in order. It is the one value the unit takes from the caller's shell:
@@ -73,7 +77,9 @@
 #   files and a link left in <dir>/timers.target.wants/ (a dangling link
 #   included), and runs `systemctl --user daemon-reload`. Without
 #   systemctl, or with --unit-dir, it only deletes. Nothing installed:
-#   says so, exit 0. The result store and the checks' state are never
+#   says so and still runs daemon-reload where systemctl is called (so a
+#   reload that failed after an earlier remove is made; a failure exits
+#   2), else exit 0. The result store and the checks' state are never
 #   touched. --dry-run says what it would do.
 #
 # status: read-only, exit 0 (1 on a usage error). One fact per line: each
@@ -163,22 +169,34 @@ under() {  # <entry> <root>
     return 1
 }
 
+# <dir> with every symlink and `..` resolved; empty when it is not a
+# directory that can be entered.
+resolved() { (cd -P -- "$1" 2>/dev/null && pwd -P) || true; }
+
 # A PATH, cleaned (see the header). Prints it; empty when nothing is left.
 # Globbing is off while it splits, so `/opt/*/bin` is one entry, refused.
+# An entry and each temp root are compared both as written and resolved,
+# so `/usr/../tmp/bin` or a symlink into /tmp is dropped too.
 clean_path() {
     local -
     set -f
-    local IFS=: entry out="" seen=":" root dropped
+    local IFS=: entry real out="" seen=":" root rroot dropped
     for entry in $1; do
         [[ "$entry" =~ $SAFE_PATH_RE ]] || continue
+        [ -d "$entry" ] || continue
+        real="$(resolved "$entry")"
+        [ -n "$real" ] || continue
         dropped=0
         IFS=' '
         for root in $TEMP_ROOTS ${TMPDIR:-}; do
-            if under "$entry" "$root"; then dropped=1; break; fi
+            rroot="$(resolved "$root")"
+            if under "$entry" "$root" || under "$real" "$root" ||
+                { [ -n "$rroot" ] && { under "$entry" "$rroot" || under "$real" "$rroot"; }; }; then
+                dropped=1; break
+            fi
         done
         IFS=:
         [ "$dropped" -eq 0 ] || continue
-        [ -d "$entry" ] || continue
         case "$seen" in *":$entry:"*) continue ;; esac
         seen="$seen$entry:"
         out="${out:+$out:}$entry"
@@ -270,13 +288,14 @@ first_difference() {  # <file> <text>
 # Does <file> hold exactly <text>?
 same_text() { [ -f "$1" ] && [ "$(cat "$1"; echo x)" = "$(printf '%s\n' "$2"; echo x)" ]; }
 
-# Write <text> to <file> whole, under a temporary name renamed into place.
+# Write <text> to <file> whole, under a temporary name renamed into place
+# (`mv -T`: never into a directory at <file>; install refuses one first).
 write_unit() {  # <file> <text>
     local tmp
     tmp="$(mktemp -p "$(dirname "$1")" ".$(basename "$1").XXXXXX")" || die "cannot write in $(dirname "$1")"
     printf '%s\n' "$2" > "$tmp" || { rm -f "$tmp"; die "cannot write $1"; }
     chmod 644 "$tmp"
-    mv -f "$tmp" "$1" || { rm -f "$tmp"; die "cannot write $1"; }
+    mv -fT "$tmp" "$1" || { rm -f "$tmp"; die "cannot write $1"; }
 }
 
 # Is there a path (a file, or a link, dangling or not) at <path>?
@@ -348,8 +367,12 @@ use_systemctl() {
 
 cmd_install() {
     parse install "$@"
-    settings_get "$WS_MAIN" background_results >/dev/null ||
+    local store
+    store="$(settings_get "$WS_MAIN" background_results)" ||
         die "background_results is not set in $WS_MAIN/.agent/settings.local; the nightly run would fail every night. Set it, then run install again. Nothing written."
+    # The runner's own rule (background_checks.sh, read_store).
+    [[ "$store" == /* ]] ||
+        die "background_results must be an absolute or ~/ path, got '$store'; the nightly run would fail every night. Nothing written."
     [ -f "$RUNNER" ] && [ -x "$RUNNER" ] ||
         die "the runner $RUNNER is not an executable file; the nightly run would fail. Nothing written."
     [[ "$WS_MAIN" =~ $SAFE_PATH_RE ]] ||
@@ -386,8 +409,13 @@ cmd_install() {
         return 0
     fi
 
-    mkdir -p "$UNIT_DIR" 2>/dev/null || die "cannot create $UNIT_DIR"
     local f text
+    # A directory, or a link to one, at a unit path: the file would be
+    # moved into it and reported written.
+    for f in "$SVC_FILE" "$TMR_FILE"; do
+        [ ! -d "$f" ] || die "$f is a directory (or a link to one), not a unit file; remove it, then run install again. Nothing written."
+    done
+    mkdir -p "$UNIT_DIR" 2>/dev/null || die "cannot create $UNIT_DIR"
     for f in "$SVC_FILE" "$TMR_FILE"; do
         if [ "$f" = "$SVC_FILE" ]; then text="$svc"; else text="$tmr"; fi
         if same_text "$f" "$text"; then
@@ -422,6 +450,14 @@ cmd_remove() {
     local wants="$UNIT_DIR/timers.target.wants/$TIMER"
     if ! present "$SVC_FILE" && ! present "$TMR_FILE" && ! present "$wants"; then
         echo "not installed in $UNIT_DIR; nothing to remove"
+        # A reload that failed after an earlier remove deleted the files is
+        # made now, so running remove again finishes it.
+        if [ "$DRY" -eq 1 ]; then
+            if use_systemctl; then echo "would run: systemctl --user daemon-reload"; fi
+        elif use_systemctl; then
+            systemctl --user daemon-reload </dev/null || die "systemctl --user daemon-reload failed (nothing was installed; run remove again)"
+            echo "ran: systemctl --user daemon-reload"
+        fi
         return 0
     fi
     local enabled="" active="" sysd=0

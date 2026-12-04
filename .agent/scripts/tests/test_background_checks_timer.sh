@@ -293,6 +293,64 @@ test_clean_path_characters_and_globs() {
     check_real_unchanged
 }
 
+test_clean_path_resolves_links_and_dots() {
+    echo "TEST: PATH cleaning resolves links and .. before the temporary-folder filter"
+    new_ws
+    local troot="$D/troot" p
+    mkdir -p "$troot/bin" "$D/plain/bin" "$D/plain/x"
+    ln -s "$troot/bin" "$D/link"
+    ln -s "$troot" "$D/rootlink"
+    # A folder inside the sandbox stands in for /tmp (test hook), so no
+    # file is made outside TMPDIR.
+    run_with "$LINKS:$SYSD:$LOGIN:$D/plain/x/../../troot/bin:$D/link:$D/plain/bin" \
+        BG_TIMER_TEMP_ROOTS="$troot" TMPDIR= -- install --dry-run
+    assert_eq "exit 0" "0" "$RC"
+    p="$(printf '%s\n' "$OUT" | sed -n 's/^Environment=PATH=//p')"
+    assert_eq "the .. entry and the link into the temp root are dropped" "$LINKS:$SYSD:$LOGIN:$D/plain/bin" "$p"
+    # The root itself through a link: an entry under its target is dropped.
+    run_with "$LINKS:$SYSD:$LOGIN:$troot/bin:$D/plain/bin" \
+        BG_TIMER_TEMP_ROOTS="$D/rootlink" TMPDIR= -- install --dry-run
+    p="$(printf '%s\n' "$OUT" | sed -n 's/^Environment=PATH=//p')"
+    assert_eq "a temp root given through a link: the entry under it is dropped" "$LINKS:$SYSD:$LOGIN:$D/plain/bin" "$p"
+    check_real_unchanged
+}
+
+test_install_relative_store() {
+    echo "TEST: install refuses a background_results the runner would refuse (not absolute or ~/)"
+    new_ws
+    echo "background_results=rel/store" > "$WS/.agent/settings.local"
+    tm -- install
+    assert_eq "relative: exit 2" "2" "$RC"
+    assert_contains "relative: the runner's wording" "background_results must be an absolute or ~/ path, got 'rel/store'" "$OUT"
+    assert_eq "relative: no file" "no" "$([ -e "$UNITS" ] && echo yes || echo no)"
+    assert_eq "relative: no systemctl call" "" "$(cat "$LOG")"
+    echo "background_results=~/store" > "$WS/.agent/settings.local"
+    tm -- install
+    assert_eq "a ~/ path: exit 0" "0" "$RC"
+    check_real_unchanged
+}
+
+test_install_directory_at_unit_path() {
+    echo "TEST: install refuses (exit 2) a directory, or a link to one, at a unit's path, and writes nothing"
+    new_ws
+    mkdir -p "$UNITS/$SVC_NAME"
+    tm -- install
+    assert_eq "a directory: exit 2" "2" "$RC"
+    assert_contains "a directory: says so" "$UNITS/$SVC_NAME is a directory" "$OUT"
+    assert_eq "a directory: nothing moved into it" "" "$(ls -A "$UNITS/$SVC_NAME")"
+    assert_eq "a directory: the timer not written" "no" "$([ -e "$UNITS/$TMR_NAME" ] && echo yes || echo no)"
+    assert_eq "a directory: no systemctl call" "" "$(cat "$LOG")"
+    rmdir "$UNITS/$SVC_NAME"
+    mkdir -p "$D/elsewhere"
+    ln -s "$D/elsewhere" "$UNITS/$TMR_NAME"
+    tm -- install
+    assert_eq "a link to one: exit 2" "2" "$RC"
+    assert_contains "a link to one: says so" "$UNITS/$TMR_NAME is a directory" "$OUT"
+    assert_eq "a link to one: nothing moved into its target" "" "$(ls -A "$D/elsewhere")"
+    assert_eq "a link to one: the service not written" "no" "$([ -e "$UNITS/$SVC_NAME" ] && echo yes || echo no)"
+    check_real_unchanged
+}
+
 test_install_enable() {
     echo "TEST: --enable adds exactly enable --now of the timer"
     new_ws
@@ -477,7 +535,32 @@ test_remove() {
     tm -- remove
     assert_eq "absent: exit 0" "0" "$RC"
     assert_contains "absent: says so" "nothing to remove" "$OUT"
-    assert_eq "absent: no systemctl call" "" "$(cat "$LOG")"
+    assert_eq "absent: the reload only (a failed one before is made)" "--user daemon-reload files=0" "$(writes_in_log)"
+    check_real_unchanged
+}
+
+test_remove_reload_retried() {
+    echo "TEST: remove after a failed daemon-reload: a second remove finds no files and still reloads"
+    new_ws
+    tm -- install
+    : > "$LOG"
+    tm STUB_FAIL_VERB=daemon-reload -- remove
+    assert_eq "the failed reload: exit 2" "2" "$RC"
+    assert_eq "the files are deleted" "0" "$(nfiles)"
+    : > "$LOG"
+    tm -- remove
+    assert_eq "the retry: exit 0" "0" "$RC"
+    assert_contains "the retry: nothing to remove" "nothing to remove" "$OUT"
+    assert_eq "the retry reloads" "--user daemon-reload files=0" "$(writes_in_log)"
+    : > "$LOG"
+    tm STUB_FAIL_VERB=daemon-reload -- remove
+    assert_eq "a retry whose reload fails: exit 2" "2" "$RC"
+    : > "$LOG"
+    tm -- remove --dry-run
+    assert_contains "--dry-run: says it would reload" "would run: systemctl --user daemon-reload" "$OUT"
+    assert_eq "--dry-run: no write call" "" "$(writes_in_log)"
+    run_with "$LINKS:$LOGIN:$GOOD_DIRS" -- remove
+    assert_eq "no systemctl: exit 0" "0" "$RC"
     check_real_unchanged
 }
 
@@ -730,6 +813,9 @@ ALL_TESTS=(
     test_install_limit_and_time
     test_install_all_bad_path
     test_clean_path_characters_and_globs
+    test_clean_path_resolves_links_and_dots
+    test_install_relative_store
+    test_install_directory_at_unit_path
     test_install_enable
     test_install_repeat_unchanged
     test_install_reload_retried
@@ -741,6 +827,7 @@ ALL_TESTS=(
     test_install_without_systemctl
     test_unit_dir_makes_no_systemctl_call
     test_remove
+    test_remove_reload_retried
     test_remove_unknown_unit
     test_remove_refuses_without_answer
     test_remove_disable_fails
