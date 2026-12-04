@@ -930,7 +930,7 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `address-findings`, the re-review, then triage. The host runs no full local pre-commit pass, before
   the push or before the merge (owner, 2026-12-04, issue 696: "This is the kind of test I don't want to
   have to wait on, especially if we run it nightly"); dispatched passes run the suites that test what
-  they changed, and CI on `main` and the nightly check where it is switched on (the shell suites; its
+  they changed (the manifest tool's suite when they change the tool), and CI on `main` and the nightly check where it is switched on (the shell suites; its
   failures show in the sit-rep's background-check results) catch the rest after the merge.
 - **The host checks the exit, not the sub-agent's word.** `dispatch_phase.sh --check-exit` compares the
   count of entries of the phase's type before and after, and returns `OK`, `PARTIAL`, `FAILED` or
@@ -1504,7 +1504,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-02 | Change log | Main merged into issue 649's branch after #644 part (a), #643 and #550 landed (pull requests 647, 650 and 651): the rows of both sides are kept, main's seven (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1484 |
 | 2026-12-02 | Sessions and roots | The status line bullet: `agent_status.sh` decides the scope by the session's folder, which the draw script records once in scope, not by the shell's current folder (round 1 review of issue 649) | #649 | 1486 |
 | 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
-| 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge, no local manifest-suite run; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
+| 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge; the manifest tool's suite moves to the dispatched pass that changes the tool; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
 
 ## Glossary
 

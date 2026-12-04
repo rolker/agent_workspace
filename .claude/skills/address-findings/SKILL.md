@@ -205,8 +205,18 @@ you changed, its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is
 the script's file name without a leading `_` and without `.sh` or `.py`),
 and every suite that names the script's file, which one grep lists:
 `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`;
-`test_skill_paths.sh` when you changed skill or knowledge text; and any
-suite file you changed. A suite that reaches a script only through
+`test_skill_paths.sh` when you changed skill or knowledge text;
+when you changed a file under `tools/repos-manifest/`, that tool's
+`pytest` suite, which no hook runs, from the worktree with
+`export PYTHONPATH="$PWD/tools/repos-manifest/src"` and
+`<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests`
+(`<main checkout>` is the path in `~/.claude/agent-workspace-root`; that
+venv has the tool installed from the main checkout, so first check that
+`<main checkout>/.venv/bin/python -c 'import repos_manifest; print(repos_manifest.__file__)'`
+prints a path under the worktree, since a plain run tests main's code; it can
+take well over 10 minutes, so run it in the background and wait for its
+exit, and a test skipped for a missing tool is named as skipped, never
+passed); and any suite file you changed. A suite that reaches a script only through
 another script or an import is left to CI on `main` after the merge
 and the nightly check where it is switched on. A changed
 script with no suite of its own gets none; name it in step 5's entry. If a suite fails, fix the cause (a commit

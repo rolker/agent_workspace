@@ -1012,6 +1012,14 @@ has "$RI" "run-issue step 10: a push starts CI only where the root's pull reques
 SUITE_RULE='its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is the script'"'"'s file name without a leading `_` and without `.sh` or `.py`), and every suite that names the script'"'"'s file, which one grep lists: `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`'
 has "$RI" "run-issue step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
 has "$AF" "address-findings step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
+# Issue 696 review: the manifest tool's suite, no longer run by a host
+# pass before the merge, is a touched suite of the pass that changes the
+# tool, run against the worktree's own code.
+MANIFEST_RULE='when it changed a file under `tools/repos-manifest/`, that tool'"'"'s `pytest` suite, which no hook runs, from the worktree with `export PYTHONPATH="$PWD/tools/repos-manifest/src"` and `<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests`'
+has "$RI" "run-issue step 4: a change under tools/repos-manifest/ runs that tool's suite against the worktree's code" "$MANIFEST_RULE" \
+    'prints a path under the worktree, since a plain run tests main'"'"'s code' 'a test skipped for a missing tool is named as skipped, never passed'
+has "$AF" "address-findings step 4: a change under tools/repos-manifest/ runs that tool's suite against the worktree's code" "${MANIFEST_RULE/when it changed/when you changed}" \
+    'prints a path under the worktree, since a plain run tests main'"'"'s code'
 INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
 has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
