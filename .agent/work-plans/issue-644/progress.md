@@ -2223,3 +2223,21 @@ Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 
 **Decided-by**: host (round 3 approved with no findings; full pre-commit pass on 5419c88c passed, every hook and suite)
 **After**: publish
 **Decision**: publish
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 10:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #689 at `6a0caa2d`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 4
+
+### Findings
+- [ ] (must-fix) install accepts a relative background_results, which the runner rejects every night (background_checks.sh:229); apply the runner's absolute-or-~/ check before writing — `.agent/scripts/background_checks_timer.sh:349`
+- [ ] (must-fix) PATH temp filter compares raw strings: an entry with `..` or a symlink resolving under /tmp or $TMPDIR passes and is recorded in the unit; compare resolved paths — `.agent/scripts/background_checks_timer.sh:157-181`
+- [ ] (suggestion) a card command whose worker ignores TERM and holds stdout can keep the probe's $(...) open past the stop bound; write the probe's output to a file — `.agent/scripts/background_checks.sh:432`
+- [ ] (suggestion) a directory (or symlink to one) at the unit path makes `mv -f` move the temp file inside it and report "wrote"; use `mv -T` or refuse a directory — `.agent/scripts/background_checks_timer.sh:277`
+- [ ] (suggestion) remove after a failed daemon-reload: a retry finds no files and exits 0 without reloading — `.agent/scripts/background_checks_timer.sh:421`
+- [ ] (suggestion) a signal during the model or card probe is reported as "model server not answering"/"card busy" instead of "run interrupted"; check STOP right after each probe — `.agent/scripts/background_checks.sh:763`
