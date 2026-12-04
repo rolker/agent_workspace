@@ -1962,3 +1962,53 @@ Part (d) is sound and grounded in the merged runner; the stop-time derivation is
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`
 
 Revised part (d) after the plan review of 2ee2ac5c: `--after` dropped (boot catch-up consequence documented), the residual stop names `adapter repos` alone, the recorded `PATH` is cleaned and read back from the installed file by `status` and a repeat `install` (tested from a different `PATH`), `remove` runs `daemon-reload`, the tests build `PATH` from a folder of links with no `systemctl`, and `status` shows the lingering setting read-only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 10:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 3 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`
+**Branch**: `feature/issue-644`
+**Scope of this review**: narrow re-review of part (d): whether the revision at `6cc29944` answers the three must-fixes and four suggestions of the Plan Review at `37ab5dc2` (plan `2ee2ac5c`), and whether the answers add a new must-fix. Read: Checkpoint `349b0c59` (host: revise, `--after` dropped), the plan diff `2ee2ac5c..6cc29944`, and `background_checks.sh` `check_body` (describe before the probes, `R_TOUCHED`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged, one option fewer. |
+| Issue alignment | Good | No dead `After=`; the boot catch-up consequence is documented. |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | Residual names `adapter repos` alone in all four places; `PATH` read from the unit, not compared. |
+| Principle alignment | Good | Each answer has its test. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings, as answered
+
+1. `--after`: answered by dropping it and the `After=` line, with the boot catch-up skipping that night's model checks stated in the knowledge note; `--after` now exits 1 as an unknown option, tested.
+2. Residual stop: answered. `adapter repos` alone is named in the plan, runner header, knowledge note and design bullet; the first snapshot and describe are said to be cut at once.
+3. `PATH` in `status`: answered. `status` and a repeat `install` read `PATH` from the file, compare the other lines, show `PATH` as a fact; tested from a different `PATH` (matching, mtime kept).
+- Cleaned `PATH`: answered (absolute existing directories, none under `/tmp`, no duplicates; empty refuses, exit 2; tested).
+- `remove` reloads: answered (disable, delete, `daemon-reload`, order checked in the stub log).
+- Test `PATH`: answered (a folder of links with no `systemctl`, then the stub folder; the "no `systemctl`" case leaves the stub folder out).
+- Lingering in `status`: answered (read-only, `Linger=yes`/`no`/not asked, tested with a stub `loginctl`).
+
+### Findings
+
+No new must-fix. Two notes for implementation, not blocking:
+
+1. **[Consequences]** "A stop during a probe is at most 60 s" understates it. Describe runs before the probes (`check_body`), so `R_TOUCHED` is 1 and `R_CUT` 0 when a signal lands in a probe, and the second snapshot is then retaken: card probe 30 + grace 30, then the retake 60 + grace 30, about 150 s. Still under 240, so the number stands; word the header and the knowledge note as "a probe and the retake, at most about 150 s".
+2. **[Consequences]** The lingering line uses `"$USER"`; in a stripped environment `USER` can be unset. Use `id -un`.
+
+### Summary
+
+All three must-fixes and four suggestions are answered correctly, each with a test, and no new must-fix follows from them. Ready for implementation.
+
+### Recommended Actions
+
+- [ ] Word the probe-stop bound as the probe plus the retake (about 150 s) in the header and knowledge note
+- [ ] Use `id -un` rather than `$USER` for the lingering query
