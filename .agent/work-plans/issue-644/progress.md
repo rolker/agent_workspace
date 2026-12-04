@@ -1473,3 +1473,19 @@ Extended `WrapperTest.test_stopped_check_leaves_no_call_running` with a third en
 - test_done_not_closed_unit.sh: `Ran 117 tests in 30.299s` / `OK`
 - test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 20:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a07f65d25aa5cc462, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #659 at `88bb5622`
+**Depth**: Deep (reason: whole diff over 7000 lines, read-only exec wrapper; a narrow must-fix check of e0451254..88bb5622 less the main merge (f2f02f2f) per handoff, no cross-model reviewers per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+The must-fix of the last round is fixed (f2f02f2f). bounded() runs each shim call that was under `timeout` (sitrep_carried.sh at done_not_closed:197 and :202, gh repo view at :239) as a background job of the shim's own shell, prepare runs in that shell (not a subshell), and `wait` returns at once on a trapped signal; on_stop KILLs each job's group (timeout leads one, and sitrep_carried.sh's gh calls stay in it), falling back to the pid when the child has not yet set its group, then resets the trap and re-raises, so the exit status is the signal's. The gh call writes through a file so its job is the shim's, not a command substitution's. No other `timeout`, setsid or trap in the shim's sourced helpers or sitrep_root.sh. Per-call timeouts unchanged (`timeout -k 5 "$t"` as before; rc 124/137 still reach the caller). test_stopped_check_leaves_no_call_running passed here at 88bb5622 (Ran 1 test, OK), no leftover processes; I could not rerun it against the old shim (the swap was denied), so "fails on the old shim" rests on the implementation entry. Cross-model: skipped (narrow check, per handoff). No new must-fix found.
+
+### Findings
+- [ ] No issues found. LGTM.
