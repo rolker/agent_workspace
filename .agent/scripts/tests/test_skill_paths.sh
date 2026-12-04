@@ -911,11 +911,12 @@ has "$RI" "run-issue step 9: after publish CI on each push is the check, confirm
     '"$WS_ROOT/.agent/scripts/ci_wait.sh" --root workspace --source' \
     'Never write a root'"'"'s choice into this skill'"'"'s reasoning from memory; read it.'
 # Issue 696 (owner, 2026-12-04): no local pass before the merge question or
-# on the merge answer; under never nothing holds the merge, and CI on main
+# on the merge answer; under never no CI wait and no local pass hold the
+# merge (a running review check-run and his answer still do), and CI on main
 # and the nightly check catch a bad merge, shown in the sit-rep.
 has "$RI" "run-issue step 9: no host pass before the merge, his words, and the sit-rep pointer (issue 696)" \
     'The host runs no full local pass before the merge question or on the merge answer: the owner dropped it on 2026-12-04 ("This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; his choice, "Drop it now", issue 696).' \
-    'So under `never`, the workspace'"'"'s setting included, nothing holds the merge' \
+    'So under `never`, the workspace'"'"'s setting included, no CI wait and no local pass hold the merge; only a review check-run still in progress (`merge_pr.sh`) and the owner'"'"'s own answer do.' \
     'and the nightly check once it is on, and a failure there shows in the sit-rep'"'"'s line for a failing CI run on the default branch.' \
     'No local pass runs on his merge answer (step 9).'
 # Q2 (owner, 2026-11-30): the loop makes no Copilot request; step 9a is the
@@ -1005,6 +1006,7 @@ has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left t
 has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's 2026-12-04 words, the earlier ones kept as superseded history" \
     'The host runs no full pre-commit pass of its own, neither before the push nor before the merge question nor on the owner'"'"'s merge answer.' \
+    'under `never` (the workspace'"'"'s setting) no CI wait and no local pass hold the merge (a review check-run still in progress and the owner'"'"'s answer still do)' \
     '"This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; offered options, he chose "Drop it now", knowing GitHub CI runs on `main` after the merge (owner, 2026-12-04, issue 696).' \
     'Superseded history: "yes, do the third option on both machines" and "yes, one local run before a pr" (owner, 2026-11-13)' \
     'issue 696 removed both.'

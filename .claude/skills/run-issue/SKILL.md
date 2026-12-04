@@ -979,7 +979,9 @@ host runs no full local pass before the merge question or on the merge
 answer: the owner dropped it on 2026-12-04 ("This is the kind of test I
 don't want to have to wait on, especially if we run it nightly"; his
 choice, "Drop it now", issue 696). So under `never`, the workspace's
-setting included, nothing holds the merge: what catches a bad merge is
+setting included, no CI wait and no local pass hold the merge; only a
+review check-run still in progress (`merge_pr.sh`) and the owner's own
+answer do. What catches a bad merge is
 the root's CI after it (for the workspace, `validate.yml` on `main`,
 which runs every hook and the manifest tool's suite) and the nightly
 check once it is on, and a failure there shows in the sit-rep's line for
