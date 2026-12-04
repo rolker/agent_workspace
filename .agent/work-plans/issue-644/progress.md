@@ -2020,3 +2020,35 @@ All three must-fixes and four suggestions are answered correctly, each with a te
 **Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
 **After**: plan
 **Decision**: proceed
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `6cc29944`, part (d), with the Plan Review notes at `939e343b`
+**Commits**: 0b86f5d0 (runner: stop-snapshot cap and its tests), 382c7733 (timer script, its suite, hook-scope entry, design, knowledge, script reference, settings example)
+
+### Built
+- `background_checks.sh`: the second snapshot retaken after a signal is capped at `STOP_SNAPSHOT_CAP` (60 s; test hook `BG_STOP_SNAPSHOT_CAP`, at least 1); a cut retake is `failed: the backstop's second snapshot did not finish (exit 124)`. Header Interrupts paragraph: worst-case stop during a check 3 x 30 + 60 = 150 s, during a probe the probe and its kill then the retake, about 150 s (review note 1), and the `adapter repos` residual.
+- `background_checks_timer.sh install|remove|status` as the plan gives it: fixed unit names, oneshot service with `Environment=PATH=` (cleaned), `Nice=10`, `KillMode=mixed`, `TimeoutStartSec` = run limit + 600, `TimeoutStopSec=240`, no `After=`; timer 02:30 / `--time`, `Persistent`, `RandomizedDelaySec=10m`. install never enables without `--enable`; refuses (exit 2) without `background_results`, with an empty cleaned PATH, over another ExecStart without `--force`. remove: disable when enabled or active, delete, daemon-reload. status read-only, lingering via `loginctl show-user "$(id -un)"` (review note 2).
+- Docs: design section's timer item to `Now`, `Target` block removed, intro past tense, change-log row; anchor check rc 0. Knowledge note: "Running it nightly", interrupt paragraph with the cap and stop times, line 9 plain. Script reference row; settings example comment (three wrapped lines); hook-scope entry `[test_background_checks_timer.sh]=".agent/scripts"`.
+
+### Deviations from the plan
+- The recorded PATH also drops entries under `$TMPDIR` (not only `/tmp`) and entries holding a character outside `[A-Za-z0-9._/+@-]` (a unit file would read a blank, `%`, `$` or a quote as syntax); install also refuses a main checkout path with such a character. Needed so the tests' sandbox (under TMPDIR) is never recorded and a unit file never misparses.
+- A repeat `install` without `--time` keeps the installed timer's time (the plan was silent); `--time 02:30` sets it back.
+- `remove` also deletes a leftover `timers.target.wants/` link to the timer in the unit directory; `--enable`, `--time`, `--force` are install-only (exit 1 elsewhere).
+- `systemd-analyze --user verify` runs with `XDG_RUNTIME_DIR` also in the sandbox; it accepted the units with no output, so nothing was weakened.
+
+### Tests, each failing without its code
+- test_background_checks_timer.sh (new, 21 cases, 140 checks): with the timer script absent every case fails (91 failed checks, at least one per case); the derivation case also fails against the runner before 0b86f5d0 (cap unread). Every run uses `env -i`, a sandbox HOME/XDG_CONFIG_HOME/unit directory and a built PATH with stub systemctl/loginctl; each case checks the real `~/.config/systemd/user` listing unchanged. No real unit installed, no timer enabled, no daemon-reload run against the user manager.
+- test_background_checks.sh, 3 new cases: the capped retake (took 21 s and was not failed against the old runner), header naming the cap (fails against the old header), no cap without a signal (fails under a mutation that caps the ordinary snapshot too; passes against the old runner by design, it guards the cap's scope).
+- test_script_tests_hook_scope.sh: removing the new entry fails it (451 passed, 1 failed).
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_background_checks_timer.sh: `=== Results: 140 passed, 0 failed, 0 skipped ===`
+- test_background_checks.sh: `=== Results: 247 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 455 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
+- shellcheck --severity=warning on the four changed shell files: clean; commit hooks passed with `SKIP=validate-script-tests`.
