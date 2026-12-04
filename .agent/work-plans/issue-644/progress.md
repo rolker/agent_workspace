@@ -2283,3 +2283,21 @@ Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 
 
 All six cold-read findings fixed. (1) install applies the runner's own `read_store` rule (`settings_get` already expands `~/`, so `[[ $store == /* ]]` is the same test). (2) `clean_path` drops an entry when it or its resolved form is under a temp root, written or resolved; it cannot drop a good entry the other way: a root of `/` or an empty root matches nothing (`under` requires a non-root absolute path), resolution only adds a drop when the real directory is under a temp root, and an entry that cannot be entered is now dropped, which the service could not use either. (3) The card probe through `run_bounded` keeps its reading (stdout read from the file; `the reading is kept` 5%, rc unchanged since the subshell execs `timeout`, which leads its own group), and the stop bound holds: TERM to the group, `timeout`'s kill-after GRACE, then the leftover loop GRACE, then the retake 60 + 30 = 150 s, which `test_stop_timeout_derivation` now sums as 3 x GRACE + cap; a worker left after a normal exit costs at most one GRACE. (4) A directory or link to one at a unit path refuses before anything is written; `mv -fT`. (5) `remove` with nothing installed still reloads where systemctl is called, not with `--unit-dir`. (6) `STOP` checked right after each probe.
 Verified: test_background_checks_timer.sh 221 passed, 0 failed, 0 skipped; test_background_checks.sh test_card_probe_worker_does_not_hold_the_run, test_signal_during_probe_is_interrupted, test_no_card_probe_after_signal_in_model_probe, test_no_probe_after_signal: 20 passed, 0 failed; shellcheck --severity=warning clean on both scripts; real ~/.config/systemd/user listing hash identical before and after. No systemctl call.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 11:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac86659ac97193824, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #689 at `5244f5fe`
+**Sources**: 2 (Local Review @ `4eaf9f40` (covers 5244f5fe via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is the first triage of #689 (part (d) of #644: the nightly timer). I read only the entries after my #688 triage at 191adbaf. The PR has no reviews or conversation comments (no Copilot request). The fetch found 0 check-runs on head 5244f5fe and printed no warning, so CI is none (ci_wait is never). The cold read at 6a0caa2d raised two must-fixes and four suggestions. b8f26c7d and b1a1e463 fixed all six, each with a test, and the re-review at 4eaf9f40 approved with no findings. 4eaf9f40..5244f5fe changes only this issue's progress.md. I checked the two must-fixes in the code. install now refuses a relative background_results with the runner's own rule (`.agent/scripts/background_checks_timer.sh:375`). clean_path compares both written and resolved paths (`resolved()` at line 174). test_background_checks_timer.sh at the head: 221 passed, 0 failed, 0 skipped. The stale entries the helper listed (Local Review (Pre-Push) at 52047840 and f2ba60c, and the cold read at 6a0caa2d) were closed by later rounds and by these fixes. No open findings.
+
+### Findings
+
+### False positives
