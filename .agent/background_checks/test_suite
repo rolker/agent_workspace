@@ -728,7 +728,9 @@ cmd_run() {
                 # early would leave jq writing into a closed pipe, and
                 # pipefail would end the check.
                 [ -z "$SUMMARY" ] || why="$(jq -r '(.reason // "") | split("\n")[0]' <<< "$SUMMARY" | clean 150)"
-                [ -n "$why" ] || why="$(grep -E '[^[:space:]]' "$log" | tail -n 1 | clean 150)"
+                # Else the command's own last line: the log's first two
+                # lines are the check's header, never the command's word.
+                [ -n "$why" ] || why="$(command_output "$log" | { grep -E '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
                 fail_with "the test command could not run (exit 4): ${why:-no reason given}$(with_distros)"
                 ;;
             124)
@@ -785,7 +787,7 @@ cmd_run() {
             note="$note; summary: $BG_STATE/failing.summary.json"
             summary="$summary$(distro_summary)"
         else
-            summary="${summary}The test command exited $RC and $SUMMARY_WHY, so the finding is made from the exit code: $(tail -n 3 "$log" | clean 300)"
+            summary="${summary}The test command exited $RC and $SUMMARY_WHY, so the finding is made from the exit code: $(command_output "$log" | tail -n 3 | clean 300)"
         fi
     fi
     jq -nc --arg id "$key" --arg sha "$sha" --arg t "$title" --arg v "$verdict" --arg s "$summary" \
@@ -793,6 +795,11 @@ cmd_run() {
         '{id: $id, title: $t, verdict: $v,
           summary: $s, evidence: [{repo: $repo, ref: $sha, note: $n}], first_seen: $d}' \
         > "$BG_OUT/findings.jsonl"
+}
+
+# What the command wrote to <log>: all but the check's two header lines.
+command_output() {  # <log>
+    tail -n +3 "$1"
 }
 
 # "; distros: ..." from SUMMARY for a failed reason, or nothing.

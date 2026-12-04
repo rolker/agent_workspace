@@ -893,7 +893,7 @@ test_leftover_of_a_killed_run_reaped() {
 # tools/out.sh (a link out of the copy). The script records its arguments
 # (<d>/seen_args), its environment (<d>/seen_env), copies <d>/psum to its
 # --out as summary.json when present, and acts on <d>/pmode: exit
-# <d>/prc (default), `own124` (exit 124 at once), `hang` (ignores its
+# <d>/prc (default), `silent` (that exit, printing nothing), `own124` (exit 124 at once), `hang` (ignores its
 # deadline), `detach` (a detached process without the run's mark, removed
 # on TERM), `stubborn` (ignores TERM). Prints <d>.
 make_project_fixture() {
@@ -912,6 +912,7 @@ while [ $# -gt 0 ]; do
     case "$1" in --out) out="$2"; shift 2 ;; --deadline) dl="$2"; shift 2 ;; *) shift ;; esac
 done
 env | LC_ALL=C sort > "$d/seen_env"
+[ "$(cat "$d/pmode" 2>/dev/null)" = silent ] && exit "$(cat "$d/prc" 2>/dev/null || echo 0)"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 [ -e "$d/psum" ] && cp "$d/psum" "$out/summary.json"
@@ -1161,6 +1162,17 @@ test_project_exit4_long_reason() {
     assert_not_contains "nothing of the second line" "xxxxxxxx" "$(cat "$d/stderr")"
 }
 
+test_project_exit4_silent() {
+    echo "TEST: exit 4 with no summary.json reason and a command that printed nothing: 'no reason given', never the check's own log header"
+    local d
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    echo silent > "$d/pmode"; echo 4 > "$d/prc"
+    prun "$d"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "no reason given" "the test command could not run (exit 4): no reason given" "$(cat "$d/stderr")"
+    assert_not_contains "not the header's command line" "command: " "$(cat "$d/stderr")"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1293,6 +1305,7 @@ ALL_TESTS=(
     test_project_summary_unusable
     test_project_large_summary
     test_project_exit4_long_reason
+    test_project_exit4_silent
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )
