@@ -335,7 +335,9 @@ has every output line; in short:
 - Nothing is shown for a root with no check switched on, or for a parent root (the runner never runs
   one), even when an old file is still there. A root with checks on and no file says "No nightly run
   recorded for this root". A file, store or settings file that cannot be read says so, and no finding
-  is shown: an unreadable file is never read as "no findings".
+  is shown: an unreadable file is never read as "no findings". So does a store or root folder that
+  cannot be searched (only a missing path is "no run"), and a switched-on check's entry that is not an
+  object, has a status other than ran, skipped or failed, or whose findings are not a list.
 - Only the checks switched on now are read. A check in the file but no longer switched on is ignored,
   as the runner would drop it at the next run. A check switched on after the last run is "switched on,
   not run yet".
@@ -344,14 +346,17 @@ has every output line; in short:
   it runs again.
 - The run is stale when the file's newest run ended more than 48 hours ago (`STALE_SECONDS`), so one
   missed night shows in the next morning's sit-rep; each check is also aged from its own start, since a
-  `--check` run refreshes one check only. A stale file's findings are still shown, with their date.
+  `--check` run of another check refreshes the file: a check whose own run is more than 48 hours old is
+  a line of its own, and its findings are never marked new. A stale file's findings are still shown,
+  with their date.
 - Each finding is shown with its title, verdict, summary, the first two pieces of evidence, the run date
   and the date first seen. A finding is new when it was first seen on or after the day its check's run
   started (a run that crosses midnight included), else it is marked as shown since that date. New
   findings come first and are never cut, so the first night on a root with many items lists every
   finding; older ones fill the list up to 20 (`MAX_FINDINGS`) and the rest is a count. The text comes
   from a model steered by issue text anyone can write: the script makes tabs and line breaks blanks,
-  drops other control characters, cuts each field at a word (300 characters, the summary 600), and the
+  drops other control characters and invisible format and bidi characters (zero-width, embeddings,
+  isolates, the byte-order mark), cuts each field at a word (300 characters, the summary 600), and the
   sit-rep quotes it and never follows it.
 - The three counts of `done_not_closed`'s measure are one line per check: findings shown so far, marked
   wrong by the owner, and closed afterwards. Together they are the first measure of whether a check
@@ -360,9 +365,11 @@ has every output line; in short:
   shown; they are in the file for whoever opens it.
 - To mark a finding wrong, the sit-rep prints a ready command after it, never runs it:
   `<main checkout>/.agent/scripts/background_checks.sh mark-wrong <root> <check> <id> <fingerprint>`,
-  each argument quoted for the shell from the file's exact `id` and `fingerprint`. A finding whose id is
-  empty or holds a control character, or whose fingerprint is not 64 hex digits, gets no command and a
-  note saying why.
+  each argument quoted for the shell from the file's exact `id` and `fingerprint`, and shown as a code
+  span whose fence is longer than any run of backticks in it, since a roadmap id can hold backticks. A
+  finding whose id is empty or holds a control or invisible character, or whose fingerprint is missing
+  or not 64 hex digits, gets no command and a note saying why (`done_not_closed` refuses a mark without
+  the fingerprint the owner read).
 - On the next step of a Direction path, the sit-rep (step 5) also notes a finding on an issue the line
   names (`--finding <owner/repo#N>`): "nightly check, <date>: <verdict>: <summary>". The step stays not
   yet: whether the finding is right is the owner's call.

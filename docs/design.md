@@ -1192,10 +1192,10 @@ below, part (b) the first check, done-and-never-closed, and part (c) the sit-rep
   which only reads. It reads only the checks switched on now and nothing for a root with none on or a
   parent root; it shows under Problems each finding of a check that ran (new ones first and never cut,
   older ones up to 20), a failed or skipped check with its reason (its findings not shown), a check not
-  yet run, a run more than 48 hours old, a file it cannot read (never as "no findings"), and the three
-  counts of the measure; the next step of a path notes a finding on an issue its line names. Finding
-  text is cleaned and quoted as data. A finding's `mark-wrong` command is printed as an offer, built
-  from the file's exact id and fingerprint, never run.
+  yet run, a run (or one check's own run) more than 48 hours old, a file it cannot read (never as "no
+  findings"), and the three counts of the measure; the next step of a path notes a finding on an issue
+  its line names. Finding text is cleaned and quoted as data. A finding's `mark-wrong` command is
+  printed as an offer, built from the file's exact id and fingerprint, never run.
 
 **Target**
 

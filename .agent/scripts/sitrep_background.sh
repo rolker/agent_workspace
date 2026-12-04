@@ -27,7 +27,11 @@
 #                                   background_results not set, results.json
 #                                   unreadable, not JSON, schema not 1,
 #                                   checks not an object, or a switched-on
-#                                   check's entry malformed); no finding
+#                                   check's entry malformed: not an object,
+#                                   a status other than ran, skipped or
+#                                   failed, findings not a list of objects;
+#                                   or the store or the root's folder cannot
+#                                   be searched); no finding
 #                                   follows, never read as "no findings"
 #         background=ok             then the lines below
 #       With ok:
@@ -42,11 +46,17 @@
 #             ran, skipped, failed, or missing (switched on, not in the
 #             file: added after the last run). A --check run refreshes one
 #             check only, so each check has its own start and age.
+#         background_check_stale=<name>\t<started>\t<age hours>
+#             one per check in the file whose own start is more than
+#             STALE_SECONDS old while the file's newest run is not (another
+#             check's --check run refreshed the file); none when
+#             background_stale=yes, which covers every check.
 #         background_finding=<check>\t<id>\t<verdict>\t<first_seen>\t<run date>\t<new|old>\t<title>\t<summary>\t<url>\t<evidence>\t<fingerprint>
 #             one per finding of a switched-on check whose status is ran
 #             (a skipped or failed check's findings are not this night's).
 #             <run date> is the check's start date; new when first_seen is
-#             on or after it (a run crossing midnight included), else old.
+#             on or after it (a run crossing midnight included) and the
+#             check's own run is not stale, else old.
 #             Order: new first, then newest first_seen, ties by id. New ones
 #             are always printed; old ones fill up to MAX_FINDINGS (20)
 #             lines in all, and `background_findings_more=<k>` counts the
@@ -54,8 +64,9 @@
 #             joined by ` | `, with ` (+<k> more)`.
 #         background_finding_note=no mark-wrong offer: <why>
 #             right after a finding whose id is empty, not a string or holds
-#             a control character, or whose fingerprint is not 64 hex
-#             digits: its <id> and <fingerprint> are then printed empty.
+#             a control or invisible format character, or whose fingerprint
+#             is missing or not 64 hex digits (mark-wrong needs the text the
+#             owner read): its <id> and <fingerprint> are then printed empty.
 #         background_findings_more=<k>
 #         background_measure=<check>\t<shown>\t<marked_wrong>\t<closed_after>
 #             for a switched-on check that wrote a measure of those three
@@ -63,7 +74,9 @@
 #       <id> and <fingerprint> are printed exactly as in the file, so the
 #       mark-wrong offer matches. Every other value is text from a model and
 #       from issue text anyone can write: tabs, newlines and U+2028/U+2029
-#       become blanks, other control characters are dropped, and each field
+#       become blanks, other control characters and the invisible format and
+#       bidi characters (U+200B-U+200F, U+202A-U+202E, U+2066-U+2069,
+#       U+FEFF) are dropped, and each field
 #       is cut at a word at 300 characters (summary 600) with "…". Counts
 #       are not printed; they stay in the file.
 #
@@ -164,7 +177,20 @@ command -v jq >/dev/null 2>&1 || say "background=unknown (jq is not installed)"
 STORE="$(settings_get "$WS_MAIN" background_results)" || say "background=unknown (background_results is not set)"
 [[ "$STORE" == /* ]] || say "background=unknown (background_results is not an absolute path)"
 FILE="$STORE/$NAME/results.json"
-[[ -e "$FILE" || -L "$FILE" ]] || say "background=none (no background run recorded)"
+# Missing only when the file system says so: a store or root folder that
+# cannot be searched, or a path through a file, is unknown, never "no run".
+if [[ ! -e "$FILE" && ! -L "$FILE" ]]; then
+    for p in "$STORE" "$STORE/$NAME"; do
+        [[ ! -e "$p" || ( -d "$p" && -x "$p" ) ]] \
+            || say "background=unknown (results.json: $p cannot be searched)"
+    done
+    # -e is false for a path it could not look at as well: only "No such
+    # file or directory" from stat is a missing file.
+    err="$(LC_ALL=C stat -c %n -- "$FILE" 2>&1 >/dev/null)"
+    [[ "$err" == *"No such file or directory"* ]] \
+        || say "background=unknown (results.json: cannot be reached under $STORE)"
+    say "background=none (no background run recorded)"
+fi
 [[ -f "$FILE" && -r "$FILE" ]] || say "background=unknown (results.json: cannot be read)"
 
 NOW="${SITREP_BACKGROUND_NOW:-}"
@@ -176,13 +202,16 @@ if [[ -n "$FINDING" ]]; then
 fi
 
 read -r -d '' PROGRAM <<'JQ'
+# Invisible format and bidi characters: zero-width, marks, embeddings,
+# isolates, the byte-order mark.
+def hidden: (. >= 8203 and . <= 8207) or (. >= 8234 and . <= 8238) or (. >= 8294 and . <= 8297) or . == 65279;
 # Text from a model or an issue: tabs, newlines, U+2028/9 to blanks, other
-# control characters dropped.
+# control characters and hidden ones dropped.
 def clean:
   (if type == "string" then . elif . == null then "" else tojson end)
   | explode
   | map(if . == 9 or . == 10 or . == 13 or . == 8232 or . == 8233 then 32
-        elif . < 32 or (. >= 127 and . < 160) then empty else . end)
+        elif . < 32 or (. >= 127 and . < 160) or hidden then empty else . end)
   | implode;
 # Cut at a word past $n characters, with an ellipsis.
 def cut($n):
@@ -194,6 +223,7 @@ def cut($n):
 def txt($n): clean | cut($n);
 def has_control:
   explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233);
+def has_hidden: explode | any(hidden);
 # Epoch seconds of the runner's ISO time (YYYY-MM-DDTHH:MM:SS with Z or an
 # offset), else null.
 def epoch:
@@ -208,6 +238,7 @@ def epoch:
       end
   end;
 def hours: epoch as $t | if $t == null then "unknown" else ((($now - $t) / 3600) | floor | if . < 0 then 0 else . end | tostring) end;
+def stale_at: epoch as $t | $t != null and ($now - $t) > $stale;
 def day: if type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then .[:10] else "" end;
 def problem:
   if length != 1 then "results.json: not one JSON value"
@@ -216,9 +247,9 @@ def problem:
       elif $d.schema != 1 then "results.json: schema \($d.schema | tojson | txt(40)), not 1"
       elif ($d.checks | type) != "object" then "results.json: checks is not an object"
       else
-        ([$on[] as $c | $d.checks[$c] // empty | select(
-            (type != "object") or ((.status | type) != "string")
-            or ((.findings // []) | (type != "array") or any(.[]; type != "object")))] | length) as $bad
+        ([$on[] as $c | select($d.checks | has($c)) | $d.checks[$c] | select(
+            (type != "object") or ((.status | IN("ran", "skipped", "failed")) | not)
+            or ((.findings | type) != "array") or any(.findings[]; type != "object"))] | length) as $bad
         | if $bad > 0 then "results.json: a switched-on check's entry is malformed" else null end
       end
   end;
@@ -229,9 +260,10 @@ problem as $p
   else
     .[0] as $d
     # Findings of switched-on checks that ran this night.
-    | [ $on[] as $c | ($d.checks[$c] // null) | select(. != null and .status == "ran")
-        | (.started | day) as $run
-        | (.findings // [])[] | {check: $c, run: $run, f: .} ] as $all
+    | [ $on[] as $c | select($d.checks | has($c)) | $d.checks[$c] | select(.status == "ran")
+        | (.started | day) as $run | (.started | stale_at) as $old
+        | .findings[] | {check: $c, run: $run, old: $old, f: .} ] as $all
+    | ($d.finished | stale_at) as $file_stale
     | if $finding then
         $all[]
         | select((.f.id | type) == "string")
@@ -245,16 +277,19 @@ problem as $p
         "background_script=\($script)",
         "background_run=\($d.finished | txt(300))",
         "background_age_hours=\($d.finished | hours)",
-        (($d.finished | epoch) as $t | select($t != null and ($now - $t) > $stale) | "background_stale=yes"),
-        ( $on[] as $c | ($d.checks[$c] // null) as $e
+        (select($file_stale) | "background_stale=yes"),
+        ( $on[] as $c | (if $d.checks | has($c) then $d.checks[$c] else null end) as $e
           | if $e == null then
               "background_check=" + ([($c | txt(100)), "missing", "", "", "switched on, not yet run"] | join("\t"))
             else
               "background_check=" + ([($c | txt(100)), ($e.status | txt(40)), ($e.started | txt(60)),
                                       ($e.started | hours), ($e.reason | txt(300))] | join("\t"))
             end ),
+        ( select($file_stale | not) | $on[] as $c | select($d.checks | has($c)) | $d.checks[$c]
+          | select(.started | stale_at)
+          | "background_check_stale=" + ([($c | txt(100)), (.started | txt(60)), (.started | hours)] | join("\t")) ),
         ( $all
-          | map(. + {new: ((.f.first_seen | type) == "string" and .run != "" and .f.first_seen >= .run)})
+          | map(. + {new: ((.old | not) and (.f.first_seen | type) == "string" and .run != "" and .f.first_seen >= .run)})
           | sort_by([(if .new then 0 else 1 end), ((.f.first_seen | clean) | explode | map(-.)),
                      (.f.id | clean)])
           | (map(select(.new)) | length) as $nnew
@@ -264,8 +299,9 @@ problem as $p
               | (if ($f.id | type) != "string" then "id is not a string"
                  elif $f.id == "" then "id is empty"
                  elif ($f.id | has_control) then "id has a control character"
-                 elif ($f | has("fingerprint")) and $f.fingerprint != null
-                      and (($f.fingerprint | type) != "string" or ($f.fingerprint | test("^[0-9a-f]{64}$") | not))
+                 elif ($f.id | has_hidden) then "id has an invisible format character"
+                 elif ($f.fingerprint == null) then "no fingerprint"
+                 elif (($f.fingerprint | type) != "string" or ($f.fingerprint | test("^[0-9a-f]{64}$") | not))
                    then "fingerprint is not 64 hex digits"
                  else null end) as $why
               | (if ($f.evidence | type) == "array" then $f.evidence else [] end) as $ev
@@ -278,11 +314,11 @@ problem as $p
                     (if .new then "new" else "old" end),
                     ($f.title | txt(300)), ($f.summary | txt(600)), ($f.url | txt(300)),
                     ($evtext + (if ($ev | length) > 2 then " (+\(($ev | length) - 2) more)" else "" end)),
-                    (if $why == null and ($f.fingerprint | type) == "string" then $f.fingerprint else "" end)
+                    (if $why == null then $f.fingerprint else "" end)
                   ] | join("\t"))),
                 (select($why != null) | "background_finding_note=no mark-wrong offer: \($why)")),
             (length - $keep | select(. > 0) | "background_findings_more=\(.)") ),
-        ( $on[] as $c | ($d.checks[$c] // null) | select(type == "object" and has("measure")) | .measure as $m
+        ( $on[] as $c | select($d.checks | has($c)) | $d.checks[$c] | select(has("measure")) | .measure as $m
           | if ($m | type) == "object"
                and all(["shown", "marked_wrong", "closed_after"][]; ($m[.] | type) == "number" and $m[.] >= 0 and $m[.] == ($m[.] | floor))
             then "background_measure=" + ([($c | txt(100)), ($m.shown | tostring), ($m.marked_wrong | tostring), ($m.closed_after | tostring)] | join("\t"))

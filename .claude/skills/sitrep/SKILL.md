@@ -1038,9 +1038,12 @@ fi
 The nightly background checks' results for this root are one more fact,
 read once by the block below from the result file the nightly job wrote
 (`sitrep_background.sh`; its header gives the lines and rules). Nothing
-is fetched and no check is run. For each finding that has an id the
-block prints the `background_offer=` line after it: the `mark-wrong`
-command, built only from the printed `background_script`,
+is fetched and no check is run. For each finding that has an id and a
+fingerprint the block prints, after it, `background_offer=`, the
+`mark-wrong` command, and `background_offer_shown=`, the same command as
+a Markdown code span whose fence is longer than any run of backticks in
+it (an id can hold backticks), which is what the report prints. The
+command is built only from the printed `background_script`,
 `background_root`, check, `id` and `fingerprint` fields, each quoted for
 the shell (a `'` written `'\''`), so an id holding `'`, `$` or a
 backtick reaches `mark-wrong` exactly. The offer is printed, never run.
@@ -1060,7 +1063,18 @@ while IFS= read -r line; do
         background_finding=*)
             f="${line#background_finding=}"
             id="$(cut -f2 <<< "$f")"; fp="$(cut -f11 <<< "$f")"
-            [ -z "$id" ] || echo "background_offer=$(q "$script") mark-wrong $(q "$root") $(q "$(cut -f1 <<< "$f")") $(q "$id")${fp:+ $(q "$fp")}" ;;
+            [ -n "$id" ] && [ -n "$fp" ] || continue
+            cmd="$(q "$script") mark-wrong $(q "$root") $(q "$(cut -f1 <<< "$f")") $(q "$id") $(q "$fp")"
+            echo "background_offer=$cmd"
+            # As shown: a code span whose fence is longer than any run of
+            # backticks in the command, padded with one space each side.
+            n=0; rest="$cmd"; re='(`+)'
+            while [[ "$rest" =~ $re ]]; do
+                [ "${#BASH_REMATCH[1]}" -le "$n" ] || n="${#BASH_REMATCH[1]}"
+                rest="${rest#*"${BASH_REMATCH[1]}"}"
+            done
+            fence="$(printf '%*s' "$((n + 1))" '' | tr ' ' '`')"
+            echo "background_offer_shown=$fence $cmd $fence" ;;
     esac
 done <<< "$bg"
 ```
@@ -1182,14 +1196,19 @@ due", "recent" or "cannot tell" (a date or count is missing).
     the check runs again."; `skipped` the same with "skipped: <reason>";
     `missing` is "Nightly check <name>: switched on, not run yet". `ran`
     prints nothing of its own.
+  - A `background_check_stale=` line (check, started, age in hours) is
+    one line, "Nightly check <name> last ran <n> days ago (<date>)": its
+    own run is old even though another check ran since. Its findings are
+    from that old run and are never marked new.
   - Each `background_finding=` line (TAB fields: check, id, verdict,
     first seen, run date, new or old, title, summary, url, evidence,
     fingerprint) is one line: "Nightly check, <run date>: <title> looks
     <verdict>: <summary> Evidence: <evidence>. First seen <first
     seen>.", then the link when `url` is set, then "New." for `new` or
     "Shown since <first seen>." for `old`. Then the offer, the
-    `background_offer=` line after it, as written: "If this is wrong:
-    `<the command>` hides it until the item's text changes." A finding
+    `background_offer_shown=` line after it, exactly as written (its own
+    backticks included, never re-fenced): "If this is wrong: <the shown
+    command> hides it until the item's text changes." A finding
     followed by `background_finding_note=` gets no offer; say the note's
     reason instead ("no mark-wrong offer: <why>"). Never build the
     command yourself or from the finding's text.
@@ -1364,11 +1383,13 @@ Running: not looked up for the next step: <why: its line names no issue of this 
   (only when incomplete with no stale row and part_merged=0)
 - Nightly check, <run date>: <title> looks <done | partly done>:
   <summary> Evidence: <evidence>. First seen <date>. [<link>] <New. |
-  Shown since <date>.> If this is wrong: `<background_offer>` hides it
+  Shown since <date>.> If this is wrong: <background_offer_shown> hides it
   until the item's text changes. (one per finding, with "no mark-wrong
   offer: <why>" in place of the offer when a note says so)
 - <k> older nightly findings not shown (they are in the result file).
 - Nightly checks last ran <n> days ago (<date>). (only when stale)
+- Nightly check <name> last ran <n> days ago (<date>). (one per stale
+  check, only when the file is not stale)
 - No nightly run recorded for this root. (only when none)
 - Nightly check <name>: <failed | skipped>: <reason>. Findings from
   earlier nights are not shown until the check runs again.

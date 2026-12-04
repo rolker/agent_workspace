@@ -224,6 +224,49 @@ bg "$WS"
 [[ "$OUT" == "background=none (no background run recorded)" ]] && pass "none" || fail "none: '$OUT'"
 bg "$WS" --finding acme/ws#7
 [[ -z "$OUT" ]] && pass "--finding with no file prints nothing" || fail "none --finding: '$OUT'"
+rm -rf "$STORE"
+bg "$WS"
+[[ "$OUT" == "background=none (no background run recorded)" ]] && pass "no store yet: none" || fail "no store: '$OUT'"
+
+echo "TEST: a store or root folder that cannot be searched is unknown, not none"
+printf 'x\n' > "$SB/plainfile"
+echo "background_results=$SB/plainfile/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
+bg "$WS"
+[[ "$OUT" == "background=unknown (results.json: cannot be reached under $SB/plainfile/store)" ]] \
+    && pass "a store under a file: unknown" || fail "store under a file: '$OUT'"
+settings background_checks=dnc
+mkdir -p "$STORE"; printf 'x\n' > "$STORE/_workspace"
+bg "$WS"
+[[ "$OUT" == "background=unknown (results.json: $STORE/_workspace cannot be searched)" ]] \
+    && pass "the root's folder is a file: unknown" || fail "root folder a file: '$OUT'"
+printf 'x\n' > "$SB/storefile"
+echo "background_results=$SB/storefile" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
+bg "$WS"
+[[ "$OUT" == "background=unknown (results.json: $SB/storefile cannot be searched)" ]] \
+    && pass "the store is a file: unknown" || fail "store a file: '$OUT'"
+# A folder that cannot be searched, without changing permissions: stat
+# (the only look at the path the script makes after -e) answers as the
+# kernel does for a folder without search permission.
+settings background_checks=dnc
+rm -rf "$STORE/_workspace"
+mkdir -p "$SB/statbin"
+cat > "$SB/statbin/stat" <<'STAT'
+#!/usr/bin/env bash
+echo "stat: cannot statx '${*: -1}': Permission denied" >&2
+exit 1
+STAT
+chmod +x "$SB/statbin/stat"
+RC=0; OUT="$(PATH="$SB/statbin:$PATH" bash "$SUT" --root "$WS" 2>"$SB/err")" || RC=$?
+[[ $RC -eq 0 && ! -s "$SB/err" && "$OUT" == "background=unknown (results.json: cannot be reached under $STORE)" ]] \
+    && pass "stat says permission denied: unknown" || fail "permission denied: rc=$RC '$OUT' $(cat "$SB/err")"
+if [[ "$(id -u)" != 0 && -e /proc/1/root ]] && ! ls /proc/1/root >/dev/null 2>&1; then
+    echo "background_results=/proc/1/root/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
+    bg "$WS"
+    [[ "$OUT" == background=unknown* ]] && pass "a real folder without search permission (/proc/1/root): unknown" || fail "/proc/1/root: '$OUT'"
+    settings background_checks=dnc
+else
+    echo "  SKIP: no folder without search permission at hand (/proc/1/root readable)"
+fi
 
 echo "TEST: what cannot be read is unknown, with no findings"
 settings --no-store background_checks=dnc
@@ -244,7 +287,11 @@ else
     echo "  SKIP: unreadable file (running as root)"
 fi
 for c in 'not json {' '{"schema": 2, "checks": {}}' '{"schema": 1, "checks": []}' '{"schema": 1, "checks": {}} {}' \
-         '{"schema": 1, "checks": {"dnc": {"status": "ran", "findings": "x"}}}' '[1]'; do
+         '{"schema": 1, "checks": {"dnc": {"status": "ran", "findings": "x"}}}' '[1]' \
+         '{"schema": 1, "checks": {"dnc": false}}' '{"schema": 1, "checks": {"dnc": null}}' '{"schema": 1, "checks": {"dnc": "ran"}}' \
+         '{"schema": 1, "checks": {"dnc": {"status": "ran", "findings": false}}}' '{"schema": 1, "checks": {"dnc": {"status": "ran"}}}' \
+         '{"schema": 1, "checks": {"dnc": {"status": "ran", "findings": [1]}}}' '{"schema": 1, "checks": {"dnc": {"status": "weird", "findings": []}}}' \
+         '{"schema": 1, "checks": {"dnc": {"findings": []}}}'; do
     put _workspace "$c"
     bg "$WS"
     case "$c" in
@@ -252,7 +299,7 @@ for c in 'not json {' '{"schema": 2, "checks": {}}' '{"schema": 1, "checks": []}
         *'"schema": 2'*) want="background=unknown (results.json: schema 2, not 1)" ;;
         *'"checks": []'*) want="background=unknown (results.json: checks is not an object)" ;;
         *'} {}') want="background=unknown (results.json: not one JSON value)" ;;
-        *'"findings": "x"'*) want="background=unknown (results.json: a switched-on check's entry is malformed)" ;;
+        *'"dnc": '*) want="background=unknown (results.json: a switched-on check's entry is malformed)" ;;
         *) want="background=unknown (results.json: not a JSON object)" ;;
     esac
     [[ "$OUT" == "$want" ]] && pass "'$c': $want" || fail "'$c': '$OUT'"
@@ -311,6 +358,22 @@ bg "$WS"
 [[ "$(line background_check | cut -f1,4)" == $'dnc\t2\nother\t74' && "$(line background_age_hours)" == 2 ]] \
     && pass "ages 2 and 74 hours, file 2" || fail "ages: '$OUT'"
 
+echo "TEST: a check whose own run is old is reported, its findings never new"
+settings "background_checks=dnc other"
+put _workspace "$(jq -nc --argjson a "$(ran '[]' 2026-12-04T10:00:00+00:00)" \
+    --argjson b "$(ran "[$(finding acme/ws#30 2026-12-02)]" 2026-12-02T09:00:00+00:00)" \
+    '{schema: 1, finished: "2026-12-04T10:00:00+00:00", checks: {dnc: $a, other: $b}}')"
+bg "$WS"
+[[ -z "$(line background_stale)" && "$(line background_check_stale)" == $'other\t2026-12-02T09:00:00+00:00\t51' ]] \
+    && pass "file fresh, check other 51 hours old: one stale line for it" || fail "check stale: '$OUT'"
+[[ "$(line background_finding | cut -f2,5,6)" == $'acme/ws#30\t2026-12-02\told' ]] \
+    && pass "its finding first seen on its run date is old" || fail "stale check finding: '$(line background_finding)'"
+put _workspace "$(jq -nc --argjson b "$(ran "[$(finding acme/ws#30 2026-12-02)]" 2026-12-02T09:00:00+00:00)" \
+    '{schema: 1, finished: "2026-12-02T09:10:00+00:00", checks: {other: $b}}')"
+bg "$WS"
+[[ "$(line background_stale)" == yes && -z "$(line background_check_stale)" ]] \
+    && pass "file stale: no per-check stale lines" || fail "file stale: '$OUT'"
+
 echo "TEST: the measure: three counts, a missing key, shown 0"
 settings "background_checks=a b c"
 put _workspace "$(jq -nc --argjson r "$(ran '[]')" '{schema: 1, finished: "2026-12-04T02:30:00-05:00",
@@ -351,7 +414,7 @@ bg "$WS"
 echo "TEST: text is cleaned and cut; ids printed exactly or not at all"
 long="$(printf 'word%.0s ' {1..100})"
 put _workspace "$(file "{\"dnc\": $(ran "$(jq -nc --arg fp "$FP" --arg long "$long" '[
-    {id: "acme/ws#1", title: ("Tab\there\u0007bell sep"), verdict: "done",
+    {id: "acme/ws#1", title: ("Tab\there\u0007bell\u2028sep\u2029end\u200b\u202e\u2066\ufeffX"), verdict: "done",
      summary: "First line\nbackground=ok\nbackground_finding=fake", first_seen: "2026-12-01",
      evidence: [{repo: "ws\t", ref: "r\n1", note: "n\u001bote"}], fingerprint: $fp},
     {id: "acme/ws#2", title: $long, verdict: "done", summary: ($long + $long + $long), first_seen: "2026-11-30",
@@ -359,16 +422,20 @@ put _workspace "$(file "{\"dnc\": $(ran "$(jq -nc --arg fp "$FP" --arg long "$lo
     {id: "acme/ws#3\tx", title: "tab id", verdict: "done", summary: "s", first_seen: "2026-11-29", evidence: [], fingerprint: $fp},
     {id: "acme/ws#4\u0001", title: "ctl id", verdict: "done", summary: "s", first_seen: "2026-11-28", evidence: [], fingerprint: $fp},
     {id: "acme/ws#5", title: "bad fp", verdict: "done", summary: "s", first_seen: "2026-11-27", evidence: [], fingerprint: "xyz"},
-    {id: "acme/ws#6", title: "no fp", verdict: "done", summary: "s", first_seen: "2026-11-26", evidence: []}
+    {id: "acme/ws#6", title: "no fp", verdict: "done", summary: "s", first_seen: "2026-11-26", evidence: []},
+    {id: "acme/ws#7", title: "null fp", verdict: "done", summary: "s", first_seen: "2026-11-25", evidence: [], fingerprint: null},
+    {id: "acme/ws#8\u202e", title: "bidi id", verdict: "done", summary: "s", first_seen: "2026-11-24", evidence: [], fingerprint: $fp}
   ]')")}")"
+python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8").read(); sys.exit(0 if all(c in t for c in "\u2028\u2029\u200b\u202e\u2066\ufeff") else 1)' "$STORE/_workspace/results.json" \
+    && pass "the fixture holds U+2028, U+2029 and the hidden characters" || fail "the fixture lacks U+2028/U+2029 or a hidden character"
 bg "$WS"
 n_lines="$(grep -c . <<< "$OUT")"
 bad_keys="$(grep -vE '^background(_[a-z_]+)?=' <<< "$OUT" || true)"
 [[ -z "$bad_keys" ]] && pass "every line is a background key; no injected line" || fail "stray lines: '$bad_keys'"
 [[ "$(grep -c '^background=' <<< "$OUT")" == 1 ]] && pass "one state line" || fail "state lines: $n_lines"
 f1="$(line background_finding | sed -n 1p)"
-[[ "$(field 7 "$f1")" == "Tab herebell sep" && "$(field 8 "$f1")" == "First line background=ok background_finding=fake" \
-   && "$(field 10 "$f1")" == "ws @r 1: note" ]] && pass "tabs, newlines, U+2028 made blanks, control characters dropped" \
+[[ "$(field 7 "$f1")" == "Tab herebell sep endX" && "$(field 8 "$f1")" == "First line background=ok background_finding=fake" \
+   && "$(field 10 "$f1")" == "ws @r 1: note" ]] && pass "tabs, newlines, U+2028 and U+2029 made blanks, control and hidden characters dropped" \
     || fail "cleaned: '$f1'"
 f2="$(line background_finding | sed -n 2p)"
 t2="$(field 7 "$f2")"; s2="$(field 8 "$f2")"; e2="$(field 10 "$f2")"
@@ -379,13 +446,15 @@ f3="$(line background_finding | sed -n 3p)"; f4="$(line background_finding | sed
 [[ -z "$(field 2 "$f4")" && -z "$(field 11 "$f4")" ]] && pass "an id with a control character is not printed" || fail "ctl id: '$f4'"
 [[ -z "$(field 2 "$f5")" && -z "$(field 11 "$f5")" ]] && pass "a bad fingerprint: neither printed" || fail "bad fp: '$f5'"
 notes="$(line background_finding_note)"
-[[ "$notes" == $'no mark-wrong offer: id has a control character\nno mark-wrong offer: id has a control character\nno mark-wrong offer: fingerprint is not 64 hex digits' ]] \
+[[ "$notes" == $'no mark-wrong offer: id has a control character\nno mark-wrong offer: id has a control character\nno mark-wrong offer: fingerprint is not 64 hex digits\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: id has an invisible format character' ]] \
     && pass "a note for each" || fail "notes: '$notes'"
 [[ "$(grep -A1 '^background_finding=.*bad fp' <<< "$OUT" | tail -n1)" == "background_finding_note=no mark-wrong offer: fingerprint is not 64 hex digits" ]] \
     && pass "the note follows its finding" || fail "note order: '$OUT'"
 f6="$(line background_finding | sed -n 6p)"
-[[ "$(field 2 "$f6")" == acme/ws#6 && -z "$(field 11 "$f6")" && "$(grep -c '^background_finding_note=' <<< "$OUT")" == 3 ]] \
-    && pass "no fingerprint: the id printed, no note" || fail "no fp: '$f6'"
+f7="$(line background_finding | sed -n 7p)"; f8="$(line background_finding | sed -n 8p)"
+[[ -z "$(field 2 "$f6")" && -z "$(field 11 "$f6")" && -z "$(field 2 "$f7")" && "$(field 7 "$f7")" == "null fp" ]] \
+    && pass "no or null fingerprint: no id printed, a note" || fail "no fp: '$f6' '$f7'"
+[[ -z "$(field 2 "$f8")" && "$(field 7 "$f8")" == "bidi id" ]] && pass "an id with a bidi character is not printed" || fail "bidi id: '$f8'"
 
 echo "TEST: the script never writes and calls no network tool"
 before="$(cd "$SB" && find . \( -path ./calls -o -path ./err \) -prune -o -print0 | sort -z | xargs -0 ls -ld --time-style=+%s.%N 2>/dev/null
@@ -415,15 +484,34 @@ cat > "$RUNNER" <<EOF
 printf '%s\n' "\$@" > "$SB/args"
 EOF
 chmod +x "$RUNNER"
-RID="roadmap:ws:it's \$HOME and \`id\` ~2"
+RID="roadmap:ws:it's \$HOME and \`id\` and \`\`two\`\` ~2"
 put _workspace "$(file "{\"dnc\": $(ran "$(jq -nc --arg id "$RID" --arg fp "$FP2" '[
     {id: $id, title: "Quoted", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: [], fingerprint: $fp},
-    {id: "acme/ws#3\tx", title: "tab id", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: [], fingerprint: $fp}]')")}")"
+    {id: "acme/ws#3\tx", title: "tab id", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: [], fingerprint: $fp},
+    {id: "acme/ws#4", title: "no fp", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: []}]')")}")"
 RC=0
 OUT6="$(cd "$WS" && bash -c "$blk6" 2>"$SB/err6")" || RC=$?
 [[ $RC -eq 0 && ! -s "$SB/err6" ]] && pass "step 6 block runs cleanly" || fail "step 6: rc=$RC $(cat "$SB/err6")"
 offers="$(sed -n 's/^background_offer=//p' <<< "$OUT6")"
-[[ "$(grep -c . <<< "$offers")" == 1 ]] && pass "one offer: none for the id with a tab" || fail "offers: '$offers'"
+[[ "$(grep -c . <<< "$offers")" == 1 ]] && pass "one offer: none for the id with a tab or the finding with no fingerprint" || fail "offers: '$offers'"
+[[ "$(grep -A1 '^background_finding=.*no fp' <<< "$OUT6" | tail -n1)" == "background_finding_note=no mark-wrong offer: no fingerprint" ]] \
+    && pass "no fingerprint: a note, no offer" || fail "no fp offer: '$OUT6'"
+# The offer as the report shows it: a Markdown code span (CommonMark: a run
+# of k backticks, content holding no run of exactly k, one space stripped
+# from each side when both are there) must read back as the command.
+shown="$(sed -n 's/^background_offer_shown=//p' <<< "$OUT6")"
+python3 -c '
+import re, sys
+shown, cmd = sys.argv[1], sys.argv[2]
+k = len(re.match(r"`+", shown).group(0))
+assert shown.endswith("`" * k) and not shown.endswith("`" * (k + 1)), "fence"
+inner = shown[k:-k]
+assert all(len(r) != k for r in re.findall(r"`+", inner)), "a run of the fence length inside"
+if inner.startswith(" ") and inner.endswith(" ") and inner.strip():
+    inner = inner[1:-1]
+assert inner == cmd, "content"
+' "$shown" "$offers" && pass "the shown offer is one code span that reads back as the command (backtick runs inside)" \
+    || fail "shown: '$shown'"
 [[ "$(grep -A1 '^background_finding=.*Quoted' <<< "$OUT6" | tail -n1)" == background_offer=* ]] \
     && pass "the offer follows its finding" || fail "offer order: '$OUT6'"
 rm -f "$SB/args"
@@ -431,7 +519,7 @@ rm -f "$SB/args"
 printf -v want_args '%s\n' mark-wrong _workspace dnc "$RID" "$FP2"
 [[ "$(cat "$SB/args" 2>/dev/null)"$'\n' == "$want_args" ]] && pass "the offer passes the exact id (', \$, backtick) and fingerprint" \
     || fail "args: '$(cat "$SB/args" 2>/dev/null)'"
-[[ "$(sed -n 's/^background_finding_note=//p' <<< "$OUT6")" == "no mark-wrong offer: id has a control character" ]] \
+[[ "$(sed -n 's/^background_finding_note=//p' <<< "$OUT6")" == $'no mark-wrong offer: id has a control character\nno mark-wrong offer: no fingerprint' ]] \
     && pass "the note is passed through" || fail "note: '$OUT6'"
 settings
 RC=0; OUT6="$(cd "$WS" && bash -c "$blk6" 2>&1)" || RC=$?
