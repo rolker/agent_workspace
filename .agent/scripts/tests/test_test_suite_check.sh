@@ -116,6 +116,7 @@ echo "GH_TOKEN=${GH_TOKEN-unset}"
 echo "GITHUB_TOKEN=${GITHUB_TOKEN-unset}"
 echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK-unset}"
 echo "SSH_ASKPASS=${SSH_ASKPASS-unset}"
+echo "GIT_SSH_COMMAND=${GIT_SSH_COMMAND-unset}"
 echo "LANG=${LANG-unset}"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
@@ -126,6 +127,10 @@ echo x > "$HOME/written"
 echo x > written_in_copy
 if root="$(cat "$HOME/.claude/agent-workspace-root" 2>/dev/null)"; then echo x > "$root/leaked"; fi
 git push origin HEAD:refs/heads/pushed >/dev/null 2>&1; echo "push_rc=$?"
+# The whole copy made read-only, when asked for: rm -rf can then empty no
+# directory of it, its object directories included.
+if [ -e "$d/rodir" ]; then chmod -R a-w .; fi
+: > "$d/ran"
 case "$mode" in
     pass)
         echo "run_script_tests: all 3 suites passed in 1s"; exit 0 ;;
@@ -141,6 +146,16 @@ case "$mode" in
         echo "===== end of test_beta.sh ====="
         echo "run_script_tests: 2 of 3 suites failed in 1s: test_alpha.sh test_beta.sh" >&2
         exit 1 ;;
+    nobanner)
+        echo "boom: the runner itself broke"; exit 3 ;;
+    stubborn)
+        # Ignores TERM, as does the worker it starts (an ignored signal is
+        # inherited).
+        trap '' TERM
+        sleep 300 &
+        echo "$!" >> "$d/pids"
+        : > "$d/started"
+        wait ;;
     hang)
         # A worker in a session of its own, then a long wait.
         setsid sleep 300 < /dev/null > /dev/null 2>&1 &
@@ -163,6 +178,7 @@ run_check() {
     rm -rf "$d/out"; mkdir -p "$d/out"
     RC=0
     (cd "$d/out" && env HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
+        SSH_ASKPASS=/bin/true GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
         BG_ROOT_NAME="${ROOT_NAME:-_workspace}" BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" \
         BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
         BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_FETCH="${FETCH:-ok}" \
@@ -256,7 +272,7 @@ test_fail_then_same_then_pass_then_new() {
 }
 
 test_fetch_failed() {
-    echo "TEST: a failed fetch: skip with the reason on a commit already tested; run 'as last fetched' on a new one"
+    echo "TEST: a failed fetch: skip a commit that passed; carry a known failure (exit 0, not re-run); run 'as last fetched' on a new one"
     local d sha sha2
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     sha="$(git -C "$d/main" rev-parse origin/main)"
@@ -275,12 +291,27 @@ test_fetch_failed() {
     assert_contains "the log's first line says as last fetched" "commit $sha2 of main (main), main as last fetched (failed: Permission denied (publickey).)" "$(head -n 1 "$d/out/tests.log")"
     assert_contains "the finding says as last fetched" "main as last fetched" "$(jq -r .summary "$d/out/findings.jsonl")"
 
+    local first
+    first="$(cat "$d/out/findings.jsonl")"
+    rm -f "$d/started.log"
+    echo "$sha2 2026-01-02 2026-01-03" > "$d/state/failing"
     FETCH="failed: Permission denied (publickey)." run_check "$d"
-    assert_eq "the failing commit again: skipped" "75" "$RC"
-    assert_contains "the reason says what the last test found" "${sha2:0:12} already tested $(today): tests failed" "$REASON"
+    assert_eq "the failing commit again: ran (exit 0), so it stays in Problems" "0" "$RC"
+    assert_eq "no copy made, the tests not re-run" "no" "$([ -e "$d/out/tests.log" ] && echo yes || echo no)"
+    assert_eq "the same finding id" "$sha2" "$(jq -r .id "$d/out/findings.jsonl")"
+    assert_eq "its first_seen kept" "$(jq -r .first_seen <<< "$first")" "$(jq -r .first_seen "$d/out/findings.jsonl")"
+    assert_contains "marked not re-run, with the reason and date" "(not re-run: fetch failed (Permission denied (publickey).); last tested 2026-01-03)" "$(jq -r .summary "$d/out/findings.jsonl")"
+    assert_eq "counts say not re-run" '{"rerun":0}' "$(jq -c . "$d/out/counts.json")"
 
     FETCH="not fetched" run_check "$d"
-    assert_eq "not fetched on a tested commit: skipped too" "75" "$RC"
+    assert_eq "not fetched on a failing commit: carried too" "0" "$RC"
+    assert_contains "named as not fetched" "(not re-run: not fetched;" "$(jq -r .summary "$d/out/findings.jsonl")"
+
+    echo pass > "$d/ctl"
+    run_check "$d"
+    assert_eq "a pass removes the carried finding" "no" "$([ -e "$d/state/failing.json" ] && echo yes || echo no)"
+    FETCH="not fetched" run_check "$d"
+    assert_eq "not fetched on a commit that passed: skipped" "75" "$RC"
     assert_contains "named as not fetched" "not fetched; ${sha2:0:12} already tested" "$REASON"
 }
 
@@ -303,6 +334,8 @@ test_isolation() {
     assert_contains "GH_TOKEN unset" "GH_TOKEN=unset" "$log"
     assert_contains "GITHUB_TOKEN unset" "GITHUB_TOKEN=unset" "$log"
     assert_contains "SSH_AUTH_SOCK unset" "SSH_AUTH_SOCK=unset" "$log"
+    assert_contains "SSH_ASKPASS unset" "SSH_ASKPASS=unset" "$log"
+    assert_contains "ssh in batch mode, the caller's GIT_SSH_COMMAND not passed" "GIT_SSH_COMMAND=ssh -o BatchMode=yes" "$log"
     assert_contains "a git identity" "email=nightly-tests@localhost.invalid" "$log"
     assert_contains "origin is upstream, not the main checkout" "origin=$d/up.git" "$log"
     assert_not_contains "push failed" "push_rc=0" "$log"
@@ -362,6 +395,146 @@ test_term_leaves_nothing() {
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
 }
 
+# A git on <d>/bin that fails (exit 1) when its arguments contain
+# $FAILGIT, or sleeps 3 s first when they contain $SLOWGIT; else the real git.
+# shellcheck disable=SC2016  # the wrapper's text is written as is
+mkgitwrap() {
+    local d="$1" real
+    real="$(command -v git)"
+    mkdir -p "$d/bin"
+    {
+        echo '#!/usr/bin/env bash'
+        echo 'if [ -n "${FAILGIT:-}" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "wrapped git: refused $FAILGIT" >&2; exit 1; fi'
+        echo 'if [ -n "${SLOWGIT:-}" ] && [[ " $* " == *" $SLOWGIT "* ]]; then sleep 3; fi'
+        echo "exec '$real' \"\$@\""
+    } > "$d/bin/git"
+    chmod +x "$d/bin/git"
+}
+
+test_copy_failures() {
+    echo "TEST: every failure of the copy fails the check with its reason: no test runs, no finding, nothing left"
+    local d step
+    for step in "clone" "checkout" "set-url --push origin"; do
+        d="$(make_fixture)"; PIDFILES+=("$d/pids")
+        mkgitwrap "$d"
+        echo fail > "$d/ctl"
+        PATH="$d/bin:$PATH" FAILGIT="$step" run_check "$d"
+        assert_eq "$step: failed (exit 1)" "1" "$RC"
+        assert_contains "$step: the reason" "could not be made" "$(cat "$d/stderr")"
+        assert_eq "$step: the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+        assert_eq "$step: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+        assert_eq "$step: no failing state" "no" "$([ -e "$d/state/failing" ] && echo yes || echo no)"
+        assert_eq "$step: the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    done
+}
+
+test_cleanup_keeps_object_modes() {
+    echo "TEST: a copy left read-only: only directories are made writable; the main checkout's object modes are unchanged"
+    local d before after
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    : > "$d/rodir"
+    before="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
+    run_check "$d"
+    after="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "object modes unchanged" "$before" "$after"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
+test_user_git_config_not_used_for_the_copy() {
+    echo "TEST: the copy is made without the user's git config: a global hooksPath's hook does not run"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkdir -p "$d/hooks"
+    printf '#!/bin/sh\n: > "%s/hook_ran"\n' "$d" > "$d/hooks/post-checkout"
+    chmod +x "$d/hooks/post-checkout"
+    printf '[core]\n\thooksPath = %s/hooks\n' "$d" > "$d/realhome/.gitconfig"
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "no hook ran" "no" "$([ -e "$d/hook_ran" ] && echo yes || echo no)"
+}
+
+test_branch_and_dangling_origin_head() {
+    echo "TEST: origin/HEAD names the branch tested and the note; a dangling origin/HEAD falls back to origin/main"
+    local d w
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    w="$(mktemp -d -p "$SANDBOX")"
+    gitq clone --quiet "$d/up.git" "$w/c"
+    gitq -C "$w/c" push --quiet origin HEAD:dev
+    gitq -C "$d/main" fetch --quiet --no-write-fetch-head origin
+    git -C "$d/main" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/dev
+    FETCH="failed: x" run_check "$d"
+    assert_contains "dev as last fetched" "(dev), dev as last fetched (failed: x)" "$(head -n 1 "$d/out/tests.log")"
+    git -C "$d/main" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone
+    run_check "$d"
+    assert_eq "dangling: ran" "0" "$RC"
+    assert_contains "on origin/main" "(main)" "$(head -n 1 "$d/out/tests.log")"
+}
+
+test_no_banner_failure() {
+    echo "TEST: a failing command with no FAILED banner: a finding with its exit code and last lines"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    echo nobanner > "$d/ctl"
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "summary" "The test command exited 3 and named no failing suite:" "$(jq -r .summary "$d/out/findings.jsonl")"
+    assert_contains "with its last line" "boom: the runner itself broke" "$(jq -r .summary "$d/out/findings.jsonl")"
+}
+
+test_blank_command_and_leftovers_on_skip() {
+    echo "TEST: a blank BG_TEST_SUITE_CMD is no command; a killed run's copy is removed on a skip path too"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkdir -p "$d/state/work/x" "$d/state/work-home/y"
+    CMD="   " run_check "$d"
+    assert_eq "blank command (workspace root): the hook still replaces it, so skipped" "75" "$RC"
+    assert_eq "reason" "no test command for this root" "$REASON"
+    assert_eq "leftover copy removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    assert_eq "leftover work home removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
+}
+
+test_stubborn_command_stopped_inside_the_grace() {
+    echo "TEST: TERM to the check with a command that ignores TERM: done well inside the runner's 30 s grace, nothing left"
+    local d pid i rc=0 t0 secs
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    echo stubborn > "$d/ctl"
+    mkdir -p "$d/out"
+    (cd "$d/out" && exec env HOME="$d/realhome" BG_ROOT_NAME=_workspace BG_ROOT_PATH="$d/main" \
+        BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_FETCH=ok BG_TEST_SUITE_CMD="$d/stub $d" \
+        "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
+    pid=$!
+    for (( i = 0; i < 200; i++ )); do [ -e "$d/started" ] && break; sleep 0.1; done
+    t0="$(date +%s)"
+    kill -TERM "$pid"
+    wait "$pid" || rc=$?
+    secs=$(( $(date +%s) - t0 ))
+    assert_eq "ended by the signal (143)" "143" "$rc"
+    assert_eq "within 25 s of the TERM (${secs}s)" "yes" "$([ "$secs" -le 25 ] && echo yes || echo no)"
+    assert_eq "nothing left running" "none" "$(no_leftovers "$d")"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
+test_signal_before_the_command_starts() {
+    echo "TEST: TERM while the copy is being made: the tests never start, the copy is removed"
+    local d pid i rc=0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkgitwrap "$d"
+    mkdir -p "$d/out"
+    (cd "$d/out" && exec env PATH="$d/bin:$PATH" SLOWGIT=checkout HOME="$d/realhome" BG_ROOT_NAME=_workspace \
+        BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
+        BG_DEADLINE=$(( $(date +%s) + 600 )) BG_FETCH=ok BG_TEST_SUITE_CMD="$d/stub $d" \
+        "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
+    pid=$!
+    for (( i = 0; i < 100; i++ )); do [ -d "$d/state/work/.git" ] && break; sleep 0.1; done
+    kill -TERM "$pid"
+    wait "$pid" || rc=$?
+    assert_eq "failed (non-zero)" "yes" "$([ "$rc" -ne 0 ] && echo yes || echo no)"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
 test_describe() {
     echo "TEST: describe: no needs, a timeout, a summary; writes nothing"
     local out
@@ -380,6 +553,14 @@ ALL_TESTS=(
     test_no_test_command_and_no_origin
     test_deadline_cut_leaves_nothing
     test_term_leaves_nothing
+    test_copy_failures
+    test_cleanup_keeps_object_modes
+    test_user_git_config_not_used_for_the_copy
+    test_branch_and_dangling_origin_head
+    test_no_banner_failure
+    test_blank_command_and_leftovers_on_skip
+    test_stubborn_command_stopped_inside_the_grace
+    test_signal_before_the_command_starts
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
