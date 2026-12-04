@@ -428,7 +428,7 @@ done
 # a script that ignored the scope would have something to draw or write.
 SL_OPT_IN="$FAKE_HOME/.claude/agent-workspace-status-line"
 SL_AS="$WSC/.agent/scripts/agent_status.sh"
-printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
+printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=yours\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
     "$WSC" "$SL_AS" "$SL_AS" "$SL_AS" > "$SL_OPT_IN"
 mkdir -p "$FAKE_HOME/.claude/agent-status"
 printf 'the work\nWORKING: x\n' > "$FAKE_HOME/.claude/agent-status/guard-session"

@@ -90,8 +90,8 @@ source "$WS_ROOT/.agent/scripts/_project_registry.sh" 2>/dev/null || exit 0
 # --- the optional status line (issue 649) ----------------------------------
 # Prints the status line block for <dir> on an opted-in machine with
 # text=on, when the recorded statusline_command (the status_line_command.sh
-# the statusLine named at the last installer run; none for a user's own
-# statusLine) is an executable file now, when <dir> is in the status line's
+# the statusLine named at the last installer run; none only for a user's
+# own statusLine, recorded statusline=yours) is an executable file now, when <dir> is in the status line's
 # scope (status_line_in_scope, the one scope function the draw scripts and
 # agent_status.sh use too) and the recorded agent_status.sh is an
 # executable file at a literal absolute path (the installer refuses any
@@ -109,10 +109,16 @@ status_line_block() {  # <dir>
     [[ -f "$STATUS_LINE_OPT_IN_FILE" ]] || return 0
     [[ "$(status_line_opt_in_value text 2>/dev/null)" == on ]] || return 0
     # Only while the statusLine draws: the command it named at the last
-    # installer run must be an executable file now (none recorded: the
-    # user's own statusLine, which is theirs to keep drawing).
+    # installer run must be an executable file now. None recorded is the
+    # user's own statusLine, theirs to keep drawing, only when the record
+    # says statusline=yours; an ours or other record without the key (an
+    # earlier build's) names nothing that is known to draw.
     cmd="$(status_line_opt_in_value statusline_command 2>/dev/null)"
-    [[ -z "$cmd" || ( -f "$cmd" && -x "$cmd" ) ]] || return 0
+    if [[ -z "$cmd" ]]; then
+        [[ "$(status_line_opt_in_value statusline 2>/dev/null)" == yours ]] || return 0
+    else
+        [[ -f "$cmd" && -x "$cmd" ]] || return 0
+    fi
     status_line_in_scope "$WS_ROOT" "$1" || return 0
     path="$(status_line_opt_in_value agent_status 2>/dev/null)" || return 0
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 0

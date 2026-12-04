@@ -354,9 +354,11 @@ echo "demo single_project $PROOT worktrees=$WTD" > "$WSC/.agent/projects.local"
 places=("$WSC" "$WSC/worktrees/workspace/issue-workspace-1" "$PROOT" "$WTD/issue-demo-1" "$OUTSIDE")
 declare -A before=()
 for p in "${places[@]}"; do before["$p"]="$(run_hook "$p")"; done
-write_opt_in() {  # <text on|off|held> [agent_status path]
-    printf 'checkout=%s\nagent_status=%s\ntext=%s\nstatusline=ours\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
-        "$WSC" "${2:-$AS_PATH}" "$1" "${2:-$AS_PATH}" "${2:-$AS_PATH}" > "$OPT_IN"
+# The record the installer writes for the user's own statusLine: no
+# statusline_command= key, so the hook makes no file test.
+write_opt_in() {  # <text on|off|held> [agent_status path] [statusline ours|yours|other]
+    printf 'checkout=%s\nagent_status=%s\ntext=%s\nstatusline=%s\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
+        "$WSC" "${2:-$AS_PATH}" "$1" "${3:-yours}" "${2:-$AS_PATH}" "${2:-$AS_PATH}" > "$OPT_IN"
 }
 
 # text=held (the installer's record when statusLine names a checkout no
@@ -410,6 +412,7 @@ out=$(run_hook "$OUTSIDE"); rc=$?
 SLC="$SANDBOX/sl-cmd/status_line_command.sh"
 mkdir -p "$(dirname "$SLC")"
 printf '#!/bin/sh\n' > "$SLC"; chmod +x "$SLC"
+write_opt_in on "$AS_PATH" ours
 printf 'statusline_command=%s\n' "$SLC" >> "$OPT_IN"
 [[ "$(run_hook "$WSC")" == "$block" ]] && pass "the recorded statusLine command is an executable file: the block is printed" \
     || fail "recorded statusLine command executable: block not printed"
@@ -424,6 +427,19 @@ done
 rm -f "$SLC"
 out=$(run_hook "$WSC")
 [[ -z "$out" ]] && pass "the recorded statusLine command is gone now: no block" || fail "recorded statusLine command gone (out=${out:0:200})"
+# A record with no statusline_command= is the user's own statusLine only
+# when it says statusline=yours; an ours or other record without the key
+# (written by an earlier build of this branch) names nothing to test, so
+# nothing is known to draw the line and no block is printed.
+for k in ours other; do
+    write_opt_in on "$AS_PATH" "$k"
+    same=1
+    for p in "${places[@]}"; do
+        [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || same=0
+    done
+    [[ "$same" -eq 1 ]] && pass "statusline=$k with no statusline_command=: no block anywhere" \
+        || fail "statusline=$k with no statusline_command= printed the block"
+done
 write_opt_in on
 
 # Off a registered root, the block follows the one scope function
