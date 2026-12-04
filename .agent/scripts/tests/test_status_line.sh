@@ -198,7 +198,18 @@ as "$WSC" s8 "w" "WORKING: x" >/dev/null 2>&1
 [[ -e "$STATUS_DIR/.s8.dir" && ! -e "$STATUS_DIR/.gone-session.dir" ]] \
     && pass "the prune keeps the writing session's own folder record however old, and removes another's" \
     || fail "prune of folder records (own: $([[ -e "$STATUS_DIR/.s8.dir" ]] && echo kept || echo gone), other: $([[ -e "$STATUS_DIR/.gone-session.dir" ]] && echo kept || echo gone))"
-rm -f "$STATUS_DIR/.s8.dir"
+# Each write refreshes the writing session's own record, so a session that
+# is still writing keeps it when another session's write prunes.
+[[ -n "$(find "$STATUS_DIR/.s8.dir" -mmin -60 2>/dev/null)" ]] \
+    && pass "a write refreshes the session's own folder record" \
+    || fail "the session's own folder record was not refreshed by its write"
+touch -d '8 days ago' "$STATUS_DIR/.s8.dir"
+as "$WSC" s8 "w" "WORKING: x" >/dev/null 2>&1
+as "$WSC" s9 "w" "WORKING: x" >/dev/null 2>&1
+[[ -e "$STATUS_DIR/.s8.dir" ]] \
+    && pass "another session's write keeps a record its session refreshed by writing" \
+    || fail "another session's write pruned a record its session had just written through"
+rm -f "$STATUS_DIR/.s8.dir" "$STATUS_DIR/s9"
 
 # The scope agent_status.sh uses is the one the line is drawn by: the
 # session's folder, as the draw script records it on its first draw in
