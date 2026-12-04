@@ -26,6 +26,8 @@
 #                                   not be read (a root not decided, an
 #                                   invalid project settings file, a
 #                                   malformed registry, jq missing,
+#                                   python3 missing when results.json is
+#                                   not there,
 #                                   background_results not set, results.json
 #                                   unreadable, not JSON, schema not 1,
 #                                   checks not an object, or a switched-on
@@ -199,16 +201,21 @@ if [[ ! -e "$FILE" && ! -L "$FILE" ]]; then
         [[ ! -e "$p" || ( -d "$p" && -x "$p" ) ]] \
             || say "background=unknown (results.json: $p cannot be searched)"
     done
-    # -e is false for a path it could not look at as well, so a not-found
-    # answer proves nothing unless the folder holding it can be searched.
-    # Walk up to the nearest path that exists: when it is a folder that
-    # can be searched, nothing below it exists and the file is missing;
-    # anything else (a folder without search permission, a file, a
-    # dangling symlink) is unknown. Decided from the file system's state,
-    # never from a tool's message (#691).
-    p="$FILE"
-    while [[ ! -e "$p" && ! -L "$p" ]]; do p="$(dirname -- "$p")"; done
-    [[ -d "$p" && -x "$p" ]] \
+    # -e is false for a path it could not look at as well (a folder
+    # without search permission, a name too long, a loop of links), so
+    # missing is the kernel's own answer: lstat failing with ENOENT, read
+    # as an errno, never from a tool's message (#691). Any other failure
+    # is unknown.
+    command -v python3 >/dev/null 2>&1 || say "background=unknown (python3 is not installed)"
+    rc=0
+    python3 -I -c 'import os, sys
+try:
+    os.lstat(sys.argv[1])
+except FileNotFoundError:
+    sys.exit(3)
+except OSError:
+    sys.exit(4)' "$FILE" 2>/dev/null || rc=$?
+    [[ $rc -eq 3 ]] \
         || say "background=unknown (results.json: cannot be reached under $STORE)"
     say "background=none (no background run recorded)"
 fi

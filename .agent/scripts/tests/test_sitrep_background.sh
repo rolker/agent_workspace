@@ -289,6 +289,15 @@ if [[ "$(id -u)" != 0 ]]; then
 else
     echo "  SKIP: chmod 000 cases: running as root, which searches any folder"
 fi
+# Review suggestion (#691): a lookup that fails for another reason than a
+# missing name is unknown, though every folder that exists can be searched:
+# here a name past NAME_MAX (ENAMETOOLONG).
+long="$(printf 'n%.0s' {1..300})"
+echo "background_results=$SB/$long/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
+bg "$WS"
+[[ "$OUT" == "background=unknown (results.json: cannot be reached under $SB/$long/store)" ]] \
+    && pass "a name too long: unknown, not none" || fail "name too long: '${OUT:0:120}'"
+settings background_checks=dnc
 if [[ "$(id -u)" != 0 && -e /proc/1/root ]] && ! ls /proc/1/root >/dev/null 2>&1; then
     echo "background_results=/proc/1/root/store" > "$AGENT_SETTINGS_FILE"; echo "background_checks=dnc" >> "$AGENT_SETTINGS_FILE"
     bg "$WS"

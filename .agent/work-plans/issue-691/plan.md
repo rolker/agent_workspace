@@ -89,6 +89,10 @@ Atomic commits in this order; each fix's test fails before the fix.
    in other words changes nothing (failed before); a `chmod 000` run
    folder -> `unknown`; `chmod 000` on the store's parent -> `unknown`
    (the regression the plain `-e` test would cause); skipped as root.
+   Revised after the pre-push review: the walk-up read a name too long
+   (ENAMETOOLONG) as missing, so missing is now `lstat` failing with
+   ENOENT, read as an errno through `python3` (no message read); any other
+   failure is `unknown`, with a test for a name past NAME_MAX.
 6. **The rule where reviews read it.** Extend the "Enforce what matters, as
    simply as possible" row of
    `.agent/knowledge/principles_review_guide.md` (Adherence: a check decides
