@@ -1061,12 +1061,12 @@ done
 INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
 has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
-has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's 2026-12-04 words, the earlier ones kept as superseded history" \
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's 2026-12-04 words, what still holds apart from what was dropped" \
     'The host runs no full pre-commit pass of its own, neither before the push nor before the merge question nor on the owner'"'"'s merge answer.' \
     'under `never` (the workspace'"'"'s setting) no CI wait and no local pass hold the merge (a review check-run still in progress and the owner'"'"'s answer still do)' \
     '"This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; offered options, he chose "Drop it now", knowing GitHub CI runs on `main` after the merge (owner, 2026-12-04, issue 696).' \
-    'Superseded history: "yes, do the third option on both machines" and "yes, one local run before a pr" (owner, 2026-11-13)' \
-    'issue 696 removed both.'
+    'Still in force: "yes, do the third option on both machines" (owner, 2026-11-13: the SKIP on every commit and the pass'"'"'s own suites)' \
+    'now carried by the dispatched pass that changes the tool. Dropped by issue 696: "yes, one local run before a pr" (owner, 2026-11-13)'
 # Issue 696: nothing that drives the loop, and no current design text,
 # keeps the host's full pass. The checks look for its structural markers,
 # not for phrases: the pass's own command (`pre-commit run`, or the main
