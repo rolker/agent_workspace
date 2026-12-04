@@ -12,6 +12,9 @@
 #               the background-check runner's settings (issue #644; each
 #               one in .agent/settings.local.example and the header of
 #               background_checks.sh)
+#   background_max_items
+#               the done_not_closed check's cap on items judged per night
+#               (default 60; .agent/background_checks/done_not_closed)
 #
 # The file is READ, never sourced: a value such as `$(cmd)` is returned as
 # text and never executed.

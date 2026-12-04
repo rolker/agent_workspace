@@ -416,7 +416,7 @@ def test_without_colcon_build_says_so_before_any_layer(system, stub, tmp_path, m
     empty = tmp_path / "empty"
     empty.mkdir()
     monkeypatch.setenv("PATH", str(empty))
-    monkeypatch.setattr(build.sys, "executable", str(empty / "python3"))
+    monkeypatch.setattr(sys, "executable", str(empty / "python3"))
     assert run(system, "build") == 1
     assert "`colcon` is not found on PATH" in capsys.readouterr().err
     assert not (system / ".repos-manifest/built-jazzy.yaml").exists()
@@ -628,7 +628,7 @@ def test_colcon_is_not_taken_from_an_empty_or_relative_path_entry(
     os.chmod(rel / "colcon", 0o755)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setattr(build.sys, "executable", str(empty / "python3"))
+    monkeypatch.setattr(sys, "executable", str(empty / "python3"))
     monkeypatch.setenv("PATH", os.pathsep.join(["relbin", ""]))
     assert run(system, "build") == 1
     assert "`colcon` is not found on PATH" in capsys.readouterr().err

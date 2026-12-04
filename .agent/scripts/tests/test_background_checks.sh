@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
 EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
-unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT
+unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
 
 PASS=0
 FAIL=0
@@ -412,14 +412,20 @@ test_deadline_inside_a_check() {
     mkcheck "$d" long 'needs:\ntimeout: 3600\n' '        sleep 100'
     mkcheck "$d" after 'needs:\n' '        exit 0'
     make_single_project "$d" alpha after >/dev/null
-    settings "$d" "background_checks=long after" background_run_limit=6
+    # A limit of 15 s, not less: the time before `long` starts (listing
+    # the roots, the first snapshot, describe) comes out of it, and under
+    # load a limit of 6 s left `long` under its 1 s floor (skipped, not
+    # cut). `long` still sleeps far past the limit, and the run must still
+    # end within 3 s of it.
+    local limit=15
+    settings "$d" "background_checks=long after" background_run_limit=$limit
     t0="$(date +%s)"
     BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1
     took=$(( $(date +%s) - t0 ))
     assert_eq "long: cut by the run limit" "failed: run time limit reached" "$(st "$d" _workspace long)"
     assert_eq "after: not started" "skipped: run time limit reached" "$(st "$d" _workspace after)"
     assert_eq "the next root still gets its file" "skipped: run time limit reached" "$(st "$d" alpha after)"
-    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le 9 ] && echo yes || echo no)"
+    assert_eq "the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
 }
 
 # ---- Lock ----
@@ -607,6 +613,16 @@ test_mark_wrong() {
     bg "$d" mark-wrong _workspace example "repo:ws" >/dev/null 2>&1 || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "the id reached the check's state" "repo:ws" "$(cat "$d/store/_workspace/state/example/marked_wrong")"
+    # A fingerprint, when given, is passed on after the id (round 16);
+    # anything but 64 hex digits is a usage error.
+    local fp
+    fp="$(printf 'a%.0s' $(seq 64))"
+    rc=0; bg "$d" mark-wrong _workspace example "repo:ws2" "$fp" >/dev/null 2>&1 || rc=$?
+    assert_eq "with a fingerprint: exit 0" "0" "$rc"
+    assert_eq "the fingerprint reached the check" "repo:ws2 $fp" \
+        "$(tail -n 1 "$d/store/_workspace/state/example/marked_wrong")"
+    rc=0; bg "$d" mark-wrong _workspace example "repo:ws2" "xyz" >/dev/null 2>&1 || rc=$?
+    assert_eq "a bad fingerprint: usage error" "1" "$rc"
     rc=0; out="$(bg "$d" mark-wrong _workspace nothing "x#1" 2>&1)" || rc=$?
     assert_eq "unsupported: exit 1" "1" "$rc"
     assert_contains "says it does not take mark-wrong" "does not take mark-wrong" "$out"
@@ -901,10 +917,12 @@ test_parent_root_and_root_filter() {
     echo "background_checks=example" > "$d/ws/.agent/projects.d/inst"
     settings "$d" background_checks=example
     bg "$d" run --root inst >/dev/null 2>&1 || true
-    assert_eq "--root inst: only inst's file" "inst" "$(cd "$d/store" && ls)"
+    # The store is listed under LC_ALL=C: a locale's collation can sort
+    # "_workspace" after "inst" (GNU ls in en_US.UTF-8 ignores the "_").
+    assert_eq "--root inst: only inst's file" "inst" "$(cd "$d/store" && LC_ALL=C ls)"
     assert_eq "inst ran" "ran: " "$(st "$d" inst example)"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "a whole run: no file for the parent" "_workspace inst" "$(cd "$d/store" && ls | tr '\n' ' ' | sed 's/ $//')"
+    assert_eq "a whole run: no file for the parent" "_workspace inst" "$(cd "$d/store" && LC_ALL=C ls | tr '\n' ' ' | sed 's/ $//')"
     out="$(bg "$d" mark-wrong fam example "x#1" 2>&1)" || rc=$?
     assert_eq "mark-wrong on the parent: exit 1" "1" "$rc"
     assert_contains "says it is a parent root" "is a parent root" "$out"
@@ -999,14 +1017,18 @@ test_skip_reason_regular_file() {
 }
 
 test_mark_wrong_without_bg_out() {
-    echo "TEST: mark-wrong does not pass an exported BG_OUT through"
+    echo "TEST: mark-wrong does not pass an exported BG_OUT through, and gets BG_RESULTS, the root's result file; a finding's own field is kept"
     local d
     d="$(make_sandbox)"
-    mkcheck "$d" mw 'needs:\nmark_wrong: yes\n' '        exit 0'
-    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) echo "${BG_OUT-unset}" > "$BG_STATE\/seen" ;;\n    *) exit 64 ;;/' "$d/checks/mw"
+    mkcheck "$d" mw 'needs:\nmark_wrong: yes\n' '        echo "{\"id\":\"x#1\",\"title\":\"t\",\"verdict\":\"v\",\"summary\":\"s\",\"evidence\":[],\"first_seen\":\"2026-12-02\",\"own\":\"kept\"}" > "$BG_OUT/findings.jsonl"'
+    sed -i 's/^    \*) exit 64 ;;$/    mark-wrong) echo "${BG_OUT-unset}" > "$BG_STATE\/seen"; echo "${BG_RESULTS-unset}" > "$BG_STATE\/results" ;;\n    *) exit 64 ;;/' "$d/checks/mw"
     settings "$d" "background_checks=mw"
-    BG_OUT=/somewhere bg "$d" mark-wrong _workspace mw "x#1" >/dev/null 2>&1 || true
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a finding's own field is kept" "kept" "$(res "$d" _workspace '.checks.mw.findings[0].own')"
+    BG_OUT=/somewhere BG_RESULTS=/elsewhere bg "$d" mark-wrong _workspace mw "x#1" >/dev/null 2>&1 || true
     assert_eq "BG_OUT is unset in mark-wrong" "unset" "$(cat "$d/store/_workspace/state/mw/seen" 2>&1)"
+    assert_eq "BG_RESULTS is the root's result file" "$d/store/_workspace/results.json" \
+        "$(cat "$d/store/_workspace/state/mw/results" 2>&1)"
 }
 
 test_finding_fields_required() {
@@ -1020,6 +1042,63 @@ test_finding_fields_required() {
     assert_contains "id only: failed" "failed: findings.jsonl has a line that is not a finding" "$(st "$d" _workspace idonly)"
     assert_contains "evidence not a list: failed" "failed: findings.jsonl has a line that is not a finding" "$(st "$d" _workspace badevidence)"
     assert_eq "example's findings pass" "ran: " "$(st "$d" _workspace example)"
+}
+
+test_evidence_and_first_seen_validated() {
+    echo "TEST: each evidence entry is an object with a string repo, ref and note; first_seen is a real YYYY-MM-DD date"
+    local d name ev fs
+    d="$(make_sandbox)"
+    # <name> writes one finding with the evidence list <ev> and first_seen <fs>.
+    badcheck() {
+        local name="$1" ev="$2" fs="$3"
+        printf '{"id":"a","title":"t","verdict":"v","summary":"s","evidence":%s,"first_seen":"%s"}\n' "$ev" "$fs" > "$d/$name.jsonl"
+        mkcheck "$d" "$name" 'needs:\n' "        cp '$d/$name.jsonl' \"\$BG_OUT/findings.jsonl\""
+    }
+    badcheck evnotobj '["abc"]' 2026-12-02
+    badcheck evnonote '[{"repo":"r","ref":"abc"}]' 2026-12-02
+    badcheck evnumref '[{"repo":"r","ref":12,"note":"n"}]' 2026-12-02
+    badcheck fsword '[]' yesterday
+    badcheck fsrange '[]' 2026-13-40
+    badcheck fsfeb '[]' 2026-02-31
+    badcheck fsshort '[]' 2026-2-3
+    badcheck good '[{"repo":"r","ref":"abc1234","note":"n"}]' 2024-02-29
+    settings "$d" "background_checks=evnotobj evnonote evnumref fsword fsrange fsfeb fsshort good example"
+    bg "$d" run >/dev/null 2>&1 || true
+    for name in evnotobj evnonote evnumref; do
+        assert_eq "$name: failed, names evidence" \
+            "failed: findings.jsonl has a finding whose evidence holds an entry that is not an object with a string repo, ref and note" \
+            "$(st "$d" _workspace "$name")"
+    done
+    for name in fsword fsrange fsfeb fsshort; do
+        assert_eq "$name: failed, names first_seen" \
+            "failed: findings.jsonl has a finding whose first_seen is not a date written YYYY-MM-DD" \
+            "$(st "$d" _workspace "$name")"
+    done
+    assert_eq "a good entry and a leap day pass" "ran: " "$(st "$d" _workspace good)"
+    assert_eq "the example check stays valid" "ran: " "$(st "$d" _workspace example)"
+}
+
+test_bg_deadline_exported() {
+    echo "TEST: BG_DEADLINE is the epoch second the runner cuts the check: within its timeout, or the run's cut when that is sooner"
+    local d t0 v
+    d="$(make_sandbox)"
+    mkcheck "$d" deadline 'needs:\ntimeout: 500\n' '        echo "$BG_DEADLINE" > "$BG_STATE/deadline"'
+    settings "$d" "background_checks=deadline"
+    t0="$(date +%s)"
+    bg "$d" run >/dev/null 2>&1
+    v="$(cat "$d/store/_workspace/state/deadline/deadline" 2>&1)"
+    assert_eq "a whole number" "yes" "$([[ "$v" =~ ^[0-9]+$ ]] && echo yes || echo no)"
+    assert_eq "within the check's timeout from now (t0=$t0, value $v)" "yes" \
+        "$([[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt "$t0" ] && [ "$v" -le $(( $(date +%s) + 500 )) ] && [ "$v" -ge $(( t0 + 490 )) ] && echo yes || echo no)"
+
+    # A run limit of 200 s: the effective limit is 200 less the grace (30)
+    # and what is kept back (at least 31 s), well under the declared 500.
+    settings "$d" "background_checks=deadline" background_run_limit=200
+    t0="$(date +%s)"
+    bg "$d" run >/dev/null 2>&1
+    v="$(cat "$d/store/_workspace/state/deadline/deadline" 2>&1)"
+    assert_eq "the run's cut, not the declared timeout (t0=$t0, value $v)" "yes" \
+        "$([[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt "$t0" ] && [ "$v" -le $(( t0 + 200 - 30 - 31 + 2 )) ] && echo yes || echo no)"
 }
 
 test_snapshot_diff_collation() {
@@ -1168,7 +1247,7 @@ test_signal_after_check_exited() {
     mkcheck "$d" finisher 'needs:\n' "        cp '$d/findings' \"\$BG_OUT/findings.jsonl\"; touch '$marker'"
     mkcheck "$d" after 'needs:\n' '        exit 0'
     settings "$d" "background_checks=finisher after"
-    finding() { printf '{"id":"%s","title":"t","verdict":"v","summary":"s","first_seen":"f","evidence":[]}\n' "$1" > "$d/findings"; }
+    finding() { printf '{"id":"%s","title":"t","verdict":"v","summary":"s","first_seen":"2026-12-02","evidence":[]}\n' "$1" > "$d/findings"; }
     finding old
     bg "$d" run >/dev/null 2>&1 || true
     rm -f "$marker"
@@ -1318,6 +1397,230 @@ EOF
     assert_eq "describe was cut, the second snapshot finished" "failed: describe failed (exit 137)" "$(st "$d" _workspace slowdesc)"
 }
 
+# ---- Part (d): the cap on the snapshot retaken after a signal ----
+
+# A stub git in <d>/stubbin that sleeps <secs> in `git status` once
+# <d>/slow exists, and otherwise runs the real git.
+make_slow_git() {
+    local d="$1" secs="$2" real
+    real="$(command -v git)"
+    mkdir -p "$d/stubbin"
+    cat > "$d/stubbin/git" <<EOF
+#!/usr/bin/env bash
+case " \$* " in *" status "*) [ -e '$d/slow' ] && sleep $secs ;; esac
+exec '$real' "\$@"
+EOF
+    chmod +x "$d/stubbin/git"
+}
+
+test_stop_snapshot_capped() {
+    echo "TEST: after a signal the retaken second snapshot is capped; one cut so is failed, never unchanged"
+    local d marker t0 took rc
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    make_slow_git "$d" 20
+    settings "$d" background_checks=finisher
+    # The check exits 0 and arms both the slow git status and the signal
+    # hook, so the signal comes once the check has exited and the second
+    # snapshot is retaken in the foreground.
+    mkcheck "$d" finisher 'needs:\n' "        touch '$d/slow' '$marker'"
+    t0="$(date +%s)"
+    rc=0; PATH="$d/stubbin:$PATH" BG_KILL_GRACE=1 BG_STOP_SNAPSHOT_CAP=1 \
+        BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the runner exits 143" "143" "$rc"
+    assert_eq "the stop ends within the cap and the grace (took ${took}s)" "yes" "$([ "$took" -lt 12 ] && echo yes || echo no)"
+    assert_eq "the cut retake is failed" "failed: the backstop's second snapshot did not finish (exit 124)" "$(st "$d" _workspace finisher)"
+    assert_eq "the root's file is written" "yes" "$([ -f "$d/store/_workspace/results.json" ] && echo yes || echo no)"
+}
+
+test_stop_snapshot_cap_only_after_signal() {
+    echo "TEST: without a signal the second snapshot is not capped: one slower than the cap completes"
+    local d rc
+    d="$(make_sandbox)"
+    make_slow_git "$d" 3
+    settings "$d" background_checks=finisher
+    mkcheck "$d" finisher 'needs:\n' "        touch '$d/slow'"
+    rc=0; PATH="$d/stubbin:$PATH" BG_KILL_GRACE=1 BG_STOP_SNAPSHOT_CAP=1 bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "the runner exits 0" "0" "$rc"
+    assert_eq "the slow snapshot completed" "ran: " "$(st "$d" _workspace finisher)"
+}
+
+test_stop_snapshot_cap_in_header() {
+    echo "TEST: the runner's header states the stop-snapshot cap by name"
+    local header
+    header="$(sed -n '1,/^set -euo pipefail/p' "$REAL_ROOT/.agent/scripts/background_checks.sh")"
+    assert_contains "the header names STOP_SNAPSHOT_CAP" "STOP_SNAPSHOT_CAP (60 s" "$header"
+    assert_contains "the header names the test hook" "BG_STOP_SNAPSHOT_CAP" "$header"
+    assert_contains "the header names the residual stop" "outlast TimeoutStopSec" "$header"
+    assert_contains "the header names exit 137 for a retake that needed KILL" "(exit 137) when it needed KILL" "$header"
+}
+
+test_no_probe_after_signal() {
+    echo "TEST: once a signal has come no probe is started: the check is skipped as interrupted"
+    local d rc
+    # card: describe arms the signal hook; the card command must not run.
+    d="$(make_sandbox)"
+    cat > "$d/checks/carder" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) touch '$d/marker'; printf 'needs: card\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/carder"
+    printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$d/marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "card: the runner exits 143" "143" "$rc"
+    assert_eq "card: the card probe did not run" "no" "$([ -e "$d/card_ran" ] && echo yes || echo no)"
+    assert_eq "card: skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+
+    # model: the model server address answers nothing; without the check
+    # the probe runs and the reason is the server, not the signal.
+    d="$(make_sandbox)"
+    cat > "$d/checks/modeler" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) touch '$d/marker'; printf 'needs: model\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/modeler"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$d/marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "model: the runner exits 143" "143" "$rc"
+    assert_eq "model: skipped as interrupted, the model not asked" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+}
+
+test_no_card_probe_after_signal_in_model_probe() {
+    echo "TEST: a signal during the model probe: the card probe is not started"
+    local d rc
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
+    chmod +x "$d/card"
+    # A stub curl stands in for the model server: it answers that the
+    # model is installed, then sends TERM to the runner while the probe is
+    # still running. The runner is its farthest ancestor whose command line
+    # is exactly `bash <path>/.agent/scripts/background_checks.sh run` (the
+    # command substitution's subshell has the same command line). The runner handles the signal once the probe
+    # returns, with the model found.
+    mkdir -p "$d/stubbin"
+    cat > "$d/stubbin/curl" <<'EOF'
+#!/usr/bin/env bash
+echo '{"models":[{"name":"m","model":"m"}]}'
+pid=$PPID; runner=""
+while [ "$pid" -gt 1 ]; do
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
+    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    pid="$(awk '{print $4}' "/proc/$pid/stat")"
+done
+[ -z "$runner" ] || kill -TERM "$runner"
+EOF
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "the runner exits 143" "143" "$rc"
+    assert_eq "the card probe did not run" "no" "$([ -e "$d/card_ran" ] && echo yes || echo no)"
+    assert_eq "skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+}
+
+# A stub that sends TERM to the runner: its farthest ancestor whose
+# command line is exactly `bash <path>/.agent/scripts/background_checks.sh
+# run` (a subshell of the runner has the same command line). Prints the
+# lines to add to a stub script.
+signal_runner_lines() {
+    cat <<'EOF'
+pid=$PPID; runner=""
+while [ "$pid" -gt 1 ]; do
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
+    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    pid="$(awk '{print $4}' "/proc/$pid/stat")"
+done
+[ -z "$runner" ] || kill -TERM "$runner"
+EOF
+}
+
+test_signal_during_probe_is_interrupted() {
+    echo "TEST: a signal during a probe is recorded as run interrupted, not as what the probe saw"
+    local d rc
+    # model: the stub curl signals the runner and answers nothing.
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    mkdir -p "$d/stubbin"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines; echo 'exit 7'; } > "$d/stubbin/curl"
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "model: the runner exits 143" "143" "$rc"
+    assert_eq "model: interrupted, not 'not answering'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+
+    # card: the card command signals the runner and reads busy.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines; } > "$d/card"
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    rc=0; bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "card: the runner exits 143" "143" "$rc"
+    assert_eq "card: interrupted, not 'card busy'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+}
+
+test_card_probe_worker_does_not_hold_the_run() {
+    echo "TEST: a card probe worker that ignores TERM and keeps stdout open holds neither the run nor a stop"
+    local d t0 took left rc
+    # No signal: the card command prints its reading and exits, leaving the
+    # worker behind on its stdout.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    cat > "$d/card" <<EOF
+#!/usr/bin/env bash
+( trap '' TERM; exec sleep 27 ) &
+echo \$! > '$d/worker.pid'
+echo 5
+EOF
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    t0="$(date +%s)"
+    BG_KILL_GRACE=2 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the run did not wait for the worker (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "the reading is kept" "5%" "$(res "$d" _workspace '.checks.carder.card')"
+    assert_eq "the check ran" "ran: " "$(st "$d" _workspace carder)"
+    left="$(cat "$d/worker.pid" 2>/dev/null || true)"
+    assert_eq "the worker is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
+    [ -z "$left" ] || kill -KILL "$left" 2>/dev/null || true
+
+    # A stop during the probe: the card command itself ignores TERM and
+    # holds its stdout; the stop is not held for the probe's 30 s.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    cat > "$d/card" <<EOF
+#!/usr/bin/env bash
+trap '' TERM
+sleep 33 &
+echo \$! > '$d/worker.pid'
+touch '$d/marker'
+wait
+EOF
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    BG_KILL_GRACE=2 start_runner "$d" run
+    for _ in $(seq 1 150); do [ -e "$d/marker" ] && break; sleep 0.1; done
+    t0="$(date +%s)"
+    kill -TERM "$RUNNER_PID"
+    rc=0; wait "$RUNNER_PID" || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "stop: the runner exits 143" "143" "$rc"
+    assert_eq "stop: at once (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "stop: interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid")"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1367,6 +1670,8 @@ ALL_TESTS=(
     test_skip_reason_regular_file
     test_mark_wrong_without_bg_out
     test_finding_fields_required
+    test_evidence_and_first_seen_validated
+    test_bg_deadline_exported
     test_snapshot_diff_collation
     test_switched_off_root_loses_its_file
     test_switched_on_root_kept_with_many_roots
@@ -1379,6 +1684,13 @@ ALL_TESTS=(
     test_describe_write_seen
     test_snapshots_inside_the_budget
     test_second_snapshot_kept_inside_the_deadline
+    test_stop_snapshot_capped
+    test_stop_snapshot_cap_only_after_signal
+    test_stop_snapshot_cap_in_header
+    test_no_probe_after_signal
+    test_no_card_probe_after_signal_in_model_probe
+    test_signal_during_probe_is_interrupted
+    test_card_probe_worker_does_not_hold_the_run
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

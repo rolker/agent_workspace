@@ -8,8 +8,9 @@ version-controlled and apply whichever projects are registered
 - **[VS Code Setup Guide](vscode_setup.md)**: Makefile tasks, C++/Python IntelliSense, worktree workflow, and Claude Code extension integration.
 
 ## Agent Workflows
+- **[Agent CLI Compatibility](agent_cli_compatibility.md)**: Shared workflow patterns, host-specific setup, and external-project verification.
 - **[Skill Workflows](skill_workflows.md)**: Per-issue lifecycle sequence, governance skill index, and utility skill catalog.
-- **[Host Standing Rules](host_standing_rules.md)**: The owner's standing rules for a session that drives issues and talks to him, each with its reason; read by `/orchestrator` and, by hand, by Codex or Gemini hosts.
+- **[Host Standing Rules](host_standing_rules.md)**: The owner's standing rules for a session that drives issues and talks to him, each with its reason; read by `/orchestrator` and, by hand, by Codex or `agy` hosts.
 - **[Principles Review Guide](principles_review_guide.md)**: Evaluation criteria for workspace principles and ADRs. Used by lifecycle skills (triage, planning, review) and as a manual checklist.
 - **[Documentation Verification](documentation_verification.md)**: Mandatory verification workflow for writing accurate package documentation. Includes command cookbook and hallucination anti-patterns.
 - **[Build & Test](build_and_test.md)**: a project's settings file (`project_setting.sh`), the `make` targets and the project-type adapter they dispatch through (ADR-0011); moved from `AGENTS.md`.

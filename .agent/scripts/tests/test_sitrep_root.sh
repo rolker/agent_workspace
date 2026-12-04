@@ -723,6 +723,12 @@ root_of "$R/noroad"
 [[ "$(val roadmap)" == "$R/noroad/docs/roadmap.md" && "$(val roadmap_default)" == "$R/noroad/ROADMAP.md" \
     && "$(val check_roadmap_rows)" == run ]] \
     && pass "no setting: the candidate the default branch holds, not the working tree's first" || fail "noroad candidate: '$OUT'"
+before_tag="$OUT"
+g -C "$R/noroad" tag main refs/heads/main^
+root_of "$R/noroad"
+[[ $RC -eq 0 && "$OUT" == "$before_tag" ]] \
+    && pass "a tag named main does not change the default branch's roadmap candidate" || fail "noroad tag: '$OUT'"
+g -C "$R/noroad" tag -d main >/dev/null
 rm -f "$R/noroad/docs/roadmap.md"
 # A directory at the first candidate's path on the default branch is not
 # a roadmap: the next candidate that is a file is taken.

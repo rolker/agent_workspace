@@ -100,7 +100,6 @@ Read the consequences map in `.agent/knowledge/principles_review_guide.md`:
 Check that framework adapter files are consistent with `AGENTS.md`:
 
 - `.github/copilot-instructions.md`
-- `.agent/instructions/gemini-cli.instructions.md`
 - `CLAUDE.md`
 
 Flag any rules in AGENTS.md that should be reflected in adapters but aren't.

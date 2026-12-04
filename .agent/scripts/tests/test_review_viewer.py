@@ -12,7 +12,11 @@ Run with: python3 -m unittest test_review_viewer  (from this directory)
 or via the .agent/scripts/tests/test_review_viewer.sh wrapper.
 """
 
+# One file on purpose, like the single-file script it tests.
+# pylint: disable=too-many-lines
+
 import datetime
+import errno
 import io
 import os
 import shutil
@@ -32,6 +36,60 @@ SCRIPT = str(SCRIPTS / "review_viewer.py")
 # On macOS and native Windows no DISPLAY test applies, so a CLI run there
 # would open a real window instead of exiting 2.
 NATIVE_TK = sys.platform in rv.NATIVE_TK_PLATFORMS
+NEEDS_NON_ROOT_POSIX = (os.name != "posix" or os.geteuid() == 0, "needs a non-root POSIX user")
+
+
+def stat_denied_for(target, with_filename=True):
+    """Patch os.stat to raise PermissionError for ``target`` only.
+
+    Every other path goes to the real os.stat, so pathlib, tempfile and the
+    test's own cleanup are unaffected. ``review_viewer.os`` is the os module,
+    so this patches os.stat everywhere for the duration. With
+    ``with_filename=False`` the error carries no file name.
+    """
+    real = os.stat
+    target = os.fspath(target)
+
+    def fake(path, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and os.fspath(path) == target:
+            if with_filename:
+                raise PermissionError(errno.EACCES, "Permission denied", target)
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real(path, *args, **kwargs)
+
+    return mock.patch("review_viewer.os.stat", side_effect=fake)
+
+
+def stat_denied_under(folder):
+    """Patch os.stat to raise PermissionError for every path inside ``folder``.
+
+    The folder acts as one that may not be searched, with no mode change.
+    """
+    real = os.stat
+    folder = Path(os.fspath(folder))
+
+    def fake(path, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and folder in Path(os.fspath(path)).parents:
+            raise PermissionError(errno.EACCES, "Permission denied", os.fspath(path))
+        return real(path, *args, **kwargs)
+
+    return mock.patch("review_viewer.os.stat", side_effect=fake)
+
+
+class LockedDir:  # pylint: disable=too-few-public-methods
+    """A folder with mode 0 (may not be searched) for the with-block."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __enter__(self):
+        self.path.mkdir()
+        self.path.chmod(0)
+        return self.path
+
+    def __exit__(self, *exc):
+        self.path.chmod(0o700)
+
 
 TABLE_DRAFT = """\
 # Plan
@@ -362,6 +420,21 @@ class SessionTest(TempDirTest):
         with self.assertRaises(rv.UsageError):
             rv.Session(self.dir / "nope.md", self.dir / "n.notes.md")
 
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
+    def test_draft_under_unsearchable_folder_cannot_be_read(self):
+        """Issue 598: not "not found" (pathlib's is_file() is False from 3.14)."""
+        with LockedDir(self.dir / "locked") as locked:
+            with self.assertRaises(rv.UsageError) as ctx:
+                rv.read_text(locked / "d.md", "draft")
+        self.assertIn("cannot read draft", str(ctx.exception))
+
+    def test_stat_error_on_draft_cannot_be_read(self):
+        draft = self.dir / "d.md"
+        draft.write_text("x\n", encoding="utf-8")
+        with stat_denied_for(draft), self.assertRaises(rv.UsageError) as ctx:
+            rv.read_text(draft, "draft")
+        self.assertIn("cannot read draft", str(ctx.exception))
+
     def test_stale_notes_renamed_to_prev_at_first_write_only(self):
         notes = self.dir / "plan.md.notes.md"
         notes.write_text("round one\n", encoding="utf-8")
@@ -446,7 +519,8 @@ class CheckPathsTest(TempDirTest):
         rv.check_paths(self.draft, self.dir / "sub" / "r.notes.md", self.old)
 
     def test_notes_is_the_draft(self):
-        self.refused(self.draft, needle="notes file would overwrite the draft")
+        message = self.refused(self.draft, needle="notes file would overwrite the draft")
+        self.assertIn("pass --notes with another path", message)
 
     def test_notes_through_another_spelling(self):
         self.refused(self.dir / "sub" / ".." / "plan.md", needle="overwrite the draft")
@@ -480,12 +554,104 @@ class CheckPathsTest(TempDirTest):
         rv.check_paths(self.draft, Path(str(self.draft) + ".notes.md"), snap)
 
     def test_folders_refused(self):
-        self.refused(self.dir, needle="--notes names a folder")
-        self.refused(Path("/"), needle="--notes names a folder")
+        self.refused(self.dir, needle="the --notes path is a folder")
+        self.refused(Path("/"), needle="the --notes path is a folder")
         (self.dir / "r.reviewed").mkdir()
         self.refused(self.dir / "r.notes.md", needle="snapshot path is a folder")
         (self.dir / "q.notes.md.prev").mkdir()
         self.refused(self.dir / "q.notes.md", needle=".prev file path is a folder")
+
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
+    def test_unsearchable_folder_refused(self):
+        """Issue 598: refused on every Python, not read as "no file there"."""
+        with LockedDir(self.dir / "locked") as locked:
+            notes = locked / "sub" / "n.notes.md"
+            message = self.refused(notes, needle="cannot check the --notes path")
+        self.assertIn(str(notes), message)
+
+    def test_stat_error_refused_on_any_python(self):
+        notes = self.dir / "n.notes.md"
+        with stat_denied_for(notes):
+            message = self.refused(notes, needle=f"cannot check the --notes path {notes}")
+        self.assertIn("Permission denied", message)
+
+    def test_same_file_refuses_a_path_it_cannot_check(self):
+        """Not read as "not the same file": the path's role is named."""
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with stat_denied_for(self.old), self.assertRaises(rv.UsageError) as ctx:
+            rv._same_file(  # pylint: disable=protected-access
+                notes, self.old, "notes file", "--previous file"
+            )
+        self.assertIn(f"cannot check the --previous file {self.old}", str(ctx.exception))
+
+    def test_error_without_a_file_name_names_the_role(self):
+        """The role comes from the check that failed, not the error's file name."""
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with stat_denied_for(self.old, with_filename=False):
+            message = self.refused(
+                notes, self.old, needle=f"cannot check the --previous file {self.old}"
+            )
+        self.assertNotIn("--notes", message)
+
+    def test_default_notes_path_is_not_called_the_flag(self):
+        notes = self.dir / "plan.md.notes.md"
+        with stat_denied_for(notes), self.assertRaises(rv.UsageError) as ctx:
+            rv.check_paths(self.draft, notes, notes_what="notes path")
+        self.assertIn(f"cannot check the notes path {notes}", str(ctx.exception))
+        self.assertNotIn("--notes", str(ctx.exception))
+
+    def test_stat_error_names_the_previous_file(self):
+        """An existing notes file and a --previous that cannot be checked."""
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with stat_denied_for(self.old):
+            message = self.refused(
+                notes, self.old, needle=f"cannot check the --previous file {self.old}"
+            )
+        self.assertNotIn("--notes path", message)
+
+    def test_no_notes_file_and_unchecked_input_names_the_input(self):
+        """With no notes file yet, the input that cannot be checked is still named.
+
+        check_paths runs before read_text, so this message wins over
+        "cannot read ...".
+        """
+        notes = self.dir / "n.notes.md"
+        with stat_denied_for(self.old):
+            self.refused(notes, self.old, needle=f"cannot check the --previous file {self.old}")
+        with stat_denied_for(self.draft):
+            self.refused(notes, needle=f"cannot check the draft {self.draft}")
+        # The notes path cannot be checked either: the input is still named.
+        locked = self.dir / "locked"
+        with stat_denied_under(locked):
+            self.refused(
+                locked / "n.notes.md",
+                locked / "old.md",
+                needle=f"cannot check the --previous file {locked / 'old.md'}",
+            )
+            with self.assertRaises(rv.UsageError) as ctx:
+                rv.check_paths(locked / "d.md", locked / "d.md.notes.md")
+        self.assertIn(f"cannot check the draft {locked / 'd.md'}", str(ctx.exception))
+
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
+    def test_previous_under_unsearchable_folder_named(self):
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with LockedDir(self.dir / "locked") as locked:
+            previous = locked / "old.md"
+            message = self.refused(
+                notes, previous, needle=f"cannot check the --previous file {previous}"
+            )
+        self.assertNotIn("--notes path", message)
+
+    def test_stat_error_names_the_draft(self):
+        """An existing notes file is compared with the draft, which cannot be checked."""
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with stat_denied_for(self.draft):
+            self.refused(notes, needle=f"cannot check the draft {self.draft}")
 
     def test_draft_left_untouched_by_refused_session(self):
         with self.assertRaises(rv.UsageError):
@@ -576,22 +742,25 @@ class CliTest(TempDirTest):
         result = self.run_cli([str(self.draft()), "--previous", str(self.dir / "gone.md")], {})
         self.assert_one_line(result, 1, "--previous file not found")
 
+    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
     def test_notes_on_the_draft_exits_1(self):
         draft = self.draft()
-        result = self.run_cli([str(draft), "--notes", str(draft)], {"DISPLAY": ":0"})
+        result = self.run_cli([str(draft), "--notes", str(draft)], {"DISPLAY": ":9999"})
         self.assert_one_line(result, 1, "would overwrite the draft")
         self.assertEqual(draft.read_text(encoding="utf-8"), "hello\n")
 
+    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
     @unittest.skipIf(os.name != "posix", "symlinks need privileges on Windows")
     def test_symlink_loop_exits_1_one_line(self):
         loop = self.dir / "loop.md"
         loop.symlink_to(loop)
-        result = self.run_cli([str(loop)], {"DISPLAY": ":0"})
+        result = self.run_cli([str(loop)], {"DISPLAY": ":9999"})
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
 
-    @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "needs a non-root POSIX user")
+    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
     def test_unsearchable_notes_folder_exits_1_one_line(self):
         locked = self.dir / "locked"
         locked.mkdir()
@@ -599,13 +768,78 @@ class CliTest(TempDirTest):
         try:
             result = self.run_cli(
                 [str(self.draft()), "--notes", str(locked / "sub" / "n.notes.md")],
-                {"DISPLAY": ":0"},
+                {"DISPLAY": ":9999"},
             )
         finally:
             locked.chmod(0o700)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+
+    @unittest.skipIf(NATIVE_TK, "Tk draws natively here: a regression would open a window")
+    @unittest.skipIf(*NEEDS_NON_ROOT_POSIX)
+    def test_previous_under_unsearchable_folder_exits_1_naming_it(self):
+        draft = self.draft()
+        notes = self.dir / "n.notes.md"
+        notes.write_text("n\n", encoding="utf-8")
+        with LockedDir(self.dir / "locked") as locked:
+            previous = locked / "old.md"
+            result = self.run_cli(
+                [str(draft), "--notes", str(notes), "--previous", str(previous)],
+                {"DISPLAY": ":9999"},
+            )
+        self.assert_one_line(result, 1, f"cannot check the --previous file {previous}")
+
+    def run_main(self, args):
+        """rv.main in-process; the display check always fails, so a regression
+        that gets past the path checks returns 2 at once and never reaches Tk()."""
+        err = io.StringIO()
+        with mock.patch.object(rv, "check_display", return_value="no display (test)"):
+            with mock.patch("sys.stderr", err):
+                code = rv.main(args)
+        return code, err.getvalue()
+
+    def test_default_notes_path_named_without_the_flag(self):
+        """No --notes given: the defaulted notes path is not called "--notes"."""
+        draft = self.draft()
+        # main() resolves the draft: on macOS the temp dir is under /var -> /private/var.
+        notes = Path(str(draft.resolve()) + ".notes.md")
+        with stat_denied_for(notes):
+            code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"cannot check the notes path {notes}", stderr)
+        self.assertNotIn("--notes", stderr)
+
+    def test_default_notes_folder_named_without_the_flag(self):
+        """No --notes given and <draft>.notes.md is a folder: no "--notes" in the refusal."""
+        draft = self.draft()
+        notes = Path(str(draft.resolve()) + ".notes.md")
+        notes.mkdir()
+        code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"the notes path is a folder, not a file: {notes}", stderr)
+        self.assertNotIn("--notes", stderr)
+
+    def test_default_notes_on_previous_advises_passing_notes(self):
+        """No --notes given: the advice is to pass one, not to "choose another"."""
+        draft = self.draft()
+        previous = Path(str(draft.resolve()) + ".notes.md")
+        previous.write_text("old\n", encoding="utf-8")
+        code, stderr = self.run_main([str(draft), "--previous", str(previous)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn("notes file would overwrite the --previous file", stderr)
+        self.assertIn("pass --notes with another path", stderr)
+        self.assertNotIn("choose another", stderr)
+
+    def test_draft_in_unsearchable_folder_names_the_draft(self):
+        """No --notes given: the draft is named, not the notes path derived from it."""
+        locked = self.dir.resolve() / "locked"
+        draft = locked / "d.md"
+        with stat_denied_under(locked):
+            code, stderr = self.run_main([str(draft)])
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"cannot check the draft {draft}", stderr)
+        self.assertNotIn("notes", stderr)
 
     def test_unknown_option_exits_1_not_2(self):
         """2 is reserved for "no window"; argparse's own usage exit is 2."""

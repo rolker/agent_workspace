@@ -36,7 +36,8 @@ has() { [[ "$1" == *"$2"* ]]; }
 command -v jq >/dev/null 2>&1 || { echo "FATAL: jq is required" >&2; exit 1; }
 
 SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# chmod first: a test may leave a directory it locked (chmod 000) when cut short.
+trap 'chmod -R u+rwx "$SANDBOX" 2>/dev/null; rm -rf "$SANDBOX"' EXIT
 
 gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
 
@@ -902,6 +903,42 @@ check "an existing file named like user@host:path is taken as the file" \
     bash -c '[ "$1" -eq 0 ] && [[ "$2" == *"init $3 --distro fakefox"* ]]' _ "$rc" "$out" "$(printf '%q' "$SANDBOX/u@h:m.yaml")"
 rm -f "$SANDBOX/u@h:m.yaml"
 
+echo "TEST: --manifest: a root inside a directory that holds .repos-manifest (a system the tool set up) is refused, a dry run too, also through a link in the path (issue 652)"
+MH="$SANDBOX/mholder"
+mkdir -p "$MH/.repos-manifest" "$MH/outer" "$MH/sub"
+ln -s "$MH/sub" "$SANDBOX/mlink"
+for dry in "" --dry-run; do
+    for _r in "$MH/outer/inner" "$MH/fresh/deeper" "$MH/outer" "$SANDBOX/mlink/inner"; do
+        out="$(mreg "$_r" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
+        check "$_r ${dry:-(real run)}: refused, naming the holder, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"$3 holds .repos-manifest"* && "$2" == *"NEXT=give a directory outside that tree"* ]] && [ ! -s "$4" ] && ! grep -qF -- "$5" "$6" 2>/dev/null && [ ! -e "$7/outer/inner" ] && [ ! -e "$7/fresh" ] && [ ! -e "$7/sub/inner" ]' \
+            _ "$rc" "$out" "$(cd "$MH" && pwd -P)" "$MLOG" "$_r" "$WSM/.agent/projects.local" "$MH"
+    done
+done
+mkdir -p "$SANDBOX/mholder_sib"
+out="$(mreg "$SANDBOX/mholder_sib/new" --manifest "$MD/m.yaml" --distro fakefox --dry-run)"; rc=$?
+check "a sibling directory with no holder above it: the dry run passes" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"holds .repos-manifest"* ]]' _ "$rc" "$out"
+rm -rf "$MH" "$SANDBOX/mlink" "$SANDBOX/mholder_sib"
+
+echo "TEST: --manifest: a root whose nearest existing directory cannot be entered is refused, a dry run too, as the walk up to a .repos-manifest holder cannot be made (issue 652)"
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP: running as root, chmod is not enforced"
+else
+    MH="$SANDBOX/mholder_locked"
+    mkdir -p "$MH/.repos-manifest" "$MH/locked"
+    chmod 000 "$MH/locked"
+    for dry in "" --dry-run; do
+        out="$(mreg "$MH/locked/inner" --manifest "$MD/m.yaml" --distro fakefox $dry)"; rc=$?
+        check "a root under a directory that cannot be entered ${dry:-(real run)}: refused naming that directory, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"ERROR: $3 cannot be entered (no search permission), so whether $4 is inside a system the manifest tool set up"* && "$2" == *"STATUS=refused"* && "$2" == *"NEXT=give a directory whose existing parents can be entered"* ]] && [ ! -s "$5" ] && ! grep -qF -- "$4" "$6" 2>/dev/null' \
+            _ "$rc" "$out" "$MH/locked" "$MH/locked/inner" "$MLOG" "$WSM/.agent/projects.local"
+    done
+    chmod 755 "$MH/locked"
+    check "nothing was made under the directory that could not be entered" [ ! -e "$MH/locked/inner" ]
+    rm -rf "$MH"
+fi
+
 # ------------------------------- a manifest file in a git repo (issue 615) ---
 echo "TEST: --manifest-path, --manifest-ref: usage errors write nothing and run no tool"
 MG="$SANDBOX/mroots/gitform"
@@ -980,6 +1017,34 @@ for dry in "" --dry-run; do
     check "org/sys.git (no ':') ${dry:-(real run)}: still refused as no such file" \
         bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest org/sys.git: no such file"* ]] && [ ! -e "$3" ]' _ "$rc" "$out" "$MG"
 done
+
+echo "TEST: --manifest with nothing after the location's ':' (user@host:, host:) is not a location by either rule: never told to add --manifest-path and then to drop it (issue 652)"
+for loc in "user@example.invalid:" "example.invalid:"; do
+    for dry in "" --dry-run; do
+        out="$(mreg "$MG" --manifest "$loc" --distro fakefox $dry)"; rc=$?
+        check "$loc without --manifest-path ${dry:-(real run)}: no such file, not told to add --manifest-path, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $3: no such file"* && "$2" != *"add --manifest-path"* ]] && [ ! -e "$4" ] && [ ! -s "$5" ]' _ "$rc" "$out" "$loc" "$MG" "$MLOG"
+        out="$(mreg "$MG" --manifest "$loc" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+        check "$loc with --manifest-path ${dry:-(real run)}: refused as no repo location, nothing written, no tool run" \
+            bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest $3 with --manifest-path: --manifest is then the git repo"* ]] && [ ! -e "$4" ] && [ ! -s "$5" ]' _ "$rc" "$out" "$loc" "$MG" "$MLOG"
+    done
+done
+out="$(mreg "$MG" --manifest "./a://b" --distro fakefox --dry-run)"; rc=$?
+check "./a://b (a '/' before the ':': a path by the tool's rule), no such file: said so" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest ./a://b: no such file"* ]]' _ "$rc" "$out"
+
+echo "TEST: --manifest naming an existing directory that looks like a git location (a:b): 'not a regular file', not the URL message (issue 652)"
+mkdir -p "$SANDBOX/colon/a:b"
+for dry in "" --dry-run; do
+    out="$(cd "$SANDBOX/colon" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MG" --manifest a:b --distro fakefox $dry 2>&1)"; rc=$?
+    check "an existing directory a:b ${dry:-(real run)}: refused as not a regular file, nothing written, no tool run" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest a:b is not a regular file"* && "$2" != *"read as a git repo"* ]] && [ ! -e "$3" ] && [ ! -s "$4" ]' _ "$rc" "$out" "$MG" "$MLOG"
+done
+rmdir "$SANDBOX/colon/a:b"
+out="$(cd "$SANDBOX/colon" && : > "$MLOG" && HOME="$HOMEDIR" PATH="$STUB_BIN:$PATH" "$WSM/.agent/scripts/register_project.sh" "$MG" --manifest a:b --distro fakefox --dry-run 2>&1)"; rc=$?
+check "a:b that does not exist: still the URL message naming --manifest-path" \
+    bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"--manifest a:b: a URL or git location is read as a git repo"* ]]' _ "$rc" "$out"
+rm -rf "$SANDBOX/colon"
 
 echo "TEST: --manifest-path absolute or with a '..' part, and a repo URL whose scheme the tool does not read, are refused before anything is written, a dry run too"
 for dry in "" --dry-run; do

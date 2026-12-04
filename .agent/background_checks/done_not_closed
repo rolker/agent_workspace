@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# .agent/background_checks/done_not_closed
+# The done-and-never-closed background check (issue #644, part (b)): for
+# each open issue and roadmap note of a root, a local model with read-only
+# tools reads the root's repos at their default refs and answers done,
+# partly done or not done; only "done" and "partly done" with a verified
+# citation become findings. The contract is
+# .agent/knowledge/background_checks.md; the library is
+# done_not_closed_lib/ (main.py says what each module does).
+#
+#   done_not_closed describe
+#   done_not_closed run          (from the runner: BG_* set)
+#   done_not_closed mark-wrong <id> [<fingerprint>]
+#                                (the fingerprint of the finding as read:
+#                                refused when it was published again since)
+#
+# run prepares $BG_OUT/work/ with the tracked helpers, so the slug grammar,
+# the default branch, the roadmap table grammar and the stale-row rules
+# each stay in one place, then runs the Python library:
+#   repos.tsv         name, path, default ref, GitHub slug or empty, for
+#                     each repo of BG_REPOS whose default ref resolves (one
+#                     that does not is dropped, never HEAD), and `_root`
+#                     when the root is the top of its own repository and
+#                     BG_REPOS does not list it (outside the runner's
+#                     backstop: only the check's wrapper guards it)
+#   slugs.tsv         slug and ok | denied | unchecked: issues are read only
+#                     from repos the signed-in account can push to
+#   roadmap.md, roadmap.tsv, roadmap_repo.tsv
+#                     the root's roadmap at its repo's default ref (read by
+#                     readonly_exec.py read-file: the wrapper's environment,
+#                     no lazy fetch, no protocol), its
+#                     status-table rows (roadmap_issue_rows), and the repo
+#                     name of the repo that holds it, its path in that
+#                     repo, the sha it was read at and the repo's path
+#                     (resolved): the ref is resolved once, here
+#                     (readonly_exec.py resolve), and the library reads the
+#                     repo at that path at this sha without resolving its
+#                     ref again
+#   carried.txt       sitrep_carried.sh's output (stale rows, part-merged
+#                     issues), or `carried=no_time` when it was skipped or
+#                     cut for lack of time
+#   pr_source.txt     sitrep_root.sh's pr_source
+# The permission lookups and sitrep_carried.sh are bounded by the time left
+# before BG_DEADLINE less KEEP (the library's share: its issue lists and
+# its files); one with no time left is not started, and says so
+# (`no_time`), which the library counts.
+# The Python never writes bytecode: the library sits in the workspace repo.
+
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+LIB="$HERE/done_not_closed_lib"
+SCRIPTS="$(dirname "$HERE")/scripts"
+GH_TIMEOUT=30
+CARRIED_TIMEOUT=300
+KEEP=60
+
+# -I isolates the interpreter from the environment and the current
+# directory; -B writes no bytecode (-I ignores PYTHONDONTWRITEBYTECODE).
+python_lib() {
+    exec python3 -I -B "$LIB/main.py" "$@"
+}
+
+# Run <command> under `timeout -k 5 <seconds>`, as a job the stop trap can
+# find. `timeout` leads a process group of its own (so its cut reaches the
+# command's children), which the runner's stop of the check's group does
+# not reach: on TERM, INT or HUP the trap kills each job's group, then the
+# shim ends with that signal. Waiting on a job (not a foreground command)
+# also lets the trap run at once.
+bounded() {  # <seconds> <command> [<arg>...]
+    local rc=0
+    timeout -k 5 "$@" &
+    wait "$!" || rc=$?
+    return "$rc"
+}
+
+on_stop() {  # <signal>
+    local job
+    for job in $(jobs -p); do
+        kill -KILL -- "-$job" 2>/dev/null || kill -KILL "$job" 2>/dev/null || true
+    done
+    trap - "$1"
+    kill -s "$1" "$$"
+}
+trap 'on_stop TERM' TERM
+trap 'on_stop INT' INT
+trap 'on_stop HUP' HUP
+
+# key=value lines on stdin: the value of <key>.
+kv() {
+    local line
+    while IFS= read -r line; do
+        if [[ "$line" == "$1="* ]]; then printf '%s\n' "${line#*=}"; return 0; fi
+    done
+    return 0
+}
+
+# Seconds a step of prepare may take: <cap>, cut to the time left before
+# BG_DEADLINE less KEEP; 0 when not even one second is left (the step is
+# then not started). With no BG_DEADLINE (a run outside the runner), <cap>.
+step_time() {  # <cap>
+    local cap="$1" left
+    [[ "${BG_DEADLINE:-}" =~ ^[0-9]+$ ]] || { echo "$cap"; return 0; }
+    left=$(( BG_DEADLINE - KEEP - $(date +%s) ))
+    if [ "$left" -lt 1 ]; then echo 0; return 0; fi
+    if [ "$left" -lt "$cap" ]; then cap="$left"; fi
+    echo "$cap"
+}
+
+prepare() {
+    local work="$BG_OUT/work" line name path ref url slug root_real root_info
+    local own_repo roadmap_default pr_source
+    mkdir -p "$work"
+    # shellcheck source=../scripts/_issue_helpers.sh
+    source "$SCRIPTS/_issue_helpers.sh"
+    # shellcheck source=../scripts/_resolve_default_branch.sh
+    source "$SCRIPTS/_resolve_default_branch.sh"
+    # shellcheck source=../scripts/_roadmap_issue_rows.sh
+    source "$SCRIPTS/_roadmap_issue_rows.sh"
+    # shellcheck source=../scripts/_settings.sh
+    source "$SCRIPTS/_settings.sh"
+
+    root_real="$(cd "$BG_ROOT_PATH" && pwd -P)"
+    root_info="$("$SCRIPTS/sitrep_root.sh" --dir "$root_real" 2>/dev/null)" || root_info=""
+    own_repo="$(kv own_repo <<< "$root_info")"
+    roadmap_default="$(kv roadmap_default <<< "$root_info")"
+    pr_source="$(kv pr_source <<< "$root_info")"
+    printf '%s\n' "$pr_source" > "$work/pr_source.txt"
+
+    : > "$work/repos.tsv"
+    local have_root=0 p_real
+    add_repo() {  # <name> <path>
+        local name="$1" path="$2" ref url slug
+        if ! ref="$(resolve_default_branch "$path" 2>/dev/null)"; then
+            echo "repo $name ($path): no default branch resolves; not searched" >&2
+            return 0
+        fi
+        url="$(git -C "$path" remote get-url origin 2>/dev/null)" || url=""
+        slug="$(extract_gh_slug "$url")"
+        printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$ref" "$slug" >> "$work/repos.tsv"
+    }
+    while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] || continue
+        name="${line%%:*}"; path="${line#*:}"
+        p_real="$(cd "$path" 2>/dev/null && pwd -P)" || p_real="$path"
+        [ "$p_real" = "$root_real" ] && have_root=1
+        add_repo "$name" "$path"
+    done < "$BG_REPOS"
+    if [ "$own_repo" = yes ] && [ "$have_root" -eq 0 ]; then
+        add_repo _root "$root_real"
+    fi
+
+    # The roadmap, read at the default ref of the repo that holds it.
+    local best="" best_path="" best_ref="" best_sha="" rel
+    if [ -n "$roadmap_default" ]; then
+        while IFS=$'\t' read -r name path ref slug; do
+            p_real="$(cd "$path" 2>/dev/null && pwd -P)" || continue
+            if [[ "$roadmap_default" == "$p_real/"* ]] && [ "${#p_real}" -gt "${#best_path}" ]; then
+                best="$name"; best_path="$p_real"; best_ref="$ref"
+            fi
+        done < "$work/repos.tsv"
+    fi
+    if [ -n "$best" ]; then
+        rel="${roadmap_default#"$best_path"/}"
+        # A regular file only (mode 100644 or 100755), never a symlink, read
+        # by the library's wrapper: the same environment and forced config
+        # as the model's tools (no lazy fetch, no protocol, no pager). The
+        # ref is resolved once; the read, the carried rows and the library
+        # all use that sha, so a ref that moves meanwhile changes nothing.
+        if best_sha="$(python3 -I -B "$LIB/readonly_exec.py" resolve "$best_path" "$best_ref" \
+                2>/dev/null)" && [ -n "$best_sha" ] \
+            && python3 -I -B "$LIB/readonly_exec.py" read-file "$best_path" "$best_sha" "$rel" \
+                > "$work/roadmap.md" 2>/dev/null; then
+            roadmap_issue_rows "$work/roadmap.md" > "$work/roadmap.tsv"
+            printf '%s\t%s\t%s\t%s\n' "$best" "$rel" "$best_sha" "$best_path" \
+                > "$work/roadmap_repo.tsv"
+        else
+            echo "roadmap $rel in $best: not read at $best_ref" >&2
+            rm -f "$work/roadmap.md"
+        fi
+    fi
+
+    # Stale rows and part-merged issues, by the sit-rep's own rules.
+    # The helper's own deadline (SITREP_CARRIED_DEADLINE, 60 s by default)
+    # is set under `t`, so it stops itself and prints its own state before
+    # `timeout` would cut it; `timeout` stays as the backstop.
+    local t rc carried_deadline
+    if [ -n "$pr_source" ] && [ "$pr_source" != none ]; then
+        t="$(step_time "$CARRIED_TIMEOUT")"
+        carried_deadline=$(( t - 2 ))
+        if [ "$carried_deadline" -gt 60 ]; then carried_deadline=60; fi
+        if [ "$carried_deadline" -lt 1 ]; then carried_deadline=1; fi
+        rc=0
+        if [ "$t" -eq 0 ]; then
+            rc=124
+        elif [ -s "$work/roadmap_repo.tsv" ]; then
+            SITREP_CARRIED_DEADLINE="$carried_deadline" bounded "$t" \
+                "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" \
+                --roadmap "$roadmap_default" --root "$root_real" --ref "$best_sha" \
+                > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
+        else
+            SITREP_CARRIED_DEADLINE="$carried_deadline" bounded "$t" \
+                "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
+                > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
+        fi
+        if [ "$rc" -eq 0 ] && [ "$carried_deadline" -lt 60 ] \
+            && [[ "$(head -n 1 "$work/carried.txt")" == "carried=unknown ("*"the check's limit of "*" seconds ran out)" ]]; then
+            # It stopped itself at the deadline the time left gave it: no
+            # time, as a cut, which prints no rows either (unknown prints
+            # none). At its own 60 s cap, with time left, it stays unknown.
+            rc=124
+        fi
+        if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+            # Not started, or cut part way: what it printed is not whole.
+            echo "carried=no_time (no time left before the deadline)" > "$work/carried.txt"
+        fi
+    else
+        echo "carried=skipped (no GitHub repository for this root)" > "$work/carried.txt"
+    fi
+
+    # Issues are read only from repos the signed-in account can push to,
+    # asked on github.com, the host the issue lists name (never gh's
+    # default host).
+    : > "$work/slugs.tsv"
+    local perm seen=$'\n'
+    while IFS=$'\t' read -r name path ref slug; do
+        [ -n "$slug" ] || continue
+        [[ "$seen" == *$'\n'"$slug"$'\n'* ]] && continue
+        seen+="$slug"$'\n'
+        perm=""
+        t="$(step_time "$GH_TIMEOUT")"
+        if [ "$t" -eq 0 ]; then
+            printf '%s\tno_time\n' "$slug" >> "$work/slugs.tsv"
+            continue
+        fi
+        if command -v gh >/dev/null 2>&1; then
+            # Through a file, so the job is the shim's own (a command
+            # substitution's job is a subshell's, out of the trap's reach).
+            bounded "$t" gh repo view "github.com/$slug" --json viewerPermission \
+                -q .viewerPermission </dev/null >"$work/perm" 2>/dev/null || : >"$work/perm"
+            perm="$(cat "$work/perm")"
+            rm -f "$work/perm"
+        fi
+        case "$perm" in
+            ADMIN|MAINTAIN|WRITE) printf '%s\tok\n' "$slug" ;;
+            "") printf '%s\tunchecked\n' "$slug" ;;
+            *) printf '%s\tdenied\n' "$slug" ;;
+        esac >> "$work/slugs.tsv"
+    done < "$work/repos.tsv"
+
+    BG_MAX_ITEMS="$(settings_get "$BG_WORKSPACE" background_max_items 2>/dev/null)" || BG_MAX_ITEMS=""
+    export BG_MAX_ITEMS
+}
+
+case "${1:-}" in
+    describe)
+        printf 'needs: model card\ntimeout: 3000\nsummary: open issues and roadmap notes the local model finds done or partly done, with a verified citation\nmark_wrong: yes\n'
+        ;;
+    run)
+        prepare
+        python_lib run
+        ;;
+    mark-wrong)
+        [ $# -eq 2 ] || [ $# -eq 3 ] \
+            || { echo "usage: done_not_closed mark-wrong <id> [<fingerprint>]" >&2; exit 64; }
+        python_lib mark-wrong "${@:2}"
+        ;;
+    *)
+        echo "usage: done_not_closed describe | run | mark-wrong <id> [<fingerprint>]" >&2
+        exit 64
+        ;;
+esac

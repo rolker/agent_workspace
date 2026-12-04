@@ -346,7 +346,7 @@ file_on_default() {
     local entry="" path="$1"
     [[ -n "$DEFAULT_BRANCH" ]] || return 1
     while [[ "$path" == ./* ]]; do path="${path#./}"; done
-    IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree -z --full-tree "$DEFAULT_BRANCH" -- "$path" 2>/dev/null)
+    IFS= read -r -d '' entry < <(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree -z --full-tree "refs/heads/$DEFAULT_BRANCH" -- "$path" 2>/dev/null)
     [[ "$entry" == *$'\t'* && "${entry#*$'\t'}" == "$path" ]] || return 1
     [[ "$entry" == 100644\ blob\ * || "$entry" == 100755\ blob\ * ]]
 }

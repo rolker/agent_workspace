@@ -101,7 +101,10 @@ with `register_project.sh <dir>`.
 
 For a URL `source`, `init` is given the manifest as a file in a git repo: the URL,
 `--manifest-ref <source_ref>` and `--manifest-path <source_path>` (`manifest.yaml` when it
-is unset), which the refusal prints in its `init` command. The tool records them and reads the
+is unset), which the refusal prints in its `init` command, each value one shell word (in
+single quotes when it holds a character the shell would read) and the URL with any user name
+and password in the part before its path masked (an `@` in its path is printed as it is). The
+tool records them and reads the
 file from the repo afresh at every `sync`, `status` and `show`, so no clone is kept by hand and
 the root cannot go on using an old manifest without a word, as the removed route could not.
 A `source_ref` that is a commit is not read yet (see "What the tool has to give"); the refusal
@@ -141,13 +144,23 @@ Registration also sets such a root up itself (issue 503 part 2): `register_proje
 [--fetch-from <prefix>]`, or `register_session_root.sh` with the same options from a session
 in the folder.
 The directory is new, or empty but for a `.claude/` a session may have written there; one that
-holds anything else, or is set up already, is refused. The type is the one whose
+holds anything else, or is set up already, is refused, and so is one inside a directory that
+holds `.repos-manifest` (the tool's `init` looks for a system in its working directory and every
+parent, physically, up to `/`, and refuses there; registration walks the same path, from the
+nearest existing directory of the root resolved through its links, and refuses a root whose nearest
+existing directory cannot be entered, as that walk cannot be made then), a dry run too. The type is the one whose
 `registration.conf`'s `manifest=` lists the form given (`local-file`, or `git-repo` with
 `--manifest-path`). The adapter's `setup` with those options runs
 `cd <dir> && repos-manifest init <file> [--distro-dirs] --distro <distro> [--role <role>]
 [--with <group>]... [--fetch-from <prefix>] --yes`, `--distro-dirs` only when it was given
 (without it, a flat root, issue 625): `--yes` because the question before
-fetching is the session's, asked with `repos-manifest show` first. Then the usual gate runs
+fetching is the session's, asked with `repos-manifest show` first. `<file>` reaches `init`
+absolute, since `init` runs in the root: an absolute name as given; the relative name of an
+existing file with its directory resolved physically from the calling directory and its
+basename kept (a link stays a link); and a relative name that is no file but a path by the
+tool's rule (no `:` before the first `/`) made absolute from the calling directory,
+lexically, so `init`'s refusal names the path meant; a location is passed as given. Then
+the usual gate runs
 the adapter's `validate`. When `init` makes nothing, the directories made for it are removed;
 when it made the system and a clone or a later check failed, nothing in the directory is
 removed and the next step named is the tool's `sync`, then registering the directory without `--manifest`.
@@ -159,26 +172,42 @@ alias), is handed to `init` as given, the path and the ref straight after it (`i
 --manifest-path <file> [--manifest-ref <ref>] --distro ...`), and `init` reads the file
 from the repo afresh at every `sync`. A location is printed with its user name and password
 masked; the tool keeps it as given in `.repos-manifest/config.yaml`, which the dry run says.
+The same rule tells a location from a file name with `--manifest-path` and without it, so a
+value with nothing after its `:` (`user@host:`) is no location either way, never told to add
+`--manifest-path` and then to drop it. Registration's dry run checks the form of the location
+only (that rule, the scheme, and the `--manifest-path` value) and leaves the rest of the URL to
+`init`, whose refusal rolls the registration back: a location `init` refuses for its host,
+user, path or characters (an empty host, `ssh://host` with no path, an invisible character)
+passes the dry run. Making the dry run refuse all of them needs the tool to check a location
+without fetching (a change to the tool, its own pull request).
 A value of `--manifest-path` or `--manifest-ref` that starts with `-` is refused, and so is a
-URL or git location without `--manifest-path`, before anything is written, a dry run too. A
+URL or git location without `--manifest-path` (one that names nothing on the disk; a regular
+file of that name is read as the file, and a directory or anything else there is refused as not
+a regular file), before anything is written, a dry run too. A
 manifest at an `http` or `https` URL that is not a git repo is not read by the tool, and the
 refusal says to save it to the local disk and give that file. `onboard-project` offers this
 form in an empty session folder: it asks for the repo, the file, a ref, the distro and the
 role, and reads nothing before the one yes; `init`'s refusal of a distro or role the manifest
-lacks is the check.
+lacks is the check. When the user names several distros, it sets the first up with
+`--distro-dirs` and, once the folder is registered, adds each other by the adapter's
+`setup --distro <next>`, each fetching that distro's repos after a yes of its own; one distro
+stays flat.
 
 - **What it reads.** Only the tool's resolved files for one distro,
   `.repos-manifest/resolved/<distro>/`: `layers.txt` (the layers in order, the unnamed layer
   as `_unnamed`), `<layer>.repos` and `optional.txt` (the optional repos, by key). It does not
-  read `config.yaml` or `state.yaml`. A layer is built in `<root>/<distro>/<layer>`, the
+  read `config.yaml` or `state.yaml`; what they say reaches it through the tool's commands
+  (`status` for `validate`, and for the layout before `setup --distro <x>` runs `add-distro`,
+  below). A layer is built in `<root>/<distro>/<layer>`, the
   unnamed layer in `<root>/<distro>`, its repos in `src/` below it. A repo's pin, and so the
   base of a package worktree's branch, is the `version` of its entry in `<layer>.repos`.
 - **A flat root** (issue 625; `init` without `--distro-dirs`). The tool writes its resolved
   files in `.repos-manifest/resolved/` itself, and the adapter takes
   `.repos-manifest/resolved/layers.txt` there as the sign of this layout, still reading no
-  `config.yaml`. The root holds one distro, the one the `# distro:` line of that file's head
+  `config.yaml` (it looks for the file once more before it reads a directory per distro, so a
+  `sync` replacing `resolved/` between its looks is not misread). The root holds one distro, the one the `# distro:` line of that file's head
   comment names (the tool writes it at the head of every resolved file); `(none)`, a file with
-  no such line and a layer named `worktrees` (its directory would be the default worktrees
+  no such line, a file that cannot be read (said so, not read as one with no such line) and a layer named `worktrees` (its directory would be the default worktrees
   directory) are refused, naming the file. A layer is built in `<root>/<layer>`, the unnamed
   layer in the root, and the tool's build writes `<root>/setup.bash`. Every call, from any
   directory, is for that one distro: the distro-directory rule below is not applied (a
@@ -190,9 +219,29 @@ lacks is the check.
   `<x>` is the root's distro, and otherwise refuses before calling the tool, exit 1, printing
   `cd <root> && <tool> add-distro <x>` for the user to run: the tool's `add-distro` moves the
   root's distro into a directory of its own first (see "A project instance is a system
-  directory"), with its own question, and the adapter never runs that move. While the tool's
+  directory"), with its own question, and the adapter never runs that move. A flat root whose
+  `resolved/` is gone reads by its resolved files as a root with a directory per distro. On a
+  populated flat root with `resolved/` deleted by hand, the tool's `add-distro <x> --yes`, run
+  with the tool's real code (issue 652), asks nothing and exits 0: it moves the root's distro into
+  `<root>/<distro>/` and removes every `build/`, `install/` and `log/`; with `state.yaml` gone
+  as well it leaves the root half moved (the reserved entries such as `src/` and `build/`
+  moved, `config.yaml` switched to a directory per distro, and a named layer left in the root
+  with its clone and build output); with `config.yaml` gone it refuses, exit 1, changing
+  nothing. A flat `init` cut short before its resolved files were written reads the same way
+  (its `config.yaml` is written before any clone); no run of the real tool covered that case.
+  An `init --distro-dirs` cut short records a directory per distro in its `config.yaml`. So
+  before `setup --distro <x>` runs `add-distro`, the adapter asks the tool for the
+  layout its `config.yaml` records (the `layout` of `status --json`, run in the root with no
+  `--distro`, read on exit 0 and on exit 1 as `validate` reads it): only a directory per distro
+  goes on to `add-distro`. A flat answer is refused, exit 1, naming the recorded distro and
+  its `cd <root> && <tool> sync --distro <recorded>` (with no distro recorded, a bare
+  `cd <root> && <tool> sync`), which writes the resolved files again,
+  after which `setup --distro <x>` refuses as above; no answer (another exit status, no
+  document, no `layout`) is refused too, exit 1. While the tool's
   `.repos-manifest/moving.yaml` is there (a move that was stopped), every verb that reads the
-  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it. A session may be started at the root or in a
+  root refuses (all but `install`, `scope_for_pr` and `project_root`) and names `cd <root> && <tool> add-distro <the distro being added>`, which finishes it; a `setup --manifest ...`, or a
+  `setup --distro` with other arguments, on such a root gets that refusal too, not "set up
+  already". A session may be started at the root or in a
   layer's directory (ADR-0023's rule for a plain subdirectory; `session_root.sh` prints
   `subdir=<layer>`).
 - **The distro.** The directory the call comes from decides (the owner, 2026-11-18). A call
@@ -239,8 +288,9 @@ lacks is the check.
   registered worktrees directory is) then chooses that distro, after the distro-directory rule
   and before "the one distro". An unresolved recorded distro is refused, naming the tool's sync
   for it, never replaced by another; a worktree made before the field has none and is refused
-  on a root with several distros, as before; a `.worktree-repos` that cannot be read, or whose
-  `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
+  on a root with several distros, as before; a `.worktree-repos` that is there but is not a regular file (a link
+  to nothing, a directory, a named pipe; refused without being read, so a pipe cannot block the
+  call), one that cannot be read, or one whose `distro=` is empty, is refused, never read as no distro recorded. A call from inside the registered worktrees
   directory never takes it for a distro's directory, whatever its name. A session may be started inside `<root>/<distro>/` when the root holds no
   `.claude` and no `.mcp.json` (ADR-0023, owner 2026-11-30; `session_root.sh` then prints
   `subdir=` with the directory's name, never read as a distro), and its calls then come from
@@ -269,8 +319,9 @@ lacks is the check.
   rule still take a recorded `distro=worktrees` or a `resolved/worktrees/`), then, with
   `resolved/<x>/` there (a copy the tool set aside while replacing it, `.<x>.old-*` or
   `.<x>.new-*`, counts as there, as in the adapter's header), runs `repos-manifest sync
-  --distro <x>`, and otherwise `cd <root> && repos-manifest add-distro <x> --yes`, which
-  records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
+  --distro <x>`, and otherwise, once the tool's `status --json` says the layout is a directory
+  per distro (a flat root with no resolved files is refused, under "A flat root" above),
+  `cd <root> && repos-manifest add-distro <x> --yes`, which records the distro, makes `<root>/<x>/` and syncs it. The tool writes `resolved/<x>/`
   before any clone, so the same command after a first sync that did not finish runs `sync`;
   the tool's own refusals (a distro the manifest does not list, one recorded with no
   resolved files, a `<root>/<x>` already there) are passed through as it words them. After a
@@ -481,7 +532,9 @@ owner's "Remove them (Recommended)", 2026-12-01), so its next build is a full on
 the new distro; after it the directory has a directory per distro. Uncommitted and unpushed
 work moves with its clone. It asks first, and refuses with nothing changed when a clone has
 linked work trees (a package worktree among them). The adapter does not run it: its
-`setup --distro <other>` on a flat root refuses and prints the tool's command. How the move
+`setup --distro <other>` on a flat root refuses and prints the tool's command, and on a flat
+root whose resolved files are gone (where `--yes` would skip the question) it asks the tool
+for the layout first and refuses. How the move
 goes, and what a stop leaves, is in the tool's design ("On a flat system" under "Adding a
 distro").
 

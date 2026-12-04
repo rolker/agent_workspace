@@ -194,6 +194,18 @@ declare -A ROOT_READERS=(
     # workspace, and runs the committed fixture check under
     # .agent/scripts/tests/fixtures/ (issue #644).
     [test_background_checks.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts into its sandbox workspace and runs the copy
+    # of background_checks_timer.sh; reads the real background_checks.sh's
+    # GRACE and STOP_SNAPSHOT_CAP (issue #644 part (d)).
+    [test_background_checks_timer.sh]=".agent/scripts"
+    # Copies the real scripts, both project types and the real background
+    # checks (the done_not_closed shim and its library) into its sandbox
+    # workspace, and runs the committed fake chat server under
+    # .agent/scripts/tests/fixtures/ (issue #644 part (b)).
+    [test_done_not_closed.sh]=".agent/scripts .agent/project_types .agent/background_checks"
+    # Imports the real done_not_closed library and runs the real
+    # _roadmap_issue_rows.sh and sitrep_carried.sh (issue #644 part (b)).
+    [test_done_not_closed.py]=".agent/scripts .agent/background_checks"
     # The real gate itself (GATED_FILES) diffs merge-base..HEAD over these
     # paths -- that's a HEAD-side read, not history the branch can't touch,
     # so only progress.md (read via `git show <base>:...`) is git-history:
@@ -274,6 +286,10 @@ declare -A ROOT_READERS=(
     # committed there to test that a symlink is not read as the roadmap
     # (issue 632); nothing tracked is read through it.
     [test_sitrep_carried.sh]=""
+    # Copies the real scripts and project types into its sandbox workspace
+    # and runs the sit-rep skill's step 5 and step 6 blocks that call
+    # sitrep_background.sh, read from its SKILL.md (issue #644 part (c)).
+    [test_sitrep_background.sh]=".agent/scripts .agent/project_types .claude/skills"
     [test_sitrep_checks.sh]=".claude/skills"
     # SKILL.md scan, plus the #389 git grep for live pointers to the old
     # what-next skill over these hook-covered prefixes (docs/ and README.md

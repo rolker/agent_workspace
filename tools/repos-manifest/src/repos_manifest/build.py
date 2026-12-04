@@ -17,10 +17,8 @@ from __future__ import annotations
 import datetime
 import os
 import shlex
-import shutil
 import signal
 import subprocess
-import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
+from .gitenv import beside_python, find_program
 from .manifest import UNNAMED_LAYER
 from .output import LAYERS_FILE, OPTIONAL_FILE, signals_held
 from .signals import Stopped, signal_name, signals_end_the_run, stop_exit
@@ -304,20 +303,10 @@ def write_setup(
 # --- colcon ---------------------------------------------------------------------------------
 
 
-def find_program(name: str, also: Sequence[str] = ()) -> Optional[str]:
-    """`name` as an absolute path, looked for in the absolute entries of PATH and then in
-    `also`. Empty and relative entries of PATH are passed over: they would be read against
-    the layer's directory colcon runs in, not the directory `build` was run in."""
-    entries = os.environ.get("PATH", "").split(os.pathsep) + list(also)
-    usable = [entry for entry in entries if entry and os.path.isabs(entry)]
-    found = shutil.which(name, path=os.pathsep.join(usable)) if usable else None
-    return os.path.abspath(found) if found is not None else None
-
-
 def find_colcon() -> str:
     """`colcon` on PATH, or beside the Python running this tool (a `colcon` installed in the
     same virtual environment), as an absolute path."""
-    beside = os.path.dirname(os.path.abspath(sys.executable)) if sys.executable else ""
+    beside = beside_python()
     found = find_program("colcon", [beside] if beside else [])
     if found is None:
         raise Refusal(

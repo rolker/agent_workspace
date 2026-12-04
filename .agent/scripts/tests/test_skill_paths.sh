@@ -4,8 +4,8 @@
 # guards the skill set itself: the declared session_scope list, the
 # replacement of the old what-next skill by the sit-rep (#389), and the
 # orchestrator skill, the host's standing rules, the run-issue
-# checkpoint text they rely on, and the workspace roadmap's five Paths
-# paragraphs (#321, #477, #560) with Path 3's marker phrase, the
+# checkpoint text they rely on, and the workspace roadmap's six Paths
+# paragraphs (#321, #477, #560, #657) with Path 3's marker phrase, the
 # onboard-project and audit-project rules the owner gave (#332), and the
 # sit-rep's line for a red main (#550).
 #
@@ -37,7 +37,7 @@
 #      Makefile. Prose that only names the skill passes. History records are
 #      exempt by rule: work plans (.agent/work-plans/) and inspiration
 #      digests (.agent/knowledge/inspiration_*).
-#      NOT guarded: docs/, README.md, CODEX.md, CLAUDE.md and
+#      NOT guarded: docs/, README.md, CLAUDE.md and
 #      .github/copilot-instructions.md. CI runs `make lint`, i.e.
 #      `pre-commit run --all-files`, which runs this same hook over the same
 #      pathspec, so CI does not read them either; and widening the pathspec
@@ -533,6 +533,14 @@ if [[ -f "$ONB" ]]; then
         'works only while the root holds no `.claude` and no `.mcp.json` (ADR-0023)' \
         'writes `<root>/.claude/settings.local.json`' \
         'The skill removes nothing in it without a yes'
+    # Several distros (issue 652): the first set up with --distro-dirs, each
+    # other added by the adapter's setup --distro, each with its own yes.
+    has "$ONB" "onboard-project: several distros: --distro-dirs for the first, each other by setup --distro with its own yes" \
+        'when the user names more than one, set up the first with `--distro-dirs`' \
+        'setup --distro '"'"'<next distro>'"'"' 2>&1' \
+        'each has its own yes' \
+        'The yes for the first setup does not cover it' \
+        'With one distro the root stays flat'
     if grep -qF 'This skill does not offer it yet' "$ONB"; then
         fail "onboard-project still says it does not offer the manifest route"
     else
@@ -1212,8 +1220,8 @@ PYRULES
     fi
 fi
 
-# --- The workspace roadmap's five paths (#321, #477, #560): the paragraphs
-# sit in the Direction section, as prose, Path 1 to Path 5 in order, each
+# --- The workspace roadmap's six paths (#321, #477, #560, #657): the paragraphs
+# sit in the Direction section, as prose, Path 1 to Path 6 in order, each
 # read as the sit-rep reads it (step 3: the paragraph up to a blank line,
 # its number, bold name and first sentence). A path's lines may follow its
 # paragraph in a `| Line | Check |` table of their own, after a blank line;
@@ -1264,12 +1272,12 @@ for p in paras:
         print("a Path paragraph the sit-rep cannot read (number, bold name, first sentence): " + p[:80])
         continue
     nums.append(int(m.group(2)))
-if nums != [1, 2, 3, 4, 5]:
-    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 5 in order" % nums)
+if nums != [1, 2, 3, 4, 5, 6, 7]:
+    print("Path paragraphs in ## Direction are %s, not Path 1 to Path 7 in order" % nums)
 PYPATHS
 )"
 if [[ -f "$ROADMAP" && -z "$paths_out" ]]; then
-    pass "roadmap: Path 1 to Path 5 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
+    pass "roadmap: Path 1 to Path 7 paragraphs in ## Direction, readable by the sit-rep, only | Line | Check | tables among them"
 else
     fail "roadmap paths: ${paths_out:-docs/roadmap.md is missing}"
 fi

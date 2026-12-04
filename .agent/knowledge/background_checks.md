@@ -6,9 +6,9 @@ How to write a background check (issue #644). The runner is
 holds its options, exit codes and the time-limit details.
 
 A background check is one executable file. The runner runs every check switched on for each root,
-unattended (nightly, once the timer of part (d) is installed), and writes the results for the sit-rep
-to read. Adding a check is adding one file to `.agent/background_checks/`, and naming it in a root's
-settings.
+unattended (nightly once the timer is installed: see "Running it nightly"), and writes the results
+for the sit-rep to read. Adding a check is adding one file to `.agent/background_checks/`, and naming
+it in a root's settings.
 
 ## Switching checks on
 
@@ -48,6 +48,7 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `BG_STATE` | a directory kept between runs, private to this root and check |
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
+| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less the grace and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
 
 Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
 `git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and
@@ -66,19 +67,25 @@ What a check writes into `$BG_OUT`:
 
 - `findings.jsonl`: one JSON object per line (a pretty-printed object fails; blank lines are skipped),
   for the findings to show now. Each has `id` (a string, the item's identity), `title`, `verdict` (a
-  short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`), optionally `url`,
-  and `first_seen` (a date).
+  short word the check owns), `summary`, `evidence` (a list of `{repo, ref, note}`, each entry an
+  object whose three fields are strings), optionally `url` (a string), and `first_seen` (a real date
+  written `YYYY-MM-DD`: `2026-02-31`, `2026-2-3` and `yesterday` fail). A field of the check's own
+  (`done_not_closed` adds `fingerprint`) is kept in the result file as written.
 - `measure.json` (optional): `{shown, marked_wrong, closed_after}`, running totals of how the check is
   doing.
 - `counts.json` (optional): any other numbers, as an object of numbers.
 
-A file that does not parse, or a `measure.json` or `counts.json` holding anything but one object of
-numbers, fails the check, named in the reason.
+A file that does not parse, a finding whose fields break these rules, or a `measure.json` or
+`counts.json` holding anything but one object of numbers, fails the check, the file or field named in
+the reason.
 
 `<check> mark-wrong <id>` (optional, when `describe` says `mark_wrong: yes`) records that the owner
-judged a finding wrong. It gets the same environment as `run`, without `BG_OUT`, runs under the
-check's `timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id>`. It may
-run while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
+judged a finding wrong. It gets the same environment as `run`, without `BG_OUT` and with
+`BG_RESULTS`, the root's result file (the findings the owner reads), runs under the check's
+`timeout`, and is called through `background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]`;
+the fingerprint (64 hex digits, a finding's `fingerprint` in the result file as the owner read it) is
+passed on as `<check> mark-wrong <id> <fingerprint>`, for a check that publishes one. It may run
+while a nightly run is in progress, so a check that takes it keeps its state writes safe against a
 concurrent run.
 
 ## Skip reasons
@@ -95,8 +102,9 @@ itself says the rest, such as `no items` (the root has no issues and no roadmap 
 ## Read-only
 
 A check reads; it never writes to a repo or a forge. It does not commit, check out, fetch, push, stage
-or edit a file in a repo, and does not close, edit or comment on an issue or pull request. Part (b)
-enforces this inside the check, through one process wrapper that allows only read commands.
+or edit a file in a repo, and does not close, edit or comment on an issue or pull request. The
+`done_not_closed` check enforces this inside itself, through one process wrapper that allows only read
+commands (below).
 
 The runner adds a backstop that does not rely on the check: before the check's `describe` and after
 its `run` (or after a skip decided once `describe` ran) it records, for each repo (told apart by its
@@ -144,8 +152,17 @@ A run can be stopped with Ctrl-C (INT) or TERM, which is how systemd stops the t
 runner stops the running check's whole process group at once (TERM, then KILL after its grace),
 records it `failed: interrupted (<signal>)` and the root's later checks `skipped: run interrupted
 (<signal>)`, writes that root's file and runs no later root. A check that had already exited when the
-signal came keeps its own result, checked by the backstop as usual. A check that holds a resource it
-must release cleans up on TERM.
+signal came keeps its own result, checked by the backstop as usual: the second snapshot is retaken
+then, capped at 60 seconds (`STOP_SNAPSHOT_CAP`), and one the cap cuts is `failed: the backstop's
+second snapshot did not finish (exit 124)` (or `exit 137` when it needed KILL), never "unchanged".
+Once a signal has come the runner starts no probe and no check (each is `skipped: run interrupted`).
+So a stop during a check takes at most 150 seconds (the grace for the check's group, the grace for its
+leftovers, the cap and the grace for the retake's kill), and a stop during the model or card probe at
+most the same (the card probe and its kill, 60 seconds, then the retake, since describe ran before the
+probes). A check that holds a resource it must
+release cleans up on TERM. The first snapshot and describe are cut at once; `adapter repos` (bounded at
+600 seconds) is the one step a stop can wait on longer than the nightly unit allows (see "Running it
+nightly").
 
 Try a check by hand without the timer:
 
@@ -154,6 +171,203 @@ Try a check by hand without the timer:
 .agent/scripts/background_checks.sh run --root _workspace --check <name>
 jq . <background_results>/_workspace/results.json
 ```
+
+## Running it nightly
+
+`.agent/scripts/background_checks_timer.sh` writes a systemd user service and timer that run the main
+checkout's `background_checks.sh run` once a night. The units are
+`agent-workspace-background-checks.service` and `.timer`, one pair per machine (the main checkout's
+runner covers the workspace and every registered project), in `~/.config/systemd/user/`
+(`$XDG_CONFIG_HOME/systemd/user` when that is set): machine-local, never tracked. The script's header
+has every option and line.
+
+```bash
+.agent/scripts/background_checks_timer.sh install --dry-run   # print the units, write nothing
+.agent/scripts/background_checks_timer.sh install             # write the units and reload; not enabled
+.agent/scripts/background_checks_timer.sh install --enable    # switch the nightly run on
+.agent/scripts/background_checks_timer.sh status              # what is installed, and whether it is current
+.agent/scripts/background_checks_timer.sh remove              # disable, delete the units, reload
+journalctl --user -u agent-workspace-background-checks.service   # the runs' output
+```
+
+- `install` refuses when `background_results` is not set or the main checkout's runner is not an
+  executable file, since every night's run would fail. It neither enables nor starts the timer: the job
+  stays off until `install --enable`. It reloads the user manager on every run, so a reload that failed
+  or was skipped (no `systemctl`) is made by running `install` again. Nothing here ever starts the
+  service itself; to run once now, run `background_checks.sh run` by hand (the lock keeps it apart from
+  a nightly run).
+- `remove` refuses, keeping the files, when `systemctl --user` does not answer: deleting them would
+  leave a loaded timer firing that `status` could not see.
+- `--unit-dir <dir>` writes, compares or deletes the files in another directory, which the user manager
+  does not read, and makes no `systemctl` call at all, so trying the script in a scratch directory
+  never reloads, enables or disables the real timer.
+- The timer fires at 02:30 plus up to 10 minutes; `install --time HH:MM` changes it, and a later
+  `install` keeps the installed time. `Persistent=true` runs a missed night when the machine is next on.
+- A user service does not get the login shell's `PATH`, so the service records the installer's, cleaned:
+  only absolute directories that exist, none under `/tmp` or `$TMPDIR` (an agent session's scratch
+  directories), none with a blank, `%`, `$` or a quote (a glob is never expanded), no duplicates. A
+  later `install` keeps the recorded one, cleaned the same way, and `status` shows it and never calls it out of date. To record the current shell's
+  `PATH` (after installing a tool somewhere new), run `install --force`, or `remove` and `install`.
+- The service has no `After=` on the model server: that server is a system unit, and a user unit cannot
+  order after one. When the model server is down, or not yet up after a boot catch-up run, that night's
+  model checks are `skipped` with the reason, which the sit-rep shows; the next night runs them.
+- The timer fires only while the user manager runs: while you are logged in, or always if lingering is
+  on for your user. `status` shows the lingering setting; the script never changes it. Switching it on
+  (`loginctl enable-linger`) is the owner's choice for the machine.
+- `TimeoutStartSec` is `background_run_limit` plus 600 seconds, so the runner ends by its own deadline
+  first. After changing `background_run_limit`, run `install` again; `status` says when the two differ.
+- Stopping: systemd sends TERM to the runner alone (`KillMode=mixed`), which records the running check,
+  writes the root's file and exits. That takes at most about 150 seconds, inside `TimeoutStopSec=240`
+  (see the interrupt paragraph above). A stop while the runner waits on `adapter repos` (bounded at 600
+  seconds) can outlast it: systemd's KILL then ends the runner, the previous `results.json` stays (the
+  file is only renamed into place whole), and the next run clears the leftover work directory.
+- `status` reads only: each unit present or not and whether it matches what `install` would write
+  (naming the first line that differs), the recorded `PATH`, the time limits against the settings, the
+  `ExecStart` against this main checkout's runner, the lingering setting, and the timer's enabled,
+  active and next-run state from `systemctl --user`, or "could not be asked" when that does not answer
+  (never "disabled").
+
+## The done-and-never-closed check
+
+`.agent/background_checks/done_not_closed` (issue #644 part (b)) looks for work that was done and
+never closed. For each open issue and roadmap note of a root, a local model with read-only tools reads
+the root's repos at their default branches and answers done, partly done or not done. Only "done" and
+"partly done" become findings, and only with a citation the code has checked: a change made since the
+item was written that the model was shown while judging it (the rule is under "Citations" below). `describe` says `needs: model card`, `timeout: 3000` and
+`mark_wrong: yes`. Switch it on with `background_checks=done_not_closed`; `background_max_items`
+(default 60) caps the items the model judges per night.
+
+It is a bash shim and a Python library (`done_not_closed_lib/`, standard library only, run as
+`python3 -I -B`, so no bytecode is written into the workspace repo). The shim prepares a work
+directory with the tracked helpers, so each rule stays in one place: the default branch of each repo
+(`_resolve_default_branch.sh`; a repo whose default branch does not resolve is not searched, never
+read at HEAD), its GitHub slug (`extract_gh_slug`), the roadmap's rows at the default branch
+(`sitrep_root.sh`'s `roadmap_default`, `_roadmap_issue_rows.sh`) and the stale rows and part-merged
+issues (`sitrep_carried.sh`). The roadmap itself is read through the library's wrapper
+(`readonly_exec.py read-file`, a regular file only), with the same environment and forced config as
+the model's tools, so that read cannot fetch either. The roadmap repo's default branch is resolved
+once, by the shim (`readonly_exec.py resolve`): the roadmap read, the stale rows and the library's
+reads of that repo (blame and evidence) all use that sha, so a branch that moves during the run
+changes none of them.
+
+What it reads:
+
+- Open issues through `gh issue list`, only from repos the signed-in account can push to (`gh repo
+  view` answers ADMIN, MAINTAIN or WRITE), so a third-party repo of a manifest does not fill the
+  night; a failed permission lookup leaves that repo out for the night (`slug_unchecked`). Each
+  lookup (30 seconds at most) and the stale-row and part-merged helper are cut to the time left before
+  `BG_DEADLINE` less 60 seconds kept for the rest of the run (the helper is also given its own deadline,
+  `SITREP_CARRIED_DEADLINE`, under that time, so it stops itself first); one with no time left, or
+  stopped or cut for lack of it, is not started or not used,
+  and is counted (`slug_no_time`, `carried_no_time`), its repo left out or its hints unknown. A list as
+  long as its limit (1000) is not complete: nothing in that repo is taken as closed. Each list may take
+  180 seconds, less when `BG_DEADLINE` (less the time to write the files) is nearer; the roadmap's
+  blame and the newest-change lookups are bounded the same way. Comments are shown to the model but
+  are not part of an item's fingerprint.
+- Roadmap status-table rows with no issue and a status that is not finished (the sit-rep's finished
+  test), and bullets under a `To Consider` or `Unphased` heading. A row that names an issue is never an
+  item: its issue is read when it is open and one of the root's, a closed one is a stale row the
+  sit-rep shows, and another repository's issue is not the root's to judge. A roadmap item's id comes
+  from its title (a `~` in it doubled, a repeated title numbered `~2`, `~3` in file order, an untitled
+  row `~line <n>`), so no two share one. Editing a note's body keeps its id and has it judged again;
+  editing its title makes a new item, and the old one counts as gone (closed, in the measure).
+- An issue with merged "Part of" pull requests is judged like any other, with what the latest of them
+  says is left given to the model as a hint.
+- Evidence comes from git alone, from every repo of the root: a merged pull request's text is its
+  merge or squash commit's message on the default branch.
+
+The root's own repository: a `ros2_colcon` project's `repos` answer lists its package repos only. When
+the root is the top of its own repository and the repo list does not hold it, the check adds it as
+`_root`. `_root` is outside the runner's backstop, which compares the repos of `BG_REPOS` only (the
+contract gives a check no way to add a repo to that list), so the check's wrapper is its only guard. A
+manifest repository that is not the root stays a known gap.
+
+The wrapper. Anyone can file an issue, so an item's text is untrusted; it steers the model, and every
+pattern, ref and path the model gives reaches git on this machine. The model's tools never write,
+reach the network, run a command or read outside the root's repos. Every process a tool call can
+cause is started by `readonly_exec.run`: only `git -C <a repo of the root>` with `grep log show
+rev-parse cat-file rev-list blame`, never a shell and never `gh`. A model value goes only after `-e`,
+`--grep=`, `--end-of-options` or `--`, never starts with `-` (an abbreviation git would expand to a
+refused option is refused too), and a path is
+checked as text (relative, no `..`); files are read from git trees, which print a symlink's target and
+never follow it. A ref is resolved once to a sha that must be reachable from the default branch (no
+stash, reflog entry or other branch). Git runs as `git --no-pager` with no global or system config, no
+replace objects, literal pathspecs, no lazy fetch (`GIT_NO_LAZY_FETCH=1`), no protocol allowed
+(`GIT_ALLOW_PROTOCOL=none`, which a repo's `protocol.<name>.allow` cannot override and which holds
+alone on git before 2.44, where `GIT_NO_LAZY_FETCH` does not exist), `--no-ext-diff
+--no-textconv --no-show-signature --no-color`, and `core.fsmonitor=false`, `diff.external=`,
+`core.pager=cat`, `log.showSignature=false`, `diff.submodule=short`, `submodule.recurse=false`,
+`protocol.allow=never` and `core.quotePath=false` set through `GIT_CONFIG_COUNT`, which wins over the
+repo's own config. A search reads `git grep -z`, so every path in it is literal and a work plan with
+an unusual name is still left out. A repo's own config is untrusted too: git has no switch that
+ignores it, so the module's header lists each key that could make an allowed command start a program,
+write a file or reach the network, or change what a result looks like, and how each is neutralised.
+A merge commit's text and diff are against its first parent (`--diff-merges=first-parent`), so a
+merged pull request shows what it brought. The guarantees are tested on git 2.53 and written for 2.43
+(Ubuntu 24.04) and later; the header says what changes on 2.43 and that none holds below 2.31.
+Each call is capped at 60 seconds (less when the item has less) and 200 KB; a result cut at 200 KB
+reaches the model as a partial answer that says so. The module's header lists how each command is
+built. The model's answer is untrusted too: it is parsed against a schema, each citation is checked
+in code, control characters and line breaks in its summary and notes are made spaces before they are
+written, and a shape nobody foresaw in its output or the server's makes that item an item error (its
+reason kept in the state) while the run goes on.
+
+Citations. A finding's citation counts only when both hold:
+
+- this item's own tool results showed it to the model: a commit that a search listed or whose text or
+  diff it read, or a file that a search matched, a read returned at least one whole line of, or a
+  change's stat or diff named in a file header (a diff's added line that looks like a header names
+  nothing), in the part of the result the model was given (a cut result shows less), never another
+  item's results;
+- it is a change made since the item was written: a commit is named by its id (hex, 7 or more digits;
+  `HEAD` or a branch name never verifies), is reachable from the default branch, and was committed
+  after the item was written; a file exists at the default branch, is not under `.agent/work-plans/`
+  (records the review loop writes itself), and was last changed on the default branch after the item
+  was written.
+
+With no date for the item nothing verifies. At most five citations are checked, within 30 seconds.
+This proves that the model saw the cited change and that the change is newer than the item. It does
+not prove that the change did what the item asks: that is the model's judgement, which the owner checks
+and can mark wrong.
+
+A repo git refuses (one another user owns: the check reads no global config, so a `safe.directory`
+entry there is not seen, and the isolation is kept) or whose default branch does not resolve is not
+searched: `counts.json` counts it in `repos_not_searched`, stderr names it with the reason, and when no
+repo is left the skip reason is `no repo searchable (<repo>: <why>; ...)`.
+
+A repo that is a partial clone (some objects never downloaded) is read without fetching, so a file
+whose content is not on the machine cannot be read or searched. A search there that could not read
+every file says "may be short" (on git before 2.44 such a search fails instead, and says so), a read or diff that fails names the partial clone, the prompt marks
+the repo, and `counts.json` holds `partial_repos` and `short_answers`, so a short answer is not read
+as "not there".
+
+Time: each item has a 180-second wall for its tool rounds, tested before every request and every tool
+call, and each git call is capped at the item's remaining time. The worst an item can take is 590
+seconds (`judge.py` adds it up), so the check starts no item with less than 620 seconds left before
+`BG_DEADLINE`, then writes its files and exits 0: the night's findings are kept. Items not reached go
+first the next night.
+
+State (`BG_STATE`): `items.json`, replaced after every judged item, and `marked_wrong.log`. An item is
+judged again when it is new, its title or body changed, the check's version changed, or a repo's default
+branch moved since it was judged, whatever its last answer: a not done or partly done item may have
+shipped since, and a done one may have been reverted. A done or partly done is held while a repo it was
+judged against is listed that night but cannot be read, so it does not drop out and come back; a repo
+no longer listed (removed or renamed) holds nothing. A
+finding already shown keeps its first date, and a mark wrong on the same text keeps hiding it (an item
+so marked is not judged again for a move: only an edit or a new check version judges it again). `mark-wrong <id>` takes a finding
+in the published result file and appends one line (safe while a run is going) naming the text it was
+made on: the finding's `fingerprint`, read from the result file, never from the state, which a run
+in progress may already have re-judged. A finding not in the result file, or published with no
+`fingerprint`, is refused; so is a mark given the fingerprint the owner read
+(`mark-wrong <id> <fingerprint>`) when the result file has since published the item on other text. The finding stays hidden until the item closes or its title or body
+changes. A mark made while the run re-judges the edited item counts in the measure but does not hide
+the new verdict, which the owner has not seen. The run keeps the byte offset it has read in the log, with a hash
+of the bytes before it: a log truncated or replaced is read again from the start, skipping lines older
+than the last one applied. The measure counts findings shown, marked wrong and closed
+afterwards; `counts.json` says what each item came to (judged, reused, malformed, uncited,
+item_errors, context_full, not_judged_time and the rest). An item is `context_full` when its prompt
+is larger than the model's context holds, by a bound the check computes before sending (about three
+characters a token) or by the server's own count.
 
 ## The result file
 
@@ -173,3 +387,55 @@ project unregistered) loses its file at the next whole run, one without `--root`
 reader never shows findings from checks that no longer run; its state directory is kept. A project
 whose settings file is invalid keeps its file. Only a real directory directly under the store is
 treated so: a symlink there is never followed.
+
+How the sit-rep reads and shows the file is in the next section.
+
+## How the sit-rep reads the results
+
+The sit-rep (`/sitrep`, step 6) reads its own root's file through `.agent/scripts/sitrep_background.sh
+--root <dir>`, which only reads: it runs no check, fetches nothing and writes nothing. The script's header
+has every output line; in short:
+
+- Nothing is shown for a root with no check switched on, or for a parent root (the runner never runs
+  one), even when an old file is still there. A root with checks on and no file says "No nightly run
+  recorded for this root". A file, store or settings file that cannot be read says so, and no finding
+  is shown: an unreadable file is never read as "no findings". So does a store or root folder that
+  cannot be searched (only a missing path is "no run"), a settings file that cannot be read (never read
+  as "nothing switched on"), a file whose `root` is not this root, a symlink in the store (the runner
+  never writes one), and a switched-on check's entry that is not an object, has a status other than
+  ran, skipped or failed, or whose findings are not a list.
+- Only the checks switched on now are read. A check in the file but no longer switched on is ignored,
+  as the runner would drop it at the next run. A check switched on after the last run is "switched on,
+  not run yet".
+- A failed or skipped check is a line with its reason, never "nothing found". Its findings are not
+  shown: a check that did not run tonight records none, and earlier nights' findings come back only when
+  it runs again.
+- The run is stale when the file's newest run ended more than 48 hours ago (`STALE_SECONDS`), so one
+  missed night shows in the next morning's sit-rep; each check is also aged from its own start, since a
+  `--check` run of another check refreshes the file: a check whose own run is more than 48 hours old is
+  a line of its own, and its findings are never marked new. A stale file's findings are still shown,
+  with their date.
+- Each finding is shown with its title, verdict, summary, the first two pieces of evidence, the run date
+  and the date first seen. A finding is new when it was first seen on or after the day its check's run
+  started (a run that crosses midnight included), else it is marked as shown since that date. New
+  findings come first and are never cut, so the first night on a root with many items lists every
+  finding; older ones fill the list up to 20 (`MAX_FINDINGS`) and the rest is a count. The text comes
+  from a model steered by issue text anyone can write: the script makes tabs and line breaks blanks,
+  drops other control characters and invisible format and bidi characters (zero-width, embeddings,
+  isolates, the byte-order mark), passes a finding's `url` only when it is one `https://` address, cuts each field at a word (300 characters, the summary 600), and the
+  sit-rep quotes it and never follows it.
+- The three counts of `done_not_closed`'s measure are one line per check: findings shown so far, marked
+  wrong by the owner, and closed afterwards. Together they are the first measure of whether a check
+  helps: many marked wrong says the check is noisy, many closed afterwards says it finds real work. A
+  measure of another shape is "could not be read". The full `counts` (what each item came to) are not
+  shown; they are in the file for whoever opens it.
+- To mark a finding wrong, the sit-rep prints a ready command after it, never runs it:
+  `<main checkout>/.agent/scripts/background_checks.sh mark-wrong <root> <check> <id> <fingerprint>`,
+  each argument quoted for the shell from the file's exact `id` and `fingerprint`, and shown as a code
+  span whose fence is longer than any run of backticks in it, since a roadmap id can hold backticks. A
+  finding whose id is empty or holds a control or invisible character, or whose fingerprint is missing
+  or not 64 hex digits, gets no command and a note saying why (`done_not_closed` refuses a mark without
+  the fingerprint the owner read).
+- On the next step of a Direction path, the sit-rep (step 5) also notes a finding on an issue the line
+  names (`--finding <owner/repo#N>`): "nightly check, <date>: <verdict>: <summary>". The step stays not
+  yet: whether the finding is right is the owner's call.
