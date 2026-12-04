@@ -621,3 +621,25 @@ No PR reviews or conversation comments; no Copilot review was requested (owner's
 **Decision**: address
 
 The fix pass brings origin/main into the branch with a merge commit, resolves the docs/design.md conflict, and works the six small suggestions of the Local Review at 08a86a5 (each is a few lines, with a test). The merged head then gets CI and the host's full pass before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 11:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #654 at `40c39d9`
+**Addressed**: Integrated Review at `769c3d0` (2026-12-04 11:44 -05:00)
+**Commits**: 069e5ff (merge of origin/main), bdf22b7, 9c6a112, 805d244, 994f82f, 3af4741, 120d054, 40c39d9
+
+### Actions
+- [x] Main merged into the branch (merge commit 069e5ff, no rebase); the `docs/design.md` change-log conflict kept both sides, main's fifteen rows before #649's three, plus a row for this merge; the auto-merged `script_reference.md` and `test_script_tests_hook_scope.sh` read right (both sides' rows present) — `docs/design.md`
+- [x] The hook prints the block for a record with no `statusline_command=` only when it says `statusline=yours`; tests for keyless `ours` and `other` records failed before the fix (2 FAIL) — `.claude/hooks/session_start_project_layer.sh`
+- [x] Each `agent_status.sh` write refreshes the session's own `.<sid>.dir`, so another session's prune keeps it; 2 tests failed before the fix — `.agent/scripts/agent_status.sh`
+- [x] `--uninstall` that cannot delete the opt-in record exits 1 and names it; the final failure line no longer says "user tier removed"; test failed before the fix — `.agent/scripts/user_tier_install.sh`
+- [x] The record lists, and `--no-status-line`/`--uninstall` remove, only the rules the opt-in added (a re-run keeps its earlier list); `--check` does not call a user's own rule an orphan; with no record, this checkout's two go as before; 4 tests failed before the fix — `.agent/scripts/user_tier_install.sh`
+- [x] `--uninstall` leaves a `statusLine` naming this checkout's script when another checkout's record relies on it, with a note; test failed before the fix — `.agent/scripts/user_tier_install.sh`
+- [x] plan.md says the draw scope is `.workspace.project_dir`, else `.workspace.current_dir`, else `.cwd` — `.agent/work-plans/issue-649/plan.md`
+
+### Suites run (each on its own; the full pass is left to the host)
+- After the merge: test_status_line 76/0, test_session_start_layer 72/0, test_user_tier_install 351/0, test_user_tier_guard 69/0, test_script_tests_hook_scope 464/0
+- After the fixes: test_status_line 78/0, test_session_start_layer 74/0, test_user_tier_install 358/0, test_user_tier_guard 69/0, test_register_project 450/0, test_project_integration_audit 286/0, test_sitrep_checks 312/0, test_skill_paths 293/0, test_fresh_clone_no_project 26/0, test_plugin_acceptance_helpers 31/0, test_plugin_manifest 12/0
