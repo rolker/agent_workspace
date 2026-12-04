@@ -2241,3 +2241,28 @@ Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 
 - [ ] (suggestion) a directory (or symlink to one) at the unit path makes `mv -f` move the temp file inside it and report "wrote"; use `mv -T` or refuse a directory — `.agent/scripts/background_checks_timer.sh:277`
 - [ ] (suggestion) remove after a failed daemon-reload: a retry finds no files and exits 0 without reloading — `.agent/scripts/background_checks_timer.sh:421`
 - [ ] (suggestion) a signal during the model or card probe is reported as "model server not answering"/"card busy" instead of "run interrupted"; check STOP right after each probe — `.agent/scripts/background_checks.sh:763`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 11:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent a2a6f36d33ff24f65, resume 1 of 3)
+**PR**: #689 at `b1a1e463`
+**Addressed**: Local Review at `6a0caa2d` (2026-12-04 10:58 -05:00, cold read, 2 must-fix, 4 suggestions)
+**Commits**: b8f26c7d (runner: card probe and STOP), b1a1e463 (timer: four fixes)
+
+### Actions
+- [x] (must-fix) install applies the runner's absolute-or-~/ rule to background_results, same wording ("background_results must be an absolute or ~/ path, got '<v>'"), exit 2, nothing written. Test `test_install_relative_store` (relative refused, ~/ accepted); fails against the old script (4 assertions) — `.agent/scripts/background_checks_timer.sh:374`
+- [x] (must-fix) `clean_path` compares each entry and each temp root both as written and resolved (`cd -P`/`pwd -P`), so `..` entries and links into a temp root are dropped. Test `test_clean_path_resolves_links_and_dots` (a `x/../../troot/bin` entry, a link into the root, and a root given through a link; all built under the sandbox with the BG_TIMER_TEMP_ROOTS hook); fails against the old script (2 assertions) — `.agent/scripts/background_checks_timer.sh:166`
+- [x] (suggestion) the card probe runs through `run_bounded` (output to a file, a signal stops its group at once, its group stopped after it exits). Test `test_card_probe_worker_does_not_hold_the_run`: a worker ignoring TERM on the probe's stdout (no signal: the run took 27 s before, under 15 now, reading 5% kept, worker gone), and a card command ignoring TERM with a stop mid-probe (took 33 s before, under 15 now, exit 143, `skipped: run interrupted (TERM)`). Stop bound during the card probe is now grace + grace + cap + grace = 150 s (header, timer comment and `test_stop_timeout_derivation` updated) — `.agent/scripts/background_checks.sh:432`
+- [x] (suggestion) install refuses a directory, or a link to one, at either unit path before writing anything (exit 2, "Nothing written"); `mv -fT` besides. Test `test_install_directory_at_unit_path`; fails against the old script (exit 0, file moved in) — `.agent/scripts/background_checks_timer.sh:277`
+- [x] (suggestion) `remove` with nothing installed still runs daemon-reload when systemctl is called (failure: exit 2; --dry-run says it would; no call without systemctl or with --unit-dir). Test `test_remove_reload_retried`; `test_remove`'s "absent" case now expects the reload. Fails against the old script — `.agent/scripts/background_checks_timer.sh:421`
+- [x] (suggestion) STOP is checked right after the model probe and right after the card probe. Test `test_signal_during_probe_is_interrupted`: before, "model server not answering" and "card busy (99%)"; now `skipped: run interrupted (TERM)` both — `.agent/scripts/background_checks.sh:763`
+
+### Suites (no full pass; the host owns it)
+- test_background_checks.sh: `=== Results: 268 passed, 0 failed ===`
+- test_background_checks_timer.sh alone: `=== Results: 221 passed, 0 failed, 0 skipped ===`
+- test_background_checks_timer.sh with TMPDIR=`<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 221 passed, 0 failed, 0 skipped ===`, nothing left in that TMPDIR
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`; test_script_tests_hook_scope.sh: `455 passed, 0 failed`; test_sitrep_background.sh: `Results: 105 passed, 0 failed`
+- the runner's /tmp-mktemp lint regex: no hit in the tests dir. shellcheck hook passed on both commits. No real install, enable, daemon-reload or systemctl --user call.
