@@ -1027,6 +1027,12 @@ test_project_settings() {
     out="$(cd "$SANDBOX" && env BG_ROOT_NAME=proj BG_WORKSPACE="$d/ws" "$CHECK" describe)"
     assert_contains "describe: the root's timeout" "timeout: 5400" "$out"
     assert_contains "describe: its grace 70 + 20" "grace: 90" "$out"
+    assert_not_contains "describe: no test_suite_repo, the repo list is needed" "repo_list:" "$out"
+    psettings "$d" "test_suite_command=tools/nightly.sh $d" test_suite_repo=owner/example
+    out="$(cd "$SANDBOX" && env BG_ROOT_NAME=proj BG_WORKSPACE="$d/ws" "$CHECK" describe)"
+    assert_contains "describe: with test_suite_repo the repo list is optional" "repo_list: optional" "$out"
+    out="$(cd "$SANDBOX" && "$CHECK" describe)"
+    assert_not_contains "describe: the workspace needs its list" "repo_list:" "$out"
 
     psettings "$d" "test_suite_command=tools/out.sh"
     prun "$d"

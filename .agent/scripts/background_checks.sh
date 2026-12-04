@@ -90,7 +90,9 @@
 # an executable .agent/background_checks/<name> (BG_CHECKS_DIR overrides
 # the directory); `<name> describe` (given BG_ROOT_NAME, BG_ROOT_PATH and
 # BG_WORKSPACE, so its answer may be the root's) prints `needs:`,
-# `timeout:`, `summary:` and optionally `mark_wrong: yes` and `grace:
+# `timeout:`, `summary:` and optionally `mark_wrong: yes`, `repo_list:
+# optional` (it runs, with an empty BG_REPOS, when the root's repo list
+# cannot be had; the backstop then watches the root's folder) and `grace:
 # <seconds>` (how long its run gets after TERM before KILL, in place of the
 # runner's grace for its own process group only; 1 to MAX_CHECK_GRACE, 90,
 # a larger value clamped with a warning); `<name> run` gets BG_ROOT_NAME,
@@ -377,7 +379,7 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_GRACE=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
 describe_check() {  # <script> <seconds kept back> <root name> <root path>
     local script="$1" keep="${2:-0}" root="$3" rpath="$4" out o err rc=0 line key value lim
-    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_GRACE="$GRACE"; D_ERROR=""; D_SKIP=""; D_STARTED=0
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_GRACE="$GRACE"; D_REPO_LIST=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
     if ! lim="$(bounded 30 "$keep")"; then
         D_SKIP="run time limit reached"
         return 1
@@ -408,6 +410,7 @@ describe_check() {  # <script> <seconds kept back> <root name> <root path>
             timeout) if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then D_TIMEOUT="$(dec "$value")"; fi ;;
             summary) D_SUMMARY="$value" ;;
             mark_wrong) D_MARK_WRONG="$value" ;;
+            repo_list) D_REPO_LIST="$value" ;;
             grace)
                 if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then
                     D_GRACE="$(dec "$value")"
@@ -799,6 +802,15 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     if [ -n "$STOP" ]; then
         R_STATUS=skipped; R_REASON="run interrupted ($STOP)"; return 0
     fi
+    # The root's repo list could not be had (NO_REPO_LIST is why): only a
+    # check that can do without it runs, given an empty list.
+    if [ -n "$NO_REPO_LIST" ]; then
+        if [ "$D_REPO_LIST" != optional ]; then
+            R_STATUS=skipped; R_REASON="no repo list ($NO_REPO_LIST)"; return 0
+        fi
+        : > "$WORK/repos.none"
+        repos="$WORK/repos.none"
+    fi
     if needs_word "$D_NEEDS" model; then
         if [ -z "$MODEL" ]; then
             R_STATUS=skipped; R_REASON="no model set"; return 0
@@ -953,10 +965,24 @@ run_root() {  # <name> <path> <type> <check words>
             record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "run time limit reached" "$(now_iso)" 0
         done
     elif ! msg="$(write_repos "$name" "$rpath" "$type" "$repos")"; then
-        for check in "${checks[@]}"; do
-            i=$((i + 1))
-            record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "no repo list ($msg)" "$(now_iso)" 0
-        done
+        if [ "$(time_left)" -lt "$FLOOR" ]; then
+            for check in "${checks[@]}"; do
+                i=$((i + 1))
+                record "$rdir/$(printf '%04d' "$i").json" "$check" skipped "no repo list ($msg)" "$(now_iso)" 0
+            done
+        else
+            # A check whose describe says `repo_list: optional` still runs,
+            # given an empty BG_REPOS; the others are skipped with the
+            # reason after describe. The backstop watches the root's own
+            # folder in place of the list.
+            printf '%s:%s\n' "$(basename "$rpath")" "$rpath" > "$repos"
+            NO_REPO_LIST="$msg"
+            for check in "${checks[@]}"; do
+                i=$((i + 1))
+                run_one "$name" "$rpath" "$repos" "$check" "$rdir/$(printf '%04d' "$i").json"
+            done
+            NO_REPO_LIST=""
+        fi
     else
         for check in "${checks[@]}"; do
             i=$((i + 1))
@@ -1024,7 +1050,7 @@ child_running() {  # <pid>
 }
 
 ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
-STOP=""; STOP_RC=0; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0; RB_KILL_AFTER=""
+STOP=""; STOP_RC=0; NO_REPO_LIST=""; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0; RB_KILL_AFTER=""
 
 cmd_run() {
     while [ $# -gt 0 ]; do
