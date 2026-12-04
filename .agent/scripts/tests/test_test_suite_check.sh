@@ -246,6 +246,34 @@ test_marked_finds_a_leftover() {
     assert_eq "gone once killed" "" "$(marked 9999.42)"
 }
 
+test_reap_spares_another_runs_mark() {
+    echo "TEST: each run has its own mark, and a run reaps no process that carries another mark (#706)"
+    local d m1 m2 pid
+    d="$(make_fixture)"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${TEST_SUITE_RUN_MARK-}" >> "$1/marks"\n' > "$d/markcmd"
+    chmod +x "$d/markcmd"
+    CMD="$d/markcmd $d" run_check "$d"
+    assert_eq "first run: exit 0" "0" "$RC"
+    CMD="$d/markcmd $d" run_check "$d"
+    assert_eq "second run: exit 0" "0" "$RC"
+    m1="$(sed -n 1p "$d/marks" 2>/dev/null)"; m2="$(sed -n 2p "$d/marks" 2>/dev/null)"
+    assert_eq "the first run's mark is set" "yes" "$([ -n "$m1" ] && echo yes || echo no)"
+    assert_eq "the second run's mark is set" "yes" "$([ -n "$m2" ] && echo yes || echo no)"
+    assert_eq "the two marks differ" "yes" "$([ "$m1" != "$m2" ] && echo yes || echo no)"
+
+    # Another run's process (another mark, in a session of its own) lives
+    # through a run that also reaps a stale run.mark of its own.
+    setsid env TEST_SUITE_RUN_MARK=4242.9 sleep 300 </dev/null >/dev/null 2>&1 &
+    for _ in $(seq 1 50); do pid="$(marked 4242.9)"; [ -n "$pid" ] && break; sleep 0.1; done
+    pid="${pid%% *}"
+    printf '%s\n' "$pid" > "$d/pids"; PIDFILES+=("$d/pids")
+    printf '4242.1\n' > "$d/state/run.mark"
+    CMD="$d/markcmd $d" run_check "$d"
+    assert_eq "with the other process alive: exit 0" "0" "$RC"
+    assert_eq "the other mark's process is alive" "yes" "$([ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
+    [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
+}
+
 no_leftovers() {  # <d>
     local p alive=""
     [ -f "$1/pids" ] || { echo none; return 0; }
@@ -896,6 +924,7 @@ ALL_TESTS=(
     test_upstream_tip_not_the_main_checkout
     test_clone_fails
     test_marked_finds_a_leftover
+    test_reap_spares_another_runs_mark
     test_clone_timed_out_and_stopped
     test_no_askpass_or_netrc_reaches_the_clone
     test_reason_fits_with_the_known_failure
