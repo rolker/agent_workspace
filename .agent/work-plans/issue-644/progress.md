@@ -2082,3 +2082,35 @@ All three must-fixes and four suggestions are answered correctly, each with a te
 Deviations judged: all five accepted (PATH filters for $TMPDIR and unit syntax plus the checkout-path refusal; repeat install keeps the time; remove deletes the wants link; install-only options; systemd-analyze with a sandboxed XDG_RUNTIME_DIR).
 Cross-model: codex complete (6 findings: 2 taken as must-fix, 2 as suggestions, 2 dropped as contrived: `/var/../tmp` spellings and `mv` onto a directory); gemini complete (13 findings: 2 merged into must-fix, 7 kept as suggestions; LC_ALL, SIGPIPE in `unit_value`, `ExecStart` " run" display, `--runtime` disable and the `settings_get` empty-value worry dropped as low-value or unverified).
 Verified: test_background_checks_timer.sh 140 passed, 0 failed, 0 skipped (real ~/.config/systemd/user listing unchanged before and after); shellcheck --severity=warning clean on the four shell files; no unit installed, no systemctl run against the real manager.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 1 of 3)
+**Addressed**: Local Review (Pre-Push) at `e043e1bd` (2026-12-04 10:30 -05:00)
+**Commits**: 50e81d94 (runner: no probe after a signal, exit 137 wording), a096d4f7 (timer fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) No probe and no check is started once a signal has come (`skipped: run interrupted`), so the 150 s bound holds on the probe path; probe timeouts are now `MODEL_PROBE_TIMEOUT`/`CARD_PROBE_TIMEOUT` and the derivation test takes the max of the check, card-probe and model-probe sums — `background_checks.sh` check_body. Test `test_no_probe_after_signal` (card probe not run; model case skipped as interrupted): both fail against the runner before the fix; the derivation test fails against it too (probe constants unread).
+- [x] (must-fix) A `--unit-dir` other than the user manager's directory makes no systemctl call at all and says so; `install --enable` with it exits 1; status says "not asked"; the default spelled out (trailing slash) still counts as default. Test `test_unit_dir_makes_no_systemctl_call`: 6 checks fail against the old script.
+- [x] (must-fix) `install` runs daemon-reload whenever systemctl is used, so a failed (exit 2, "run install again") or skipped reload is retried. Test `test_install_reload_retried`: 3 checks fail against the old script; `test_install_repeat_unchanged` now expects the reload.
+- [x] (suggestion) `clean_path` uses `local -; set -f`. Test `test_clean_path_characters_and_globs` (blank, %, $, both quotes, a glob, via test hook `BG_TIMER_TEMP_ROOTS`): fails with `set -f` removed.
+- [x] (suggestion) The kept PATH is re-cleaned and read from the last `Environment=PATH=` line. Test `test_install_reused_path_recleaned`: fails under either mutation (no re-clean; first `Environment=` line only).
+- [x] (suggestion) `remove` refuses (exit 2, files kept) when is-active prints nothing. Test `test_remove_refuses_without_answer`: fails against the old script.
+- [x] (suggestion) An empty is-enabled is "not enabled"; "could not be asked" now keys on is-active; the stub answers an unknown unit as a real manager does (no stdout, exit 1; is-active `inactive`, exit 3). Tests in `test_status_timer_state` and `test_remove_unknown_unit`: fail against the old script.
+- [x] (suggestion) `install` refuses when the runner is not an executable file. Test `test_install_no_runner`: fails against the old script.
+- [x] (suggestion) Header and knowledge note say exit 124, or 137 when the retake needed KILL; header test checks it (fails against the old header).
+- [x] (suggestion) `first_difference` reports a missing final newline. Check in `test_status_other_execstart_and_hand_edit`: fails against the old script.
+- [x] (suggestion) `remove` sees dangling links at the unit paths. Test `test_remove_dangling_links`: fails against the old script.
+- [x] (suggestion) Test `test_remove_disable_fails` added (exit 2, files kept, no reload). It passes against the old script too: the old code already stopped on a failed disable; the test pins it.
+- Docs: knowledge note ("Running it nightly": runner check, reload every install, remove refusing, `--unit-dir`, globs; interrupt paragraph), script reference row, design bullet and the part (d) change-log row (section 94 lines, file 1513); anchor check rc 0.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_background_checks_timer.sh: `=== Results: 192 passed, 0 failed, 0 skipped ===`
+- test_background_checks.sh: `=== Results: 253 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 455 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_done_not_closed.sh 52/0, test_sitrep_background.sh 105/0, test_design_anchors.sh 82/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0, test_discover_governance.sh 32/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_update_roadmap.sh 26/0, test_sitrep_checks.sh 312/0, test_ros2_colcon.sh 1810/0 (each "<n> passed, 0 failed")
+- shellcheck --severity=warning on the four shell files: clean. No real unit installed, no systemctl --user run against the real manager; the real unit directory listing was checked unchanged in every timer case.
