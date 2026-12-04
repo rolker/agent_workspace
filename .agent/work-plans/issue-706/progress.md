@@ -358,3 +358,18 @@ No check-run is reported on the head (`gh pr checks 707`: none; fetch_pr_reviews
 - [ ] No open findings.
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 18:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #707 at `8c6c81cb`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+### Findings
+- [ ] (suggestion) The environ mark check and the kill are two steps, so a pid reused in between could still be signalled. The window is tiny and bash has no pidfd (Codex rated this must-fix; the lead downgraded it) — `.agent/scripts/tests/test_test_suite_check.sh:435`, `.agent/scripts/tests/test_background_checks.sh:187`
+- [ ] (suggestion) test_lock_held kills the holder by bare pid (pre-existing). If `bg run` stalls past the holder's 30 s sleep, the pid could be reused before the kill (Codex rated this must-fix; the lead downgraded it) — `.agent/scripts/tests/test_background_checks.sh:493`
+- [ ] (suggestion) If the stale-run reap regresses, `wait` blocks about 300 s on the surviving sleep. Run end_pidfiles before collecting — `.agent/scripts/tests/test_test_suite_check.sh:522`, `.agent/scripts/tests/test_test_suite_check.sh:613`
