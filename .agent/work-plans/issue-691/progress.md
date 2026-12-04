@@ -342,3 +342,20 @@ Full pre-commit pass on the head: passed (exit 0); main has not moved. Round 2's
 - [ ] (suggestion, Local Review (Pre-Push) @ 3de0be1) Stale test comment "only the walk up finds it": the walk-up is gone, replaced by lstat's errno — `.agent/scripts/tests/test_sitrep_background.sh:273`
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #695 at `143899b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 4
+
+### Findings
+- [ ] (must-fix) Merge retry runs unbound (no --match-head-commit, no head comparison) when HEAD_NOW could not be read; the CI step then checked HEAD_REVIEWED, so a retry after any failure can merge an unchecked head. Refuse the retry, or bind it to the head CI checked, when HEAD_NOW is empty; add a test — `.agent/scripts/merge_pr.sh:2535`
+- [ ] (suggestion) First merge attempt is not bound to the checked head (pre-existing, not introduced here); binding it with --match-head-commit closes the push-after-check window — `.agent/scripts/merge_pr.sh:2521`
+- [ ] (suggestion) After a MERGED recovery (or any success), remote-branch cleanup deletes the branch unconditionally; a lease on the merged head would keep a newer tip (pre-existing on the normal path) — `.agent/scripts/merge_pr.sh:2524`
+- [ ] (suggestion) Any stderr from git status blocks removal; GIT_TRACE=1 (verified by Codex) makes a clean worktree unremovable. Fails safe, but a test or a GIT_TRACE*-cleared env for that call would avoid the false refusal — `.agent/scripts/worktree_remove.sh:604`
+- [ ] (suggestion) Partial-clone "may be short" handling applies to file searches only (probe given); a commit-message search failing on a missing object in a partial clone reads "the search failed". Cover it or note the narrower scope — `.agent/background_checks/done_not_closed_lib/evidence.py:188`
