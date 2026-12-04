@@ -323,3 +323,46 @@ project unregistered) loses its file at the next whole run, one without `--root`
 reader never shows findings from checks that no longer run; its state directory is kept. A project
 whose settings file is invalid keeps its file. Only a real directory directly under the store is
 treated so: a symlink there is never followed.
+
+How the sit-rep reads and shows the file is in the next section.
+
+## How the sit-rep reads the results
+
+The sit-rep (`/sitrep`, step 6) reads its own root's file through `.agent/scripts/sitrep_background.sh
+--root <dir>`, which only reads: it runs no check, fetches nothing and writes nothing. The script's header
+has every output line; in short:
+
+- Nothing is shown for a root with no check switched on, or for a parent root (the runner never runs
+  one), even when an old file is still there. A root with checks on and no file says "No nightly run
+  recorded for this root". A file, store or settings file that cannot be read says so, and no finding
+  is shown: an unreadable file is never read as "no findings".
+- Only the checks switched on now are read. A check in the file but no longer switched on is ignored,
+  as the runner would drop it at the next run. A check switched on after the last run is "switched on,
+  not run yet".
+- A failed or skipped check is a line with its reason, never "nothing found". Its findings are not
+  shown: a check that did not run tonight records none, and earlier nights' findings come back only when
+  it runs again.
+- The run is stale when the file's newest run ended more than 48 hours ago (`STALE_SECONDS`), so one
+  missed night shows in the next morning's sit-rep; each check is also aged from its own start, since a
+  `--check` run refreshes one check only. A stale file's findings are still shown, with their date.
+- Each finding is shown with its title, verdict, summary, the first two pieces of evidence, the run date
+  and the date first seen. A finding is new when it was first seen on or after the day its check's run
+  started (a run that crosses midnight included), else it is marked as shown since that date. New
+  findings come first and are never cut, so the first night on a root with many items lists every
+  finding; older ones fill the list up to 20 (`MAX_FINDINGS`) and the rest is a count. The text comes
+  from a model steered by issue text anyone can write: the script makes tabs and line breaks blanks,
+  drops other control characters, cuts each field at a word (300 characters, the summary 600), and the
+  sit-rep quotes it and never follows it.
+- The three counts of `done_not_closed`'s measure are one line per check: findings shown so far, marked
+  wrong by the owner, and closed afterwards. Together they are the first measure of whether a check
+  helps: many marked wrong says the check is noisy, many closed afterwards says it finds real work. A
+  measure of another shape is "could not be read". The full `counts` (what each item came to) are not
+  shown; they are in the file for whoever opens it.
+- To mark a finding wrong, the sit-rep prints a ready command after it, never runs it:
+  `<main checkout>/.agent/scripts/background_checks.sh mark-wrong <root> <check> <id> <fingerprint>`,
+  each argument quoted for the shell from the file's exact `id` and `fingerprint`. A finding whose id is
+  empty or holds a control character, or whose fingerprint is not 64 hex digits, gets no command and a
+  note saying why.
+- On the next step of a Direction path, the sit-rep (step 5) also notes a finding on an issue the line
+  names (`--finding <owner/repo#N>`): "nightly check, <date>: <verdict>: <summary>". The step stays not
+  yet: whether the finding is right is the owner's call.
