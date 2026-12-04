@@ -298,11 +298,11 @@ test_reap_spares_another_runs_mark() {
     assert_eq "with the other process alive: exit 0" "0" "$RC"
     assert_eq "the stale mark's leftover is reaped" "" "$(marked "$stale")"
     assert_contains "the other mark's process is alive" "$pid" "$(marked "$other")"
-    # The other process is still alive (just seen): stopped here. The
-    # reaped one is only collected, never signalled again.
-    kill -KILL "$pid" 2>/dev/null || true
+    # Stopped through the pid file, by mark, before the wait: the other
+    # process, and the stale leftover too if the reap regressed, so a
+    # failure ends here instead of hanging on its sleep.
+    end_pidfiles
     wait "$pid" "$spid" 2>/dev/null || true
-    : > "$d/pids"
 }
 
 test_end_pidfiles_matches_the_recorded_mark() {
@@ -329,8 +329,12 @@ test_end_pidfiles_matches_the_recorded_mark() {
     for _ in $(seq 1 50); do [ -z "$(marked "$$.own")" ] && break; sleep 0.1; done
     assert_eq "the recorded mark: stopped" "" "$(marked "$$.own")"
     assert_eq "the pid file is cleared" "" "$(cat "$f")"
-    # Still ours and alive (just seen): stopped here, then all collected.
-    kill -KILL "$pid" "$opid" 2>/dev/null || true
+    # All three recorded under their own marks and stopped by mark before
+    # the wait ($kpid too, should end_pidfiles have missed it above), so a
+    # failure ends here instead of hanging on a sleep.
+    printf '%s\n' "$pid $$.foreign" "$kpid $$.own" "$opid $$.oneline" > "$f"
+    PIDFILES+=("$f")
+    end_pidfiles
     wait "$pid" "$kpid" "$opid" 2>/dev/null || true
 }
 
@@ -971,10 +975,10 @@ test_leftover_of_a_killed_run_reaped() {
     assert_eq "nothing carries the mark afterwards" "" "$(marked "$mark")"
     assert_eq "the old marked process is gone" "none" "$(no_leftovers "$d")"
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
-    # Reaped by the check: collected and dropped, never signalled again
-    # (its pid may already be another process's).
+    # Reaped by the check. end_pidfiles signals it only if it still holds
+    # its mark (a regressed reap), so the wait never hangs on its sleep.
+    end_pidfiles
     wait "$pid" 2>/dev/null || true
-    : > "$d/pids"
 }
 
 test_describe() {
