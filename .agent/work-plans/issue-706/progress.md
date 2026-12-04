@@ -393,3 +393,11 @@ The cold read's line numbers are off. I read the code at the head and give the r
 
 ### False positives
 - (Local Review @ `8c6c81cb` (cold read, codex), suggestion; Codex rated it must-fix) The environ mark check and the kill are separate steps, so a pid could be reused between them. Dismissed because that cannot happen in the gap. The gap is one `grep` exit followed by the next builtin `kill`, within milliseconds. A wrong process gets the signal only if the marked process exits in that gap and the kernel then hands the same pid to a new process. The allocator moves upward through pid_max (4194304 on this machine) before it reuses a number, so that would take about four million forks within those milliseconds. Bash has no pidfd to close the gap fully. A pidfd helper would add a dependency to guard against something that cannot happen here. — `.agent/scripts/tests/test_test_suite_check.sh:91-92`, `.agent/scripts/tests/test_background_checks.sh:1264-1265`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two small fixes triage put before the merge)
+**After**: findings
+**Decision**: address
