@@ -189,3 +189,28 @@ Tests run (not the full pass): `test_test_suite_check.sh` 177 passed, 0 failed; 
 Simpler: `git diff --stat origin/main...HEAD` excluding the work-plans folder: 7 files, 715 lines removed, 510 added (net 205 fewer). Without the tests: 389 removed, 267 added. The plan's estimate (550 out, 135 in) was low on additions: the new tests (askpass/.netrc with a control, clone timeout and TERM, clone failure, upstream tip, public URL forms) and the clone's bound and stop handling the review asked for. Gone: ssh-command assembly, the refspec, BatchMode placement, the fetch-failed skip and carry paths, `last_pass`, `failing.json`, `strip_userinfo`, `--no-hardlinks`, the alternates repack.
 
 Not done: the plan's scratch clone in the session scratchpad (`clone700`) could not be removed (rm denied); the host can remove it.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 16:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-700 at `23fb8912`
+**Base**: main
+**Depth**: Deep (reason: security-relevant: credential isolation of a network clone; ~1100 lines incl. tests)
+**Must-fix**: 2 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Verified: `test_test_suite_check.sh` 177 passed, `test_background_checks.sh` 273 passed, `test_sitrep_background.sh` 114 passed, 0 failed each; shellcheck `--severity=warning` clean on the five changed scripts. Credential isolation of the clone (env -i, work home, no askpass/.netrc/helper/GIT_CONFIG_PARAMETERS), push URL read-back and the env -i test run confirmed by reading `test_suite` and by all reviewers; removed guards (`--no-hardlinks`, alternates, `strip_userinfo`, fetch paths) no longer protect anything. Reviewers: Claude adversarial subagent, Gemini (agy), Codex: all completed.
+
+### Findings
+- [ ] (must-fix) "no git of the run left" cannot fail: it reads `run.mark` after cleanup deleted it, so it greps for `=none`; read the mark before the TERM (Claude, Gemini, Codex) — `.agent/scripts/tests/test_test_suite_check.sh:398`
+- [ ] (must-fix) `public_url` reads the origin with plain `git config --get`: the last of several `remote.origin.url` values (git fetches from the first) and a global/system or `GIT_CONFIG_PARAMETERS` value can pick another repository to clone and run; use the repo's local config, first value (Gemini, Codex) — `.agent/background_checks/test_suite:213`
+- [ ] (suggestion) A clone-failure night hides a known failing main: the runner drops a failed check's findings and the sit-rep shows none for it, so the issue's "a known failure stays shown" holds only on the next good night; name the known failure (sha, first_seen from `failing`) in the clone-failure reason, or state the gap in the note — `.agent/background_checks/test_suite:400`
+- [ ] (suggestion) `finish_copy`'s checkout runs outside the tracked, bounded child; a TERM is deferred until it returns (Codex) — `.agent/background_checks/test_suite:411`
+- [ ] (suggestion) A signal during `symbolic-ref`/`rev-parse` reports "has no default branch" instead of ending by the signal; check `STOPPED` first (Gemini) — `.agent/background_checks/test_suite:404`
+- [ ] (suggestion) The clone reason takes git's first non-blank line, so a leading `warning:` hides the `fatal:` line; prefer the first `fatal:`/`error:` line (Gemini) — `.agent/background_checks/test_suite:307`
+- [ ] (suggestion) The `insteadOf = https://github.com/` rule matches none of the looped origins (all have userinfo or another scheme), so the test cannot catch rewriting; add `https://github.com/o/r.git` (Gemini) — `.agent/scripts/tests/test_test_suite_check.sh:660`
+- [ ] (suggestion) Leftover asserts of the old local copy (`linked_objects=0`, main checkout object modes) always pass now; drop them or reword — `.agent/scripts/tests/test_test_suite_check.sh:259`
+- [ ] (suggestion) `env -i` also drops `https_proxy` and CA-bundle variables: state that a machine needing a proxy fails every night with "could not clone"; `extract_gh_slug` keeps an uppercase `.GIT` suffix, giving a `.GIT.git` URL that fails like a private repo — `.agent/knowledge/background_checks.md:126`, `.agent/scripts/_issue_helpers.sh:63`
