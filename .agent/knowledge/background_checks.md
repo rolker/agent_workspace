@@ -336,8 +336,10 @@ has every output line; in short:
   one), even when an old file is still there. A root with checks on and no file says "No nightly run
   recorded for this root". A file, store or settings file that cannot be read says so, and no finding
   is shown: an unreadable file is never read as "no findings". So does a store or root folder that
-  cannot be searched (only a missing path is "no run"), and a switched-on check's entry that is not an
-  object, has a status other than ran, skipped or failed, or whose findings are not a list.
+  cannot be searched (only a missing path is "no run"), a settings file that cannot be read (never read
+  as "nothing switched on"), a file whose `root` is not this root, a symlink in the store (the runner
+  never writes one), and a switched-on check's entry that is not an object, has a status other than
+  ran, skipped or failed, or whose findings are not a list.
 - Only the checks switched on now are read. A check in the file but no longer switched on is ignored,
   as the runner would drop it at the next run. A check switched on after the last run is "switched on,
   not run yet".
@@ -356,7 +358,7 @@ has every output line; in short:
   finding; older ones fill the list up to 20 (`MAX_FINDINGS`) and the rest is a count. The text comes
   from a model steered by issue text anyone can write: the script makes tabs and line breaks blanks,
   drops other control characters and invisible format and bidi characters (zero-width, embeddings,
-  isolates, the byte-order mark), cuts each field at a word (300 characters, the summary 600), and the
+  isolates, the byte-order mark), passes a finding's `url` only when it is one `https://` address, cuts each field at a word (300 characters, the summary 600), and the
   sit-rep quotes it and never follows it.
 - The three counts of `done_not_closed`'s measure are one line per check: findings shown so far, marked
   wrong by the owner, and closed afterwards. Together they are the first measure of whether a check

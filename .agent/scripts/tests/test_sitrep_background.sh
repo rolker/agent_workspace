@@ -115,8 +115,17 @@ NOW=1796385600                      # 2026-12-04T12:00:00Z
 export SITREP_BACKGROUND_NOW="$NOW"
 FP="$(printf 'a%.0s' {1..64})"
 FP2="$(printf 'b%.0s' {1..64})"
-# put <root name> <json>: the root's results.json
-put() { mkdir -p "$STORE/$1"; printf '%s\n' "$2" > "$STORE/$1/results.json"; }
+# put <root name> <json>: the root's results.json; a single object with a
+# schema gets the root's name as its root, as the runner writes it.
+put() {
+    local fixed
+    mkdir -p "$STORE/$1"
+    fixed="$(jq -sc --arg r "$1" 'if length == 1 and (.[0] | type) == "object" and (.[0] | has("schema"))
+        then .[0] | .root = $r else empty end' <<< "$2" 2>/dev/null)"
+    printf '%s\n' "${fixed:-$2}" > "$STORE/$1/results.json"
+}
+# put_raw <root name> <json>: written as given.
+put_raw() { mkdir -p "$STORE/$1"; printf '%s\n' "$2" > "$STORE/$1/results.json"; }
 # file <checks object>: a whole results.json, finished 2026-12-04T02:30-05:00
 file() {
     jq -nc --argjson c "$1" '{schema: 1, root: "x", started: "2026-12-04T02:30:00-05:00",
@@ -310,6 +319,44 @@ bg "$R/bad"
 [[ "$OUT" == "background=unknown (the settings file of project bad is invalid)" ]] \
     && pass "invalid project settings file" || fail "invalid project: '$OUT'"
 
+echo "TEST: a file written for another root, or a symlink in the store, is unknown"
+settings background_checks=dnc
+put_raw _workspace "$(file "{\"dnc\": $(ran "[$(finding acme/ws#7 2026-12-04)]")}" | jq -c '.root = "proj"')"
+bg "$WS"
+[[ "$OUT" == 'background=unknown (results.json: written for root "proj", not _workspace)' ]] \
+    && pass "another root's file: unknown" || fail "other root: '$OUT'"
+bg "$WS" --finding acme/ws#7
+[[ -z "$OUT" ]] && pass "another root's file: --finding prints nothing" || fail "other root --finding: '$OUT'"
+put_raw _workspace "$(file "{\"dnc\": $(ran "[$(finding acme/ws#7 2026-12-04)]")}" | jq -c 'del(.root)')"
+bg "$WS"
+[[ "$OUT" == 'background=unknown (results.json: written for root null, not _workspace)' ]] \
+    && pass "no root field: unknown" || fail "no root: '$OUT'"
+rm -rf "$STORE/_workspace"
+put proj "$(file "{\"dnc\": $(ran "[$(finding acme/ws#7 2026-12-04)]")}")"
+ln -s proj "$STORE/_workspace"
+bg "$WS"
+[[ "$OUT" == "background=unknown (results.json: $STORE/_workspace holds a symlink, which the runner never writes)" ]] \
+    && pass "the root's folder a symlink: unknown" || fail "symlinked folder: '$OUT'"
+rm -f "$STORE/_workspace"; mkdir -p "$STORE/_workspace"
+put _workspace "$(file "{\"dnc\": $(ran '[]')}")"
+mv "$STORE/_workspace/results.json" "$STORE/_workspace/real.json"
+ln -s real.json "$STORE/_workspace/results.json"
+bg "$WS"
+[[ "$OUT" == background=unknown*symlink* ]] && pass "results.json a symlink: unknown" || fail "symlinked file: '$OUT'"
+rm -rf "$STORE/_workspace" "$STORE/proj"
+
+echo "TEST: a settings file that cannot be read is unknown, not off"
+mkdir -p "$SB/settingsdir"
+AGENT_SETTINGS_FILE="$SB/settingsdir" bg "$WS"
+[[ "$OUT" == "background=unknown (the settings file $SB/settingsdir cannot be read)" ]] \
+    && pass "a folder in the settings file's place: unknown" || fail "settings dir: '$OUT'"
+ln -s "$SB/no-such-settings" "$SB/settingslink"
+AGENT_SETTINGS_FILE="$SB/settingslink" bg "$WS"
+[[ "$OUT" == "background=unknown (the settings file $SB/settingslink cannot be read)" ]] \
+    && pass "a dangling settings symlink: unknown" || fail "settings link: '$OUT'"
+AGENT_SETTINGS_FILE="$SB/no-such-settings" bg "$WS"
+[[ "$OUT" == background=off ]] && pass "no settings file at all: off" || fail "no settings: '$OUT'"
+
 echo "TEST: stale only past 48 hours, the finding still printed with its date"
 for h in 47 48 49; do
     fin="$(date -u -d "@$((NOW - h * 3600))" +%Y-%m-%dT%H:%M:%S+00:00)"
@@ -424,7 +471,11 @@ put _workspace "$(file "{\"dnc\": $(ran "$(jq -nc --arg fp "$FP" --arg long "$lo
     {id: "acme/ws#5", title: "bad fp", verdict: "done", summary: "s", first_seen: "2026-11-27", evidence: [], fingerprint: "xyz"},
     {id: "acme/ws#6", title: "no fp", verdict: "done", summary: "s", first_seen: "2026-11-26", evidence: []},
     {id: "acme/ws#7", title: "null fp", verdict: "done", summary: "s", first_seen: "2026-11-25", evidence: [], fingerprint: null},
-    {id: "acme/ws#8\u202e", title: "bidi id", verdict: "done", summary: "s", first_seen: "2026-11-24", evidence: [], fingerprint: $fp}
+    {id: "acme/ws#8\u202e", title: "bidi id", verdict: "done", summary: "s", first_seen: "2026-11-24", evidence: [], fingerprint: $fp},
+    {id: "acme/ws#9", title: "fp newline", verdict: "done", summary: "s", first_seen: "2026-11-23", evidence: [], fingerprint: ($fp + "\n")},
+    {id: "acme/ws#10", title: "http url", verdict: "done", summary: "s", first_seen: "2026-11-22", evidence: [], fingerprint: $fp, url: "http://example.com/x"},
+    {id: "acme/ws#11", title: "js url", verdict: "done", summary: "s", first_seen: "2026-11-21", evidence: [], fingerprint: $fp, url: "javascript:alert(1)"},
+    {id: "acme/ws#12", title: "spaced url", verdict: "done", summary: "s", first_seen: "2026-11-20", evidence: [], fingerprint: $fp, url: "https://example.com/a b"}
   ]')")}")"
 python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8").read(); sys.exit(0 if all(c in t for c in "\u2028\u2029\u200b\u202e\u2066\ufeff") else 1)' "$STORE/_workspace/results.json" \
     && pass "the fixture holds U+2028, U+2029 and the hidden characters" || fail "the fixture lacks U+2028/U+2029 or a hidden character"
@@ -446,7 +497,7 @@ f3="$(line background_finding | sed -n 3p)"; f4="$(line background_finding | sed
 [[ -z "$(field 2 "$f4")" && -z "$(field 11 "$f4")" ]] && pass "an id with a control character is not printed" || fail "ctl id: '$f4'"
 [[ -z "$(field 2 "$f5")" && -z "$(field 11 "$f5")" ]] && pass "a bad fingerprint: neither printed" || fail "bad fp: '$f5'"
 notes="$(line background_finding_note)"
-[[ "$notes" == $'no mark-wrong offer: id has a control character\nno mark-wrong offer: id has a control character\nno mark-wrong offer: fingerprint is not 64 hex digits\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: id has an invisible format character' ]] \
+[[ "$notes" == $'no mark-wrong offer: id has a control character\nno mark-wrong offer: id has a control character\nno mark-wrong offer: fingerprint is not 64 hex digits\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: no fingerprint\nno mark-wrong offer: id has an invisible format character\nno mark-wrong offer: fingerprint is not 64 hex digits' ]] \
     && pass "a note for each" || fail "notes: '$notes'"
 [[ "$(grep -A1 '^background_finding=.*bad fp' <<< "$OUT" | tail -n1)" == "background_finding_note=no mark-wrong offer: fingerprint is not 64 hex digits" ]] \
     && pass "the note follows its finding" || fail "note order: '$OUT'"
@@ -455,6 +506,11 @@ f7="$(line background_finding | sed -n 7p)"; f8="$(line background_finding | sed
 [[ -z "$(field 2 "$f6")" && -z "$(field 11 "$f6")" && -z "$(field 2 "$f7")" && "$(field 7 "$f7")" == "null fp" ]] \
     && pass "no or null fingerprint: no id printed, a note" || fail "no fp: '$f6' '$f7'"
 [[ -z "$(field 2 "$f8")" && "$(field 7 "$f8")" == "bidi id" ]] && pass "an id with a bidi character is not printed" || fail "bidi id: '$f8'"
+f9="$(line background_finding | sed -n 9p)"
+[[ "$(field 7 "$f9")" == "fp newline" && -z "$(field 2 "$f9")" && -z "$(field 11 "$f9")" ]] \
+    && pass "a fingerprint with a trailing newline: neither printed" || fail "fp newline: '$f9'"
+[[ "$(line background_finding | cut -f9 | sed -n '10,12p' | tr '\n' '|')" == '|||' ]] \
+    && pass "http, javascript and spaced urls are not printed" || fail "urls: '$(line background_finding | cut -f7,9 | sed -n '10,12p')'"
 
 echo "TEST: the script never writes and calls no network tool"
 before="$(cd "$SB" && find . \( -path ./calls -o -path ./err \) -prune -o -print0 | sort -z | xargs -0 ls -ld --time-style=+%s.%N 2>/dev/null
@@ -484,13 +540,14 @@ cat > "$RUNNER" <<EOF
 printf '%s\n' "\$@" > "$SB/args"
 EOF
 chmod +x "$RUNNER"
-RID="roadmap:ws:it's \$HOME and \`id\` and \`\`two\`\` ~2"
+RID="roadmap:ws:it's \$HOME and \`id\` and \`\`two\`\` a\\nb\\c ~2"
 put _workspace "$(file "{\"dnc\": $(ran "$(jq -nc --arg id "$RID" --arg fp "$FP2" '[
     {id: $id, title: "Quoted", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: [], fingerprint: $fp},
     {id: "acme/ws#3\tx", title: "tab id", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: [], fingerprint: $fp},
     {id: "acme/ws#4", title: "no fp", verdict: "done", summary: "s", first_seen: "2026-12-04", evidence: []}]')")}")"
 RC=0
-OUT6="$(cd "$WS" && bash -c "$blk6" 2>"$SB/err6")" || RC=$?
+# xpg_echo: an echo that reads backslash escapes must not touch the offer.
+OUT6="$(cd "$WS" && bash -O xpg_echo -c "$blk6" 2>"$SB/err6")" || RC=$?
 [[ $RC -eq 0 && ! -s "$SB/err6" ]] && pass "step 6 block runs cleanly" || fail "step 6: rc=$RC $(cat "$SB/err6")"
 offers="$(sed -n 's/^background_offer=//p' <<< "$OUT6")"
 [[ "$(grep -c . <<< "$offers")" == 1 ]] && pass "one offer: none for the id with a tab or the finding with no fingerprint" || fail "offers: '$offers'"

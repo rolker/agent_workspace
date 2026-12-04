@@ -8,7 +8,9 @@
 #   sitrep_background.sh --root <dir>
 #       The root is the session root of <dir> (sitrep_root.sh --dir <dir>):
 #       the workspace is `_workspace` in the store, a project its registered
-#       name. Prints key=value lines, first `background=<state>`:
+#       name. A results.json written for another root (its `root`), or a
+#       symlink in the store, is unknown. Prints key=value lines, first
+#       `background=<state>`:
 #         background=off            no check is switched on for the root
 #                                   (`background_checks` absent or `none`;
 #                                   the workspace's in .agent/settings.local,
@@ -60,7 +62,8 @@
 #             Order: new first, then newest first_seen, ties by id. New ones
 #             are always printed; old ones fill up to MAX_FINDINGS (20)
 #             lines in all, and `background_findings_more=<k>` counts the
-#             rest. <evidence> is the first two entries, `repo@ref: note`,
+#             rest. <url> only when it is one https:// address, else empty.
+#             <evidence> is the first two entries, `repo@ref: note`,
 #             joined by ` | `, with ` (+<k> more)`.
 #         background_finding_note=no mark-wrong offer: <why>
 #             right after a finding whose id is empty, not a string or holds
@@ -144,6 +147,15 @@ r="$(bash "$SCRIPT_DIR/sitrep_root.sh" --dir "$DIR" 2>/dev/null)" \
 TYPE="$(sed -n 's/^type=//p' <<< "$r")"
 PROJECT="$(sed -n 's/^project=//p' <<< "$r")"
 
+# settings_get answers "not set" for a settings file it cannot read too:
+# the first candidate that exists must be a readable file, else unknown,
+# never off.
+while IFS= read -r sf; do
+    [[ -e "$sf" || -L "$sf" ]] || continue
+    [[ -f "$sf" && -r "$sf" ]] || say "background=unknown (the settings file $sf cannot be read)"
+    break
+done < <(settings_candidates "$WS_MAIN")
+
 # The checks switched on now, as the runner's list_roots reads them.
 words=""
 if [[ "$TYPE" == workspace ]]; then
@@ -177,6 +189,9 @@ command -v jq >/dev/null 2>&1 || say "background=unknown (jq is not installed)"
 STORE="$(settings_get "$WS_MAIN" background_results)" || say "background=unknown (background_results is not set)"
 [[ "$STORE" == /* ]] || say "background=unknown (background_results is not an absolute path)"
 FILE="$STORE/$NAME/results.json"
+# The runner never writes through a symlink in the store (it skips one).
+[[ -L "$STORE/$NAME" || -L "$FILE" ]] \
+    && say "background=unknown (results.json: $STORE/$NAME holds a symlink, which the runner never writes)"
 # Missing only when the file system says so: a store or root folder that
 # cannot be searched, or a path through a file, is unknown, never "no run".
 if [[ ! -e "$FILE" && ! -L "$FILE" ]]; then
@@ -245,6 +260,7 @@ def problem:
   else .[0] as $d
     | if ($d | type) != "object" then "results.json: not a JSON object"
       elif $d.schema != 1 then "results.json: schema \($d.schema | tojson | txt(40)), not 1"
+      elif $d.root != $root then "results.json: written for root \($d.root | tojson | txt(100)), not \($root)"
       elif ($d.checks | type) != "object" then "results.json: checks is not an object"
       else
         ([$on[] as $c | select($d.checks | has($c)) | $d.checks[$c] | select(
@@ -301,7 +317,7 @@ problem as $p
                  elif ($f.id | has_control) then "id has a control character"
                  elif ($f.id | has_hidden) then "id has an invisible format character"
                  elif ($f.fingerprint == null) then "no fingerprint"
-                 elif (($f.fingerprint | type) != "string" or ($f.fingerprint | test("^[0-9a-f]{64}$") | not))
+                 elif (($f.fingerprint | type) != "string" or ($f.fingerprint | test("\\A[0-9a-f]{64}\\z") | not))
                    then "fingerprint is not 64 hex digits"
                  else null end) as $why
               | (if ($f.evidence | type) == "array" then $f.evidence else [] end) as $ev
@@ -312,7 +328,8 @@ problem as $p
                     (if $why == null then $f.id else "" end),
                     ($f.verdict | txt(300)), ($f.first_seen | txt(300)), .run,
                     (if .new then "new" else "old" end),
-                    ($f.title | txt(300)), ($f.summary | txt(600)), ($f.url | txt(300)),
+                    ($f.title | txt(300)), ($f.summary | txt(600)),
+                    (if ($f.url | type) == "string" and ($f.url | test("\\Ahttps://[^\\s\\x00-\\x1f\\x7f]+\\z")) then $f.url | txt(300) else "" end),
                     ($evtext + (if ($ev | length) > 2 then " (+\(($ev | length) - 2) more)" else "" end)),
                     (if $why == null then $f.fingerprint else "" end)
                   ] | join("\t"))),

@@ -1065,7 +1065,7 @@ while IFS= read -r line; do
             id="$(cut -f2 <<< "$f")"; fp="$(cut -f11 <<< "$f")"
             [ -n "$id" ] && [ -n "$fp" ] || continue
             cmd="$(q "$script") mark-wrong $(q "$root") $(q "$(cut -f1 <<< "$f")") $(q "$id") $(q "$fp")"
-            echo "background_offer=$cmd"
+            printf '%s\n' "background_offer=$cmd"
             # As shown: a code span whose fence is longer than any run of
             # backticks in the command, padded with one space each side.
             n=0; rest="$cmd"; re='(`+)'
@@ -1074,7 +1074,7 @@ while IFS= read -r line; do
                 rest="${rest#*"${BASH_REMATCH[1]}"}"
             done
             fence="$(printf '%*s' "$((n + 1))" '' | tr ' ' '`')"
-            echo "background_offer_shown=$fence $cmd $fence" ;;
+            printf '%s\n' "background_offer_shown=$fence $cmd $fence" ;;
     esac
 done <<< "$bg"
 ```
@@ -1204,7 +1204,8 @@ due", "recent" or "cannot tell" (a date or count is missing).
     first seen, run date, new or old, title, summary, url, evidence,
     fingerprint) is one line: "Nightly check, <run date>: <title> looks
     <verdict>: <summary> Evidence: <evidence>. First seen <first
-    seen>.", then the link when `url` is set, then "New." for `new` or
+    seen>.", then the link when `url` is set (the script passes only a
+    single `https://` address, never another scheme), then "New." for `new` or
     "Shown since <first seen>." for `old`. Then the offer, the
     `background_offer_shown=` line after it, exactly as written (its own
     backticks included, never re-fenced): "If this is wrong: <the shown
