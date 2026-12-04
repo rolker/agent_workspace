@@ -172,20 +172,32 @@ class GitEvidence(EvidenceReader):
             )
             res.out = _whole_lines(res.out)
             return res
-        if res.rc not in (0, no_match_rc):
+        # Decided from facts (the repo is a partial clone, git's exit code,
+        # whether git wrote anything on stderr), never from the wording of
+        # git's message, which changes between git versions: git's first
+        # line is only shown.
+        failed = res.rc not in (0, no_match_rc)
+        if r.partial and (failed or res.err.strip()):
+            # A partial clone lacks some files' content, so a failed or
+            # warned search there may be short, never "not there"; what git
+            # printed before it stopped is still shown.
+            self.short_answers += 1
+            lines.append(
+                "[%s: some files could not be read (a partial clone: their content is not "
+                "on this machine; git said: %s), so this search may be short]"
+                % (r.name, _first(res.err))
+            )
+            return res
+        if failed:
             # One repo's failure never drops what the others matched: it is
             # reported beside them.
             lines.append("[%s: the search failed: %s]" % (r.name, _first(res.err)))
             return None
-        if "unable to read" in res.err:
-            if r.partial:
-                self.short_answers += 1
-                why = "a partial clone: their content is not on this machine"
-            else:
-                why = _first(res.err)
+        if res.err.strip():
+            # git finished but warned: what it matched is shown, and may be
+            # short.
             lines.append(
-                "[%s: some files could not be read (%s), so this search may be short]"
-                % (r.name, why)
+                "[%s: git warned (%s), so this search may be short]" % (r.name, _first(res.err))
             )
         return res
 
