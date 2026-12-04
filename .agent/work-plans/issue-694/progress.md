@@ -109,3 +109,11 @@ The route is the project's proposal: a per-project setting naming the test comma
 - A short environment allow-list and a kept cache directory instead of the real HOME; the exact needs come from the project11 session (questions sent 2026-12-04).
 - Exit codes mapped per the project's contract (0 pass, 1 and 3 fail, 2 setup or build error, 124 its own deadline).
 - The ci_wait box is already done (never); the project sit-rep box is checked against sitrep_background.sh, not rebuilt.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 17:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-694/plan.md` at `22515483`
+
+test_suite runs a project's own command from five per-project settings (test_suite_command, test_suite_repo, test_suite_branch, test_suite_timeout default 3600, test_suite_grace default 10, max 70), passing `--out <dir> --deadline <epoch> --jobs 4` in the clean environment plus XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS; exit 0 pass, 1/3 a tests-failed finding, 2/124 failed with a reason, 143 stopped; summary.json (schema 1) feeds the finding summary, counts and a key that includes member-repo commits. The runner gives describe the root and honours an optional `grace:` up to 90 s, which keeps TimeoutStopSec 240. Switch-on and the run-limit raise are the owner's, after #457's script is measured by hand. Draft PR not made: the host owns every push.
