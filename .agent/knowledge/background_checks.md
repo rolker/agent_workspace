@@ -154,10 +154,12 @@ records it `failed: interrupted (<signal>)` and the root's later checks `skipped
 (<signal>)`, writes that root's file and runs no later root. A check that had already exited when the
 signal came keeps its own result, checked by the backstop as usual: the second snapshot is retaken
 then, capped at 60 seconds (`STOP_SNAPSHOT_CAP`), and one the cap cuts is `failed: the backstop's
-second snapshot did not finish (exit 124)`, never "unchanged". So a stop during a check takes at most
-about 150 seconds (the grace for the check's group, the grace for its leftovers, the cap and the grace
-for the retake's kill), and a stop during the model or card probe about the same (the probe and its
-kill, then the retake, since describe ran before the probes). A check that holds a resource it must
+second snapshot did not finish (exit 124)` (or `exit 137` when it needed KILL), never "unchanged".
+Once a signal has come the runner starts no probe and no check (each is `skipped: run interrupted`).
+So a stop during a check takes at most 150 seconds (the grace for the check's group, the grace for its
+leftovers, the cap and the grace for the retake's kill), and a stop during the model or card probe at
+most the same (the card probe and its kill, 60 seconds, then the retake, since describe ran before the
+probes). A check that holds a resource it must
 release cleans up on TERM. The first snapshot and describe are cut at once; `adapter repos` (bounded at
 600 seconds) is the one step a stop can wait on longer than the nightly unit allows (see "Running it
 nightly").
@@ -188,16 +190,23 @@ has every option and line.
 journalctl --user -u agent-workspace-background-checks.service   # the runs' output
 ```
 
-- `install` refuses when `background_results` is not set, since every night's run would fail. It
-  neither enables nor starts the timer: the job stays off until `install --enable`. Nothing here ever
-  starts the service itself; to run once now, run `background_checks.sh run` by hand (the lock keeps
-  it apart from a nightly run).
+- `install` refuses when `background_results` is not set or the main checkout's runner is not an
+  executable file, since every night's run would fail. It neither enables nor starts the timer: the job
+  stays off until `install --enable`. It reloads the user manager on every run, so a reload that failed
+  or was skipped (no `systemctl`) is made by running `install` again. Nothing here ever starts the
+  service itself; to run once now, run `background_checks.sh run` by hand (the lock keeps it apart from
+  a nightly run).
+- `remove` refuses, keeping the files, when `systemctl --user` does not answer: deleting them would
+  leave a loaded timer firing that `status` could not see.
+- `--unit-dir <dir>` writes, compares or deletes the files in another directory, which the user manager
+  does not read, and makes no `systemctl` call at all, so trying the script in a scratch directory
+  never reloads, enables or disables the real timer.
 - The timer fires at 02:30 plus up to 10 minutes; `install --time HH:MM` changes it, and a later
   `install` keeps the installed time. `Persistent=true` runs a missed night when the machine is next on.
 - A user service does not get the login shell's `PATH`, so the service records the installer's, cleaned:
   only absolute directories that exist, none under `/tmp` or `$TMPDIR` (an agent session's scratch
-  directories), none with a blank, `%`, `$` or a quote, no duplicates. A later `install` keeps the
-  recorded one, and `status` shows it and never calls it out of date. To record the current shell's
+  directories), none with a blank, `%`, `$` or a quote (a glob is never expanded), no duplicates. A
+  later `install` keeps the recorded one, cleaned the same way, and `status` shows it and never calls it out of date. To record the current shell's
   `PATH` (after installing a tool somewhere new), run `install --force`, or `remove` and `install`.
 - The service has no `After=` on the model server: that server is a system unit, and a user unit cannot
   order after one. When the model server is down, or not yet up after a boot catch-up run, that night's

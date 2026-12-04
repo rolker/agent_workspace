@@ -16,29 +16,38 @@
 #   (OnCalendar=*-*-* <HH:MM>, default 02:30, Persistent=true,
 #   RandomizedDelaySec=10m). The names are fixed, one pair per machine: the
 #   main checkout's runner covers the workspace and every registered
-#   project. They are written to <dir> (default
-#   ${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user; --unit-dir is how the
-#   tests keep every file out of the real one), machine-local, never
+#   project. They are written to the user manager's directory,
+#   ${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user, machine-local, never
 #   tracked. The service has no [Install] section: only the timer is
 #   enabled. No After= line: the model server is a system unit, which a
 #   user unit cannot order after; a model that does not answer gives
 #   `skipped` model checks, which the sit-rep shows.
 #
+# --unit-dir <dir>: another directory, which the user manager does not
+#   read. The files are written, compared or deleted there, and no
+#   `systemctl` call is made at all (said in the output), so a scratch
+#   directory never reloads, enables or disables the real timer;
+#   `install --enable` with it is a usage error. A <dir> that resolves to
+#   the default directory is the default.
+#
 # install: refuses (exit 2) when background_results is unset in
 #   .agent/settings.local (the nightly run would fail every night), when
-#   the cleaned PATH (below) is empty, when the main checkout's path holds
-#   a character a unit file would need escaped, and when the installed
-#   service's ExecStart is another path, unless --force. Writes the two
-#   files (each whole, under a temporary name renamed into place; a file
-#   that already says the same is left as it is, mtime kept, and said
-#   unchanged) and runs `systemctl --user daemon-reload` when it wrote one.
-#   It neither enables nor starts the timer: off until --enable, which adds
-#   `systemctl --user enable --now agent-workspace-background-checks.timer`.
-#   Nothing here ever starts the service itself. Without systemctl the
-#   files are written and the reload is said skipped; --enable then exits
-#   2. --time sets the time; without it a repeat install keeps the
-#   installed timer's time (02:30 for a first install). --dry-run prints
-#   the units and what would run, and writes and runs nothing.
+#   the main checkout's runner is not an executable file, when the cleaned
+#   PATH (below) is empty, when the main checkout's path holds a character
+#   a unit file would need escaped, and when the installed service's
+#   ExecStart is another path, unless --force. Writes the two files (each
+#   whole, under a temporary name renamed into place; a file that already
+#   says the same is left as it is, mtime kept, and said unchanged) and
+#   runs `systemctl --user daemon-reload` every time systemctl is there,
+#   so a reload that failed or was skipped before is made by the next
+#   install. It neither enables nor starts the timer: off until --enable,
+#   which adds `systemctl --user enable --now
+#   agent-workspace-background-checks.timer`. Nothing here ever starts the
+#   service itself. Without systemctl the files are written and the reload
+#   is said skipped; --enable then exits 2. --time sets the time; without
+#   it a repeat install keeps the installed timer's time (02:30 for a
+#   first install). --dry-run prints the units and what would run, and
+#   writes and runs nothing.
 #
 # The recorded PATH: a user service does not get the login shell's PATH,
 #   and the runner and checks need git, gh, jq, python3, timeout, flock and
@@ -46,32 +55,42 @@
 #   only absolute entries that are existing directories, none under /tmp
 #   or $TMPDIR (an agent session's scratch directories), none holding a
 #   character outside [A-Za-z0-9._/+@-] (a unit file would read a blank,
-#   %, $ or a quote as syntax), no duplicates, in order. It is the one value the unit
-#   takes from the caller's shell: a repeat install, without --force,
-#   keeps the PATH recorded in the installed service, and status shows it
-#   as a fact and never calls it drift. A first install after remove, or
-#   --force, records the current shell's.
+#   %, $ or a quote as syntax; a glob is never expanded), no duplicates,
+#   in order. It is the one value the unit takes from the caller's shell:
+#   a repeat install, without --force, keeps the PATH recorded in the
+#   installed service (the last `Environment=PATH=` line, as systemd reads
+#   it), cleaned by the same rules, and status shows it as a fact and
+#   never calls it drift. A first install after remove, --force, or a
+#   recorded PATH with nothing left once cleaned takes the current shell's.
+#   BG_TIMER_TEMP_ROOTS (default /tmp) is a test hook only: the
+#   temporary folders whose entries are dropped, besides $TMPDIR.
 #
-# remove: when systemctl says the timer is enabled or active, runs
-#   `systemctl --user disable --now` on it first (a failure stops here,
-#   exit 2, files kept); then deletes both files and a link left in
-#   <dir>/timers.target.wants/, and runs `systemctl --user daemon-reload`.
-#   Nothing installed: says so, exit 0. The result store and the checks'
-#   state are never touched. --dry-run says what it would do.
+# remove: asks systemctl whether the timer is enabled and active. When it
+#   does not answer (is-active prints nothing), remove refuses, exit 2,
+#   files kept: deleting them would leave a loaded timer firing. When the
+#   timer is enabled or active, runs `systemctl --user disable --now` on it
+#   first (a failure stops here, exit 2, files kept); then deletes both
+#   files and a link left in <dir>/timers.target.wants/ (a dangling link
+#   included), and runs `systemctl --user daemon-reload`. Without
+#   systemctl, or with --unit-dir, it only deletes. Nothing installed:
+#   says so, exit 0. The result store and the checks' state are never
+#   touched. --dry-run says what it would do.
 #
 # status: read-only, exit 0 (1 on a usage error). One fact per line: each
 #   unit file present or not, and whether it matches what install would
 #   write now with the time and PATH the file itself carries (the first
-#   line that differs when not); the recorded PATH; the unit's
-#   TimeoutStartSec against background_run_limit + 600 ("the time limits
-#   differ (unit <a> s, settings <b> s): run `install` again" when they
-#   do); the unit's ExecStart against this main checkout's runner; the
-#   lingering setting (`loginctl show-user <user> -p Linger`, the user from
-#   `id -un`; never changed here); the timer's is-enabled, is-active and
-#   next run (NextElapseUSecRealtime) from `systemctl --user`, or "could not
-#   be asked" when systemctl is missing or does not answer (never read as
-#   disabled); and the journal command. Never calls daemon-reload, enable,
-#   start or any write.
+#   line that differs when not, or a missing final newline); the recorded
+#   PATH; the unit's TimeoutStartSec against background_run_limit + 600
+#   ("the time limits differ (unit <a> s, settings <b> s): run `install`
+#   again" when they do); the unit's ExecStart against this main
+#   checkout's runner; the lingering setting (`loginctl show-user <user> -p
+#   Linger`, the user from `id -un`; never changed here); the timer's
+#   is-enabled (nothing printed is "not enabled": a manager that does not
+#   know the unit prints nothing), is-active and next run
+#   (NextElapseUSecRealtime) from `systemctl --user`, or "could not be
+#   asked" when systemctl is missing or is-active prints nothing (never
+#   read as disabled), or "not asked" with --unit-dir; and the journal
+#   command. Never calls daemon-reload, enable, start or any write.
 #
 # Time limits: TimeoutStartSec is background_run_limit (default 7200) plus
 #   600: the runner ends itself by its deadline, so systemd's cut is the
@@ -79,13 +98,15 @@
 #   (background_checks.sh, Interrupts): after TERM it takes at most GRACE
 #   (30, the check's group) + GRACE (its leftovers) + STOP_SNAPSHOT_CAP (60,
 #   the second snapshot retaken) + GRACE (the retake's kill) = 150 s, and
-#   about the same during a probe (the probe and its kill, then the
-#   retake); 240 leaves a margin. A stop during `adapter repos` (600 s) can
-#   outlast it: systemd's KILL then ends the runner and the previous result
-#   file stays. KillMode=mixed sends TERM to the runner alone, so it
-#   records the running check before anything gets KILL. A change to the
-#   runner's grace or cap is a change to this number; the test holds the
-#   two together.
+#   during a probe the probe and its kill (CARD_PROBE_TIMEOUT 30 + GRACE)
+#   and then the retake and its kill (60 + 30) = 150 s, since the runner
+#   starts no probe and no check once a signal has come; 240 leaves a
+#   margin. A stop during `adapter repos` (600 s) can outlast it: systemd's
+#   KILL then ends the runner and the previous result file stays.
+#   KillMode=mixed sends TERM to the runner alone, so it records the
+#   running check before anything gets KILL. A change to the runner's
+#   grace, probe timeouts or cap is a change to this number; the test
+#   holds them together.
 #
 # Exit codes: 0 done (also nothing to remove, and every status); 1 usage
 #   error; 2 refused or failed (see above).
@@ -110,6 +131,7 @@ DEFAULT_RUN_LIMIT=7200
 START_MARGIN=600
 TIMEOUT_STOP=240
 SAFE_PATH_RE='^/[A-Za-z0-9._/+@-]*$'
+TEMP_ROOTS="${BG_TIMER_TEMP_ROOTS:-/tmp}"
 
 usage() {
     sed -n '/^# Usage:/,/^# The units:/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
@@ -130,18 +152,30 @@ run_limit() {
     if is_uint "$v" && [ "$(( 10#$v ))" -gt 0 ]; then echo "$(( 10#$v ))"; else echo "$DEFAULT_RUN_LIMIT"; fi
 }
 
-# The caller's PATH, cleaned (see the header). Prints it; empty when
-# nothing is left.
+# Is <entry> <root> or under it? (an empty <root>, or one that is not
+# absolute, matches nothing)
+under() {  # <entry> <root>
+    local root="${2%/}"
+    case "$root" in /?*) ;; *) return 1 ;; esac
+    case "$1" in "$root"|"$root"/*) return 0 ;; esac
+    return 1
+}
+
+# A PATH, cleaned (see the header). Prints it; empty when nothing is left.
+# Globbing is off while it splits, so `/opt/*/bin` is one entry, refused.
 clean_path() {
-    local IFS=: entry out="" seen=":" tmpdir="${TMPDIR:-}"
-    tmpdir="${tmpdir%/}"
-    case "$tmpdir" in /?*) ;; *) tmpdir="" ;; esac
+    local -
+    set -f
+    local IFS=: entry out="" seen=":" root dropped
     for entry in $1; do
         [[ "$entry" =~ $SAFE_PATH_RE ]] || continue
-        case "$entry" in /tmp|/tmp/*) continue ;; esac
-        if [ -n "$tmpdir" ]; then
-            case "$entry" in "$tmpdir"|"$tmpdir"/*) continue ;; esac
-        fi
+        dropped=0
+        IFS=' '
+        for root in $TEMP_ROOTS ${TMPDIR:-}; do
+            if under "$entry" "$root"; then dropped=1; break; fi
+        done
+        IFS=:
+        [ "$dropped" -eq 0 ] || continue
         [ -d "$entry" ] || continue
         case "$seen" in *":$entry:"*) continue ;; esac
         seen="$seen$entry:"
@@ -190,8 +224,13 @@ unit_value() {  # <file> <key>
     sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
 }
 
-# The PATH an installed service records, empty when none.
-file_path() { [ -f "$1" ] && unit_value "$1" Environment | sed -n 's/^PATH=//p' || true; }
+# The PATH an installed service records, as written: the last
+# `Environment=PATH=` line (systemd takes the last assignment); empty when
+# none.
+file_path() {
+    [ -f "$1" ] || return 0
+    sed -n 's/^Environment=PATH=//p' "$1" 2>/dev/null | tail -n 1
+}
 
 # The time an installed timer carries, empty when none or not HH:MM.
 file_time() {
@@ -206,7 +245,8 @@ file_time() {
 file_runner() { local e; e="$(unit_value "$1" ExecStart)"; echo "${e% run}"; }
 
 # The first line where <file> and <text> differ: "line <n>: unit '<a>',
-# install would write '<b>'"; empty when they are the same.
+# install would write '<b>'", or "the unit has no final newline"; empty
+# when they are the same.
 first_difference() {  # <file> <text>
     local n=0 a b
     local -a fa tb
@@ -220,6 +260,9 @@ first_difference() {  # <file> <text>
         fi
         n=$(( n + 1 ))
     done
+    if [ -s "$1" ] && [ "$(tail -c 1 "$1" | wc -l)" -eq 0 ]; then
+        echo "the unit has no final newline"
+    fi
 }
 
 # Does <file> hold exactly <text>?
@@ -234,10 +277,13 @@ write_unit() {  # <file> <text>
     mv -f "$tmp" "$1" || { rm -f "$tmp"; die "cannot write $1"; }
 }
 
+# Is there a path (a file, or a link, dangling or not) at <path>?
+present() { [ -e "$1" ] || [ -L "$1" ]; }
+
 have_systemctl() { command -v systemctl >/dev/null 2>&1; }
 
-# One word systemctl answers for the timer (is-enabled, is-active), empty
-# when it did not answer.
+# One word systemctl prints for the timer (is-enabled, is-active), empty
+# when it printed none.
 ask() {  # <verb>
     local out
     out="$(systemctl --user "$1" "$TIMER" 2>/dev/null </dev/null)" || true
@@ -245,7 +291,7 @@ ask() {  # <verb>
     [[ "$out" =~ ^[a-z-]+$ ]] && echo "$out" || true
 }
 
-UNIT_DIR=""; ENABLE=0; DRY=0; FORCE=0; TIME=""
+UNIT_DIR=""; ENABLE=0; DRY=0; FORCE=0; TIME=""; DEFAULT_DIR=1
 
 parse() {  # <verb> <args>...
     local verb="$1"; shift
@@ -263,16 +309,47 @@ parse() {  # <verb> <args>...
             *) die_usage "$verb: unknown option '$1'" ;;
         esac
     done
-    [ -n "$UNIT_DIR" ] || UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-    case "$UNIT_DIR" in /*) ;; *) UNIT_DIR="$PWD/$UNIT_DIR" ;; esac
+    local default="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    case "$default" in /*) ;; *) default="$PWD/$default" ;; esac
+    if [ -n "$UNIT_DIR" ]; then
+        case "$UNIT_DIR" in /*) ;; *) UNIT_DIR="$PWD/$UNIT_DIR" ;; esac
+        UNIT_DIR="${UNIT_DIR%/}"
+        if [ "$UNIT_DIR" != "${default%/}" ] &&
+            ! { [ -d "$UNIT_DIR" ] && [ -d "$default" ] &&
+                [ "$(cd "$UNIT_DIR" && pwd -P)" = "$(cd "$default" && pwd -P)" ]; }; then
+            DEFAULT_DIR=0
+        fi
+    else
+        UNIT_DIR="$default"
+    fi
+    if [ "$DEFAULT_DIR" -eq 0 ] && [ "$ENABLE" -eq 1 ]; then
+        die_usage "--enable with --unit-dir: the user manager does not read $UNIT_DIR, so the timer cannot be enabled from there"
+    fi
     SVC_FILE="$UNIT_DIR/$SERVICE"
     TMR_FILE="$UNIT_DIR/$TIMER"
+}
+
+# Whether systemctl is to be called: 0 yes; 1 no, with the reason in
+# NO_SYSTEMCTL.
+NO_SYSTEMCTL=""
+use_systemctl() {
+    if [ "$DEFAULT_DIR" -eq 0 ]; then
+        NO_SYSTEMCTL="--unit-dir is not the user manager's directory: no systemctl call made"
+        return 1
+    fi
+    if ! have_systemctl; then
+        NO_SYSTEMCTL="systemctl not found"
+        return 1
+    fi
+    return 0
 }
 
 cmd_install() {
     parse install "$@"
     settings_get "$WS_MAIN" background_results >/dev/null ||
         die "background_results is not set in $WS_MAIN/.agent/settings.local; the nightly run would fail every night. Set it, then run install again. Nothing written."
+    [ -f "$RUNNER" ] && [ -x "$RUNNER" ] ||
+        die "the runner $RUNNER is not an executable file; the nightly run would fail. Nothing written."
     [[ "$WS_MAIN" =~ $SAFE_PATH_RE ]] ||
         die "the main checkout's path '$WS_MAIN' holds a character a unit file would read as syntax (allowed: A-Z a-z 0-9 . _ / + @ -). Nothing written."
     if [ -f "$SVC_FILE" ] && [ "$FORCE" -eq 0 ] && [ "$(file_runner "$SVC_FILE")" != "$RUNNER" ]; then
@@ -280,7 +357,7 @@ cmd_install() {
     fi
     local path limit time svc tmr
     path=""
-    if [ "$FORCE" -eq 0 ]; then path="$(file_path "$SVC_FILE")"; fi
+    if [ "$FORCE" -eq 0 ]; then path="$(clean_path "$(file_path "$SVC_FILE")")"; fi
     if [ -z "$path" ]; then
         path="$(clean_path "$PATH")"
         [ -n "$path" ] || die "no directory of PATH is left to record once cleaned (absolute, existing, not under /tmp or \$TMPDIR). Nothing written."
@@ -291,18 +368,24 @@ cmd_install() {
     limit="$(run_limit)"
     svc="$(service_text "$path" "$limit")"
     tmr="$(timer_text "$time")"
+    local sysd=0
+    if use_systemctl; then sysd=1; fi
 
     if [ "$DRY" -eq 1 ]; then
         echo "--dry-run: nothing is written or run"
         echo "# $SVC_FILE"; printf '%s\n' "$svc"
         echo "# $TMR_FILE"; printf '%s\n' "$tmr"
-        echo "would run: systemctl --user daemon-reload (when a file changes)"
-        [ "$ENABLE" -eq 0 ] || echo "would run: systemctl --user enable --now $TIMER"
+        if [ "$sysd" -eq 1 ]; then
+            echo "would run: systemctl --user daemon-reload"
+            [ "$ENABLE" -eq 0 ] || echo "would run: systemctl --user enable --now $TIMER"
+        else
+            echo "$NO_SYSTEMCTL"
+        fi
         return 0
     fi
 
     mkdir -p "$UNIT_DIR" 2>/dev/null || die "cannot create $UNIT_DIR"
-    local changed=0 f text
+    local f text
     for f in "$SVC_FILE" "$TMR_FILE"; do
         if [ "$f" = "$SVC_FILE" ]; then text="$svc"; else text="$tmr"; fi
         if same_text "$f" "$text"; then
@@ -310,22 +393,20 @@ cmd_install() {
         else
             write_unit "$f" "$text"
             echo "wrote: $f"
-            changed=1
         fi
     done
     echo "recorded PATH: $path"
     echo "runs: $RUNNER run, nightly at $time (plus up to 10 minutes)"
 
-    if ! have_systemctl; then
-        echo "systemctl not found: daemon-reload skipped; the units load at the user manager's next start"
-        [ "$ENABLE" -eq 0 ] || die "systemctl not found: cannot enable $TIMER (the files are written)"
-        echo "the timer is not enabled; enable it with: $WS_MAIN/.agent/scripts/background_checks_timer.sh install --enable"
+    if [ "$sysd" -eq 0 ]; then
+        echo "$NO_SYSTEMCTL: daemon-reload skipped; run install again where systemctl answers, or the units load at the user manager's next start"
+        [ "$ENABLE" -eq 0 ] || die "$NO_SYSTEMCTL: cannot enable $TIMER (the files are written)"
         return 0
     fi
-    if [ "$changed" -eq 1 ]; then
-        systemctl --user daemon-reload </dev/null || die "systemctl --user daemon-reload failed (the files are written)"
-        echo "ran: systemctl --user daemon-reload"
-    fi
+    # Every time, not only when a file changed: a reload that failed or was
+    # skipped before is made now.
+    systemctl --user daemon-reload </dev/null || die "systemctl --user daemon-reload failed (the files are written; run install again)"
+    echo "ran: systemctl --user daemon-reload"
     if [ "$ENABLE" -eq 1 ]; then
         systemctl --user enable --now "$TIMER" </dev/null || die "systemctl --user enable --now $TIMER failed (the files are written)"
         echo "ran: systemctl --user enable --now $TIMER"
@@ -337,38 +418,40 @@ cmd_install() {
 cmd_remove() {
     parse remove "$@"
     local wants="$UNIT_DIR/timers.target.wants/$TIMER"
-    if [ ! -e "$SVC_FILE" ] && [ ! -e "$TMR_FILE" ] && [ ! -L "$wants" ]; then
+    if ! present "$SVC_FILE" && ! present "$TMR_FILE" && ! present "$wants"; then
         echo "not installed in $UNIT_DIR; nothing to remove"
         return 0
     fi
     local enabled="" active="" sysd=0
-    if have_systemctl; then
+    if use_systemctl; then
         sysd=1
         enabled="$(ask is-enabled)"
         active="$(ask is-active)"
+        # is-active prints a word for any unit, a known one or not; nothing
+        # means the user manager did not answer.
+        if [ -z "$active" ]; then
+            die "systemctl --user did not answer whether the timer is active; nothing deleted (deleting the files would leave a loaded timer firing)"
+        fi
     fi
     local disable=0
     case "$enabled" in enabled|enabled-runtime) disable=1 ;; esac
     case "$active" in active|activating|reloading) disable=1 ;; esac
+    local f
     if [ "$DRY" -eq 1 ]; then
         echo "--dry-run: nothing is removed or run"
         [ "$disable" -eq 0 ] || echo "would run: systemctl --user disable --now $TIMER"
-        local f
         for f in "$SVC_FILE" "$TMR_FILE" "$wants"; do
-            if [ -e "$f" ] || [ -L "$f" ]; then echo "would delete: $f"; fi
+            if present "$f"; then echo "would delete: $f"; fi
         done
-        [ "$sysd" -eq 0 ] || echo "would run: systemctl --user daemon-reload"
+        if [ "$sysd" -eq 1 ]; then echo "would run: systemctl --user daemon-reload"; else echo "$NO_SYSTEMCTL"; fi
         return 0
     fi
     if [ "$disable" -eq 1 ]; then
         systemctl --user disable --now "$TIMER" </dev/null || die "systemctl --user disable --now $TIMER failed; nothing deleted"
         echo "ran: systemctl --user disable --now $TIMER"
-    elif [ "$sysd" -eq 1 ] && [ -z "$enabled" ]; then
-        echo "WARNING: systemctl --user did not answer whether the timer is enabled; deleting the files anyway" >&2
     fi
-    local f
     for f in "$SVC_FILE" "$TMR_FILE" "$wants"; do
-        if [ -e "$f" ] || [ -L "$f" ]; then
+        if present "$f"; then
             rm -f "$f" || die "cannot delete $f"
             echo "deleted: $f"
         fi
@@ -377,7 +460,7 @@ cmd_remove() {
         systemctl --user daemon-reload </dev/null || die "systemctl --user daemon-reload failed (the files are deleted)"
         echo "ran: systemctl --user daemon-reload"
     else
-        echo "systemctl not found: disable and daemon-reload skipped"
+        echo "$NO_SYSTEMCTL: disable and daemon-reload skipped"
     fi
     echo "the result store and the checks' state are left as they are"
 }
@@ -390,7 +473,7 @@ cmd_status() {
     echo "unit directory: $UNIT_DIR"
     if [ -f "$SVC_FILE" ]; then
         echo "service: installed ($SVC_FILE)"
-        path="$(file_path "$SVC_FILE")"
+        path="$(clean_path "$(file_path "$SVC_FILE")")"
         [ -n "$path" ] || path="$(clean_path "$PATH")"
         diff="$(first_difference "$SVC_FILE" "$(service_text "$path" "$limit")")"
         if [ -z "$diff" ]; then echo "service: matches what install would write"
@@ -436,12 +519,16 @@ cmd_status() {
     fi
 
     local enabled active next
-    if have_systemctl; then
+    if [ "$DEFAULT_DIR" -eq 0 ]; then
+        echo "timer state: not asked ($UNIT_DIR is not the user manager's directory)"
+    elif have_systemctl; then
         enabled="$(ask is-enabled)"
         active="$(ask is-active)"
-        if [ -n "$enabled" ] || [ -n "$active" ]; then
-            echo "timer enabled: ${enabled:-could not be asked}"
-            echo "timer active: ${active:-could not be asked}"
+        if [ -n "$active" ]; then
+            # A manager that does not know the unit prints nothing for
+            # is-enabled (the error goes to stderr): not enabled.
+            echo "timer enabled: ${enabled:-not enabled}"
+            echo "timer active: $active"
             next="$(systemctl --user show "$TIMER" -p NextElapseUSecRealtime --value 2>/dev/null </dev/null)" || next=""
             next="${next%%$'\n'*}"
             [ -z "$next" ] || echo "next run: $next"
