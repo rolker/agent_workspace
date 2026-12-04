@@ -1779,3 +1779,20 @@ test_sitrep_background.sh 75 → 95 checks. Run against the script and skill as 
 **Decided-by**: host (round 2 approved with no findings; full pre-commit pass on d72fab59 passed, every hook and suite)
 **After**: publish
 **Decision**: publish
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 09:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #688 at `41ea5c4b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 3
+
+### Findings
+- [ ] (must-fix) Fingerprint check `test("^[0-9a-f]{64}$")` accepts 64 hex digits plus a trailing newline (jq's `$` matches before a final newline; confirmed with jq), so the newline is printed and splits the background_finding record; anchor with `\z` or check length, and add a test — `.agent/scripts/sitrep_background.sh:304`
+- [ ] (must-fix) The reader never checks results.json's `root` field (the runner writes it, background_checks.sh:892) and follows a symlinked store entry the runner itself refuses (background_checks.sh:1016), so another root's findings can show with a mark-wrong offer naming this root; read `unknown` when `.root` differs from the root, or the entry is a symlink — `.agent/scripts/sitrep_background.sh:179`
+- [ ] (suggestion) An unreadable settings file reads as `background=off` (settings_get returns 1 for absent key and unreadable file alike); the runner behaves the same, so this is a shared-helper gap rather than a reader bug — `.agent/scripts/sitrep_background.sh:151`
+- [ ] (suggestion) Use `printf '%s\n'` rather than `echo` for the two offer lines, so a backslash in an id is never interpreted — `.claude/skills/sitrep/SKILL.md:1068`
+- [ ] (suggestion) Finding url is rendered as a link without a scheme check; show it only when it is https:// — `.claude/skills/sitrep/SKILL.md:1207`
