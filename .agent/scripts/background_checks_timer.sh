@@ -98,8 +98,10 @@
 #   (background_checks.sh, Interrupts): after TERM it takes at most GRACE
 #   (30, the check's group) + GRACE (its leftovers) + STOP_SNAPSHOT_CAP (60,
 #   the second snapshot retaken) + GRACE (the retake's kill) = 150 s, and
-#   during a probe the probe and its kill (CARD_PROBE_TIMEOUT 30 + GRACE)
-#   and then the retake and its kill (60 + 30) = 150 s, since the runner
+#   during a probe the probe and its kill (the card probe is stopped at
+#   once: GRACE for the command + GRACE for its group; the model probe,
+#   MODEL_PROBE_TIMEOUT 10, is waited out) and then the retake and its
+#   kill (60 + 30) = 150 s, since the runner
 #   starts no probe and no check once a signal has come; 240 leaves a
 #   margin. A stop during `adapter repos` (600 s) can outlast it: systemd's
 #   KILL then ends the runner and the previous result file stays.

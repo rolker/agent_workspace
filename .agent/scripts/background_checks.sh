@@ -32,11 +32,12 @@
 #   later root and exits 128 + the signal number. A check that had already
 #   exited when the signal came (just after, or as, it exited) keeps its own
 #   result, and the backstop's second snapshot is still taken for it, in
-#   the foreground. A check's run and its describe run in the background
-#   and the runner waits for them, so the signal is handled at once (a
-#   describe stopped so is `skipped: run interrupted (<signal>)`); the
-#   probes and `adapter repos` run in the foreground and are waited out
-#   (each bounded). The second snapshot retaken after a signal is capped
+#   the foreground. A check's run, its describe and the card probe run in
+#   the background and the runner waits for them, so the signal is handled
+#   at once (a describe or card probe stopped so is `skipped: run
+#   interrupted (<signal>)`, as is a check whose model probe the signal
+#   came during); the model probe and `adapter repos` run in the
+#   foreground and are waited out (each bounded). The second snapshot retaken after a signal is capped
 #   at STOP_SNAPSHOT_CAP (60 s; test hook BG_STOP_SNAPSHOT_CAP, at least
 #   1) instead of the snapshot's usual 300 s; one cut by the cap is
 #   `failed: the backstop's second snapshot did not finish (exit 124)`, or
@@ -46,9 +47,10 @@
 #   Worst-case stop time after TERM: during a check, the grace (its group)
 #   + the grace (its leftovers) + the cap + the grace (the retake's kill) =
 #   3 x 30 + 60 = 150 s; during a probe, the probe and its kill (the card
-#   probe, CARD_PROBE_TIMEOUT 30 + 30; the model probe, MODEL_PROBE_TIMEOUT
-#   10, has no kill) and then the retake (describe runs before the probes)
-#   with its kill (60 + 30) = 150 s; plus writing the root's file. The nightly unit's TimeoutStopSec=240
+#   probe, stopped at once: the grace for the command + the grace for its
+#   group, 30 + 30, never more than CARD_PROBE_TIMEOUT 30 + 30; the model
+#   probe, MODEL_PROBE_TIMEOUT 10, has no kill) and then the retake
+#   (describe runs before the probes) with its kill (60 + 30) = 150 s; plus writing the root's file. The nightly unit's TimeoutStopSec=240
 #   (background_checks_timer.sh) is derived from this and tested with it.
 #   The first snapshot and describe are cut at once. The one foreground
 #   step bounded by more is `adapter repos` (600 s): a stop during it can
@@ -420,7 +422,7 @@ model_installed() {  # [<seconds kept back>]
 CARD_PCT=""; CARD_NOTE=""
 probe_card() {  # [<seconds kept back>]
     local -a argv=()
-    local out rc=0 n line first="" err lim LC_ALL=C
+    local out o rc=0 n line first="" err lim LC_ALL=C
     CARD_PCT=""; CARD_NOTE=""
     read -r -a argv <<< "$CARD_COMMAND"
     if [ "${#argv[@]}" -eq 0 ]; then
@@ -429,7 +431,13 @@ probe_card() {  # [<seconds kept back>]
     fi
     lim="$(bounded "$CARD_PROBE_TIMEOUT" "${1:-0}")" || return 3
     err="$(mktemp -p "$WORK")"
-    out="$(timeout --kill-after="$GRACE" "$lim" "${argv[@]}" </dev/null 2>"$err" 9>&-)" || rc=$?
+    o="$(mktemp -p "$WORK")"
+    # Through run_bounded, like describe: its output goes to a file, so a
+    # worker it leaves behind (one that ignores TERM and keeps stdout open)
+    # cannot hold the runner; a signal stops its group at once, and its
+    # group is stopped when it exits.
+    run_bounded "$PWD" "$lim" "$o" "$err" "${argv[@]}" || rc=$?
+    out="$(cat "$o")"
     if [ "$rc" -ne 0 ]; then
         # The first line in bash, with no pipe that could take SIGPIPE.
         first="${out%%$'\n'*}"
@@ -761,6 +769,11 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
             R_STATUS=skipped; R_REASON="no model set"; return 0
         fi
         rc=0; model_installed "$reserve" || rc=$?
+        # A signal during the probe is the reason, not what the probe saw
+        # (a server cut off by it reads as not answering).
+        if [ -n "$STOP" ]; then
+            R_STATUS=skipped; R_REASON="run interrupted ($STOP)"; return 0
+        fi
         if [ "$rc" -eq 1 ]; then
             R_STATUS=skipped; R_REASON="model $MODEL not installed"; return 0
         elif [ "$rc" -eq 2 ]; then
@@ -769,11 +782,12 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
             R_STATUS=skipped; R_REASON="run time limit reached"; return 0
         fi
     fi
-    if [ -n "$STOP" ]; then
-        R_STATUS=skipped; R_REASON="run interrupted ($STOP)"; return 0
-    fi
     if needs_word "$D_NEEDS" model || needs_word "$D_NEEDS" card; then
         rc=0; probe_card "$reserve" || rc=$?
+        # Likewise: a probe cut by a signal is not a reading.
+        if [ -n "$STOP" ]; then
+            R_STATUS=skipped; R_REASON="run interrupted ($STOP)"; return 0
+        fi
         if [ "$rc" -eq 3 ]; then
             R_STATUS=skipped; R_REASON="run time limit reached"; return 0
         fi

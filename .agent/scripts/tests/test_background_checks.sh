@@ -1528,6 +1528,99 @@ EOF
     assert_eq "skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
 }
 
+# A stub that sends TERM to the runner: its farthest ancestor whose
+# command line is exactly `bash <path>/.agent/scripts/background_checks.sh
+# run` (a subshell of the runner has the same command line). Prints the
+# lines to add to a stub script.
+signal_runner_lines() {
+    cat <<'EOF'
+pid=$PPID; runner=""
+while [ "$pid" -gt 1 ]; do
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
+    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    pid="$(awk '{print $4}' "/proc/$pid/stat")"
+done
+[ -z "$runner" ] || kill -TERM "$runner"
+EOF
+}
+
+test_signal_during_probe_is_interrupted() {
+    echo "TEST: a signal during a probe is recorded as run interrupted, not as what the probe saw"
+    local d rc
+    # model: the stub curl signals the runner and answers nothing.
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    mkdir -p "$d/stubbin"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines; echo 'exit 7'; } > "$d/stubbin/curl"
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "model: the runner exits 143" "143" "$rc"
+    assert_eq "model: interrupted, not 'not answering'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+
+    # card: the card command signals the runner and reads busy.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines; } > "$d/card"
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    rc=0; bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "card: the runner exits 143" "143" "$rc"
+    assert_eq "card: interrupted, not 'card busy'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+}
+
+test_card_probe_worker_does_not_hold_the_run() {
+    echo "TEST: a card probe worker that ignores TERM and keeps stdout open holds neither the run nor a stop"
+    local d t0 took left rc
+    # No signal: the card command prints its reading and exits, leaving the
+    # worker behind on its stdout.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    cat > "$d/card" <<EOF
+#!/usr/bin/env bash
+( trap '' TERM; exec sleep 27 ) &
+echo \$! > '$d/worker.pid'
+echo 5
+EOF
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    t0="$(date +%s)"
+    BG_KILL_GRACE=2 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the run did not wait for the worker (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "the reading is kept" "5%" "$(res "$d" _workspace '.checks.carder.card')"
+    assert_eq "the check ran" "ran: " "$(st "$d" _workspace carder)"
+    left="$(cat "$d/worker.pid" 2>/dev/null || true)"
+    assert_eq "the worker is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
+    [ -z "$left" ] || kill -KILL "$left" 2>/dev/null || true
+
+    # A stop during the probe: the card command itself ignores TERM and
+    # holds its stdout; the stop is not held for the probe's 30 s.
+    d="$(make_sandbox)"
+    mkcheck "$d" carder 'needs: card\n' '        exit 0'
+    cat > "$d/card" <<EOF
+#!/usr/bin/env bash
+trap '' TERM
+sleep 33 &
+echo \$! > '$d/worker.pid'
+touch '$d/marker'
+wait
+EOF
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    BG_KILL_GRACE=2 start_runner "$d" run
+    for _ in $(seq 1 150); do [ -e "$d/marker" ] && break; sleep 0.1; done
+    t0="$(date +%s)"
+    kill -TERM "$RUNNER_PID"
+    rc=0; wait "$RUNNER_PID" || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "stop: the runner exits 143" "143" "$rc"
+    assert_eq "stop: at once (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "stop: interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid")"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1596,6 +1689,8 @@ ALL_TESTS=(
     test_stop_snapshot_cap_in_header
     test_no_probe_after_signal
     test_no_card_probe_after_signal_in_model_probe
+    test_signal_during_probe_is_interrupted
+    test_card_probe_worker_does_not_hold_the_run
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
