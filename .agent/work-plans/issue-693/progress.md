@@ -291,3 +291,27 @@ All 5 round-1 must-fix items are fixed, each with a test: the failing steps in m
 - [x] (suggestion) An existing `-o BatchMode=no` in core.sshCommand wins over the appended `-o BatchMode=yes` (ssh takes the first value) — `.agent/scripts/background_checks.sh:401` (Gemini)
 - [x] (suggestion) failed_suites drops a suite with no end trailer and gives no "+N more" past 10 — `.agent/background_checks/test_suite:262` (Gemini)
 - [x] (suggestion) The PR description should name the plan changes: a carried failure exits 0 instead of skipping, KILL_GRACE 10 instead of 30, and no `--local`; also remove the dead `rm -f "$d/started.log"` — `.agent/scripts/tests/test_test_suite_check.sh:286` (Codex, Gemini)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-693 at `2f291415`
+**Addressed**: Local Review (Pre-Push) at `63c8a92f` (2026-12-04 15:29 -05:00)
+**Commits**: 033aa2c0, 14f664b3, 459bc1c6, 2f291415
+
+### Actions
+- [x] Credentials: the copy's origin is `remote.origin.url` read raw through the work home's config (no insteadOf), http(s) userinfo and any `user:password@` stripped, ssh user kept; tested with `https://user:tok…@`, `https://tok…@`, `ssh://git@`, `ssh://me:tok…@` and a user insteadOf rule (fails without the change) — `.agent/background_checks/test_suite`
+- [x] Fetch: `--refmap=`, `--no-prune`, `--no-prune-tags`; tested in the sandbox with a `remote.origin.fetch` mapping of main, fetch.prune and fetch.pruneTags on, a local tag, branch and stale origin ref: no ref outside `refs/remotes/origin/*` changes (fails without) — `.agent/scripts/background_checks.sh`
+- [x] `--no-hardlinks` (host decision); the pass test asserts the copy's objects have no extra links; doc disk number now about 79 MB per copy — `.agent/background_checks/test_suite`
+- [x] origin/HEAD not refreshed — `.agent/knowledge/background_checks.md` (deferred: documented, one `git remote set-head origin --auto` after a default-branch change; a second network call in the runner is more than this fix)
+- [x] failing.log kept for the finding; a later cut run leaves it (test) — `.agent/background_checks/test_suite`
+- [x] `find -exec chmod {} ';'` preorder; nested unsearchable directories removed (test; fails with `+`) — `.agent/background_checks/test_suite`
+- [x] A failure removes last_pass (test) — `.agent/background_checks/test_suite`
+- [x] A stop during the copy ends the check by the signal (test now expects 143) — `.agent/background_checks/test_suite`
+- [x] BatchMode=yes placed right after the ssh program (test with a configured BatchMode=no) — `.agent/scripts/background_checks.sh`
+- [x] failed_suites counts a suite with no end banner and adds "(+N more)" past ten (test with 13) — `.agent/background_checks/test_suite`
+- [x] Dead `rm -f "$d/started.log"` removed. For the PR description (the host writes it), the plan changes are: a known failure on a failed-fetch night is carried with exit 0 instead of skipping; the check's kill grace is 10 s, not 30; the clone uses `--no-hardlinks`, never `--local`; the fetch adds `--no-tags`, `--refmap=`, `--no-prune`, `--no-prune-tags` and an explicit refspec — `.agent/scripts/tests/test_test_suite_check.sh`
+
+Suites run (each on its own, this worktree): `test_test_suite_check.sh` 145 passed, 0 failed; `test_background_checks.sh` 300 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed (knowledge text changed). Not run: `test_background_checks_timer.sh` (denied by the permission classifier in pass 1; the timer script is unchanged). The full pass is left to the host. No process left running afterwards.
