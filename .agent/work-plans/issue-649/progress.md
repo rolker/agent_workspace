@@ -659,3 +659,22 @@ Each of the six suggestions from the Local Review at 08a86a5 is fixed as describ
 ### Findings
 - [ ] (suggestion) Taking the opt-in back after another checkout's --force takeover (A, then B --force, then A --status-line --force) records no rules: B's takeover left A's two rules in settings.json, so SL_RECORD_RULES counts them as the user's own (sl_own_rec is [] when the record is another checkout's). A's later --no-status-line or --uninstall then leaves them, where before this fix they were removed. --check reports them as orphans, so the user can see them. When SL_OTHER_REC is set, count this checkout's rules already in settings.json as added — `.agent/scripts/user_tier_install.sh:2097`
 - [ ] (suggestion) The new --uninstall note says the other checkout's "--no-status-line or --uninstall ... deals with" the statusLine left in place, but both of those leave a statusLine naming another checkout's script ("left as it is"). Only that checkout's --status-line --force replaces it, or this checkout's --uninstall run again once the record is gone. Make the note say so — `.agent/scripts/user_tier_install.sh:1457`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 12:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #654 at `1b5ea05`
+**Sources**: 2 (Local Review @ `e71a460` (covers 1b5ea05 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no Copilot review was requested. No check-run ran on the head (this repo's CI runs on pushes to main only); the host's full pre-commit pass on the pushed head exited 0. The two Local Review entries at e084e6e and 08a86a5 are stale (code changed since); the Local Review at e71a460 records 08a86a5's six suggestions as fixed with tests. Both open suggestions below were checked against the code at the head (only progress.md changed since e71a460) and stand: at user_tier_install.sh:2093-2104 sl_own_rec stays [] when SL_OTHER_REC is set, so rules already in settings.json are excluded from SL_RECORD_RULES; and line 1396 shows --no-status-line/--uninstall leave a foreign statusLine "left as it is", contradicting the note at line 1457. Neither is must-fix.
+
+### Findings
+- [ ] (suggestion, Local Review @ e71a460) After another checkout's --force takeover, this checkout's --status-line --force records none of its rules (they are already in settings.json and sl_own_rec is [] when SL_OTHER_REC is set), so its later --no-status-line/--uninstall leaves them; --check shows them as orphans. When SL_OTHER_REC is set, count this checkout's rules already in settings.json as added, with a test — `.agent/scripts/user_tier_install.sh:2097`
+- [ ] (suggestion, Local Review @ e71a460) The --uninstall note says the other checkout's --no-status-line or --uninstall deals with the statusLine left in place, but both leave a statusLine naming another checkout's script; only that checkout's --status-line --force replaces it, or this checkout's --uninstall run again once the record is gone. Reword the note — `.agent/scripts/user_tier_install.sh:1457`
+
+### False positives
