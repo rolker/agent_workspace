@@ -1016,11 +1016,21 @@ has "$AF" "address-findings step 4: a pass runs the suites named after each chan
 # Issue 696 review: the manifest tool's suite, no longer run by a host
 # pass before the merge, is a touched suite of the pass that changes the
 # tool, run against the worktree's own code.
-MANIFEST_RULE='when it changed a file under `tools/repos-manifest/`, that tool'"'"'s `pytest` suite, which no hook runs, from the worktree with `export PYTHONPATH="$PWD/tools/repos-manifest/src"` and `<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests`'
-has "$RI" "run-issue step 4: a change under tools/repos-manifest/ runs that tool's suite against the worktree's code" "$MANIFEST_RULE" \
-    'prints a path under the worktree, since a plain run tests main'"'"'s code' 'a test skipped for a missing tool is named as skipped, never passed'
-has "$AF" "address-findings step 4: a change under tools/repos-manifest/ runs that tool's suite against the worktree's code" "${MANIFEST_RULE/when it changed/when you changed}" \
-    'prints a path under the worktree, since a plain run tests main'"'"'s code'
+MANIFEST_CMD='cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \ && <main checkout>/.venv/bin/python -c '"'"'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])'"'"' \ && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests'
+for f in "$RI" "$AF"; do
+    has "$f" "${f#"$WS_ROOT"/}: a change under tools/repos-manifest/ runs that tool's suite as one chained, guarded command" \
+        'that tool'"'"'s `pytest` suite, which no hook runs, with the one command below' \
+        "$MANIFEST_CMD" \
+        'runs as this one chained command, in one call, so the export holds for `pytest`' \
+        '`-rs` prints each skipped test'"'"'s reason' 'A failed check or import is a failed suite.'
+    # The import check is never a separate step of its own (a sub-agent's
+    # shell resets between calls, so an export in one call is gone in the next).
+    if grep -qF "print(repos_manifest.__file__)" "$f"; then
+        fail "${f#"$WS_ROOT"/}: the manifest suite's import check is a separate command again"
+    else
+        pass "${f#"$WS_ROOT"/}: the manifest suite's import check is inside the chained command"
+    fi
+done
 INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
 has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"

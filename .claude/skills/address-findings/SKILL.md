@@ -208,16 +208,8 @@ and every suite that names the script's file, which one grep lists:
 `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`;
 `test_skill_paths.sh` when you changed skill or knowledge text;
 when you changed a file under `tools/repos-manifest/`, that tool's
-`pytest` suite, which no hook runs, from the worktree with
-`export PYTHONPATH="$PWD/tools/repos-manifest/src"` and
-`<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests`
-(`<main checkout>` is the path in `~/.claude/agent-workspace-root`; that
-venv has the tool installed from the main checkout, so first check that
-`<main checkout>/.venv/bin/python -c 'import repos_manifest; print(repos_manifest.__file__)'`
-prints a path under the worktree, since a plain run tests main's code; it can
-take well over 10 minutes, so run it in the background and wait for its
-exit, and a test skipped for a missing tool is named as skipped, never
-passed); and any suite file you changed. A suite that reaches a script only through
+`pytest` suite, which no hook runs, with the one command below; and any
+suite file you changed. A suite that reaches a script only through
 another script or an import is left to CI on `main` after the merge
 and the nightly check where it is switched on. A changed
 script with no suite of its own gets none; name it in step 5's entry. If a suite fails, fix the cause (a commit
@@ -226,6 +218,26 @@ each suite you ran with its result line. A run of every suite takes
 about 4 minutes at 4 jobs (240 s), against 14 to 18 minutes at one job
 (824 to 1069 s), measured 2026-11-13 on a 16-CPU machine; that cost is
 why no pass runs them all.
+
+
+**The manifest tool's suite** (when you changed a file under
+`tools/repos-manifest/`) runs as this one chained command, in one call,
+so the export holds for `pytest`; the check stops the chain, with a
+message, unless `repos_manifest` imports from the worktree's own code (the
+main checkout's venv has the tool installed from the main checkout, so a
+plain run tests main's code):
+
+```bash
+cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
+  && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
+  && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests
+```
+
+`<main checkout>` is the path in `~/.claude/agent-workspace-root`. It can
+take well over 10 minutes: run that one call in the background and wait
+for its exit. `-rs` prints each skipped test's reason; a test skipped for
+a missing tool (`vcs`, `colcon`, `cmake`) is named as skipped, never
+passed. A failed check or import is a failed suite.
 
 ### 5. Write the `## Implementation` entry
 

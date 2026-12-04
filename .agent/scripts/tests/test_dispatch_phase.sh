@@ -959,8 +959,10 @@ for sk in implement address-findings; do
         && "$conv" == *"Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\`"* \
         && "$conv" == *"its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`"* \
         && "$conv" == *"\`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`"* \
-        && "$conv" == *"when you changed a file under \`tools/repos-manifest/\`, that tool's \`pytest\` suite, which no hook runs: from the worktree, \`export PYTHONPATH=\"\$PWD/tools/repos-manifest/src\"\` and run \`<main checkout>/.venv/bin/python -m pytest -q tools/repos-manifest/tests\`"* \
-        && "$conv" == *"prints a path under the worktree, since a plain run tests main's code"* \
+        && "$conv" == *"when you changed a file under \`tools/repos-manifest/\`, that tool's \`pytest\` suite, which no hook runs, as this one chained command in one call"* \
+        && "$conv" == *"\`cd $SB/worktrees/workspace/issue-workspace-9 && export PYTHONPATH=\"\$PWD/tools/repos-manifest/src\" && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ[\"PYTHONPATH\"] + \"/\") else \"repos_manifest was imported from \" + f + \", not from \" + os.environ[\"PYTHONPATH\"])' && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests\`"* \
+        && "$conv" == *"a failed check or import is a failed suite"* \
+        && "$conv" != *"print(repos_manifest.__file__)"* \
         && "$conv" == *"A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check where it is switched on."* \
         && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` covers both after the merge."* \
         && "$conv" == *"In your entry, name each suite you ran with its result line."* \
