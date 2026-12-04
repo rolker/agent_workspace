@@ -139,3 +139,11 @@ Revise the plan to take the Plan Review's four must-fix items. For site 4 the ho
 
 ### Decisions made (owner may veto)
 - Site 4: drop the message match instead of changing the adapter's output, so ADR-0019 stays as it is. Undoing it: a new ADR and the third field, in a follow-up.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 14:30 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-691/plan.md` at `fb5a43e1`
+
+Revision 1, taking the plan review's four must-fix items. Site 4 is message-only (the unverified branch is dropped, one unknown message, no adapter or ADR-0019 change). Site 2 refuses when git status exits 0 but writes to stderr, with a find plus check-ignore fallback. Site 3 reads `--json state` first (MERGED is success), then retries once, and the plan states the grace-period wait on network or auth failure. Site 5 walks up to the first existing path and calls the file missing only when that is a searchable directory.
