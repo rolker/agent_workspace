@@ -67,3 +67,13 @@ Findings that sharpen scope:
 - [ ] For `worktree_remove.sh`, keep the "exit 0 but unreadable" case covered; test it with a real chmod-000 path, and run the test where root does not bypass permissions (skip with a stated reason if running as root).
 - [ ] For `merge_pr.sh`, keep the existing mergeability re-poll; decide in the plan which `mergeable` values (`UNKNOWN`, `CONFLICTING`) trigger the retry.
 - [ ] In the plan, list the message-only cases (`main.py` "dubious ownership", `sync.py` "Already up to date.", `update.py`) with a keep or fix decision each, and say what the final sweep covered (shell `grep`/`case`/`==` patterns and Python `in`/`re` on stderr), so the sweep is checkable.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review's actions change no scope; they are directions for the plan)
+**After**: issue-actions
+**Decision**: proceed
+
+The plan takes the review's four points: worktree_remove keeps the exit-0-but-unreadable case (tested with a chmod-000 path, skipped as root); merge_pr keeps its re-poll and names the mergeable states that trigger the retry; _pr_base's header and adapter tests are in scope; the sweep also covers case/== patterns and Python in/re checks on stderr. The evidence.py fix is the first commit. The rule goes in principles_review_guide.md, in the "Enforce what matters, as simply as possible" row, with a short pointer in github_cli_patterns.md; AGENTS.md is not touched. The owner said "sounds good" to the rule's home (2026-12-04).
