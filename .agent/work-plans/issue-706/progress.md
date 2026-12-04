@@ -150,3 +150,22 @@ Directions: start the decoy with exactly  (repeating the bg helper's directory a
 Tests: `test_background_checks.sh` 281 passed, 0 failed (2m10s); `test_test_suite_check.sh` 223 passed, 0 failed (34s). Also the whole `test_background_checks.sh` was run as a child of a decoy outer runner started as `bash <scratchpad>/decoy/.agent/scripts/background_checks.sh run`, with a TERM trap: suite exit 0, 281 passed, decoy never signalled (129s).
 
 Not done here (the host's): the PR description must correct the plan's #694 overlap note (#694 also rewrites `test_suite` and edits both knowledge files); the hand run of the installed service after merge. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 18:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-706 at `0946c7e5`
+**Base**: main
+**Depth**: Standard (reason: test and runner changes plus docs/design.md; about 200 lines outside the work plan)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Checked: the decoy test fails on the old glob stub (3 of 4 assertions fail; the decoy gets the TERM) and passes on the new one. test_background_checks.sh 281 passed, test_test_suite_check.sh 223 passed. shellcheck clean. Cross-model: gemini and codex completed. Gemini's design.md line-count finding is a false positive (wc -l gives 1562). The plan's wording differs slightly from the shipped reason; code, tests and docs agree, so the shipped wording is accepted.
+
+### Findings
+- [ ] (must-fix) test_reap_spares_another_runs_mark uses fixed marks: `marked 4242.9` can pick up and KILL another concurrent suite run's process, and the stale run.mark 4242.1 makes the check reap test_leftover_of_a_killed_run_reaped's 4242.1 worker in a concurrent run. Use per-run marks (from $$), take the pid from $!, and drop it from $d/pids once killed (Claude adversarial, codex, gemini) — `.agent/scripts/tests/test_test_suite_check.sh:266-274`
+- [ ] (suggestion) The older fixed marks 4242.1 (test_leftover_of_a_killed_run_reaped) and 9999.42 (test_marked_finds_a_leftover) collide the same way across concurrent runs; make them per-run too — `.agent/scripts/tests/test_test_suite_check.sh:240,899-902`
+- [ ] (suggestion) test_backstop_other_process_commit: fail loudly if `$marker.started` never appears or the commit fails, instead of falling through (codex, gemini) — `.agent/scripts/tests/test_background_checks.sh:758-761`
