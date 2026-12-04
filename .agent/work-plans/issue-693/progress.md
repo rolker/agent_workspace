@@ -238,3 +238,29 @@ Specialists: shellcheck clean on the 5 changed shell files; governance (design.m
 - [x] (suggestion) The note hardcodes "main" rather than the branch; a dangling origin/HEAD should fall back to origin/main — `.agent/background_checks/test_suite:151-152,239`
 - [x] (suggestion) The fetch runs even when no workspace check uses it; a leftover copy from a killed run is removed only by make_copy, not on the skip paths — `.agent/scripts/background_checks.sh:1089-1092` (deferred: leftover removal on every path done in 415e7c5b; fetching only when a workspace check reads origin needs a new describe key in the contract, larger than this fix, and one bounded fetch a night costs little)
 - [x] (suggestion) Test gaps: a failed copy, a failing command with no FAILED banner, SSH_ASKPASS stripped in the suite, a whitespace-only BG_TEST_SUITE_CMD, and a sit-rep fixture for the finding and the fetch-failed skip — `.agent/scripts/tests/test_test_suite_check.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-693 at `7e4d2c61`
+**Addressed**: Local Review (Pre-Push) at `7f649ef9` (2026-12-04 15:11 -05:00)
+**Commits**: 00a9a872, 415e7c5b, d38dc09c, 72cd4f95, 7e4d2c61
+
+### Actions
+- [x] Copy failures: each step of make_copy returns 1 on failure and the push URL is read back; any failure is `exit 1` "the copy ... could not be made", no test runs (test: clone, checkout and push-URL steps each made to fail through a git wrapper) — `.agent/background_checks/test_suite`
+- [x] chmod fallback: only directories are made writable; test with a copy left wholly read-only shows the main checkout's object modes unchanged (and fails with the old `chmod -R`) — `.agent/background_checks/test_suite`
+- [x] Known failure on a failed-fetch night: the finding is kept in `failing.json` and carried, exit 0, summary ending "(not re-run: fetch failed (...); last tested <date>)"; a commit that passed still skips (tests in test_test_suite_check.sh and test_sitrep_background.sh) — `.agent/background_checks/test_suite`
+- [x] Kill grace: timeout `-k 10`, a stop waits at most 10 s for the command then KILLs it, the signal is forwarded once CHILD is set; tests: a TERM-ignoring command ends within 25 s of the TERM with nothing left, and a TERM during the copy starts no test. Tested on the check directly, not through the runner — `.agent/background_checks/test_suite`
+- [x] Fetch: `--no-tags` and `+refs/heads/*:refs/remotes/origin/*`, header, knowledge note and design.md match (tests: no tag, a configured extra refspec unused, only origin's refs moved; they fail without the change) — `.agent/scripts/background_checks.sh`
+- [x] Copy's git calls use the work home's config and `core.hooksPath=/dev/null` (test: a global hooksPath hook does not run; fails without) — `.agent/background_checks/test_suite`
+- [x] design.md reworded as isolation by environment; suite env gets `GIT_SSH_COMMAND="ssh -o BatchMode=yes"` (asserted in the isolation test) — `docs/design.md`
+- [x] core.sshCommand (or GIT_SSH_COMMAND) kept, batch mode appended (test with a deploy-key sshCommand) — `.agent/scripts/background_checks.sh`
+- [x] Fetch reason cleaned and cut in bash (test: a 200 000-character ssh error line gives exit 0 and a 300-character reason) — `.agent/scripts/background_checks.sh`
+- [x] marked_pids: one `grep -lzxF` pass per poll — `.agent/background_checks/test_suite`
+- [x] Note names the branch; a dangling origin/HEAD falls back to origin/main (tests) — `.agent/background_checks/test_suite`
+- [x] Leftover copy removed at the start on every path (test on a skip path) — `.agent/background_checks/test_suite` (deferred: fetching only when a workspace check reads origin needs a new describe key in the contract, larger than this fix; one bounded fetch a night costs little)
+- [x] Test gaps: failed copy, no-banner failure, SSH_ASKPASS stripped, whitespace-only BG_TEST_SUITE_CMD, sit-rep fixture for the finding and the skip — `.agent/scripts/tests/test_test_suite_check.sh`, `.agent/scripts/tests/test_sitrep_background.sh`
+
+Suites run (each on its own, this worktree): `test_test_suite_check.sh` 119 passed, 0 failed; `test_background_checks.sh` 297 passed, 0 failed; `test_sitrep_background.sh` 111 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed. Not run: `test_background_checks_timer.sh` (denied by the permission classifier in the first pass; the timer script is unchanged). The full pass is left to the host. No process left running after the suites.
