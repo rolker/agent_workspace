@@ -178,3 +178,11 @@ Decisions for the revision:
 4. Environment: only XDG_RUNTIME_DIR is added (DBUS_SESSION_BUS_ADDRESS dropped; the script derives it). Correct design.md's isolation text: the project's command can reach the user's runtime directory (agent sockets), the same trust as running the project's own script by hand.
 5. The knowledge note uses synthetic names; project11's paths and times stay in the issue and the PR.
 6. "Part of #694", not "Closes": the issue stays open until the owner's switch-on run is recorded.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 17:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-694/plan.md` at `d5259fc2`
+
+Revision 1, per the plan-revise Checkpoint and the project11 session's answers. Exit 2 (the branch at fault) is a `setup or build failed` finding. Exit 4 (agreed 2026-12-04: the lock, podman, runtime dir, cache, network or mirror failures) is a failed check with summary.json's `reason`, and no finding. The script returns codes in the order 124, 4, 2, 1, 3, 0. A pass shows "ran" and nothing more. Only XDG_RUNTIME_DIR is added, and design.md's isolation text says what it reaches. The per-check `grace:` replaces only the group's kill wait (MAX_CHECK_GRACE 90; 90+30+60+30 = 210 s under TimeoutStopSec 240), with the timer header and test_stop_timeout_derivation in scope. KEEP = g + 50 and --deadline = the cut less g. The knowledge note uses synthetic names, and the PR is `Part of #694`, the issue closing on the owner's switch-on run.
