@@ -59,8 +59,14 @@
 #      Under `ci_wait=never` no CI verdict is read (no target decision, no
 #      workflow count, no check-run but the review commit's); the review
 #      hold above stays, read from the commit before this run's own pushes.
-#   3. Merge the PR (--merge strategy; one retry on a "not mergeable"
-#      refusal, after re-polling mergeability once)
+#   3. Merge the PR (--merge strategy). After a failed `gh pr merge` the
+#      PR's state is read (`--json state`): MERGED is success, CLOSED
+#      stops. A checked head that could not be read, or a head that moved
+#      since the checks, stops too. Otherwise mergeability is re-polled
+#      once (CONFLICTING stops) and the merge retried once. Both attempts
+#      are bound to the checked head with --match-head-commit (the first
+#      only when it was read). gh's error text is shown, never matched
+#      (#691).
 #   4. Remove the worktree:
 #      - Workspace/project (single-repo) PR: cd to root first; fails
 #        safely if uncommitted changes.
@@ -1781,21 +1787,31 @@ CI_TARGET_SHA=""
 # (_ci_wt — the PR's own worktree, never the main tree — was resolved
 # alongside the gate above, since both use it.)
 
-HEAD_NOW=""
-# An explicit refspec, as wt_fetch_named_branch uses: a --single-branch or
-# narrowed clone's configured refspec need not cover the PR branch, and a
-# plain `fetch origin <b>` there writes FETCH_HEAD only, leaving a stale
-# origin/<b> to become the CI target.
-if [[ -n "$_ci_wt" ]] && (cd "$_ci_wt" && wt_bounded_git fetch --quiet origin -- "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH") 2>/dev/null; then
-    HEAD_NOW=$(git -C "$_ci_wt" rev-parse "origin/$PR_BRANCH" 2>/dev/null || echo "")
-fi
-if [[ -z "$HEAD_NOW" ]]; then
-    # No local worktree to fetch in (package PR, no open worktree for this
-    # branch, or the fetch/rev-parse failed) — fall back to a fresh gh
-    # read. No exemption is possible without a local diff to verify.
-    _ci_now_json=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json headRefOid 2>/dev/null || echo "")
-    HEAD_NOW=$(jq -r '.headRefOid // empty' <<<"${_ci_now_json:-}" 2>/dev/null || echo "")
-fi
+# The PR's head as it is now, or nothing when it cannot be read. Read here
+# for the CI target and again before Step 3's merge retry (#691), the same
+# way both times so the two answers compare.
+_current_head() {
+    local head="" json
+    # An explicit refspec, as wt_fetch_named_branch uses: a --single-branch
+    # or narrowed clone's configured refspec need not cover the PR branch,
+    # and a plain `fetch origin <b>` there writes FETCH_HEAD only, leaving
+    # a stale origin/<b> to become the CI target. A PR from a fork
+    # (PR_CROSS_REPO) has its head branch in the fork: origin/<b> there is
+    # another branch of the same name, so its head is gh's headRefOid.
+    if [[ "${PR_CROSS_REPO:-false}" != true ]] && [[ -n "$_ci_wt" ]] && (cd "$_ci_wt" && wt_bounded_git fetch --quiet origin -- "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH") 2>/dev/null; then
+        head=$(git -C "$_ci_wt" rev-parse "origin/$PR_BRANCH" 2>/dev/null || echo "")
+    fi
+    if [[ -z "$head" ]]; then
+        # A fork PR, or no local worktree to fetch in (package PR, no open
+        # worktree for this branch, or the fetch/rev-parse failed) — fall
+        # back to a fresh gh read. No exemption is possible without a local
+        # diff to verify.
+        json=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json headRefOid 2>/dev/null || echo "")
+        head=$(jq -r '.headRefOid // empty' <<<"${json:-}" 2>/dev/null || echo "")
+    fi
+    printf '%s' "$head"
+}
+HEAD_NOW="$(_current_head)"
 
 if [[ "$CI_WAIT" == never ]]; then
     # ci_wait=never (issue 550): no CI verdict is read, so there is no CI
@@ -2478,34 +2494,82 @@ echo "  mergeability: $_mg_state"
 #
 # GitHub's GraphQL merge has been observed refusing right after our own
 # push with a mergeability recompute still in flight even after Step 2's
-# settle reported `mergeable` — a narrow remaining race. On a "not
-# mergeable" refusal, re-poll mergeability once more and retry the merge
-# once before giving up. Like the settle, this runs with or without
-# --no-wait (#290).
-_do_merge_once() {
-    local ef rc=0
-    ef=$(mktemp)
-    gh pr merge "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --merge 2>"$ef" || rc=$?
-    _merge_err="$(cat "$ef")"
-    [[ -n "$_merge_err" ]] && cat "$ef" >&2
-    rm -f "$ef"
-    return $rc
+# settle reported `mergeable` — a narrow remaining race. The decision after
+# a failed merge is read from GitHub's state, never from gh's wording
+# (#691): first `--json state`, where MERGED (a merge by a race, or gh
+# exiting non-zero after the server merged) is success with no second
+# merge and CLOSED stops at once; with no checked head read (HEAD_NOW
+# empty) there is nothing to bind a retry to, so it stops; then the head is
+# read again as HEAD_NOW was, and a head that moved since the checks stops
+# (the retry would merge a head nothing checked); otherwise re-poll
+# mergeability once more (CONFLICTING stops with the conflict error) and
+# retry the merge once. Both attempts are bound to HEAD_NOW with
+# --match-head-commit (the first only when HEAD_NOW was read). Any failure takes this
+# path, because by the time we read it the race has already ended with
+# MERGEABLE, so a state-only trigger would miss it; the cost is that a
+# network or auth failure waits up to MERGE_PR_CI_GRACE_SECONDS (while
+# mergeability is unknown) before its single retry, then fails with its
+# own message. Like the settle, this runs with or without --no-wait (#290).
+_do_merge_once() {  # [gh pr merge args...]; gh's own error text goes to stderr for the reader
+    gh pr merge "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --merge "$@"
+}
+
+# The PR's state as GitHub reports it (OPEN, CLOSED, MERGED), or empty
+# when it could not be read.
+_pr_state() {
+    local json
+    json=$(gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json state 2>/dev/null) || return 0
+    jq -r '.state // empty' <<<"$json" 2>/dev/null || true
 }
 
 echo "  Merging PR..."
 _merge_rc=0
-_merge_err=""
-_do_merge_once || _merge_rc=$?
-if [[ $_merge_rc -ne 0 ]] && grep -qi "not mergeable" <<<"$_merge_err"; then
-    echo "  ⚠️  gh pr merge refused (not mergeable) — re-polling mergeability once and retrying"
-    _mg_retry_rc=0
-    _wait_for_mergeable >/dev/null || _mg_retry_rc=$?
-    if [[ $_mg_retry_rc -eq 2 ]]; then
-        echo "ERROR: PR #${PR_NUMBER} now has merge conflicts (mergeable: CONFLICTING) — resolve them before merging" >&2
+# Bound to the head the checks above passed (HEAD_NOW): GitHub refuses the
+# merge if a push moved the head since. A head that could not be read
+# leaves the first attempt unbound, as before #691, and no retry follows.
+_bind_args=()
+[[ -n "$HEAD_NOW" ]] && _bind_args=(--match-head-commit "$HEAD_NOW")
+_do_merge_once ${_bind_args[@]+"${_bind_args[@]}"} || _merge_rc=$?
+if [[ $_merge_rc -ne 0 ]]; then
+    _state_after="$(_pr_state)"
+    if [[ "$_state_after" == "MERGED" ]]; then
+        echo "  gh pr merge exited $_merge_rc, but GitHub reports PR #${PR_NUMBER} as merged"
+        _merge_rc=0
+    elif [[ "$_state_after" == "CLOSED" ]]; then
+        echo "ERROR: Merge failed for PR #${PR_NUMBER}: GitHub reports it closed, so there is nothing to retry" >&2
         exit 1
+    else
+        # The retry merges only the head the checks above passed. With no
+        # such head read (HEAD_NOW empty) there is nothing to bind it to,
+        # so it is refused. A head that moved since (a push during the
+        # run) is refused, not merged unchecked; a head that cannot be read
+        # now cannot be compared, so it is refused too. Either way: run
+        # this script again to check the head.
+        if [[ -z "$HEAD_NOW" ]]; then
+            echo "ERROR: Merge failed for PR #${PR_NUMBER}, and the head the checks passed could not be read before the merge, so a retry could merge a head nothing checked; not retried. Run merge_pr.sh again." >&2
+            exit 1
+        fi
+        _head_after="$(_current_head)"
+        if [[ "$_head_after" != "$HEAD_NOW" ]]; then
+            echo "ERROR: Merge failed for PR #${PR_NUMBER}, and its head is now \`${_head_after:-unreadable}\`, not the checked \`${HEAD_NOW:0:7}\`; not retried. Run merge_pr.sh again to check the new head." >&2
+            exit 1
+        fi
+        echo "  ⚠️  gh pr merge failed (exit $_merge_rc) — re-polling mergeability once and retrying"
+        _mg_retry_rc=0
+        _wait_for_mergeable >/dev/null || _mg_retry_rc=$?
+        if [[ $_mg_retry_rc -eq 2 ]]; then
+            echo "ERROR: PR #${PR_NUMBER} now has merge conflicts (mergeable: CONFLICTING) — resolve them before merging" >&2
+            exit 1
+        fi
+        _merge_rc=0
+        # --match-head-commit: GitHub itself refuses the retry if the head
+        # moved between the check above and this call.
+        _do_merge_once --match-head-commit "$HEAD_NOW" || _merge_rc=$?
+        if [[ $_merge_rc -ne 0 ]] && [[ "$(_pr_state)" == "MERGED" ]]; then
+            echo "  gh pr merge exited $_merge_rc, but GitHub reports PR #${PR_NUMBER} as merged"
+            _merge_rc=0
+        fi
     fi
-    _merge_rc=0
-    _do_merge_once || _merge_rc=$?
 fi
 if [[ $_merge_rc -ne 0 ]]; then
     echo "ERROR: Merge failed for PR #${PR_NUMBER}" >&2

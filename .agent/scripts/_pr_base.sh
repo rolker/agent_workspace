@@ -28,18 +28,20 @@
 #            branch                 -> <ref> is the base;
 #            tag, commit            -> refused, naming it: only a branch
 #                                      can be a base;
-#            unknown                -> refused, saying why the kind is not
-#                                      known: origin not asked or not
-#                                      answering (the adapter's NOTE
-#                                      "(unverified)"; retry or --base), a
-#                                      name no branch can have, or origin
-#                                      has no branch or tag of that name;
+#            unknown                -> refused: a name no branch can
+#                                      have (git check-ref-format) is said
+#                                      as such; otherwise one message names
+#                                      both causes, origin not asked or not
+#                                      answering, or origin has no branch
+#                                      or tag of that name, and points at
+#                                      the adapter's NOTE above it;
 #            exit 1                 -> refused; the adapter's own message
 #                                      (on stderr already) says why.
 #          Nothing is guessed: not the forge's default branch, not
-#          origin/HEAD. The adapter's NOTE that it answered from local refs
-#          (offline, "unverified") passes through on stderr unparsed;
-#          creation, which asks origin again, decides then.
+#          origin/HEAD. The adapter's stderr, its NOTE that it answered
+#          from local refs (offline, "unverified") included, passes through
+#          as it is and is never parsed (#691: a message's wording is no
+#          contract); creation, which asks origin again, decides then.
 #     <name> is the owning repository's directory name in the layer (the
 #     last part of its manifest entry's path), which can differ from the
 #     forge name in owner/repo#N. --layer is passed whenever it is known:
@@ -92,15 +94,10 @@ pr_base_for() {
     [ -n "$project" ] && args+=(--project "$project")
     args+=(repo_pin "$repo")
     [ -n "$layer" ] && args+=(--layer "$layer")
-    # The adapter's stderr is passed through as it is, and also kept: its
-    # NOTE "(unverified)" says origin was not asked or did not answer, which
-    # is what an `unknown` kind's message must say.
-    local out rc=0 errf unverified=false
-    errf="$(mktemp)" || { echo "error: pr_base_for: could not create a temporary file for the adapter's messages" >&2; return 2; }
-    out="$("$_PR_BASE_DIR/adapter" "${args[@]}" 2>"$errf")" || rc=$?
-    cat "$errf" >&2
-    grep -q '(unverified)' "$errf" && unverified=true
-    rm -f "$errf"
+    # The adapter's stderr goes straight through, unparsed: the decision
+    # below is from its exit code and its one stdout line.
+    local out rc=0
+    out="$("$_PR_BASE_DIR/adapter" "${args[@]}")" || rc=$?
     if [ "$rc" -ne 0 ]; then
         echo "error: the project's pin of $repo could not be read (adapter repo_pin exited $rc; its message is above), so there is no base; none is guessed. Fix the pin, or pass --base <branch>." >&2
         return 2
@@ -126,15 +123,13 @@ pr_base_for() {
             return 2
             ;;
         unknown)
-            # Three causes, each said as it is: origin not asked or not
-            # answering (the adapter's NOTE), a name no branch can have, or
-            # origin answering with no branch or tag of that name.
-            if [ "$unverified" = true ]; then
-                echo "error: $repo is pinned at $ref, and whether that is a branch could not be established: origin was not asked or did not answer (the NOTE above), and no local ref of origin's names it. Retry when origin answers, or pass --base <branch>." >&2
-            elif ! git check-ref-format "refs/heads/$ref" >/dev/null 2>&1; then
+            # A name no branch can have is a fact checked here; which of
+            # the other two causes it was is only in the adapter's NOTE,
+            # shown above and not parsed, so one message names both.
+            if ! git check-ref-format "refs/heads/$ref" >/dev/null 2>&1; then
                 echo "error: $repo is pinned at $ref, which no branch can be named (and it is no commit id), so it is no base. Pass --base <branch>." >&2
             else
-                echo "error: $repo is pinned at $ref, and origin, asked, has no branch or tag of that name (and it is no commit id), so it is no base. Pass --base <branch>, or fix the pin." >&2
+                echo "error: $repo is pinned at $ref, which is not known to be a branch (and it is no commit id): either origin was not asked or did not answer (then the adapter's NOTE above says so), or origin has no branch or tag of that name (then there is no NOTE). Retry when origin answers, pass --base <branch>, or fix the pin." >&2
             fi
             return 2
             ;;

@@ -152,9 +152,16 @@ class GitEvidence(EvidenceReader):
             )
         return sha
 
-    def _search(self, r, argv, lines, no_match_rc):
+    def _search(self, r, argv, lines, no_match_rc, probe=None):
         """One repo's part of a search: its Result, or None (a line added)
-        when it had no time to run or ran out of time."""
+        when it had no time to run or ran out of time. `probe` is given
+        only for a search that reads files' content (the one a partial
+        clone can make short): a call that compiles the same pattern and
+        reads no file, so a failure there is the pattern's, not a missing
+        file's. A commit-message search (search_changes, git log --grep)
+        gets no probe and no "may be short": it reads only commits, and a
+        partial clone's filters (blob:none, blob:limit, tree:0) never leave
+        a commit out, so its failure is not the partial clone's."""
         try:
             res = self._run(argv)
         except rx.TimeUp:
@@ -172,22 +179,48 @@ class GitEvidence(EvidenceReader):
             )
             res.out = _whole_lines(res.out)
             return res
-        if res.rc not in (0, no_match_rc):
+        # Decided from facts (the repo is a partial clone, git's exit code,
+        # whether git wrote anything on stderr), never from the wording of
+        # git's message, which changes between git versions: git's first
+        # line is only shown.
+        failed = res.rc not in (0, no_match_rc)
+        if failed and probe is not None and r.partial and not self._pattern_ok(probe):
+            # The pattern itself is refused (git exits non-zero on it with
+            # no file read): the search failed, whatever the clone.
+            probe = None
+        if r.partial and probe is not None and (failed or res.err.strip()):
+            # A partial clone lacks some files' content, so a failed or
+            # warned search there may be short, never "not there"; what git
+            # printed before it stopped is still shown.
+            self.short_answers += 1
+            lines.append(
+                "[%s: some files could not be read (a partial clone: their content is not "
+                "on this machine; git said: %s), so this search may be short]"
+                % (r.name, _first(res.err))
+            )
+            return res
+        if failed:
             # One repo's failure never drops what the others matched: it is
             # reported beside them.
             lines.append("[%s: the search failed: %s]" % (r.name, _first(res.err)))
             return None
-        if "unable to read" in res.err:
-            if r.partial:
-                self.short_answers += 1
-                why = "a partial clone: their content is not on this machine"
-            else:
-                why = _first(res.err)
+        if res.err.strip():
+            # git finished but warned: what it matched is shown, and may be
+            # short.
             lines.append(
-                "[%s: some files could not be read (%s), so this search may be short]"
-                % (r.name, why)
+                "[%s: git warned (%s), so this search may be short]" % (r.name, _first(res.err))
             )
         return res
+
+    def _pattern_ok(self, probe):
+        """False only when git refused the probe (the pattern does not
+        compile); no time, or a probe that ran out of it, cannot tell and
+        counts as ok, so the answer stays "may be short"."""
+        try:
+            res = self._run(probe)
+        except rx.TimeUp:
+            return True
+        return res.timed_out or res.rc == 0
 
     def _failed(self, r, res, what):
         """EvidenceError for a git call that failed, naming a partial clone."""
@@ -278,7 +311,15 @@ class GitEvidence(EvidenceReader):
     def search_files(self, pattern, repo=None):
         lines = []
         for r in self._targets(repo):
-            res = self._search(r, rx.argv_grep(r.path, r.sha, pattern), lines, 1)
+            # The probe: git log compiles the same -i -E pattern and,
+            # with --max-count=0, reads no commit and no file.
+            res = self._search(
+                r,
+                rx.argv_grep(r.path, r.sha, pattern),
+                lines,
+                1,
+                probe=rx.argv_log(r.path, r.sha, 0, pattern=pattern),
+            )
             if res is None:
                 continue
             for path, number, text in grep_records(res.out, r.sha + ":"):

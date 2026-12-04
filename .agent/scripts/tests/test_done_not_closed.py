@@ -942,6 +942,101 @@ class EvidenceTest(Base):
         self.assertEqual(counts["partial_repos"], 1)
         self.assertIn("alpha: 4 changes (a partial clone", chat.calls[0]["messages"][0]["content"])
 
+    def search_with(self, partial, rc, out, err, probe_rc=None):
+        """One repo's search answered by an invented git result (#691): the
+        decision may hang on the exit code, the partial-clone fact and
+        whether stderr is empty, never on git's wording. probe_rc set: a
+        file search, whose pattern probe (a git log) exits with it."""
+        e = self.fx.evidence()
+        r = e.repos["alpha"]
+        r.partial = partial
+        lines = []
+        real = rx.run
+
+        def fake(argv, timeout=None):  # pylint: disable=unused-argument
+            if argv[3] == "log":
+                return rx.Result(probe_rc, "", "" if probe_rc == 0 else "blah: nope\n")
+            return rx.Result(rc, out, err)
+
+        rx.run = fake
+        probe = None
+        if probe_rc is not None:
+            probe = rx.argv_log(r.path, r.sha, 0, pattern="x")
+        try:
+            res = e._search(  # pylint: disable=protected-access
+                r, ["git", "-C", r.path, "grep"], lines, 1, probe=probe
+            )
+        finally:
+            rx.run = real
+        return e, res, lines
+
+    def test_search_decides_without_git_wording(self):
+        """#691: git 2.56 words the partial-clone case differently from
+        2.53, and the old "unable to read" match broke. Invented messages
+        that share no words with git's give the same decisions."""
+        warn = "zork: blorp quux\nsecond line\n"
+        hit = f"{'0' * 40}:frob.txt\x001\x00frob\n"
+        # A file search in a partial clone, git exited 0 but wrote on
+        # stderr: may be short.
+        e, res, lines = self.search_with(True, 0, hit, warn, probe_rc=0)
+        self.assertIsNotNone(res)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("alpha: some files could not be read (a partial clone", lines[0])
+        self.assertIn("zork: blorp quux", lines[0])
+        self.assertEqual(e.short_answers, 1)
+        # A file search in a partial clone, git failed, the pattern is
+        # fine: may be short, not "the search failed".
+        e, res, lines = self.search_with(True, 128, "", "fizzle: wobble\n", probe_rc=0)
+        self.assertIn("alpha: some files could not be read (a partial clone", lines[0])
+        self.assertNotIn("the search failed", lines[0])
+        self.assertEqual(e.short_answers, 1)
+        # Review suggestion: the same, but git refuses the pattern itself
+        # (the probe, which reads no file, fails too): the search failed.
+        e, res, lines = self.search_with(True, 128, "", "fizzle: wobble\n", probe_rc=128)
+        self.assertIsNone(res)
+        self.assertEqual(lines, ["[alpha: the search failed: fizzle: wobble]"])
+        self.assertEqual(e.short_answers, 0)
+        # A search that reads no file (git log --grep, no probe) in a
+        # partial clone: a failure is the search failing, never "a partial
+        # clone".
+        e, res, lines = self.search_with(True, 128, "", "fizzle: wobble\n")
+        self.assertIsNone(res)
+        self.assertEqual(lines, ["[alpha: the search failed: fizzle: wobble]"])
+        self.assertEqual(e.short_answers, 0)
+        # Not a partial clone, git failed: the search failed.
+        e, res, lines = self.search_with(False, 128, "", "fizzle: wobble\n", probe_rc=0)
+        self.assertIsNone(res)
+        self.assertEqual(lines, ["[alpha: the search failed: fizzle: wobble]"])
+        self.assertEqual(e.short_answers, 0)
+        # Not a partial clone, git exited 0 but warned: may be short.
+        e, res, lines = self.search_with(False, 0, hit, warn, probe_rc=0)
+        self.assertIsNotNone(res)
+        self.assertEqual(
+            lines, ["[alpha: git warned (zork: blorp quux), so this search may be short]"]
+        )
+        self.assertEqual(e.short_answers, 0)
+        # No match (rc 1) and nothing on stderr: no note, partial or not.
+        for partial in (True, False):
+            e, res, lines = self.search_with(partial, 1, "", "", probe_rc=0)
+            self.assertIsNotNone(res)
+            self.assertEqual(lines, [])
+            self.assertEqual(e.short_answers, 0)
+
+    def test_bad_pattern_in_a_partial_clone_is_a_failed_search(self):
+        """Review suggestion (#691): a pattern git cannot compile makes git
+        grep fail in a partial clone too; that is the search failing, not
+        a short answer. Real git, a real blobless clone."""
+        self.partial_clone()
+        e = self.fx.evidence()
+        self.assertTrue(e.repos["alpha"].partial)
+        out = e.search_files("frob(", repo="alpha")
+        self.assertIn("[alpha: the search failed:", out)
+        self.assertNotIn("partial clone", out)
+        self.assertEqual(e.short_answers, 0)
+        out = e.search_changes("frob(", None, repo="alpha")
+        self.assertIn("[alpha: the search failed:", out)
+        self.assertEqual(e.short_answers, 0)
+
     def test_output_cut_is_a_partial_answer(self):
         """Must-fix 4: output cut at OUTPUT_LIMIT is a partial answer that
         says so: never "the search failed", never empty text with a wrong
@@ -1147,7 +1242,10 @@ class EvidenceTest(Base):
         e = self.fx.evidence()
         out = tl.call(e, "search_files", {"pattern": "widget|frobnicator"})
         self.assertIn("alpha:frob.txt:1:frobnicator export", out)
-        self.assertIn("[beta: some files could not be read", out)
+        # git exits 0 here and warns (#691: decided from the warning being
+        # there, not from its words).
+        self.assertIn("[beta: git warned (", out)
+        self.assertIn("so this search may be short]", out)
         remove_object(self.fx.beta, "main^{tree}")
         for pattern, seen in (
             ("widget|frobnicator", "alpha:frob.txt:1:frobnicator export"),

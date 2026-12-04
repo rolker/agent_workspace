@@ -297,6 +297,78 @@ rc=0; out="$(run_remove "$sb" --force 2>&1)" || rc=$?
 check "unreadable --force: exit 0" test "$rc" -eq 0
 check "unreadable --force: the worktree directory is gone" test ! -e "$wt"
 
+# #691: the refusal is decided from git status writing anything on stderr
+# while it exits 0, never from the words: a git whose warning shares no
+# word with git's own English is refused the same way. The wrapper runs
+# the real git and only adds an invented warning to `status`.
+echo "TEST: git status that exits 0 with a warning in other words is refused"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+fake_bin="$(mktemp -d -p "$SANDBOX")"
+cat > "$fake_bin/git" <<FAKE
+#!/usr/bin/env bash
+for a in "\$@"; do
+    if [ "\$a" = status ]; then echo "avis: dossier illisible: notes/" >&2; break; fi
+done
+exec $(command -v git) "\$@"
+FAKE
+chmod +x "$fake_bin/git"
+rc=0; out="$(PATH="$fake_bin:$PATH" run_remove "$sb" 2>&1)" || rc=$?
+check "other wording: exit 1" test "$rc" -eq 1
+check "other wording: says it cannot read all of it" grep -qF "cannot read all of $wt" <<<"$out"
+check "other wording: shows git's line" grep -qF "git status: avis: dossier illisible: notes/" <<<"$out"
+check "other wording: the worktree is still there" test -f "$wt/tracked.txt"
+
+# An ignored folder git cannot open (a root-owned build/ left by a
+# container) is one git never opens: status stays quiet on stderr, so the
+# removal goes ahead, as before #691.
+echo "TEST: an ignored folder git status cannot open does not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+mkdir -p "$wt/install/lib"
+printf 'built\n' > "$wt/install/lib/libfoo.so"
+chmod 000 "$wt/install"
+rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+# A failed removal leaves the folder: its mode is given back here (as the
+# untracked case above does), so the rest of the run and the cleanup trap
+# never meet it at 000. Root is skipped for the whole file at the top.
+[ -e "$wt/install" ] && chmod 700 "$wt/install" 2>/dev/null
+check "ignored unreadable: exit 0" test "$rc" -eq 0
+check "ignored unreadable: the worktree directory is gone" test ! -e "$wt"
+
+# Review suggestion (#691): git's tracing writes to stderr too. With every
+# kind switched on in the caller's environment, a clean worktree is still
+# removed: tracing is no warning about the tree.
+echo "TEST: GIT_TRACE and its kin in the environment do not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+rc=0; out="$(GIT_TRACE=1 GIT_TRACE2=1 GIT_TRACE2_PERF=1 GIT_TRACE_SETUP=1 GIT_TRACE_PERFORMANCE=1 run_remove "$sb" 2>&1)" || rc=$?
+check "traced: exit 0" test "$rc" -eq 0
+check "traced: the worktree directory is gone" test ! -e "$wt"
+check "traced: not refused as unreadable" bash -c '! grep -q "cannot read all of" <<<"$1"' _ "$out"
+# trace2 targets are read from the global and system config only (a
+# repository's own config is ignored for them), so the target is set in a
+# global config of the test's own (GIT_CONFIG_GLOBAL), never the real one.
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+gcfg="$(mktemp -p "$SANDBOX")"
+printf '[trace2]\n\tnormalTarget = 2\n\tperfTarget = 2\n\teventTarget = 2\n' > "$gcfg"
+check "fixture: the global trace2 target writes to git status's stderr" \
+    bash -c '[ -n "$(GIT_CONFIG_GLOBAL="$1" git -C "$2" status --porcelain 2>&1 >/dev/null)" ]' _ "$gcfg" "$wt"
+rc=0; out="$(GIT_CONFIG_GLOBAL="$gcfg" run_remove "$sb" 2>&1)" || rc=$?
+check "trace2 in the global config: exit 0" test "$rc" -eq 0
+check "trace2 in the global config: the worktree directory is gone" test ! -e "$wt"
+
+# Review suggestion (#691): a core.fsmonitor hook's stderr is no warning
+# about the tree either (and --force would also skip the dirty check).
+echo "TEST: an fsmonitor hook that writes to stderr does not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+hook="$sb/fsmon-hook"
+printf '#!/usr/bin/env bash\necho "fsmonitor: daemon unreachable" >&2\nexit 1\n' > "$hook"
+chmod +x "$hook"
+git -C "$sb" config core.fsmonitor "$hook"
+check "fixture: the hook writes to git status's stderr" \
+    bash -c '[ -n "$(git -C "$1" status --porcelain 2>&1 >/dev/null)" ]' _ "$wt"
+rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+check "fsmonitor hook: exit 0" test "$rc" -eq 0
+check "fsmonitor hook: the worktree directory is gone" test ! -e "$wt"
+
 echo "TEST: an entry that is genuinely absent is skipped, the rest removed"
 sb="$(make_sandbox)"; c="$sb/worktrees/workspace/issue-workspace-7"
 pkg="$(make_pkg_repo)"
