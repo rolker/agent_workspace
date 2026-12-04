@@ -564,8 +564,9 @@ first of 124, 4, 2, 1, 3, 0 that applies.
   143`. Any other code: `the test command exited <n>`, no finding.
 
 Every failed reason ends with the known failure (above) and lists each distro's result from
-summary.json (`distros: <name> <result>, ...`), so a deadline or an environment failure on one distro
-never hides another distro's test failure.
+summary.json (`distros: <name> <result>, ...`, those that did not pass first, and before an exit 4's
+free-form cause, so the cut to the sit-rep's width takes the cause, not a failing distro), so a deadline
+or an environment failure on one distro never hides another distro's test failure.
 
 summary.json. `<dir>/summary.json`, of which the check reads only: `schema` (1); an optional top-level
 `reason` (a string, set on exit 4); `distros[]`, each with `name`, `result` (`pass`, `fail`, `flaky`,

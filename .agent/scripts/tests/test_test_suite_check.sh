@@ -1093,7 +1093,7 @@ test_project_exit_codes() {
     assert_eq "4: failed" "1" "$RC"
     assert_eq "4: one line" "1" "$(wc -l < "$d/stderr")"
     assert_contains "4: summary.json's reason, its first line, and each distro" \
-        "the test command could not run (exit 4): lock held by another run; distros: rolling fail, jazzy error" "$(cat "$d/stderr")"
+        "the test command could not run (exit 4); distros: rolling fail, jazzy error; lock held by another run" "$(cat "$d/stderr")"
     assert_not_contains "4: not the reason's second line" "second line" "$(cat "$d/stderr")"
     assert_contains "4: the known failure named" "; main was failing at ${sha:0:12} since $(today)" "$(cat "$d/stderr")"
     assert_eq "4: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
@@ -1101,7 +1101,7 @@ test_project_exit_codes() {
     rm -f "$d/psum"
     prun "$d"
     assert_contains "4 with no summary.json: the log's last line" \
-        "the test command could not run (exit 4): the last line of the log" "$(cat "$d/stderr")"
+        "the test command could not run (exit 4); the last line of the log" "$(cat "$d/stderr")"
 
     echo own124 > "$d/pmode"; psum "$d" deadline fail
     prun "$d"
@@ -1169,7 +1169,7 @@ test_project_exit4_silent() {
     echo silent > "$d/pmode"; echo 4 > "$d/prc"
     prun "$d"
     assert_eq "failed (exit 1)" "1" "$RC"
-    assert_contains "no reason given" "the test command could not run (exit 4): no reason given" "$(cat "$d/stderr")"
+    assert_contains "no reason given" "the test command could not run (exit 4); no reason given" "$(cat "$d/stderr")"
     assert_not_contains "not the header's command line" "command: " "$(cat "$d/stderr")"
 }
 
@@ -1198,6 +1198,24 @@ test_project_summary_no_distro() {
         assert_contains "$v: says so" "The test command exited 1 and its summary.json lists no usable distro, so the finding is made from the exit code" "$sum"
         assert_contains "$v: with the log's last line" "the last line of the log" "$sum"
     done
+}
+
+test_project_failed_reason_keeps_the_failing_distro() {
+    echo "TEST: a failed reason with a long cause and a known failure still names the failing distros, before the passing ones"
+    local d sha line
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    echo "$sha 2026-01-02 2026-01-03 main" > "$d/state/failing"
+    jq -n --arg r "$(printf 'r%.0s' $(seq 1 200))" '{schema: 1, reason: $r,
+        distros: [{name: "alpha", result: "pass"}, {name: "beta", result: "pass"}, {name: "gamma", result: "pass"},
+                  {name: "jazzy", result: "fail"}, {name: "rolling", result: "error"}]}' > "$d/psum"
+    echo 4 > "$d/prc"
+    prun "$d"
+    line="$(cat "$d/stderr")"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the failing distros first, whole" "distros: jazzy fail, rolling error, alpha pass" "$line"
+    assert_contains "the known failure whole" "; main was failing at ${sha:0:12} since 2026-01-02, last tested 2026-01-03" "$line"
+    assert_eq "'exit 1: ' and the line fit in 300 (${#line})" "yes" "$([ $(( ${#line} + 8 )) -le 300 ] && echo yes || echo no)"
 }
 
 test_project_summary_unusable() {
@@ -1335,6 +1353,7 @@ ALL_TESTS=(
     test_project_exit4_silent
     test_project_summary_lists_not_arrays
     test_project_summary_no_distro
+    test_project_failed_reason_keeps_the_failing_distro
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )

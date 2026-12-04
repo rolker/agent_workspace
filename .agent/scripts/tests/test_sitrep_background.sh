@@ -587,7 +587,7 @@ f="$(line background_finding)"
 [[ "$(line background_finding_note)" == "no mark-wrong offer: no fingerprint" ]] && pass "no mark-wrong offer (the key stays in the file)" || fail "note: '$(line background_finding_note)'"
 [[ "$(field 7 "$f")" == "Nightly tests on rolling: setup or build failed at d4531b211af1" ]] && pass "its title" || fail "title: '$(field 7 "$f")'"
 [[ "$(field 8 "$f")" == "Setup or build failed. rolling error; jazzy pass" ]] && pass "per-distro summary" || fail "summary: '$(field 8 "$f")'"
-PREASON="exit 1: the test command could not run (exit 4): lock held by another run; distros: rolling fail, jazzy error; rolling was failing at d4531b211af1 since 2026-12-03, last tested 2026-12-03"
+PREASON="exit 1: the test command could not run (exit 4); distros: rolling fail, jazzy error; lock held by another run; rolling was failing at d4531b211af1 since 2026-12-03, last tested 2026-12-03"
 put proj "$(file "{\"test_suite\": {\"status\": \"failed\", \"reason\": $(jq -n --arg r "$PREASON" '$r'), \"started\": \"2026-12-04T02:30:00-05:00\", \"seconds\": 9, \"findings\": [], \"counts\": {}}}")"
 bg "$R/proj"
 [[ "$(line background_check)" == $'test_suite\tfailed\t2026-12-04T02:30:00-05:00\t4\t'"$PREASON" ]] \

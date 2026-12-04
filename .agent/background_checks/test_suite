@@ -553,10 +553,13 @@ read_summary() {  # <dir>
     return 0
 }
 
-# "distros: <name> <result>, ..." from SUMMARY, or nothing.
+# "distros: <name> <result>, ..." from SUMMARY, those that did not pass
+# (or were not skipped) first, or nothing.
 distro_results() {
     [ -n "$SUMMARY" ] || return 0
-    jq -r '[.distros[] | "\(.name) \(.result)"] | if length > 0 then "distros: " + join(", ") else empty end' \
+    jq -r '[(.distros[] | select(.result != "pass" and .result != "skipped")),
+            (.distros[] | select(.result == "pass" or .result == "skipped"))
+            | "\(.name) \(.result)"] | if length > 0 then "distros: " + join(", ") else empty end' \
         <<< "$SUMMARY" | clean 160
 }
 
@@ -742,7 +745,9 @@ cmd_run() {
                 # Else the command's own last line: the log's first two
                 # lines are the check's header, never the command's word.
                 [ -n "$why" ] || why="$(command_output "$log" | { grep -E '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
-                fail_with "the test command could not run (exit 4): ${why:-no reason given}$(with_distros)"
+                # The distros before the free-form cause: a long cause is
+                # what the cut to the sit-rep's width takes off.
+                fail_with "the test command could not run (exit 4)$(with_distros); ${why:-no reason given}"
                 ;;
             124)
                 fail_with "the test command stopped at its deadline ($(( dl - started ))s)$(with_distros)"
