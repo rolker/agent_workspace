@@ -265,7 +265,7 @@ Verified: `test_test_suite_check.sh` 196 passed, `test_background_checks.sh` 273
 
 ## Implementation
 **Status**: complete
-**When**: 2026-12-04 16:58 -05:00
+**When**: 2026-12-04 16:52 -05:00
 **By**: Claude Code Agent (claude-opus-5-5)
 
 **Branch**: feature/issue-700 at `85a54b1c`
@@ -282,4 +282,4 @@ Verified: `test_test_suite_check.sh` 196 passed, `test_background_checks.sh` 273
 
 Suites run (each on its own; the full pass is left to the host): `test_test_suite_check.sh` 216 passed, 0 failed; `test_background_checks.sh` 275 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed. shellcheck `--severity=warning` is clean on the four changed scripts.
 
-`git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 750 lines removed, 787 added. The branch now adds 37 lines more than it removes; most of the additions are the tests that the two review rounds asked for.
+`git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 734 lines removed, 766 added. The branch now adds 32 lines more than it removes; most of the additions are the tests that the two review rounds asked for.
