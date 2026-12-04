@@ -1875,3 +1875,12 @@ Owner chose "Merge (Recommended)" for PR #688 (part (c) of #644).
 **Decision**: revise
 
 Plan part (d) in full (the nightly timer), against what parts (a) to (c) merged.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 11:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 2 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `2ee2ac5c`
+
+Revised the plan: part (c) marked delivered (pull request 688), part (d) given in full against the merged runner: the two user units (off until `--enable`, `install` neither enables nor starts), `KillMode=mixed`, `TimeoutStartSec` of the run limit plus 600, `TimeoutStopSec=240` derived from a new 60-second cap on the snapshot retaken after a signal, `status` comparing the unit's limit with `background_run_limit`, tests that install nothing (stub `systemctl`, sandbox unit directory, `systemd-analyze --user verify` only when present), and the design and knowledge text changed. Five changes to the outline are listed with reasons.
