@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
 EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
-unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT
+unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
 
 PASS=0
 FAIL=0
@@ -1397,6 +1397,64 @@ EOF
     assert_eq "describe was cut, the second snapshot finished" "failed: describe failed (exit 137)" "$(st "$d" _workspace slowdesc)"
 }
 
+# ---- Part (d): the cap on the snapshot retaken after a signal ----
+
+# A stub git in <d>/stubbin that sleeps <secs> in `git status` once
+# <d>/slow exists, and otherwise runs the real git.
+make_slow_git() {
+    local d="$1" secs="$2" real
+    real="$(command -v git)"
+    mkdir -p "$d/stubbin"
+    cat > "$d/stubbin/git" <<EOF
+#!/usr/bin/env bash
+case " \$* " in *" status "*) [ -e '$d/slow' ] && sleep $secs ;; esac
+exec '$real' "\$@"
+EOF
+    chmod +x "$d/stubbin/git"
+}
+
+test_stop_snapshot_capped() {
+    echo "TEST: after a signal the retaken second snapshot is capped; one cut so is failed, never unchanged"
+    local d marker t0 took rc
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    make_slow_git "$d" 20
+    settings "$d" background_checks=finisher
+    # The check exits 0 and arms both the slow git status and the signal
+    # hook, so the signal comes once the check has exited and the second
+    # snapshot is retaken in the foreground.
+    mkcheck "$d" finisher 'needs:\n' "        touch '$d/slow' '$marker'"
+    t0="$(date +%s)"
+    rc=0; PATH="$d/stubbin:$PATH" BG_KILL_GRACE=1 BG_STOP_SNAPSHOT_CAP=1 \
+        BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "the runner exits 143" "143" "$rc"
+    assert_eq "the stop ends within the cap and the grace (took ${took}s)" "yes" "$([ "$took" -lt 12 ] && echo yes || echo no)"
+    assert_eq "the cut retake is failed" "failed: the backstop's second snapshot did not finish (exit 124)" "$(st "$d" _workspace finisher)"
+    assert_eq "the root's file is written" "yes" "$([ -f "$d/store/_workspace/results.json" ] && echo yes || echo no)"
+}
+
+test_stop_snapshot_cap_only_after_signal() {
+    echo "TEST: without a signal the second snapshot is not capped: one slower than the cap completes"
+    local d rc
+    d="$(make_sandbox)"
+    make_slow_git "$d" 3
+    settings "$d" background_checks=finisher
+    mkcheck "$d" finisher 'needs:\n' "        touch '$d/slow'"
+    rc=0; PATH="$d/stubbin:$PATH" BG_KILL_GRACE=1 BG_STOP_SNAPSHOT_CAP=1 bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "the runner exits 0" "0" "$rc"
+    assert_eq "the slow snapshot completed" "ran: " "$(st "$d" _workspace finisher)"
+}
+
+test_stop_snapshot_cap_in_header() {
+    echo "TEST: the runner's header states the stop-snapshot cap by name"
+    local header
+    header="$(sed -n '1,/^set -euo pipefail/p' "$REAL_ROOT/.agent/scripts/background_checks.sh")"
+    assert_contains "the header names STOP_SNAPSHOT_CAP" "STOP_SNAPSHOT_CAP (60 s" "$header"
+    assert_contains "the header names the test hook" "BG_STOP_SNAPSHOT_CAP" "$header"
+    assert_contains "the header names the residual stop" "outlast TimeoutStopSec" "$header"
+}
+
 # Run the tests named as arguments, or every test.
 ALL_TESTS=(
     test_nothing_switched_on
@@ -1460,6 +1518,9 @@ ALL_TESTS=(
     test_describe_write_seen
     test_snapshots_inside_the_budget
     test_second_snapshot_kept_inside_the_deadline
+    test_stop_snapshot_capped
+    test_stop_snapshot_cap_only_after_signal
+    test_stop_snapshot_cap_in_header
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

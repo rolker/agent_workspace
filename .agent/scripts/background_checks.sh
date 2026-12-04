@@ -36,7 +36,23 @@
 #   and the runner waits for them, so the signal is handled at once (a
 #   describe stopped so is `skipped: run interrupted (<signal>)`); the
 #   probes and `adapter repos` run in the foreground and are waited out
-#   (each bounded). BG_TEST_SIGNAL_AFTER_WAIT
+#   (each bounded). The second snapshot retaken after a signal is capped
+#   at STOP_SNAPSHOT_CAP (60 s; test hook BG_STOP_SNAPSHOT_CAP, at least
+#   1) instead of the snapshot's usual 300 s; one cut by the cap is
+#   `failed: the backstop's second snapshot did not finish (exit 124)`,
+#   never "unchanged". Worst-case stop time after TERM: during a check,
+#   the grace (its group) + the grace (its leftovers) + the cap + the grace
+#   (the retake's kill) = 3 x 30 + 60 = 150 s; during a probe, the probe
+#   and its kill (card probe 30 + 30) and then the retake (describe runs
+#   before the probes) with its kill (60 + 30), about 150 s; plus writing
+#   the root's file. The nightly unit's TimeoutStopSec=240
+#   (background_checks_timer.sh) is derived from this and tested with it.
+#   The first snapshot and describe are cut at once. The one foreground
+#   step bounded by more is `adapter repos` (600 s): a stop during it can
+#   outlast TimeoutStopSec, and systemd's KILL then ends the runner; the
+#   previous results.json stays (the file is only renamed into place
+#   whole), the lock goes with the process and the next run removes the
+#   leftover work directory. BG_TEST_SIGNAL_AFTER_WAIT
 #   (<signal>:<file>) is a test hook only: once a wait returns and <file>
 #   exists, the runner removes it and sends itself <signal>.
 #
@@ -150,6 +166,7 @@ CHECKS_DIR="${BG_CHECKS_DIR:-$WS_COPY/.agent/background_checks}"
 case "$CHECKS_DIR" in /*) ;; *) CHECKS_DIR="$PWD/$CHECKS_DIR" ;; esac
 GRACE="${BG_KILL_GRACE:-30}"
 FLOOR="${BG_START_FLOOR:-60}"
+STOP_SNAPSHOT_CAP="${BG_STOP_SNAPSHOT_CAP:-60}"
 CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
@@ -189,6 +206,8 @@ if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
 if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
 if [ "$GRACE" -lt 1 ]; then GRACE=1; fi
 if [ "$FLOOR" -lt 1 ]; then FLOOR=1; fi
+if is_uint "$STOP_SNAPSHOT_CAP"; then STOP_SNAPSHOT_CAP="$(dec "$STOP_SNAPSHOT_CAP")"; else STOP_SNAPSHOT_CAP=60; fi
+if [ "$STOP_SNAPSHOT_CAP" -lt 1 ]; then STOP_SNAPSHOT_CAP=1; fi
 
 # The last <n> lines of a file, joined with newlines (empty when absent).
 tail_of() { [ -f "$1" ] && tail -n "${2:-5}" "$1" || true; }
@@ -677,8 +696,11 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
             fi
         fi
         if [ -n "$STOP" ]; then
+            # After a signal the retake is capped (STOP_SNAPSHOT_CAP), so
+            # the stop ends within the unit's TimeoutStopSec; one cut so
+            # is the failure below, never "unchanged".
             rc=0
-            if lim="$(bounded "$SNAPSHOT_TIMEOUT")"; then
+            if lim="$(bounded "$STOP_SNAPSHOT_CAP")"; then
                 timeout --kill-after="$GRACE" "$lim" "$SELF" __snapshot "$repos" \
                     >"$WORK/after" 2>/dev/null </dev/null 9>&- || rc=$?
             else
