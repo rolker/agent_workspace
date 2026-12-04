@@ -167,3 +167,25 @@ Directions for implement, from the Plan Review:
 3. Remove failing.json if nothing reads it after the not-re-run path goes, or say why it stays.
 4. Bound the clone with its own time limit, giving "could not clone <url>: timed out"; a TERM during the clone stops it promptly.
 5. The "no github.com origin" test uses a plain local path; the docs say exactly which origins skip (as extract_gh_slug decides).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+Commits: `e265777f` runner drops `fetch_main` and `BG_FETCH` (its four fetch tests replaced by one "the runner fetches nothing"); `ec1be735` `test_suite` clones `https://github.com/<slug>.git` (slug from the root repo's configured origin through `extract_gh_slug`; none: skipped with the reason) and its suite; `17a8c6f3` knowledge note and `docs/design.md#background-checks` (bullets and a change-log row).
+
+The five Checkpoint directions:
+1. The clone runs in the same `env -i` sandbox as the tests (work home as HOME, no askpass, no `GIT_CONFIG_PARAMETERS`, no `.netrc`, no proxy, `GIT_TERMINAL_PROMPT=0`); `gitw` now uses that sandbox for every git call on the copy. Test `test_no_askpass_or_netrc_reaches_the_clone`: a 127.0.0.1 server that answers 401 records Authorization headers; a control run of plain git with the same `GIT_ASKPASS` and `.netrc` does send credentials, the check sends none and its askpass stub never runs. Mutation check: with `env -i` dropped from the sandbox the test fails (2 failures), restored after.
+2. `BG_TEST_SUITE_URL` replaces only the clone source; the copy's origin is then set to the public URL and the push URL to `no-push://disabled`, read back (`test_isolation`, `test_public_url_from_the_origin` for scp, ssh and token-bearing https origins with a user `insteadOf` rule present).
+3. `failing.json` removed with `last_pass` (no reader left); the docs say an old file in a state directory is ignored.
+4. The clone has its own bound (`CLONE_TIMEOUT=300`, less when `BG_DEADLINE - KEEP` is nearer) and runs as `CHILD` through one `run_child` helper shared with the test command, carrying the run's mark, so a TERM reaches it at once. Test `test_clone_timed_out_and_stopped`: a stalled server gives `could not clone <url>: timed out after 2s`; a TERM during the clone ends the check with 143 within 5 s, nothing marked left, work home removed.
+5. `test_no_test_command_and_no_github_origin` uses a plain path, a `file://` URL, gitlab, a look-alike host and an ssh alias, then no origin; the docs name the `fake_remotes` path as the one local form that does give an address.
+
+Also: a failed clone exits 1 with `could not clone <url>: <git's first line>` and leaves `failing` as it was (`test_clone_fails`, also "has no default branch" when upstream's HEAD dangles); upstream's tip is tested, not the main checkout's stale `origin/main`, which stays (`test_upstream_tip_not_the_main_checkout`); the main checkout's files, refs, objects, config and `FETCH_HEAD` are compared before and after (`test_isolation`). A stop during the post-clone checkout now ends the check before the command starts. The `test_sitrep_background.sh` fixture lost its "not re-run" summary and fetch-failed skip reason, now the new skip reason.
+
+Tests run (not the full pass): `test_test_suite_check.sh` 177 passed, 0 failed; `test_background_checks.sh` 273 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed. shellcheck `--severity=warning` clean on the five changed scripts; pre-commit passed on each commit (SKIP=validate-script-tests).
+
+Simpler: `git diff --stat origin/main...HEAD` excluding the work-plans folder: 7 files, 715 lines removed, 510 added (net 205 fewer). Without the tests: 389 removed, 267 added. The plan's estimate (550 out, 135 in) was low on additions: the new tests (askpass/.netrc with a control, clone timeout and TERM, clone failure, upstream tip, public URL forms) and the clone's bound and stop handling the review asked for. Gone: ssh-command assembly, the refspec, BatchMode placement, the fetch-failed skip and carry paths, `last_pass`, `failing.json`, `strip_userinfo`, `--no-hardlinks`, the alternates repack.
+
+Not done: the plan's scratch clone in the session scratchpad (`clone700`) could not be removed (rm denied); the host can remove it.
