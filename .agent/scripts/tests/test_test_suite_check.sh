@@ -230,6 +230,23 @@ fingerprint() {
     (cd "$d/realhome" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
 }
 
+# Pids of the processes whose environment holds TEST_SUITE_RUN_MARK=<mark>.
+marked() {  # <mark>
+    grep -lzxF "TEST_SUITE_RUN_MARK=$1" /proc/[0-9]*/environ 2>/dev/null | sed 's|^/proc/||; s|/environ$||' | tr '\n' ' ' || true
+}
+
+test_marked_finds_a_leftover() {
+    echo "TEST: the leftover finder sees a process that carries a mark (so 'nothing left' can fail)"
+    local pid
+    env TEST_SUITE_RUN_MARK=9999.42 sleep 30 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    sleep 0.2
+    assert_contains "the marked process is found" "$pid" "$(marked 9999.42)"
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    assert_eq "gone once killed" "" "$(marked 9999.42)"
+}
+
 no_leftovers() {  # <d>
     local p alive=""
     [ -f "$1/pids" ] || { echo none; return 0; }
@@ -387,15 +404,24 @@ test_clone_timed_out_and_stopped() {
         BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="http://127.0.0.1:$port/r.git" \
         BG_TEST_SUITE_CMD="$d/stub $d" "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
     pid=$!
-    for (( i = 0; i < 100; i++ )); do [ -d "$d/state/work-home" ] && break; sleep 0.1; done
-    sleep 0.5
+    # The run's mark, read while the clone hangs (cleanup removes run.mark),
+    # and the clone's processes found by it, so the check after the TERM
+    # looks for something that was there.
+    local mark="" before=""
+    for (( i = 0; i < 100; i++ )); do
+        mark="$(cat "$d/state/run.mark" 2>/dev/null || true)"
+        [ -n "$mark" ] && before="$(marked "$mark")"
+        [ -n "$before" ] && break
+        sleep 0.1
+    done
+    assert_eq "the clone's processes carry the mark while it hangs" "yes" "$([ -n "$before" ] && echo yes || echo no)"
     t0="$(date +%s)"
     kill -TERM "$pid"
     wait "$pid" || rc=$?
     secs=$(( $(date +%s) - t0 ))
     assert_eq "ended by the signal (143)" "143" "$rc"
     assert_eq "promptly (${secs}s)" "yes" "$([ "$secs" -le 5 ] && echo yes || echo no)"
-    assert_eq "no git of the run left" "" "$(grep -lzxF "TEST_SUITE_RUN_MARK=$(cat "$d/state/run.mark" 2>/dev/null || echo none)" /proc/[0-9]*/environ 2>/dev/null || true)"
+    assert_eq "no process of the run left" "" "$(marked "${mark:-none}")"
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
     assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
 }
@@ -774,6 +800,7 @@ ALL_TESTS=(
     test_fail_then_same_then_pass_then_new
     test_upstream_tip_not_the_main_checkout
     test_clone_fails
+    test_marked_finds_a_leftover
     test_clone_timed_out_and_stopped
     test_no_askpass_or_netrc_reaches_the_clone
     test_isolation
