@@ -238,3 +238,27 @@ Verified: `test_test_suite_check.sh` 177 passed, `test_background_checks.sh` 273
 Suites run (each on its own; the full pass is left to the host): `test_test_suite_check.sh` 196 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed. `test_background_checks.sh` was not re-run, because the runner did not change in this pass (273 passed in the implement pass). shellcheck `--severity=warning` is clean on `test_suite` and its suite.
 
 `git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 735 lines removed, 675 added. Most of the 165 lines added in this pass are tests.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 16:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-700 at `d2c6a67b`
+**Base**: main
+**Depth**: Deep (reason: security-relevant: credential isolation of a network clone; whole-diff classification kept for the fix round)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+Round-1 findings: all 9 fixed and confirmed in 6164094a..5a0eec2c. The run's mark is read before the TERM and a new `marked` self-test shows the finder can fail. The origin now comes from the repo's own config, first value, with the environment and global config ignored (tested). A clone failure names the known failure. Checkout is a tracked, bounded child. A group signal is no longer "no default branch". The `fatal:` line is preferred over a leading warning. An origin the insteadOf rule matches is in the loop. The old local-copy asserts are gone. Proxy/CA and `.GIT` are documented.
+
+Verified: `test_test_suite_check.sh` 196 passed, `test_background_checks.sh` 273 passed, `test_sitrep_background.sh` 114 passed, 0 failed each; shellcheck `--severity=warning` clean. Reviewers: Gemini (agy) and Codex completed. Simpler: production code net 70 lines fewer (runner +4/-109, `test_suite` +215/-180); docs and tests roughly even. The added check lines (bounded clone and checkout, `public_url`, `known_failure`) each close a gap the removed fetch path left, so they earn their place.
+
+### Findings
+- [ ] (must-fix) The known-failure notice can be cut out of the sit-rep. The clone error is cut at 400 characters before the notice is appended, but `sitrep_background.sh` shows only the first 300 characters of a reason, so a long git error hides the notice. Cut the error so error plus notice fit in 300, and test the rendered length (Codex) — `.agent/background_checks/test_suite:436`
+- [ ] (suggestion) `BG_TEST_SUITE_URL` (new) and `BG_TEST_SUITE_CMD` are honoured if the runner inherits them, so a stray export would clone and run another repository while the log names the public URL. The fix is one line: the runner unsets both (Codex) — `.agent/scripts/background_checks.sh:1174`
+- [ ] (suggestion) A checkout that times out reads "git checkout exited 124", not "timed out". A copy failure, or tests cut at the deadline, do not name the known failure; one helper for every exit-1 path would cover all of them (Gemini) — `.agent/background_checks/test_suite:338`
+- [ ] (suggestion) `run_check` sets `SSH_ASKPASS=/bin/true` after the caller's value, so the askpass test never exercises an `SSH_ASKPASS` leak (git consults it for https too). `GIT_ASKPASS` and `.netrc` are still covered (Gemini) — `.agent/scripts/tests/test_test_suite_check.sh:199`
+- [ ] (suggestion) `public_url` uses `--get-all | head -n 1` under pipefail. Taking the first line of the captured output in bash avoids any SIGPIPE or multiline-value doubt (Gemini, Codex) — `.agent/background_checks/test_suite:218`
+- [ ] (suggestion) `run_child` still spawns the clone, checkout or command when a stop came before it, then signals it. It could return at once instead. The wait itself stays bounded by `timeout -k` (Gemini) — `.agent/background_checks/test_suite:270`
