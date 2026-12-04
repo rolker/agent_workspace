@@ -1451,3 +1451,25 @@ The fix in readonly_exec.py is sound for what it covers: every _spawn call is tr
 
 ### For the follow-up issue (#687)
 - [x] (suggestion) an exception escaping _spawn between `_LIVE.add` and `_LIVE.discard` (e.g. an OSError from os.read) leaves the pid in _LIVE with the child unkilled; once reaped the pgid can be reused and a later signal would killpg it; discard in a finally and kill the group on the way out — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:501` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 20:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #659 at `eee1417d`
+**Dispatch**: resumed (agent a248ee01287764197, resume 1 of 3)
+**Addressed**: Local Review at `e0451254` (2026-12-03 18:47 -05:00)
+**Commits**: f2f02f2f (fix and test), eee1417d (deferral)
+
+### Actions
+- [x] (must-fix) the shim's `timeout -k 5` around sitrep_carried.sh and `gh repo view` led a group of its own, out of the runner's stop: the shim now runs them through `bounded()` (a background job it waits on) and a TERM/INT/HUP trap kills each job's group, then ends the shim with that signal; the per-call timeout still cuts the whole call; the permission lookup reads gh's output through a file so its job is the shim's own — `.agent/background_checks/done_not_closed:172` (also :177, :212)
+- [x] (suggestion) discard/kill in a finally in _spawn — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:501` (deferred: owner: must-fix only; goes to the follow-up issue #687)
+
+### Test
+Extended `WrapperTest.test_stopped_check_leaves_no_call_running` with a third entry, the shim's `done_not_closed run`, with a stub gh that records its pid and sleeps (it is reached in prepare under `timeout`). On the old shim both cases failed: TERM left the gh call running ("gh call <pid> left running"), and INT made the shim wait out the call (proc.wait timed out after 20 s). With the fix all six cases pass.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_done_not_closed_unit.sh: `Ran 117 tests in 30.299s` / `OK`
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 439 passed, 0 failed`
