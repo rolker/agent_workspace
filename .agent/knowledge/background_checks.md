@@ -111,10 +111,13 @@ The runner itself fetches once: a run that includes the workspace root (not `--d
 `--root` run of another root) starts with one `git fetch origin` in the workspace's main checkout,
 before the first backstop snapshot, so a check that reads origin's default branch (`test_suite`)
 sees it current. The fetch is bounded at 120 seconds (less when the run has less left), cut at once by
-a stop, and non-interactive: `GIT_TERMINAL_PROMPT=0`, `GIT_SSH_COMMAND='ssh -o BatchMode=yes'`, and
-`SSH_ASKPASS`, `GIT_ASKPASS` and `SSH_ASKPASS_REQUIRE` unset, so a key that needs its passphrase fails
-at once instead of prompting. It writes only `refs/remotes/origin/*` (`--no-write-fetch-head`,
-`--no-auto-maintenance`, `--no-recurse-submodules`), which the backstop does not compare. A failed
+a stop, and non-interactive: `GIT_TERMINAL_PROMPT=0`, `SSH_ASKPASS`, `GIT_ASKPASS` and
+`SSH_ASKPASS_REQUIRE` unset, and `-o BatchMode=yes` added to the ssh command git would use
+(`GIT_SSH_COMMAND`, else the main checkout's `core.sshCommand`, so a deploy key set there is kept, else
+`ssh`), so a key that needs its passphrase fails at once instead of prompting. It writes only
+`refs/remotes/origin/*`: the refspec is given, `+refs/heads/*:refs/remotes/origin/*` (a refspec in the
+repo's config is not used), with `--no-tags`, `--no-write-fetch-head`, `--no-auto-maintenance` and
+`--no-recurse-submodules`; the backstop does not compare those refs. A failed
 fetch never fails the run; its outcome reaches the workspace root's checks as `BG_FETCH`. An
 unattended fetch needs a way in that asks nothing: an https remote with a credential helper, an ssh
 agent the user service can reach, or a key without a passphrase. Which one is the owner's choice for
@@ -398,11 +401,17 @@ default branch (`refs/remotes/origin/HEAD`, else `origin/main`, resolved with re
 main checkout; one that does not resolve is `skipped: no default branch resolves ...`).
 
 Fetch. The check never fetches; the runner fetches the main checkout first (see "Read-only") and
-passes `BG_FETCH`. When the fetch did not succeed (`failed: ...`, or `not fetched`) and origin's
-commit was already tested, the check skips, and the reason says why and what the last test found, for
-example `fetch failed (Permission denied (publickey).); d4531b211af1 already tested 2026-12-03:
-passed`, which the sit-rep shows under skipped checks. When that commit was never tested, it runs, and
-the finding's summary and the log's first line say "main as last fetched".
+passes `BG_FETCH`. When the fetch did not succeed (`failed: ...`, or `not fetched`):
+
+- origin's commit last passed: the check skips, and the reason says why and when it passed, for
+  example `fetch failed (Permission denied (publickey).); d4531b211af1 already tested 2026-12-03:
+  passed`, which the sit-rep shows on the check's line;
+- it last failed: the check runs no test and exits 0 with that failure's finding again (kept in
+  `$BG_STATE/failing.json`), its first date kept and its summary ending `(not re-run: fetch failed
+  (...); last tested <date>)`, so a known failure stays in the sit-rep's Problems on a night the fetch
+  fails (a skipped check's findings are not shown); `counts.json` is `{"rerun": 0}`;
+- it was never tested: it runs, and the finding's summary and the log's first line say "<branch> as
+  last fetched".
 
 The copy. `git clone --no-checkout <main checkout>` into `$BG_STATE/work`: git hard-links the objects
 when the result store is on the same file system as the main checkout and copies them otherwise
@@ -410,23 +419,33 @@ when the result store is on the same file system as the main checkout and copies
 the commit, with its default branch and `origin/<default>` set to it, as a fresh clone of origin at
 that commit would have them. Its `origin` is the main checkout's origin URL (removed when there is
 none), never the main checkout's path, with the push URL `no-push://disabled`, so nothing a suite does
-can push or write the real repository. The copy and the work home are removed before the check exits,
-and a leftover from a killed run is removed at the start of the next.
+can push or write the real repository. The copy's git calls read the work home's config only (not the
+user's or the system's) with `core.hooksPath=/dev/null`, so no hook, template or filter of the user's
+runs. Each step must succeed and the push URL is read back; a copy that could not be made fails the
+check (`exit 1` with "the copy of <repo> at <sha> could not be made: <why>"), and no test runs. The
+copy and the work home are removed before the check exits, and a leftover from a killed run is
+removed at the start of the next, whichever way that run goes. A copy a suite left read-only is
+emptied by making its directories writable, never its files: the object files are hard links to the
+main checkout's, whose modes must not change.
 
 Isolation. The command runs with `env -i` and only: `PATH`, `LANG=C.UTF-8`, `HOME`, `TMPDIR`,
 `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `GIT_CONFIG_GLOBAL` inside
 `$BG_STATE/work-home`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, and a git identity
-(`Nightly tests`) in that config. No `GH_TOKEN`, `GITHUB_TOKEN`, `SSH_AUTH_SOCK` or askpass reaches
-it, and a suite cannot find the real `~/.claude/agent-workspace-root`, `~/.config/gh` or the main
-checkout through the home directory. `LANG=C.UTF-8` is there because the measurement showed one suite
+(`Nightly tests`) in that config, and `GIT_SSH_COMMAND='ssh -o BatchMode=yes'`. No `GH_TOKEN`,
+`GITHUB_TOKEN`, `SSH_AUTH_SOCK` or askpass reaches it, and a suite cannot find the real
+`~/.claude/agent-workspace-root`, `~/.config/gh` or the main checkout through the home directory. The
+isolation is by environment only: a suite that names an absolute path still reaches it, and ssh still
+reads the real `~/.ssh` (it looks up the home directory itself). `LANG=C.UTF-8` is there because the measurement showed one suite
 needing it: without a UTF-8 locale `test_sitrep_background.sh` fails its cut-at-a-word case, which
 counts characters.
 
-Time and leftovers. The command runs under `timeout --foreground -k 30 <t>`, `t` ending 60 seconds
+Time and leftovers. The command runs under `timeout --foreground -k 10 <t>`, `t` ending 60 seconds
 before `BG_DEADLINE` (the kill grace and the copy's removal), so the check ends a run that is too long
 itself, as `failed: exit 1` with "did not finish in the <t>s left", rather than the runner's cut. A
 TERM, INT or HUP to the check is passed on to the command (`run_script_tests.sh` then stops its
-suites' process groups), and the check waits for it. Every process the command starts carries a mark
+suites' process groups), also one that came while the copy was being made (no test then starts). The
+check waits at most 10 seconds for the command, then KILLs it, so its whole stop (that wait, the
+reap's 5 seconds and the removal) ends well inside the runner's 30-second grace before its KILL. Every process the command starts carries a mark
 in its environment (`TEST_SUITE_RUN_MARK`); after the command exits, any process still carrying it, one
 in a group or session of its own included, gets TERM, then KILL, before the copy is removed. A
 process that clears its whole environment (`env -i`) loses the mark: such a leftover is the suite's
@@ -434,7 +453,8 @@ own to stop.
 
 Measured (2026-12-04, this machine, 20 CPUs, the 70 suites of main at d4531b21, a fresh clone, a
 sandbox home, `-j 4`): 340 seconds by hand without a locale (one suite failed, above), and 358
-seconds through the check itself (`LANG=C.UTF-8`; all 70 passed). The copy holds the 22 MB working
+seconds through the check itself (`LANG=C.UTF-8`; all 70 passed; its copy was at e0d7ff4b, main plus
+this issue's plan files). The copy holds the 22 MB working
 tree; its 57 MB of objects are hard links on the same file system (79 MB in all when they must be
 copied). `run_script_tests.sh` puts each suite's temporary directory under
 `/tmp/run-script-tests.*` whatever `TMPDIR` says (its leak guard), up to about 130 MB at a time,
@@ -454,10 +474,11 @@ first line that says FAIL (else its first line), from the runner's `===== FAILED
 banners (a failing command with no banner: its exit code and last lines), evidence the repo, the
 sha and where the log is kept (`$BG_STATE/last_tests.log`; `$BG_OUT/tests.log` goes with the run's
 work directory). `$BG_STATE/failing` holds `<sha> <first_seen> <last tested>`: the same sha failing
-again keeps its first date, a new failing sha starts today. A pass writes no finding, removes
-`failing` and writes `$BG_STATE/last_pass` (`<sha> <date>`). A run cut at the deadline, stopped by a
-signal, or whose copy could not be made exits non-zero, so the runner records it failed with the
-reason; it is never a "tests failed" finding. `counts.json`: `suites`, `failed`, `seconds`. The
+again keeps its first date, a new failing sha starts today; `$BG_STATE/failing.json` keeps the
+finding, for a night the fetch fails (above). A pass writes no finding, removes both and writes
+`$BG_STATE/last_pass` (`<sha> <date>`). A run cut at the deadline, stopped by a signal, or whose copy
+could not be made exits non-zero, so the runner records it failed with the reason; it is never a
+"tests failed" finding. `counts.json`: `suites`, `failed`, `seconds`. The
 sit-rep shows the finding with "no mark-wrong offer: no fingerprint": the check takes no `mark-wrong`,
 since a failure clears when a later commit passes.
 
