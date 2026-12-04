@@ -255,7 +255,7 @@ Specialists: static (shellcheck clean on 8 changed .sh; flake8 only pre-existing
 - [x] (suggestion) Any failed merge now waits up to MERGE_PR_CI_GRACE_SECONDS and retries: stop at once when `_pr_state` is CLOSED, and say the wait in the PR body. The retry is not bound to the gated head (no `--match-head-commit`; pre-existing, window now wider): open a follow-up — `.agent/scripts/merge_pr.sh:2509`
 - [x] (suggestion) The walk-up turns non-ENOENT lookup errors into "none" (Codex reproduced ENAMETOOLONG reaching searchable /tmp); the old stat check said unknown. Treat only a not-found as missing, e.g. via an errno-reporting lookup — `.agent/scripts/sitrep_background.sh:209`
 - [x] (suggestion) mr-1/mr-2 do not assert rc 0, and the MERGED-after-retry branch has no case — `.agent/scripts/tests/test_merge_pr_gate.sh:2786`
-- [ ] (suggestion) The chmod-000 ignored-folder case has no root skip and no restore if removal fails — `.agent/scripts/tests/test_worktree_remove.sh:326`
+- [x] (suggestion) The chmod-000 ignored-folder case has no root skip and no restore if removal fails — `.agent/scripts/tests/test_worktree_remove.sh:326`
 
 ## Checkpoint
 **Status**: complete

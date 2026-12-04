@@ -327,6 +327,10 @@ mkdir -p "$wt/install/lib"
 printf 'built\n' > "$wt/install/lib/libfoo.so"
 chmod 000 "$wt/install"
 rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+# A failed removal leaves the folder: its mode is given back here (as the
+# untracked case above does), so the rest of the run and the cleanup trap
+# never meet it at 000. Root is skipped for the whole file at the top.
+[ -e "$wt/install" ] && chmod 700 "$wt/install" 2>/dev/null
 check "ignored unreadable: exit 0" test "$rc" -eq 0
 check "ignored unreadable: the worktree directory is gone" test ! -e "$wt"
 
