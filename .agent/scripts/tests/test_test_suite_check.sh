@@ -121,6 +121,8 @@ echo "LANG=${LANG-unset}"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 echo "email=$(git config user.email)"
+echo "linked_objects=$(find .git/objects -type f -links +1 | wc -l)"
+echo "token_in_config=$(grep -c tok .git/config)"
 # What a suite might do: write in HOME, in the copy, follow the root
 # pointer, push.
 echo x > "$HOME/written"
@@ -130,6 +132,8 @@ git push origin HEAD:refs/heads/pushed >/dev/null 2>&1; echo "push_rc=$?"
 # The whole copy made read-only, when asked for: rm -rf can then empty no
 # directory of it, its object directories included.
 if [ -e "$d/rodir" ]; then chmod -R a-w .; fi
+# Nested directories that cannot be searched, when asked for.
+if [ -e "$d/lockdir" ]; then mkdir -p a/b/c; echo x > a/b/c/f; chmod 000 a/b; chmod 000 a; fi
 : > "$d/ran"
 case "$mode" in
     pass)
@@ -145,6 +149,14 @@ case "$mode" in
         echo "beta exploded"
         echo "===== end of test_beta.sh ====="
         echo "run_script_tests: 2 of 3 suites failed in 1s: test_alpha.sh test_beta.sh" >&2
+        exit 1 ;;
+    many)
+        # 13 failing suites; the first has no end banner.
+        echo "===== FAILED: test_00.sh ====="
+        echo "  FAIL: zero"
+        for i in 01 02 03 04 05 06 07 08 09 10 11 12; do
+            echo "===== FAILED: test_$i.sh ====="; echo "  FAIL: $i"; echo "===== end of test_$i.sh ====="
+        done
         exit 1 ;;
     nobanner)
         echo "boom: the runner itself broke"; exit 3 ;;
@@ -230,6 +242,7 @@ test_pass() {
     assert_eq "the log is kept in the state" "yes" "$([ -s "$d/state/last_tests.log" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
     assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
+    assert_contains "the copy's objects are not hard links to the main checkout's" "linked_objects=0" "$(cat "$d/out/tests.log")"
 }
 
 test_fail_then_same_then_pass_then_new() {
@@ -293,7 +306,6 @@ test_fetch_failed() {
 
     local first
     first="$(cat "$d/out/findings.jsonl")"
-    rm -f "$d/started.log"
     echo "$sha2 2026-01-02 2026-01-03" > "$d/state/failing"
     FETCH="failed: Permission denied (publickey)." run_check "$d"
     assert_eq "the failing commit again: ran (exit 0), so it stays in Problems" "0" "$RC"
@@ -530,9 +542,72 @@ test_signal_before_the_command_starts() {
     for (( i = 0; i < 100; i++ )); do [ -d "$d/state/work/.git" ] && break; sleep 0.1; done
     kill -TERM "$pid"
     wait "$pid" || rc=$?
-    assert_eq "failed (non-zero)" "yes" "$([ "$rc" -ne 0 ] && echo yes || echo no)"
+    assert_eq "ended by the signal (143)" "143" "$rc"
     assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
+test_credentials_never_reach_the_copy() {
+    echo "TEST: the copy's origin is the raw configured URL (no insteadOf) without credentials"
+    local d url want
+    for url in "https://user:tok123@example.invalid/x.git=https://example.invalid/x.git" \
+               "https://tok456@example.invalid/x.git=https://example.invalid/x.git" \
+               "ssh://git@example.invalid/x.git=ssh://git@example.invalid/x.git" \
+               "ssh://me:tok789@example.invalid/x.git=ssh://example.invalid/x.git"; do
+        want="${url#*=}"; url="${url%%=*}"
+        d="$(make_fixture)"; PIDFILES+=("$d/pids")
+        git -C "$d/main" config remote.origin.url "$url"
+        # The user's rewrite rule, which `git remote get-url` would apply.
+        printf '[url "https://leak.invalid/"]\n\tinsteadOf = https://example.invalid/\n' > "$d/realhome/.gitconfig"
+        run_check "$d"
+        assert_eq "$url: ran" "0" "$RC"
+        assert_contains "$url: origin is $want" "origin=$want"$'\n' "$(cat "$d/out/tests.log")"$'\n'
+        assert_contains "$url: no token in the copy's config" "token_in_config=0" "$(cat "$d/out/tests.log")"
+    done
+}
+
+test_nested_locked_directories_removed() {
+    echo "TEST: nested directories a suite made unsearchable are opened outside in and removed"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    : > "$d/lockdir"
+    run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
+test_failing_log_kept_and_last_pass_cleared() {
+    echo "TEST: a failure keeps its own log (a later cut run leaves it) and removes last_pass"
+    local d sha
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(git -C "$d/main" rev-parse origin/main)"
+    run_check "$d"
+    assert_eq "a pass first" "$sha $(today)" "$(cat "$d/state/last_pass" 2>&1)"
+    echo fail > "$d/ctl"
+    run_check "$d"
+    assert_eq "last_pass removed by the failure" "no" "$([ -e "$d/state/last_pass" ] && echo yes || echo no)"
+    assert_contains "the finding names failing.log" "log: $d/state/failing.log" "$(jq -r '.evidence[0].note' "$d/out/findings.jsonl")"
+    assert_contains "failing.log holds the failure" "===== FAILED: test_alpha.sh" "$(cat "$d/state/failing.log" 2>&1)"
+    echo hang > "$d/ctl"
+    DEADLINE=$(( $(date +%s) + 63 )) run_check "$d"
+    assert_eq "the cut run failed" "yes" "$([ "$RC" -ne 0 ] && [ "$RC" -ne 75 ] && echo yes || echo no)"
+    assert_contains "failing.log still the failure's" "===== FAILED: test_alpha.sh" "$(cat "$d/state/failing.log" 2>&1)"
+    echo pass > "$d/ctl"
+    run_check "$d"
+    assert_eq "a pass removes failing.log" "no" "$([ -e "$d/state/failing.log" ] && echo yes || echo no)"
+}
+
+test_many_failures_and_no_end_banner() {
+    echo "TEST: ten failing suites named, the rest counted; one with no end banner still counts"
+    local d sum
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    echo many > "$d/ctl"
+    run_check "$d"
+    sum="$(jq -r .summary "$d/out/findings.jsonl")"
+    assert_contains "the first, with no end banner, named" "Failed: test_00.sh (FAIL: zero); test_01.sh (FAIL: 01)" "$sum"
+    assert_contains "ten named" "test_09.sh (FAIL: 09)" "$sum"
+    assert_not_contains "the eleventh not named" "test_10.sh" "$sum"
+    assert_contains "the rest counted" "(+3 more)" "$sum"
 }
 
 test_describe() {
@@ -561,6 +636,10 @@ ALL_TESTS=(
     test_blank_command_and_leftovers_on_skip
     test_stubborn_command_stopped_inside_the_grace
     test_signal_before_the_command_starts
+    test_credentials_never_reach_the_copy
+    test_nested_locked_directories_removed
+    test_failing_log_kept_and_last_pass_cleared
+    test_many_failures_and_no_end_banner
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
