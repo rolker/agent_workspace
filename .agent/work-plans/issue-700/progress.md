@@ -99,3 +99,11 @@ Directions for the plan:
 - done_not_closed's refs are only as fresh as the main checkout's last fetch: stated plainly in the docs; no fetch is kept for it.
 - #698's merged description is not edited; the owner's step 1 is struck in the knowledge note, and the hand-back tells him.
 - #699 closes as no longer applying when this merges.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 16:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-700/plan.md` at `7cf516a9`
+
+`test_suite` clones `https://github.com/<slug>.git` (slug from `extract_gh_slug` on the root repo's configured origin; none: skip with the reason) anonymously, full (0.9 s, 19 MB measured), clone first (one sha from the clone; no `last_pass`, no second network read; an unchanged main is re-tested nightly, about 6 minutes); a failed clone, a private repo included, is `could not clone <url>: ...`. The runner's fetch, `BG_FETCH`, the fetch-failed paths and the local-copy guards go; docs say `done_not_closed` reads refs as fresh as the main checkout's last fetch, and strike the owner's old step 1 in the knowledge note. Estimate about 550 lines out, 135 in: simpler.
