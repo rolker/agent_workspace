@@ -297,6 +297,39 @@ rc=0; out="$(run_remove "$sb" --force 2>&1)" || rc=$?
 check "unreadable --force: exit 0" test "$rc" -eq 0
 check "unreadable --force: the worktree directory is gone" test ! -e "$wt"
 
+# #691: the refusal is decided from git status writing anything on stderr
+# while it exits 0, never from the words: a git whose warning shares no
+# word with git's own English is refused the same way. The wrapper runs
+# the real git and only adds an invented warning to `status`.
+echo "TEST: git status that exits 0 with a warning in other words is refused"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+fake_bin="$(mktemp -d -p "$SANDBOX")"
+cat > "$fake_bin/git" <<FAKE
+#!/usr/bin/env bash
+for a in "\$@"; do
+    if [ "\$a" = status ]; then echo "avis: dossier illisible: notes/" >&2; break; fi
+done
+exec $(command -v git) "\$@"
+FAKE
+chmod +x "$fake_bin/git"
+rc=0; out="$(PATH="$fake_bin:$PATH" run_remove "$sb" 2>&1)" || rc=$?
+check "other wording: exit 1" test "$rc" -eq 1
+check "other wording: says it cannot read all of it" grep -qF "cannot read all of $wt" <<<"$out"
+check "other wording: shows git's line" grep -qF "git status: avis: dossier illisible: notes/" <<<"$out"
+check "other wording: the worktree is still there" test -f "$wt/tracked.txt"
+
+# An ignored folder git cannot open (a root-owned build/ left by a
+# container) is one git never opens: status stays quiet on stderr, so the
+# removal goes ahead, as before #691.
+echo "TEST: an ignored folder git status cannot open does not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+mkdir -p "$wt/install/lib"
+printf 'built\n' > "$wt/install/lib/libfoo.so"
+chmod 000 "$wt/install"
+rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+check "ignored unreadable: exit 0" test "$rc" -eq 0
+check "ignored unreadable: the worktree directory is gone" test ! -e "$wt"
+
 echo "TEST: an entry that is genuinely absent is skipped, the rest removed"
 sb="$(make_sandbox)"; c="$sb/worktrees/workspace/issue-workspace-7"
 pkg="$(make_pkg_repo)"

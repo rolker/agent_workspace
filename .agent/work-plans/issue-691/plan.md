@@ -104,7 +104,7 @@ Atomic commits in this order; each fix's test fails before the fix.
 | `.agent/background_checks/done_not_closed_lib/evidence.py` | `_search` decides from `r.partial`, rc and stderr presence |
 | `.agent/scripts/tests/test_done_not_closed.py` | different-wording unit cases |
 | `.agent/scripts/worktree_remove.sh` | stderr-presence check; comment |
-| worktree_remove test (find with `grep -ln worktree_remove .agent/scripts/tests`) | chmod-000 case, locale case |
+| worktree_remove test (find with `grep -ln worktree_remove .agent/scripts/tests`) | chmod-000 ignored folder (removal allowed); a git status warning in other words (refused) |
 | `.agent/scripts/merge_pr.sh` | `--json state` first, then retry once after any failure; comments |
 | merge_pr tests | three cases above |
 | `.agent/scripts/_pr_base.sh` | drop the `(unverified)` branch; one `unknown` message; header |

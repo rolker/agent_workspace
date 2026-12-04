@@ -587,9 +587,11 @@ done
 # gone, not merely unreadable. "Clean" must mean git looked at everything:
 # git status skips a folder it cannot open with a warning and exit 0, which
 # would hide untracked work in it until the chmod below had opened it. A
-# failed status, or one that names a permission denial (C locale, so the
-# text is git's own English), counts as "cannot tell" and is refused like a
-# dirty entry.
+# failed status, or one that exits 0 but writes anything on stderr, counts
+# as "cannot tell" and is refused like a dirty entry; git's first stderr
+# line is shown, never matched (#691: its wording is not a contract). An
+# ignored folder git cannot open writes nothing (git never opens it), so a
+# root-owned build/ does not block removal.
 declare -a DIRTY_DESTS=()
 declare -a UNREAD_DESTS=()
 declare -a UNREAD_WHY=()
@@ -598,8 +600,8 @@ for _i in "${!ENTRY_DESTS[@]}"; do
     [ -n "${ENTRY_OWNERS[$_i]}" ] || continue
     _dest="${ENTRY_DESTS[$_i]}"
     _status_rc=0
-    _porcelain="$(LC_ALL=C git -C "$_dest" status --porcelain 2>"$_status_err")" || _status_rc=$?
-    if [ "$_status_rc" -ne 0 ] || grep -q 'Permission denied' "$_status_err"; then
+    _porcelain="$(git -C "$_dest" status --porcelain 2>"$_status_err")" || _status_rc=$?
+    if [ "$_status_rc" -ne 0 ] || [ -s "$_status_err" ]; then
         UNREAD_DESTS+=("$_dest")
         UNREAD_WHY+=("$(grep -m1 . "$_status_err" || echo "git status exited $_status_rc")")
     elif [ -n "$_porcelain" ]; then
