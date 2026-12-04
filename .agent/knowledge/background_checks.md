@@ -38,7 +38,6 @@ run, a dry run and `mark-wrong` alike).
 | `timeout` | seconds, default 3600. The runner may cut it shorter to keep within the whole run's limit. |
 | `summary` | one line saying what the check looks for |
 | `mark_wrong` | `yes` when the check takes `mark-wrong <id>` |
-| `repo_list` | `optional` when the check can run without the root's repo list (the adapter's `repos` failed or gave nothing): it then gets an empty `BG_REPOS`. Absent, such a check is skipped `no repo list (<message>)`. |
 | `grace` | seconds the check's run gets after the runner's TERM before its KILL, in place of the runner's 30, for the check's own process group only (its timeout's kill-after, the wait after a stop, and the time kept back in its budget). 1 to 90 (`MAX_CHECK_GRACE`): a larger value is clamped with a warning, one that is not a whole number is ignored with a warning. What the check leaves behind, the snapshots and the probes keep the runner's 30, so a stop still ends inside the nightly unit's `TimeoutStopSec` (240: 90 + 30 + 60 + 30 = 210). |
 
 `<check> run` runs in `$BG_OUT` with stdin from `/dev/null`, and gets:
@@ -99,9 +98,7 @@ seconds of the run would be left for it, after the time kept back for the backst
 and the kill grace; also when describe or a probe had no time left to start), `no model set`, `model <name> not installed` (the model
 server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`. A
 check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run
-time limit (<n>s)` as the message when the adapter was still listing at the deadline; when time is
-left, a check whose describe says `repo_list: optional` still runs, with an empty `BG_REPOS` and the
-backstop watching the root's own folder. The check
+time limit (<n>s)` as the message when the adapter was still listing at the deadline. The check
 itself says the rest, such as `no items` (the root has no issues and no roadmap rows) and
 `no issue list` (no issue reader fits the root).
 

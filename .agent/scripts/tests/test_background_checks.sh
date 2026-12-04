@@ -700,18 +700,15 @@ test_repos_many() {
 }
 
 test_repos_adapter_failure() {
-    echo "TEST: adapter repos fails: a check that needs the list is skipped (no repo list); one whose describe says repo_list: optional runs with an empty list"
+    echo "TEST: adapter repos fails: every check of the root is skipped: no repo list"
     local d
     d="$(make_sandbox)"
     mkcheck "$d" nothing 'needs:\n' '        exit 0'
-    mkcheck "$d" optional 'needs:\nrepo_list: optional\n' '        wc -c < "$BG_REPOS" > "$BG_STATE/size"'
     settings "$d"
-    make_colcon_project "$d" "example nothing optional" 0 >/dev/null
+    make_colcon_project "$d" "example nothing" 0 >/dev/null
     bg "$d" run >/dev/null 2>&1
     assert_contains "example skipped" "skipped: no repo list (ERROR: no package repos found" "$(st "$d" tiered example)"
     assert_contains "nothing skipped" "skipped: no repo list (" "$(st "$d" tiered nothing)"
-    assert_eq "optional ran" "ran: " "$(st "$d" tiered optional)"
-    assert_eq "optional got an empty list" "0" "$(tr -d ' ' < "$d/store/tiered/state/optional/size" 2>&1)"
 }
 
 # ---- Backstop ----

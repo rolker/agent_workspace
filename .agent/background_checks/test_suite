@@ -27,9 +27,7 @@
 #      test_suite_command. A root with none is skipped (75, "no test
 #      command for this root").
 #   2. The repository: a project's test_suite_repo (owner/repo, address
-#      https://github.com/<owner>/<repo>.git; describe then says
-#      `repo_list: optional`, so the check runs even when the adapter's
-#      repos fails), else the repo of BG_REPOS
+#      https://github.com/<owner>/<repo>.git), else the repo of BG_REPOS
 #      that is the root's own directory, and its
 #      public address: its first origin URL in the repo's own config
 #      (read-only `git config --local --get-all`, no insteadOf rewriting,
@@ -875,8 +873,6 @@ case "${1:-}" in
         if [ "$PROJECT" -eq 1 ]; then
             printf 'needs:\ntimeout: %s\ngrace: %s\nsummary: the project'"'"'s test_suite_command on %s, cloned from %s into a sandboxed copy\n' \
                 "$TIMEOUT" "$(( KILL_GRACE + RUNNER_EXTRA ))" "${P_BRANCH:-its default branch}" "${P_REPO:-its public address}"
-            # With test_suite_repo set the repo list is not read.
-            [ -z "$P_REPO" ] || printf 'repo_list: optional\n'
         else
             printf 'needs:\ntimeout: %s\ngrace: %s\nsummary: the root'"'"'s test suite on its default branch, cloned from its public address into a sandboxed copy\n' \
                 "$TIMEOUT" "$(( KILL_GRACE + RUNNER_EXTRA ))"
