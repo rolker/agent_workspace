@@ -206,3 +206,21 @@ Round-1 findings: all three fixed. Marks are built from $$ and the pid comes fro
 - [x] (must-fix) test_leftover_of_a_killed_run_reaped sends KILL to $pid after the check's reaper has already killed it. Bash collects a finished background child without waiting, so the pid may already belong to another process. Drop the kill; keep the wait and the `: > "$d/pids"` (Claude adversarial, gemini) — `.agent/scripts/tests/test_test_suite_check.sh:921`
 - [x] (suggestion) The exit cleanup sends KILL to every pid in the fixtures' pid files, minutes after the check reaped them, so a reused pid can be hit (older code). Before killing, check that the pid still carries a TEST_SUITE_RUN_MARK, or clear each pid file at the end of its test — `.agent/scripts/tests/test_test_suite_check.sh:76-82`
 - [x] (suggestion) Make the reap tests prove what they claim. In test_reap_spares_another_runs_mark, start a worker carrying $stale and assert it is reaped while $other survives (codex). In test_leftover_of_a_killed_run_reaped, assert that `marked "$mark"` finds $pid before run_check and is empty after — `.agent/scripts/tests/test_test_suite_check.sh:271-283,909-916`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-706 at `c627a04d`
+**Addressed**: Local Review (Pre-Push) at `5dd001b8` (2026-12-04 18:31 -05:00)
+**Commits**: `c10033b1`, `3dc818e6`, `c627a04d`
+
+### Actions
+- [x] (must-fix) test_leftover_of_a_killed_run_reaped no longer sends KILL to the pid the check reaped; the wait and the cleared pid file stay — `.agent/scripts/tests/test_test_suite_check.sh` (`c10033b1`)
+- [x] (suggestion) New `end_pidfiles`, run after every test (in the test loop) and at exit: it signals a pid only while `/proc/<pid>/environ` still holds a `TEST_SUITE_RUN_MARK`, then clears the file. The fake server now starts with `TEST_SUITE_RUN_MARK=$$.server` so it is still stopped — `.agent/scripts/tests/test_test_suite_check.sh` (`3dc818e6`)
+- [x] (suggestion) test_reap_spares_another_runs_mark starts a worker carrying the stale mark and asserts it is reaped while the other run's process is still found by its mark; test_leftover_of_a_killed_run_reaped asserts the leftover carries the killed run's mark before the run and nothing carries it after — `.agent/scripts/tests/test_test_suite_check.sh` (`c627a04d`)
+
+### Tests
+- Two copies of `test_test_suite_check.sh` started together: A `=== Results: 228 passed, 0 failed ===`, B `=== Results: 228 passed, 0 failed ===`, both exit 0. In each, the four reap assertions passed: the other mark's process is alive, the stale mark's leftover is reaped, the leftover carries the killed run's mark, and nothing carries it afterwards. No `sleep` or `python3` processes were added: `sleep` 3 before and 3 after, `python3` 2 before and 1 after.
+- `test_background_checks.sh`, whole: `=== Results: 283 passed, 0 failed ===`.
