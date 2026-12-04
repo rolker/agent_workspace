@@ -352,10 +352,20 @@ No full local pass (owner's decision, 2026-12-04). The branch merges cleanly wit
 No pull-request reviews or conversation comments (no Copilot requested; workspace CI runs only on pushes to main, so no checks ran on this head). The five open suggestions of the Local Review (cold read by Codex, approved, 0 must-fix) were checked against the code at this head; all five still apply and none is a false positive. None is must-fix.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `2605b52`) A local origin path shaped like the test fixtures' (.../fake_remotes/github.com/<owner>/<repo>) on a real checkout is taken as that public repo; accept it only under the test hook (extract_gh_slug in _issue_helpers.sh:56 matches any absolute path with that shape) — `.agent/background_checks/test_suite:223`
-- [ ] (suggestion, Local Review @ `2605b52`) The first origin value is cut at its first newline, so a value with an embedded newline yields its first line as the URL; read with `--null` and validate the whole value — `.agent/background_checks/test_suite:222`
-- [ ] (suggestion, Local Review @ `2605b52`) known_failure cuts the whole note at 200 characters, so a very long branch name pushes out the sha and dates; shorten the branch name alone — `.agent/background_checks/test_suite:371`
-- [ ] (suggestion, Local Review @ `2605b52`) The anonymous-clone test's control clones inherit the caller's proxy, XDG_CONFIG_HOME and system git config; give them an explicit environment — `.agent/scripts/tests/test_test_suite_check.sh:452`
-- [ ] (suggestion, Local Review @ `2605b52`) Plan step 4 (plan.md:42-43) says a private repository's failure reason tells the owner to switch the check off for that root; the reason carries only git's line; add the hint for an auth failure — `.agent/background_checks/test_suite:327`
+- [x] (suggestion, Local Review @ `2605b52`) A local origin path shaped like the test fixtures' (.../fake_remotes/github.com/<owner>/<repo>) on a real checkout is taken as that public repo; accept it only under the test hook (extract_gh_slug in _issue_helpers.sh:56 matches any absolute path with that shape) — `.agent/background_checks/test_suite:223` (deferred: issue #704, at the owner's merge answer)
+- [x] (suggestion, Local Review @ `2605b52`) The first origin value is cut at its first newline, so a value with an embedded newline yields its first line as the URL; read with `--null` and validate the whole value — `.agent/background_checks/test_suite:222` (deferred: issue #704, at the owner's merge answer)
+- [x] (suggestion, Local Review @ `2605b52`) known_failure cuts the whole note at 200 characters, so a very long branch name pushes out the sha and dates; shorten the branch name alone — `.agent/background_checks/test_suite:371` (deferred: issue #704, at the owner's merge answer)
+- [x] (suggestion, Local Review @ `2605b52`) The anonymous-clone test's control clones inherit the caller's proxy, XDG_CONFIG_HOME and system git config; give them an explicit environment — `.agent/scripts/tests/test_test_suite_check.sh:452` (deferred: issue #704, at the owner's merge answer)
+- [x] (suggestion, Local Review @ `2605b52`) Plan step 4 (plan.md:42-43) says a private repository's failure reason tells the owner to switch the check off for that root; the reason carries only git's line; add the hint for an auth failure — `.agent/background_checks/test_suite:327` (deferred: issue #704, at the owner's merge answer)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 17:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner answered "Merge" with 5 suggestions open, deferred to issue #704, opened by the host on that answer. The cold read ran (Codex). No full local pass, by his decision of 2026-12-04.
