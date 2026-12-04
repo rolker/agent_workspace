@@ -1186,6 +1186,20 @@ test_project_summary_lists_not_arrays() {
     assert_eq "the key is the sha alone (no repos read)" "$(upsha "$d")" "$(jq -r .id "$d/out/findings.jsonl")"
 }
 
+test_project_summary_no_distro() {
+    echo "TEST: a schema-1 summary.json with no usable distro: the finding says so and falls back to the exit code and the log"
+    local d sum v
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    echo 1 > "$d/prc"
+    for v in '[]' '[{"name": 3}, "x"]'; do
+        jq -n --argjson d "$v" '{schema: 1, distros: $d}' > "$d/psum"
+        prun "$d"
+        sum="$(jq -r .summary "$d/out/findings.jsonl")"
+        assert_contains "$v: says so" "The test command exited 1 and its summary.json lists no usable distro, so the finding is made from the exit code" "$sum"
+        assert_contains "$v: with the log's last line" "the last line of the log" "$sum"
+    done
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1320,6 +1334,7 @@ ALL_TESTS=(
     test_project_exit4_long_reason
     test_project_exit4_silent
     test_project_summary_lists_not_arrays
+    test_project_summary_no_distro
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )

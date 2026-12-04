@@ -796,6 +796,13 @@ cmd_run() {
         if [ -n "$SUMMARY" ]; then
             cp -f "$SUMMARY_SNAP" "$BG_STATE/failing.summary.json" 2>/dev/null || true
             note="$note; summary: $BG_STATE/failing.summary.json"
+        fi
+        # A summary with no usable distro says nothing per distro: the
+        # finding falls back to the exit code and the log, as without one.
+        if [ -n "$SUMMARY" ] && [ "$(jq '.distros | length' <<< "$SUMMARY")" -eq 0 ]; then
+            SUMMARY_WHY="its summary.json lists no usable distro"
+        fi
+        if [ -z "$SUMMARY_WHY" ]; then
             summary="$summary$(distro_summary)"
         else
             summary="${summary}The test command exited $RC and $SUMMARY_WHY, so the finding is made from the exit code: $(command_output "$log" | tail -n 3 | clean 300)"
