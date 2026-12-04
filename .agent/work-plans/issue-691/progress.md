@@ -293,3 +293,23 @@ Not in this pass: the seventh site (`merge_pr.sh:463` query_pr), which waits for
 - test_sitrep_background.sh: 108 passed, 0 failed; test_script_tests_hook_scope.sh: 464 passed, 0 failed
 - test_worktree_remove.sh: 142 passed, 0 failed
 Full pass left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 14:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-691 at `3de0be14`
+**Base**: main
+**Depth**: Standard (reason: fix round classified on the whole diff, governance file plus merge_pr.sh; focus on the fix diff since 7dccd327)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+All six round-1 suggestions are addressed. Lead checked: the git log probe with --max-count=0 still rejects a bad ERE (rc 128 on git 2.53); the run's own pushes (line 1482) come before HEAD_NOW is read (1810), so the head re-read cannot refuse the run's own commits. Suites run: test_merge_pr_gate.sh 257 passed (mr-1..mr-7), test_sitrep_background.sh 108, test_done_not_closed.py 119, test_worktree_remove.sh 142, test_package_issue_loop.sh 228; all 0 failed. Cross-model: gemini and codex completed. Codex rated findings 1-2 below must-fix; downgraded because the first merge was already unbound before this branch and an empty HEAD_NOW needs both the fetch and the gh read to fail. Dropped: Gemini's no-op negative check (it is not a no-op: the old wording is not a substring of the new), empty `_first` (it returns "no message"), and Codex's grep.threads config failure (contrived). The seventh site (merge_pr.sh query_pr) still needs its follow-up issue before merge.
+
+### Findings
+- [ ] (suggestion) With HEAD_NOW empty, the retry skips the head check and runs without --match-head-commit; bind it to CI_TARGET_SHA or refuse. A head unreadable after the failure exits with the "head moved" message, which the header's "network failure waits ... before its single retry" contradicts: give it its own message and align the comment — `.agent/scripts/merge_pr.sh:2535`
+- [ ] (suggestion) The first merge is still unbound; pass --match-head-commit "$HEAD_NOW" there too, or open a follow-up issue (this gap predates the branch) — `.agent/scripts/merge_pr.sh:2521`
+- [ ] (suggestion) For a cross-repository PR, _current_head reads origin/$PR_BRANCH, which can be a same-named upstream branch; now that it feeds --match-head-commit, use headRefOid when PR_CROSS_REPO is true (fails safe: a valid retry is refused) — `.agent/scripts/merge_pr.sh:1797`
+- [ ] (suggestion) Stale test comment "only the walk up finds it": the walk-up is gone, replaced by lstat's errno — `.agent/scripts/tests/test_sitrep_background.sh:273`
