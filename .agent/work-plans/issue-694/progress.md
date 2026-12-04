@@ -117,3 +117,48 @@ The route is the project's proposal: a per-project setting naming the test comma
 **Plan**: `.agent/work-plans/issue-694/plan.md` at `22515483`
 
 test_suite runs a project's own command from five per-project settings (test_suite_command, test_suite_repo, test_suite_branch, test_suite_timeout default 3600, test_suite_grace default 10, max 70), passing `--out <dir> --deadline <epoch> --jobs 4` in the clean environment plus XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS; exit 0 pass, 1/3 a tests-failed finding, 2/124 failed with a reason, 143 stopped; summary.json (schema 1) feeds the finding summary, counts and a key that includes member-repo commits. The runner gives describe the root and honours an optional `grace:` up to 90 s, which keeps TimeoutStopSec 240. Switch-on and the run-limit raise are the owner's, after #457's script is measured by hand. Draft PR not made: the host owns every push.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 17:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #694 — Nightly test-suite check for projects, project11 first, so their merges need not wait for GitHub CI
+**Plan**: `.agent/work-plans/issue-694/plan.md` at `22515483`
+**Branch**: `feature/issue-694`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One workspace PR: one check, the runner's describe, five keys, tests, docs. The switch-on is left to the owner. |
+| Issue alignment | Needs work | It covers the review's actions (route, repo and branch settings, per-root timeout, cleanup, environment, exit map, member-repo key). The host's two answers change it: exit 2 now makes a finding, and a passing night gets one line. The second needs a contract channel the plan lacks (finding 1). Serves: "Trust, control and information (merges without waiting on GitHub CI, with the same care); `docs/design.md#background-checks`". Checked: the README goal heading exists (line 50) and `## Background checks` is in design.md (line 1144). |
+| File targeting | Needs work | `background_checks_timer.sh` (header) and `tests/test_background_checks_timer.sh` (`test_stop_timeout_derivation`) are missing (finding 3). `sitrep_background.sh` and its test are needed for the passing line (finding 1). |
+| Consequences | Needs work | Same as File targeting. The summary.json and exit-code contract has to go back to #457 with the exit-2 change. |
+| Principle alignment | Needs work | Keep one current design and Verify before claiming: the isolation text (finding 4). The no-project-names rule (design.md rules row, line 212): the knowledge note (finding 5). |
+| ADR compliance | Good | ADR-0003: no project name or podman in the code. ADR-0011: not triggered; checked that the five keys are in neither `unused_settings` nor `registration_refused`. ADR-0013 and ADR-0017: addressed. |
+| ROS conventions | N/A | Workspace plan; ROS stays in the project's script. |
+
+### Findings
+
+1. **[Issue alignment]** Answer (2), one line on a passing night, has no way through today's contract. The runner clears `reason` for a check that ran (`background_checks.sh` ~844: `status=ran; reason=""`). `counts.json` holds numbers only, so it cannot carry a sha or a distro result. The plan needs a named channel, for example `$BG_OUT/note` read only for `ran`. That means changes in the runner (results.json field), `sitrep_background.sh` (the `background_check=` line or a new key), the knowledge note's contract, and tests in `test_background_checks.sh` and `test_sitrep_background.sh`. The answer itself is sound: one line, taken from summary.json when it is there and left out otherwise.
+2. **[Issue alignment]** Answer (1) is sound: exit 2 is a check that ran with a finding labelled "setup or build failed", keyed like a test failure (first_seen kept), and a failure of the check itself stays `failed` with no finding. It holds only if exit 2 means the branch. The project's script also has a run lock it shares with hand runs, plus podman, cache and network setup. A night that overlaps a hand run, or a host with podman broken, would then raise a finding against the branch. The plan should (a) rewrite the exit-map bullet and the tests for this answer, and (b) put in the contract sent to #457 that the script's own environment problems (lock held, podman or cache unusable) use another exit code, which the check maps to `failed` with no finding.
+3. **[File targeting / arithmetic]** The plan's 90 + 30 + 60 + 30 = 210 s holds only if the per-check grace replaces just the group's kill-after. The runner's stop path also waits a grace for leftovers (header lines 47-49). If that wait also takes the check's grace, the stop is 90 + 90 + 60 + 30 = 270 s, over `TimeoutStopSec=240`. The plan should say the leftovers' wait stays `GRACE`. It should also add a `MAX_CHECK_GRACE=90` constant that `test_stop_timeout_derivation` in `test_background_checks_timer.sh` reads (today it reads only `GRACE`, so the 3 x grace + cap bound would miss a 90 s grace), and update `background_checks_timer.sh`'s Time limits header. On the check's side, give KEEP's formula: it has to cover the KILL after the command's grace, the 5 s reap and the copy's removal (for example KEEP = grace + 50). Then `--deadline` = BG_DEADLINE − KEEP − grace, and the check's KILL lands before the runner's cut. The rest fits: grace max 70, describe `grace:` 70 + 20 = 90, which is inside the 1-90 clamp. `TimeoutStartSec` = run limit + 600 follows the owner's raise.
+4. **[Principle alignment]** The allow-list holds no credential as a value. Still, `XDG_RUNTIME_DIR` and the session bus lead to the user's agent sockets (ssh or gpg agent, keyring) and to the Secret Service, where `gh` may keep its token. design.md lines 1221-1227 say the command runs "with no token or ssh agent… through its environment", which would no longer hold as written. Two changes. Drop `DBUS_SESSION_BUS_ADDRESS`: the script derives it from `XDG_RUNTIME_DIR/bus` (scratchpad facts), so only what's needed. And have the design bullet and the note say plainly that the runtime directory reaches the user's session sockets, the same uid could reach them by path, and the environment is not a security boundary.
+5. **[Principle alignment]** The knowledge note and design text have to use synthetic names (design.md rules row: "Nothing committed to the workspace names a particular project"). The contract section of the plan has project11 asides (`~/.cache/project11-nightly`) and "measured cost to be filled from the hand run". Keep the project's figures in the progress log and on #457, not in the note. The workspace code passes this rule: nothing in it names the project.
+6. **[Consequences]** Should-fix: the podman kill proof the checkpoint asked for is the owner's step 6, after merge. `Closes #694` would close the issue before it is done. Use `Part of #694` and leave a box for the owner's run, or keep the issue open until the run is recorded. Step 6's `"background_checks=... test_suite"` should name the full value to set.
+
+Checked and fine: the switch-on steps (setting, run-limit raise, timer reinstall, TERM-and-`podman ps` run) belong to the owner and no agent runs them. The default timeout of 3600 and run limit of 7200 are safe before the measurement: the project is skipped while `test_suite_command` is unset, and a command set without a timeout is cut as `failed: stopped at its deadline`, with no finding.
+
+### Summary
+
+The design is sound and keeps workspace code free of any project type. Four items must change before implementation: a channel for the passing-night line, the exit-2 finding with a separate code for the script's own environment problems, which grace the stop arithmetic uses (with the timer test that holds it), and an honest isolation text without the bus variable.
+
+### Recommended Actions
+
+- [ ] Add a "ran" note channel (runner, results.json, sitrep_background.sh, note, tests) for the passing-night line.
+- [ ] Rewrite the exit map for exit 2 as a "setup or build failed" finding; ask #457 for a separate exit code for its own environment problems.
+- [ ] State that the leftovers' wait keeps `GRACE`; add `MAX_CHECK_GRACE` to the runner and to `test_stop_timeout_derivation`; update the timer header; give KEEP's formula.
+- [ ] Drop `DBUS_SESSION_BUS_ADDRESS`; correct design.md's "no token or ssh agent" text for the runtime directory.
+- [ ] Synthetic names in the knowledge note; `Part of #694` (or an owner box) until the kill proof is recorded.
