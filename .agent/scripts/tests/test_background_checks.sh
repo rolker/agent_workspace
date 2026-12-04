@@ -1536,23 +1536,11 @@ test_no_card_probe_after_signal_in_model_probe() {
     printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
     chmod +x "$d/card"
     # A stub curl stands in for the model server: it answers that the
-    # model is installed, then sends TERM to the runner while the probe is
-    # still running. The runner is its farthest ancestor whose command line
-    # is exactly `bash <path>/.agent/scripts/background_checks.sh run` (the
-    # command substitution's subshell has the same command line). The runner handles the signal once the probe
-    # returns, with the model found.
+    # model is installed, then sends TERM to the sandbox's runner while the
+    # probe is still running (signal_runner_lines). The runner handles the
+    # signal once the probe returns, with the model found.
     mkdir -p "$d/stubbin"
-    cat > "$d/stubbin/curl" <<'EOF'
-#!/usr/bin/env bash
-echo '{"models":[{"name":"m","model":"m"}]}'
-pid=$PPID; runner=""
-while [ "$pid" -gt 1 ]; do
-    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
-    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
-    pid="$(awk '{print $4}' "/proc/$pid/stat")"
-done
-[ -z "$runner" ] || kill -TERM "$runner"
-EOF
+    { echo '#!/usr/bin/env bash'; echo "echo '{\"models\":[{\"name\":\"m\",\"model\":\"m\"}]}'"; signal_runner_lines "$d"; } > "$d/stubbin/curl"
     chmod +x "$d/stubbin/curl"
     settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
     rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
@@ -1561,16 +1549,24 @@ EOF
     assert_eq "skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
 }
 
-# A stub that sends TERM to the runner: its farthest ancestor whose
-# command line is exactly `bash <path>/.agent/scripts/background_checks.sh
-# run` (a subshell of the runner has the same command line). Prints the
-# lines to add to a stub script.
+# A stub that sends TERM to the sandbox's runner: its farthest ancestor
+# whose command line is exactly `bash <d>/ws/.agent/scripts/background_checks.sh
+# run`, the path compared whole (a subshell of the runner has the same
+# command line, so the farthest match is the runner itself). Prints the
+# lines to add to a stub script; takes the sandbox <d>.
+#
+# Rule for every test: a test signals only what it started, by pid or by
+# its own sandbox's exact path, never by a pattern. The nightly run runs
+# this suite inside the real runner, whose command line has the same shape
+# (#706).
 signal_runner_lines() {
+    local d="$1"
+    printf 'want=%q\n' "$d/ws/.agent/scripts/background_checks.sh"
     cat <<'EOF'
 pid=$PPID; runner=""
 while [ "$pid" -gt 1 ]; do
     mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
-    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    if [ "${#argv[@]}" -eq 3 ] && [ "${argv[1]}" = "$want" ] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
     pid="$(awk '{print $4}' "/proc/$pid/stat")"
 done
 [ -z "$runner" ] || kill -TERM "$runner"
@@ -1585,7 +1581,7 @@ test_signal_during_probe_is_interrupted() {
     mkcheck "$d" modeler 'needs: model\n' '        exit 0'
     printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
     mkdir -p "$d/stubbin"
-    { echo '#!/usr/bin/env bash'; signal_runner_lines; echo 'exit 7'; } > "$d/stubbin/curl"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines "$d"; echo 'exit 7'; } > "$d/stubbin/curl"
     chmod +x "$d/stubbin/curl"
     settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
     rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
@@ -1595,12 +1591,45 @@ test_signal_during_probe_is_interrupted() {
     # card: the card command signals the runner and reads busy.
     d="$(make_sandbox)"
     mkcheck "$d" carder 'needs: card\n' '        exit 0'
-    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines; } > "$d/card"
+    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines "$d"; } > "$d/card"
     chmod +x "$d/card"
     settings "$d" background_checks=carder "background_card_command=$d/card"
     rc=0; bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "card: the runner exits 143" "143" "$rc"
     assert_eq "card: interrupted, not 'card busy'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+}
+
+test_signal_stub_spares_an_outer_runner() {
+    echo "TEST: the signalling stub stops its own sandbox's runner, never an outer runner (#706)"
+    local d rc outer
+    # The nightly run runs this suite inside the real runner, whose command
+    # line has the same shape as the sandbox runner's. A decoy stands in
+    # for it: a script at another <path>/.agent/scripts/background_checks.sh,
+    # started as `bash <path> run`, that starts the sandbox runner (bg's
+    # directory and environment, repeated) and records a TERM it receives.
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    mkdir -p "$d/stubbin"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines "$d"; echo 'exit 7'; } > "$d/stubbin/curl"
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    outer="$d/outer/.agent/scripts/background_checks.sh"
+    mkdir -p "$(dirname "$outer")"
+    {
+        echo '#!/usr/bin/env bash'
+        printf 'trap %q TERM\n' "touch $(printf %q "$d/outer_signalled")"
+        printf 'cd %q || exit 1\n' "$d/ws"
+        printf 'rc=0; BG_CHECKS_DIR=%q ROS_ROOT_DIR=%q PATH=%q %q run >/dev/null 2>&1 || rc=$?\n' \
+            "$d/checks" "$d/rosroot" "$d/stubbin:$PATH" "$d/ws/.agent/scripts/background_checks.sh"
+        printf 'echo "$rc" > %q\n' "$d/inner_rc"
+    } > "$outer"
+    chmod +x "$outer"
+    rc=0; bash "$outer" run || rc=$?
+    assert_eq "the decoy finished" "0" "$rc"
+    assert_eq "the sandbox runner exits 143" "143" "$(cat "$d/inner_rc" 2>/dev/null || echo none)"
+    assert_eq "the sandbox runner was interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+    assert_eq "the outer runner was not signalled" "no" "$([ -e "$d/outer_signalled" ] && echo yes || echo no)"
 }
 
 test_card_probe_worker_does_not_hold_the_run() {
@@ -1723,6 +1752,7 @@ ALL_TESTS=(
     test_no_probe_after_signal
     test_no_card_probe_after_signal_in_model_probe
     test_signal_during_probe_is_interrupted
+    test_signal_stub_spares_an_outer_runner
     test_card_probe_worker_does_not_hold_the_run
     test_runner_does_not_fetch
     test_runner_drops_test_suite_hooks
