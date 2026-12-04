@@ -702,18 +702,17 @@ test_systemd_analyze_verify() {
     fi
     new_ws
     tm -- install
-    # Reads the two files only; HOME and XDG_CONFIG_HOME point into the
-    # sandbox, so its user search path is the sandbox's. XDG_RUNTIME_DIR is
-    # a short folder directly under /tmp, not under the sandbox: verify
-    # also loads the system's own user socket units, whose socket paths
-    # under it must fit the socket path limit (about 108 bytes), which a
-    # long TMPDIR (as under run_script_tests.sh) exceeds.
-    local runtime
-    runtime="$(mktemp -d /tmp/bgv.XXXXXX)"
+    # Reads the two files only; HOME, XDG_CONFIG_HOME and XDG_RUNTIME_DIR
+    # point into the sandbox, so its user search path is the sandbox's.
+    # verify also loads the machine's own user socket units; under a long
+    # TMPDIR (as under run_script_tests.sh) their socket paths in the
+    # sandbox runtime dir pass the socket path limit (about 108 bytes) and
+    # verify reports those units ("File name too long ... Refusing"), still
+    # exiting 0. That is why only lines naming our two units are judged.
+    mkdir -p "$SANDBOX/runtime"
     out="$(cd "$UNITS" && /usr/bin/env -i HOME="$HOME_SB" XDG_CONFIG_HOME="$CFG" \
-        XDG_RUNTIME_DIR="$runtime" PATH="$LINKS:$GOOD_DIRS" \
+        XDG_RUNTIME_DIR="$SANDBOX/runtime" PATH="$LINKS:$GOOD_DIRS" \
         "$sa" --user verify "$UNITS/$SVC_NAME" "$UNITS/$TMR_NAME" 2>&1)" || rc=$?
-    rm -rf "$runtime"
     assert_eq "verify exits 0 (output: ${out:-none})" "0" "$rc"
     # Only what verify says about our two units is judged; a line about
     # another unit of the machine's is shown, not failed.
