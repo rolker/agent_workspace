@@ -1032,26 +1032,54 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
     'issue 696 removed both.'
 # Issue 696: nothing that drives the loop, and no current design text,
 # keeps the host's full pass. The checks look for its structural markers,
-# not for phrases: the `Full pass:` record field, the step heading "The full
-# pass again", the trial worktree's name `trial-merge-issue`, and the
-# `**Addressed**: host full pass` form. Files whose old text held none of
-# these are pinned elsewhere: the orchestrator's table rows (above),
-# dispatch_phase.sh's handoff (test_dispatch_phase.sh), design.md's
-# Review loop and Merge gate (positively, below; it stays in the loop so a
-# marker cannot come back). design.md's change log keeps its history, so
-# only the text before "## Change log" is read.
+# not for phrases: the pass's own command (`pre-commit run`, or the main
+# checkout's `.venv/bin/pre-commit`; main's run-issue had it once, and a
+# dispatched pass is told by the handoff, never these files, to run no such
+# command), the `Full pass:` record field, the step heading "The full pass
+# again", the trial worktree's name `trial-merge-issue`, and the
+# `**Addressed**: host full pass` form. dispatch_phase.sh's handoff is
+# pinned by test_dispatch_phase.sh. design.md's change log keeps its
+# history, so only the text before "## Change log" is read; its Review loop
+# and Merge gate are also pinned positively.
 has "$WS_ROOT/docs/design.md" "design.md: the review loop and the merge gate say the host runs no local pass (issue 696)" \
     'The host runs no full local pre-commit pass, before the push or before the merge (owner, 2026-12-04, issue 696' \
     'The workspace is on `never` with no local pass before the merge (issue 696)'
-for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md"; do
+host_pass_markers() {  # <file>: prints the markers of the host's full pass it holds
+    sed '/^## Change log/,$d' "$1" | tr '\n' ' ' | tr -s ' ' \
+        | grep -oE 'pre-commit run|\.venv/bin/pre-commit|Full pass:|The full pass again|trial-merge-issue|\*\*Addressed\*\*: host full pass' \
+        | sort -u | paste -sd, -
+}
+for f in "$RI" "$AF" "$ORCH" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md"; do
     rel="${f#"$WS_ROOT"/}"
-    flat="$(sed '/^## Change log/,$d' "$f" | tr '\n' ' ' | tr -s ' ')"
-    if grep -qE 'Full pass:|The full pass again|trial-merge-issue|\*\*Addressed\*\*: host full pass' <<< "$flat"; then
-        fail "issue 696: $rel still has a marker of the host's full pass (Full pass:, The full pass again, trial-merge-issue, **Addressed**: host full pass)"
+    found="$(host_pass_markers "$f")"
+    if [[ -n "$found" ]]; then
+        fail "issue 696: $rel still has a marker of the host's full pass ($found)"
     else
         pass "issue 696: $rel has no marker of the host's full pass"
     fi
 done
+# The check itself catches a host pass written back in other words: a
+# scratch run-issue with a host step that runs the command before the push
+# (the round-2 review's case), and main's run-issue.
+MUT="$(mktemp)"
+{ cat "$RI"; printf '%s\n' '' '### 7b. Before the push' '' \
+    'The host runs every hook over the branch once, with no SKIP:' \
+    '`.venv/bin/pre-commit run --files $(git diff --name-only origin/main...HEAD)`'; } > "$MUT"
+if [[ -n "$(host_pass_markers "$MUT")" ]]; then
+    pass "issue 696: the marker check fails a run-issue whose host runs pre-commit before the push"
+else
+    fail "issue 696: the marker check missed a run-issue whose host runs pre-commit before the push"
+fi
+if git -C "$WS_ROOT" cat-file -e "main:.claude/skills/run-issue/SKILL.md" 2>/dev/null \
+    && git -C "$WS_ROOT" show "main:.claude/skills/run-issue/SKILL.md" > "$MUT" 2>/dev/null \
+    && ! grep -qF 'issue 696' "$MUT"; then
+    if [[ -n "$(host_pass_markers "$MUT")" ]]; then
+        pass "issue 696: the marker check fails main's run-issue from before the change"
+    else
+        fail "issue 696: the marker check passes main's run-issue from before the change"
+    fi
+fi
+rm -f "$MUT"
 # One wording for the nightly check (issue 696 review): "where it is
 # switched on", never "once it is on" or "where one is on".
 for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" "$WS_ROOT/.agent/scripts/ci_wait.sh" "$SKILLS/onboard-project/SKILL.md"; do
