@@ -471,6 +471,17 @@ test_fetch_updates_origin_and_passes_ok() {
     # A configured refspec beyond the branches: the runner's explicit one
     # replaces it.
     gitq -C "$d/ws" config --add remote.origin.fetch '+refs/notes/*:refs/notes/*'
+    # A configured mapping of the default branch (applied alongside a
+    # command-line refspec unless --refmap= is given), pruning switched on,
+    # a local tag, branch and stale origin ref that pruning would delete.
+    gitq -C "$d/ws" config --add remote.origin.fetch '+refs/heads/main:refs/heads/mirror'
+    gitq -C "$d/ws" config fetch.prune true
+    gitq -C "$d/ws" config fetch.pruneTags true
+    gitq -C "$d/ws" tag local-tag
+    gitq -C "$d/ws" branch keep
+    gitq -C "$d/ws" update-ref refs/remotes/origin/gone HEAD
+    local outside_before
+    outside_before="$(git -C "$d/ws" for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/remotes/origin/' || true)"
     new="$(git -C "$other" rev-parse HEAD)"
     mkfetchcheck "$d"
     settings "$d" "background_checks=fetchseen"
@@ -486,9 +497,14 @@ test_fetch_updates_origin_and_passes_ok() {
     assert_eq "the check ran (backstop quiet)" "ran: " "$(st "$d" _workspace fetchseen)"
     assert_eq "the backstop's snapshot of the main checkout is the same across the fetch" "$before" "$after"
     assert_eq "no FETCH_HEAD written" "no" "$([ -e "$d/ws/.git/FETCH_HEAD" ] && echo yes || echo no)"
-    assert_eq "no tag fetched" "" "$(git -C "$d/ws" tag)"
+    assert_eq "no tag fetched, the local tag kept" "local-tag" "$(git -C "$d/ws" tag)"
+    assert_eq "no ref outside refs/remotes/origin/ changed" "$outside_before" \
+        "$(git -C "$d/ws" for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/remotes/origin/' || true)"
+    assert_eq "the configured mapping not applied (no refs/heads/mirror)" "no" \
+        "$(git -C "$d/ws" rev-parse --verify --quiet refs/heads/mirror >/dev/null && echo yes || echo no)"
+    assert_eq "nothing pruned (stale origin ref kept)" "yes" \
+        "$(git -C "$d/ws" rev-parse --verify --quiet refs/remotes/origin/gone >/dev/null && echo yes || echo no)"
     assert_eq "the configured extra refspec not used" "" "$(git -C "$d/ws" for-each-ref refs/notes)"
-    assert_eq "only origin's refs moved" "" "$(git -C "$d/ws" for-each-ref --format='%(refname)' | grep -v '^refs/remotes/origin/' | grep -v '^refs/heads/main$' || true)"
 }
 
 test_fetch_failure_is_passed_on() {
@@ -515,6 +531,12 @@ test_fetch_failure_is_passed_on() {
     PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
     assert_contains "core.sshCommand's key kept" "-i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
     assert_contains "and batch mode" "BatchMode=yes" "$(cat "$d/ssh.log" 2>&1)"
+
+    # A configured BatchMode=no loses: batch mode comes first.
+    rm -f "$d/ssh.log"
+    gitq -C "$d/ws" config core.sshCommand "ssh -o BatchMode=no -i $d/deploy_key"
+    PATH="$d/bin:$PATH" bg "$d" run >/dev/null 2>&1 || true
+    assert_contains "BatchMode=yes before the configured BatchMode=no" "-o BatchMode=yes -o BatchMode=no -i $d/deploy_key" "$(cat "$d/ssh.log" 2>&1)"
 
     # A 200 000-character error line: cut, the run not aborted.
     : > "$d/ssh.long"
