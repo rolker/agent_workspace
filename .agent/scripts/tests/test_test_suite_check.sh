@@ -200,13 +200,37 @@ run_check() {
     local d="$1"
     rm -rf "$d/out"; mkdir -p "$d/out"
     RC=0
-    (cd "$d/out" && env ${UNSET_XRD:+-u XDG_RUNTIME_DIR} HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
+    local -a xenv=()
+    [ -z "${XPATH:-}" ] || xenv=(PATH="$XPATH:$PATH")
+    (cd "$d/out" && env ${UNSET_XRD:+-u XDG_RUNTIME_DIR} "${xenv[@]}" HOME="$d/realhome" GH_TOKEN=tok GITHUB_TOKEN=tok SSH_AUTH_SOCK="$d/agent.sock" \
         SSH_ASKPASS="${SSH_ASKPASS-/bin/true}" GIT_SSH_COMMAND="ssh -i $d/realhome/key" \
         BG_ROOT_NAME="${ROOT_NAME:-_workspace}" BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" \
         BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="${WS:-$d/main}" \
         BG_DEADLINE="${DEADLINE:-$(( $(date +%s) + 600 ))}" BG_TEST_SUITE_URL="${URL-file://$d/up.git}" \
         BG_TEST_SUITE_CMD="${CMD-$d/stub $d}" "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") || RC=$?
     REASON="$(cat "$d/out/reason" 2>/dev/null || true)"
+}
+
+# A frozen clock for the check: <d>/bin/date prints <d>/clock for `date
+# +%s` (else the real date), and <d>/bin/git adds <bump> seconds to it on a
+# clone, so the time a clone takes is exact. Use with XPATH="<d>/bin".
+clock_stubs() {  # <d> <epoch> <bump>
+    local d="$1" realdate realgit
+    realdate="$(command -v date)"; realgit="$(command -v git)"
+    mkdir -p "$d/bin"
+    echo "$2" > "$d/clock"
+    cat > "$d/bin/date" <<EOF
+#!/usr/bin/env bash
+if [ "\$#" -eq 1 ] && [ "\$1" = +%s ]; then cat "$d/clock"; else exec "$realdate" "\$@"; fi
+EOF
+    cat > "$d/bin/git" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+    if [ "\$a" = clone ]; then echo \$(( \$(cat "$d/clock") + $3 )) > "$d/clock"; break; fi
+done
+exec "$realgit" "\$@"
+EOF
+    chmod +x "$d/bin/date" "$d/bin/git"
 }
 
 # A new commit on upstream's <branch> (main by default); the main checkout
@@ -1250,6 +1274,39 @@ test_project_exit4_binary_log() {
     assert_contains "the line is the reason" "the test command could not run (exit 4); the cache is locked" "$(cat "$d/stderr")"
 }
 
+test_project_time_boundary() {
+    echo "TEST: a project skips with exactly 2g + 50 seconds left and runs with one more (a frozen clock)"
+    local d t0
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    t0="$(date +%s)"
+    clock_stubs "$d" "$t0" 0
+    # g 10: 2g + 50 = 70.
+    XPATH="$d/bin" DEADLINE=$(( t0 + 70 )) prun "$d"
+    assert_eq "70 s left: skipped (75)" "75" "$RC"
+    assert_eq "70 s left: the reason" "run time limit reached (70s left; this check keeps 70s back for a project whose grace is 10s)" "$REASON"
+    assert_eq "70 s left: never cloned" "no" "$([ -e "$d/seen_args" ] && echo yes || echo no)"
+    XPATH="$d/bin" DEADLINE=$(( t0 + 71 )) prun "$d"
+    assert_eq "71 s left: ran (0)" "0" "$RC"
+    assert_eq "71 s left: the command ran" "yes" "$([ -e "$d/seen_args" ] && echo yes || echo no)"
+}
+
+test_project_skip_after_the_clone() {
+    echo "TEST: a project whose clone took the time left is skipped, never failed, and leaves no copy or mark behind"
+    local d t0
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    t0="$(date +%s)"
+    # 80 s left passes the 70 s check; the clone takes 15 s, leaving the
+    # command 80 - 15 - 60 = 5 <= g.
+    clock_stubs "$d" "$t0" 15
+    XPATH="$d/bin" DEADLINE=$(( t0 + 80 )) prun "$d"
+    assert_eq "skipped (75)" "75" "$RC"
+    assert_eq "the reason" "run time limit reached (no time left to start the tests after the copy was made)" "$REASON"
+    assert_eq "the command never ran" "no" "$([ -e "$d/seen_args" ] && echo yes || echo no)"
+    assert_eq "the copy removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
+    assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1388,6 +1445,8 @@ ALL_TESTS=(
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro
     test_project_too_little_time_skips
+    test_project_time_boundary
+    test_project_skip_after_the_clone
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )
