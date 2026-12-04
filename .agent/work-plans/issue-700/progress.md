@@ -107,3 +107,48 @@ Directions for the plan:
 **Plan**: `.agent/work-plans/issue-700/plan.md` at `7cf516a9`
 
 `test_suite` clones `https://github.com/<slug>.git` (slug from `extract_gh_slug` on the root repo's configured origin; none: skip with the reason) anonymously, full (0.9 s, 19 MB measured), clone first (one sha from the clone; no `last_pass`, no second network read; an unchanged main is re-tested nightly, about 6 minutes); a failed clone, a private repo included, is `could not clone <url>: ...`. The runner's fetch, `BG_FETCH`, the fetch-failed paths and the local-copy guards go; docs say `done_not_closed` reads refs as fresh as the main checkout's last fetch, and strike the owner's old step 1 in the knowledge note. Estimate about 550 lines out, 135 in: simpler.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 16:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #700 — Nightly tests: clone from the public repository, not from the main checkout, and drop the nightly fetch
+**Plan**: `.agent/work-plans/issue-700/plan.md` at `7cf516a9`
+**Branch**: `feature/issue-700`
+**Repository**: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, six files, one component (background checks). |
+| Issue alignment | Good | Covers every Issue Review action and Checkpoint direction: slug URL via `extract_gh_slug`, full clone with measured cost, clone-first chosen and argued, `done_not_closed` staleness stated, #698 not edited, #699 closes. Serves: "Trust, control and information (`README.md#workspace-goals`) ... `docs/design.md#background-checks`" — both anchors exist (README line 50, design.md line 1142). |
+| File targeting | Good | Files match the grep: `BG_FETCH`/`fetch_main`/`FETCH_*` live only in the runner, `test_suite`, the two test files, the knowledge note and `design.md`. `last_pass` has no reader outside `test_suite` and its tests. None of #696's files are touched. |
+| Consequences | Needs work | `failing.json` becomes write-only once the carry path goes (finding 3). |
+| Principle alignment | Needs work | Simpler: confirmed against the code (`fetch_main` + header + constants + call sites are about 100 lines; the fetch tests at `test_background_checks.sh` 433-605 about 175; `test_suite` loses `default_commit`, `strip_userinfo`, the alternates/origin blocks and the BG_FETCH block). But one protection the removed code gave is not carried over (finding 1). |
+| ADR compliance | Good | ADR-0017 (design section in the same PR) and ADR-0013 addressed; no others triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment — must-fix]** The new network clone runs through `gitw`, which replaces only git's config files; it keeps the runner's real `HOME` and environment. Over https that still lets credentials in: libcurl reads `~/.netrc` (git sets `CURLOPT_NETRC` optional), and `GIT_ASKPASS` / `SSH_ASKPASS` / `core.askPass` via `GIT_CONFIG_PARAMETERS` are consulted before `GIT_TERMINAL_PROMPT=0` applies. The deleted `fetch_main` explicitly ran with `env -u SSH_ASKPASS -u GIT_ASKPASS -u SSH_ASKPASS_REQUIRE`; the old local-path clone needed none of this. Run the clone in the same clean environment as the test command (`env -i PATH=... HOME="$WORK_HOME" GIT_CONFIG_GLOBAL=... GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0`), so "anonymous, no token" is true by construction and a private repo fails the same way on every machine. Add a test: a `~/.netrc` / `GIT_ASKPASS` in the runner's environment does not reach the clone (an askpass stub that writes a marker file is enough).
+2. **[File targeting / tests — must-fix]** Step 7 says `BG_TEST_SUITE_URL` "replaces the built URL", and step 5 drops the set-origin block ("the clone makes them"), yet step 8 tests "the copy's origin is the public URL". With the hook set, the clone's origin would be `file://$d/up.git`, so that test cannot pass as planned. Decide: the hook replaces only the clone source and the copy's origin is then set to the built public URL (keeps `remote set-url origin`, then the push-disable read-back), or the test asserts the hook URL. The first keeps the test meaningful.
+3. **[Consequences]** `$BG_STATE/failing.json` exists only for the carry-not-re-run path (read at `test_suite` lines 369-375; no other reader in the tree). Once that path goes it is write-only: remove it (and its `rm`, the test assert at `test_test_suite_check.sh:327`, the knowledge-note line ~496), or say why it stays.
+4. **[Principle alignment]** The clone is now a network read inside the check with no bound of its own: a stalled connection runs until the runner's check timeout cuts it, and a TERM during `make_copy` is only acted on after the clone returns (`on_stop` signals only `CHILD`). Bound the clone (e.g. `timeout` well inside `BG_DEADLINE - KEEP`) so the outcome is `could not clone <url>: timed out after Ns`, and note how a stop during the clone ends within the runner's 30 s grace.
+5. **[Minor]** `extract_gh_slug` also accepts a local path under `/fake_remotes/github.com/<o>/<r>` (test fixtures), so "a local path skips" is not universally true; the "no github.com origin" test should use a plain path, and the docs should not claim every local path skips.
+
+Clone-first is sound: with no `last_pass`, a repeat failure keeps its `first_seen` through `failing`, a pass clears it, one sha keys header, finding and state, and the ~6 min re-run of an unchanged main also catches machine-side breakage. The test run's isolation (`env -i`, work home, `no-push://disabled` read back, mark reaping) is kept.
+
+### Summary
+
+The plan is a real simplification (about 550 lines out, 135 in, checked against the spans) and the clone-first choice holds up. Two must-fix items before implementing: run the network clone in the scrubbed environment so no credential can reach it, and reconcile the test URL hook with the "origin is the public URL" test.
+
+### Recommended Actions
+
+- [ ] Run the clone under `env -i` with the work home as `HOME` (askpass variables and `GIT_CONFIG_PARAMETERS` absent), and test that a runner-side `GIT_ASKPASS`/`.netrc` does not reach it.
+- [ ] Make `BG_TEST_SUITE_URL` replace only the clone source; set the copy's origin to the built public URL, then disable and read back the push URL.
+- [ ] Remove `failing.json` (now write-only) with its test assert and doc line, or state why it stays.
+- [ ] Bound the clone inside the deadline and give a timed-out clone its own `could not clone` reason.
+- [ ] Use a plain local path for the "no github.com origin" test; word the docs around the `fake_remotes` case.
