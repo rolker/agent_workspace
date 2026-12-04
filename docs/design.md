@@ -1197,7 +1197,8 @@ sit-rep's read of the results, and part (d) the nightly timer.
   by path, `HEAD`, the index, the working-tree status, the content of modified tracked files and the
   checked-out branch's ref before the check's `describe` and after its run (both snapshots bounded
   and counted inside the check's time), and records a difference as `failed: changed
-  during check <repo>`, naming no cause (another process can produce it). Other refs are not compared,
+  during check <repo>; if another process (a pull, a merge) made the change, a re-run clears it`,
+  naming no cause and not retried. Other refs are not compared,
   since a fetch or another session moves them, nor is an edit to an untracked file already there.
 - The first check, `done_not_closed` (part (b)), reads a root's open issues and roadmap notes through
   an item reader (GitHub issues, only from repos the signed-in account can push to, and the roadmap at
@@ -1504,6 +1505,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
 | 2026-12-04 | Background checks | Issue 700: `test_suite` clones its default branch anonymously from the public address (from the origin through `extract_gh_slug`; none: skipped) in the clean environment, bounded, instead of copying the main checkout; the runner's fetch bullet becomes "Nothing fetches", `BG_FETCH` gone. Detail stays in the knowledge note | #700 | 1557 |
 | 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge; the manifest tool's suite moves to the dispatched pass that changes the tool; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
+| 2026-12-04 | Background checks | Issue 706: the backstop's reason adds "; if another process (a pull, a merge) made the change, a re-run clears it" (not retried: a pull or merge in the main checkout during the nightly run fails the check that was running). The TERM that stopped the first nightly runs came from a test stub matching any runner by command-line shape; the stubs now match their sandbox's exact path (no design change) | #706 | 1562 |
 
 ## Glossary
 

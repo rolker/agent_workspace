@@ -118,8 +118,10 @@ The runner adds a backstop that does not rely on the check: before the check's `
 its `run` (or after a skip decided once `describe` ran) it records, for each repo (told apart by its
 path), `HEAD`, the index, `git status --porcelain` (untracked files in normal mode, whatever the repo's
 setting), the content of modified tracked files (`git diff`) and the checked-out branch's ref. A difference, a repo removed or its `.git` broken included, is recorded
-`failed: changed during check <repo>` (with the path when two repos share the name). It names no
-cause: another process working in the repo at the same time can produce it too. Other refs (a new
+`failed: changed during check <repo>; if another process (a pull, a merge) made the change, a re-run
+clears it` (with the path when two repos share the name; several repos are listed comma-separated).
+It names no cause: another process working in the repo at the same time can produce it too, such as a
+pull or a merge in the main checkout during the nightly run. It is not retried (issue #706). Other refs (a new
 branch, `refs/bugs`) are not compared, since a fetch or another session moves them, and neither is the
 content of an untracked file that was already there. A forge write that goes around the wrapper cannot
 be seen by the runner; the contract and code review cover it.

@@ -26,6 +26,9 @@ EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
 unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_FETCH BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
 
+# The tail of the backstop's reason (#706).
+RERUN='; if another process (a pull, a merge) made the change, a re-run clears it'
+
 PASS=0
 FAIL=0
 
@@ -601,7 +604,7 @@ test_repos_adapter_failure() {
 # ---- Backstop ----
 
 test_backstop() {
-    echo "TEST: backstop: a commit, an edit or a staged file during a check is failed: changed during check <repo>"
+    echo "TEST: backstop: a commit, an edit or a staged file during a check is failed: changed during check <repo>; ... a re-run clears it"
     local d p
     d="$(make_sandbox)"
     mkcheck "$d" committer 'needs:\n' '        while IFS=: read -r n path; do git -C "$path" -c user.name=t -c user.email=t@example.invalid commit --quiet --allow-empty -m x; done < "$BG_REPOS"'
@@ -610,9 +613,9 @@ test_backstop() {
     settings "$d"
     p="$(make_single_project "$d" alpha "committer editor stager example")"
     bg "$d" run >/dev/null 2>&1
-    assert_eq "committer" "failed: changed during check alpha" "$(st "$d" alpha committer)"
-    assert_eq "editor" "failed: changed during check alpha" "$(st "$d" alpha editor)"
-    assert_eq "stager" "failed: changed during check alpha" "$(st "$d" alpha stager)"
+    assert_eq "committer" "failed: changed during check alpha$RERUN" "$(st "$d" alpha committer)"
+    assert_eq "editor" "failed: changed during check alpha$RERUN" "$(st "$d" alpha editor)"
+    assert_eq "stager" "failed: changed during check alpha$RERUN" "$(st "$d" alpha stager)"
     assert_eq "a check that changes nothing, after them" "ran: " "$(st "$d" alpha example)"
 }
 
@@ -741,6 +744,28 @@ add_git_repo() {
     gitq -C "$1" commit --quiet -m init
 }
 
+test_backstop_other_process_commit() {
+    echo "TEST: backstop: another process committing during a clean check: failed, naming the repo, a re-run clears it (#706)"
+    local d p marker
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    mkcheck "$d" quiet 'needs:\n' "        touch '$marker.started'
+        for i in \$(seq 1 100); do [ -e '$marker.done' ] && break; sleep 0.1; done"
+    settings "$d"
+    p="$(make_single_project "$d" alpha quiet)"
+    bg "$d" run >/dev/null 2>&1 &
+    local run_pid=$!
+    for _ in $(seq 1 100); do [ -e "$marker.started" ] && break; sleep 0.1; done
+    echo more >> "$p/README"
+    gitq -C "$p" commit --quiet -am "a merge lands"
+    touch "$marker.done"
+    wait "$run_pid" || true
+    assert_eq "quiet failed, the reason names alpha" "failed: changed during check alpha$RERUN" "$(st "$d" alpha quiet)"
+    # The re-run's check finds $marker.done already there and ends at once.
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a re-run clears it" "ran: " "$(st "$d" alpha quiet)"
+}
+
 test_backstop_repo_identity() {
     echo "TEST: backstop: repos with one basename are told apart by path (the collation half is test_snapshot_diff_collation)"
     local d p
@@ -760,7 +785,7 @@ test_backstop_repo_identity() {
     fi
     assert_eq "a check that changes nothing: ran" "ran: " "$(st "$d" tiered nothing)"
     assert_eq "a change in l2's pkg_a names that repo by its path" \
-        "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)" "$(st "$d" tiered touchl2)"
+        "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)$RERUN" "$(st "$d" tiered touchl2)"
 }
 
 test_backstop_broken_repo() {
@@ -775,9 +800,9 @@ test_backstop_broken_repo() {
     make_single_project "$d" beta "mover nothing" >/dev/null
     bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "exit 0" "0" "$rc"
-    assert_eq "breaker" "failed: changed during check alpha" "$(st "$d" alpha breaker)"
+    assert_eq "breaker" "failed: changed during check alpha$RERUN" "$(st "$d" alpha breaker)"
     assert_eq "alpha: nothing still recorded" "ran: " "$(st "$d" alpha nothing)"
-    assert_eq "mover" "failed: changed during check beta" "$(st "$d" beta mover)"
+    assert_eq "mover" "failed: changed during check beta$RERUN" "$(st "$d" beta mover)"
     assert_eq "beta: nothing still recorded" "ran: " "$(st "$d" beta nothing)"
 }
 
@@ -869,7 +894,7 @@ test_backstop_already_dirty() {
     echo "dirty before the run" >> "$p/README"
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "nothing: ran" "ran: " "$(st "$d" alpha nothing)"
-    assert_eq "editor: changed" "failed: changed during check alpha" "$(st "$d" alpha editor)"
+    assert_eq "editor: changed" "failed: changed during check alpha$RERUN" "$(st "$d" alpha editor)"
 }
 
 test_findings_one_object_per_line() {
@@ -1303,7 +1328,7 @@ test_signal_after_check_exited() {
     mkcheck "$d" writer 'needs:\n' "        echo more >> '$p/README'; touch '$marker'"
     rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "writer: the runner exits 143" "143" "$rc"
-    assert_eq "writer: caught by the backstop" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+    assert_eq "writer: caught by the backstop" "failed: changed during check alpha$RERUN" "$(st "$d" alpha writer)"
 }
 
 test_leftover_worker_stopped() {
@@ -1364,7 +1389,7 @@ test_git_dir_from_the_caller_ignored() {
     mkcheck "$d" envprobe 'needs:\n' '        echo "${GIT_DIR-unset} ${GIT_WORK_TREE-unset} ${GIT_INDEX_FILE-unset}" > "$BG_OUT/reason"; exit 75'
     GIT_DIR="$other/.git" GIT_WORK_TREE="$other" GIT_INDEX_FILE="$other/.git/index" \
         bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "writer: the change is seen" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+    assert_eq "writer: the change is seen" "failed: changed during check alpha$RERUN" "$(st "$d" alpha writer)"
     assert_eq "the check does not inherit them" "skipped: unset unset unset" "$(st "$d" alpha envprobe)"
 }
 
@@ -1384,7 +1409,7 @@ esac
 EOF
     chmod +x "$d/checks/describer"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "describer" "failed: changed during check alpha" "$(st "$d" alpha describer)"
+    assert_eq "describer" "failed: changed during check alpha$RERUN" "$(st "$d" alpha describer)"
 }
 
 test_snapshots_inside_the_budget() {
@@ -1706,6 +1731,7 @@ ALL_TESTS=(
     test_repos_adapter_failure
     test_backstop
     test_backstop_other_process
+    test_backstop_other_process_commit
     test_mark_wrong
     test_mark_wrong_timeout_and_none
     test_large_output
