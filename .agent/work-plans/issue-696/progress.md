@@ -288,3 +288,20 @@ No full local pass, by the owner's decision of 2026-12-04 (the change this branc
 - [x] (suggestion) The plan's open question has the manifest suite go with the rest (left to CI on main), but the diff adds it to every dispatched pass that touches `tools/repos-manifest/`, a run of well over 10 minutes; reconcile plan and change, or name the owner decision behind it — `.agent/work-plans/issue-696/plan.md:142`
 
 Codex findings not kept: test_skill_paths.sh running the skill's awk line through bash -c (the skill text is reviewed repository content, the same trust as the test itself, and testing that exact line is the point); in-flight host-pass address checkpoints left unrouted by address-findings (no open drive holds one: issue 700's timeline has no checkpoint, and PR 702 is the only open pull request).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 17:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #702 at `b0ef3d9f`
+**Addressed**: Local Review at `7047a70` (2026-12-04 16:56 -05:00)
+**Commits**: 33db5ab3, b0ef3d9f
+
+Fix pass for Codex's cold read of PR 702.
+
+Suites run (each on its own, all exit 0): test_skill_paths 305 passed, 0 failed; test_dispatch_phase 244/0; test_package_issue_loop 228/0; test_ci_wait_setting 50/0; test_merge_pr 187/0; test_merge_pr_skill 138/0; test_merge_pr_gate 259/0; test_script_tests_hook_scope 470/0; test_run_script_tests 170/0; test_project_registry 423/0; test_design_anchors 82/0; test_records_write_gate 68/0; test_review_code_convergence 54/0; test_sitrep_carried 78/0. The prerequisite check was run by hand: it prints "prerequisites: present" with this machine's main venv and "not run: prerequisites missing" with a python and vcs that lack them. The manifest pytest suite was not run: no file under tools/repos-manifest/ changed.
+
+### Actions
+- [x] (must-fix) Manifest-suite text in the handoff and both skills: the `[test]` extra (pytest, vcs2l) is checked first in the main checkout's venv; when missing the pass reports "manifest suite: not run: prerequisites missing" with `<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"` for the owner and runs nothing; a missing vcs fails the cloning tests (conftest.py's vcs fixture), colcon or cmake missing skips the colcon tests, a few tests skip by platform. Pinned in test_dispatch_phase and test_skill_paths, including the conftest and pyproject facts and a negative check that no text says a missing vcs skips — `dispatch_phase.sh`, `run-issue/SKILL.md` step 4, `address-findings/SKILL.md` step 4 (33db5ab3)
+- [x] plan.md's open question now says the dispatched agents run the manifest suite (host's decision after round 1, for the owner's veto), in the background, well over 10 minutes — `.agent/work-plans/issue-696/plan.md:142` (b0ef3d9f)
