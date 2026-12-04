@@ -1044,12 +1044,33 @@ has "$AF" "address-findings step 4: a pass runs the suites named after each chan
 # pass before the merge, is a touched suite of the pass that changes the
 # tool, run against the worktree's own code.
 MANIFEST_CMD='cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \ && <main checkout>/.venv/bin/python -c '"'"'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])'"'"' \ && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests'
+# The skills' account of what skips and what fails follows the suite's own
+# conftest.py: its vcs fixture fails, and the colcon marker skips.
+has "$WS_ROOT/tools/repos-manifest/tests/conftest.py" "repos-manifest conftest: a missing vcs fails (the skills say so), the colcon marker skips" \
+    'pytest.fail( "no `vcs` on PATH: install vcs2l or vcstool"' \
+    'skipped when colcon or cmake is missing'
+has "$WS_ROOT/tools/repos-manifest/pyproject.toml" "repos-manifest pyproject: the [test] extra the skills name holds pytest and vcs2l" \
+    'test = [ "pytest>=7.0", "vcs2l>=1.1.7", ]'
 for f in "$RI" "$AF"; do
     has "$f" "${f#"$WS_ROOT"/}: a change under tools/repos-manifest/ runs that tool's suite as one chained, guarded command" \
         'that tool'"'"'s `pytest` suite, which no hook runs, with the one command below' \
         "$MANIFEST_CMD" \
         'runs as this one chained command, in one call, so the export holds for `pytest`' \
-        '`-rs` prints each skipped test'"'"'s reason' 'A failed check or import is a failed suite.'
+        '`-rs` prints each skip'"'"'s reason, and a skipped test is named as skipped, never passed. A failed check or import is a failed suite.' \
+        'First check its prerequisites, the tool'"'"'s `[test]` extra in the main checkout'"'"'s venv (`pytest`, and `vcs2l`, which gives the `vcs` command; `make setup` installs the tool without that extra)' \
+        '<main checkout>/.venv/bin/python -c '"'"'import pytest'"'"' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo "prerequisites: present" || echo "not run: prerequisites missing"' \
+        'the entry says "manifest suite: not run: prerequisites missing"' \
+        '`<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"`. The pass does not run that install itself.' \
+        'without `vcs`, every test that clones fails, not skips (the `vcs` fixture fails, naming what to install)' \
+        'without `colcon` or `cmake`, the tests marked `colcon` skip' \
+        'It can take well over 10 minutes: run that one call in the background'
+    # A missing vcs fails the tests (conftest.py's vcs fixture), so no text
+    # may call it a skip (issue 696 cold read).
+    if tr '\n' ' ' < "$f" | tr -s ' ' | grep -qF 'missing tool (`vcs`'; then
+        fail "${f#"$WS_ROOT"/}: still says a missing vcs skips tests"
+    else
+        pass "${f#"$WS_ROOT"/}: does not say a missing vcs skips tests"
+    fi
     # The import check is never a separate step of its own (a sub-agent's
     # shell resets between calls, so an export in one call is gone in the next).
     if grep -qF "print(repos_manifest.__file__)" "$f"; then

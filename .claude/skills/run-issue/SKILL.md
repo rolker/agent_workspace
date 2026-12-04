@@ -535,7 +535,24 @@ such rule: a project pass commits with every hook.
 so the export holds for `pytest`; the check stops the chain, with a
 message, unless `repos_manifest` imports from the worktree's own code (the
 main checkout's venv has the tool installed from the main checkout, so a
-plain run tests main's code):
+plain run tests main's code).
+
+First check its prerequisites, the tool's `[test]` extra in the main
+checkout's venv (`pytest`, and `vcs2l`, which gives the `vcs` command;
+`make setup` installs the tool without that extra):
+
+```bash
+<main checkout>/.venv/bin/python -c 'import pytest' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo "prerequisites: present" || echo "not run: prerequisites missing"
+```
+
+When it prints `not run: prerequisites missing`, the suite is not run and
+its failures are never read as the pass's own: the entry says "manifest
+suite: not run: prerequisites missing" and names, for the owner, the
+command that installs them (the same editable install from the main
+checkout that `make setup` makes, with the extra):
+`<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"`.
+The pass does not run that install itself. With the prerequisites
+present, the suite runs:
 
 ```bash
 cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
@@ -545,9 +562,14 @@ cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
 
 `<main checkout>` is the path in `~/.claude/agent-workspace-root`. It can
 take well over 10 minutes: run that one call in the background and wait
-for its exit. `-rs` prints each skipped test's reason; a test skipped for
-a missing tool (`vcs`, `colcon`, `cmake`) is named as skipped, never
-passed. A failed check or import is a failed suite.
+for its exit. What skips and what fails (`tools/repos-manifest/tests/conftest.py`,
+`test_build.py`): without `vcs`, every test that clones fails, not skips
+(the `vcs` fixture fails, naming what to install), which is why `vcs` is
+checked first; without `colcon` or `cmake`, the tests marked `colcon`
+skip; a few tests skip where the platform cannot run them (run as root,
+a git with no `worktree add --orphan`). `-rs` prints each skip's reason,
+and a skipped test is named as skipped, never passed. A failed check or
+import is a failed suite.
 
 ### 4a. Reusing a running sub-agent for a repeat phase
 
