@@ -214,3 +214,27 @@ Verified: `test_test_suite_check.sh` 177 passed, `test_background_checks.sh` 273
 - [x] (suggestion) The `insteadOf = https://github.com/` rule matches none of the looped origins (all have userinfo or another scheme), so the test cannot catch rewriting; add `https://github.com/o/r.git` (Gemini) — `.agent/scripts/tests/test_test_suite_check.sh:660`
 - [x] (suggestion) Leftover asserts of the old local copy (`linked_objects=0`, main checkout object modes) always pass now; drop them or reword — `.agent/scripts/tests/test_test_suite_check.sh:259`
 - [x] (suggestion) `env -i` also drops `https_proxy` and CA-bundle variables: state that a machine needing a proxy fails every night with "could not clone"; `extract_gh_slug` keeps an uppercase `.GIT` suffix, giving a `.GIT.git` URL that fails like a private repo — `.agent/knowledge/background_checks.md:126`, `.agent/scripts/_issue_helpers.sh:63`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-700 at `5a0eec2c`
+**Addressed**: Local Review (Pre-Push) at `23fb8912` (2026-12-04 16:33 -05:00)
+**Commits**: 6164094a, 9324617c, d4a6f4b0, 91bc8264, 4d407fa9, 73677a53, 5a0eec2c
+
+### Actions
+- [x] (must-fix) "No git of the run left" could never fail. The test now reads the mark while the clone hangs, first asserts that the clone's processes carry it, and after the TERM asserts that none is left. A new test, `test_marked_finds_a_leftover`, shows the finder catches a process that carries a mark. A mutation (forward KILL in place of the signal, no reap) makes the assert fail with the leftover git pids. — `.agent/scripts/tests/test_test_suite_check.sh:398`
+- [x] (must-fix) `public_url` now reads `git config --local --no-includes --get-all remote.origin.url` and takes the first value, with `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` cleared. New test `test_origin_from_the_repo_config_first_value`: a second local value, a global value and env-injected values (PARAMETERS and COUNT) are all ignored. The no-origin test also checks that an origin set only globally or by the environment is skipped. Against the old code these tests fail 3 asserts. — `.agent/background_checks/test_suite:213`
+- [x] (suggestion; the coordinator's decision) When the clone fails or the clone has no default branch, the reason now ends `; <branch> was failing at <sha> since <date>, last tested <date>`. `failing` now records the branch as a fourth field; an older file without it says "the default branch". Tested with a preset file, with a failure recorded by a run, and with no known failure (nothing added). Docs updated. — `.agent/background_checks/test_suite:400`
+- [x] (suggestion) The checkout now runs as a tracked, bounded child that carries the mark (`finish_copy` is no longer in a subshell). `test_signal_before_the_command_starts` now requires the stop within 2 s while the wrapped checkout sleeps 3 s. The old code took 2971 ms and failed it. — `.agent/background_checks/test_suite:411`
+- [x] (suggestion) `STOPPED` is checked before reporting "no default branch". New test `test_group_signal_while_reading_the_default_branch` sends TERM to the check's whole group during a slowed `symbolic-ref`. It failed before the fix (exit 1, "no default branch") and passes after (143). — `.agent/background_checks/test_suite:404`
+- [x] (suggestion) The clone reason now takes git's first `fatal:` or `error:` line, else its first non-blank line. In `test_copy_failures` the wrapper now prints `warning:` before `fatal:`; that test fails 2 asserts on the old code. — `.agent/background_checks/test_suite:307`
+- [x] (suggestion) `https://github.com/o/r.git` added to the public-URL loop, so the user's `insteadOf` rule matches an origin. — `.agent/scripts/tests/test_test_suite_check.sh:660`
+- [x] (suggestion) Dropped the `linked_objects` line and its assert, and the main checkout's object-modes assert. The test is now `test_read_only_copy_removed`. — `.agent/scripts/tests/test_test_suite_check.sh:259`
+- [x] (suggestion) Knowledge note: `env -i` drops the proxy and CA-bundle variables, so a machine that needs a proxy fails every night with `could not clone`. An origin written `.GIT` gives `r.GIT.git`. `extract_gh_slug` is not changed: its grammar is shared with `done_not_closed` and the sit-rep, and I could not check with the network how GitHub treats an uppercase suffix. — `.agent/knowledge/background_checks.md:126`, `.agent/scripts/_issue_helpers.sh:63`
+
+Suites run (each on its own; the full pass is left to the host): `test_test_suite_check.sh` 196 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed. `test_background_checks.sh` was not re-run, because the runner did not change in this pass (273 passed in the implement pass). shellcheck `--severity=warning` is clean on `test_suite` and its suite.
+
+`git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 735 lines removed, 675 added. Most of the 165 lines added in this pass are tests.
