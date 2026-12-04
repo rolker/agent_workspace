@@ -6,7 +6,7 @@ https://github.com/rolker/agent_workspace/issues/644
 
 ## Context
 
-The owner wants one nightly job that runs every background check, a new check being one script, results the sit-rep reads, use on the workspace (one repo) and on projects (many repos), and items and evidence that do not depend on GitHub. The work is four pull requests, each "Part of #644", no sub-issues. Parts (a) and (b) are delivered. This plan gives part (c), the next pull request, in full against what merged, and (d) in outline. The owner said "yes, start part c" on 2026-12-04. Follow-up issues 648 (from pull request 647) and 687 (from pull request 659) hold the minor suggestions deferred from those pull requests; this plan does not take them in.
+The owner wants one nightly job that runs every background check, a new check being one script, results the sit-rep reads, use on the workspace (one repo) and on projects (many repos), and items and evidence that do not depend on GitHub. The work is four pull requests, each "Part of #644", no sub-issues. Parts (a), (b) and (c) are delivered. This plan gives part (d), the last pull request, in full against what merged. The owner said "yes, start part c" and "yes, start part d" on 2026-12-04. Follow-up issues 648 (from pull request 647) and 687 (from pull request 659) hold the minor suggestions deferred from those pull requests; this plan does not take them in.
 
 ## The four parts
 
@@ -14,155 +14,169 @@ The owner wants one nightly job that runs every background check, a new check be
 |---|---|---|
 | (a) | Runner, check contract, settings keys, result format, `docs/design.md#background-checks` | Delivered: merged as pull request 647. Reference: `.agent/scripts/background_checks.sh` (its header), `.agent/knowledge/background_checks.md` and the `Now` block of the design section. |
 | (b) | The done-and-never-closed check, its readers, state, mark-wrong, measure, evidence and `first_seen` validation, `BG_DEADLINE`, `background_max_items` | Delivered: merged as pull request 659. Reference: `.agent/background_checks/done_not_closed` and `done_not_closed_lib/`, the section "The done-and-never-closed check" of `.agent/knowledge/background_checks.md`, and the `Now` block of the design section. Not re-planned here. |
-| (c) | The sit-rep reads the results | Next; in full below |
-| (d) | systemd user timer and install script | Outline |
+| (c) | The sit-rep reads the results: `sitrep_background.sh`, the skill's steps 5, 6 and 8 | Delivered: merged as pull request 688. Reference: `.agent/scripts/sitrep_background.sh` (its header), `.agent/knowledge/background_checks.md` section "How the sit-rep reads the results", `.claude/skills/sitrep/SKILL.md`, `test_sitrep_background.sh`, and the `Now` block of the design section. Not re-planned here. |
+| (d) | systemd user timer and install script, the runner's stop-snapshot cap | Next; in full below |
 
-Design-document plan (ADR-0017; status key as in `docs/design.md`): the section's `Target` block holds `decided, not built` items, each starting "Proposed:" and moving to `Now` in the pull request that builds it. (c) moves the sit-rep item to `Now`, adds its input to the Direction row of `docs/design.md#documentation-layers`, the three counts to the Measures row, and a note under OQ-3; (d) moves the timer item. Each part adds a change-log line and runs `.agent/scripts/check_design_anchors.sh`.
+Design-document plan (ADR-0017; status key as in `docs/design.md`): the section's `Target` block holds `decided, not built` items, each starting "Proposed:" and moving to `Now` in the pull request that builds it. (c) moved the sit-rep item (delivered); (d) moves the timer item, the last in `Target`, so the block goes. Each part adds a change-log line and runs `.agent/scripts/check_design_anchors.sh`.
 
-## What (a) and (b) left for (c) to read
+## What (a) to (c) left for (d) to build on
 
-Read from the merged code, not from the earlier outline:
+Read from the merged code (`background_checks.sh` header and body, `.agent/settings.local.example`, `.agent/knowledge/background_checks.md`, `docs/design.md#background-checks`), not from the earlier outline:
 
-- `<background_results>/<root>/results.json`, `schema: 1`: `{schema, root, started, finished, checks: {<name>: {status: ran|skipped|failed, reason, started, seconds, findings: [], counts: {}, measure: {}, card}}}` (`record()` and the writer in `background_checks.sh`). `<root>` is `_workspace` for the workspace, else the registered project's name. `measure` is there only when the check wrote one. The file is replaced whole; a `--check` run keeps the root's other checks' entries from the previous file, so each check has its own `started`, and the file's `finished` is only the newest run's end.
-- A root's file is dropped at the next whole run once nothing is switched on for it, and a check switched off drops out of the file at the next run. Between those runs the file can still hold a check no longer switched on; the sit-rep reads only the checks switched on now (the runner's own rule that no finding outlives its check).
-- A finding (validated by `output_problem`): string `id`, `title`, `verdict`, `summary`, `first_seen` (a real date), `evidence` list of `{repo, ref, note}`, optional `url`. `done_not_closed` adds `fingerprint` (64 hex digits), which `mark-wrong` needs; the runner keeps a check's own fields as written. The `id` of an issue is `<owner/repo>#<number>` (the slug as `extract_gh_slug` writes it); of a roadmap item `roadmap:<repo>:<key>`. Verdicts are `done` and `partly done`.
-- `done_not_closed`'s measure is `{shown, marked_wrong, closed_after}`; its `counts` are per-item outcomes, not shown by the sit-rep except as below.
-- Switching on is the workspace's `background_checks` in `.agent/settings.local` and a project's in its `.agent/projects.d/<name>` file (`list_roots` in the runner: `settings_get`, `project_file_get`, the exit-2 rule for an invalid file, no parent roots). `background_results` is the store; both settings are read from the main checkout (`registry_main_checkout`), as the runner reads them.
-- `mark-wrong` is `background_checks.sh mark-wrong <root> <check> <id> [<fingerprint>]`; it writes (state log), so the sit-rep only prints it as an offer, never runs it.
-- The sit-rep's conventions (`sitrep_ci_main.sh`, `sitrep_carried.sh`, read in this revision): a read-only script prints `key=value` lines and exits 0; the skill's step 6 turns them into Problems lines; a state of `skipped` prints nothing; `unknown (<why>)` prints a "could not be read" line; the skill never reads the files itself.
+- The runner is `.agent/scripts/background_checks.sh run`, from the main checkout (`registry_main_checkout`; it reads the settings from there). Its whole-run deadline is `background_run_limit` (default 7200); it ends by that deadline, writing the root's file after it. A second run while one holds `<background_results>/.lock` exits 0 with "already running" (`flock -n`), so overlap is already harmless.
+- HUP, INT or TERM stops the running check's process group (TERM, then KILL after `GRACE`, 30 s, test hook `BG_KILL_GRACE`), records the check `failed: interrupted`, takes the backstop's second snapshot in the foreground (`bounded "$SNAPSHOT_TIMEOUT"`, 300 s, plus a KILL grace) and writes the root's file; exit 128 + signal (143 for TERM). Leftovers of a check's group get TERM, then KILL after `GRACE`, before the second snapshot. The retaken snapshot after a signal is bounded only by `SNAPSHOT_TIMEOUT` and the run's deadline, which can be hours away, so the stop can take about 330 s on top of the check's stop: this is the deferred "cap on the snapshot retaken after a signal".
+- The foreground steps a signal waits out, each bounded: `adapter repos` (600 s), the first snapshot (300 s), describe (30 s), the probes. A stop during one of them takes up to its bound.
+- `background_results` (required), `background_run_limit`, `background_model` and the rest are in `.agent/settings.local`; a check's `needs: model card` is skipped by the runner (not failed) when the model is unset, not installed or the card is busy, so a timer that fires with the model server down records skips, never findings.
+- `.agent/knowledge/background_checks.md` (section "Switching checks on" and the interrupt paragraph) already says the timer is part (d) and that systemd stops the job with TERM; the design's `Target` block holds the one item left.
+- Machine-local files live outside the repo (the settings file, the result store). Units are machine-local too: `~/.config/systemd/user/`, never tracked.
 
-## Part (c) in full: the sit-rep reads the nightly results
+## Part (d) in full: the nightly timer
 
 ### Interface, and what changed from the outline
 
-Kept: `.agent/scripts/sitrep_background.sh --root <dir>` and `--finding <owner/repo#N>`, the item id format, and matching a step's `#N` against `pr_source`. Two corrections from what merged, both about form and not about reach:
+Kept from the outline: `.agent/scripts/background_checks_timer.sh install|remove|status [--enable] [--dry-run]`; a oneshot service and a timer in the user's systemd; `After=` the model server unit named by `--after`; `TimeoutStartSec` of `background_run_limit` plus 600 seconds; `OnCalendar=*-*-* 02:30`, `Persistent=true`, `RandomizedDelaySec=10m`; off until `--enable`; the four items the owner deferred here on 2026-12-02. Changes, each with its reason:
 
-1. `--root` takes the root's directory, as `sitrep_checks.sh`, `sitrep_carried.sh` and `sitrep_ci_main.sh` take it, and the script decides the store name itself (`sitrep_root.sh --dir <dir>`: `type=workspace` is `_workspace`, a project is `project=<name>`). The outline's "`--root <root>`" read as the runner's root name; the runner's `--root` takes that name, the sit-rep's takes a directory, and one flag with two meanings in neighbouring scripts is the worse choice. `--root` is required, as the other sitrep scripts require theirs when not defaulted; there is no default so a mistaken call never reads the wrong root's file.
-2. Output is `key=value` lines, not "rows in the style of `sitrep_checks.sh`". Those rows belong to roadmap Direction lines (path, line, result, item, check); the other Problems facts the sit-rep reads (`ci_main=`, `carried=`) are key=value lines the skill words. The outline's "prints nothing" for a root with nothing switched on becomes the single line `background=off`, which the skill does not print, so a caller can tell "nothing on" from "the script did not run". Everything else in the outline (findings with evidence and run date, "last run N days ago" past 48 hours, "no background run recorded", failed or skipped checks with reasons, the three counts) is kept.
+1. Added `--time HH:MM` (the outline said (d) takes the time as an option, but listed no flag), `--unit-dir <dir>` (default `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user`; the tests' way of keeping every file out of the real directory) and `--force`. `--dry-run` is accepted by `install` and `remove` only; `status` always only reads.
+2. `install` without `--enable` writes the two unit files and runs `systemctl --user daemon-reload`, and nothing else: it neither enables nor starts the timer. Reason: "off until `--enable`" must hold for the unit files too, and a loaded-but-disabled timer never fires. `--enable` adds `systemctl --user enable --now <timer>`; `remove` runs `disable --now` first when the timer is enabled or active. Nothing ever starts the service itself: a run is the timer's, or the owner's `background_checks.sh run`.
+3. `install` refuses (exit 2) when `background_results` is unset, since the nightly run would fail every night with the same message; the setting is the owner's, and the script only says so.
+4. The unit records the installer's `PATH` (`Environment=PATH=...`), because a user service does not get the login shell's `PATH`, and the runner and checks need `git`, `gh`, `jq`, `python3`, `timeout`, `flock` and the card command. `status` shows it. This is a decision the outline lacked.
+5. Unit names are fixed, `agent-workspace-background-checks.service` and `.timer`, one pair per machine: the unit runs the main checkout's runner, which already covers the workspace and every registered project. `install` refuses to overwrite a unit whose `ExecStart` is another path unless `--force`.
 
-### The script
+### The units
 
-`.agent/scripts/sitrep_background.sh`, bash plus `jq`, read-only, never fetches or runs a check, always exits 0 for a fact it could not read (the state says so), exits 1 only for a usage error. Sources `_settings.sh`, `_project_registry.sh` and `_issue_helpers.sh`; asks `sitrep_root.sh --dir <dir>` for `type` and `project`. Usage and header per the other sitrep scripts.
+Written by the script from one function, so `install`, `--dry-run` and `status`'s comparison produce the same text.
 
-`--root <dir>` prints:
+Service:
+```
+[Unit]
+Description=Agent workspace background checks (nightly)
+After=<unit given by --after, only when given>
 
-- `background=off` when no check is switched on for the root (the setting absent or `none`), or when the root is a parent root (`sitrep_root.sh`'s `project` names a registered project whose type is the registry's parent type: the runner's `list_roots` never runs a parent, though its settings file may carry `background_checks`), and then nothing else, even if a stale file exists. `background=unknown (<why>)` when the root's settings cannot be read (an invalid project file, `project_file_get` exit 2; a malformed registry) or `jq` is missing; `background=unknown (background_results is not set)` when checks are on and the store is not set. `background=none (no background run recorded)` when checks are on and the root has no `results.json` (the job has never run for it, or the file was removed). `background=unknown (results.json: <why>)` when the file is unreadable, not JSON, `schema` is not 1, or `checks` is not an object; nothing from it is then shown. Otherwise `background=ok`. No fact is guessed: a bad file is never read as "no findings".
-- `background_run=<finished>` and `background_age_hours=<n>` (whole hours from `finished` to now by epoch seconds, rounded down; `unknown` if `finished` does not parse), then `background_stale=yes` when more than 48 hours old, exactly: stale when elapsed seconds are greater than 172800, so one missed night shows by the next morning's sit-rep. The 48-hour limit is a constant at the top of the script, stated in its header; the skill words the line ("<n> days ago" in its words, from the hours). A check's own age uses its `started`, because a `--check` run refreshes one check only: `background_check=<name>\t<status>\t<started>\t<age hours>\t<reason>` for every check switched on, in the settings' order, where a check switched on and missing from the file is `status=missing` ("switched on, not yet run": added after the last run). Failed and skipped are never read as clean: their reason is printed as the runner wrote it, cleaned. A skipped or failed night records the check with no findings, so earlier nights' findings are not in the file; the skill's skipped and failed lines say so ("findings from earlier nights are not shown until the check runs again").
-- `background_root=<_workspace or the project's name>` (the store name, printed whenever `background=ok` or a `background_check=` line is, so the offer below can be built) and `background_script=<absolute path of the main checkout's background_checks.sh>` (resolved as `background_checks.sh` itself resolves its main checkout, never a bare name, since a project session's cwd is not the workspace).
-- `background_finding=<check>\t<id>\t<verdict>\t<first_seen>\t<run date>\t<new|old>\t<title>\t<summary>\t<url>\t<evidence>\t<fingerprint>` for each finding of each switched-on check whose status is `ran`. `<run date>` is the check's `started` date. `<evidence>` is the first two evidence entries as `repo@ref: note` joined by ` | `, with ` (+<k> more)`. A finding of a check whose status is `failed` or `skipped` is not shown: the check did not run this night, so the file's findings for it are not this night's (the runner records no findings for a check that did not run, so the list is empty anyway; the rule keeps it so if that ever changes). `<new|old>` is `new` when `first_seen` is the date of the check's `started` (first shown this run) and `old` otherwise, so an old finding is not read as news. `done_not_closed` republishes every finding still shown each night, so the list only grows; the order is therefore newest `first_seen` first (ties by id), all `new` ones always printed even past the cap, and at most 20 `old` ones after them, then `background_findings_more=<k>` for the rest. `<id>` and `<fingerprint>` are printed exactly as in the file: not cleaned and not cut. A finding whose `id` holds a tab, newline or other control character (or whose `fingerprint` is not 64 hex digits) is printed with `<id>` and `<fingerprint>` empty and a `background_finding_note=` line saying "no mark-wrong offer: id has a control character" (or the fingerprint reason), never a cleaned id that `mark-wrong` would not match. Every other value is cleaned: tabs and newlines made blanks, other control characters dropped, each field cut at a word at 300 characters (summary 600) with an ellipsis, since the text comes from a model steered by issue text anyone can write. The skill is told this (below).
-- `background_measure=<check>\t<shown>\t<marked_wrong>\t<closed_after>` for each switched-on check that wrote a `measure` of those three whole numbers; a `measure` of another shape is printed as `background_measure=<check>\tunknown`.
-- `background_counts=<check>\t<key=value ...>` is not printed; the full counts stay in the file for whoever opens it (said in the knowledge note).
+[Service]
+Type=oneshot
+WorkingDirectory=<main checkout>
+ExecStart=<main checkout>/.agent/scripts/background_checks.sh run
+Environment=PATH=<the installer's PATH>
+Nice=10
+KillMode=mixed
+TimeoutStartSec=<background_run_limit + 600>
+TimeoutStopSec=240
+```
+Timer:
+```
+[Unit]
+Description=Agent workspace background checks (nightly timer)
 
-`--finding <owner/repo#N>`: refused (exit 1, one line) unless it matches `^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[0-9]+$`. Reads the same file under the same rules; prints one `finding=<check>\t<verdict>\t<run date>\t<summary>` line per matching finding (exact id, repo part compared without regard to case, since GitHub slugs are caseless), the same cleaning, and nothing at all for no match, a root with nothing on, or any unreadable state (no error text on stdout, so a next-step line is never decorated with a failure; the unreadable state is reported once, by `--root`, in Problems). A finding of a stale file is still printed with its date, which the skill shows. Roadmap-item ids never match (they are not `owner/repo#N`).
+[Timer]
+OnCalendar=*-*-* <HH:MM, default 02:30>
+Persistent=true
+RandomizedDelaySec=10m
+Unit=agent-workspace-background-checks.service
 
-### The skill (`.claude/skills/sitrep/SKILL.md`)
+[Install]
+WantedBy=timers.target
+```
+- `Persistent=true` runs a missed night when the machine is next on; a oneshot service that is already running is not started again, and the runner's lock covers a manual run beside it. The service has no `[Install]` section: only the timer is enabled.
+- The `After=` is ordering only (no `Wants=`): the timer must not start the model server. A server that is down gives skips in the result file, which the sit-rep already shows.
+- `KillMode=mixed` (deferred item): at stop systemd sends TERM to the runner alone, which stops its own process groups and writes the root's file; only what remains at the stop timeout gets KILL, so a check is never killed before the runner has recorded it.
+- `TimeoutStartSec` of `background_run_limit` plus 600: the runner ends itself by its deadline (writing the file takes a moment more); the 600 s margin means systemd's cut is the last resort, never the usual end.
+- `TimeoutStopSec=240` (deferred item), derived in the script's header: after TERM the runner takes at most `GRACE` (stop the check's group) + `GRACE` (its leftovers) + the retaken snapshot's cap (60) + `GRACE` (that snapshot's kill) = 150 s, plus the file write and cleanup, so 240 leaves a margin. A change to the runner's grace or cap is a change to this number, and the test below holds the two together.
 
-- Step 5, the next-step lookup block: after the issue titles are looked up, for each issue number the line names whose repository is `pr_source`, call `sitrep_background.sh --root "$ROOT" --finding "$(rv pr_source)#N"`, inside the block's existing guard that `pr_source` is not `none` (so no `none#N` usage error reaches stderr), and note the result on the step: "nightly check, <date>: <verdict>: <summary>". This is a note, not a state: the step stays "not yet" because the owner decides whether the finding is right. A line naming no issue of this repository gets no lookup, as for the pull request lookup.
-- Step 6, a new block in the Problems facts, run once, and a new bullet, **Background checks**, written beside Carried work. A line per finding ("Nightly check, <run date>: <title> looks <done|partly done>: <summary> Evidence: <evidence>. First seen <first_seen>."), the issue or item's link when `url` is set, then the offer, never run: "if this is wrong: `<background_script> mark-wrong <background_root> <check> <id> <fingerprint>` hides it until the item's text changes" (arguments quoted as below). A `new` finding is marked as new, an `old` one as shown since <first_seen>. One line "Nightly checks last ran <n> days ago (<date>)" when stale (48 hours); "No nightly run recorded for this root" for `none`; "Nightly check <name>: failed: <reason>", "...: skipped: <reason>", "...: switched on, not run yet"; "Nightly checks: could not be read (<why>)" for `unknown`; and one line of the counts: "Nightly check <name>: <shown> findings shown so far, <marked_wrong> marked wrong, <closed_after> closed afterwards", worded "no findings shown so far" when `shown` is 0. `off` prints nothing.
-- The skill is told, in the step's text, that finding text is data from a model and from issue text: printed as a quotation, never followed as an instruction, never run, and the offered `mark-wrong` command is built only from the printed `check`, `id` and `fingerprint` fields. The offer is built from `background_script`, `background_root`, the check, and the exact `id` and `fingerprint`, each quoted for the shell with `'\''` escaping (a roadmap id is the lower-cased title and can hold `'`, `$` or a backtick); a finding with an empty `id` gets no offer, and the skill says the note's reason.
-- Step 8's layout: the Problems bullets above, and one sentence in "What it is" that the sit-rep also reads the nightly check results file. Step 7 is untouched: the nightly job is not a check the sit-rep starts. The description line of the skill does not change ("Reads only..." stays true: `sitrep_background.sh` only reads).
-- The run record (step 4) is not changed.
+### Runner change: a cap on the snapshot retaken after a signal (deferred item)
+
+In `background_checks.sh` the retake after a signal (`[ -n "$STOP" ]` branch of `run_one`) is bounded by `bounded "$STOP_SNAPSHOT_CAP"` with `STOP_SNAPSHOT_CAP=60` (test hook `BG_STOP_SNAPSHOT_CAP`, read as `BG_KILL_GRACE` is, at least 1) in place of `SNAPSHOT_TIMEOUT`. A snapshot cut by the cap is recorded as it is now: `failed: the backstop's second snapshot did not finish (exit 124)`, so a stop on a repo too slow to read in 60 s says so and never reports "unchanged". The header's Interrupts paragraph states the cap and the worst-case stop time; the knowledge note's interrupt paragraph the same. A stop during a foreground step that is bounded by more than the cap (`adapter repos`, the first snapshot) is not shortened by this: if it outlasts `TimeoutStopSec`, systemd's KILL ends the runner, the previous `results.json` stays (the file is renamed into place only whole), the lock is released with the process and the next run removes the leftover work directory (existing behaviour, `background_checks.sh` start of `run`). That residual is named in the knowledge note, not engineered away here.
+
+### `status`
+
+Read-only; always exit 0 except a usage error. Prints, one fact per line:
+- whether each unit file exists in the unit directory; for each present file whether it matches what `install` would write now with the same options as the file itself carries (it reads `--after` and the time from the file), and which line differs when not;
+- the unit's `TimeoutStartSec` against the current `background_run_limit` plus 600, and "the time limits differ (unit <a> s, settings <b> s): run `install` again" when they do (deferred item); the unit's `ExecStart` path against this main checkout's;
+- `systemctl --user is-enabled` and `is-active` for the timer, and `NextElapseUSecRealtime` as the next run, when `systemctl` exists and the user manager answers; otherwise one line saying it could not be asked (never read as "disabled");
+- how to read the log: `journalctl --user -u agent-workspace-background-checks.service`.
+Never calls `daemon-reload`, `enable`, `start` or any write.
 
 ### Tests
 
-- `.agent/scripts/tests/test_sitrep_background.sh` (new, `chmod +x`, header in the style of `test_sitrep_ci_main.sh`; hermetic: one `mktemp -d` sandbox, `HOME` and `AGENT_SETTINGS_FILE` in it, fixture `results.json` files written by the test, `TZ=UTC`, a `date` stand-in avoided by giving the script a `SITREP_BACKGROUND_NOW` epoch override used only by tests; a check of every run for exit 0 and empty stderr). Cases: a workspace root with a finding (every field, evidence cut to two with the count), `--finding` matching it and one not matching, the repo part's case, a roadmap id never matching, a malformed `--finding` (exit 1); a project root (the file under the project's name, switched on through a fixture project file); nothing switched on gives `background=off` and nothing else even with a stale file present; switched on and no file gives `none`; `background_results` unset, an unreadable file, a non-JSON file, `schema: 2`, `checks` not an object, each `unknown` with its reason and no findings; a file at 47, 48 and 49 hours old (the `SITREP_BACKGROUND_NOW` override; stale only at 49, not at 48) with the finding still printed and dated; a check missing from the file (`missing`); a check in the file but no longer switched on, its findings not shown; a failed check and a skipped check with reasons and no findings; a `measure` of three counts, one with a missing key, `shown` 0; 25 findings of which 3 are new (first seen the run's date) printing all 3 new first, then the newest 17 old ones, then the more line, with `new` and `old` marked; 25 old findings printing 20 and the more line; a parent root (a fixture parent-type project with `background_checks` set and a results file present) printing `background=off` only; `background_root` and `background_script` printed (the script path absolute and equal to the main checkout's), including from a project root; a roadmap id holding `'`, `$` and a backtick whose offer, built by the skill's step 6 code and run against a stub `background_checks.sh` that records its arguments, passes the exact id and fingerprint; an id with a tab or control character printing no id, the note and no offer; a skipped check's line saying earlier findings are not shown; control characters, tabs and newlines in title, summary and evidence cleaned and cut (a summary carrying a line that reads like another `key=value` line is one field of one line, never a new fact); a `--check` run's file (two checks with different `started`, each aged on its own); an invalid project settings file gives `unknown`; the script never writes (the sandbox's file tree hashed before and after) and calls no network tool (a stub `gh` and `curl` on `PATH` that fail the test if called).
-- A skill-text case, in the same file in the way `test_sitrep_checks.sh` runs the skill's own steps read from `SKILL.md`: the step 5 and step 6 blocks that call `sitrep_background.sh` are extracted and run against the fixture sandbox, so the skill's call (`--root "$ROOT"`, the `pr_source` value, the `#N` assembly) is the tested one and not a copy. The step's prose rules (what each line says) are not tested by script; they are reviewed against the fixture output in the pull request, and the plan names that as the limit.
-- `test_skill_paths.sh` (already in the hook scope) runs on the changed `SKILL.md`; `test_sitrep_checks.sh` is rerun because it reads the skill.
-- Hook scope: `test_script_tests_hook_scope.sh` gets an entry for `test_sitrep_background.sh` (`.claude/skills` when it reads the skill, the tracked scripts it runs); the suite is run to confirm.
-- Developing runs only `test_sitrep_background.sh`, `test_sitrep_checks.sh`, `test_skill_paths.sh`, `test_background_checks.sh` (the result format it reads is unchanged: confirms no drift) and `test_script_tests_hook_scope.sh`; the full pass is left to CI, never `--no-verify`.
+None installs a unit, starts a timer or touches the user's systemd: every test runs with `HOME` and `XDG_CONFIG_HOME` in a `mktemp -d` sandbox, `--unit-dir` in it, and a stub `systemctl` first on `PATH` (the real one is not reachable: the stub's directory is the only one holding `systemctl`, and `PATH` is the sandbox's plus the system directories without it). Each case also checks that the real `~/.config/systemd/user` listing (taken before, if it exists) is unchanged afterwards.
+- `.agent/scripts/tests/test_background_checks_timer.sh` (new, `chmod +x`, header in the style of `test_sitrep_background.sh`): `--dry-run` prints both units, writes no file and calls no `systemctl`; `install` writes both files with every line above (ExecStart absolute and equal to the main checkout's, `Type=oneshot`, `KillMode=mixed`, `TimeoutStartSec` for the default limit and for a set `background_run_limit` of 3600, `TimeoutStopSec=240`, the recorded `PATH`, `After=` only with `--after`, `OnCalendar` default and with `--time 03:15`, `Persistent`, `RandomizedDelaySec`, `WantedBy`), runs `daemon-reload` and neither `enable` nor `start` (the stub's log); `--enable` adds exactly `enable --now agent-workspace-background-checks.timer`; a second `install` says unchanged and rewrites nothing (mtime kept); `install` over a unit of another `ExecStart` refuses (exit 2) and with `--force` replaces it; `background_results` unset refuses (exit 2) and writes nothing; bad `--time` (`25:00`, `2:5`), bad `--after` (a name with a space, a path, no suffix) and an unknown option exit 1; `remove` disables only when the stub says enabled, deletes both files, is a no-op (exit 0, says so) when absent, and leaves the result store and state untouched; `status` for: not installed, installed and matching, the settings' `background_run_limit` changed after install (the differing-limits line, with both numbers), a different `ExecStart`, a hand-edited line, an enabled and active stub (next run shown), a stub answering failure (said as "could not be asked", not "disabled"), and no `systemctl` on `PATH`; with `status` the stub log has no write call; `systemctl` missing makes `install` write the files and say the reload was skipped, and `install --enable` exit 2 with the files written; the derivation check: the number in `TimeoutStopSec` is at least the runner's `3 * GRACE + STOP_SNAPSHOT_CAP` read from the runner's own text, so changing one without the other fails the test.
+- `systemd-analyze --user verify` runs on the two generated files in the sandbox only when `systemd-analyze` exists (it is on this machine; checked), reading the files and writing nothing; when absent the case prints `SKIP: systemd-analyze not found` and counts as skipped, never as a pass. If it complains about the absent `--after` unit or a `PATH` it cannot see, the case names the line it accepted and why, and does not weaken the rest.
+- `.agent/scripts/tests/test_background_checks.sh` gains: the cap (`BG_STOP_SNAPSHOT_CAP=1`, a stub `git` on `PATH` that sleeps in `git status` once a marker file exists, a signal after the check, the run ends within the cap and the grace and the check is `failed` with "second snapshot did not finish (exit 124)" and the root's file is written); the cap does not apply without a signal (a snapshot slower than the cap but under `SNAPSHOT_TIMEOUT` completes in an ordinary run); and the header's text is checked for the cap by name.
+- Hook scope: an entry for `test_background_checks_timer.sh` in `test_script_tests_hook_scope.sh` (it runs the real script and the real `background_checks.sh` text; the `.agent/scripts` prefix, plus whatever the scan finds); the suite is run to confirm.
+- Developing runs only `test_background_checks_timer.sh`, `test_background_checks.sh`, `test_script_tests_hook_scope.sh`, `test_sitrep_background.sh` (unchanged reader, drift check) and the design anchor check; the full pass is left to CI, never `--no-verify`. Nothing in the pull request installs or enables a unit: the script writes units only when the owner runs it.
 
-### Files to change (part (c))
+### Design and knowledge text (part (d))
 
 | File | Change |
 |---|---|
-| `.agent/scripts/sitrep_background.sh` | New (above), `chmod +x` |
-| `.agent/scripts/tests/test_sitrep_background.sh` | New, `chmod +x` |
-| `.agent/scripts/tests/test_script_tests_hook_scope.sh` | Entry for the new suite |
-| `.claude/skills/sitrep/SKILL.md` | Step 5 note, step 6 block and bullet, step 8 layout, one sentence in "What it is" |
-| `.agent/knowledge/script_reference.md` | Row for `sitrep_background.sh` |
-| `.agent/knowledge/background_checks.md` | New section "How the sit-rep reads the results": what it shows, what it ignores (a check no longer switched on, a failed or skipped check's findings), the 48-hour limit, the measure's three counts and how to read them, how to mark a finding wrong, that the full counts are only in the file; the result-file section points to it |
-| `docs/design.md` | `#background-checks`: sit-rep item from `Target` to `Now` (one bullet: the script, what it reads and ignores, the offers); `#documentation-layers`: Direction row gains the nightly findings as an input to the sit-rep, Measures row gains the three counts as a measure of the check; OQ-3 gains a note that the shown, marked-wrong and closed-after counts are the first measure of whether a background check helps, still open for the rest; change-log line |
-| `.agent/settings.local.example`, `_settings.sh` | No change (no new key) |
+| `docs/design.md` `#background-checks` | The timer item moves from `Target` to `Now` as one bullet (units, the fixed names, off until `--enable`, `Persistent`, `KillMode=mixed`, the two timeouts and their derivation, the snapshot cap, the residual stop during a foreground step, units machine-local and never tracked). With it the `Target` block holds nothing, so it is removed (the key says `Target` is for decided, not built items) and the section's intro sentence "one pull request each" is made past tense; change-log line. `.agent/scripts/check_design_anchors.sh` is run. |
+| `.agent/knowledge/background_checks.md` | New section "Running it nightly": install, `--enable`, `status`, `remove`, `--time`, `--after`, the recorded `PATH`, the journal command, what a down model server looks like, running again after changing `background_run_limit` (`status` says when), the stop path and its residual; the interrupt paragraph states the 60 s cap; line 9's "once the timer of part (d) is installed" is made plain |
+| `.agent/knowledge/script_reference.md` | Row for `background_checks_timer.sh` |
+| `.agent/settings.local.example` | One comment line under `background_run_limit`: the installed timer's limit follows it (run `install` again after a change; `status` says when they differ) |
+| `.agent/scripts/background_checks.sh` | Header (Interrupts: the cap and the worst-case stop time); `STOP_SNAPSHOT_CAP` and its use |
 
-Checks to run before the pull request: `.agent/scripts/check_design_anchors.sh`, the suites above, and a manual read of the output on this machine against the result of a real `done_not_closed` run when the owner has one (not required; the fixtures are the test).
+Not changed: `_settings.sh` (no new key), the user tier (the timer is a workspace script, not promoted to the user tier, ADR-0016), `AGENTS.md`.
 
-### Open points for (c)
+### Open points for (d)
 
-- The 48-hour limit and the 20-finding cap (new findings are never cut) are constants; the owner can change either at review.
-- The offer prints the `mark-wrong` command with the fingerprint; whether the sit-rep should instead hide the fingerprint and let a later helper resolve it from the id is left as is, since `mark-wrong` takes the fingerprint to protect the item whose text changed since the owner read it.
-
-## Part (d), in outline
-
-`.agent/scripts/background_checks_timer.sh install|remove|status [--enable] [--dry-run]` writes the user unit files (service oneshot with `ExecStart` the main checkout's `background_checks.sh run`, `After=` the model server unit named by `--after`, `TimeoutStartSec` of `background_run_limit` plus a 600-second margin; timer `OnCalendar=*-*-* 02:30`, `Persistent=true`, `RandomizedDelaySec=10m`), off until `--enable`. Deferred to here by the owner (2026-12-02): `KillMode=mixed`; a `TimeoutStopSec` that covers the runner's stop (the grace plus the snapshot); a cap on the snapshot retaken after a signal in the runner; and `status` comparing the unit's time limit with the current `background_run_limit` and saying when they differ. Tests: `--dry-run` output, the runner's capped snapshot, `status` with a differing limit, and `systemd-analyze --user verify` when it exists (else reported skipped). The reason for a timer rather than the sit-rep's own background mechanism stays as before: the job runs with nobody there, on a local model, catches up a missed night, never overlaps, logs to the journal and is killed at a limit.
+- Whether the owner wants a different default time than 02:30 or a default `--after`; both are options and the plan fixes neither beyond the outline's time.
+- The residual stop during `adapter repos` or the first snapshot (up to the 600 s or 300 s bound) outlasts `TimeoutStopSec`: systemd's KILL ends the runner and the previous file stays. Shortening those waits after a signal is a runner change of its own and is left out unless the owner wants it in this pull request.
 
 ## Prior Art
 
-The trial scripts (`tool_run.py`, `real_run2.py`, git-ignored on this machine) supply the tool loop, the schema and the instruction text; they are rewritten as small modules, not copied, and the trial's embedding and BM25 first pass is dropped (no dependency beyond the model; the model searches changes itself). Taken from outside tools in the issue: the model drafts and a person decides, a state store so a finding is not repeated and a rejected one stays rejected, unchanged items not rechecked. Rejected: a hosted confirmation pass (nothing unattended spends hosted tokens), git-bug for the state (machine-local judgements must not sync). Reused as they are: the registry, `_settings.sh`, `_issue_helpers.sh`'s slug grammar, `_resolve_default_branch.sh`, `_roadmap_issue_rows.sh`, `sitrep_root.sh`, `sitrep_carried.sh`. For (c): the existing read-only sit-rep scripts (`sitrep_ci_main.sh`, `sitrep_carried.sh`) supply the `key=value` form, the skipped/unknown vocabulary and the test style, taken as they are; `sitrep_checks.sh`'s row format is rejected for this data (it is for roadmap lines). Nothing new in how the file is read beyond `jq`, already required by the runner.
+The trial scripts (`tool_run.py`, `real_run2.py`, git-ignored on this machine) supply the tool loop, the schema and the instruction text; they are rewritten as small modules, not copied, and the trial's embedding and BM25 first pass is dropped (no dependency beyond the model; the model searches changes itself). Taken from outside tools in the issue: the model drafts and a person decides, a state store so a finding is not repeated and a rejected one stays rejected, unchanged items not rechecked. Rejected: a hosted confirmation pass (nothing unattended spends hosted tokens), git-bug for the state (machine-local judgements must not sync). Reused as they are: the registry, `_settings.sh`, `_issue_helpers.sh`'s slug grammar, `_resolve_default_branch.sh`, `_roadmap_issue_rows.sh`, `sitrep_root.sh`, `sitrep_carried.sh`. For (d): `user_tier_install.sh` is the existing install/check/remove script and gives the verb shape and `--dry-run` habit; its target (`~/.claude`) differs, so nothing is shared. The runner already has the lock, deadline and signal handling the unit relies on, so the unit adds no second lock or watchdog. Outside practice: systemd's `Type=oneshot` with `Persistent=true` timers for a missed night, `KillMode=mixed` for a main process that cleans up its own children. Rejected: cron or `at` (no catch-up, no journal, no stop limit), and `loginctl enable-linger` (the owner's machine decision; the unit runs while he is logged in, or lingering if he sets it; said in the knowledge note, not done by the script).
 
 ## Serves
 
-Goals "Quality of the work" (a local model does the janitor reading), "Trust, control and information" (stale work shows without looking), "Flexibility" (readers keep issues from being tied to GitHub); `docs/design.md#background-checks`; for (c) also `docs/design.md#documentation-layers` (the Direction and Measures rows).
+Goals "Quality of the work" (a local model does the janitor reading), "Trust, control and information" (stale work shows without looking), "Flexibility" (readers keep issues from being tied to GitHub); `docs/design.md#background-checks`.
 
 ## Design Picture
 
-`docs/design.md#background-checks` changes in each of (c) and (d); (c) also changes the Direction and Measures rows of `docs/design.md#documentation-layers` and the note under OQ-3. No other section.
+`docs/design.md#background-checks` changes: the timer item moves to `Now` and the `Target` block is removed. No other section.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| One current design | Design section, Direction and Measures rows and OQ-3 updated in (c)'s pull request |
-| Small steps | (c) is one script, one skill edit and their tests; (d) is separate |
-| Level of each thing | Reading logic in a script, wording in the skill; synthetic names only in tests |
-| Know whether it works | Fixture tests for every state; the three counts shown; the skill's calls tested from its own text |
-| Failed is not clean | An unreadable file, a failed or skipped check, a missing check and an old run are each said, never read as "no findings" |
-| Enforce simply | Reads only; the `mark-wrong` offer is printed, never run; model text cleaned and treated as data |
-| Only what's needed | No new setting, no new result field, no change to the runner |
+| One current design | The design section and the knowledge note are updated in (d)'s pull request; `Target` removed when empty |
+| Small steps | (d) is one script, one runner constant and their tests |
+| Failed is not clean | A stop cut by the snapshot cap is recorded failed, never "unchanged"; `status` says "could not be asked", never "disabled" |
+| Enforce simply | The runner's lock and deadline stay the guards; systemd's limits are the last resort with a margin, derived and tested together with the runner's constants |
+| Strict start | Nothing in the pull request installs or enables a unit; `install` does not enable; the job is off until `--enable` |
+| Leave a trail | Output to the journal; `status` names the command |
+| Only what's needed | No lingering, no `Wants=` on the model server, no second lock |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| 0009 | No | Bash and `jq` only; no install |
-| 0010 | No | The script reads a result file, not issues |
-| 0011 | Yes | The root name comes from `sitrep_root.sh` and the registry, not a new rule |
-| 0016 | Yes | Workspace script; a project session reaches it through `$WS_ROOT`, as the other sitrep scripts |
-| 0017 | Yes | Design section, rows and OQ-3 in the same pull request |
-| 0013 | No | The sit-rep writes no progress entries |
+| 0009 | No | Bash only; `systemd-analyze` used when present |
+| 0016 | Yes | A workspace script, not promoted to the user tier; units are machine-local, outside the repo |
+| 0017 | Yes | Design section and change log in the same pull request |
+| 0013 | No | The job writes no progress entries |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| Sit-rep skill | `test_sitrep_checks.sh`, `test_skill_paths.sh`, the skill's "What it is" | Yes, (c) |
-| A new script in `.agent/scripts/` | `script_reference.md`, hook-scope entry | Yes, (c) |
-| What the sit-rep reads | Direction and Measures rows, OQ-3, `#background-checks` | Yes, (c) |
-| Result-file readers | `.agent/knowledge/background_checks.md` result-file section | Yes, (c) |
-| Timer | its own docs and tests | (d) |
+| The runner's stop path (cap) | Runner header, knowledge note's interrupt paragraph, `test_background_checks.sh`, `TimeoutStopSec` and its test | Yes, (d) |
+| A new script in `.agent/scripts/` | `script_reference.md`, hook-scope entry | Yes, (d) |
+| `background_run_limit` | The installed unit's `TimeoutStartSec` (`status` says when they differ) and the settings example's comment | Yes, (d) |
+| The design's `Target` block | Removed when empty; change-log line; anchor check | Yes, (d) |
 
 ## Open Questions
 
-- The `ros2_colcon` `repos` answer omits a repository at the project's root (`adapter_repos` lists `<layer>/src/*` only); `_root` covers it when the root is its own repository. The manifest repo, if separate, stays a named gap (from (b); unchanged).
-- Owner's veto for (c): the two interface corrections above (`--root` takes a directory; key=value output, `background=off` for a root with nothing on), the 48-hour and 20-finding constants, and printing the `mark-wrong` command as an offer.
-- The default `OnCalendar` time and the model server's unit name are the owner's machine's; (d) takes them as options.
+- The `ros2_colcon` `repos` answer omits a repository at the project's root; `_root` covers it when the root is its own repository; the manifest repo, if separate, stays a named gap (from (b); unchanged).
+- Owner's veto for (d): the five changes to the outline (extra options `--time`, `--unit-dir`, `--force`; `install` neither enables nor starts; `install` refuses without `background_results`; the recorded `PATH`; fixed unit names, one pair per machine), the 60-second stop-snapshot cap, and `TimeoutStopSec=240`.
+- The default time (02:30), whether a default `--after` is wanted, and whether the owner wants the residual stop during a foreground step shortened in this pull request (open points above).
 
 ## Estimated Scope
 
-Four pull requests (a) to (d), "Part of #644" each; the issue closes with (d). (c) is one pull request: one new script, one skill edit, one new test suite and the documentation above.
+Four pull requests (a) to (d), "Part of #644" each; the issue closes with (d), so (d)'s pull request says `Closes #644`. (d) is one pull request: one new script, one runner constant, two test suites and the documentation above.
 
 ## Changes in this revision
 
-Revision of 2026-12-04, after parts (a) and (b) merged (pull requests 647 and 659):
-- Part (b) marked delivered with pointers to its code and knowledge section; its implementation plan, files table and revision history are removed, as (a)'s were.
-- Part (c) given in full against the merged code: the result file's actual shape and the finding fields read from `background_checks.sh` and `done_not_closed_lib/main.py`, the interface, the script's output lines and states, the skill's step 5, 6 and 8 changes, tests, files and the design, knowledge and script-reference text it changes.
-- Interface: `--finding <owner/repo#N>` kept; `--root` takes a directory (as the neighbouring sitrep scripts), and output is key=value lines with `background=off` for a root with nothing switched on, both stated above with the reason.
-- Part (d) unchanged and still an outline.
-
-Revision after the plan review of `084e5060` (part (c) only; (a), (b), (d) untouched; the host's interface decisions and the 20-finding cap stand):
-- Findings are newest first, new ones never cut by the cap and marked `new`/`old` (review 1).
-- `background_root=` and an absolute `background_script=` are printed; the offer is built from them (review 2).
-- `id` and `fingerprint` printed exactly, the offer quoted with `'\''` escaping, no offer for an id with a control character, tested with `'` and `$` (review 3).
-- A parent root prints `background=off`, tested (review 4).
-- Stale means more than 48 hours (172800 s), tested at 47, 48 and 49 hours; the script prints hours (review 5).
-- The skipped and failed lines say earlier findings are not shown; the step 5 call sits inside the `pr_source` guard (suggestions).
-- Prior Art, Serves, Design Picture, self-check, ADR and consequences tables brought to (c).
+Revision of 2026-12-04, after parts (a), (b) and (c) merged (pull requests 647, 659 and 688):
+- Part (c) marked delivered with pointers to its script, tests and knowledge section; its plan and the notes on its revisions are removed, as (a)'s and (b)'s were.
+- Part (d) given in full against the merged runner: the units, the interface and five changes from the outline with reasons, the runner's stop-snapshot cap and `TimeoutStopSec` derived from it, `status` and its limit comparison, tests that install nothing (stub `systemctl`, sandbox unit directory, `systemd-analyze --user verify` only when present), and the design and knowledge text it changes.
+- The owner's four deferred items (`KillMode=mixed`, `TimeoutStopSec`, the snapshot cap, `status` comparing limits) are each placed.
+- Prior Art, Serves, Design Picture, self-check, ADR and consequences tables brought to (d).
