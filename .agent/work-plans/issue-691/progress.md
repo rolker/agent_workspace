@@ -256,3 +256,13 @@ Specialists: static (shellcheck clean on 8 changed .sh; flake8 only pre-existing
 - [ ] (suggestion) The walk-up turns non-ENOENT lookup errors into "none" (Codex reproduced ENAMETOOLONG reaching searchable /tmp); the old stat check said unknown. Treat only a not-found as missing, e.g. via an errno-reporting lookup — `.agent/scripts/sitrep_background.sh:209`
 - [ ] (suggestion) mr-1/mr-2 do not assert rc 0, and the MERGED-after-retry branch has no case — `.agent/scripts/tests/test_merge_pr_gate.sh:2786`
 - [ ] (suggestion) The chmod-000 ignored-folder case has no root skip and no restore if removal fails — `.agent/scripts/tests/test_worktree_remove.sh:326`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (six small suggestions, mostly test gaps; fixed before the push rather than after it)
+**After**: publish
+**Decision**: address
+
+Fix the six suggestions of the Local Review (Pre-Push), round 1. Of them: the retry tied to the reviewed head is an older race this change widens; fix it here if it is small (re-check the head SHA before the retry), otherwise defer it with a reason. The seventh site (merge_pr.sh query_pr) is not in this pass; it waits for the owner's answer.
