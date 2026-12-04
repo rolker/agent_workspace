@@ -83,7 +83,8 @@
 #      own, or another or a moved checkout's left in place),
 #      statusline_command=<the status_line_command.sh it names> (not for
 #      the user's own), and one allow=<rule> line per allow-rule the opt-in
-#      added. In settings.json
+#      added (a rule the user had before opting in is not listed, and no
+#      removal takes it out). In settings.json
 #      it adds two allow-rules for agent_status.sh (outside the manifest,
 #      recorded only in that file) and sets `statusLine` to
 #      {"type": "command", "command": "<checkout>/.agent/scripts/
@@ -118,8 +119,9 @@
 #      checkout's, `statusLine`, in the one settings rewrite, and only then
 #      delete the file. A record made by another checkout (its --force
 #      takeover) is that checkout's: --no-status-line refuses it, and
-#      --uninstall leaves it and its rules but still removes this
-#      checkout's own two rules, which the takeover left behind. Something
+#      --uninstall leaves it and its rules but still removes
+#      this checkout's own two rules, which the takeover left behind. With
+#      no record, both remove this checkout's two rules. Something
 #      at the file's path that is not a readable file (a directory, a file
 #      without read permission) makes every mode but --list-skills and
 #      --generate-plugin-manifest refuse (exit 1, nothing changed).
@@ -746,6 +748,19 @@ recorded_status_rules_json() {
     { grep -E '^allow=' "$STATUS_FILE" || true; } | sed -e 's/^allow=//' -e 's/\r$//' | jq -R . | jq -cs .
 }
 
+# The status line rules a removal takes out (--no-status-line, and
+# --uninstall when the record is this checkout's or there is none): with a
+# record, exactly its allow= lines, the rules the opt-in added (a rule the
+# user had before opting in is not among them); without one, this
+# checkout's two, as nothing tells whose they are.
+status_rules_to_remove_json() {
+    if [[ -f "$STATUS_FILE" ]]; then
+        recorded_status_rules_json
+    else
+        status_rules_json
+    fi
+}
+
 # Which checkout the record names ("" without one).
 recorded_status_checkout() {
     status_line_opt_in_value checkout 2>/dev/null || true
@@ -796,7 +811,8 @@ statusline_draws() {  # <path of a status_line_command.sh>
 }
 
 # The record's text, for this checkout. <text> on|off, <statusline>
-# ours|yours|other.
+# ours|yours|other. The allow= lines are SL_RECORD_RULES: the rules the
+# opt-in added, never one the user had before it.
 status_record_text() {  # <text> <statusline> [<statusline command>]
     local r
     printf '# agent_workspace status line opt-in (user_tier_install.sh --status-line).\n'
@@ -808,7 +824,7 @@ status_record_text() {  # <text> <statusline> [<statusline command>]
     [[ -z "${3:-}" ]] || printf 'statusline_command=%s\n' "$3"
     while IFS= read -r r; do
         printf 'allow=%s\n' "$r"
-    done < <(status_rules_json | jq -r '.[]')
+    done < <(jq -r '.[]' <<< "$SL_RECORD_RULES")
 }
 
 # Is this checkout's path usable in the opt-in? The instructions print it
@@ -1334,7 +1350,7 @@ plugin_anywhere() {
 
 # ------------------------------------------------------ --no-status-line ---
 # Remove the status line opt-in (item 6) and nothing else: the recorded
-# allow-rules (and this checkout's two, recorded or not) and, when it is
+# allow-rules (this checkout's two when there is no record) and, when it is
 # this checkout's, statusLine, in one settings rewrite after one backup;
 # the record is deleted only after that write, so a failed write leaves it
 # and the next run still knows the rules.
@@ -1350,7 +1366,7 @@ if [[ "$MODE" == "status-line-off" ]]; then
         echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
         exit 1
     }
-    sl_rules="$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$(status_rules_json)" '($a + $b) | unique')" || {
+    sl_rules="$(status_rules_to_remove_json)" || {
         echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
         exit 1
     }
@@ -1408,20 +1424,24 @@ if [[ "$MODE" == "uninstall" ]]; then
             echo "ERROR: could not read the allow-rules this checkout wrote ($RULES_FILE) -- nothing changed" >&2
             exit 1
         }
-        # The status line opt-in (item 6): this checkout's two rules always
-        # (another checkout's --force takeover leaves them behind), the
-        # recorded ones when the record is this checkout's, and statusLine
-        # when it is this checkout's, go in the same rewrite. A record made
-        # by another checkout is left whole (its rules and file), as its
-        # hook commands are.
-        uninstall_srules="$(status_rules_json)"
+        # The status line opt-in (item 6), in the same rewrite. When the
+        # record is this checkout's, or there is none: the rules
+        # --no-status-line removes. statusLine when it is this checkout's.
+        # A record made by another checkout is left whole (its rules and
+        # file), as its hook commands are; this checkout's two rules still
+        # go (that checkout's --force takeover left them behind, and its
+        # record no longer tells whether the user had them first).
         uninstall_drop_sl=false
         uninstall_sl_rec="$(recorded_status_checkout)"
-        if [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]]; then
-            uninstall_srules="$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$uninstall_srules" '($a + $b) | unique')" || {
+        uninstall_sl_ours=false
+        [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]] && uninstall_sl_ours=true
+        if [[ "$uninstall_sl_ours" == true ]]; then
+            uninstall_srules="$(status_rules_to_remove_json)" || {
                 echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
                 exit 1
             }
+        else
+            uninstall_srules="$(status_rules_json)"
         fi
         uninstall_slc="$(statusline_class "$uninstall_settings")" || {
             echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
@@ -1697,7 +1717,11 @@ if [[ "$MODE" == "check" ]]; then
     # longer names: still in settings.json, no longer wanted. The status
     # line's rules are not in the manifest but in its record (item 6), so
     # the recorded ones are not orphans.
-    orphan_rules="$(jq -r --argjson want "$(allow_rules_json)" --argjson srec "$(recorded_status_rules_json)" '
+    orphan_srec="$(recorded_status_rules_json)"
+    # While the opt-in is recorded, this checkout's two status rules are
+    # wanted, the user's own one included (the record lists only the added).
+    [[ -f "$STATUS_FILE" ]] && orphan_srec="$(jq -cn --argjson a "$orphan_srec" --argjson b "$(status_rules_json)" '$a + $b')"
+    orphan_rules="$(jq -r --argjson want "$(allow_rules_json)" --argjson srec "$orphan_srec" '
         (.permissions.allow // []) as $have
         | ([$want[]] + $srec) as $w
         | [$have[] | . as $r | select(($w | index($r)) == null)
@@ -1963,6 +1987,7 @@ SL_APPLY=false
 SL_TEXT=on
 SL_OTHER_REC=""
 SL_OTHER_RULES='[]'
+SL_RECORD_RULES='[]'
 if [[ -n "$STATUS_FLAG" ]]; then
     SL_APPLY=true
     [[ "$STATUS_FLAG" == no-text ]] && SL_TEXT=off
@@ -2056,6 +2081,23 @@ if [[ "$SL_APPLY" == true ]]; then
         SL_OTHER_REC="$sl_rec"
         SL_OTHER_RULES="$(recorded_status_rules_json)" || SL_OTHER_RULES='[]'
     fi
+    # The rules the record lists: those this checkout's record already
+    # lists, and those not in settings.json before this run. A rule the
+    # user had before opting in is theirs, and a removal leaves it.
+    sl_own_rec='[]'
+    if [[ -f "$STATUS_FILE" && -z "$SL_OTHER_REC" ]]; then
+        sl_own_rec="$(recorded_status_rules_json)" || {
+            echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
+            exit 1
+        }
+    fi
+    SL_RECORD_RULES="$(jq -c --argjson s "$(status_rules_json)" --argjson r "$sl_own_rec" '
+        (.permissions.allow // []) as $h
+        | [$s[] | . as $x | select(($r | index($x)) != null or ($h | index($x)) == null)]
+    ' <<< "$current_settings")" || {
+        echo "ERROR: could not read the allow-rules in $SETTINGS (jq failed) -- nothing changed" >&2
+        exit 1
+    }
 fi
 # Remove the previous generation of our commands, the user's own commands
 # staying (prune, PRUNE_JQ_DEFS): ours, and dead ones. Under --force we are

@@ -2483,6 +2483,34 @@ out="$(srun --no-status-line)"; rc=$?
     && pass "...--no-status-line removes them" || fail "...--no-status-line without a record (rc=$rc)"
 rm -rf "$SLH"; mkdir -p "$SLH/.claude"
 
+# A rule for agent_status.sh the user had before opting in is theirs: the
+# record lists only the rule the opt-in added, a re-run keeps it that way,
+# and --no-status-line and --uninstall leave the user's.
+jq -n --arg a "Bash($SL_AS)" '{permissions: {allow: [$a]}}' > "$SLS"
+srun >/dev/null
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^allow=' "$SLREC")" == "allow=Bash($SL_AS:*)" ]] && sl_rules_present \
+    && pass "a rule the user had before the opt-in: the record lists only the one the opt-in added" \
+    || fail "user's own rule before the opt-in (rc=$rc record=$(grep '^allow=' "$SLREC" 2>/dev/null | paste -sd' ' -))"
+srun --status-line >/dev/null; srun >/dev/null
+[[ "$(grep '^allow=' "$SLREC")" == "allow=Bash($SL_AS:*)" ]] \
+    && pass "...a re-run and a plain install keep the record to that rule" \
+    || fail "...re-run changed the recorded rules ($(grep '^allow=' "$SLREC" | paste -sd' ' -))"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" != *"no longer in the manifest"* ]] \
+    && pass "...--check counts the user's rule as no orphan" || fail "...--check with the user's rule (rc=$rc out=${out:0:400})"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 ]] && jq -e --arg a "Bash($SL_AS)" --arg b "Bash($SL_AS:*)" \
+        '(.permissions.allow // []) as $h | ($h | index($a)) != null and ($h | index($b)) == null' "$SLS" >/dev/null \
+    && pass "...--no-status-line removes the added rule and keeps the user's" \
+    || fail "...--no-status-line with the user's rule (rc=$rc allow=$(jq -c '.permissions.allow' "$SLS"))"
+srun --status-line >/dev/null
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 ]] && jq -e --arg a "Bash($SL_AS)" '(.permissions.allow // []) == [$a]' "$SLS" >/dev/null \
+    && pass "...--uninstall removes the added rule and keeps the user's" \
+    || fail "...--uninstall with the user's rule (rc=$rc allow=$(jq -c '.permissions.allow' "$SLS"))"
+rm -rf "$SLH"; mkdir -p "$SLH/.claude"
+
 # --uninstall that cannot delete the record: exit 1, said, never "removed".
 srun --status-line >/dev/null
 mk_fail_shim "$SANDBOX/sl-rm-shim" rm '*/agent-workspace-status-line'
