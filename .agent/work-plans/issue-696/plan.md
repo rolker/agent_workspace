@@ -141,8 +141,14 @@ Yes: `docs/design.md#review-loop-and-timeline` (no host pass before publish or m
 ## Open Questions
 
 - For his veto (the issue asks): the manifest tool's suite before a merge that touches the tool
-  (owner, 2026-11-30) goes with the rest. Reason it can: CI on `main` runs that suite on Python
-  3.10 and 3.14, and the local run was never completed (stopped at about 18% after 10 minutes).
+  (owner, 2026-11-30). Revised after the round-1 pre-push review, by the host's decision: it is no
+  longer left to CI on `main` with the rest. The dispatched implement and address-findings agents
+  run it as one of the suites their change touches, when they change a file under
+  `tools/repos-manifest/` (run-issue step 4, address-findings step 4, the `dispatch_phase.sh`
+  handoff): its `[test]` prerequisites checked first ("not run: prerequisites missing" when they
+  are absent), then one chained command against the worktree's own code. It can take well over
+  10 minutes (the one local run so far stopped at about 18% after 10 minutes), so the agent runs
+  it in the background. CI on `main` still runs it on Python 3.10 and 3.14 after the merge.
 
 ## Estimated Scope
 
