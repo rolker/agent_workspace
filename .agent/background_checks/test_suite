@@ -271,17 +271,20 @@ make_copy() {  # <repo> <sha> <branch>
     # --template= (empty): no template directory, so no hook of a template
     # lands in the copy for a suite's own git to run.
     gitw clone --quiet --no-checkout --no-hardlinks --template= -- "$repo" "$WORK" 2>&1 || return 1
-    # A source that borrows objects (objects/info/alternates) passes the
-    # borrowing on: copy them in and stop borrowing, so the copy holds
-    # its objects whole and nothing points back at another repository.
-    if [ -e "$WORK/.git/objects/info/alternates" ]; then
-        gitw -C "$WORK" repack -a -d -q 2>&1 || return 1
-        rm -f "$WORK/.git/objects/info/alternates" || return 1
-    fi
     gitw -C "$WORK" checkout --quiet --detach "$sha" 2>&1 || return 1
     gitw -C "$WORK" update-ref "refs/heads/$branch" "$sha" || return 1
     gitw -C "$WORK" update-ref "refs/remotes/origin/$branch" "$sha" || return 1
     gitw -C "$WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$branch" || return 1
+    # A source that borrows objects (objects/info/alternates) passes the
+    # borrowing on: copy them in and stop borrowing, so the copy holds
+    # its objects whole and nothing points back at another repository.
+    # After the refs above point at the tested commit: repack keeps only
+    # what a ref reaches, and the commit (origin's, ahead of the local
+    # branch) is reachable from none of the refs the clone brought.
+    if [ -e "$WORK/.git/objects/info/alternates" ]; then
+        gitw -C "$WORK" repack -a -d -q 2>&1 || return 1
+        rm -f "$WORK/.git/objects/info/alternates" || return 1
+    fi
     # The URL as configured in the repo (no insteadOf rewriting from the
     # user's config), without credentials, so no token reaches the copy.
     url="$(gitw -C "$repo" config --get remote.origin.url 2>/dev/null)" || url=""

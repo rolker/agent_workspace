@@ -634,10 +634,23 @@ test_alternates_dropped() {
     rm -rf "$d/main"
     gitq clone --quiet --shared "$d/up.git" "$d/main"
     [ -e "$d/main/.git/objects/info/alternates" ] || echo "  (fixture has no alternates)"
+    # origin's default branch ahead of the local branch, its objects
+    # fetched into a pack: the tested commit is reachable from no ref the
+    # copy's clone carries, so a repack before the copy's refs point at it
+    # would drop it.
+    gitq clone --quiet "$d/up.git" "$d/pusher"
+    echo two > "$d/pusher/file"
+    gitq -C "$d/pusher" commit --quiet -am two
+    gitq -C "$d/pusher" push --quiet origin HEAD:main
+    gitq -C "$d/main" -c fetch.unpackLimit=1 fetch --quiet origin
+    [ "$(gitq -C "$d/main" rev-parse main)" != "$(gitq -C "$d/main" rev-parse origin/main)" ] \
+        || echo "  (fixture's local branch is not behind origin)"
     run_check "$d"
     assert_eq "ran" "0" "$RC"
     assert_contains "no alternates in the copy" "alternates=no" "$(cat "$d/out/tests.log")"
     assert_contains "the copy is whole" "fsck=ok" "$(cat "$d/out/tests.log")"
+    assert_contains "the copy is at origin's commit" "head=$(gitq -C "$d/up.git" rev-parse main)" \
+        "$(cat "$d/out/tests.log")"
 }
 
 test_leftover_of_a_killed_run_reaped() {
