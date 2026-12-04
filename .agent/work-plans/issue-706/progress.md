@@ -69,3 +69,13 @@ So the defect is confined to `signal_runner_lines`, plus the same loop written o
 - [ ] Add the decoy-outer-runner regression test described above, and run `test_background_checks.sh` once from inside a real `background_checks.sh run` (or a copy of the real argv shape).
 - [ ] For `done_not_closed`, report which repo changed and that a re-run clears it; choose retry-once only if it fits the deadline reserve, and test the chosen behaviour with a main-checkout change mid-run.
 - [ ] After merge, run the installed service by hand once and report whether it completes; keep #706 open until it does.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (mechanism; listed for the owner's veto)
+**After**: issue-actions
+**Decision**: proceed
+
+The review's Actions are accepted. Box 2 decision: the backstop's failure names the changed repo and says a re-run clears it (no retry): simpler, and at 02:30 a change during the run is rare. The verification run by hand after merge is the host's, with the owner's yes for touching the real service.
