@@ -169,3 +169,21 @@ Checked: the decoy test fails on the old glob stub (3 of 4 assertions fail; the 
 - [x] (must-fix) test_reap_spares_another_runs_mark uses fixed marks: `marked 4242.9` can pick up and KILL another concurrent suite run's process, and the stale run.mark 4242.1 makes the check reap test_leftover_of_a_killed_run_reaped's 4242.1 worker in a concurrent run. Use per-run marks (from $$), take the pid from $!, and drop it from $d/pids once killed (Claude adversarial, codex, gemini) — `.agent/scripts/tests/test_test_suite_check.sh:266-274`
 - [x] (suggestion) The older fixed marks 4242.1 (test_leftover_of_a_killed_run_reaped) and 9999.42 (test_marked_finds_a_leftover) collide the same way across concurrent runs; make them per-run too — `.agent/scripts/tests/test_test_suite_check.sh:240,899-902`
 - [x] (suggestion) test_backstop_other_process_commit: fail loudly if `$marker.started` never appears or the commit fails, instead of falling through (codex, gemini) — `.agent/scripts/tests/test_background_checks.sh:758-761`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-706 at `2752fb73`
+**Addressed**: Local Review (Pre-Push) at `0946c7e5` (2026-12-04 18:21 -05:00)
+**Commits**: `6276417d`, `e0c4826f`, `2752fb73`
+
+### Actions
+- [x] (must-fix) test_reap_spares_another_runs_mark: marks built from `$$` (`$$.9` the other run's, `$$.11` the stale run.mark), the pid taken from `$!` (and checked to be the one `marked` finds), then killed, waited for and dropped from `$d/pids` — `.agent/scripts/tests/test_test_suite_check.sh` (`6276417d`)
+- [x] (suggestion) The older fixed marks: `test_marked_finds_a_leftover` uses `$$.42`, `test_leftover_of_a_killed_run_reaped` uses `$$.1`, its reaped process waited for and dropped from the pid file; no fixed `4242`/`9999` mark is left in the suite — `.agent/scripts/tests/test_test_suite_check.sh` (`e0c4826f`)
+- [x] (suggestion) test_backstop_other_process_commit asserts "the check started" (and returns when it did not) and "the other process's commit landed" — `.agent/scripts/tests/test_background_checks.sh` (`2752fb73`)
+
+### Tests
+- Two copies of `test_test_suite_check.sh` started together: copy A `=== Results: 224 passed, 0 failed ===`, copy B `=== Results: 224 passed, 0 failed ===`, both exit 0. In each, "the other mark's process is alive", "the old marked process is gone", "the marked process is found" and "gone once killed" passed, so neither copy found, reaped or killed the other's marked processes.
+- `test_background_checks.sh`: `=== Results: 283 passed, 0 failed ===`.
