@@ -124,3 +124,25 @@ A careful, well-checked plan; the owner's decision is quoted and the workspace `
 **Decision**: proceed
 
 Directions for implement: (1) also update the comments in .pre-commit-config.yaml (validate-script-tests, ~lines 85-93) and .agent/scripts/tests/run_script_tests.sh (~lines 153-158); the .pre-commit-config.yaml edit is comment-only, no hook or setting changes, so it is not the Ask First CI change. (2) Run test_package_issue_loop.sh: step 7's publish block must stay whole and the only one of its kind. (3) Keep the sit-rep failing-CI pointer in the paragraph replacing step 9's section, and remove the 9a line "Step 9's full pass before the merge question runs after 9a".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 16:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-696 at `40b08e0e`
+**Commits**: 95c1f0b6, 93c50aac, 2136d995, 40b08e0e
+
+Implemented the plan at `53f4bcdb` with the three directions of the 16:16 plan checkpoint. The host's full pass (before publish, before the merge question, on the merge answer, its trial merge, `Full pass:` lines and the local manifest-suite run) is removed from run-issue (steps 4, 7, 9, 9a, 11), orchestrator (checkpoint table: `merge` row's host column is now "—", `findings` row loses the re-shown-dialog clause; repeat limit; `stop`), address-findings (the host-pass finding, its `**Addressed**` form and wording), `dispatch_phase.sh` (`pass_rule` and header), the rules file (hook-rule row rewritten with the 2026-12-04 words, 2026-11-13 and 2026-11-30 quotes kept as superseded history; manifest-work row and section: two cases, `merge` his alone), `script_reference.md`, the ci_wait describers (`ci_wait.sh`, `_project_registry.sh`, `projects.local.example`, onboard-project), `docs/design.md` (Review loop, Merge gate, one change-log row) and an ADR-0005 note.
+
+Directions: (1) `.pre-commit-config.yaml` (comment only, no hook or setting change) and `run_script_tests.sh` header updated; (2) `test_package_issue_loop.sh` run, step 7's publish block intact; (3) step 9's replacement paragraph keeps the sit-rep failing-CI pointer, and the 9a line "Step 9's full pass before the merge question runs after 9a" is removed.
+
+Not touched: background-checks sections (#700), AGENTS.md, CLAUDE.md, research_digest.md, sitrep.
+
+Suites run (each on its own, all exit 0): test_skill_paths 284 passed, 0 failed; test_dispatch_phase 244/0; test_package_issue_loop 228/0; test_ci_wait_setting 50/0; test_merge_pr 187/0; test_merge_pr_skill 138/0; test_merge_pr_gate 259/0; test_script_tests_hook_scope 470/0; test_run_script_tests 170/0; test_project_registry 423/0; test_design_anchors 82/0; test_records_write_gate 68/0; test_review_code_convergence 54/0; test_sitrep_carried 78/0. Not run: the other ~20 suites `grep -lwF _project_registry.sh` lists (that file's change is a comment); left to CI on main and the nightly check. New negative checks in test_skill_paths were verified to catch the old text of all five files they scan.
+
+Open for the owner's veto (from the plan): the manifest tool's local pre-merge suite goes with the rest; CI on main runs it on Python 3.10 and 3.14.
+
+### Actions
+- [x] Plan items 1-9 — files above
+- [x] Checkpoint directions 1-3 — `.pre-commit-config.yaml`, `run_script_tests.sh`, `run-issue/SKILL.md` step 9 and 9a
