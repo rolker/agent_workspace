@@ -77,3 +77,11 @@ Findings that sharpen scope:
 **Decision**: proceed
 
 The plan takes the review's four points: worktree_remove keeps the exit-0-but-unreadable case (tested with a chmod-000 path, skipped as root); merge_pr keeps its re-poll and names the mergeable states that trigger the retry; _pr_base's header and adapter tests are in scope; the sweep also covers case/== patterns and Python in/re checks on stderr. The evidence.py fix is the first commit. The rule goes in principles_review_guide.md, in the "Enforce what matters, as simply as possible" row, with a short pointer in github_cli_patterns.md; AGENTS.md is not touched. The owner said "sounds good" to the rule's home (2026-12-04).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-691/plan.md` at `1334674a`
+
+Six atomic commits, evidence.py (CI fix) first: partial-clone and rc-based decision, direct readability check in worktree_remove (chmod-000 test, skipped as root), merge_pr retries once after any failure via the mergeable poll, repo_pin gets a third `unverified` field, sitrep_background uses a state check; then the rule in the review guide row with a github_cli_patterns pointer. Sweep and keep decisions for message-only cases are in the plan.
