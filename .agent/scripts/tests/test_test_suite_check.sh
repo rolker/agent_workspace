@@ -75,17 +75,20 @@ assert_not_contains() {
 SANDBOX="$(mktemp -d)"
 PIDFILES=()
 # What a test left running in its fixtures' pid files, stopped at the end of
-# that test (and at exit, for a test cut short), and the files cleared. Only
-# a pid that still carries a TEST_SUITE_RUN_MARK is signalled (what the
-# check or the test started carries one; the fake server too), so a pid
-# reused by an unrelated process since is never signalled (#706).
+# that test (and at exit, for a test cut short), and the files cleared. Each
+# line is `<pid> <mark>`: the TEST_SUITE_RUN_MARK the process was started
+# with (the check's run mark for what the stub starts, a "$$." mark for what
+# the test starts). A pid is signalled only while its environment holds
+# exactly that mark, so a pid reused since, by an unrelated process or by
+# another run's marked one (the nightly check, a copy of this suite), is
+# never signalled (#706).
 end_pidfiles() {
-    local f p
+    local f p m
     for f in "${PIDFILES[@]-}"; do
         { [ -n "$f" ] && [ -f "$f" ]; } || continue
-        while read -r p; do
-            [[ "$p" =~ ^[0-9]+$ ]] || continue
-            grep -qza '^TEST_SUITE_RUN_MARK=' "/proc/$p/environ" 2>/dev/null || continue
+        while read -r p m; do
+            [[ "$p" =~ ^[0-9]+$ ]] && [ -n "$m" ] || continue
+            grep -qzxF -- "TEST_SUITE_RUN_MARK=$m" "/proc/$p/environ" 2>/dev/null || continue
             kill -KILL "$p" 2>/dev/null || true
         done < "$f"
         : > "$f"
@@ -185,15 +188,15 @@ case "$mode" in
         # inherited).
         trap '' TERM
         sleep 300 &
-        echo "$!" >> "$d/pids"
+        echo "$! ${TEST_SUITE_RUN_MARK-}" >> "$d/pids"
         : > "$d/started"
         wait ;;
     hang)
         # A worker in a session of its own, then a long wait.
         setsid sleep 300 < /dev/null > /dev/null 2>&1 &
-        echo "$!" >> "$d/pids"
+        echo "$! ${TEST_SUITE_RUN_MARK-}" >> "$d/pids"
         sleep 300 &
-        echo "$!" >> "$d/pids"
+        echo "$! ${TEST_SUITE_RUN_MARK-}" >> "$d/pids"
         : > "$d/started"
         wait ;;
 esac
@@ -286,7 +289,7 @@ test_reap_spares_another_runs_mark() {
     pid=$!
     setsid env TEST_SUITE_RUN_MARK="$stale" sleep 300 </dev/null >/dev/null 2>&1 &
     spid=$!
-    printf '%s\n' "$pid" "$spid" > "$d/pids"; PIDFILES+=("$d/pids")
+    printf '%s\n' "$pid $other" "$spid $stale" > "$d/pids"; PIDFILES+=("$d/pids")
     for _ in $(seq 1 50); do [ -n "$(marked "$other")" ] && [ -n "$(marked "$stale")" ] && break; sleep 0.1; done
     assert_contains "the other mark's process is found" "$pid" "$(marked "$other")"
     assert_contains "the stale mark's leftover is found" "$spid" "$(marked "$stale")"
@@ -302,10 +305,34 @@ test_reap_spares_another_runs_mark() {
     : > "$d/pids"
 }
 
+test_end_pidfiles_matches_the_recorded_mark() {
+    echo "TEST: the per-test cleanup signals a pid only when it carries the mark recorded for it (#706)"
+    local d f pid kpid
+    d="$(mktemp -d -p "$SANDBOX")"; f="$d/pids"
+    # A process carrying another mark than the one recorded for its pid:
+    # another run's process on a reused pid.
+    setsid env TEST_SUITE_RUN_MARK="$$.foreign" sleep 300 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    # A process carrying its recorded mark.
+    setsid env TEST_SUITE_RUN_MARK="$$.own" sleep 300 </dev/null >/dev/null 2>&1 &
+    kpid=$!
+    for _ in $(seq 1 50); do [ -n "$(marked "$$.foreign")" ] && [ -n "$(marked "$$.own")" ] && break; sleep 0.1; done
+    printf '%s\n' "$pid $$.recorded" "$kpid $$.own" > "$f"
+    PIDFILES+=("$f")
+    end_pidfiles
+    assert_contains "a different mark: left alive" "$pid" "$(marked "$$.foreign")"
+    for _ in $(seq 1 50); do [ -z "$(marked "$$.own")" ] && break; sleep 0.1; done
+    assert_eq "the recorded mark: stopped" "" "$(marked "$$.own")"
+    assert_eq "the pid file is cleared" "" "$(cat "$f")"
+    # Still ours and alive (just seen): stopped here, then both collected.
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" "$kpid" 2>/dev/null || true
+}
+
 no_leftovers() {  # <d>
     local p alive=""
     [ -f "$1/pids" ] || { echo none; return 0; }
-    while read -r p; do kill -0 "$p" 2>/dev/null && alive+="$p "; done < "$1/pids"
+    while read -r p _; do kill -0 "$p" 2>/dev/null && alive+="$p "; done < "$1/pids"
     echo "${alive:-none}"
 }
 
@@ -423,7 +450,7 @@ test_clone_fails() {
 # A server on 127.0.0.1 for <d>: `stall` accepts connections and never
 # answers; `auth` answers every request 401 (Basic) and appends each
 # request's Authorization header (or "none") to <d>/auth_seen. Prints its
-# port; its pid goes to <d>/pids.
+# port; its pid and mark go to <d>/pids.
 start_server() {  # <d> <mode>
     local d="$1" i
     # The mark lets end_pidfiles stop it; no check reaps it.
@@ -448,7 +475,7 @@ else:
     open(portfile, "w").write(str(srv.server_address[1]))
     srv.serve_forever()
 EOF
-    echo "$!" >> "$d/pids"
+    echo "$! $$.server" >> "$d/pids"
     for (( i = 0; i < 50; i++ )); do [ -s "$d/port" ] && break; sleep 0.1; done
     cat "$d/port"
 }
@@ -929,7 +956,7 @@ test_leftover_of_a_killed_run_reaped() {
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     setsid env TEST_SUITE_RUN_MARK="$mark" sleep 300 </dev/null >/dev/null 2>&1 &
     pid=$!
-    echo "$pid" >> "$d/pids"
+    echo "$pid $mark" >> "$d/pids"
     echo "$mark" > "$d/state/run.mark"
     mkdir -p "$d/state/work"
     for _ in $(seq 1 50); do [ -n "$(marked "$mark")" ] && break; sleep 0.1; done
@@ -962,6 +989,7 @@ ALL_TESTS=(
     test_clone_fails
     test_marked_finds_a_leftover
     test_reap_spares_another_runs_mark
+    test_end_pidfiles_matches_the_recorded_mark
     test_clone_timed_out_and_stopped
     test_no_askpass_or_netrc_reaches_the_clone
     test_reason_fits_with_the_known_failure
