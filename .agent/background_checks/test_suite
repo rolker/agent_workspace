@@ -26,6 +26,10 @@
 #      .agent/scripts/tests/run_script_tests.sh -j JOBS; a project's is its
 #      test_suite_command. A root with none is skipped (75, "no test
 #      command for this root").
+#      A project whose adapter `repos` fails or lists nothing never gets
+#      here: the runner skips every check of the root, this one too, "no
+#      repo list (<message>)", even with test_suite_repo set (the backstop
+#      watches the repos of that list).
 #   2. The repository: a project's test_suite_repo (owner/repo, address
 #      https://github.com/<owner>/<repo>.git), else the repo of BG_REPOS
 #      that is the root's own directory, and its

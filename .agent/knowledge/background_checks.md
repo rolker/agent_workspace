@@ -530,6 +530,11 @@ containers, the repos it pulls in), and the workspace names no project. With the
 | `test_suite_timeout` | seconds, 1 to 86400: the check's timeout for this root; set it well above 2g + 50 (the check keeps g + 50 back and the command's deadline is g before its cut), or every run is skipped | 3600 |
 | `test_suite_grace` | seconds, 1 to 70, the command gets after TERM before KILL | 10 |
 
+The runner needs the project's repo list (the adapter's `repos`) for any of its checks, this one
+included: when `repos` fails or lists nothing, test_suite is skipped `no repo list (<message>)` like
+every other check of the root, even with `test_suite_repo` set. The backstop watches the repos of
+that list, and without it a run could change a member repo unseen.
+
 The run. From the copy's top, at the branch's tip, detached: `<test_suite_command> --out <dir>
 --deadline <epoch> --jobs 4`. `<dir>` is `$BG_OUT/run`, new and empty, outside the copy. `<epoch>` is
 the command's cut less g, so the script stops itself first, then `timeout`'s TERM, then KILL g later,
