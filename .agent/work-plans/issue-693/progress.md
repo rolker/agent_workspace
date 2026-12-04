@@ -120,3 +120,18 @@ The approach (runner fetches, check tests a hardlinked copy, finding keyed by sh
 - [ ] Non-interactive fetch; pass its outcome to the check through a documented variable; skip with a visible reason when the fetch failed and the commit was already tested, else run and say "as last fetched" (finding 3).
 - [ ] Timeout about 2x measured, explicit `-j`, and the check order and budget share written in the doc section (finding 4).
 - [ ] Reword the test-hook sentence; name the variable test-only in the check's header (finding 5).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (3 must-fix, all mechanism; revise is the host's answer at plan)
+**After**: plan
+**Decision**: revise
+
+Revise the plan to take all five points of the Plan Review at 59029f44: always isolate the run (sandbox HOME, TMPDIR, XDG, git config; tokens and ssh agent unset; the copy's origin made unpushable), with a test that a stand-in home and a fixture main checkout come out byte-identical; nothing left running after a cut or TERM, with a test; the fetch run non-interactively, its outcome passed to the check as a contract variable, and a failed fetch shown in the sit-rep; timeout about twice the measured time, an explicit job count, and the check order and shares of the run limit written down; the test-hook wording fixed.
+
+On the fetch-failure question the host takes the review's answer: if the fetch failed and origin's commit was already tested, the check skips with a reason the sit-rep shows; if that commit was never tested, it runs and says "main as last fetched". The owner step in the pull request says how to let the fetch run unattended (this machine's ssh key needs its passphrase at each login), with the choices named, not picked.
+
+### Decisions made (owner may veto)
+- A failed nightly fetch on a commit already tested skips the tests and says why, rather than re-testing an old main. Undoing it: run the tests anyway and say "main as last fetched".
