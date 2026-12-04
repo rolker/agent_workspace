@@ -1453,6 +1453,46 @@ test_stop_snapshot_cap_in_header() {
     assert_contains "the header names STOP_SNAPSHOT_CAP" "STOP_SNAPSHOT_CAP (60 s" "$header"
     assert_contains "the header names the test hook" "BG_STOP_SNAPSHOT_CAP" "$header"
     assert_contains "the header names the residual stop" "outlast TimeoutStopSec" "$header"
+    assert_contains "the header names exit 137 for a retake that needed KILL" "(exit 137) when it needed KILL" "$header"
+}
+
+test_no_probe_after_signal() {
+    echo "TEST: once a signal has come no probe is started: the check is skipped as interrupted"
+    local d rc
+    # card: describe arms the signal hook; the card command must not run.
+    d="$(make_sandbox)"
+    cat > "$d/checks/carder" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) touch '$d/marker'; printf 'needs: card\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/carder"
+    printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
+    chmod +x "$d/card"
+    settings "$d" background_checks=carder "background_card_command=$d/card"
+    rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$d/marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "card: the runner exits 143" "143" "$rc"
+    assert_eq "card: the card probe did not run" "no" "$([ -e "$d/card_ran" ] && echo yes || echo no)"
+    assert_eq "card: skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+
+    # model: the model server address answers nothing; without the check
+    # the probe runs and the reason is the server, not the signal.
+    d="$(make_sandbox)"
+    cat > "$d/checks/modeler" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe) touch '$d/marker'; printf 'needs: model\n' ;;
+    run) exit 0 ;;
+esac
+EOF
+    chmod +x "$d/checks/modeler"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$d/marker" bg "$d" run >/dev/null 2>&1 || rc=$?
+    assert_eq "model: the runner exits 143" "143" "$rc"
+    assert_eq "model: skipped as interrupted, the model not asked" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
 }
 
 # Run the tests named as arguments, or every test.
@@ -1521,6 +1561,7 @@ ALL_TESTS=(
     test_stop_snapshot_capped
     test_stop_snapshot_cap_only_after_signal
     test_stop_snapshot_cap_in_header
+    test_no_probe_after_signal
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 
