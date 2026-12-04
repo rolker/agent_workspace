@@ -83,3 +83,19 @@ The tree already has one answer that is not a directory name: `sitrep_root.sh` r
 - [ ] State full versus shallow clone with the reason, and keep the sandbox, the disabled push URL and the byte-identical stand-in HOME test.
 - [ ] Remove `last_pass` if no reader remains, and say in the docs that `done_not_closed` reads refs as fresh as the main checkout's last fetch.
 - [ ] Close #699 as no longer applying in the PR, with `Closes #700` and a reference to #699 stated in the PR body.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 16:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (mechanism; listed for the owner's veto)
+**After**: issue-actions
+**Decision**: proceed
+
+Directions for the plan:
+- The public URL comes from extract_gh_slug on origin, as the review proposes; a root without a github.com origin skips with its reason; a private repository is reported as "could not clone <url>: ..." (no token, no privacy probe; #694 may add a distinct skip).
+- A full clone, not shallow, unless the plan shows no suite reads history; a blobless clone is acceptable if measured.
+- The plan picks between ls-remote first (keeps "already passed, skip") and clone first; it states the choice and why.
+- done_not_closed's refs are only as fresh as the main checkout's last fetch: stated plainly in the docs; no fetch is kept for it.
+- #698's merged description is not edited; the owner's step 1 is struck in the knowledge note, and the hand-back tells him.
+- #699 closes as no longer applying when this merges.
