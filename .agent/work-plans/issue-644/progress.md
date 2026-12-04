@@ -1524,3 +1524,344 @@ Read the entries after the Integrated Review at e0524b20. The PR has no reviews 
 **Decision**: merge
 
 Owner chose "Merge (Recommended)" for PR #659 (part 2 of #644).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part (c) is only an outline in the plan, and the plan changed after its last review; the owner said "yes, start part c")
+**After**: plan
+**Decision**: revise
+
+Plan part (c) in full (the sit-rep reads the nightly results), against what parts (a) and (b) merged.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 09:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `084e5060`
+
+Revised the plan: parts (a) and (b) marked delivered (pull requests 647 and 659), part (c) given in full against the merged code (`sitrep_background.sh --root <dir>` and `--finding <owner/repo#N>`, key=value output, skill steps 5, 6 and 8, `test_sitrep_background.sh`, design, knowledge and script-reference text). Interface changes from the outline: `--root` takes a directory, output is key=value lines with `background=off`. Part (d) stays an outline.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 08:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `084e5060`
+**Branch**: `feature/issue-644`
+**Scope of this review**: part (c) only, against what merged in pull requests 647 and 659 (`background_checks.sh`, `.agent/background_checks/done_not_closed_lib/`, `.claude/skills/sitrep/SKILL.md`, `sitrep_root.sh`, `sitrep_ci_main.sh`, `_project_registry.sh`, `docs/design.md#background-checks`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One script, one skill edit, one test suite, docs; one pull request. |
+| Issue alignment | Needs work | Issue part 4 (findings with evidence and run date under Problems; a failed or missing run shows as a stale date) is covered, but the 20-finding cap with oldest first can hide new findings (finding 1), against part 5's "a finding already shown is ... not repeated as new". Serves: Goals "Quality of the work", "Trust, control and information", "Flexibility"; `docs/design.md#background-checks`, `docs/design.md#documentation-layers` — goals exist under README.md#workspace-goals, anchors exist. |
+| File targeting | Good | Files table matches the consequences; `script_reference.md`, hook-scope entry and knowledge note included. |
+| Consequences | Needs work | The offered `mark-wrong` command lacks a printed root name and safe quoting of ids (findings 2, 3); a parent root's behaviour is unstated (finding 4). |
+| Principle alignment | Good | Read-only, failed/skipped never read as clean, skill calls tested from SKILL.md text, design updated in the same pull request. |
+| ADR compliance | Good | 0011, 0016, 0017 addressed as stated; 0013 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Verified against merged code: `results.json` shape and the `--check` keep rule (`background_checks.sh` lines 860-895), `record()` storing no findings for a non-`ran` check, `list_roots` (main checkout settings, exit-2 invalid project file, parent roots skipped), `mark-wrong <root> <check> <id> [<fingerprint>]` with a 64-hex fingerprint, `done_not_closed` measure `{shown, marked_wrong, closed_after}`, finding `fingerprint` and `roadmap:<repo>:<key>` ids, `sitrep_root.sh` keys (`type`, `project`, `pr_source`), step 5's block already guarding `pr_source=none`, and the design Target bullet (which already names "a run older than two days").
+
+### Findings
+
+1. **[Issue alignment]** Cap order hides new findings. `done_not_closed` republishes every finding still shown each night (`state.shown`), so the list grows; printing the 20 oldest `first_seen` first means once 20 accumulate, a new finding is only in `background_findings_more=`. Print newest `first_seen` first (or always print findings first seen in this run, then the rest up to the cap), and mark each line new or "shown since <first_seen>" so an old finding is not read as news. Add the test: 25 findings with 3 new, all 3 printed.
+2. **[Consequences]** The `mark-wrong` offer needs the root's store name, which no output line carries (the plan says the command is built only from `check`, `id` and `fingerprint`). Print `background_root=<_workspace|project name>` and build the offer from it. The command path must run from where the owner is: the absolute `background_checks.sh` path (the main checkout's, or `$WS_ROOT`'s), not a bare name, since a project session's cwd is not the workspace.
+3. **[Consequences]** Ids are not safe as cleaned text. A roadmap id is `roadmap:<repo>:` plus the lower-cased title (`roadmap_key`), so it can hold `'`, `$`, backticks; plain single quotes break on `'`. The `id` and `fingerprint` fields must be printed exactly (not cut at 300, not cleaned), the offer quoted with `'\''` escaping (or `printf %q`), and an id holding a tab, newline or control character gets no offer (a line saying why) rather than a cleaned id that `mark-wrong` would not match. Test: a roadmap id with `'` and `$` whose printed offer, run against a stub, receives the exact id.
+4. **[Consequences]** Parent roots. `sitrep_root.sh` gives `project=<parent name>` for a session in a parent root, and `background_checks` may be set in a parent's file (`_project_registry.sh` validates it for every type), but the runner never runs a parent. As planned the script would print `background=none (no background run recorded)` forever. State and test: a parent root prints `background=off` (or `skipped (a parent root: checks run for its instances)`), matching `list_roots`.
+5. **[Issue alignment]** The staleness rule is ambiguous: "whole days from `finished`" with "older than two days" can mean age_days > 2, which needs about three missed nights before a line shows. Define it on elapsed time (stale past 48 hours) so one missed night shows by the next morning's sit-rep, and make the threshold test exact (47 h, 48 h, 49 h).
+
+Suggestions (not blocking):
+- A skipped night (card busy, run limit) records the check with no findings, so earlier findings vanish from the sit-rep until the next run; word the skipped line so it says findings from earlier nights are not shown until the check runs again.
+- `--finding` for step 5: say explicitly that the call is inside the existing `src != none` guard, so no `none#N` usage error reaches stderr.
+
+### The host's four choices
+
+- `--root <dir>`: agreed; matches `sitrep_carried.sh`/`sitrep_ci_main.sh` and avoids one flag with two meanings. Mechanism.
+- `key=value` output and `background=off`: agreed; it is the Problems convention, and telling "nothing on" from "did not run" is the right call. Mechanism.
+- Two-day limit: already in the design's Target bullet from the reviewed part (a) plan, so not a new decision; only its exact rule needs fixing (finding 5).
+- 20-finding cap: the cap is mechanism; the oldest-first order changes what the owner sees (finding 1).
+- `mark-wrong` printed with the fingerprint, never run: agreed; it keeps the sit-rep read-only, and `mark-wrong` uses the fingerprint to refuse a mark on text that changed since the owner read it (`main.py` lines 497-523). Needs findings 2 and 3 to be runnable.
+
+### Summary
+
+Part (c) is well grounded in the merged code and its interface changes are sound mechanism. Five small fixes before implementing: newest findings must not fall behind the cap, the offer needs the root name, exact ids and safe quoting, a parent root must read as off, and the stale threshold needs one exact rule.
+
+### Recommended Actions
+
+- [ ] Order findings newest first (or new ones always shown) and mark new vs shown before; test with 25 findings
+- [ ] Print `background_root=` and build the offer with an absolute script path
+- [ ] Print `id` and `fingerprint` exactly; shell-quote the offer safely; no offer for an id with control characters; test with `'` and `$`
+- [ ] Define and test a parent root's output (`off`)
+- [ ] Define staleness on elapsed hours (past 48 h) and test at the threshold
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: five must-fixes, all mechanism; the four interface choices accepted as mechanism, listed for the owner's veto)
+**After**: plan
+**Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 09:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a1e96c2ea4a817daf, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`
+
+Revised part (c) after the plan review of 084e5060: newest findings first with new ones never cut by the cap, `background_root=` and an absolute `background_script=`, exact id and fingerprint with safe quoting and no offer for a control-character id, a parent root prints `background=off`, stale means more than 48 hours (tested at 47, 48 and 49), skipped lines say earlier findings are not shown, and the step 5 call sits inside the `pr_source` guard. Parts (a), (b) and (d) untouched.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 08:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 1 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`
+**Branch**: `feature/issue-644`
+**Scope of this review**: narrow re-review of part (c): whether the revision at `966f0bce` answers the five must-fixes and two suggestions of the Plan Review at `19d7cc21` (plan `084e5060`), and whether the answers add a new must-fix. Read: the Checkpoint `a69a8cba` (host: revise; the four choices and the 20 cap stand), the plan diff `084e5060..966f0bce`, and `done_not_closed_lib/state.py` (`today()`, `shown_first`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: one script, one skill edit, one suite, docs. |
+| Issue alignment | Good | New findings are never cut and are marked new or old (issue part 5); one missed night shows as stale (issue part 4). |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | The offer now has the root, an absolute script path, the exact id and fingerprint, and shell-safe quoting; a parent root is `off`. |
+| Principle alignment | Good | Each answer comes with its test case. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings, as answered
+
+1. Cap order: answered. Newest `first_seen` first, every `new` finding printed past the cap, up to 20 `old` after, `<new|old>` field, tested with 25 findings of which 3 are new and with 25 old.
+2. Root name and path: answered. `background_root=` and `background_script=` (the main checkout's, absolute) printed, the offer built from them, tested from a project root.
+3. Exact ids: answered. `id` and `fingerprint` neither cleaned nor cut, `'\''` quoting, no offer and a `background_finding_note=` line for an id with a control character or a bad fingerprint, tested by running the skill's own step 6 offer against a stub that records its arguments.
+4. Parent root: answered. `background=off` when `project` is a parent-type registration, tested with a parent that has `background_checks` set and a results file present.
+5. Staleness: answered. Stale when more than 172800 seconds, `background_age_hours=`, tested at 47, 48 and 49 hours (stale only at 49).
+- Suggestion (skipped night): answered; the skipped and failed lines say earlier findings are not shown until the check runs again.
+- Suggestion (`--finding` guard): answered; the call sits inside the `pr_source` not `none` guard.
+
+### Findings
+
+No new must-fix. Two suggestions for implementation, not blocking:
+
+1. **[Issue alignment]** `new` is defined as `first_seen` equal to the date of the check's `started`. `first_seen` is the local date when the finding is first shown (`state.today()`, written at the end of the run), and `started` the start, so a run that crosses midnight (a manual evening run) labels its new findings `old`, and they could then fall behind the cap. Use `first_seen` on or after the `started` date instead; same tests plus one run started 23:50 with `first_seen` the next day.
+2. **[Scope]** With new findings exempt from the cap, a first night on a large root prints every finding. That is the intended trade (new is never cut); mention it in the knowledge note's sit-rep section so a long first list is expected.
+
+### Summary
+
+All five must-fixes and both suggestions are answered correctly and each has a test. Ready for implementation; the two notes above can be taken during it.
+
+### Recommended Actions
+
+- [ ] Compare `first_seen` on or after the check's `started` date for `new` (and test a run crossing midnight)
+- [ ] Say in the knowledge note that new findings are not capped, so a first run can list many
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review ready, no must-fix; the two notes go to the implementer)
+**After**: plan
+**Decision**: proceed
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `966f0bce`, part (c)
+**Commits**: c8bd5f7b (script, skill, tests), c5cc6a00 (design, knowledge, script reference)
+
+### Built
+- `.agent/scripts/sitrep_background.sh --root <dir> [--finding <owner/repo#N>]`: read-only, bash and jq; states off, none, unknown, ok; per switched-on check its status (ran, skipped, failed, missing), start, age and reason; findings of checks that ran, new first and never cut, old ones filling to 20 lines, then a count; stale past 172800 s; the measure's three counts; id and fingerprint exact or empty with a note; other text cleaned and cut at a word.
+- Sitrep skill: step 5 notes a `nightly` row on the next step's issue (inside the `pr_source` guard); step 6 gains a second block that prints the facts and a `'\''`-quoted `mark-wrong` offer after each finding with an id, and a Background checks bullet; step 8 template and "What it is" updated; step 7 and the run record untouched.
+- Plan-review notes taken: new is `first_seen` on or after the check's start date (tested with a run started 23:50); the knowledge note says new findings are never cut, so a first night lists every finding.
+
+### Tests
+`test_sitrep_background.sh` (new, 75 checks): every state in the plan, the skill's step 5 and step 6 blocks read from SKILL.md, the offer run against a stub runner with an id holding `'`, `$` and a backtick. Without the code each fails (the script is new); mutations checked one at a time, each making the suite fail: `>=` to `==` for new (midnight case), cap applied to new ones, stale at `>=`, parent check removed, control-character id check removed, failed/skipped findings shown, cleaning removed, case-sensitive repo match, off check removed, the skill's quoting removed, the step 5 call's argument changed.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 75 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed` (first run 311/1: a "; " inside a step 8 template bullet; reworded, rerun)
+- test_background_checks.sh: `=== Results: 238 passed, 0 failed ===`
+- test_checkpoint_269.sh 43/0, test_issue_repo.sh 116/0, test_plugin_manifest.sh 12/0, test_package_issue_loop.sh 228/0, test_design_anchors.sh 82/0, test_dispatch_phase.sh 244/0, test_review_code_convergence.sh 54/0, test_project_integration_audit.sh 286/0, test_user_tier_install.sh 276/0, test_discover_governance.sh 32/0, test_update_roadmap.sh 26/0, test_project_documents.sh 204/0, test_real_case_path.sh 10/0, test_sitrep_root.sh 94/0, test_ros2_colcon.sh 1810/0, test_merge_pr.sh 187/0, test_run_script_tests.sh 170/0 (each "<n> passed, 0 failed")
+- check_design_anchors.sh: exit 0
+
+### Deviations from the plan
+- The cap is 20 lines in all with new findings exempt (3 new + 17 old in the plan's own test), not "20 old after the new ones" as one sentence of the plan reads; the test is the plan's.
+- `_issue_helpers.sh` is not sourced: nothing in the script uses it (the `--finding` grammar is the plan's own regex).
+- A finding with no fingerprint keeps its id and gets an offer without one (the runner's `mark-wrong` takes it as optional); only a fingerprint present and not 64 hex digits blanks both.
+- The "never writes" check compares a listing with mtimes and a sha256 of every file, not a single tree hash.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 09:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-644 at `61fd45f8`
+**Base**: main
+**Depth**: Standard (reason: new sit-rep script and skill change touching governance files (SKILL.md, docs/design.md); about 1000 lines)
+**Must-fix**: 5 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) A check whose own run is more than 48 hours old is never reported: a `--check` run refreshes the file's `finished`, and the skill says a `ran` check "prints nothing of its own", so the per-check age is ignored. Its findings can even stay marked "New." Surface per-check staleness (script line or skill rule) and test it (all three reviewers) — `.claude/skills/sitrep/SKILL.md:1184`, `.agent/scripts/sitrep_background.sh:36`
+- [ ] (must-fix) The mark-wrong offer is shown in a single-backtick code span, but roadmap ids keep backticks (normalise_key only lowercases), so the displayed command is cut short. Use a fence longer than any backtick run, or a fenced block; test the displayed form, not only the raw line (all three reviewers) — `.claude/skills/sitrep/SKILL.md:1192`, `.claude/skills/sitrep/SKILL.md:1367`
+- [ ] (must-fix) Deviation 3 rejected: a finding with no or null fingerprint still gets an offer. done_not_closed refuses it (main.py:511-517) and, once a later run publishes a fingerprint, would mark a text the owner never saw. The header and knowledge note already say no offer. Give it no offer plus a note — `.agent/scripts/sitrep_background.sh:267`, `.claude/skills/sitrep/SKILL.md:1063`
+- [ ] (must-fix) Malformed entries get past `problem`: `$d.checks[$c] // empty` skips `false`/`null` entries, which are then shown as `missing`. `findings: false` is read as no findings, and an unknown `status` string passes. Test `has($c)`, require an array for `findings`, and check `status` is ran, skipped or failed (codex, gemini, claude) — `.agent/scripts/sitrep_background.sh:219`
+- [ ] (must-fix) When the store or root directory cannot be searched, `-e`/`-L` on results.json are false, so the result reads "no background run recorded" instead of unknown. Check that the parent directories are searchable directories first (codex, gemini; reasoned from stat semantics, not probed, since chmod is not allowed in this run) — `.agent/scripts/sitrep_background.sh:167`
+- [ ] (suggestion) `clean` and `has_control` let Unicode format characters through (U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF). Text anyone can write can make a title or offered id look unlike what it is; drop them from text and refuse them in ids — `.agent/scripts/sitrep_background.sh:181`
+- [ ] (suggestion) The test says "U+2028 made blanks", but its fixture has no U+2028 or U+2029; add one — `.agent/scripts/tests/test_sitrep_background.sh:371`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent a88171577522a2feb, resume 1 of 3)
+**Addressed**: Local Review (Pre-Push) at `8aa04ab9` (2026-12-04 09:13 -05:00)
+**Commits**: 91ac8670 (fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) per-check staleness: a check whose own start is past 48 h while the file is not prints `background_check_stale=<name>\t<started>\t<hours>`; the skill prints "Nightly check <name> last ran <n> days ago (<date>)"; its findings are never new — `.agent/scripts/sitrep_background.sh`, `.claude/skills/sitrep/SKILL.md` step 6
+- [x] (must-fix) offer display: step 6 prints `background_offer_shown=`, the command in a code span whose fence is one longer than the longest backtick run, padded with a space; the skill prints that form as written — SKILL.md step 6 block and bullet, step 8 template
+- [x] (must-fix) no or null fingerprint: no offer, id blanked, note "no mark-wrong offer: no fingerprint"; the block also requires a fingerprint — sitrep_background.sh, SKILL.md
+- [x] (must-fix) strict entries: a present switched-on entry must be an object with status ran, skipped or failed and a findings list of objects (`has($c)`, not `//`), else `unknown (results.json: a switched-on check's entry is malformed)`
+- [x] (must-fix) unsearchable store or root folder: each of the store and the root folder, when it exists, must be a searchable directory; a missing results.json is "none" only when `stat` says "No such file or directory", else unknown
+- [x] (suggestion) U+200B–U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF dropped from text; an id holding one gets no offer ("id has an invisible format character")
+- [x] (suggestion) the cleaning fixture holds U+2028 and U+2029 (and the hidden characters), checked in the fixture file itself
+
+### Test
+test_sitrep_background.sh 75 → 95 checks. Run against the script and skill as they were before the fix (c5cc6a00), 19 fail: store under a file, root folder a file, store a file, stat permission denied (stub `stat`, no chmod); entries `false`, `null`, `findings: false`, no findings, status `weird`; the check-stale line and its finding not new; cleaning of hidden characters; the notes list, no/null fingerprint, bidi id; one offer only, the no-fingerprint note, the shown code span (CommonMark read-back, id holding a double-backtick run); the step 6 note list. The fixture's U+2028/U+2029 check is a fixture check and passes either way. The real /proc/1/root case was skipped: /proc/1/root is readable here.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 95 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed`
+- test_checkpoint_269 43/0, test_issue_repo 116/0, test_plugin_manifest 12/0, test_package_issue_loop 228/0, test_design_anchors 82/0, test_dispatch_phase 244/0, test_review_code_convergence 54/0, test_project_integration_audit 286/0, test_user_tier_install 276/0, test_discover_governance 32/0, test_update_roadmap 26/0, test_project_documents 204/0, test_real_case_path 10/0, test_sitrep_root 94/0, test_ros2_colcon 1810/0 (each "<n> passed, 0 failed")
+- check_design_anchors.sh: exit 0 (design bullet rewrapped, still 8 lines; section 88, file 1506, the change-log row stands)
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 09:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a89ace787896d7fb1, resume 1 of 3)
+
+**Branch**: feature/issue-644 at `f80cb79a`
+**Base**: main
+**Depth**: Standard (reason: narrow fix-round check of the round 1 findings and fix diff 8aa04ab9..f80cb79a, per handoff; no cross-model reviewers this round)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 2 | **Ship**: recommended — no must-fix findings; all 7 round 1 findings fixed and tested
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 09:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved with no findings; full pre-commit pass on d72fab59 passed, every hook and suite)
+**After**: publish
+**Decision**: publish
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 09:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #688 at `41ea5c4b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 3
+
+### Findings
+- [ ] (must-fix) Fingerprint check `test("^[0-9a-f]{64}$")` accepts 64 hex digits plus a trailing newline (jq's `$` matches before a final newline; confirmed with jq), so the newline is printed and splits the background_finding record; anchor with `\z` or check length, and add a test — `.agent/scripts/sitrep_background.sh:304`
+- [ ] (must-fix) The reader never checks results.json's `root` field (the runner writes it, background_checks.sh:892) and follows a symlinked store entry the runner itself refuses (background_checks.sh:1016), so another root's findings can show with a mark-wrong offer naming this root; read `unknown` when `.root` differs from the root, or the entry is a symlink — `.agent/scripts/sitrep_background.sh:179`
+- [ ] (suggestion) An unreadable settings file reads as `background=off` (settings_get returns 1 for absent key and unreadable file alike); the runner behaves the same, so this is a shared-helper gap rather than a reader bug — `.agent/scripts/sitrep_background.sh:151`
+- [ ] (suggestion) Use `printf '%s\n'` rather than `echo` for the two offer lines, so a backslash in an id is never interpreted — `.claude/skills/sitrep/SKILL.md:1068`
+- [ ] (suggestion) Finding url is rendered as a link without a scheme check; show it only when it is https:// — `.claude/skills/sitrep/SKILL.md:1207`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #688 at `b71ea6f9`
+**Dispatch**: resumed (agent a88171577522a2feb, resume 2 of 3)
+**Addressed**: Local Review at `bff94741` (2026-12-04 09:34 -05:00)
+**Commits**: b71ea6f9 (fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) fingerprint check anchored with `\\A[0-9a-f]{64}\\z`: one with a trailing newline gets no id, no fingerprint and the note — `.agent/scripts/sitrep_background.sh:320`
+- [x] (must-fix) a results.json whose `root` is not this root (or has none) reads `unknown (results.json: written for root <x>, not <name>)`; `<store>/<root>` or its results.json being a symlink reads unknown — `.agent/scripts/sitrep_background.sh`
+- [x] (suggestion) the first settings candidate that exists must be a readable regular file, else `unknown (the settings file <path> cannot be read)`; `settings_get` unchanged
+- [x] (suggestion) the step 6 offer lines use `printf '%s\n'` — `.claude/skills/sitrep/SKILL.md:1068`, `:1077`
+- [x] (suggestion) `url` is passed only when it is one `https://` address with no blank or control character, else empty; the skill says so — `sitrep_background.sh:332`, `SKILL.md:1207`
+
+### Test
+test_sitrep_background.sh 95 → 105 checks. The fixture helper now writes the root's name as `root`, as the runner does. Run against the script and skill before the fix (f80cb79a), 12 fail: another root's file (state and --finding), no root field, the root folder a symlink, results.json a symlink, a folder and a dangling symlink in the settings file's place, the notes list and the fingerprint with a newline, the http/javascript/spaced urls, and under `bash -O xpg_echo` with an id holding `\\n` and `\\c` the shown offer and the recorded mark-wrong arguments (echo cut the line at `\\c`).
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 105 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed`
+- test_checkpoint_269 43/0, test_issue_repo 116/0, test_plugin_manifest 12/0, test_package_issue_loop 228/0, test_design_anchors 82/0, test_dispatch_phase 244/0, test_review_code_convergence 54/0, test_project_integration_audit 286/0, test_user_tier_install 276/0 (each "<n> passed, 0 failed")
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 09:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a89ace787896d7fb1, resume 2 of 3)
+
+**PR**: #688 at `378ca31e`
+**Depth**: Standard (reason: narrow fix-round re-review of the cold read's five findings and diff 41ea5c4b..378ca31e, per handoff; no cross-model reviewers, the cold read ran)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 09:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac86659ac97193824, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #688 at `ea6f763c`
+**Sources**: 2 (Local Review @ `378ca31e` (covers ea6f763c via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+This is the first triage of #688 (part (c) of #644: the sit-rep shows the nightly results); I read only the entries after my #659 triage at 39e7da62. The PR has no reviews or conversation comments (no Copilot request). The fetch found 0 check-runs on head ea6f763c and printed no warning, so CI is none (ci_wait is never). The cold read at 41ea5c4b raised two must-fixes and three suggestions. b71ea6f9 fixed all five, and the re-review at 378ca31e approved with no findings. 378ca31e..ea6f763c changes only this issue's progress.md. I checked the two must-fixes in the code. The fingerprint test in `.agent/scripts/sitrep_background.sh:320` is now `\A[0-9a-f]{64}\z`: jq returns false for 64 hex digits plus a newline and true without it. A results.json written for another root, a symlinked store entry and a symlinked results.json now read unknown (lines 193 and 263). test_sitrep_background.sh at the head: Results: 105 passed, 0 failed. The two stale entries the helper listed (Local Review (Pre-Push) at 61fd45f and the cold read at 41ea5c4b) were closed by b71ea6f9 and the later approvals. No open findings.
+
+### Findings
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 09:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner chose "Merge (Recommended)" for PR #688 (part (c) of #644).

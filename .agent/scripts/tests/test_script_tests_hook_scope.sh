@@ -282,6 +282,10 @@ declare -A ROOT_READERS=(
     # committed there to test that a symlink is not read as the roadmap
     # (issue 632); nothing tracked is read through it.
     [test_sitrep_carried.sh]=""
+    # Copies the real scripts and project types into its sandbox workspace
+    # and runs the sit-rep skill's step 5 and step 6 blocks that call
+    # sitrep_background.sh, read from its SKILL.md (issue #644 part (c)).
+    [test_sitrep_background.sh]=".agent/scripts .agent/project_types .claude/skills"
     [test_sitrep_checks.sh]=".claude/skills"
     # SKILL.md scan, plus the #389 git grep for live pointers to the old
     # what-next skill over these hook-covered prefixes (docs/ and README.md
