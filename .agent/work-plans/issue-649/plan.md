@@ -144,8 +144,9 @@ That is implementation step 1.
      caller who `cd`'d out is not left guessing; the line is also not drawn
      there).
    - `status_line_lines.sh`: reads Claude Code's status line JSON on stdin,
-     takes `.session_id` and the cwd (`.workspace.current_dir`, else
-     `.cwd`); prints the two lines for that session if the opt-in file
+     takes `.session_id` and the folder that decides the scope
+     (`.workspace.project_dir`, the folder the session started in, else
+     `.workspace.current_dir`, else `.cwd`); prints the two lines for that session if the opt-in file
      exists, the cwd is in scope and the session's file exists, nothing
      otherwise. Colour per state prefix: `WAITING ON YOU:` and `BLOCKED:`
      red, `WORKING:` cyan, `DONE:` green, the work line bright white; a
