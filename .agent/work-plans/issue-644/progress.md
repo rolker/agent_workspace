@@ -2141,3 +2141,19 @@ Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real 
 **Decided-by**: host (round 2 approved; its one suggestion is a missing test for a documented stop bound, a few minutes to add)
 **After**: publish
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 10:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent ab6f643c303f7d76a, resume 2 of 3)
+**Addressed**: Local Review round 2 at `bc54f886` (approved, one suggestion)
+**Commits**: 994881e2 (test only)
+
+### Actions
+- [x] (suggestion) The signal check between the model probe and the card probe has a test: `test_no_card_probe_after_signal_in_model_probe` in `test_background_checks.sh`. A stub curl answers that the model is installed, then sends TERM to the runner (its farthest ancestor whose argv is exactly `bash <path>/.agent/scripts/background_checks.sh run`, since the command substitution's subshell has the same command line); the runner exits 143, the card probe does not run, the check is `skipped: run interrupted (TERM)`. With the check removed from `check_body` it fails ("the card probe did not run": expected no, actual yes). Five repeat runs passed.
+
+### Suites (only test_background_checks.sh, as asked; the full pre-commit pass is left to the host)
+- test_background_checks.sh: `=== Results: 256 passed, 0 failed ===`
+- shellcheck --severity=warning on the suite: clean.
