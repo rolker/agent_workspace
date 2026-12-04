@@ -1884,3 +1884,64 @@ Plan part (d) in full (the nightly timer), against what parts (a) to (c) merged.
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `2ee2ac5c`
 
 Revised the plan: part (c) marked delivered (pull request 688), part (d) given in full against the merged runner: the two user units (off until `--enable`, `install` neither enables nor starts), `KillMode=mixed`, `TimeoutStartSec` of the run limit plus 600, `TimeoutStopSec=240` derived from a new 60-second cap on the snapshot retaken after a signal, `status` comparing the unit's limit with `background_run_limit`, tests that install nothing (stub `systemctl`, sandbox unit directory, `systemd-analyze --user verify` only when present), and the design and knowledge text changed. Five changes to the outline are listed with reasons.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 10:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+**Dispatch**: resumed (agent aaa04a3579d3dc32e, resume 2 of 3)
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `2ee2ac5c`
+**Branch**: `feature/issue-644`
+**Scope of this review**: part (d) only (the nightly timer), against what merged: `.agent/scripts/background_checks.sh` (signal handling `on_signal`, `run_bounded`, `run_one`'s two snapshots, `model_installed`, `probe_card`, `cmd_run`'s lock and work-directory cleanup), `.agent/settings.local.example`, `.agent/knowledge/background_checks.md`, `docs/design.md#background-checks`. Read: Checkpoint `728e9bcd`, Plan Authored `6e5795b2`, and the host's decisions in the dispatch. Also checked on this machine: `ollama.service` is a system unit (`/etc/systemd/system/ollama.service`; `systemctl --user cat ollama.service` fails); systemd 259; `Linger=yes` for this user.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One script, one small runner change, tests, docs; one pull request. |
+| Issue alignment | Needs work | Covers issue part 6 and the four deferred items. `--after` cannot order a user unit after the system `ollama.service` (finding 1). Serves: unchanged goals and `docs/design.md#background-checks`; anchors exist. |
+| File targeting | Good | Runner, new script, tests, hook scope, knowledge note, script reference, settings example, design. |
+| Consequences | Needs work | The residual stop is described against the wrong steps (finding 2); `status` would compare a PATH that depends on the caller's shell (finding 3). |
+| Principle alignment | Good | Installs nothing in tests, `status` read-only, the stop-time number tied to the runner's text by a test, a skip printed as SKIP. |
+| ADR compliance | Good | 0016 (not promoted to the user tier), 0017 (design in the same pull request); 0009 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** `--after` does nothing for the model server this machine runs. `ollama.service` is a system unit, and a user manager's `After=` cannot name a system unit (the user manager does not see it), so `After=ollama.service` in a user unit is silently dead. The `Persistent=true` catch-up at boot is when ordering matters, and it would not hold. Either drop `--after` (the runner already probes the model and records `skipped` when it does not answer, which the sit-rep shows), or keep it for user units only and have `install` refuse, and `status` say, when the named unit is not a user unit (`systemctl --user cat <unit>` fails). Test the refusal with the stub. The knowledge note says what happens at a boot catch-up when the server is not up yet (that night's model checks are skipped).
+2. **[Consequences]** The residual stop names the wrong steps. In the merged runner the first snapshot runs through `run_bounded` in the background (`run_one`, the `before` snapshot) and is cut at once by a signal (recorded `skipped: run interrupted`). The steps that run in the foreground, and therefore delay the trap, are `adapter repos` (600 s), the model probe (`curl --max-time` up to 10 s), the card probe (up to 30 s plus the grace) and the retaken second snapshot. Only `adapter repos` can outlast `TimeoutStopSec=240`. Name that one in the plan, the knowledge note, the design bullet and the header, and check that the probes fit inside the 240 s derivation (a probe of 30 + grace, then a retake of 60 + grace, plus the leftover sweep, is under 240).
+3. **[Consequences]** `status` and a second `install` compare against "what `install` would write now", but the unit records the installer's `PATH`. Run from another shell (an agent session, a venv), every `status` would report a differing `Environment=PATH` line and a second `install` would rewrite the unit. `status` should read `PATH` from the file, as it reads `--after` and the time, compare the other lines, and show `PATH` as a fact. Test: `status` from a different `PATH` reports the units as matching.
+
+Suggestions (not blocking):
+- Record a cleaned `PATH`: absolute directories that exist, without the session's scratch directories (under `/tmp`) or relative entries, so an install from an agent session does not bake its temporary directories into the unit.
+- `remove` runs `daemon-reload` after deleting the files (the plan says it disables first, not that it reloads after), and the test checks the stub's log for it.
+- The stub-`systemctl` text says the real `systemctl` is not reachable because `PATH` is "the system directories without it"; `/usr/bin` holds `systemctl` and `jq`, `git`, `bash` alike. Build the test's `PATH` as a sandbox directory of symlinks to the tools the script needs (no `systemctl`) plus the stub directory; that makes both the "not reachable" claim and the "no `systemctl` on `PATH`" case true.
+- `status` prints the lingering state read-only (`loginctl show-user "$USER" -p Linger`), so "will it fire when I am logged out" is answered where the owner looks; the script still never enables it.
+
+### The host's decisions
+
+- 02:30 default, no default `--after`: right; but `--after` itself needs finding 1.
+- KILL of the whole cgroup when a stop outlasts `TimeoutStopSec`, documented, not shortened: right as a decision, and safe (the results file is renamed whole, the lock is released with the process, the next run removes the leftover work directory, all in the merged `cmd_run`); the residual's list needs finding 2.
+- 60 s snapshot cap and `TimeoutStopSec=240`: right. After TERM the worst case is the check cut within the grace (`timeout --kill-after` in `run_bounded`), the leftover sweep (grace), the retake (cap + grace): 3 x 30 + 60 = 150 s.
+- Lingering documented, not done by the script: right; it is a per-user machine choice. It is already on for this user.
+
+### The outline changes
+
+- `--time`, `--unit-dir`, `--force`: agreed (`--unit-dir` is what keeps the tests out of the real directory).
+- `install` does not enable: agreed; "off until `--enable`" then holds for files too.
+- Refuse when `background_results` is unset: agreed; the runner would exit 2 every night with the same message.
+- `PATH` recorded: agreed as needed for a user service; needs finding 3, and the cleaning suggestion.
+- Fixed unit names, one pair per machine: agreed; the main checkout's runner already covers every root, and `--force` covers a unit of another checkout.
+
+### Summary
+
+Part (d) is sound and grounded in the merged runner; the stop-time derivation is right. Three fixes before implementing: `--after` cannot reach the system `ollama.service`, the residual stop is about `adapter repos` and not the first snapshot, and `status` must not compare the shell-dependent `PATH`.
+
+### Recommended Actions
+
+- [ ] Drop `--after`, or limit it to user units with a refusal and a `status` line when the unit is not one; document the boot catch-up case
+- [ ] Correct the residual stop to `adapter repos` (the first snapshot is cut at once; the probes fit in 240 s) in plan, header, knowledge note and design
+- [ ] `status` and a repeat `install` read `PATH` from the unit and compare the other lines; test from a different `PATH`
