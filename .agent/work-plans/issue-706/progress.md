@@ -87,3 +87,42 @@ The review's Actions are accepted. Box 2 decision: the backstop's failure names 
 **Plan**: `.agent/work-plans/issue-706/plan.md` at `b595a2cc`
 
 Both signalling stubs in test_background_checks.sh match the sandbox runner's exact path (one helper, the inline curl copy removed; farthest match kept, since the runner's subshell has the same argv), with a decoy-outer-runner regression test; a mark-uniqueness and other-mark-survives test in test_test_suite_check.sh; the backstop reason says a re-run clears it when another process made the change, with its tests, the design bullet, knowledge and script reference. Overlap with #694's branch named in the plan (expected conflict: the design.md Change log row). No draft PR: the host owns every push.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 18:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #706 — The first nightly run was stopped by an unexplained TERM after 14 minutes
+**Plan**: `.agent/work-plans/issue-706/plan.md` at `b595a2cc`
+**Branch**: `feature/issue-706`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Five files plus two tests; one PR. |
+| Issue alignment | Good | Box 1 (exact-path match in both stubs, one helper, decoy test), box 2 (reason names the repo and says a re-run clears it, per the Checkpoint, tested with a change mid-run), mark-uniqueness assertion, decoy-runner run of the suite. Serves: "A safeguard has to earn its cost, and Quality of the work (`README.md#workspace-goals`) — `docs/design.md#background-checks`", checked. |
+| File targeting | Good | All exact-string reason assertions found (test_background_checks.sh 613-615, 763, 778, 780, 872, 1306, 1367, 1387); no other script parses the reason (grep of `.agent` and `docs`). |
+| Consequences | Good | Design bullet (docs/design.md 1196), knowledge line 121, script_reference line 33 all listed. |
+| Principle alignment | Good | Fix with a test that fails on the old code; no general signal guard; design picture named. |
+| ADR compliance | Good | ADR-0013, ADR-0017 handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** Keeping the farthest match is right, and the plan says why. Checked: the runner is started as `"$d/ws/.agent/scripts/background_checks.sh" run` through `#!/usr/bin/env bash` (`bg`, test_background_checks.sh 168), so argv is exactly `bash <that path> run`, and the runner does not re-exec itself. Sandbox paths are unique per `mktemp -d`, so with argv[1] compared by string equality, the farthest match can only be the sandbox's own runner. The stub can no longer reach any process outside its own sandbox. The review's "first match" would hit the `$(...)` subshell, as the plan says.
+2. **[Consequences]** The overlap section is wrong about #694's branch (origin/feature/issue-694, fetched). That branch rewrites `.agent/background_checks/test_suite` (407 lines changed; mark creation moves to about line 617) and also edits `.agent/knowledge/background_checks.md` (hunks at 31, 38 and 382 onward) and `.agent/knowledge/script_reference.md` line 28. So it edits five of this plan's files, not three, and it does touch `test_suite`. The knowledge and script-reference edits are at other lines, so no conflict is expected there. But if the mark test in step 3 fails and `test_suite` needs a fix, that fix will conflict with #694 and should be made against #694's version. Correct the section in the PR description.
+3. **[Issue alignment]** The decoy in step 2 has to be started so its argv is exactly `bash <d>/outer/.agent/scripts/background_checks.sh run`: through a bash shebang, with `run` as its only argument. It also cannot call the test's `bg` function, so it repeats `bg`'s `cd` and environment inline. If its argv has any other shape, the old pattern does not match it and the test passes on the old stub. The plan's check that the test fails on the old stub catches this; keep that check.
+4. **[Principle alignment]** (minor) When `snapshot_diff` lists several repos (`alpha, beta`), "if another process changed it" should read "them" or "a repo". The reason is capped at REASON_MAX=2000 characters, so the new suffix fits in normal cases.
+
+### Summary
+
+The plan is ready. The exact-path, farthest-match rule closes the hole, and the decoy test is designed to fail on the old stub. The one factual error is in the plan's #694 overlap note (Finding 2). It does not change the approach, but the PR description should correct it.
+
+### Recommended Actions
+
+- [ ] Correct the #694 overlap note in the PR description: #694 also changes `test_suite`, the knowledge file and the script reference; any `test_suite` fix goes on top of #694's version.
+- [ ] Start the decoy with exactly the `bash <path> run` argv, and record in the hand-back that the decoy test failed on the old stub.
+- [ ] Word the box 2 suffix so it reads correctly when several repos are listed.
