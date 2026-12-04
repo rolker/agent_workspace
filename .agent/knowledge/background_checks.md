@@ -430,8 +430,10 @@ a night the clone fails:
 - `the clone of <url> has no default branch`: the remote's `HEAD` names no branch.
 
 Any later step that fails (the checkout, the origin, the push URL) is `the copy of <repo> at <sha>
-could not be made: <why>`. A stop during the clone or the checkout ends the check by that signal, and
-no test runs. The copy and the work home are removed before the check exits, and a leftover from a
+could not be made: <why>`. The checkout, like the clone, runs as a bounded child that carries the
+run's mark, so a stop reaches it at once; a stop anywhere before the tests (a signal to the check's
+whole group ending a git read included) ends the check by that signal, never as a missing default
+branch, and no test runs. The copy and the work home are removed before the check exits, and a leftover from a
 killed run is removed at the start of the next, whichever way that run goes. A copy a suite left
 read-only is emptied by making its directories writable, outside in (`find -exec ... ';'`, so a nested
 directory that cannot be searched is opened before find descends), never its files. Nothing is read
@@ -454,7 +456,7 @@ itself, as `failed: exit 1` with "did not finish in the <t>s left", rather than 
 TERM, INT or HUP to the check is passed on to the clone or the command (`run_script_tests.sh` then
 stops its suites' process groups), also one that came before either started (no test then starts).
 The check waits at most 10 seconds for either, then KILLs it, so its whole stop (that wait, the
-reap's 5 seconds and the removal) ends well inside the runner's 30-second grace before its KILL. Every process the clone or the command starts carries
+reap's 5 seconds and the removal) ends well inside the runner's 30-second grace before its KILL. Every process the clone, the checkout or the command starts carries
 a mark in its environment (`TEST_SUITE_RUN_MARK`); after they exit, any process still carrying it, one
 in a group or session of its own included, gets TERM, then KILL, before the copy is removed. A
 process that clears its whole environment (`env -i`) loses the mark: such a leftover is the suite's

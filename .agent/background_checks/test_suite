@@ -56,10 +56,10 @@
 #      to $BG_OUT/tests.log (kept as $BG_STATE/last_tests.log), whose first
 #      line names the commit tested.
 #   5. Leftovers: TERM, INT or HUP to the check is passed on to the
-#      clone or the command (also one that came before either started),
+#      clone, the checkout or the command (also one that came before),
 #      which stops (the command its suites' groups); after STOP_WAIT
 #      seconds it is KILLed; whatever still carries the run's mark in its
-#      environment (TEST_SUITE_RUN_MARK, set only for the clone and the
+#      environment (TEST_SUITE_RUN_MARK, set only for the clone, checkout and
 #      command) after it exits, a process in a group or session of its
 #      own included, gets TERM, then KILL; then the copy and the work home
 #      are removed. The check leaves nothing running and no copy behind,
@@ -108,7 +108,7 @@ MARK_VAR=TEST_SUITE_RUN_MARK
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(dirname "$HERE")/scripts"
 
-WORK=""; WORK_HOME=""; CHILD=""; MARK=""; STOPPED=""; RC=0; CLONE_ERR=""
+WORK=""; WORK_HOME=""; CHILD=""; MARK=""; STOPPED=""; RC=0; CLONE_ERR=""; COPY_ERR=""
 SANDBOX=()
 
 say_skip() {  # <reason>
@@ -319,18 +319,27 @@ clone_copy() {  # <src>
     return 1
 }
 
-# The copy checked out detached at <sha>, origin the public <url>, push
-# disabled and read back. Every step must succeed (errexit does not hold
-# inside `if`).
+# The copy checked out detached at <sha> (the one long step: a tracked,
+# bounded child, so a stop reaches it), origin the public <url>, push
+# disabled and read back. Not in a subshell: a stop must find CHILD.
+# Every step must succeed; sets COPY_ERR on failure.
 finish_copy() {  # <sha> <url>
-    local push
-    gitw -C "$WORK" checkout --quiet --detach "$1" 2>&1 || return 1
-    gitw -C "$WORK" remote set-url origin "$2" 2>&1 || return 1
-    gitw -C "$WORK" remote set-url --push origin no-push://disabled 2>&1 || return 1
-    push="$(gitw -C "$WORK" remote get-url --push origin 2>&1)" || return 1
+    local push t err="$WORK_HOME/checkout.err"
+    COPY_ERR=""
+    t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
+    [ "$t" -le "$CLONE_TIMEOUT" ] || t="$CLONE_TIMEOUT"
+    if [ "$t" -lt 1 ]; then COPY_ERR="no time left before the deadline"; return 1; fi
+    run_child "$WORK" "$err" "${SANDBOX[@]}" "$MARK_VAR=$MARK" timeout -k "$KILL_GRACE" "$t" \
+        git -c core.hooksPath=/dev/null checkout --quiet --detach "$1"
+    if [ "$RC" -ne 0 ]; then COPY_ERR="$(cat "$err" 2>/dev/null)"; COPY_ERR="${COPY_ERR:-git checkout exited $RC}"; return 1; fi
+    [ -z "$STOPPED" ] || return 1
+    COPY_ERR="$(gitw -C "$WORK" remote set-url origin "$2" 2>&1)" || return 1
+    COPY_ERR="$(gitw -C "$WORK" remote set-url --push origin no-push://disabled 2>&1)" || return 1
+    push="$(gitw -C "$WORK" remote get-url --push origin 2>&1)" || { COPY_ERR="$push"; return 1; }
     if [ "$push" != no-push://disabled ]; then
-        echo "the copy's push URL is '$push', not no-push://disabled"; return 1
+        COPY_ERR="the copy's push URL is '$push', not no-push://disabled"; return 1
     fi
+    COPY_ERR=""
 }
 
 # "; <branch> was failing at <sha> since <date>, last tested <date>" when
@@ -422,19 +431,27 @@ cmd_run() {
         exit 1
     fi
     ref="$(gitw -C "$WORK" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
-    if [ -z "$ref" ] || ! sha="$(gitw -C "$WORK" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)"; then
+    sha=""
+    [ -z "$ref" ] || sha="$(gitw -C "$WORK" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)" || sha=""
+    if [ -n "$STOPPED" ]; then
+        # A stop (to the whole group, too) can end these reads: it is a
+        # stop, not a missing default branch.
+        echo "stopped by $STOPPED before the tests started" >&2
+        stop_self
+    fi
+    if [ -z "$sha" ]; then
         echo "the clone of $src has no default branch$(known_failure)" >&2
         exit 1
     fi
     branch="${ref#refs/remotes/origin/}"; short="${sha:0:12}"
     local finish_rc=0
-    err="$(finish_copy "$sha" "$url" 2>&1)" || finish_rc=$?
+    finish_copy "$sha" "$url" || finish_rc=$?
     if [ -n "$STOPPED" ]; then
         echo "stopped by $STOPPED before the tests started" >&2
         stop_self
     fi
     if [ "$finish_rc" -ne 0 ]; then
-        echo "the copy of $name at $short could not be made: $(printf '%s' "$err" | clean 400)" >&2
+        echo "the copy of $name at $short could not be made: $(printf '%s' "$COPY_ERR" | clean 400)" >&2
         exit 1
     fi
 

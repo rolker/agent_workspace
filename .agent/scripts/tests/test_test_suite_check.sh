@@ -585,7 +585,7 @@ mkgitwrap() {  # <d> <fail> <slow>
         echo '#!/usr/bin/env bash'
         printf 'FAILGIT=%q; SLOWGIT=%q\n' "$2" "$3"
         echo 'if [ -n "$FAILGIT" ] && [[ " $* " == *" $FAILGIT "* ]]; then echo "wrapped git: refused $FAILGIT" >&2; exit 1; fi'
-        echo 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then sleep 3; fi'
+        printf 'if [ -n "$SLOWGIT" ] && [[ " $* " == *" $SLOWGIT "* ]]; then : > %q; sleep 3; fi\n' "$d/slow_started"
         echo "exec '$real' \"\$@\""
     } > "$d/bin/git"
     chmod +x "$d/bin/git"
@@ -694,23 +694,51 @@ test_stubborn_command_stopped_inside_the_grace() {
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
-test_signal_before_the_command_starts() {
-    echo "TEST: TERM while the copy is being made: the tests never start, the copy is removed"
-    local d pid i rc=0
-    d="$(make_fixture)"; PIDFILES+=("$d/pids")
-    mkgitwrap "$d" "" checkout
+# Run the check for <d> in the background with the wrapped git on PATH,
+# in a session of its own (so its whole group can be signalled); sets PID.
+PID=""
+start_wrapped_check() {  # <d>
+    local d="$1"
     mkdir -p "$d/out"
-    (cd "$d/out" && exec env PATH="$d/bin:$PATH" HOME="$d/realhome" BG_ROOT_NAME=_workspace \
+    (cd "$d/out" && exec setsid env PATH="$d/bin:$PATH" HOME="$d/realhome" BG_ROOT_NAME=_workspace \
         BG_ROOT_PATH="$d/main" BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/main" \
         BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" BG_TEST_SUITE_CMD="$d/stub $d" \
         "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
-    pid=$!
-    for (( i = 0; i < 100; i++ )); do [ -d "$d/state/work/.git" ] && break; sleep 0.1; done
-    kill -TERM "$pid"
-    wait "$pid" || rc=$?
+    PID=$!
+}
+
+test_signal_before_the_command_starts() {
+    echo "TEST: TERM during the checkout: it reaches the checkout at once, the tests never start, the copy is removed"
+    local d i rc=0 t0 secs
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkgitwrap "$d" "" checkout
+    start_wrapped_check "$d"
+    for (( i = 0; i < 100; i++ )); do [ -e "$d/slow_started" ] && break; sleep 0.1; done
+    assert_eq "the checkout started" "yes" "$([ -e "$d/slow_started" ] && echo yes || echo no)"
+    t0="$(date +%s%N)"
+    kill -TERM "$PID"
+    wait "$PID" || rc=$?
+    secs=$(( ($(date +%s%N) - t0) / 1000000 ))
     assert_eq "ended by the signal (143)" "143" "$rc"
+    # The wrapped checkout sleeps 3 s: a stop that waited for it would take that long.
+    assert_eq "without waiting out the checkout (${secs} ms)" "yes" "$([ "$secs" -lt 2000 ] && echo yes || echo no)"
     assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+}
+
+test_group_signal_while_reading_the_default_branch() {
+    echo "TEST: TERM to the check's group while it reads the clone's default branch: ends by the signal, not 'no default branch'"
+    local d i rc=0
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    mkgitwrap "$d" "" symbolic-ref
+    start_wrapped_check "$d"
+    for (( i = 0; i < 100; i++ )); do [ -e "$d/slow_started" ] && break; sleep 0.1; done
+    assert_eq "the read started" "yes" "$([ -e "$d/slow_started" ] && echo yes || echo no)"
+    kill -TERM -- "-$PID"
+    wait "$PID" || rc=$?
+    assert_eq "ended by the signal (143)" "143" "$rc"
+    assert_not_contains "not reported as no default branch" "no default branch" "$(cat "$d/stderr")"
+    assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
 }
 
 test_public_url_from_the_origin() {
@@ -830,6 +858,7 @@ ALL_TESTS=(
     test_blank_command_and_leftovers_on_skip
     test_stubborn_command_stopped_inside_the_grace
     test_signal_before_the_command_starts
+    test_group_signal_while_reading_the_default_branch
     test_public_url_from_the_origin
     test_nested_locked_directories_removed
     test_failing_log_kept
