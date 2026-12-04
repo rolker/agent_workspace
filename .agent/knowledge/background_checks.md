@@ -113,9 +113,13 @@ before the first backstop snapshot, so a check that reads origin's default branc
 sees it current. The fetch is bounded at 120 seconds (less when the run has less left), cut at once by
 a stop, and non-interactive: `GIT_TERMINAL_PROMPT=0`, `SSH_ASKPASS`, `GIT_ASKPASS` and
 `SSH_ASKPASS_REQUIRE` unset, and `-o BatchMode=yes` put right after the program of the ssh command
-git would use (`GIT_SSH_COMMAND`, else the main checkout's `core.sshCommand`, so a deploy key set there
-is kept, else `ssh`; ssh takes an option's first value, so a configured `BatchMode=no` loses), so a key
-that needs its passphrase fails at once instead of prompting. It writes only `refs/remotes/origin/*`
+git would use (in git's order: `GIT_SSH_COMMAND`, the main checkout's `core.sshCommand`, so a deploy key
+set there is kept, `GIT_SSH` quoted as a program, else `ssh`; ssh takes an option's first value, so a
+configured `BatchMode=no` loses), so a key that needs its passphrase fails at once instead of
+prompting. A program written in quotes or with an escaped blank is not split: the option is appended
+at the end, where a `BatchMode=no` earlier in that command would win. No hook of the main checkout
+runs (`core.hooksPath=/dev/null`): `reference-transaction` fires on ref updates, and its change would
+become the backstop's baseline. It writes only `refs/remotes/origin/*`
 and deletes nothing: the refspec is given, `+refs/heads/*:refs/remotes/origin/*`, with `--refmap=` (a
 mapping in the repo's `remote.origin.fetch` is not applied alongside it), `--no-tags`, `--no-prune`
 and `--no-prune-tags` (whatever `fetch.prune` and `fetch.pruneTags` say), `--no-write-fetch-head`,
@@ -417,9 +421,12 @@ passes `BG_FETCH`. When the fetch did not succeed (`failed: ...`, or `not fetche
 - it was never tested: it runs, and the finding's summary and the log's first line say "<branch> as
   last fetched".
 
-The copy. `git clone --no-checkout --no-hardlinks <main checkout>` into `$BG_STATE/work`: the objects
-are copied, never hard-linked (the owner's choice over the smaller hard-linked copy), so nothing a
-suite does to them, a recursive `chmod` included, reaches the main checkout's. It is checked out detached at
+The copy. `git clone --no-checkout --no-hardlinks --template= <main checkout>` into `$BG_STATE/work`:
+the objects are copied, never hard-linked (the owner's choice over the smaller hard-linked copy), so
+nothing a suite does to them, a recursive `chmod` included, reaches the main checkout's; no template
+is used (an inherited `GIT_TEMPLATE_DIR` included), so no template hook lands in the copy for a
+suite's own git to run; and when the source borrows objects (`objects/info/alternates`), the copy
+repacks them in and drops the file, so it borrows from no repository. It is checked out detached at
 the commit, with its default branch and `origin/<default>` set to it, as a fresh clone of origin at
 that commit would have them. Its `origin` is the main checkout's origin URL as configured
 (`remote.origin.url`, read without the user's `insteadOf` rewriting) with any credentials taken out
@@ -457,7 +464,9 @@ reap's 5 seconds and the removal) ends well inside the runner's 30-second grace 
 in its environment (`TEST_SUITE_RUN_MARK`); after the command exits, any process still carrying it, one
 in a group or session of its own included, gets TERM, then KILL, before the copy is removed. A
 process that clears its whole environment (`env -i`) loses the mark: such a leftover is the suite's
-own to stop.
+own to stop. While the command runs the mark is also kept in `$BG_STATE/run.mark`: a check killed
+outright (KILL, so no trap runs) leaves it, and the next run reaps what still carries it before it
+removes the old copy.
 
 Measured (2026-12-04, this machine, 20 CPUs, the 70 suites of main at d4531b21, a fresh clone, a
 sandbox home, `-j 4`): 340 seconds by hand without a locale (one suite failed, above), and 358
