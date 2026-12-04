@@ -85,3 +85,44 @@ The plan takes the review's four points: worktree_remove keeps the exit-0-but-un
 **Plan**: `.agent/work-plans/issue-691/plan.md` at `1334674a`
 
 Six atomic commits, evidence.py (CI fix) first: partial-clone and rc-based decision, direct readability check in worktree_remove (chmod-000 test, skipped as root), merge_pr retries once after any failure via the mergeable poll, repo_pin gets a third `unverified` field, sitrep_background uses a state check; then the rule in the review guide row with a github_cli_patterns pointer. Sweep and keep decisions for message-only cases are in the plan.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 13:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #691 — Decide from exit codes and structured output, not a tool's message text
+**Plan**: `.agent/work-plans/issue-691/plan.md` at `1334674a`
+**Branch**: `feature/issue-691`
+**Serves**: Trust, control and information; Easy to use. `docs/design.md#rules` (both goal sections and the anchor exist)
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, six atomic commits, CI fix first, as review-issue asked |
+| Issue alignment | Good | All five sites, the rule's home, the keep/fix table for message-only cases and a repeatable sweep are present; every review-issue action is taken |
+| File targeting | Needs work | Site 4 misses ADR-0019, `docs/design.md:543`, the ADR-0019 row of `principles_review_guide.md:54` and the `adapter` dispatcher header (line 26), all of which state the `repo_pin` output |
+| Consequences | Needs work | See findings 1 and 2: a contract change to an ADR'd verb, and the already-merged case in the retry |
+| Principle alignment | Needs work | "Test what breaks"/no regressions: sites 2 and 5 as planned can each lose or gain a refusal (findings 3, 4) |
+| ADR compliance | Concern | ADR-0019 is triggered and missing from the table: its Decision says `repo_pin` "prints one line `<ref><TAB><kind>`" and that "a note on stderr says the answer is unverified"; changing that is a decision change (ADR-0001/0008: supersede, not edit) |
+| ROS conventions | N/A | Workspace plan |
+
+### Findings
+
+1. **[ADR compliance]** Site 4's third `unverified` field changes ADR-0019's decision text (Decision, lines 36 and 74), so it needs a new ADR, plus updates to `docs/design.md:543`, `principles_review_guide.md:54` (row 0019, "marked unverified on stderr"), `.agent/scripts/adapter:26`, `script_reference.md:26`. Note also that in `_pr_base.sh` the `(unverified)` match only picks which of three `unknown` refusal messages is shown; every branch returns 2, so no behaviour hangs on it. Choose: (a) treat it as message-only (the plan's own keep criterion) and remove the branch: one `unknown` message that covers both causes and points at any NOTE above, with no stdout or ADR change; or (b) the third field with a new ADR superseding that part of ADR-0019. Default to (a) unless the owner wants (b).
+2. **[Consequences]** Site 3, retry on any failure: accepted, with one addition. After a failed `gh pr merge`, read `--json state` first. If the PR is `MERGED` (merged by a race, or gh exited non-zero after the server merged), treat it as merged. As planned, `mergeable` on a merged PR reads `UNKNOWN`, so the script would wait the full `MERGE_PR_CI_GRACE_SECONDS`, retry, and report "Merge failed" for a merged PR. Say in the plan that a network or auth failure now waits the grace period before the single retry. Add a test: first merge fails, state `MERGED`, so no second merge and success.
+3. **[Principle alignment]** Site 2: a `find` exit-status check refuses worktrees that hold unreadable ignored folders, for example root-owned `build/`, `install/` or `log/` left by a container in a ros2 worktree. git never opens those folders, so removal works today. The planned fallback, `git ls-files --others`, reports an unreadable folder the same way `git status` does: a warning and exit 0. So it gives no exit-status fact either. (I could not run the experiment here: the command was denied.) Direction: use the same fact as site 1, so "git status exited 0 but wrote anything on stderr" counts as cannot tell, with git's first line shown. The experiment should confirm that an unreadable ignored folder writes nothing to stderr and that an unreadable untracked one does. If stderr turns out to be noisy, use `find -type d ! -readable -o ! -executable` printing paths and filter them through `git check-ignore`, never find's exit code.
+4. **[Principle alignment]** Site 5: the planned state check regresses when an ancestor of `$STORE` cannot be searched. `-e "$STORE"` is then false, the loop's `! -e` passes and the script says `background=none`. Today `stat` reports "Permission denied" there and the script says unknown. Direction: walk up from `$FILE` to the first path that exists. The file is missing only if that path is a searchable directory (`-d` and `-x`); otherwise the answer is unknown. Test it with `chmod 000` on the store's parent.
+
+### Summary
+
+Sites 1 and 3 and the rule's home are sound, and the sweep holds: I also checked `.claude/skills`, `.github`, `.githooks` and the `Makefile` and found nothing new. Four items need settling before implementation: the ADR-0019 contract issue at site 4, the already-merged case at site 3, and a readability fact that neither over- nor under-refuses at sites 2 and 5.
+
+### Recommended Actions
+
+- [ ] Site 4: pick (a), message-only with no stdout change, or (b), the new ADR plus design.md, the review-guide row 0019, the adapter header and script_reference; add ADR-0019 to the ADR table
+- [ ] Site 3: after any merge failure read `--json state`; `MERGED` means success. Note the grace-period wait on network or auth failure; add the MERGED test
+- [ ] Site 2: decide from git status stderr presence (or find's printed paths filtered by `git check-ignore`), not find's exit code or `ls-files`; test an unreadable ignored folder (removal allowed) and an unreadable untracked one (refused)
+- [ ] Site 5: prove "missing" from the first existing ancestor being a searchable directory; test an unsearchable store parent, which must give unknown
