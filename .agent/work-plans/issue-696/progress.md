@@ -236,3 +236,29 @@ Suites run (each on its own, all exit 0): test_skill_paths 301 passed, 0 failed;
 - [x] The rules row separates quotes still in force (the 2026-11-13 SKIP rule; the 2026-11-30 manifest-suite yes, now carried by the dispatched pass) from those dropped — `.agent/knowledge/host_standing_rules.md:32` (2ba34e3d)
 - [x] Reproduce with "the command the failing check runs (a suite, a hook, a build or a workflow step)" — (161de634)
 - [x] Bullet titled "A CI failure answered `address`", no answerer named — (161de634)
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 16:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-696 at `0cf88a2e`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: the round-2 findings and the fix diff 877cb336..0cf88a2e only. Cross-model: skipped (round-3 convergence check, per handoff). All six round-2 findings are fixed:
+- The marker check now also fails on the pass's own command (`pre-commit run`, `.venv/bin/pre-commit`), and the orchestrator is back in the loop. A mutation self-test proves a reworded host step is caught.
+- The manifest suite is one chained, guarded command with `-rs`. I ran its guard: it exits 0 on the worktree's code and exits 1 with a message when the import comes from main.
+- address-findings finds the CI checkpoint by `**After**` and `**Decision**`. Its awk line is tested on a fixture with a newer `retry`.
+- The standing rules separate the quotes still in force from those dropped.
+- "The command the check runs" and "answered `address`" are worded as suggested.
+
+The self-skip is sound. Only the meta-check, the one that runs the marker check on main's pre-change run-issue, skips once main carries issue 696. The negative loop over the current run-issue, address-findings, orchestrator, standing rules and design.md runs unconditionally, and so does the mutation self-test. The skip therefore cannot hide a real return of the pass. It only stops re-proving the check against a version of main that no longer exists. It prints no skip line, which I judge below the suggestion threshold.
+
+Suites: test_skill_paths 301 passed, 0 failed; test_dispatch_phase 244 passed, 0 failed; shellcheck --severity=warning clean.
+
+### Findings
+- [ ] No issues found. LGTM.
