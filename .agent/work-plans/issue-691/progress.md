@@ -323,3 +323,22 @@ All six round-1 suggestions are addressed. Lead checked: the git log probe with 
 **Decision**: publish
 
 Full pre-commit pass on the head: passed (exit 0); main has not moved. Round 2's four suggestions go to the merge question.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 14:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #695 at `16b04c3`
+**Sources**: 1 (Local Review (Pre-Push) @ `3de0be1` (covers 16b04c3 via bookkeeping); no PR reviews or conversation comments; no Copilot review requested)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 3de0be1) With HEAD_NOW empty the retry skips the head check and runs without --match-head-commit (CI then targeted HEAD_REVIEWED, line 1817); bind the retry to CI_TARGET_SHA or refuse. A network failure that also makes the head unreadable exits before the retry, contradicting the header's "waits ... before its single retry": give that case its own message and align the comment. Not a regression (the retry was unbound before this branch) — `.agent/scripts/merge_pr.sh:2535`
+- [ ] (suggestion, Local Review (Pre-Push) @ 3de0be1) The first merge is still unbound; pass --match-head-commit "$HEAD_NOW" there too, or open a follow-up issue (gap predates the branch) — `.agent/scripts/merge_pr.sh:2521`
+- [ ] (suggestion, Local Review (Pre-Push) @ 3de0be1) For a cross-repository PR, _current_head reads origin/$PR_BRANCH, possibly a same-named upstream branch; now that it feeds --match-head-commit, use headRefOid when PR_CROSS_REPO is true (fails safe: a valid retry is refused) — `.agent/scripts/merge_pr.sh:1797`
+- [ ] (suggestion, Local Review (Pre-Push) @ 3de0be1) Stale test comment "only the walk up finds it": the walk-up is gone, replaced by lstat's errno — `.agent/scripts/tests/test_sitrep_background.sh:273`
+
+### False positives
