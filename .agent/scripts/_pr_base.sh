@@ -129,7 +129,7 @@ pr_base_for() {
             if ! git check-ref-format "refs/heads/$ref" >/dev/null 2>&1; then
                 echo "error: $repo is pinned at $ref, which no branch can be named (and it is no commit id), so it is no base. Pass --base <branch>." >&2
             else
-                echo "error: $repo is pinned at $ref, which is not known to be a branch (and it is no commit id): origin was not asked or did not answer (the adapter's NOTE above says so), or origin has no branch or tag of that name. Retry when origin answers, pass --base <branch>, or fix the pin." >&2
+                echo "error: $repo is pinned at $ref, which is not known to be a branch (and it is no commit id): either origin was not asked or did not answer (then the adapter's NOTE above says so), or origin has no branch or tag of that name (then there is no NOTE). Retry when origin answers, pass --base <branch>, or fix the pin." >&2
             fi
             return 2
             ;;

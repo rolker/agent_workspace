@@ -808,12 +808,13 @@ done
 # or not answering, or no branch or tag of that name), since which one it
 # was is only in the adapter's NOTE, shown above it and never parsed
 # (#691: our own message text is no contract either).
-UNKNOWN_PIN_MSG="error: pkg_a is pinned at nosuch, which is not known to be a branch (and it is no commit id): origin was not asked or did not answer (the adapter's NOTE above says so), or origin has no branch or tag of that name. Retry when origin answers, pass --base <branch>, or fix the pin."
+UNKNOWN_PIN_MSG="error: pkg_a is pinned at nosuch, which is not known to be a branch (and it is no commit id): either origin was not asked or did not answer (then the adapter's NOTE above says so), or origin has no branch or tag of that name (then there is no NOTE). Retry when origin answers, pass --base <branch>, or fix the pin."
 pin_a nosuch
 out=$(dp "$H" base --issue 'owner/pkg_a#11' "${PRE[@]}")
 check "pin unknown, origin answered: the one unknown-kind message" \
     "$([[ "$out" == *"$UNKNOWN_PIN_MSG"* \
-          && "$out" != *"(unknown)"* && "$out" != *"base="* && "$out" == *"rc=2" ]]; echo $?)" "$out"
+          && "$out" != *"(unknown)"* && "$out" != *"NOTE:"* && "$out" != *"(the adapter's NOTE above says so)"* \
+          && "$out" != *"base="* && "$out" == *"rc=2" ]]; echo $?)" "$out"
 printf '#!/usr/bin/env bash\necho "ssh: connect to host github.com: Network is unreachable" >&2\nexit 255\n' > "$STUB/deadssh"
 chmod +x "$STUB/deadssh"
 out=$(GIT_SSH_COMMAND="$STUB/deadssh" dp "$H" base --issue 'owner/pkg_a#11' "${PRE[@]}")

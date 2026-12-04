@@ -251,7 +251,7 @@ Specialists: static (shellcheck clean on 8 changed .sh; flake8 only pre-existing
 
 ### Findings
 - [x] (suggestion) Partial-clone branch catches every failed search: a bad model regex (git exits 128) reads as "partial clone, may be short" and counts in short_answers; search_changes (git log --grep) never needs blobs, so the label is never right there. Limit it to search_files, or test the pattern first — `.agent/background_checks/done_not_closed_lib/evidence.py:180`
-- [ ] (suggestion) The single unknown-kind message always says "the adapter's NOTE above says so", but origin answering with no such ref prints no NOTE; make it conditional ("if a NOTE is above") — `.agent/scripts/_pr_base.sh:132`
+- [x] (suggestion) The single unknown-kind message always says "the adapter's NOTE above says so", but origin answering with no such ref prints no NOTE; make it conditional ("if a NOTE is above") — `.agent/scripts/_pr_base.sh:132`
 - [ ] (suggestion) Any failed merge now waits up to MERGE_PR_CI_GRACE_SECONDS and retries: stop at once when `_pr_state` is CLOSED, and say the wait in the PR body. The retry is not bound to the gated head (no `--match-head-commit`; pre-existing, window now wider): open a follow-up — `.agent/scripts/merge_pr.sh:2509`
 - [ ] (suggestion) The walk-up turns non-ENOENT lookup errors into "none" (Codex reproduced ENAMETOOLONG reaching searchable /tmp); the old stat check said unknown. Treat only a not-found as missing, e.g. via an errno-reporting lookup — `.agent/scripts/sitrep_background.sh:209`
 - [ ] (suggestion) mr-1/mr-2 do not assert rc 0, and the MERGED-after-retry branch has no case — `.agent/scripts/tests/test_merge_pr_gate.sh:2786`
