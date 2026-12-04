@@ -404,3 +404,26 @@ Specialists: static (shellcheck clean), governance, plan drift, cross-model gemi
 - [x] (suggestion) A core.fsmonitor hook's stderr also refuses a clean removal, and the --force offered also skips the dirty check; add `-c core.fsmonitor=false` to the status call, with a test — `.agent/scripts/worktree_remove.sh:611`
 - [x] (suggestion) With no head read (HEAD_NOW empty), the first merge still runs unbound while CI was checked on the HEAD_REVIEWED fallback; bind it to CI_TARGET_SHA or stop before merging (this behaviour predates the branch) — `.agent/scripts/merge_pr.sh:2529` (deferred: older than this branch: with no head read the first merge ran unbound before #691 too; binding it to CI_TARGET_SHA (HEAD_REVIEWED there) would refuse every run whose own record push moved the head, so it needs its own decision; this branch only stops the retry in that case)
 - [x] (suggestion) The deferred branch-delete lease after a MERGED recovery (Codex): open the follow-up issue the deferral names before merge, and the query_pr one too — `.agent/scripts/merge_pr.sh:2533` (deferred: query_pr is issue #692; the branch-delete lease: follow-up issue, opened by the host)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 15:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #695 at `0cf4f392`
+**Addressed**: Local Review at `985457ba` (2026-12-04 15:10 -05:00)
+**Commits**: 8f782508, aa58b1ed, 0cf4f392
+
+### Actions
+- [x] (must-fix) The trace2 switch-off did not work for a target in the global config. The status call now exports GIT_TRACE2=0, GIT_TRACE2_PERF=0 and GIT_TRACE2_EVENT=0, and the -c trace2 switches that had no effect are gone. The test now sets the target through GIT_CONFIG_GLOBAL (a temp file, never the real one), with a fixture check that the target really writes. It failed before — `.agent/scripts/worktree_remove.sh:611`, `.agent/scripts/tests/test_worktree_remove.sh:348`
+- [x] (must-fix) A fork PR's head was read from origin/$PR_BRANCH. When PR_CROSS_REPO is true, _current_head now reads gh's headRefOid and skips the local fetch. New test mr-9: a fork PR whose headRefOid differs from origin's same-named branch is bound to the headRefOid. It failed before — `.agent/scripts/merge_pr.sh:1799`
+- [x] A core.fsmonitor hook's stderr refused a clean removal. The status call now passes -c core.fsmonitor=false. The test uses a hook that writes to stderr, with a fixture check; it failed before. Same commit as the trace2 fix, since both change the same call — `.agent/scripts/worktree_remove.sh:611`
+- [x] No-head first merge — `.agent/scripts/merge_pr.sh:2529` (deferred: older than this branch. Binding it to CI_TARGET_SHA would refuse every run whose own record push moved the head, so it needs its own decision. This branch only stops the retry in that case)
+- [x] Follow-up issues — `.agent/scripts/merge_pr.sh:2533` (deferred: query_pr is issue #692; the branch-delete lease is a follow-up issue, opened by the host)
+
+Not changed: the gate's own fetches of origin/$PR_BRANCH (merge_pr.sh ~1040, ~1206, ~1503). They are older than this branch.
+
+### Suites run (this worktree's copies)
+- test_worktree_remove.sh: 151 passed, 0 failed; test_worktree_main_root.sh: 250 passed; test_project_registry.sh: 423 passed
+- test_merge_pr_gate.sh: 259 passed, 0 failed; test_merge_pr.sh: 187 passed; test_merge_pr_skill.sh: 138 passed; test_merge_pr_root_resolution.sh: 6 passed
+Full pass left to the host.
