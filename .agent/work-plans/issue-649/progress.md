@@ -643,3 +643,19 @@ The fix pass brings origin/main into the branch with a merge commit, resolves th
 ### Suites run (each on its own; the full pass is left to the host)
 - After the merge: test_status_line 76/0, test_session_start_layer 72/0, test_user_tier_install 351/0, test_user_tier_guard 69/0, test_script_tests_hook_scope 464/0
 - After the fixes: test_status_line 78/0, test_session_start_layer 74/0, test_user_tier_install 358/0, test_user_tier_guard 69/0, test_register_project 450/0, test_project_integration_audit 286/0, test_sitrep_checks 312/0, test_skill_paths 293/0, test_fresh_clone_no_project 26/0, test_plugin_acceptance_helpers 31/0, test_plugin_manifest 12/0
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 12:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #654 at `e71a460`
+**Depth**: Deep (reason: whole PR ~3100 lines, installer writing ~/.claude/settings.json; this pass scoped per handoff to the fix diff since 769c3d02 (069e5ff..e71a460) plus the docs/design.md conflict resolution; the cold read already ran, no cross-model dispatch)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Each of the six suggestions from the Local Review at 08a86a5 is fixed as described, each with a test. The design.md conflict keeps both sides' change-log rows, and the merge row's count (1536) is the file's length now. At e71a460: test_status_line 78/0, test_session_start_layer 74/0, test_user_tier_install 358/0, test_user_tier_guard 69/0; shellcheck --severity=warning clean on the three changed scripts. Both findings below come from the new "record only the rules the opt-in added" logic and the new --uninstall note. Neither breaks a common path.
+
+### Findings
+- [ ] (suggestion) Taking the opt-in back after another checkout's --force takeover (A, then B --force, then A --status-line --force) records no rules: B's takeover left A's two rules in settings.json, so SL_RECORD_RULES counts them as the user's own (sl_own_rec is [] when the record is another checkout's). A's later --no-status-line or --uninstall then leaves them, where before this fix they were removed. --check reports them as orphans, so the user can see them. When SL_OTHER_REC is set, count this checkout's rules already in settings.json as added — `.agent/scripts/user_tier_install.sh:2097`
+- [ ] (suggestion) The new --uninstall note says the other checkout's "--no-status-line or --uninstall ... deals with" the statusLine left in place, but both of those leave a statusLine naming another checkout's script ("left as it is"). Only that checkout's --status-line --force replaces it, or this checkout's --uninstall run again once the record is gone. Make the note say so — `.agent/scripts/user_tier_install.sh:1457`
