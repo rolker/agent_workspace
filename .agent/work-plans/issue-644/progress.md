@@ -1489,3 +1489,28 @@ The must-fix of the last round is fixed (f2f02f2f). bounded() runs each shim cal
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 20:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac86659ac97193824, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #659 at `1c6603b9`
+**Sources**: 2 (Local Review @ `88bb5622` (covers 1c6603b9 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Read the entries after the Integrated Review at e0524b20. The PR has no reviews or conversation comments (no Copilot request). The fetch found 0 check-runs on head 1c6603b9 and printed no warning, so CI is none (ci_wait is never). The failed cold read at e0524b2 was redone at ff812321. Both must-fixes since then are closed: the cold read's (in-flight git and gh calls outlived a stop of the check's group) was fixed in 20d56bfb, and dc656996's (the shim's `timeout` led a group of its own outside the runner's stop) was fixed in f2f02f2f. The re-review at 88bb5622 approved both fixes, and I checked the code: `bounded()` and the TERM/INT/HUP trap in `.agent/background_checks/done_not_closed` (lines 70-87, used at 197, 202, 239), and `_LIVE` with `stop_calls_on_signal()` in `readonly_exec.py` (lines 271-288, 501, 542). 88bb5622..1c6603b9 changes only this issue's progress.md. Owner's rule "must fix only": the seven suggestions are deferred to #687 (items 10-16 there).
+
+### Findings
+- [x] (suggestion, Local Review @ ff812321) sitrep_carried.sh rereads the roadmap blob with plain `git cat-file` after the protected read — `.agent/background_checks/done_not_closed:172` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ ff812321) a repo removed from the list is ignored by needs_judging, so a standing finding citing only that repo stays shown — `.agent/background_checks/done_not_closed_lib/state.py:180` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ ff812321) a blame timeout leaves items undated and the verdict cached until a repo moves — `.agent/background_checks/done_not_closed_lib/main.py:250` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ ff812321) citation visibility is a substring test on the shown text — `.agent/background_checks/done_not_closed_lib/judge.py:326` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ ff812321) the no-change fast path assumes the tip's commit time bounds every reachable commit — `.agent/background_checks/done_not_closed_lib/main.py:390` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ ff812321) the Skip path writes no measure.json when the last item closes — `.agent/background_checks/done_not_closed_lib/main.py:297` (deferred: owner: must-fix only; follow-up issue #687)
+- [x] (suggestion, Local Review @ e0451254) an exception escaping _spawn between `_LIVE.add` and `_LIVE.discard` leaves a pid tracked and its child unkilled; discard in a finally — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:501` (deferred: owner: must-fix only; follow-up issue #687)
+
+### False positives
