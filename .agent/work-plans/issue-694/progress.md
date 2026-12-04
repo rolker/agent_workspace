@@ -469,3 +469,21 @@ Scope: the round-3 findings and the fix diff 6a838bd4, 8b1cc63a, 33da35d1, 0f7dd
 **Decided-by**: host (pre-push review approved, 0 must-fix; its one suggestion is met in the PR body, which takes the contract changes from the latest entry)
 **After**: publish
 **Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 18:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #708 at `709ae52`
+**Sources**: 2 (Local Review (Pre-Push) @ `0f7dd60` (covers 709ae52 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No PR reviews or conversation comments; no Copilot review was requested. No check-runs on the head: `validate.yml` runs on push to main, schedule and dispatch, not on pull requests.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `0f7dd60`) take the #457 contract changes from the latest entry, not round 3's (which lists the withdrawn `repo_list: optional`) — met: the PR body's "Contract with the project side" lists the five current changes and omits `repo_list: optional` — `.agent/work-plans/issue-694/progress.md`
+
+### False positives
