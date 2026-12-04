@@ -427,3 +427,18 @@ Not changed: the gate's own fetches of origin/$PR_BRANCH (merge_pr.sh ~1040, ~12
 - test_worktree_remove.sh: 151 passed, 0 failed; test_worktree_main_root.sh: 250 passed; test_project_registry.sh: 423 passed
 - test_merge_pr_gate.sh: 259 passed, 0 failed; test_merge_pr.sh: 187 passed; test_merge_pr_skill.sh: 138 passed; test_merge_pr_root_resolution.sh: 6 passed
 Full pass left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 15:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #695 at `09c90c17`
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the prior Local Review's two must-fixes and one suggestion, fix diff 8f782508, aa58b1ed (0cf4f392 and 09c90c17 are progress entries). Cross-model: skipped (round-3 convergence check, per handoff); no cold read, no Copilot. worktree_remove.sh: the status call now exports GIT_TRACE2=0, GIT_TRACE2_PERF=0, GIT_TRACE2_EVENT=0 inside the command-substitution subshell and passes -c core.fsmonitor=false; the trace2 test now sets the target through GIT_CONFIG_GLOBAL with a fixture check that it writes, and the fsmonitor test has its own fixture check. merge_pr.sh: _current_head skips the origin fetch when PR_CROSS_REPO is true (set from query_pr on every path before line 1814), so a fork PR and the retry's re-read both bind to gh's headRefOid; mr-9 covers it. Static: shellcheck --severity=warning clean on the four changed scripts. Suites run: test_worktree_remove.sh 151 passed, 0 failed; test_merge_pr_gate.sh 259 passed, 0 failed (mr-9 included); test_merge_pr.sh 187 passed, 0 failed. Deferred items tracked elsewhere: #692 (query_pr wording), #697 (branch-delete lease).
+
+### Findings
+- [ ] No issues found. LGTM.
