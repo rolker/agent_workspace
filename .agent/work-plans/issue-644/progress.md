@@ -1796,3 +1796,30 @@ test_sitrep_background.sh 75 → 95 checks. Run against the script and skill as 
 - [ ] (suggestion) An unreadable settings file reads as `background=off` (settings_get returns 1 for absent key and unreadable file alike); the runner behaves the same, so this is a shared-helper gap rather than a reader bug — `.agent/scripts/sitrep_background.sh:151`
 - [ ] (suggestion) Use `printf '%s\n'` rather than `echo` for the two offer lines, so a backslash in an id is never interpreted — `.claude/skills/sitrep/SKILL.md:1068`
 - [ ] (suggestion) Finding url is rendered as a link without a scheme check; show it only when it is https:// — `.claude/skills/sitrep/SKILL.md:1207`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #688 at `b71ea6f9`
+**Dispatch**: resumed (agent a88171577522a2feb, resume 2 of 3)
+**Addressed**: Local Review at `bff94741` (2026-12-04 09:34 -05:00)
+**Commits**: b71ea6f9 (fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) fingerprint check anchored with `\\A[0-9a-f]{64}\\z`: one with a trailing newline gets no id, no fingerprint and the note — `.agent/scripts/sitrep_background.sh:320`
+- [x] (must-fix) a results.json whose `root` is not this root (or has none) reads `unknown (results.json: written for root <x>, not <name>)`; `<store>/<root>` or its results.json being a symlink reads unknown — `.agent/scripts/sitrep_background.sh`
+- [x] (suggestion) the first settings candidate that exists must be a readable regular file, else `unknown (the settings file <path> cannot be read)`; `settings_get` unchanged
+- [x] (suggestion) the step 6 offer lines use `printf '%s\n'` — `.claude/skills/sitrep/SKILL.md:1068`, `:1077`
+- [x] (suggestion) `url` is passed only when it is one `https://` address with no blank or control character, else empty; the skill says so — `sitrep_background.sh:332`, `SKILL.md:1207`
+
+### Test
+test_sitrep_background.sh 95 → 105 checks. The fixture helper now writes the root's name as `root`, as the runner does. Run against the script and skill before the fix (f80cb79a), 12 fail: another root's file (state and --finding), no root field, the root folder a symlink, results.json a symlink, a folder and a dangling symlink in the settings file's place, the notes list and the fingerprint with a newline, the http/javascript/spaced urls, and under `bash -O xpg_echo` with an id holding `\\n` and `\\c` the shown offer and the recorded mark-wrong arguments (echo cut the line at `\\c`).
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 105 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed`
+- test_checkpoint_269 43/0, test_issue_repo 116/0, test_plugin_manifest 12/0, test_package_issue_loop 228/0, test_design_anchors 82/0, test_dispatch_phase 244/0, test_review_code_convergence 54/0, test_project_integration_audit 286/0, test_user_tier_install 276/0 (each "<n> passed, 0 failed")
