@@ -442,3 +442,22 @@ Scope: the prior Local Review's two must-fixes and one suggestion, fix diff 8f78
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 15:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #695 at `8247f69`
+**Sources**: 1 (Local Review @ `8247f69` round-3 convergence check, approved with 0 findings; no PR reviews or conversation comments; no Copilot review requested)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No CI runs on this branch, and no full local test pass ran on this head: the owner dropped the host's full pass on 2026-12-04. The suites the round-3 review ran are named in that entry (test_worktree_remove.sh 151, test_merge_pr_gate.sh 259, test_merge_pr.sh 187, all passing).
+
+The earlier open items are closed. The 4 suggestions in the Integrated Review at `16b04c3` were fixed: 9a219ce9 binds both merges and refuses the retry when no head was read; aa58b1ed reads a fork PR's head from headRefOid; 6617fc99 fixes the test comment. I read the code at this head to confirm them. The cold read's must-fix and the 2 PR-mode must-fixes (the trace2 switch-off, the fork PR's head) are fixed with tests, and the round-3 check confirmed them. Deferred with reasons in the fix entries: the no-head first merge (it predates this branch and needs its own decision), the branch-delete lease (#697, open) and query_pr's wording (#692, open).
+
+### Findings
+
+### False positives
