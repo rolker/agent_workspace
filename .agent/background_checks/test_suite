@@ -71,13 +71,16 @@
 #
 # Findings and state: a failing run is one finding, id = the full commit
 # sha, verdict `tests failed`; $BG_STATE/failing holds `<sha> <first_seen>
-# <last tested>` (the same sha keeps its first_seen; a new one takes
-# today's date) and $BG_STATE/failing.log that run's log, which the
+# <last tested> <branch>` (the same sha keeps its first_seen; a new one
+# takes today's date) and $BG_STATE/failing.log that run's log, which the
 # finding names. A pass writes no finding and removes both. Every night
 # runs the tests, an unchanged commit included. A run cut by the
 # deadline, a TERM, or a clone or copy that failed is not a finding: the
 # check exits non-zero, the runner records it failed with the reason,
-# and `failing` is left as it was.
+# and `failing` is left as it was. Since the runner shows no finding of a
+# failed check, a clone that fails (or has no default branch) names the
+# known failure in its reason: "<branch> was failing at <sha> since
+# <date>, last tested <date>".
 # counts.json: suites, failed, seconds.
 #
 # BG_TEST_SUITE_CMD and BG_TEST_SUITE_URL are test hooks only: a command
@@ -330,6 +333,18 @@ finish_copy() {  # <sha> <url>
     fi
 }
 
+# "; <branch> was failing at <sha> since <date>, last tested <date>" when
+# $BG_STATE/failing holds a known failure, else nothing.
+known_failure() {
+    local sha first last branch
+    sha="$(state_field "$BG_STATE/failing" 0)"
+    [[ "$sha" =~ ^[0-9a-f]{7,64}$ ]] || return 0
+    first="$(state_field "$BG_STATE/failing" 1)"; last="$(state_field "$BG_STATE/failing" 2)"
+    branch="$(state_field "$BG_STATE/failing" 3)"
+    printf '; %s was failing at %s since %s, last tested %s' "${branch:-the default branch}" "${sha:0:12}" \
+        "${first:-?}" "${last:-?}" | clean 200
+}
+
 # Failing suites from the log, "name (first line)" joined by "; ".
 failed_suites() {  # <log>
     awk '
@@ -403,12 +418,12 @@ cmd_run() {
         stop_self
     fi
     if [ "$copy_rc" -ne 0 ]; then
-        printf '%s\n' "$(printf '%s' "$CLONE_ERR" | clean 400)" >&2
+        printf '%s%s\n' "$(printf '%s' "$CLONE_ERR" | clean 400)" "$(known_failure)" >&2
         exit 1
     fi
     ref="$(gitw -C "$WORK" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || ref=""
     if [ -z "$ref" ] || ! sha="$(gitw -C "$WORK" rev-parse --verify --quiet "$ref^{commit}" 2>/dev/null)"; then
-        echo "the clone of $src has no default branch" >&2
+        echo "the clone of $src has no default branch$(known_failure)" >&2
         exit 1
     fi
     branch="${ref#refs/remotes/origin/}"; short="${sha:0:12}"
@@ -463,7 +478,7 @@ cmd_run() {
         first_seen="$(state_field "$BG_STATE/failing" 1)"
         [[ "$first_seen" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || first_seen="$today"
     fi
-    printf '%s %s %s\n' "$sha" "$first_seen" "$today" > "$BG_STATE/failing"
+    printf '%s %s %s %s\n' "$sha" "$first_seen" "$today" "$branch" > "$BG_STATE/failing"
     # The failing run's own log, which a later cut or stopped run does not
     # overwrite (last_tests.log is every run's).
     cp -f "$log" "$BG_STATE/failing.log" 2>/dev/null || true

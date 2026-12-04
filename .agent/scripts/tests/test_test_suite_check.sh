@@ -299,7 +299,7 @@ test_fail_then_same_then_pass_then_new() {
     echo "$sha 2026-01-02 2026-01-02" > "$d/state/failing"
     run_check "$d"
     assert_eq "same sha keeps first_seen" "2026-01-02" "$(jq -r .first_seen "$d/out/findings.jsonl")"
-    assert_eq "failing state keeps it" "$sha 2026-01-02 $(today)" "$(cat "$d/state/failing")"
+    assert_eq "failing state keeps it" "$sha 2026-01-02 $(today) main" "$(cat "$d/state/failing")"
 
     echo pass > "$d/ctl"
     run_check "$d"
@@ -338,6 +338,7 @@ test_clone_fails() {
     URL="file://$d/missing.git" run_check "$d"
     assert_eq "failed (exit 1)" "1" "$RC"
     assert_contains "the reason" "could not clone file://$d/missing.git: fatal:" "$(cat "$d/stderr")"
+    assert_contains "the known failure named" "; the default branch was failing at ${sha:0:12} since 2026-01-02, last tested 2026-01-03" "$(cat "$d/stderr")"
     assert_eq "the command never ran" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
     assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
     assert_eq "failing state unchanged" "$sha 2026-01-02 2026-01-03" "$(cat "$d/state/failing")"
@@ -350,6 +351,19 @@ test_clone_fails() {
     assert_eq "no default branch: failed (exit 1)" "1" "$RC"
     assert_contains "the reason" "the clone of file://$d/up.git has no default branch" "$(cat "$d/stderr")"
     assert_eq "the command never ran either" "no" "$([ -e "$d/ran" ] && echo yes || echo no)"
+
+    # A failure recorded by a run (with its branch), then a clone that
+    # fails: named with the branch; with no known failure, nothing added.
+    git -C "$d/up.git" symbolic-ref HEAD refs/heads/main
+    rm -f "$d/state/failing"
+    run_check "$d"
+    assert_eq "a failing run records the branch" "$sha $(today) $(today) main" "$(cat "$d/state/failing")"
+    URL="file://$d/missing.git" run_check "$d"
+    assert_contains "named with its branch" "; main was failing at ${sha:0:12} since $(today), last tested $(today)" "$(cat "$d/stderr")"
+    echo pass > "$d/ctl"
+    run_check "$d"
+    URL="file://$d/missing.git" run_check "$d"
+    assert_not_contains "no known failure: nothing added" "was failing" "$(cat "$d/stderr")"
 }
 
 # A server on 127.0.0.1 for <d>: `stall` accepts connections and never

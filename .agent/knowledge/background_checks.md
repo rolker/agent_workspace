@@ -418,7 +418,10 @@ checkout's path or a test source) and its push URL to `no-push://disabled`, read
 suite does can push and no token is there for a suite to read.
 
 Two ways it fails, both `failed: exit 1` with the reason and no test run, never a "tests failed"
-finding, and `$BG_STATE/failing` left as it was (a known failure keeps its first date):
+finding, and `$BG_STATE/failing` left as it was (a known failure keeps its first date). The sit-rep
+shows no finding of a failed check, so when a failure is known the reason names it, ending `; <branch>
+was failing at <short sha> since <first_seen>, last tested <date>`, and a failing main stays in view on
+a night the clone fails:
 
 - `could not clone <url>: <git's first line>`, or `could not clone <url>: timed out after <n>s`. A
   private or removed repository lands here at once (`fatal: could not read Username for
@@ -484,7 +487,7 @@ sha and where that run's log is kept (`$BG_STATE/failing.log`, which a later cut
 not overwrite; `$BG_STATE/last_tests.log` is every run's, and `$BG_OUT/tests.log` goes with the run's
 work directory). The summary names at most ten suites and counts the rest (`(+N more)`); a suite whose
 output ends without its end banner still counts. `$BG_STATE/failing` holds `<sha> <first_seen> <last
-tested>`: the same sha failing again keeps its first date, a new failing sha starts today. A pass
+tested> <branch>`: the same sha failing again keeps its first date, a new failing sha starts today. A pass
 writes no finding and removes `failing` and `failing.log`. (`last_pass` and `failing.json`, written
 before #700, are no longer read; one left in a state directory is harmless.) A run cut at the
 deadline, stopped by a signal, or whose clone or copy failed exits non-zero, so the runner records it failed with the reason; it is never a
