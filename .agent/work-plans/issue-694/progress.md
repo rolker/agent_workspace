@@ -231,3 +231,13 @@ All four must-fix items and both should-fix items from the first review are reso
 
 - [ ] On a 124 or 4 night, put each distro's summary.json result in the failed reason.
 - [ ] Keep the elapsed-time test that tells `timeout`'s 124 from the script's own; make the summary.json `reason` one line.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 17:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review: 0 must-fix; its two should-fix go to implement as directions)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement: (1) a failed check's reason lists each distro's result from summary.json, so a deadline or environment failure on one distro never hides another's test failure; (2) keep the elapsed-time test to tell the script's own 124 from timeout's 124, and cut summary.json's reason to one line before use.
