@@ -51,7 +51,8 @@
 # for the project: its command (quote the argument, `set <name>
 # "test_suite_command=tools/nightly.sh all"`; the first word a relative path
 # inside the project), the owner/repo on github.com it is cloned from, the
-# branch, the timeout (1 to 86400 s, absent 3600) and the seconds the command
+# branch, the timeout (1 to 86400 s, absent 3600; with no more than 2 x grace +
+# 50 s left the run is skipped) and the seconds the command
 # gets after TERM (1 to 70, absent 10). Unset test_suite_command skips the
 # project; the contract is in .agent/knowledge/background_checks.md.
 #

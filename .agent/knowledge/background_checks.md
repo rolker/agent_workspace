@@ -527,13 +527,15 @@ containers, the repos it pulls in), and the workspace names no project. With the
 | `test_suite_command` | a command line, split on blanks, run without a shell from the copy's top; the first word a relative path inside the copy (no `..`, not absolute; `tools/nightly.sh all`) | the project is skipped |
 | `test_suite_repo` | `owner/repo` on github.com, cloned anonymously from `https://github.com/<owner>/<repo>.git` (`owner/example`) | the root's own repo (the address rules above) |
 | `test_suite_branch` | a branch name (`git check-ref-format --branch`) | the remote's `HEAD` |
-| `test_suite_timeout` | seconds, 1 to 86400: the check's timeout for this root | 3600 |
+| `test_suite_timeout` | seconds, 1 to 86400: the check's timeout for this root; set it well above 2g + 50 (the check keeps g + 50 back and the command's deadline is g before its cut), or every run is skipped | 3600 |
 | `test_suite_grace` | seconds, 1 to 70, the command gets after TERM before KILL | 10 |
 
 The run. From the copy's top, at the branch's tip, detached: `<test_suite_command> --out <dir>
 --deadline <epoch> --jobs 4`. `<dir>` is `$BG_OUT/run`, new and empty, outside the copy. `<epoch>` is
 the command's cut less g, so the script stops itself first, then `timeout`'s TERM, then KILL g later,
-all done 50 seconds before the runner's cut. No cache argument is passed: the script keeps its own
+all done 50 seconds before the runner's cut. With no more than 2g + 50 seconds left (the runner starts a
+check with 60), the run is `skipped: run time limit reached (...)`, before the clone, never failed; one
+whose clone took the time left is skipped the same way. No cache argument is passed: the script keeps its own
 cache outside the work home, which is removed every run. The first word must be an executable file
 inside the copy (a link out of it, or a missing file, fails the check, `the test command <path> is not
 an executable file inside <repo> at <sha>`).

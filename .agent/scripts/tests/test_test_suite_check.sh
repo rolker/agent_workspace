@@ -1218,6 +1218,21 @@ test_project_failed_reason_keeps_the_failing_distro() {
     assert_eq "'exit 1: ' and the line fit in 300 (${#line})" "yes" "$([ $(( ${#line} + 8 )) -le 300 ] && echo yes || echo no)"
 }
 
+test_project_too_little_time_skips() {
+    echo "TEST: a project with less time left than the check keeps back (g + 50) and the command's g: skipped with the reason, never failed"
+    local d t0
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    t0="$(date +%s)"
+    # g 10: the check needs more than 70 s; 65 s is left.
+    DEADLINE=$(( t0 + 65 )) prun "$d"
+    assert_eq "skipped (75)" "75" "$RC"
+    assert_contains "the reason" "run time limit reached (" "$REASON"
+    assert_contains "names what it keeps back" "keeps 70s back" "$REASON"
+    assert_eq "nothing cloned" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    assert_eq "the command never ran" "no" "$([ -e "$d/seen_args" ] && echo yes || echo no)"
+    assert_eq "no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1354,6 +1369,7 @@ ALL_TESTS=(
     test_project_summary_lists_not_arrays
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro
+    test_project_too_little_time_skips
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )

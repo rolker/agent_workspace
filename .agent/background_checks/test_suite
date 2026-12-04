@@ -621,6 +621,15 @@ cmd_run() {
     fi
     src="${BG_TEST_SUITE_URL:-$url}"
     today="$(date +%F)"
+    # A project keeps g + 50 seconds back and gives its command a deadline g
+    # before its cut, more than the runner's 60-second start floor: with
+    # less time left than that the run is skipped, never failed.
+    if [ "$PROJECT" -eq 1 ] && [ -n "${BG_DEADLINE:-}" ]; then
+        local left=$(( BG_DEADLINE - $(date +%s) ))
+        if [ "$left" -le $(( KEEP + KILL_GRACE )) ]; then
+            say_skip "run time limit reached (${left}s left; this check keeps $(( KEEP + KILL_GRACE ))s back for a project whose grace is ${KILL_GRACE}s)"
+        fi
+    fi
 
     trap 'on_stop TERM' TERM
     trap 'on_stop INT' INT
@@ -687,7 +696,11 @@ cmd_run() {
     fi
 
     t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
-    if [ "$t" -lt 1 ] || { [ "$PROJECT" -eq 1 ] && [ "$t" -le "$KILL_GRACE" ]; }; then
+    if [ "$PROJECT" -eq 1 ] && [ "$t" -le "$KILL_GRACE" ]; then
+        # The clone took the time: still the run's limit, not a failure.
+        say_skip "run time limit reached (no time left to start the tests after the copy was made)"
+    fi
+    if [ "$t" -lt 1 ]; then
         fail_with "no time left before the deadline to start the tests"
     fi
     if [ "$PROJECT" -eq 1 ]; then
