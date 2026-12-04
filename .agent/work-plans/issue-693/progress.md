@@ -343,3 +343,22 @@ Scope: the round-2 entry's findings and the fix diff since `bed61976` (033aa2c0,
 **Decision**: publish
 
 No full local pass, by the owner's decision of 2026-12-04. The round-3 review's two suggestions (a stale comment in remove_tree; BatchMode placement for an unusual ssh command) go to the merge question. The branch merges cleanly with current main (44 commits behind).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 15:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #698 at `072f9acd`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 5
+
+### Findings
+- [ ] (must-fix) The copy's clone honours an inherited GIT_TEMPLATE_DIR, so a template's hooks can land in the copy and run under the suite's git (core.hooksPath=/dev/null is only on gitw); the contract says no template of the user's runs. Clone with an empty --template= (or unset it) and test with a caller-supplied template — `.agent/background_checks/test_suite:266`
+- [ ] (must-fix) The runner's fetch runs the main checkout's hooks (reference-transaction fires on ref updates) before the first backstop snapshot, so a hook's change to the checkout would be taken as the baseline. Add -c core.hooksPath=/dev/null to the fetch and a test with a marker-writing hook — `.agent/scripts/background_checks.sh:413`
+- [ ] (suggestion) A check killed outright (no trap) leaves suites in groups of their own running; the mark lives only in the dead check's memory, so the next run removes their work dir without reaping them. Persist the mark in BG_STATE and reap it at start, or narrow the "leaves nothing running" claim — `.agent/background_checks/test_suite:325`
+- [ ] (suggestion) A local clone with --no-hardlinks still copies the source's objects/info/alternates (none in the workspace today; projects via #694 may have them). Repack and drop alternates in the copy — `.agent/background_checks/test_suite:266`
+- [ ] (suggestion) The ssh-command split at the first space breaks a quoted program path with spaces, and setting GIT_SSH_COMMAND overrides a GIT_SSH wrapper; handle or report those forms and test them — `.agent/scripts/background_checks.sh:405`
+- [ ] (suggestion) Plan drift: a known failure after a failed fetch exits 0 with the carried finding (plan: 75), and a first pass after a failed fetch notes the stale source only in tests.log (plan: also last_pass). Reconcile plan and code — `.agent/background_checks/test_suite:344`
+- [ ] (suggestion) Stale comment: remove_tree says the copy's object files are hard links to the main checkout's, but the clone now uses --no-hardlinks — `.agent/background_checks/test_suite:150`
