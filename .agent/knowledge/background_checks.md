@@ -401,7 +401,10 @@ credentials. An origin that gives no slug is `skipped: no public https address k
 (origin is not a github.com URL)`: no origin, another host, an ssh host alias, a plain local path or
 `file://` URL. `extract_gh_slug` also takes a local path of the form
 `.../fake_remotes/github.com/<owner>/<repo>` (the test fixtures' stand-in for GitHub), which therefore
-gives an address. No URL is built from a directory name and no `gh` call is made.
+gives an address. No URL is built from a directory name and no `gh` call is made. `extract_gh_slug`
+takes off only a lowercase `.git` suffix (a rule shared with `done_not_closed` and the sit-rep), so an
+origin written `.../r.GIT` gives `https://github.com/<owner>/r.GIT.git`, which fails as `could not
+clone` like a private repository; write the origin with `.git` or none.
 
 The clone. `git clone --quiet --no-checkout --template= -- <url>` into `$BG_STATE/work`, full, not
 blobless (0.9 seconds and 19 MB of objects measured on 2026-12-04; a blobless clone would fetch blobs
@@ -409,7 +412,10 @@ over the network mid-suite, a new way to fail, and a full one leaves no question
 history). It is anonymous by construction: it runs in the same clean environment as the command
 (below: `env -i`, the work home as `HOME`), so no `~/.netrc`, askpass program (`GIT_ASKPASS`,
 `SSH_ASKPASS`, `core.askPass` through `GIT_CONFIG_PARAMETERS`), credential helper, proxy setting or
-user git config reaches it, with `GIT_TERMINAL_PROMPT=0` and `core.hooksPath=/dev/null`. No template
+user git config reaches it, with `GIT_TERMINAL_PROMPT=0` and `core.hooksPath=/dev/null`. The same
+`env -i` drops `https_proxy`, `http_proxy`, `no_proxy` and CA-bundle variables (`GIT_SSL_CAINFO`,
+`SSL_CERT_FILE`): a machine that reaches GitHub only through a proxy, or trusts it only through its
+own CA bundle, fails every night with `could not clone`; the system's default CA store is still used. No template
 is used, so no template hook lands in the copy for a suite's own git to run. The clone is bounded at
 300 seconds (less when `BG_DEADLINE` less 60 seconds is nearer) and carries the run's mark (below). The
 commit tested is the clone's `refs/remotes/origin/HEAD`, so one sha keys the log, the finding and the
