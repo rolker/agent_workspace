@@ -251,3 +251,19 @@ Cross-model: skipped (round-3 convergence check, per handoff). Round-2 findings:
 **Decision**: address
 
 The fix: end_pidfiles kills a pid only when its environment carries this run's own mark exactly (the stubs write "pid mark" pairs to the pid files; the test's marks start with "$$."). After it, one narrow check of that diff, then publish.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-706 at `86505784`
+**Addressed**: Local Review (Pre-Push) at `30e22736` (2026-12-04 18:39 -05:00)
+**Commits**: `86505784`
+
+### Actions
+- [x] (must-fix) Each pid-file line is now `<pid> <mark>`. The stub's `stubborn` and `hang` workers record the check's run mark, the fake server records `$$.server`, and the tests record their own `$$.` marks. `end_pidfiles` signals a pid only while `/proc/<pid>/environ` holds exactly that mark (`grep -zxF`), and `no_leftovers` reads the first field. New `test_end_pidfiles_matches_the_recorded_mark`: a process carrying `$$.foreign` with `$$.recorded` written for its pid is left alive, one carrying its recorded mark is stopped, and the pid file is cleared — `.agent/scripts/tests/test_test_suite_check.sh` (`86505784`)
+
+### Tests
+- Two copies of `test_test_suite_check.sh` started together: A `=== Results: 231 passed, 0 failed ===`, B `=== Results: 231 passed, 0 failed ===`, both exit 0. In each copy, the five mark assertions passed: the different mark left alive, the recorded mark stopped, the other mark's process alive, the stale leftover reaped, and nothing carrying the mark afterwards.
+- `test_background_checks.sh`, whole: `=== Results: 283 passed, 0 failed ===`.
