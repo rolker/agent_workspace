@@ -1542,3 +1542,60 @@ Plan part (c) in full (the sit-rep reads the nightly results), against what part
 **Plan**: `.agent/work-plans/issue-644/plan.md` at `084e5060`
 
 Revised the plan: parts (a) and (b) marked delivered (pull requests 647 and 659), part (c) given in full against the merged code (`sitrep_background.sh --root <dir>` and `--finding <owner/repo#N>`, key=value output, skill steps 5, 6 and 8, `test_sitrep_background.sh`, design, knowledge and script-reference text). Interface changes from the outline: `--root` takes a directory, output is key=value lines with `background=off`. Part (d) stays an outline.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 08:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #644 — nightly background checks with a local model
+**Plan**: `.agent/work-plans/issue-644/plan.md` at `084e5060`
+**Branch**: `feature/issue-644`
+**Scope of this review**: part (c) only, against what merged in pull requests 647 and 659 (`background_checks.sh`, `.agent/background_checks/done_not_closed_lib/`, `.claude/skills/sitrep/SKILL.md`, `sitrep_root.sh`, `sitrep_ci_main.sh`, `_project_registry.sh`, `docs/design.md#background-checks`).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One script, one skill edit, one test suite, docs; one pull request. |
+| Issue alignment | Needs work | Issue part 4 (findings with evidence and run date under Problems; a failed or missing run shows as a stale date) is covered, but the 20-finding cap with oldest first can hide new findings (finding 1), against part 5's "a finding already shown is ... not repeated as new". Serves: Goals "Quality of the work", "Trust, control and information", "Flexibility"; `docs/design.md#background-checks`, `docs/design.md#documentation-layers` — goals exist under README.md#workspace-goals, anchors exist. |
+| File targeting | Good | Files table matches the consequences; `script_reference.md`, hook-scope entry and knowledge note included. |
+| Consequences | Needs work | The offered `mark-wrong` command lacks a printed root name and safe quoting of ids (findings 2, 3); a parent root's behaviour is unstated (finding 4). |
+| Principle alignment | Good | Read-only, failed/skipped never read as clean, skill calls tested from SKILL.md text, design updated in the same pull request. |
+| ADR compliance | Good | 0011, 0016, 0017 addressed as stated; 0013 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Verified against merged code: `results.json` shape and the `--check` keep rule (`background_checks.sh` lines 860-895), `record()` storing no findings for a non-`ran` check, `list_roots` (main checkout settings, exit-2 invalid project file, parent roots skipped), `mark-wrong <root> <check> <id> [<fingerprint>]` with a 64-hex fingerprint, `done_not_closed` measure `{shown, marked_wrong, closed_after}`, finding `fingerprint` and `roadmap:<repo>:<key>` ids, `sitrep_root.sh` keys (`type`, `project`, `pr_source`), step 5's block already guarding `pr_source=none`, and the design Target bullet (which already names "a run older than two days").
+
+### Findings
+
+1. **[Issue alignment]** Cap order hides new findings. `done_not_closed` republishes every finding still shown each night (`state.shown`), so the list grows; printing the 20 oldest `first_seen` first means once 20 accumulate, a new finding is only in `background_findings_more=`. Print newest `first_seen` first (or always print findings first seen in this run, then the rest up to the cap), and mark each line new or "shown since <first_seen>" so an old finding is not read as news. Add the test: 25 findings with 3 new, all 3 printed.
+2. **[Consequences]** The `mark-wrong` offer needs the root's store name, which no output line carries (the plan says the command is built only from `check`, `id` and `fingerprint`). Print `background_root=<_workspace|project name>` and build the offer from it. The command path must run from where the owner is: the absolute `background_checks.sh` path (the main checkout's, or `$WS_ROOT`'s), not a bare name, since a project session's cwd is not the workspace.
+3. **[Consequences]** Ids are not safe as cleaned text. A roadmap id is `roadmap:<repo>:` plus the lower-cased title (`roadmap_key`), so it can hold `'`, `$`, backticks; plain single quotes break on `'`. The `id` and `fingerprint` fields must be printed exactly (not cut at 300, not cleaned), the offer quoted with `'\''` escaping (or `printf %q`), and an id holding a tab, newline or control character gets no offer (a line saying why) rather than a cleaned id that `mark-wrong` would not match. Test: a roadmap id with `'` and `$` whose printed offer, run against a stub, receives the exact id.
+4. **[Consequences]** Parent roots. `sitrep_root.sh` gives `project=<parent name>` for a session in a parent root, and `background_checks` may be set in a parent's file (`_project_registry.sh` validates it for every type), but the runner never runs a parent. As planned the script would print `background=none (no background run recorded)` forever. State and test: a parent root prints `background=off` (or `skipped (a parent root: checks run for its instances)`), matching `list_roots`.
+5. **[Issue alignment]** The staleness rule is ambiguous: "whole days from `finished`" with "older than two days" can mean age_days > 2, which needs about three missed nights before a line shows. Define it on elapsed time (stale past 48 hours) so one missed night shows by the next morning's sit-rep, and make the threshold test exact (47 h, 48 h, 49 h).
+
+Suggestions (not blocking):
+- A skipped night (card busy, run limit) records the check with no findings, so earlier findings vanish from the sit-rep until the next run; word the skipped line so it says findings from earlier nights are not shown until the check runs again.
+- `--finding` for step 5: say explicitly that the call is inside the existing `src != none` guard, so no `none#N` usage error reaches stderr.
+
+### The host's four choices
+
+- `--root <dir>`: agreed; matches `sitrep_carried.sh`/`sitrep_ci_main.sh` and avoids one flag with two meanings. Mechanism.
+- `key=value` output and `background=off`: agreed; it is the Problems convention, and telling "nothing on" from "did not run" is the right call. Mechanism.
+- Two-day limit: already in the design's Target bullet from the reviewed part (a) plan, so not a new decision; only its exact rule needs fixing (finding 5).
+- 20-finding cap: the cap is mechanism; the oldest-first order changes what the owner sees (finding 1).
+- `mark-wrong` printed with the fingerprint, never run: agreed; it keeps the sit-rep read-only, and `mark-wrong` uses the fingerprint to refuse a mark on text that changed since the owner read it (`main.py` lines 497-523). Needs findings 2 and 3 to be runnable.
+
+### Summary
+
+Part (c) is well grounded in the merged code and its interface changes are sound mechanism. Five small fixes before implementing: newest findings must not fall behind the cap, the offer needs the root name, exact ids and safe quoting, a parent root must read as off, and the stale threshold needs one exact rule.
+
+### Recommended Actions
+
+- [ ] Order findings newest first (or new ones always shown) and mark new vs shown before; test with 25 findings
+- [ ] Print `background_root=` and build the offer with an absolute script path
+- [ ] Print `id` and `fingerprint` exactly; shell-quote the offer safely; no offer for an id with control characters; test with `'` and `$`
+- [ ] Define and test a parent root's output (`off`)
+- [ ] Define staleness on elapsed hours (past 48 h) and test at the threshold
