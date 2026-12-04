@@ -1514,3 +1514,13 @@ Read the entries after the Integrated Review at e0524b20. The PR has no reviews 
 - [x] (suggestion, Local Review @ e0451254) an exception escaping _spawn between `_LIVE.add` and `_LIVE.discard` leaves a pid tracked and its child unkilled; discard in a finally — `.agent/background_checks/done_not_closed_lib/readonly_exec.py:501` (deferred: owner: must-fix only; follow-up issue #687)
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 20:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner chose "Merge (Recommended)" for PR #659 (part 2 of #644).
