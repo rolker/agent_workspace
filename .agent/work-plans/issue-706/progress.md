@@ -241,3 +241,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Round-2 findings:
 
 ### Findings
 - [ ] (must-fix) end_pidfiles sends KILL to any pid whose environment has some TEST_SUITE_RUN_MARK, not a mark of this run. The real nightly test_suite check gives TEST_SUITE_RUN_MARK to every process it starts, and so does a copy of this suite running at the same time. A pid reused by one of those processes passes the guard and is killed, which is the failure class of #706. Signal a pid only when it carries this run's own mark, exactly: the test's own marks start with "$$."; for processes the check started, the stubs at lines 188-196 and 451 could write "pid mark" and end_pidfiles could match that mark with grep -zxF — `.agent/scripts/tests/test_test_suite_check.sh:82-91`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one small, well-defined must-fix of the same kind as the issue itself; first host answer at rounds)
+**After**: rounds
+**Decision**: address
+
+The fix: end_pidfiles kills a pid only when its environment carries this run's own mark exactly (the stubs write "pid mark" pairs to the pid files; the test's marks start with "$$."). After it, one narrow check of that diff, then publish.
