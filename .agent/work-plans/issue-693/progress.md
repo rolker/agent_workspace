@@ -54,3 +54,19 @@ issue: 693
 - [ ] Decide in the plan how the tested commit gets current (see Know whether it works), since the read-only contract rules out a fetch inside the check; the answer may be a fetch step in `background_checks_timer.sh`, which then needs its own note in the contract.
 - [ ] Choose the copy method by measured cost: `git clone --local` shares objects by hardlink and is cheap; state the disk cost and the suite time (`run_script_tests.sh` default is parallel at a quarter of the CPUs), and set `timeout` from the measured time with margin inside `background_run_limit`.
 - [ ] Set the finding `id` to the commit and keep the failing-commit state in `BG_STATE`, so a repeat on the same commit keeps its `first_seen`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review's actions change no scope; they are directions for the plan)
+**After**: issue-actions
+**Decision**: proceed
+
+Directions for the plan, from the Issue Review:
+- Stale main: the check itself stays read-only and never fetches. Something before it updates origin's refs: the plan picks where (the nightly runner or its timer, before the checks run), notes it in the contract, and the check records the commit it tested. A fetch writes only remote-tracking refs, which the backstop does not compare; the plan confirms that.
+- Fresh copy: show the workspace's suites pass in a fresh copy of main (not a worktree), naming what they need (.venv, git identity, layout), and test the check itself: pass, fail, the same commit again, a pass clearing a failure, and the main checkout left unchanged.
+- Copy method chosen by measured disk and time; timeout fits background_run_limit; finding id from the commit, state in BG_STATE; docs/design.md's background-check section updated in the same pull request (ADR-0017). Merge gating stays as it is (#550).
+
+### Decisions made (owner may veto)
+- A fetch of origin runs before the nightly checks, so the tests are of current main; the check itself still never fetches. Undoing it: tests run on main as last fetched by hand, which may be days old.
