@@ -206,6 +206,8 @@ declare -A ROOT_READERS=(
     # Imports the real done_not_closed library and runs the real
     # _roadmap_issue_rows.sh and sitrep_carried.sh (issue #644 part (b)).
     [test_done_not_closed.py]=".agent/scripts .agent/background_checks"
+    # Runs the real test_suite check in place (issue #693).
+    [test_test_suite_check.sh]=".agent/background_checks"
     # The real gate itself (GATED_FILES) diffs merge-base..HEAD over these
     # paths -- that's a HEAD-side read, not history the branch can't touch,
     # so only progress.md (read via `git show <base>:...`) is git-history:
