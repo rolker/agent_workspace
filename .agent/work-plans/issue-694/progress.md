@@ -356,3 +356,36 @@ Round 1 confirmed fixed: both must-fix (counts.json summary on stdin, tested wit
 - [x] (suggestion) a project whose adapter `repos` verb fails or returns nothing is skipped "no repo list" by the runner even when test_suite_repo names the repo; say so in the contract, or let a check that needs no repo list run (codex) — `.agent/scripts/background_checks.sh:955`
 - [x] (suggestion) distro_results cuts at 160 characters, so with several non-pass distros or long names a failing one can still be cut; fit whole entries and say "(+n more)" (codex) — `.agent/background_checks/test_suite:569`
 - [x] (suggestion) tiers[].result goes through tostring, so an object or array result is printed into the finding; keep strings only, as for every other field (gemini) — `.agent/background_checks/test_suite:555`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-694 at `2e943665`
+**Addressed**: Local Review (Pre-Push) at `b9f57f0e` (2026-12-04 18:31 -05:00)
+**Commits**: 0d6de062, 9777bfba, c0bafcc0, 86163dc4, 714d2f1e, 4c270507, 2e943665
+
+### Actions
+- [x] (must-fix) exit 4 with no string reason no longer prints `null`: `(split("\n")[0] // "")`; the exit-codes test adds a schema-1 summary with no reason and expects the log's last line (failed on the old code) — `.agent/background_checks/test_suite` (0d6de062)
+- [x] the log fallback greps with `-a`; test_project_exit4_binary_log (a NUL in the last line; old code gave "binary file matches") — (9777bfba)
+- [x] the skip after the clone and the exact 2g+50 boundary tested with a frozen clock (stub date, a git wrapper that adds clone time): 70 s skips, 71 s runs; 80 s with a 15 s clone skips after the copy and leaves no copy or run.mark; each fails with its skip removed — `.agent/scripts/tests/test_test_suite_check.sh` (c0bafcc0)
+- [x] a stop is checked before summary.json is read; a stopped run's summary no longer replaces last_summary.json; asserted in the TERM test (failed on the old code) — (86163dc4)
+- [x] a check whose describe says `repo_list: optional` runs with an empty BG_REPOS when the adapter's `repos` fails (the backstop then watches the root's folder); others are still skipped "no repo list (...)"; test_suite says it when test_suite_repo is set; tests in both suites, the runner's failed on the old code — `.agent/scripts/background_checks.sh` (714d2f1e)
+- [x] the distros list in a reason holds whole entries, failing first, the rest counted "(+n more)"; test_project_many_distros_whole (old code cut mid-entry) — (4c270507)
+- [x] a tier result that is not a string reads as none and is not printed; test_project_tier_result_not_a_string — (2e943665)
+
+### Contract changes (rolker/unh_marine_autonomy#457)
+- With test_suite_repo set, the check runs even when the adapter's `repos` fails (new describe key `repo_list: optional`, documented in the knowledge note).
+- A tier `result` must be a string to be shown; the distros list in a failed reason may end "(+n more)".
+- A stopped run's summary.json is not read or kept.
+
+### Suites run (each on its own, worktree copy)
+- test_test_suite_check.sh: 373 passed, 0 failed
+- test_background_checks.sh: 299 passed, 0 failed
+- test_background_checks_timer.sh: 222 passed, 0 failed, 0 skipped
+- test_sitrep_background.sh: 121 passed, 0 failed
+- test_project_file.sh: 895 passed, 0 failed
+- test_skill_paths.sh: 304 passed, 0 failed
+- Also a scoped run_script_tests.sh -j 4 for the 5 changed files: all 9 suites passed in 146 s.
+- shellcheck (warning) on the changed scripts: clean.
