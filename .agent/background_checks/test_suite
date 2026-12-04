@@ -735,11 +735,13 @@ cmd_run() {
                 fail_with "the test command exited $RC$(with_distros)"
                 ;;
         esac
-        jq -n --argjson t "$secs" --argjson s "${SUMMARY:-null}" '
-            ($s.distros // []) as $d |
+        # The summary on stdin: as an argument, one over 128 KiB (the
+        # kernel's limit for one argument) would fail the check.
+        jq --argjson t "$secs" '
+            (.distros // []) as $d |
             {distros: ($d | length),
              distros_failed: ([$d[] | select(.result != "pass" and .result != "skipped")] | length),
-             failed: ([$d[].failed[]] | length), seconds: $t}' > "$BG_OUT/counts.json"
+             failed: ([$d[].failed[]] | length), seconds: $t}' <<< "${SUMMARY:-null}" > "$BG_OUT/counts.json"
         [ "$RC" -ne 2 ] || verdict="setup or build failed"
     fi
 

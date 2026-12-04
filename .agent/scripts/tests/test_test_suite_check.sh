@@ -1126,6 +1126,25 @@ test_project_exit_codes() {
     assert_eq "0: counts" '{"distros":2,"distros_failed":0,"failed":2}' "$(jq -c '{distros, distros_failed, failed}' "$d/out/counts.json")"
 }
 
+test_project_large_summary() {
+    echo "TEST: a summary.json over 128 KiB (one argument's limit), under the 1 MiB cap: the finding and counts are still made"
+    local d
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    # 3000 failed names of about 60 bytes: some 190 KB.
+    jq -n '{schema: 1, distros: [{name: "rolling", result: "fail",
+        failed: [range(3000) | "pkg_\(.).a_test_name_long_enough_to_fill_the_file_quickly_xx"],
+        repos: [{name: "pkg_a", commit: "aaaa"}]}]}' > "$d/psum"
+    assert_eq "the fixture is over 128 KiB" "yes" "$([ "$(stat -c %s "$d/psum")" -gt 131072 ] && echo yes || echo no)"
+    echo 1 > "$d/prc"
+    prun "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_eq "a finding" "tests failed" "$(jq -r .verdict "$d/out/findings.jsonl" 2>&1)"
+    assert_contains "its first names and the rest counted" "rolling fail: pkg_0.a_test" "$(jq -r .summary "$d/out/findings.jsonl" 2>&1)"
+    assert_contains "counted" "(+2995 more)" "$(jq -r .summary "$d/out/findings.jsonl" 2>&1)"
+    assert_eq "counts" '{"distros":1,"distros_failed":1,"failed":3000}' "$(jq -c '{distros, distros_failed, failed}' "$d/out/counts.json" 2>&1)"
+    assert_eq "failing recorded" "yes" "$([ -s "$d/state/failing" ] && echo yes || echo no)"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1256,6 +1275,7 @@ ALL_TESTS=(
     test_project_arguments_and_environment
     test_project_exit_codes
     test_project_summary_unusable
+    test_project_large_summary
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
 )
