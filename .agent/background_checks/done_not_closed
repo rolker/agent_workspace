@@ -61,6 +61,31 @@ python_lib() {
     exec python3 -I -B "$LIB/main.py" "$@"
 }
 
+# Run <command> under `timeout -k 5 <seconds>`, as a job the stop trap can
+# find. `timeout` leads a process group of its own (so its cut reaches the
+# command's children), which the runner's stop of the check's group does
+# not reach: on TERM, INT or HUP the trap kills each job's group, then the
+# shim ends with that signal. Waiting on a job (not a foreground command)
+# also lets the trap run at once.
+bounded() {  # <seconds> <command> [<arg>...]
+    local rc=0
+    timeout -k 5 "$@" &
+    wait "$!" || rc=$?
+    return "$rc"
+}
+
+on_stop() {  # <signal>
+    local job
+    for job in $(jobs -p); do
+        kill -KILL -- "-$job" 2>/dev/null || kill -KILL "$job" 2>/dev/null || true
+    done
+    trap - "$1"
+    kill -s "$1" "$$"
+}
+trap 'on_stop TERM' TERM
+trap 'on_stop INT' INT
+trap 'on_stop HUP' HUP
+
 # key=value lines on stdin: the value of <key>.
 kv() {
     local line
@@ -169,12 +194,12 @@ prepare() {
         if [ "$t" -eq 0 ]; then
             rc=124
         elif [ -s "$work/roadmap_repo.tsv" ]; then
-            SITREP_CARRIED_DEADLINE="$carried_deadline" timeout -k 5 "$t" \
+            SITREP_CARRIED_DEADLINE="$carried_deadline" bounded "$t" \
                 "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" \
                 --roadmap "$roadmap_default" --root "$root_real" --ref "$best_sha" \
                 > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
         else
-            SITREP_CARRIED_DEADLINE="$carried_deadline" timeout -k 5 "$t" \
+            SITREP_CARRIED_DEADLINE="$carried_deadline" bounded "$t" \
                 "$SCRIPTS/sitrep_carried.sh" --repo "$pr_source" --roadmap none \
                 > "$work/carried.txt" 2>/dev/null </dev/null || rc=$?
         fi
@@ -209,8 +234,12 @@ prepare() {
             continue
         fi
         if command -v gh >/dev/null 2>&1; then
-            perm="$(timeout -k 5 "$t" gh repo view "github.com/$slug" --json viewerPermission \
-                -q .viewerPermission </dev/null 2>/dev/null)" || perm=""
+            # Through a file, so the job is the shim's own (a command
+            # substitution's job is a subshell's, out of the trap's reach).
+            bounded "$t" gh repo view "github.com/$slug" --json viewerPermission \
+                -q .viewerPermission </dev/null >"$work/perm" 2>/dev/null || : >"$work/perm"
+            perm="$(cat "$work/perm")"
+            rm -f "$work/perm"
         fi
         case "$perm" in
             ADMIN|MAINTAIN|WRITE) printf '%s\tok\n' "$slug" ;;

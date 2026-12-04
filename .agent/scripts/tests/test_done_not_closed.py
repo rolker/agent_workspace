@@ -1533,37 +1533,53 @@ class WrapperTest(Base):
 
     def test_stopped_check_leaves_no_call_running(self):
         """The runner stops a check by its process group (TERM or INT), but
-        each git or gh call runs in a session of its own: the check kills
-        their groups before it exits, with the signal's status, from either
-        entry point (main.py run, and the shim's readonly_exec.py read)."""
-        stub = os.path.join(self.fx.base, "stopbin")
-        pidfile = os.path.join(self.fx.base, "git.pid")
-        write(
-            os.path.join(stub, "git"),
+        each git or gh call runs in a session of its own, and the shim's
+        `timeout` in a group of its own: the check kills them before it
+        exits, with the signal's status, from each entry point (main.py run,
+        the shim's readonly_exec.py read, and the shim's gh calls under
+        `timeout` in its prepare)."""
+        pidfile = os.path.join(self.fx.base, "call.pid")
+        stub_text = (
             f"#!/bin/sh\necho $$ > '{pidfile}.tmp'\nmv '{pidfile}.tmp' '{pidfile}'\n"
-            "exec sleep 60\n",
+            "exec sleep 60\n"
         )
-        os.chmod(os.path.join(stub, "git"), 0o755)
+        stubs = {}
+        for tool in ("git", "gh"):
+            stubs[tool] = os.path.join(self.fx.base, "stop-" + tool)
+            write(os.path.join(stubs[tool], tool), stub_text)
+            os.chmod(os.path.join(stubs[tool], tool), 0o755)
         write(os.path.join(self.fx.work, "repos.tsv"), f"alpha\t{self.fx.alpha}\tmain\n")
+        git(self.fx.alpha, "remote", "add", "origin", "https://github.com/synth/alpha.git")
+        write(os.path.join(self.fx.base, "repos"), f"alpha:{self.fx.alpha}\n")
         environ = dict(
             os.environ,
-            PATH=stub + os.pathsep + os.environ["PATH"],
             BG_OUT=self.fx.out,
             BG_STATE=self.fx.state,
             BG_MODEL="m1",
             BG_MODEL_URL="http://127.0.0.1:9",
+            BG_ROOT_NAME="alpha",
+            BG_ROOT_PATH=self.fx.alpha,
+            BG_REPOS=os.path.join(self.fx.base, "repos"),
+            BG_WORKSPACE=ROOT,
         )
         entries = {
-            "main.py run": ["python3", "-I", "-B", os.path.join(LIB, "main.py"), "run"],
-            "readonly_exec.py resolve": [
-                "python3",
-                "-I",
-                "-B",
-                os.path.join(LIB, "readonly_exec.py"),
-                "resolve",
-                self.fx.alpha,
-                "main",
-            ],
+            "main.py run": (["python3", "-I", "-B", os.path.join(LIB, "main.py"), "run"], "git"),
+            "readonly_exec.py resolve": (
+                [
+                    "python3",
+                    "-I",
+                    "-B",
+                    os.path.join(LIB, "readonly_exec.py"),
+                    "resolve",
+                    self.fx.alpha,
+                    "main",
+                ],
+                "git",
+            ),
+            "shim prepare": (
+                [os.path.join(ROOT, ".agent", "background_checks", "done_not_closed"), "run"],
+                "gh",
+            ),
         }
 
         def gone(pid):
@@ -1573,7 +1589,8 @@ class WrapperTest(Base):
             except OSError:
                 return True
 
-        for name, argv in entries.items():
+        for name, (argv, tool) in entries.items():
+            environ["PATH"] = stubs[tool] + os.pathsep + os.environ["PATH"]
             for sig in (signal.SIGTERM, signal.SIGINT):
                 with self.subTest(entry=name, signal=int(sig)):
                     if os.path.exists(pidfile):
@@ -1598,7 +1615,7 @@ class WrapperTest(Base):
                         end = time.monotonic() + 5
                         while not gone(pid) and time.monotonic() < end:
                             time.sleep(0.05)
-                        self.assertTrue(gone(pid), f"git call {pid} left running")
+                        self.assertTrue(gone(pid), f"{tool} call {pid} left running")
                         self.assertEqual(rc, -sig)
                     finally:
                         for group in (proc.pid, pid):
