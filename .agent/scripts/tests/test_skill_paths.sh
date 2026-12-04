@@ -893,7 +893,8 @@ has "$RI" "run-issue steps 11 and 13: a landed merge ends the run; the next part
 # implement and fix passes skip the script-test hook on every commit and
 # run only their own suites. The host runs no full pass of its own, before
 # the push or before the merge (owner, 2026-12-04, issue 696: "Drop it
-# now"); CI on main after the merge and the nightly check catch the rest.
+# now"); CI on main after the merge and the nightly check where it is
+# switched on catch the rest.
 # Record-only commits wait for a code push, the push before merge_pr.sh, or
 # a parked drive. test_dispatch_phase.sh pins the handoff text itself.
 AF="$SKILLS/address-findings/SKILL.md"
@@ -913,11 +914,13 @@ has "$RI" "run-issue step 9: after publish CI on each push is the check, confirm
 # Issue 696 (owner, 2026-12-04): no local pass before the merge question or
 # on the merge answer; under never no CI wait and no local pass hold the
 # merge (a running review check-run and his answer still do), and CI on main
-# and the nightly check catch a bad merge, shown in the sit-rep.
+# and the nightly check where it is switched on catch a bad merge: CI's
+# failure in the sit-rep's failing-CI line, the nightly check's in its
+# background-check results.
 has "$RI" "run-issue step 9: no host pass before the merge, his words, and the sit-rep pointer (issue 696)" \
     'The host runs no full local pass before the merge question or on the merge answer: the owner dropped it on 2026-12-04 ("This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; his choice, "Drop it now", issue 696).' \
     'So under `never`, the workspace'"'"'s setting included, no CI wait and no local pass hold the merge; only a review check-run still in progress (`merge_pr.sh`) and the owner'"'"'s own answer do.' \
-    'and the nightly check once it is on, and a failure there shows in the sit-rep'"'"'s line for a failing CI run on the default branch.' \
+    'whose failure shows in the sit-rep'"'"'s line for a failing CI run on the default branch, and the nightly check where it is switched on, which runs the shell suites and whose failures show in the sit-rep'"'"'s background-check results.' \
     'No local pass runs on his merge answer (step 9).'
 # Q2 (owner, 2026-11-30): the loop makes no Copilot request; step 9a is the
 # cold read alone.
@@ -980,7 +983,7 @@ has "$AF" "address-findings: a dispatched pass skips the suites on every commit 
 # starts CI.
 has "$AF" "address-findings: CI on the branch's pushes depends on the root's CI setup; the workspace's runs on main after the merge" \
     'Whether CI checks the branch'"'"'s pushes after publish depends on the root'"'"'s own CI setup' \
-    'where it does not, as for the workspace, whose CI runs on `main` after the merge and daily, that CI and the nightly check catch a failure after the merge.' \
+    'where it does not, as for the workspace, whose CI runs on `main` after the merge and daily, that CI and the nightly check where it is switched on catch a failure after the merge.' \
     'the workspace'"'"'s (`make lint`, every hook on all files) runs on `main` after a merge, daily and when started by hand, no longer on pull requests; a root whose CI runs on its pull requests checks each push too'
 af_flat="$(tr '\n' ' ' < "$AF" | tr -s ' ')"
 ri_flat="$(tr '\n' ' ' < "$RI" | tr -s ' ')"
@@ -1001,7 +1004,7 @@ has "$RI" "run-issue step 10: a push starts CI only where the root's pull reques
 SUITE_RULE='its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is the script'"'"'s file name without a leading `_` and without `.sh` or `.py`), and every suite that names the script'"'"'s file, which one grep lists: `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`'
 has "$RI" "run-issue step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
 has "$AF" "address-findings step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
-INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check.'
+INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
 has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's 2026-12-04 words, the earlier ones kept as superseded history" \

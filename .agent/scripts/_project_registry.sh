@@ -155,7 +155,7 @@
 #                           progress still holds the merge); no root has a
 #                           local pass before the merge (issue 696), so with
 #                           'never' its CI, if it runs after the merge, and
-#                           a nightly check where one is on, are its checks.
+#                           a nightly check where it is switched on, are its checks.
 #                           Per machine like every key here: set it on each
 #                           machine (a machine without it waits). The
 #                           workspace's own value is the tracked

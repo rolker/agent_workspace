@@ -31,7 +31,7 @@
 # still in progress on the pull request still holds it. No root has a local
 # pass before the merge (issue 696): with `never`, what its CI checks after
 # the merge, if it runs there (for the workspace, validate.yml on main),
-# and a nightly check where one is on, are its checks.
+# and a nightly check where it is switched on, are its checks.
 #
 # Exit codes:
 #   0  the value printed

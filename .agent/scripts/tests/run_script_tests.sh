@@ -155,7 +155,7 @@
 # suites that test what it changed (owner-decided 2026-11-13, issue #465);
 # the host runs no full pass of its own (owner, 2026-12-04, issue #696), and
 # CI checks `main` after the merge (issue 550: the workspace's CI runs on no
-# pull request) along with the nightly check. Since issue #410 each commit
+# pull request), and the nightly check where it is switched on. Since issue #410 each commit
 # runs only the suites the changed files reach (--files mode above), not
 # every suite.
 #

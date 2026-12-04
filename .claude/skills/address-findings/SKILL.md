@@ -180,7 +180,7 @@ after publish depends on the root's own CI setup: where it runs on them,
 it is a gate on the merge only where the root's `ci_wait` is `wait`
 (`run-issue` step 9); where it does not, as for the workspace, whose CI
 runs on `main` after the merge and daily, that CI and the nightly check
-catch a failure after the merge. Follow the rule as the handoff prints it: run the
+where it is switched on catch a failure after the merge. Follow the rule as the handoff prints it: run the
 suites that test what you changed, each on its own with
 `bash <worktree>/.agent/scripts/tests/<suite>`, the issue worktree's own
 copy (never `$WS_ROOT`'s, which is the main checkout's): for each script
@@ -191,7 +191,7 @@ and every suite that names the script's file, which one grep lists:
 `test_skill_paths.sh` when you changed skill or knowledge text; and any
 suite file you changed. A suite that reaches a script only through
 another script or an import is left to CI on `main` after the merge
-and the nightly check. A changed
+and the nightly check where it is switched on. A changed
 script with no suite of its own gets none; name it in step 5's entry. If a suite fails, fix the cause (a commit
 of its own) and run that suite again before step 5. Step 5's entry names
 each suite you ran with its result line. A run of every suite takes
@@ -247,7 +247,8 @@ where the root's own CI setup runs it, with no host pass (owner,
 (`make lint`, every hook on all files) runs on `main` after a merge,
 daily and when started by hand, no longer on pull requests; a root whose
 CI runs on its pull requests checks each push too; the nightly check,
-once on, comes after the merge. `merge_pr.sh` waits
+where it is switched on, runs the shell suites after the merge, and its
+failures show in the sit-rep's background-check results. `merge_pr.sh` waits
 for CI only where the root's `ci_wait` is `wait` (the default;
 `$WS_ROOT/.agent/scripts/ci_wait.sh` prints a root's value).
 

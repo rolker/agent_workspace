@@ -120,7 +120,7 @@
 #                         requests. No root has a local pass before the
 #                         merge (issue 696): with never, what its own CI
 #                         checks after the merge, if it runs there, and a
-#                         nightly check where one is on, are its checks.
+#                         nightly check where it is switched on, are its checks.
 #                         Per machine, so
 #                         set it on each machine (one without it waits).
 #                         `.agent/scripts/ci_wait.sh --project <name>`

@@ -514,7 +514,7 @@ names the script's file, which one grep lists: `grep -lwF <file name>
 `test_skill_paths.sh` when it changed skill or knowledge text; and any suite
 file it changed. A suite that reaches a script only through another script
 or an import is left to CI on `main` after the merge and the nightly
-check. Its entry names each suite with its result line and names a
+check where it is switched on. Its entry names each suite with its result line and names a
 changed script that has no suite of its own. The host runs no full
 pre-commit pass of its own, before the push or before the merge
 (owner, 2026-12-04: "This is the kind of test I don't want to have to
@@ -983,9 +983,10 @@ setting included, no CI wait and no local pass hold the merge; only a
 review check-run still in progress (`merge_pr.sh`) and the owner's own
 answer do. What catches a bad merge is
 the root's CI after it (for the workspace, `validate.yml` on `main`,
-which runs every hook and the manifest tool's suite) and the nightly
-check once it is on, and a failure there shows in the sit-rep's line for
-a failing CI run on the default branch.
+which runs every hook and the manifest tool's suite), whose failure shows
+in the sit-rep's line for a failing CI run on the default branch, and the
+nightly check where it is switched on, which runs the shell suites and
+whose failures show in the sit-rep's background-check results.
 
 If CI has since *failed*, **do not dispatch anything off the table.** The
 loop was about to raise a checkpoint here anyway (`checkpoint:merge`, or

@@ -113,7 +113,7 @@ the project makes it (`project_setting.sh set <settings-name>
 ci_wait=never`), per machine like every key there, so a machine without it
 waits. No root has a local pass before the merge (issue 696): with
 `never`, what its own CI checks after the merge, if it runs there, and a
-nightly check where one is on, are its checks. The report
+nightly check where it is switched on, are its checks. The report
 shows the value in use:
 
 ```bash

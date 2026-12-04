@@ -930,7 +930,8 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `address-findings`, the re-review, then triage. The host runs no full local pre-commit pass, before
   the push or before the merge (owner, 2026-12-04, issue 696: "This is the kind of test I don't want to
   have to wait on, especially if we run it nightly"); dispatched passes run the suites that test what
-  they changed, and CI on `main` and the nightly check catch the rest after the merge.
+  they changed, and CI on `main` and the nightly check where it is switched on (the shell suites; its
+  failures show in the sit-rep's background-check results) catch the rest after the merge.
 - **The host checks the exit, not the sub-agent's word.** `dispatch_phase.sh --check-exit` compares the
   count of entries of the phase's type before and after, and returns `OK`, `PARTIAL`, `FAILED` or
   `MISSING`; anything but `OK` goes to the `phase-failed` checkpoint: retry or stop, or take over, which
@@ -1010,8 +1011,9 @@ Status: `decided`
   head, not on whatever the head has moved to. Under `never` it reads no CI verdict and does not wait
   for CI, and CI holds the merge only where the hosting service itself requires the checks. The
   workspace is on `never` with no local pass before the merge (issue 696): a bad merge is caught after
-  it, by its CI (`validate.yml`, every hook and the manifest tool's suite) and the nightly check once it
-  is on, and shows in the sit-rep's line for a failing CI run on the default branch. That CI runs
+  it, by its CI (`validate.yml`, every hook and the manifest tool's suite), shown in the sit-rep's line
+  for a failing CI run on the default branch, and by the nightly check where it is switched on (the
+  shell suites), shown in the sit-rep's background-check results. That CI runs
   after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so
   `ci_wait=wait` no longer works for the workspace (no check registers on its pull requests, and the
   merge script waits 120 s and refuses) unless the pull-request trigger returns; a project that chooses
