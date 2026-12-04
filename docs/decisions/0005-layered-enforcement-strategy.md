@@ -42,6 +42,8 @@ implement a rule *only* in a framework hook.
 
 Note (2026-12, issue 550): whether a merge waits for CI is each root's choice (`ci_wait`: `wait`, the default, or `never`). For a root that chooses `never`, the merge script does not wait for CI, and CI holds the merge only where the hosting service itself requires the checks: the workspace, whose repository requires none, backs that with its local full pass before the merge, and its CI runs after the merge, on a push to `main`, and daily on a schedule; a project that chooses it, without required checks, has only what its own CI checks after the merge, if it runs there. The layering is otherwise unchanged.
 
+Note (2026-12, issue 696): the workspace's local full pass before the merge, named in the note above, is dropped (owner, 2026-12-04: "Drop it now"). The workspace stays on `never` with no local pass before the merge: a bad merge is caught after it, by its CI on `main` and the nightly check, and shows in the sit-rep. Dispatched passes still run every other hook and the suites that test what they changed. The layering is otherwise unchanged.
+
 ## Consequences
 
 **Positive:**
