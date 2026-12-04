@@ -409,3 +409,13 @@ On 714d2f1e (`repo_list: optional`), the host's three questions. Needed: test_su
 ### Findings
 - [ ] (must-fix) `repo_list: optional` runs test_suite with a backstop that cannot see member repos (nested repos are invisible to the root folder's snapshot), so a run that changed one is recorded `ran`. That swaps a visible skip for a silent gap, to cover a case (the adapter's repos failing) where every other check of the root is skipped anyway. Simplest: revert 714d2f1e and document in the contract that a project whose adapter repos fails has test_suite skipped "no repo list" too. If it is kept: make the record say the backstop saw only the root folder, and keep the old immediate skip for checks without the key — `.agent/scripts/background_checks.sh:968`, `:805`
 - [ ] (suggestion) with a known failure appended, fail_with's cut (REASON_FIT 290 less the note) can still take the end of a 160-character distros list for long branch names; the "(+n more)" count is what goes first — `.agent/background_checks/test_suite:569`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (first host answer at rounds; the must-fix is a revert, mechanism, listed for the owner's veto)
+**After**: rounds
+**Decision**: address
+
+Revert 714d2f1e (`repo_list: optional`): a backstop that watches only the root folder can pass a run that changed a member repo, and the runner change widens other checks. Document instead that a project whose adapter `repos` verb fails has test_suite skipped too ("no repo list"). Also the suggestion: keep "(+n more)" when a known-failure note is appended. Then one narrow check and publish.
