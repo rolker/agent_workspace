@@ -186,3 +186,48 @@ Decisions for the revision:
 **Plan**: `.agent/work-plans/issue-694/plan.md` at `d5259fc2`
 
 Revision 1, per the plan-revise Checkpoint and the project11 session's answers. Exit 2 (the branch at fault) is a `setup or build failed` finding. Exit 4 (agreed 2026-12-04: the lock, podman, runtime dir, cache, network or mirror failures) is a failed check with summary.json's `reason`, and no finding. The script returns codes in the order 124, 4, 2, 1, 3, 0. A pass shows "ran" and nothing more. Only XDG_RUNTIME_DIR is added, and design.md's isolation text says what it reaches. The per-check `grace:` replaces only the group's kill wait (MAX_CHECK_GRACE 90; 90+30+60+30 = 210 s under TimeoutStopSec 240), with the timer header and test_stop_timeout_derivation in scope. KEEP = g + 50 and --deadline = the cut less g. The knowledge note uses synthetic names, and the PR is `Part of #694`, the issue closing on the owner's switch-on run.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 17:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #694 — Nightly test-suite check for projects, project11 first, so their merges need not wait for GitHub CI
+**Plan**: `.agent/work-plans/issue-694/plan.md` at `d5259fc2`
+**Branch**: `feature/issue-694`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Still one workspace PR, `Part of #694`; the switch-on stays with the owner. |
+| Issue alignment | Good | Follows the six decisions of the plan-revise Checkpoint and the exit 4 agreed with the project11 session. Serves: "Trust, control and information (merges without waiting on GitHub CI, with the same care); `docs/design.md#background-checks`" (checked: README line 50 heading, design.md `## Background checks`). |
+| File targeting | Good | The timer header and `test_background_checks_timer.sh` are now listed. No sitrep_background.sh change is needed now that a pass shows only "ran". |
+| Consequences | Good | Exit 2 and 4, the order 124>4>2>1>3>0 and the top-level `reason` are recorded as agreed with #457. |
+| Principle alignment | Good | Synthetic names in the note; isolation text corrected; one variable added. |
+| ADR compliance | Good | ADR-0003 (no project in code), ADR-0011 not triggered (re-checked: no test_suite key in any `unused_settings` or `registration_refused`), ADR-0013, ADR-0017. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings (review at 22515483)
+
+1. Passing-night channel: resolved by the Checkpoint's decision to drop the line; a pass shows "ran" as today, so no new channel and no sit-rep change.
+2. Exit 2 vs the script's own problems: resolved. 2 is a `setup or build failed` finding keyed like a test failure, and 4 (lock, container tool, runtime dir, cache, network, mirrors) is a failed check with summary.json's `reason` and no finding, `failing` left as it was. Tests cover both, the second night's first_seen included.
+3. Stop arithmetic: resolved. `grace:` replaces `GRACE` only for the check's own group (kill-after, wait after TERM, the grace kept back); leftovers, the retake and probes keep 30. Worst stop 90 + 30 + 60 + 30 = 210 s, under the timer's 240; the derivation test reads `MAX_CHECK_GRACE` (during_check = max_check_grace + 2 x grace + cap). On the check side, KEEP = g + 50: the command's KILL lands at `BG_DEADLINE - 50`, which leaves 50 s for the 5 s reap and the copy's removal, and `--deadline` = `BG_DEADLINE - 2g - 50`. On a stop the check waits g, then KILLs, reaps 5 s and removes the copy inside the runner's g + 20, so the removal gets about 15 s. A small clone fits. The runner keeps back the check's own grace (at most 90) in the budget, so its KILL still ends by the run's deadline.
+4. Environment: resolved. Only `XDG_RUNTIME_DIR` is added, the tests assert no `DBUS_SESSION_BUS_ADDRESS`, and design.md's "no token or ssh agent" sentence (still at ~line 1225, to be changed) is corrected to say what the runtime directory reaches and that the environment is not a security boundary.
+5. Synthetic names: resolved for the knowledge note and design.md; project11 appears only in the plan, which is history.
+6. Closing: resolved. `Part of #694`, and the issue closes on the owner's recorded switch-on run (`gh_create_pr.sh` and `merge_pr.sh` do not require `Closes`, grep checked). Step 6 now reads the current `background_checks` value before replacing it.
+
+### Findings (new, should-fix)
+
+1. **[Consequences]** The exit order lets one distro's 124 or 4 hide another distro's real failure. If Rolling's tests fail while the Jazzy image build hits a mirror error, the script returns 4 and the night is a failed check with no finding, so the Rolling failure is not recorded. That is loud, not silent: the failed line shows in the sit-rep. Still, the failed reason should list each distro's result from summary.json when it is present (for example "jazzy error: mirror; rolling fail"), so the owner sees what was hidden. The alternative, a finding made from a distro's `fail` on a 124 or 4 night, is the owner's call.
+2. **[File targeting]** Keep today's elapsed-time test (`secs >= t`, test_suite ~501) to tell `timeout`'s 124 or 137 from the script's own 124. Both give the same exit code, and only the first is "did not finish in the time left". Make the summary.json `reason` one line and clipped before it becomes the check's reason. The runner keeps only the first line, which could otherwise be a stray first line.
+
+### Summary
+
+All four must-fix items and both should-fix items from the first review are resolved, and the stop and deadline arithmetic holds at the limits (g ≤ 70, describe grace ≤ 90, 210 s ≤ 240 s). Two new should-fix points can be handled during implementation. The plan is ready.
+
+### Recommended Actions
+
+- [ ] On a 124 or 4 night, put each distro's summary.json result in the failed reason.
+- [ ] Keep the elapsed-time test that tells `timeout`'s 124 from the script's own; make the summary.json `reason` one line.
