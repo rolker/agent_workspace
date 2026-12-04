@@ -1338,6 +1338,23 @@ test_project_tier_result_not_a_string() {
     assert_eq "only the string result" "rolling fail; non-gating goodtier fail" "$sum"
 }
 
+test_project_many_distros_long_branch() {
+    echo "TEST: a long known-failure note (a long branch name): the distros list still ends with its count, never cut mid-entry"
+    local d sha line br
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    br="$(printf 'b%.0s' $(seq 1 120))"
+    echo "$sha 2026-01-02 2026-01-03 $br" > "$d/state/failing"
+    jq -n '{schema: 1, distros: [range(8) | {name: "failing_distro_number_\(.)", result: "fail"}]}' > "$d/psum"
+    echo 5 > "$d/prc"
+    prun "$d"
+    line="$(cat "$d/stderr")"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the count kept before the note" " more); $br was failing at ${sha:0:12}" "$line"
+    assert_eq "only whole entries" "" "$(sed 's/^.*distros: //; s/ \{0,1\}(+[0-9]* more).*$//' <<< "$line" | tr ',' '\n' | sed 's/^ //' | grep -vxE '(failing_distro_number_[0-9] fail)?' || true)"
+    assert_eq "'exit 1: ' and the line fit in 300 (${#line})" "yes" "$([ $(( ${#line} + 8 )) -le 300 ] && echo yes || echo no)"
+}
+
 test_project_summary_unusable() {
     echo "TEST: summary.json missing, malformed or of another schema: the finding is made from the exit code and says so"
     local d want sum
@@ -1482,6 +1499,7 @@ ALL_TESTS=(
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro
     test_project_many_distros_whole
+    test_project_many_distros_long_branch
     test_project_tier_result_not_a_string
     test_project_too_little_time_skips
     test_project_time_boundary

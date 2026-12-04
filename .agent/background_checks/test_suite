@@ -564,26 +564,30 @@ read_summary() {  # <dir>
 }
 
 # "distros: <name> <result>, ..." from SUMMARY, those that did not pass
-# (or were not skipped) first, or nothing. Whole entries only, within 160
-# characters: those that do not fit are counted, "(+<n> more)".
-distro_results() {
+# (or were not skipped) first, or nothing. Whole entries only, within
+# <width> characters (at most 160): those that do not fit are counted,
+# "(+<n> more)", and with none fitting it is "distros: (+<n> more)".
+distro_results() {  # [<width>]
     [ -n "$SUMMARY" ] || return 0
-    jq -r '[(.distros[] | select(.result != "pass" and .result != "skipped")),
+    local width="${1:-160}"
+    [ "$width" -le 160 ] || width=160
+    jq -r --argjson w "$width" '[(.distros[] | select(.result != "pass" and .result != "skipped")),
             (.distros[] | select(.result == "pass" or .result == "skipped"))
             | "\(.name) \(.result)" | gsub("[[:cntrl:]]"; " ")] as $e
         | ($e | length) as $n
         | if $n == 0 then empty else
-            # 160 less "distros: " (9) and room for " (+<n> more)" (12).
+            # <width> less "distros: " (9), and room for " (+<n> more)"
+            # (12) unless the entry is the last.
             (reduce $e[] as $x ({out: [], len: 0, full: false};
                 if .full then .
                 else ((($x | length) + (if (.out | length) > 0 then 2 else 0 end)) as $add
-                      | if .len + $add <= (if (.out | length) + 1 == $n then 151 else 139 end)
-                           or (.out | length) == 0
+                      | if .len + $add <= ($w - 9 - (if (.out | length) + 1 == $n then 0 else 12 end))
                         then .out += [$x] | .len += $add else .full = true end)
                 end)) as $f
+            | ($n - ($f.out | length)) as $more
             | "distros: " + ($f.out | join(", "))
-              + (if ($f.out | length) < $n then " (+\($n - ($f.out | length)) more)" else "" end)
-          end' <<< "$SUMMARY" | clean 160
+              + (if $more == 0 then "" elif ($f.out | length) == 0 then "(+\($more) more)" else " (+\($more) more)" end)
+          end' <<< "$SUMMARY" | clean "$width"
 }
 
 # Each distro's line for a finding: "<name> <result>[: <first failed> (+n
@@ -614,7 +618,7 @@ finding_key() {  # <sha>
 cmd_run() {
     local -a cmd=() cenv=()
     local repo_line name repo url src ref sha branch short t started secs today dl=0
-    local log suites failed list summary first_seen key verdict title first real note
+    local log suites failed list summary first_seen key verdict title first real note msg
 
     # What a run killed outright (no trap ran) left: processes still
     # carrying its mark (kept in run.mark), then its copy and work home. On
@@ -758,7 +762,8 @@ cmd_run() {
     # timeout's own cut (124 after TERM, 137 after KILL) only when the
     # command lasted its whole time: a script's own 124 comes sooner.
     if { [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; } && [ "$secs" -ge "$t" ]; then
-        fail_with "the tests did not finish in the ${t}s left before the deadline$(with_distros) (log: $BG_STATE/last_tests.log)"
+        msg="the tests did not finish in the ${t}s left before the deadline"
+        fail_with "$msg$(with_distros "$msg") (log: $BG_STATE/last_tests.log)"
     fi
 
     verdict="tests failed"
@@ -786,13 +791,16 @@ cmd_run() {
                 [ -n "$why" ] || why="$(command_output "$log" | { grep -aE '[^[:space:]]' || true; } | tail -n 1 | clean 150)"
                 # The distros before the free-form cause: a long cause is
                 # what the cut to the sit-rep's width takes off.
-                fail_with "the test command could not run (exit 4)$(with_distros); ${why:-no reason given}"
+                msg="the test command could not run (exit 4)"
+                fail_with "$msg$(with_distros "$msg"); ${why:-no reason given}"
                 ;;
             124)
-                fail_with "the test command stopped at its deadline ($(( dl - started ))s)$(with_distros)"
+                msg="the test command stopped at its deadline ($(( dl - started ))s)"
+                fail_with "$msg$(with_distros "$msg")"
                 ;;
             *)
-                fail_with "the test command exited $RC$(with_distros)"
+                msg="the test command exited $RC"
+                fail_with "$msg$(with_distros "$msg")"
                 ;;
         esac
         # The summary on stdin: as an argument, one over 128 KiB (the
@@ -865,9 +873,14 @@ command_output() {  # <log>
 }
 
 # "; distros: ..." from SUMMARY for a failed reason, or nothing.
-with_distros() {
-    local r
-    r="$(distro_results)"
+# The list fits what fail_with leaves after <text before> and the known
+# failure, so its count is never what the cut takes.
+with_distros() {  # <text before>
+    local r note width
+    note="$(known_failure)"
+    width=$(( REASON_FIT - ${#note} - ${#1} - 2 ))
+    [ "$width" -ge 25 ] || width=25
+    r="$(distro_results "$width")"
     [ -z "$r" ] || printf '; %s' "$r"
 }
 
