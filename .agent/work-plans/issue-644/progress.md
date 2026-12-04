@@ -1726,3 +1726,32 @@ All five must-fixes and both suggestions are answered correctly and each has a t
 - [ ] (must-fix) When the store or root directory cannot be searched, `-e`/`-L` on results.json are false, so the result reads "no background run recorded" instead of unknown. Check that the parent directories are searchable directories first (codex, gemini; reasoned from stat semantics, not probed, since chmod is not allowed in this run) — `.agent/scripts/sitrep_background.sh:167`
 - [ ] (suggestion) `clean` and `has_control` let Unicode format characters through (U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF). Text anyone can write can make a title or offered id look unlike what it is; drop them from text and refuse them in ids — `.agent/scripts/sitrep_background.sh:181`
 - [ ] (suggestion) The test says "U+2028 made blanks", but its fixture has no U+2028 or U+2029; add one — `.agent/scripts/tests/test_sitrep_background.sh:371`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Dispatch**: resumed (agent a88171577522a2feb, resume 1 of 3)
+**Addressed**: Local Review (Pre-Push) at `8aa04ab9` (2026-12-04 09:13 -05:00)
+**Commits**: 91ac8670 (fixes, tests, docs)
+
+### Actions
+- [x] (must-fix) per-check staleness: a check whose own start is past 48 h while the file is not prints `background_check_stale=<name>\t<started>\t<hours>`; the skill prints "Nightly check <name> last ran <n> days ago (<date>)"; its findings are never new — `.agent/scripts/sitrep_background.sh`, `.claude/skills/sitrep/SKILL.md` step 6
+- [x] (must-fix) offer display: step 6 prints `background_offer_shown=`, the command in a code span whose fence is one longer than the longest backtick run, padded with a space; the skill prints that form as written — SKILL.md step 6 block and bullet, step 8 template
+- [x] (must-fix) no or null fingerprint: no offer, id blanked, note "no mark-wrong offer: no fingerprint"; the block also requires a fingerprint — sitrep_background.sh, SKILL.md
+- [x] (must-fix) strict entries: a present switched-on entry must be an object with status ran, skipped or failed and a findings list of objects (`has($c)`, not `//`), else `unknown (results.json: a switched-on check's entry is malformed)`
+- [x] (must-fix) unsearchable store or root folder: each of the store and the root folder, when it exists, must be a searchable directory; a missing results.json is "none" only when `stat` says "No such file or directory", else unknown
+- [x] (suggestion) U+200B–U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF dropped from text; an id holding one gets no offer ("id has an invisible format character")
+- [x] (suggestion) the cleaning fixture holds U+2028 and U+2029 (and the hidden characters), checked in the fixture file itself
+
+### Test
+test_sitrep_background.sh 75 → 95 checks. Run against the script and skill as they were before the fix (c5cc6a00), 19 fail: store under a file, root folder a file, store a file, stat permission denied (stub `stat`, no chmod); entries `false`, `null`, `findings: false`, no findings, status `weird`; the check-stale line and its finding not new; cleaning of hidden characters; the notes list, no/null fingerprint, bidi id; one offer only, the no-fingerprint note, the shown code span (CommonMark read-back, id holding a double-backtick run); the step 6 note list. The fixture's U+2028/U+2029 check is a fixture check and passes either way. The real /proc/1/root case was skipped: /proc/1/root is readable here.
+
+### Suites (only those for the changed files; the full pre-commit pass is left to the host)
+- test_sitrep_background.sh: `Results: 95 passed, 0 failed`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 450 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 293 passed, 0 failed`
+- test_sitrep_checks.sh: `test_sitrep_checks: 312 passed, 0 failed`
+- test_checkpoint_269 43/0, test_issue_repo 116/0, test_plugin_manifest 12/0, test_package_issue_loop 228/0, test_design_anchors 82/0, test_dispatch_phase 244/0, test_review_code_convergence 54/0, test_project_integration_audit 286/0, test_user_tier_install 276/0, test_discover_governance 32/0, test_update_roadmap 26/0, test_project_documents 204/0, test_real_case_path 10/0, test_sitrep_root 94/0, test_ros2_colcon 1810/0 (each "<n> passed, 0 failed")
+- check_design_anchors.sh: exit 0 (design bullet rewrapped, still 8 lines; section 88, file 1506, the change-log row stands)
