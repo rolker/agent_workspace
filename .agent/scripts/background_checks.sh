@@ -44,9 +44,11 @@
 #   (exit 137) when it needed KILL, never "unchanged". Once a signal has
 #   come no probe and no check is started (each is `skipped: run
 #   interrupted`), so a stop waits out at most the one step running.
-#   Worst-case stop time after TERM: during a check, the grace (its group)
-#   + the grace (its leftovers) + the cap + the grace (the retake's kill) =
-#   3 x 30 + 60 = 150 s; during a probe, the probe and its kill (the card
+#   Worst-case stop time after TERM: during a check, its own grace (its
+#   group's kill-after: the runner's grace, or the `grace:` its describe
+#   asks for, at most MAX_CHECK_GRACE 90) + the grace (its leftovers) + the
+#   cap + the grace (the retake's kill) = 90 + 30 + 60 + 30 = 210 s; during
+#   a probe, the probe and its kill (the card
 #   probe, stopped at once: the grace for the command + the grace for its
 #   group, 30 + 30, never more than CARD_PROBE_TIMEOUT 30 + 30; the model
 #   probe, MODEL_PROBE_TIMEOUT 10, has no kill) and then the retake
@@ -86,8 +88,12 @@
 #
 # The check contract (summary; the knowledge note has it whole): a check is
 # an executable .agent/background_checks/<name> (BG_CHECKS_DIR overrides
-# the directory); `<name> describe` prints `needs:`, `timeout:`,
-# `summary:` and optionally `mark_wrong: yes`; `<name> run` gets BG_ROOT_NAME,
+# the directory); `<name> describe` (given BG_ROOT_NAME, BG_ROOT_PATH and
+# BG_WORKSPACE, so its answer may be the root's) prints `needs:`,
+# `timeout:`, `summary:` and optionally `mark_wrong: yes` and `grace:
+# <seconds>` (how long its run gets after TERM before KILL, in place of the
+# runner's grace for its own process group only; 1 to MAX_CHECK_GRACE, 90,
+# a larger value clamped with a warning); `<name> run` gets BG_ROOT_NAME,
 # BG_ROOT_PATH, BG_REPOS, BG_OUT, BG_STATE, BG_WORKSPACE, BG_MODEL,
 # BG_MODEL_URL, BG_DEADLINE (the epoch second the runner will cut it:
 # its effective limit, which may be shorter than its declared timeout),
@@ -103,7 +109,8 @@
 #
 # Time limits: the run has a deadline (background_run_limit). A check runs
 # under `timeout --kill-after=<grace> <min(its timeout, time left - grace -
-# what is kept back)>`, what is kept back being the second snapshot's
+# what is kept back)>`, <grace> being its own (describe's `grace:`) or the
+# runner's, what is kept back being the second snapshot's
 # share (twice what the first snapshot took, plus a second) and the grace;
 # one cut by the deadline is `failed: run time limit reached`, one cut by
 # its own timeout `failed: timeout after <n>s` (exit 124 or 137 counts as
@@ -175,6 +182,10 @@ case "$CHECKS_DIR" in /*) ;; *) CHECKS_DIR="$PWD/$CHECKS_DIR" ;; esac
 GRACE="${BG_KILL_GRACE:-30}"
 FLOOR="${BG_START_FLOOR:-60}"
 STOP_SNAPSHOT_CAP="${BG_STOP_SNAPSHOT_CAP:-60}"
+# The most a check's describe may ask for as its own grace (`grace:`): it
+# bounds the stop (header, Interrupts), which the nightly unit's
+# TimeoutStopSec is derived from (background_checks_timer.sh).
+MAX_CHECK_GRACE=90
 CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
@@ -353,16 +364,18 @@ time_left() { echo $(( DEADLINE - $(date +%s) - GRACE )); }
 # ---- pre-skips ----
 
 # describe output of a check, parsed into D_NEEDS, D_TIMEOUT, D_SUMMARY,
-# D_MARK_WRONG. Returns 1 when describe fails (reason in D_ERROR), or was
+# D_MARK_WRONG and D_GRACE (its `grace:`, clamped to 1..MAX_CHECK_GRACE;
+# without one the runner's GRACE). describe gets the root (BG_ROOT_NAME,
+# BG_ROOT_PATH) and BG_WORKSPACE, so its answer may be the root's. Returns 1 when describe fails (reason in D_ERROR), or was
 # not started for lack of time or stopped by a signal (D_SKIP set to the
 # skip reason). describe runs through run_bounded, like the check's run:
 # its output goes to a file, so a process it leaves behind cannot hold the
 # runner, and its process group is stopped when it exits. <kept back> is
 # passed to bounded. D_STARTED is 1 once describe was started.
-D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
-describe_check() {  # <script> [<seconds kept back>]
-    local script="$1" keep="${2:-0}" out o err rc=0 line key value lim
-    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+D_NEEDS=""; D_TIMEOUT=""; D_SUMMARY=""; D_MARK_WRONG=""; D_GRACE=""; D_ERROR=""; D_SKIP=""; D_STARTED=0
+describe_check() {  # <script> <seconds kept back> <root name> <root path>
+    local script="$1" keep="${2:-0}" root="$3" rpath="$4" out o err rc=0 line key value lim
+    D_NEEDS=""; D_TIMEOUT="$DEFAULT_TIMEOUT"; D_SUMMARY=""; D_MARK_WRONG=""; D_GRACE="$GRACE"; D_ERROR=""; D_SKIP=""; D_STARTED=0
     if ! lim="$(bounded 30 "$keep")"; then
         D_SKIP="run time limit reached"
         return 1
@@ -370,7 +383,8 @@ describe_check() {  # <script> [<seconds kept back>]
     D_STARTED=1
     err="$(mktemp -p "$WORK")"
     o="$(mktemp -p "$WORK")"
-    run_bounded "$WORK" "$lim" "$o" "$err" "$script" describe || rc=$?
+    run_bounded "$WORK" "$lim" "$o" "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
+        BG_WORKSPACE="$WS_MAIN" "$script" describe || rc=$?
     if [ "$RB_CUT" -eq 1 ]; then
         D_SKIP="run interrupted ($STOP)"
         return 1
@@ -392,6 +406,17 @@ describe_check() {  # <script> [<seconds kept back>]
             timeout) if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then D_TIMEOUT="$(dec "$value")"; fi ;;
             summary) D_SUMMARY="$value" ;;
             mark_wrong) D_MARK_WRONG="$value" ;;
+            grace)
+                if is_uint "$value" && [ "$(dec "$value")" -gt 0 ]; then
+                    D_GRACE="$(dec "$value")"
+                    if [ "$D_GRACE" -gt "$MAX_CHECK_GRACE" ]; then
+                        echo "WARNING: check $(basename "$script") asks for a grace of ${D_GRACE}s; clamped to ${MAX_CHECK_GRACE}s" >&2
+                        D_GRACE="$MAX_CHECK_GRACE"
+                    fi
+                else
+                    echo "WARNING: check $(basename "$script") gives a grace that is not a positive whole number ('$value'); the runner's ${GRACE}s is used" >&2
+                fi
+                ;;
         esac
     done <<< "$out"
     return 0
@@ -584,7 +609,8 @@ output_problem() {
 
 # ---- running a child ----
 
-# Run <command> from <dir> under `timeout --kill-after=<grace> <limit>`, in
+# Run <command> from <dir> under `timeout --kill-after=<grace> <limit>`
+# (<grace> is RB_KILL_AFTER when set, a check's own grace, else GRACE), in
 # the background, and wait for it, so a HUP, INT or TERM to the runner is
 # handled at once: on_signal stops the child's process group (timeout leads
 # a group of its own, which a terminal's ^C never reaches). <out> and <err>
@@ -602,7 +628,7 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
         cd "$dir" || exit 1
         if [ "$o" != - ]; then exec >"$o"; fi
         if [ "$e" != - ]; then exec 2>"$e"; fi
-        exec timeout --kill-after="$GRACE" "$limit" "$@"
+        exec timeout --kill-after="${RB_KILL_AFTER:-$GRACE}" "$limit" "$@"
     ) </dev/null 9>&- &
     CHILD_PID=$!
     # A signal that came just before the child started.
@@ -631,7 +657,8 @@ run_bounded() {  # <dir> <limit> <out> <err> <command>...
     fi
     # What is left of the child's group (a worker it left behind, or a
     # process that ignores TERM after a signal) is stopped after every run,
-    # not only after a signal: TERM, the grace, then KILL. So nothing a
+    # not only after a signal: TERM, the runner's grace (never a check's
+    # own), then KILL. So nothing a
     # check started runs on past its record, writes after the backstop's
     # second snapshot, or holds on after the lock is released.
     if kill -TERM -- "-$CHILD_PID" 2>/dev/null; then
@@ -751,7 +778,7 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     local root="$1" rpath="$2" repos="$3" check="$4" script="$5" reserve="$6"
     local budget eff cut_by_deadline=0 out err rc reason status state outcome t
     R_STATUS=""; R_REASON=""; R_OUT=""; R_CARD=""; R_CUT=0; R_TOUCHED=0
-    rc=0; describe_check "$script" "$reserve" || rc=$?
+    rc=0; describe_check "$script" "$reserve" "$root" "$rpath" || rc=$?
     R_TOUCHED="$D_STARTED"
     if [ "$rc" -ne 0 ]; then
         if [ -n "$D_SKIP" ]; then
@@ -805,8 +832,9 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     fi
 
     # The time left may have shrunk during the snapshot, describe and the
-    # probes; the second snapshot's share and grace are kept back.
-    budget=$(( $(time_left) - reserve ))
+    # probes; the second snapshot's share and grace are kept back, and the
+    # check's own kill-after (its grace) in place of the runner's.
+    budget=$(( DEADLINE - $(date +%s) - D_GRACE - reserve ))
     if [ "$budget" -lt "$FLOOR" ]; then
         R_STATUS=skipped; R_REASON="run time limit reached"; return 0
     fi
@@ -824,10 +852,14 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
     # BG_DEADLINE is the epoch second the check will be cut at (its
     # effective limit from now), so a check can stop in time and keep what
     # it found; the declared timeout may be longer.
+    # The check's own grace is its group's kill-after only (RB_KILL_AFTER);
+    # its leftovers, the snapshots and the probes keep the runner's.
+    RB_KILL_AFTER="$D_GRACE"
     run_bounded "$out" "$eff" /dev/null "$err" env BG_ROOT_NAME="$root" BG_ROOT_PATH="$rpath" \
         BG_REPOS="$repos" BG_OUT="$out" BG_STATE="$state" BG_WORKSPACE="$WS_MAIN" \
         BG_MODEL="$MODEL" BG_MODEL_URL="$MODEL_URL" BG_DEADLINE="$(( $(date +%s) + eff ))" \
         "$script" run || rc=$?
+    RB_KILL_AFTER=""
 
     # 124 (TERM) and 137 (KILL after the grace) are timeout's codes, but a
     # check can exit 124 itself or be killed (out of memory): only one that
@@ -985,7 +1017,7 @@ child_running() {  # <pid>
 }
 
 ONLY_ROOT=""; ONLY_CHECK=""; DRY=0; WORK=""; DEADLINE=0
-STOP=""; STOP_RC=0; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0
+STOP=""; STOP_RC=0; CHILD_PID=""; CHILD_CUT=0; IN_RUN=0; RB_KILL_AFTER=""
 
 cmd_run() {
     while [ $# -gt 0 ]; do
@@ -1111,8 +1143,8 @@ dry_run() {
                 echo "  check $check: no such check"
             elif [ ! -f "$CHECKS_DIR/$check" ] || [ ! -x "$CHECKS_DIR/$check" ]; then
                 echo "  check $check: not executable"
-            elif describe_check "$CHECKS_DIR/$check"; then
-                echo "  check $check: $CHECKS_DIR/$check (needs: ${D_NEEDS:-nothing}; timeout ${D_TIMEOUT}s)${D_SUMMARY:+ $D_SUMMARY}"
+            elif describe_check "$CHECKS_DIR/$check" 0 "$name" "$path"; then
+                echo "  check $check: $CHECKS_DIR/$check (needs: ${D_NEEDS:-nothing}; timeout ${D_TIMEOUT}s; grace ${D_GRACE}s)${D_SUMMARY:+ $D_SUMMARY}"
             else
                 echo "  check $check: $D_ERROR"
             fi
@@ -1157,7 +1189,7 @@ cmd_mark_wrong() {
     fi
     WORK="$(mktemp -d)"
     set_traps
-    if ! describe_check "$script"; then
+    if ! describe_check "$script" 0 "$root" "$path"; then
         echo "ERROR: check '$check': $D_ERROR" >&2; exit 1
     fi
     if [ "$D_MARK_WRONG" != yes ]; then
