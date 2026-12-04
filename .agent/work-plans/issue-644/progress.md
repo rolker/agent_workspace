@@ -2196,3 +2196,22 @@ Verified: test_background_checks_timer.sh 192 passed, 0 failed, 0 skipped (real 
 - with `TMPDIR=<scratchpad>/run-script-tests.Ab12Cd/tmp/test_background_checks_timer.sh/tmp`: `=== Results: 192 passed, 0 failed, 0 skipped ===` (NOTE about systemd-ask-password.socket); nothing left in that TMPDIR
 - guard: `run_script_tests.sh --files .agent/scripts/tests/test_background_checks_timer.sh` passed its /tmp-mktemp lint (no "absolute /tmp mktemp" error) and ran 5 scoped suites, all passed; the lint's grep flags the old file's line 712 and nothing in the current tests dir
 - shellcheck (pre-commit hook on both commits): passed. No real systemctl call.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a7a2ba88588d65fd0, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-644 at `5419c88c`
+**Base**: 04ca91f4
+**Depth**: Deep (reason: round 3 convergence check per handoff: the round-2 suggestion and the test-only diff bc54f886..5419c88c; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] No issues found. LGTM.
+
+The round-2 suggestion is covered: `test_no_card_probe_after_signal_in_model_probe` has a stub curl answer "installed" and TERM the runner mid-probe, then asserts exit 143, no card probe, `skipped: run interrupted (TERM)`; removing the guard at `background_checks.sh:772` makes the card probe run, which the test catches (implementer's mutation run, consistent with the code). The verify case still judges our units: `rc` must be 0 and no output line may name `agent-workspace-background-checks` (verify prefixes its file and unit messages with the unit's path or name; the implementer's `Type=bogus` mutation failed it), while other units' lines (the long-TMPDIR socket-path noise) are printed as a NOTE only. No change outside tests.
+Verified: test_background_checks_timer.sh test_systemd_analyze_verify 3 passed, 0 failed, 0 skipped; test_background_checks.sh test_no_card_probe_after_signal_in_model_probe and test_no_probe_after_signal 8 passed, 0 failed; real ~/.config/systemd/user listing hash identical before and after. My own sandboxed `systemd-analyze verify` run on a deliberately broken unit was denied by the permission system and not retried; the not-vacuous claim rests on the implementer's recorded mutation and my reading. No systemctl call.
