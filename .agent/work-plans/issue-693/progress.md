@@ -143,3 +143,44 @@ On the fetch-failure question the host takes the review's answer: if the fetch f
 **Plan**: `.agent/work-plans/issue-693/plan.md` at `2c81bd27`
 
 Revised for the Plan Review's five points: always-sandboxed run (HOME, XDG, git config, tokens unset, unpushable origin) with a byte-identical test; TERM-forwarding, foreground-timeout run that leaves nothing running, tested; non-interactive fetch with a `BG_FETCH` contract variable, skip with a visible reason when the commit was already tested, else run as "main as last fetched"; timeout about 2x measured with explicit `-j` and run order and shares documented; test hook named test-only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #693 — Nightly test-suite check: run a root's tests on this machine on a schedule, starting with the workspace
+**Plan**: `.agent/work-plans/issue-693/plan.md` at `2c81bd27`
+**Branch**: `feature/issue-693`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Still one PR; the additions are inside the same files. |
+| Issue alignment | Good | Serves line unchanged and valid: "Trust, control and information (README workspace goals), and 'A safeguard has to earn its cost': `docs/design.md#background-checks`". |
+| File targeting | Good | Unchanged and right. |
+| Consequences | Good | `BG_FETCH` row added to the consequences and the contract's `run` table. |
+| Principle alignment | Good | Previous findings 1-5 all taken (below). |
+| ADR compliance | Good | ADR-0017 and ADR-0016 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+Previous findings: (1) isolation: always-on sandbox HOME/TMPDIR/XDG/GIT_CONFIG_GLOBAL, tokens and SSH_AUTH_SOCK unset, unpushable copy origin, byte-identical stand-in HOME test: taken. (2) leftovers: `timeout --foreground -k`, TERM-forwarding trap, wait before removal, background-sleep test: taken. (3) fetch: non-interactive, `BG_FETCH` contract variable, skip with visible reason on an already-tested commit, "main as last fetched" otherwise, sit-rep shows the skip, owner step lists unattended-fetch choices: taken. (4) timeout about 2x, explicit `-j`, order and budget share documented: taken. (5) test hook reworded, test-only in the header: taken.
+
+### Findings
+
+Minor, no must-fix:
+1. **[Consequences]** — `BG_FETCH` is a contract variable every check gets, but the runner fetches the workspace main checkout only. Define its value for roots it does not fetch (for example `not fetched`) in the `run` table, so a project check in #694 never reads an empty value as `ok`.
+2. **[Principle alignment]** — The check's own `timeout` should end early enough before `BG_DEADLINE` (its `-k 30` plus the copy removal) that the check, not the runner's cut, finishes the run; otherwise a long kill turns into the runner's `timeout after <n>s`. Either outcome is not a "tests failed" finding, so this is only about which reason the sit-rep shows.
+3. **[Scope]** — The `env -i`-style environment drops `LANG`/`LC_*`; if step 1 shows a suite needing a UTF-8 locale, pass `LANG=C.UTF-8` through and note it in the doc section.
+
+### Summary
+
+The revision takes all five earlier points without bringing in anything new to fix first. The three notes above are for the implementer. Ready for implementation.
+
+### Recommended Actions
+
+- [ ] Define `BG_FETCH` for roots that are not fetched (finding 1).
+- [ ] End the check's own timeout at `BG_DEADLINE` minus its kill grace and cleanup (finding 2).
+- [ ] Keep a UTF-8 locale in the clean environment if step 1 shows it is needed (finding 3).
