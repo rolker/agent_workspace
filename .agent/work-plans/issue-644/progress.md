@@ -1599,3 +1599,11 @@ Part (c) is well grounded in the merged code and its interface changes are sound
 - [ ] Print `id` and `fingerprint` exactly; shell-quote the offer safely; no offer for an id with control characters; test with `'` and `$`
 - [ ] Define and test a parent root's output (`off`)
 - [ ] Define staleness on elapsed hours (past 48 h) and test at the threshold
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: five must-fixes, all mechanism; the four interface choices accepted as mechanism, listed for the owner's veto)
+**After**: plan
+**Decision**: revise
