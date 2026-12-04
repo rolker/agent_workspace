@@ -917,8 +917,8 @@ test_leftover_of_a_killed_run_reaped() {
     assert_eq "ran" "0" "$RC"
     assert_eq "the old marked process is gone" "none" "$(no_leftovers "$d")"
     assert_eq "run.mark removed" "no" "$([ -e "$d/state/run.mark" ] && echo yes || echo no)"
-    # Reaped: waited for and dropped, so cleanup signals no reused pid.
-    kill -KILL "$pid" 2>/dev/null || true
+    # Reaped by the check: collected and dropped, never signalled again
+    # (its pid may already be another process's).
     wait "$pid" 2>/dev/null || true
     : > "$d/pids"
 }
