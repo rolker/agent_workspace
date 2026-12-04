@@ -419,3 +419,28 @@ On 714d2f1e (`repo_list: optional`), the host's three questions. Needed: test_su
 **Decision**: address
 
 Revert 714d2f1e (`repo_list: optional`): a backstop that watches only the root folder can pass a run that changed a member repo, and the runner change widens other checks. Document instead that a project whose adapter `repos` verb fails has test_suite skipped too ("no repo list"). Also the suggestion: keep "(+n more)" when a known-failure note is appended. Then one narrow check and publish.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-694 at `33da35d1`
+**Addressed**: Local Review (Pre-Push) at `cc81f96d` (2026-12-04 18:48 -05:00)
+**Commits**: 6a838bd4, 8b1cc63a, 33da35d1
+
+### Actions
+- [x] (must-fix) reverted 714d2f1e (`repo_list: optional`) with `git revert` (6a838bd4; the revert keeps the current progress.md); the knowledge note and the test_suite header now say a project whose adapter `repos` fails or lists nothing has test_suite skipped "no repo list (<message>)" too, even with test_suite_repo set (8b1cc63a) — `.agent/scripts/background_checks.sh`, `.agent/knowledge/background_checks.md`, `.agent/background_checks/test_suite`
+- [x] the distros list in a failed reason fits the room the known-failure note leaves, so its "(+n more)" count stays with a long branch name; test_project_many_distros_long_branch (120-character branch, eight failing distros) failed on the old code — `.agent/background_checks/test_suite` (33da35d1)
+
+### Contract changes (rolker/unh_marine_autonomy#457)
+- Withdrawn: the describe key `repo_list: optional` and "with test_suite_repo set the check runs even when the adapter's repos fails", listed in the previous entry. A failed `repos` skips test_suite "no repo list (...)".
+- The distros list in a failed reason may be shorter than 160 characters when a known failure is appended; it still ends "(+n more)" when entries are left out.
+
+### Suites run (each on its own, worktree copy)
+- test_test_suite_check.sh: 374 passed, 0 failed
+- test_background_checks.sh: 297 passed, 0 failed
+- test_background_checks_timer.sh: 222 passed, 0 failed, 0 skipped
+- test_sitrep_background.sh: 121 passed, 0 failed
+- test_skill_paths.sh: 304 passed, 0 failed
+- shellcheck (warning) on the changed scripts: clean.
