@@ -479,10 +479,13 @@ test_lock_held() {
     d="$(make_sandbox)"
     settings "$d" background_checks=example
     mkdir -p "$d/store"
-    # The holder is the process recorded: the subshell becomes sleep, which
-    # holds the lock on fd 8 itself.
-    ( exec 8>"$d/store/.lock"; flock 8; exec sleep 30 ) &
+    # The holder is the process recorded: the subshell becomes sleep (env
+    # execs it, so the pid and fd 8 stay), which holds the lock itself. It
+    # carries BG_TEST_LEFTOVER=<sandbox dir>, so it is stopped by that mark
+    # and never by a bare pid bash may already have reaped (#706).
+    ( exec 8>"$d/store/.lock"; flock 8; exec env BG_TEST_LEFTOVER="$d" sleep 30 ) &
     local holder=$!
+    echo "$holder" > "$d/holder.pid"
     BG_PIDS+=("$holder")
     for _ in $(seq 1 50); do flock -n "$d/store/.lock" true 2>/dev/null || break; sleep 0.1; done
     out="$(bg "$d" run 2>&1)" || rc=$?
@@ -490,7 +493,7 @@ test_lock_held() {
     assert_contains "says already running" "already running" "$out"
     assert_eq "no result written" "no" "$([ -e "$d/store/_workspace" ] && echo yes || echo no)"
     # Stopping the holder frees the lock: no child of it is left holding it.
-    kill "$holder" 2>/dev/null || true
+    assert_eq "the holder is found by its mark and stopped" "1" "$(stop_leftover "$d/holder.pid" "$d")"
     wait "$holder" 2>/dev/null || true
     # Collected now, so its pid may be reused: the exit cleanup must not
     # signal it.
