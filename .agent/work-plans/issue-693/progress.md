@@ -70,3 +70,11 @@ Directions for the plan, from the Issue Review:
 
 ### Decisions made (owner may veto)
 - A fetch of origin runs before the nightly checks, so the tests are of current main; the check itself still never fetches. Undoing it: tests run on main as last fetched by hand, which may be days old.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 15:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-693/plan.md` at `c8996459`
+
+Generic `test_suite` check runs the root's tests in a `git clone --local` copy under BG_STATE at origin's default commit; the runner (not the check) does a bounded fetch of origin before the checks. Finding id is the commit, first_seen kept in BG_STATE; step 1 measures the fresh-copy suite time and needs before setting the timeout. Single PR; the owner switch-on step goes in the PR description.
