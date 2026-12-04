@@ -472,6 +472,25 @@ test_no_test_command_and_no_github_origin() {
     run_check "$d"
     assert_eq "no origin: skipped" "75" "$RC"
     assert_contains "no origin: reason" "no public https address known for main" "$REASON"
+    # An origin given only by the user's global config or the environment
+    # is not the repo's own: still skipped.
+    printf '[remote "origin"]\n\turl = https://github.com/evil/x.git\n' > "$d/realhome/.gitconfig"
+    GIT_CONFIG_PARAMETERS="'remote.origin.url'='https://github.com/evil/x.git'" GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=https://github.com/evil/y.git run_check "$d"
+    assert_eq "origin from global config or the environment only: skipped" "75" "$RC"
+}
+
+test_origin_from_the_repo_config_first_value() {
+    echo "TEST: the address is the repo's own first origin URL; a second value, the environment and global config are not used"
+    local d
+    d="$(make_fixture)"; PIDFILES+=("$d/pids")
+    git -C "$d/main" config --add remote.origin.url https://github.com/evil/second.git
+    printf '[remote "origin"]\n\turl = https://github.com/evil/global.git\n' > "$d/realhome/.gitconfig"
+    GIT_CONFIG_PARAMETERS="'remote.origin.url'='https://github.com/evil/param.git'" GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=https://github.com/evil/count.git run_check "$d"
+    assert_eq "ran" "0" "$RC"
+    assert_contains "the first local value" "cloned from https://github.com/o/r.git" "$(head -n 1 "$d/out/tests.log")"
+    assert_contains "the copy's origin" "origin=https://github.com/o/r.git"$'\n' "$(cat "$d/out/tests.log")"$'\n'
 }
 
 test_deadline_cut_leaves_nothing() {
@@ -759,6 +778,7 @@ ALL_TESTS=(
     test_no_askpass_or_netrc_reaches_the_clone
     test_isolation
     test_no_test_command_and_no_github_origin
+    test_origin_from_the_repo_config_first_value
     test_deadline_cut_leaves_nothing
     test_term_leaves_nothing
     test_copy_failures

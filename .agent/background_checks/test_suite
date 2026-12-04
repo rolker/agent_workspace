@@ -16,8 +16,9 @@
 #      is skipped (75, "no test command for this root"); #694 adds
 #      projects there.
 #   2. The repo of BG_REPOS that is the root's own directory, and its
-#      public address: its origin URL as configured (read-only `git
-#      config --get`, no insteadOf rewriting) through extract_gh_slug
+#      public address: its first origin URL in the repo's own config
+#      (read-only `git config --local --get-all`, no insteadOf rewriting,
+#      no global, system or environment value) through extract_gh_slug
 #      (_issue_helpers.sh) gives https://github.com/<owner>/<repo>.git.
 #      An origin that gives no slug (no origin, another host, an ssh
 #      alias, a local path other than the test fixtures'
@@ -207,10 +208,14 @@ on_stop() {  # <signal>
     if [ -n "$CHILD" ]; then kill -s "$1" "$CHILD" 2>/dev/null || true; fi
 }
 
-# The public https address of <repo>, from its origin as configured.
+# The public https address of <repo>, from its origin as configured in
+# the repo's own config only (no global, system, include or environment
+# value), the first of several, as git fetches from the first.
 public_url() {  # <repo>
     local origin slug
-    origin="$(git -C "$1" config --get remote.origin.url 2>/dev/null)" || origin=""
+    origin="$(env -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u GIT_CONFIG -u GIT_CONFIG_GLOBAL \
+        -u GIT_CONFIG_SYSTEM git -C "$1" config --local --no-includes --get-all remote.origin.url 2>/dev/null \
+        | head -n 1)" || origin=""
     slug="$(extract_gh_slug "$origin")"
     [ -n "$slug" ] || return 1
     printf 'https://github.com/%s.git\n' "$slug"

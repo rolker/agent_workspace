@@ -393,8 +393,9 @@ runs the tests, an unchanged commit included (about 6 minutes; it also catches a
 from this machine changing rather than from main).
 
 The address. The repo of the root's list that is the root's own directory gives it: its
-`remote.origin.url` as configured (read-only `git config --get`, without the user's `insteadOf`
-rewriting) through `extract_gh_slug` (`_issue_helpers.sh`, the grammar `done_not_closed` and the
+first `remote.origin.url` in the repo's own config (read-only `git config --local --no-includes
+--get-all`, the first value since git fetches from the first; no global, system, include or
+`GIT_CONFIG_*` value, and without the user's `insteadOf` rewriting) through `extract_gh_slug` (`_issue_helpers.sh`, the grammar `done_not_closed` and the
 sit-rep use) becomes `https://github.com/<owner>/<repo>.git`, whatever the origin's scheme or
 credentials. An origin that gives no slug is `skipped: no public https address known for <repo>
 (origin is not a github.com URL)`: no origin, another host, an ssh host alias, a plain local path or
