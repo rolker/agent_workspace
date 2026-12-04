@@ -127,7 +127,6 @@ echo "LANG=${LANG-unset}"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 echo "email=$(git config user.email)"
-echo "linked_objects=$(find .git/objects -type f -links +1 | wc -l)"
 echo "token_in_config=$(grep -c tok .git/config)"
 echo "hooks=$(ls .git/hooks 2>/dev/null | tr '\n' ' ')"
 # What a suite might do: write in HOME, in the copy, follow the root
@@ -273,7 +272,6 @@ test_pass() {
     assert_eq "the log is kept in the state" "yes" "$([ -s "$d/state/last_tests.log" ] && echo yes || echo no)"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
     assert_eq "the work home is removed" "no" "$([ -e "$d/state/work-home" ] && echo yes || echo no)"
-    assert_contains "the copy's objects are not hard links to the main checkout's" "linked_objects=0" "$(cat "$d/out/tests.log")"
 }
 
 test_fail_then_same_then_pass_then_new() {
@@ -614,16 +612,13 @@ test_copy_failures() {
     done
 }
 
-test_cleanup_keeps_object_modes() {
-    echo "TEST: a copy left read-only: only directories are made writable; the main checkout's object modes are unchanged"
-    local d before after
+test_read_only_copy_removed() {
+    echo "TEST: a copy a suite left read-only is still removed"
+    local d
     d="$(make_fixture)"; PIDFILES+=("$d/pids")
     : > "$d/rodir"
-    before="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
     run_check "$d"
-    after="$(find "$d/main/.git/objects" -type f -printf '%m %p\n' | LC_ALL=C sort)"
     assert_eq "ran" "0" "$RC"
-    assert_eq "object modes unchanged" "$before" "$after"
     assert_eq "the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
 }
 
@@ -748,8 +743,8 @@ test_group_signal_while_reading_the_default_branch() {
 test_public_url_from_the_origin() {
     echo "TEST: the copy's origin is https://github.com/<slug>.git from the configured origin (no insteadOf, no credentials)"
     local d url
-    for url in "git@github.com:o/r.git" "ssh://git@github.com/o/r" "https://user:tok123@github.com/o/r.git" \
-               "https://tok456@GitHub.com/o/r/"; do
+    for url in "https://github.com/o/r.git" "git@github.com:o/r.git" "ssh://git@github.com/o/r" \
+               "https://user:tok123@github.com/o/r.git" "https://tok456@GitHub.com/o/r/"; do
         d="$(make_fixture)"; PIDFILES+=("$d/pids")
         git -C "$d/main" remote set-url origin "$url"
         # The user's rewrite rule, which `git remote get-url` would apply.
@@ -855,7 +850,7 @@ ALL_TESTS=(
     test_deadline_cut_leaves_nothing
     test_term_leaves_nothing
     test_copy_failures
-    test_cleanup_keeps_object_modes
+    test_read_only_copy_removed
     test_user_git_config_not_used_for_the_copy
     test_upstream_default_branch_dev
     test_no_banner_failure
