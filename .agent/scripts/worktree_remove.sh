@@ -589,7 +589,8 @@ done
 # would hide untracked work in it until the chmod below had opened it. A
 # failed status, or one that exits 0 but writes anything on stderr, counts
 # as "cannot tell" and is refused like a dirty entry; git's first stderr
-# line is shown, never matched (#691: its wording is not a contract). An
+# line is shown, never matched (#691: its wording is not a contract); git's
+# tracing is switched off for that call, so GIT_TRACE=1 is no warning. An
 # ignored folder git cannot open writes nothing (git never opens it), so a
 # root-owned build/ does not block removal.
 declare -a DIRTY_DESTS=()
@@ -600,7 +601,16 @@ for _i in "${!ENTRY_DESTS[@]}"; do
     [ -n "${ENTRY_OWNERS[$_i]}" ] || continue
     _dest="${ENTRY_DESTS[$_i]}"
     _status_rc=0
-    _porcelain="$(git -C "$_dest" status --porcelain 2>"$_status_err")" || _status_rc=$?
+    # Git's own tracing (GIT_TRACE*, set in the caller's environment, or
+    # trace2 targets in config) writes to stderr too; it is switched off
+    # for this one call so only a warning about the tree counts.
+    _porcelain="$(
+        for _v in $(compgen -e); do
+            case "$_v" in GIT_TRACE*) unset "$_v" ;; esac
+        done
+        git -c trace2.normalTarget=false -c trace2.perfTarget=false -c trace2.eventTarget=false \
+            -C "$_dest" status --porcelain 2>"$_status_err"
+    )" || _status_rc=$?
     if [ "$_status_rc" -ne 0 ] || [ -s "$_status_err" ]; then
         UNREAD_DESTS+=("$_dest")
         UNREAD_WHY+=("$(grep -m1 . "$_status_err" || echo "git status exited $_status_rc")")

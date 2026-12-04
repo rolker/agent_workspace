@@ -334,6 +334,21 @@ rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
 check "ignored unreadable: exit 0" test "$rc" -eq 0
 check "ignored unreadable: the worktree directory is gone" test ! -e "$wt"
 
+# Review suggestion (#691): git's tracing writes to stderr too. With every
+# kind switched on in the caller's environment, a clean worktree is still
+# removed: tracing is no warning about the tree.
+echo "TEST: GIT_TRACE and its kin in the environment do not block removal"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+rc=0; out="$(GIT_TRACE=1 GIT_TRACE2=1 GIT_TRACE2_PERF=1 GIT_TRACE_SETUP=1 GIT_TRACE_PERFORMANCE=1 run_remove "$sb" 2>&1)" || rc=$?
+check "traced: exit 0" test "$rc" -eq 0
+check "traced: the worktree directory is gone" test ! -e "$wt"
+check "traced: not refused as unreadable" bash -c '! grep -q "cannot read all of" <<<"$1"' _ "$out"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+git -C "$sb" config trace2.normalTarget 2
+rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+check "trace2 in the repository's config: exit 0" test "$rc" -eq 0
+check "trace2 in the repository's config: the worktree directory is gone" test ! -e "$wt"
+
 echo "TEST: an entry that is genuinely absent is skipped, the rest removed"
 sb="$(make_sandbox)"; c="$sb/worktrees/workspace/issue-workspace-7"
 pkg="$(make_pkg_repo)"
