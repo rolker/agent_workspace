@@ -74,12 +74,26 @@ assert_not_contains() {
 
 SANDBOX="$(mktemp -d)"
 PIDFILES=()
-cleanup() {
+# What a test left running in its fixtures' pid files, stopped at the end of
+# that test (and at exit, for a test cut short), and the files cleared. Only
+# a pid that still carries a TEST_SUITE_RUN_MARK is signalled (what the
+# check or the test started carries one; the fake server too), so a pid
+# reused by an unrelated process since is never signalled (#706).
+end_pidfiles() {
     local f p
     for f in "${PIDFILES[@]-}"; do
         { [ -n "$f" ] && [ -f "$f" ]; } || continue
-        while read -r p; do kill -KILL "$p" 2>/dev/null || true; done < "$f"
+        while read -r p; do
+            [[ "$p" =~ ^[0-9]+$ ]] || continue
+            grep -qza '^TEST_SUITE_RUN_MARK=' "/proc/$p/environ" 2>/dev/null || continue
+            kill -KILL "$p" 2>/dev/null || true
+        done < "$f"
+        : > "$f"
     done
+    PIDFILES=()
+}
+cleanup() {
+    end_pidfiles
     chmod -R u+rwX "$SANDBOX" 2>/dev/null || true
     rm -rf "$SANDBOX"
 }
@@ -407,7 +421,8 @@ test_clone_fails() {
 # port; its pid goes to <d>/pids.
 start_server() {  # <d> <mode>
     local d="$1" i
-    python3 -I - "$2" "$d/port" "$d/auth_seen" <<'EOF' >/dev/null 2>&1 &
+    # The mark lets end_pidfiles stop it; no check reaps it.
+    TEST_SUITE_RUN_MARK="$$.server" python3 -I - "$2" "$d/port" "$d/auth_seen" <<'EOF' >/dev/null 2>&1 &
 import sys, time, socket, http.server
 mode, portfile, seen = sys.argv[1:4]
 if mode == "stall":
@@ -965,7 +980,7 @@ ALL_TESTS=(
     test_no_template_hooks_in_the_copy
     test_leftover_of_a_killed_run_reaped
 )
-for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
+for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; end_pidfiles; done
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
