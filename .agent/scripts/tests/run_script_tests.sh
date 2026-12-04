@@ -152,11 +152,12 @@
 # commits (same SKIP= mechanism this repo's other local hooks already
 # support). A dispatched workspace implement or address-findings pass sets
 # it on every commit, its progress entry's included, and runs only the
-# suites that test what it changed; the host runs every hook once over the
-# branch, with no SKIP, at the publish checkpoint before the push, and CI
-# checks `main` after the merge (owner-decided 2026-11-13, issue #465;
-# run-issue step 7; issue 550: the workspace's CI runs on no pull request). Since issue #410 that branch run, and each commit, runs only the
-# suites the changed files reach (--files mode above), not every suite.
+# suites that test what it changed (owner-decided 2026-11-13, issue #465);
+# the host runs no full pass of its own (owner, 2026-12-04, issue #696), and
+# CI checks `main` after the merge (issue 550: the workspace's CI runs on no
+# pull request) along with the nightly check. Since issue #410 each commit
+# runs only the suites the changed files reach (--files mode above), not
+# every suite.
 #
 # Git-hook environment sanitization (found while wiring this into
 # .pre-commit-config.yaml for the first time — none of these suites had

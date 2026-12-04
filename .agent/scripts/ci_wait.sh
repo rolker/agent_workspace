@@ -28,9 +28,10 @@
 #
 # What the values mean: `wait` is merge_pr.sh's CI wait as it has always
 # been. `never` reads no CI verdict before the merge; a review check-run
-# still in progress on the pull request still holds it. The workspace backs
-# `never` with its local full pass before the merge; a project that chooses
-# it has only what its own CI checks after the merge, if it runs there.
+# still in progress on the pull request still holds it. No root has a local
+# pass before the merge (issue 696): with `never`, what its CI checks after
+# the merge, if it runs there (for the workspace, validate.yml on main),
+# and a nightly check where one is on, are its checks.
 #
 # Exit codes:
 #   0  the value printed

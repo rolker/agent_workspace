@@ -86,11 +86,8 @@ repos:
       # Dispatched workspace implement and address-findings passes
       # (owner-decided 2026-11-13, issue #465) set SKIP=validate-script-tests
       # on every commit, their progress entry's included, and run only the
-      # suites that test what they changed. The host runs the main
-      # checkout's .venv/bin/pre-commit once per pull request, with no SKIP,
-      # at the publish checkpoint before the push (run-issue step 7), which
-      # runs the suites the branch's changed files reach:
-      #   .venv/bin/pre-commit run --files $(git diff --name-only origin/main...HEAD)
+      # suites that test what they changed. The host runs no full pass of
+      # its own (owner, 2026-12-04, issue #696).
       # CI (`make lint`) runs it on all files on main after the merge and
       # daily, not on pull requests (issue 550); that file list includes the
       # runner, so CI runs every suite. require_serial keeps the
