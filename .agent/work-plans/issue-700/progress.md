@@ -283,3 +283,30 @@ Verified: `test_test_suite_check.sh` 196 passed, `test_background_checks.sh` 273
 Suites run (each on its own; the full pass is left to the host): `test_test_suite_check.sh` 216 passed, 0 failed; `test_background_checks.sh` 275 passed, 0 failed; `test_sitrep_background.sh` 114 passed, 0 failed; `test_script_tests_hook_scope.sh` 470 passed, 0 failed; `test_skill_paths.sh` 293 passed, 0 failed. shellcheck `--severity=warning` is clean on the four changed scripts.
 
 `git diff --stat origin/main...HEAD` without the work-plans folder: 7 files, 734 lines removed, 766 added. The branch now adds 32 lines more than it removes; most of the additions are the tests that the two review rounds asked for.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 16:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-700 at `2a0d901e`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round-2 findings and the fix diff 8e3d9330, 85a54b1c only. Cross-model: skipped (round-3 convergence check, per handoff).
+
+All six round-2 findings are fixed and confirmed:
+- `fail_with` cuts the message to 290 characters minus the notice. Every exit-1 path uses it. The runner records "exit 1: " plus the stderr tail, so the line fits in the sit-rep's 300 characters with the notice whole. Tested for clone and checkout with a 1000-character git error.
+- The runner unsets `BG_TEST_SUITE_CMD` and `BG_TEST_SUITE_URL` (tested).
+- The checkout says "timed out", and the deadline cut names the known failure (both tested).
+- `run_check` now passes the caller's `SSH_ASKPASS`, with a control.
+- `public_url` takes the first line in bash, with no pipe.
+- `run_child` starts nothing after a stop; every caller checks `STOPPED` first.
+
+Verified: `test_test_suite_check.sh` 216 passed, `test_background_checks.sh` 275 passed, `test_sitrep_background.sh` 114 passed, 0 failed each; shellcheck `--severity=warning` clean. Production code against main: `test_suite` +234/-182 and the runner +7/-109, so 50 lines fewer. The net growth is in the tests (+74) and docs (+8).
+
+### Findings
+- [ ] No issues found. LGTM.
