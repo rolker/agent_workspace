@@ -415,3 +415,18 @@ Cross-model: skipped (round-4 convergence check, per handoff). Six of the cold r
 - test_sitrep_background.sh: Results: 111 passed, 0 failed
 - test_script_tests_hook_scope.sh: 470 passed, 0 failed
 - Full pre-commit pass left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 15:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #698 at `24215571`
+**Depth**: Deep (reason: round 5 convergence check per handoff; the fix diff b8eb561d only)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (round-5 convergence check, per handoff). b8eb561d moves the alternates repack after checkout, update-ref and symbolic-ref, so the detached HEAD and both refs reach the tested commit before `repack -a -d`; test_alternates_dropped now has origin ahead of the local branch with the fetched objects in a pack (fetch.unpackLimit=1) and asserts the copy is at origin's commit. Suites run: test_test_suite_check.sh 155 passed, 0 failed. Not run: the same test against the pre-fix script (the swap was denied); shellcheck (not installed here).
+
+### Findings
+- [ ] No issues found. LGTM.
