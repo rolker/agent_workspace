@@ -287,6 +287,25 @@ no git repository that holds no `.claude` and no `.mcp.json`.
   its own hook commands by their path (the `claude plugin` commands drop any marker in the file), so
   install is repeatable, `--check` tells another checkout's hooks from the user's own, and
   `--uninstall` removes only its own commands (`user_tier_install.sh` header).
+- An optional status line, by owner opt-in (#649): `user_tier_install.sh --status-line` records one
+  file, `~/.claude/agent-workspace-status-line`, sets `statusLine` in `~/.claude/settings.json` only
+  when the user has none, and adds two permission rules for `agent_status.sh`, recorded in that file
+  and not in the manifest. In the workspace checkout and under registered roots, the `SessionStart`
+  hook then prints a short instruction text (`.agent/status_line_instructions.md`: keep this
+  terminal's two status lines current), `agent_status.sh` writes one small file per session under
+  `~/.claude/agent-status/`, and the status line draws them with a colour per state
+  (`status_line_lines.sh`, which a user's own status line script can call). Everywhere else all of it
+  does nothing, as ADR-0016 decision 6 asks (one scope function, `_status_line_scope.sh`), so a folder
+  gets the status line once it is registered; widening that would need its own decision record. The
+  draw script runs on every redraw of every session on an opted-in machine; outside the scope it reads
+  files only (no git call, no write). In scope it records the session's folder once, so
+  `agent_status.sh` decides the scope by the folder the line is drawn by, not the shell's current
+  one. Without the opt-in nothing is installed and the hook prints what it did before; `--status-line-no-text` installs all but the text, for a user whose own `CLAUDE.md`
+  already says it (`--status-line` refuses there). `--no-status-line` and `--uninstall` remove what the
+  opt-in added; a `statusLine` or a `CLAUDE.md` that is the user's is never changed. In a live check
+  (Claude Code 2.1.334) the hook's text reached the model, was put back after a compaction (the hook
+  runs again on `compact`), and was still there after a resume; a sub-agent did not receive it, so
+  only a terminal's main session updates its line.
 - Registration is done from the workspace, or from a session in the folder itself (ADR-0021,
   superseding ADR-0016 decision 5): `register_project.sh`, run from the workspace's main checkout,
   registers a project and, when the user tier is installed from that checkout, checks it reaches the new root
@@ -1457,6 +1476,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-03 | Change log | Main merged into issue 644's branch a fourth time after #652 part 2, #657 and #661 landed: the rows of both sides are kept, main's eight (already on main) before #644's four, and their line counts are each side's own file at the time; this row's count is the merged file's | #644 | 1499 |
 | 2026-12-04 | Background checks, Documentation layers, Open questions | Issue 644 part (c): the sit-rep's read of the results moves from `Target` to `Now` (one bullet: `sitrep_background.sh`, what it reads and ignores, the 48-hour stale limit, new findings never cut, cleaned text, the `mark-wrong` offer printed, never run); the Direction row names the nightly results as an input to the sit-rep, the Measures row a background check's three counts; OQ-3 notes those counts as a first measure for background checks only. The Background checks section grows by 6 lines, to 88, past the 60-line prompt: its detail is in the scripts' headers and `.agent/knowledge/background_checks.md` | #644 | 1506 |
 | 2026-12-04 | Background checks | Issue 644 part (d): the nightly timer moves from `Target` to `Now` (one bullet: the fixed unit names, one pair per machine, `background_checks_timer.sh` install, `--enable`, remove and status, off until `--enable`, `Persistent=true`, the recorded `PATH`, no `After=`, `KillMode=mixed`, `TimeoutStartSec` of the run limit plus 600, `TimeoutStopSec=240` from the runner's three graces and its new 60-second cap on the snapshot retaken after a signal, the residual stop during `adapter repos` alone, no probe or check started after a signal, `remove` refusing when the user manager does not answer, units machine-local and never tracked); the `Target` block held nothing more and is removed; the intro says the four pull requests in the past tense. The section is 94 lines, past the 60-line prompt: the timer's mechanics are in the script's header and the knowledge note's "Running it nightly", and the bullet keeps what the parts must agree on | #644 | 1513 |
+| 2026-12-02 | Sessions and roots | An optional status line in the user tier (issue 649, owner: registered folders only): `user_tier_install.sh --status-line` records the opt-in, adds `statusLine` when the user has none and two rules for `agent_status.sh`; the `SessionStart` hook prints the instruction text in the workspace checkout and under registered roots on an opted-in machine and nowhere else, so ADR-0016 decision 6 stands unchanged; the live check's result on compaction, resume and sub-agents. The hook bullet's "prints nothing outside every registered root and the workspace checkout" stays true. Sessions and roots grows by 18 lines, past the 60-line prompt already: the mechanics stay in the `user_tier_install.sh` header and the four scripts' headers | #649 | 1388 |
+| 2026-12-02 | Change log | Main merged into issue 649's branch after #644 part (a), #643 and #550 landed (pull requests 647, 650 and 651): the rows of both sides are kept, main's seven (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1484 |
+| 2026-12-02 | Sessions and roots | The status line bullet: `agent_status.sh` decides the scope by the session's folder, which the draw script records once in scope, not by the shell's current folder (round 1 review of issue 649) | #649 | 1486 |
+| 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
 
 ## Glossary
 

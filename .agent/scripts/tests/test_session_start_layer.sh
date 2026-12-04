@@ -114,7 +114,9 @@ fi
 WSC="$SANDBOX/ws"
 mkdir -p "$WSC/.claude/hooks" "$WSC/.agent/scripts"
 cp "$HOOK" "$WSC/.claude/hooks/"
-cp "$WS_ROOT/.agent/scripts/_project_registry.sh" "$WS_ROOT/.agent/scripts/skill_prefix.sh" "$WSC/.agent/scripts/"
+cp "$WS_ROOT/.agent/scripts/_project_registry.sh" "$WS_ROOT/.agent/scripts/skill_prefix.sh" \
+    "$WS_ROOT/.agent/scripts/_status_line_scope.sh" "$WS_ROOT/.agent/scripts/agent_status.sh" "$WSC/.agent/scripts/"
+cp "$WS_ROOT/.agent/status_line_instructions.md" "$WSC/.agent/"
 cp -r "$WS_ROOT/.agent/project_types" "$WSC/.agent/"
 cp "$AGENTS_MD" "$WSC/AGENTS.md"
 
@@ -336,6 +338,150 @@ out=$(run_hook "$SANDBOX/ws-link/projects/inner")
 [[ "$out" == *"load under their bare names"* ]] \
     && pass "a workspace-toplevel root registered through a symlinked path is still recognised" \
     || fail "the symlinked workspace-toplevel root got the namespaced note"
+
+# ------------------------------------- the optional status line (#649) ---
+# The fake home has had no opt-in file so far, so every case above is the
+# machine without it (the workspace-checkout case keeps its meaning: silent).
+# With the opt-in file and text=on, the status line block follows the
+# layer under a registered root, is all that is printed in the workspace
+# checkout, and is never printed elsewhere; with text=off or held every place
+# prints exactly what it printed without the file.
+OPT_IN="$FAKE_HOME/.claude/agent-workspace-status-line"
+AS_PATH="$WSC/.agent/scripts/agent_status.sh"
+WTD="$WSC/worktrees/project/demo"
+mkdir -p "$WTD/issue-demo-1" "$WSC/worktrees/workspace/issue-workspace-1"
+echo "demo single_project $PROOT worktrees=$WTD" > "$WSC/.agent/projects.local"
+places=("$WSC" "$WSC/worktrees/workspace/issue-workspace-1" "$PROOT" "$WTD/issue-demo-1" "$OUTSIDE")
+declare -A before=()
+for p in "${places[@]}"; do before["$p"]="$(run_hook "$p")"; done
+# The record the installer writes for the user's own statusLine: no
+# statusline_command= key, so the hook makes no file test.
+write_opt_in() {  # <text on|off|held> [agent_status path] [statusline ours|yours|other]
+    printf 'checkout=%s\nagent_status=%s\ntext=%s\nstatusline=%s\nallow=Bash(%s:*)\nallow=Bash(%s)\n' \
+        "$WSC" "${2:-$AS_PATH}" "$1" "${3:-yours}" "${2:-$AS_PATH}" "${2:-$AS_PATH}" > "$OPT_IN"
+}
+
+# text=held (the installer's record when statusLine names a checkout no
+# longer on disk, so nothing draws the line) prints no text either.
+for t in off held; do
+    write_opt_in "$t"
+    same=1
+    for p in "${places[@]}"; do
+        [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || { same=0; fail "text=$t changed the output at ${p#"$SANDBOX"/}"; }
+    done
+    [[ "$same" -eq 1 ]] && pass "text=$t: every place prints exactly what it printed without the opt-in"
+done
+
+write_opt_in on
+out=$(run_hook "$WSC"); rc=$?
+[[ "$rc" -eq 0 && "$out" == "=== agent_workspace status line (opt-in on this machine) ==="* \
+   && "$out" == *"=== end status line ===" && "$out" != *"session layer"* && "$out" != *"Workspace rules"* ]] \
+    && pass "opted in, workspace checkout: the status line block only, no session layer" \
+    || fail "opted in, workspace checkout (rc=$rc out=${out:0:300})"
+block="$out"
+out=$(run_hook "$WSC/worktrees/workspace/issue-workspace-1")
+[[ "$out" == "$block" ]] && pass "opted in, a workspace worktree under the checkout: the same block only" \
+    || fail "opted in, workspace worktree (out=${out:0:300})"
+[[ "$block" == *"    $AS_PATH \"<the work, in plain words>\" \"<the state>\""* && "$block" == *"\`$AS_PATH --show\`"* && "$block" != *"{{"* ]] \
+    && pass "the recorded agent_status.sh path is put into the text, everywhere it is named" \
+    || fail "the path was not substituted (block=${block:0:400})"
+n_lines=$(wc -l <<< "$block")
+[[ "$n_lines" -le 30 ]] && pass "the block is $n_lines lines, within the 30-line cap" || fail "the block is $n_lines lines, over the 30-line cap"
+grep -qE '^[A-Za-z_][A-Za-z0-9_]*=' <<< "$block" \
+    && fail "the block prints a KEY=value line (ADR-0016 decision 8)" \
+    || pass "the block prints no KEY=value line (ADR-0016 decision 8)"
+[[ "$(sed "s|$AS_PATH|{{AGENT_STATUS}}|g" <<< "$block")" == "$(cat "$WSC/.agent/status_line_instructions.md")" ]] \
+    && pass "the block is the shipped text file, with only the path put in" \
+    || fail "the block differs from the shipped text beyond the path"
+
+for p in "$PROOT" "$WTD/issue-demo-1"; do
+    out=$(run_hook "$p")
+    end_at=$(grep -n "=== end agent_workspace session layer ===" <<< "$out" | cut -d: -f1)
+    sl_at=$(grep -n "=== agent_workspace status line" <<< "$out" | cut -d: -f1)
+    [[ "$out" == "${before["$p"]}"$'\n'"$block" && "$(grep -c "=== agent_workspace status line" <<< "$out")" -eq 1 \
+       && -n "$end_at" && -n "$sl_at" && "$sl_at" -gt "$end_at" ]] \
+        && pass "opted in, ${p#"$SANDBOX"/}: the layer as before, then the block once, after the layer's end line" \
+        || fail "opted in, ${p#"$SANDBOX"/} (end=$end_at block=$sl_at)"
+done
+out=$(run_hook "$OUTSIDE"); rc=$?
+[[ "$rc" -eq 0 && -z "$out" ]] && pass "opted in, unrelated folder: still silent" || fail "opted in, unrelated folder printed (${out:0:200})"
+
+# The text follows whether the statusLine draws right now: when the record
+# names the status_line_command.sh the statusLine runs, the block is
+# printed only while that is an executable file (one file test).
+SLC="$SANDBOX/sl-cmd/status_line_command.sh"
+mkdir -p "$(dirname "$SLC")"
+printf '#!/bin/sh\n' > "$SLC"; chmod +x "$SLC"
+write_opt_in on "$AS_PATH" ours
+printf 'statusline_command=%s\n' "$SLC" >> "$OPT_IN"
+[[ "$(run_hook "$WSC")" == "$block" ]] && pass "the recorded statusLine command is an executable file: the block is printed" \
+    || fail "recorded statusLine command executable: block not printed"
+chmod -x "$SLC"
+out=$(run_hook "$WSC"); rc=$?
+same=1
+for p in "${places[@]}"; do
+    [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || same=0
+done
+[[ "$rc" -eq 0 && -z "$out" && "$same" -eq 1 ]] && pass "the recorded statusLine command is not executable now: no block anywhere" \
+    || fail "recorded statusLine command not executable (out=${out:0:200})"
+rm -f "$SLC"
+out=$(run_hook "$WSC")
+[[ -z "$out" ]] && pass "the recorded statusLine command is gone now: no block" || fail "recorded statusLine command gone (out=${out:0:200})"
+# A record with no statusline_command= is the user's own statusLine only
+# when it says statusline=yours; an ours or other record without the key
+# (written by an earlier build of this branch) names nothing to test, so
+# nothing is known to draw the line and no block is printed.
+for k in ours other; do
+    write_opt_in on "$AS_PATH" "$k"
+    same=1
+    for p in "${places[@]}"; do
+        [[ "$(run_hook "$p")" == "${before["$p"]}" ]] || same=0
+    done
+    [[ "$same" -eq 1 ]] && pass "statusline=$k with no statusline_command=: no block anywhere" \
+        || fail "statusline=$k with no statusline_command= printed the block"
+done
+write_opt_in on
+
+# Off a registered root, the block follows the one scope function
+# (status_line_in_scope), as the draw scripts and agent_status.sh do: a
+# plain subfolder of the checkout prints it, a folder that does not exist
+# or is outside prints nothing, and a registry that does not parse leaves
+# the checkout in scope (it needs no registry) and the root out of it.
+out=$(run_hook "$WSC/.agent")
+[[ "$out" == "$block" ]] && pass "opted in, a plain subfolder of the checkout: the block only" \
+    || fail "opted in, a subfolder of the checkout (out=${out:0:200})"
+out=$(run_hook "$SANDBOX/no-such-dir"); rc=$?
+[[ "$rc" -eq 0 && -z "$out" ]] && pass "opted in, a cwd that does not exist: silent, exit 0" \
+    || fail "opted in, a missing cwd (rc=$rc out=${out:0:200})"
+cp "$WSC/.agent/projects.local" "$SANDBOX/reg.saved"
+echo 'bad!name single_project /x' > "$WSC/.agent/projects.local"
+out=$(run_hook "$WSC"); rc=$?
+out2=$(run_hook "$PROOT"); rc2=$?
+[[ "$rc" -eq 0 && "$out" == "$block" && "$rc2" -eq 0 && -z "$out2" ]] \
+    && pass "opted in, a registry that does not parse: the checkout still gets the block, the root nothing" \
+    || fail "opted in, a broken registry (rc=$rc out=${out:0:120} rc2=$rc2 out2=${out2:0:120})"
+mv "$SANDBOX/reg.saved" "$WSC/.agent/projects.local"
+
+# A recorded path that is not an executable file, or not a literal path:
+# no block.
+chmod -x "$AS_PATH"
+[[ -z "$(run_hook "$WSC")" && "$(run_hook "$PROOT")" == "${before["$PROOT"]}" ]] \
+    && pass "a recorded agent_status.sh that is not executable: no block" || fail "block printed for a non-executable path"
+chmod +x "$AS_PATH"
+mkdir -p "$SANDBOX/odd path"; cp "$AS_PATH" "$SANDBOX/odd path/agent_status.sh"
+write_opt_in on "$SANDBOX/odd path/agent_status.sh"
+[[ -z "$(run_hook "$WSC")" ]] && pass "a recorded path with a space: no block" || fail "block printed for a path with a space"
+write_opt_in on
+
+# The opt-in file unreadable: no block, exit 0, the layer unchanged.
+chmod 000 "$OPT_IN"
+out=$(run_hook "$WSC"); rc=$?
+out2=$(run_hook "$PROOT"); rc2=$?
+[[ "$rc" -eq 0 && "$rc2" -eq 0 && -z "$out" && "$out2" == "${before["$PROOT"]}" ]] \
+    && pass "an unreadable opt-in file: exit 0, no block, the layer as before" \
+    || fail "unreadable opt-in file (rc=$rc rc2=$rc2 out=${out:0:200})"
+chmod 600 "$OPT_IN"
+rm -f "$OPT_IN"
 
 echo ""
 echo "test_session_start_layer: $PASS passed, $FAIL failed"

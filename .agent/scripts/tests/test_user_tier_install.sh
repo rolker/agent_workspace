@@ -2101,6 +2101,439 @@ for mode in install --check --uninstall; do
 done
 rm -f "$WSC/.agent/projects.local" "$ROOTS/a/$SLJ"
 
+# --------------------------------------- the optional status line (#649) ---
+# In a home of its own, so the cases above and below cannot see each other.
+# SL_INSTALL=<script> runs another checkout copy's installer for one call.
+SLH="$SANDBOX/sl-home"
+mkdir -p "$SLH/.claude"
+srun() {
+    (
+        unset CLAUDE_CONFIG_DIR
+        HOME="$SLH" PATH="${RUN_PATH_PREFIX:+$RUN_PATH_PREFIX:}$STUB_BIN:$PATH" STUB_LOG="$STUB_LOG" TMPDIR="$INST_TMP" \
+            AGENT_WORKSPACE_CLAUDE_BIN="$STUB" bash "${SL_INSTALL:-$INSTALL}" "$@" 2>&1
+    )
+}
+SLS="$SLH/.claude/settings.json"
+SLREC="$SLH/.claude/agent-workspace-status-line"
+SL_AS="$WSC/.agent/scripts/agent_status.sh"
+SL_CMD="$WSC/.agent/scripts/status_line_command.sh"
+sl_backups() { ls -1 "$SLS".agent-workspace-backup.* 2>/dev/null | wc -l; }
+sl_rules_present() {  # exit 0 when both of this checkout's rules are in settings.json
+    jq -e --arg p "$SL_AS" '(.permissions.allow // []) as $h
+        | ($h | index("Bash(\($p):*)")) != null and ($h | index("Bash(\($p))")) != null' "$SLS" >/dev/null
+}
+sl_set() { jq "$@" "$SLS" > "$SLS.tmp" && mv "$SLS.tmp" "$SLS"; }
+# The installer keeps the newest five backups, so a count is taken from a
+# clean slate.
+sl_clear_backups() { rm -f "$SLS".agent-workspace-backup.*; }
+
+# Modes and modifiers: --status-line modifies an install, --no-status-line
+# is a mode of its own, and the two status line modifiers exclude each
+# other (in either order).
+for combo in "--no-status-line --uninstall" "--no-status-line --check" "--no-status-line --status-line" \
+             "--status-line --no-status-line" "--status-line --check" "--status-line-no-text --uninstall" \
+             "--status-line --list-skills" \
+             "--status-line --status-line-no-text" "--status-line-no-text --status-line"; do
+    # shellcheck disable=SC2086  # deliberate word-split argv
+    out="$(srun $combo)"; rc=$?
+    [[ "$rc" -eq 2 && ! -e "$SLS" ]] && pass "'$combo' exits 2, nothing written" || fail "'$combo' (rc=$rc out=${out:0:200})"
+done
+for combo in "--check --no-status-line" "--no-status-line --uninstall"; do
+    # shellcheck disable=SC2086  # deliberate word-split argv
+    out="$(srun $combo)"
+    [[ "$out" == *"--no-status-line"*"mutually exclusive"* || "$out" == *"mutually exclusive"*"--no-status-line"* ]] && [[ "$out" != *"--status-line-off"* ]] \
+        && pass "'$combo': the refusal names --no-status-line, the real flag" || fail "'$combo' refusal text (${out:0:200})"
+done
+out="$(srun --status-line --status-line-no-text)"
+[[ "$out" == *"--status-line and --status-line-no-text are mutually exclusive"* ]] \
+    && pass "the two status line modifiers together: the refusal names both" || fail "refusal text (${out:0:200})"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"not installed -- nothing to remove"* ]] \
+    && pass "--no-status-line on a machine without it: exit 0, nothing to remove" || fail "--no-status-line, nothing there (rc=$rc out=$out)"
+
+# The user tier first, with a key of the user's, so the opt-in's own
+# change can be compared with the file as it was before it.
+echo '{"model": "user-choice", "permissions": {"allow": ["Bash(ls:*)"]}}' > "$SLS"
+srun >/dev/null
+cp "$SLS" "$SANDBOX/sl-before-opt-in.json"
+sl_clear_backups
+b0="$(sl_backups)"
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r '.statusLine.type + " " + .statusLine.command' "$SLS")" == "command $SL_CMD" ]] && sl_rules_present \
+    && pass "--status-line: statusLine set to this checkout's command, the two allow-rules added" \
+    || fail "--status-line (rc=$rc out=${out:0:400})"
+[[ "$(sl_backups)" -eq $((b0 + 1)) ]] && pass "...after one backup" || fail "...took $(( $(sl_backups) - b0 )) backups"
+want_rec="$(printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nstatusline_command=%s\nallow=Bash(%s:*)\nallow=Bash(%s)' "$WSC" "$SL_AS" "$SL_CMD" "$SL_AS" "$SL_AS")"
+[[ "$(grep -v '^#' "$SLREC")" == "$want_rec" ]] \
+    && pass "...and the record holds checkout, agent_status, text, statusline and the two allow= lines" \
+    || fail "...record ($(cat "$SLREC" 2>/dev/null))"
+[[ "$(jq -r .model "$SLS")" == user-choice ]] && jq -e '.permissions.allow | index("Bash(ls:*)") != null' "$SLS" >/dev/null \
+    && pass "...the user's own keys and rules kept" || fail "...lost a user key"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"status line: installed"* && "$out" == *"installed and current"* && "$out" != *"no longer in the manifest"* ]] && sl_rules_present \
+    && pass "--check straight after the opt-in: exit 0, 'status line: installed', its rules not orphans" \
+    || fail "--check after --status-line (rc=$rc out=${out:0:600})"
+# Each of the three scripts the opt-in runs must be executable.
+for s in agent_status.sh status_line_command.sh status_line_lines.sh; do
+    chmod -x "$WSC/.agent/scripts/$s"
+    out="$(srun --check)"; rc=$?
+    chmod +x "$WSC/.agent/scripts/$s"
+    [[ "$rc" -eq 1 && "$out" == *"status line: $WSC/.agent/scripts/$s is missing or not executable"* ]] \
+        && pass "--check: $s not executable is drift, named" || fail "--check, $s not executable (rc=$rc out=${out:0:400})"
+done
+cp "$SLS" "$SANDBOX/sl-s.json"; cp "$SLREC" "$SANDBOX/sl-r"
+b0="$(sl_backups)"
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(sl_backups)" -eq "$b0" ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" && cmp -s "$SLREC" "$SANDBOX/sl-r" \
+    && pass "a second --status-line changes nothing and takes no backup" || fail "second --status-line (rc=$rc backups +$(( $(sl_backups) - b0 )))"
+out="$(srun)"; rc=$?
+[[ "$rc" -eq 0 && "$(sl_backups)" -eq "$b0" ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" && cmp -s "$SLREC" "$SANDBOX/sl-r" \
+    && pass "a plain install on an opted-in machine keeps the opt-in, unchanged" || fail "plain install after the opt-in (rc=$rc)"
+
+# An opt-in file that cannot be read, or a directory in its place: every
+# mode that reads or writes it refuses, naming it, and changes nothing
+# (read as empty it would lose text=off, the other-checkout guard and the
+# recorded rules; a directory would take the record inside it).
+sl_unusable_case() {  # <label>
+    local m ok=1
+    for m in "" "--status-line" "--status-line-no-text" "--no-status-line" "--uninstall" "--check"; do
+        # shellcheck disable=SC2086  # deliberate word-split argv; "" is a plain install
+        out="$(srun $m)"; rc=$?
+        if ! { [[ "$rc" -eq 1 && "$out" == *"$SLREC"*"cannot be read"* ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" \
+               && [[ "$(cat "$SLH/.claude/agent-workspace-root")" == "$WSC" ]]; }; then
+            ok=0; fail "$1: '${m:-install}' (rc=$rc out=${out:0:300})"
+        fi
+    done
+    [[ "$ok" -eq 1 ]] && pass "$1: install, both status line modifiers, --no-status-line, --uninstall and --check refuse, nothing changed"
+}
+chmod 000 "$SLREC"
+if [[ -r "$SLREC" ]]; then
+    echo "  SKIP: an opt-in file with mode 000 is still readable here (root?); the unreadable case did not run"
+else
+    sl_unusable_case "an opt-in file that cannot be read"
+fi
+chmod 644 "$SLREC"
+cmp -s "$SLREC" "$SANDBOX/sl-r" || fail "...the unreadable opt-in file changed"
+mv "$SLREC" "$SANDBOX/sl-r-held"
+mkdir "$SLREC"
+sl_unusable_case "a directory where the opt-in file goes"
+[[ -d "$SLREC" && -z "$(ls -A "$SLREC")" ]] || fail "...something was written into the directory"
+rmdir "$SLREC"; mv "$SANDBOX/sl-r-held" "$SLREC"
+
+# Drift only when recorded and a part is missing or wrong; install repairs.
+sl_set --arg r "Bash($SL_AS:*)" '.permissions.allow -= [$r]'
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"allow-rule(s) for agent_status.sh missing"* ]] \
+    && pass "--check: a recorded allow-rule deleted from settings.json is drift" || fail "missing recorded rule (rc=$rc out=${out:0:400})"
+srun >/dev/null; sl_rules_present && pass "...a plain install puts it back" || fail "...not repaired"
+sl_set 'del(.statusLine)'
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"statusLine is missing"* ]] && pass "--check: statusLine gone while recorded is drift" || fail "statusLine gone (rc=$rc out=${out:0:400})"
+srun >/dev/null
+[[ "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && pass "...a plain install sets it again" || fail "...statusLine not restored"
+sl_set '.statusLine.padding = 2'
+b0="$(sl_backups)"
+out="$(srun --check)"; rc=$?
+out2="$(srun --status-line)"; rc2=$?
+[[ "$rc" -eq 0 && "$out" == *"status line: installed"* && "$rc2" -eq 0 && "$(jq -r .statusLine.padding "$SLS")" == 2 && "$(sl_backups)" -eq "$b0" ]] \
+    && pass "our statusLine with padding added is still ours: installed, kept as it is" || fail "padding (rc=$rc rc2=$rc2 out=${out:0:300})"
+
+# The #394 regression guard: the rewrite stub drops one key and reorders
+# the rest, so this passes by construction; it does not show the real
+# claude CLI keeps statusLine (a documented Claude Code setting, so it
+# should).
+HOME="$SLH" "$CLI_REWRITE"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"status line: installed"* ]] \
+    && pass "after the claude CLI rewrite stub, statusLine and the rules are still recognised (regression guard only)" \
+    || fail "after the rewrite stub (rc=$rc out=${out:0:400})"
+
+# A symlinked settings.json (a dotfiles repository) is written through,
+# the link kept: --no-status-line and --status-line, the tier current (no
+# claude CLI call, whose stub would replace the link).
+sl_set 'del(.statusLine.padding)'
+mkdir -p "$SANDBOX/sl-dotfiles"
+mv "$SLS" "$SANDBOX/sl-dotfiles/settings.json"
+ln -s "$SANDBOX/sl-dotfiles/settings.json" "$SLS"
+out="$(srun --no-status-line)"; rc=$?
+out2="$(srun --status-line)"; rc2=$?
+[[ "$rc" -eq 0 && "$rc2" -eq 0 && -L "$SLS" && "$(jq -r .statusLine.command "$SANDBOX/sl-dotfiles/settings.json")" == "$SL_CMD" ]] \
+    && pass "a symlinked settings.json is written through by both, the link kept" || fail "settings symlink (rc=$rc rc2=$rc2 out=${out2:0:300})"
+rm -f "$SLS"; mv "$SANDBOX/sl-dotfiles/settings.json" "$SLS"
+
+# --no-status-line removes exactly what the opt-in added, in one rewrite.
+sl_set 'del(.statusLine.padding)'
+sl_clear_backups
+b0="$(sl_backups)"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -S . "$SLS")" == "$(jq -S . "$SANDBOX/sl-before-opt-in.json")" && ! -e "$SLREC" && "$(sl_backups)" -eq $((b0 + 1)) ]] \
+    && pass "--no-status-line: settings.json as before the opt-in (jq -S), the record gone, one backup" \
+    || fail "--no-status-line (rc=$rc out=${out:0:400} diff=$(diff <(jq -S . "$SLS") <(jq -S . "$SANDBOX/sl-before-opt-in.json") | head -5))"
+[[ "$(cat "$SLH/.claude/agent-workspace-root")" == "$WSC" && -L "$SLH/.claude/hooks/agent-workspace-session-start.sh" ]] \
+    && pass "...and the rest of the user tier is left" || fail "...--no-status-line removed part of the tier"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" != *"status line"* ]] && pass "...--check then says nothing about a status line" || fail "--check after removal (rc=$rc out=${out:0:300})"
+
+# A user's own statusLine is never changed, and a hint says how to add
+# the two lines to it.
+sl_set '.statusLine = {"type": "command", "command": "bash ~/.claude/my-status.sh"}'
+cp "$SLS" "$SANDBOX/sl-yours-before.json"
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -c .statusLine "$SLS")" == '{"type":"command","command":"bash ~/.claude/my-status.sh"}' \
+   && "$out" == *"your own statusLine is left alone"*"status_line_lines.sh"* ]] && grep -qx 'statusline=yours' "$SLREC" \
+    && pass "--status-line over the user's own statusLine: left alone, a hint printed, recorded as yours" \
+    || fail "user's statusLine (rc=$rc out=${out:0:400})"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"status line: your own status line left alone"* ]] \
+    && pass "...--check: 'your own status line left alone', exit 0" || fail "...--check over the user's statusLine (rc=$rc out=${out:0:400})"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -S . "$SLS")" == "$(jq -S . "$SANDBOX/sl-yours-before.json")" && ! -e "$SLREC" ]] \
+    && pass "...--no-status-line removes the rules and leaves the user's statusLine" || fail "...--no-status-line over the user's statusLine (rc=$rc)"
+
+# Another checkout's statusLine, and one left by a checkout no longer on
+# disk: named and left by install, drift for --check, taken over by --force.
+SL_OTHER="$SANDBOX/sl-other-ws"
+mkdir -p "$SL_OTHER/.agent/scripts" && : > "$SL_OTHER/.agent/user_tier_scripts.txt"
+for case in "foreign|$SL_OTHER|another workspace checkout" "dead|$SANDBOX/gone-ws|not on disk"; do
+    kind="${case%%|*}"; rest="${case#*|}"; odir="${rest%%|*}"; what="${rest#*|}"
+    sl_set --arg c "$odir/.agent/scripts/status_line_command.sh" '.statusLine = {type: "command", command: $c, padding: 1}'
+    out="$(srun --status-line)"; rc=$?
+    [[ "$rc" -eq 0 && "$out" == *"names status_line_command.sh in $odir ($what"*"left in place; re-run with --force"* \
+       && "$(jq -r .statusLine.command "$SLS")" == "$odir/.agent/scripts/status_line_command.sh" ]] && grep -qx 'statusline=other' "$SLREC" \
+        && pass "$kind checkout's statusLine: install names it and leaves it" || fail "$kind statusLine install (rc=$rc out=${out:0:500})"
+    out="$(srun --check)"; rc=$?
+    [[ "$rc" -eq 1 && "$out" == *"$odir"*"--force"* ]] && pass "...--check reports it as drift, naming it" || fail "...$kind --check (rc=$rc out=${out:0:400})"
+    out="$(srun --status-line --force)"; rc=$?
+    [[ "$rc" -eq 0 && "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" && "$(jq -r .statusLine.padding "$SLS")" == 1 ]] && grep -qx 'statusline=ours' "$SLREC" \
+        && pass "...--force takes it over (its other keys kept)" || fail "...$kind --force (rc=$rc out=${out:0:400})"
+done
+
+# Whether the text is printed follows whether the statusLine draws: the
+# command it names must be an executable file. Another checkout's script
+# that is one draws, so the text is on; one that is missing or not
+# executable, like a dead checkout's, draws nothing, so the text is held
+# off (text=held) rather than recorded on, and comes back on once a
+# statusLine draws. The record names the command for the hook's file test.
+SL_DEAD_CMD="$SANDBOX/gone-ws/.agent/scripts/status_line_command.sh"
+SL_OTHER_CMD="$SL_OTHER/.agent/scripts/status_line_command.sh"
+printf '#!/bin/sh\n' > "$SL_OTHER_CMD"; chmod +x "$SL_OTHER_CMD"
+sl_set --arg c "$SL_OTHER_CMD" '.statusLine = {type: "command", command: $c}'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$out" != *"text=held"* ]] && grep -qx 'text=on' "$SLREC" && grep -qxF "statusline_command=$SL_OTHER_CMD" "$SLREC" \
+    && pass "another checkout's statusLine whose script is executable (it draws): text on, its command recorded" \
+    || fail "foreign statusLine text (rc=$rc out=${out:0:400})"
+for broken in "not executable|chmod -x" "missing|rm -f"; do
+    what="${broken%%|*}"; how="${broken#*|}"
+    $how "$SL_OTHER_CMD"
+    out="$(srun --status-line)"; rc=$?
+    [[ "$rc" -eq 0 && "$out" == *"text=held"*"not an executable file"*"nothing draws the status line"* ]] && grep -qx 'text=held' "$SLREC" \
+        && pass "another checkout's statusLine whose script is $what (nothing draws): the text is held, a note says why" \
+        || fail "foreign statusLine, script $what (rc=$rc out=${out:0:500} rec=$(grep '^text=' "$SLREC"))"
+    out="$(srun --check)"; rc=$?
+    [[ "$rc" -eq 1 && "$out" == *"not an executable file, so nothing draws the status line"*"text=held"* ]] \
+        && pass "...--check says nothing draws and the text is held" || fail "...--check, foreign script $what (rc=$rc out=${out:0:500})"
+done
+printf '#!/bin/sh\n' > "$SL_OTHER_CMD"; chmod +x "$SL_OTHER_CMD"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"text=held"*"no longer names another or a dead checkout's script that draws nothing"* ]] \
+    && pass "...the script back: --check reports the held text as drift" || fail "...--check, held while it draws (rc=$rc out=${out:0:500})"
+srun >/dev/null
+grep -qx 'text=on' "$SLREC" && pass "...and a plain install turns the text on" || fail "...plain install, foreign draws again ($(grep '^text=' "$SLREC"))"
+rm -f "$SL_OTHER_CMD"
+sl_set --arg c "$SL_DEAD_CMD" '.statusLine = {type: "command", command: $c}'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"text=held"*"nothing draws the status line"* ]] && grep -qx 'text=held' "$SLREC" \
+    && pass "a dead checkout's statusLine (nothing draws): the text is held off, recorded text=held, a note says why" \
+    || fail "dead statusLine text (rc=$rc out=${out:0:500} rec=$(grep '^text=' "$SLREC"))"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"nothing draws the status line"*"text=held"*"--force"* ]] \
+    && pass "...--check says nothing draws and the text is held, with the --force remedy" || fail "...--check, held (rc=$rc out=${out:0:500})"
+srun >/dev/null
+grep -qx 'text=held' "$SLREC" && pass "...a plain install, still dead: still held" || fail "...plain install, still dead ($(grep '^text=' "$SLREC"))"
+sl_set 'del(.statusLine)'
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"text=held"*"re-run the installer"* ]] \
+    && pass "...--check: held while no dead statusLine is left is drift" || fail "...--check, held without a dead statusLine (rc=$rc out=${out:0:500})"
+srun >/dev/null
+[[ "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && grep -qx 'text=on' "$SLREC" \
+    && pass "...a plain install once the dead statusLine is gone: statusLine set, text on again" \
+    || fail "...plain install after the dead statusLine went ($(grep '^text=' "$SLREC"))"
+sl_set --arg c "$SL_DEAD_CMD" '.statusLine = {type: "command", command: $c}'
+srun --status-line-no-text >/dev/null
+grep -qx 'text=off' "$SLREC" && pass "...--status-line-no-text over a dead statusLine: text=off, as asked" || fail "...no-text over dead ($(grep '^text=' "$SLREC"))"
+out="$(srun --status-line --force)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && grep -qx 'text=on' "$SLREC" \
+    && pass "...--status-line --force: statusLine taken over, text on" || fail "...--force over dead (rc=$rc out=${out:0:400})"
+
+# --uninstall removes the opt-in with the rest, in its one rewrite, and the
+# record only after it.
+mk_fail_shim "$SANDBOX/sl-mv-shim" mv '*/.claude/settings.json'
+cp "$SLS" "$SANDBOX/sl-s.json"
+out="$(RUN_PATH_PREFIX="$SANDBOX/sl-mv-shim" srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"failed to write"* && -f "$SLREC" ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" \
+    && pass "--no-status-line whose settings write fails: exit 1, settings.json unchanged, the record kept" \
+    || fail "--no-status-line, failed write (rc=$rc out=${out:0:300})"
+out="$(RUN_PATH_PREFIX="$SANDBOX/sl-mv-shim" srun --uninstall)"; rc=$?
+[[ "$rc" -eq 1 && -f "$SLREC" ]] && cmp -s "$SLS" "$SANDBOX/sl-s.json" \
+    && pass "--uninstall whose settings write fails: the record kept" || fail "--uninstall, failed write (rc=$rc)"
+rm -f "$SLS".agent-workspace-backup.*
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq 'has("statusLine")' "$SLS")" == false && ! -e "$SLREC" && "$(sl_backups)" -eq 1 ]] && ! sl_rules_present \
+    && pass "--uninstall: statusLine and the rules gone after one backup, then the record" || fail "--uninstall (rc=$rc out=${out:0:400})"
+
+# Another checkout takes the opt-in over with --force, which leaves this
+# checkout's two rules behind (they name this checkout's script). This
+# checkout's --uninstall then removes them, and leaves the other
+# checkout's rules, statusLine and record.
+SL_TAKER="$SANDBOX/sl-taker/ws"
+mkdir -p "$SL_TAKER"
+cp -r "$WSC/.agent" "$WSC/.claude" "$WSC/.claude-plugin" "$SL_TAKER/"
+TAS="$SL_TAKER/.agent/scripts/agent_status.sh"
+srun --status-line >/dev/null
+out="$(SL_INSTALL="$SL_TAKER/.agent/scripts/user_tier_install.sh" srun --status-line --force)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_TAKER" ]] && sl_rules_present \
+    && pass "another checkout's --force takeover of the opt-in leaves this checkout's rules behind" \
+    || fail "takeover by another checkout (rc=$rc out=${out:0:400})"
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_TAKER" \
+   && "$(jq -r .statusLine.command "$SLS")" == "$SL_TAKER/.agent/scripts/status_line_command.sh" ]] \
+    && jq -e --arg p "$SL_AS" '[(.permissions.allow // [])[] | select(contains($p))] == []' "$SLS" >/dev/null \
+    && jq -e --arg a "Bash($TAS:*)" --arg b "Bash($TAS)" '(.permissions.allow // []) as $h | ($h | index($a)) != null and ($h | index($b)) != null' "$SLS" >/dev/null \
+    && pass "...this checkout's --uninstall then removes its own rules, and leaves the other checkout's rules, statusLine and record" \
+    || fail "...--uninstall after another checkout's takeover (rc=$rc out=${out:0:500} allow=$(jq -c '.permissions.allow' "$SLS"))"
+SL_INSTALL="$SL_TAKER/.agent/scripts/user_tier_install.sh" srun --uninstall >/dev/null
+rm -rf "$SANDBOX/sl-taker"
+
+# "statusLine": null is no status line: install sets this checkout's.
+sl_set '.statusLine = null'
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r '.statusLine.type + " " + .statusLine.command' "$SLS")" == "command $SL_CMD" \
+   && "$out" == *"set statusLine in $SLS"* && "$out" != *"your own statusLine"* ]] && grep -qx 'statusline=ours' "$SLREC" \
+    && pass "\"statusLine\": null counts as none: install sets this checkout's, recorded as ours" \
+    || fail "statusLine null (rc=$rc out=${out:0:400})"
+srun --uninstall >/dev/null
+
+# Settings that are not JSON, and a settings symlink.
+echo '{not json' > "$SLS"
+out="$(srun --status-line)"; rc=$?
+out2="$(srun --no-status-line)"; rc2=$?
+[[ "$rc" -eq 1 && "$rc2" -eq 1 && "$(cat "$SLS")" == '{not json' && ! -e "$SLREC" ]] \
+    && pass "settings.json that is not JSON: --status-line and --no-status-line refuse, nothing written" \
+    || fail "unparseable settings (rc=$rc rc2=$rc2)"
+rm -f "$SLS" "$SLS".agent-workspace-backup.*
+
+# A hand-written status line section in the user's CLAUDE.md.
+printf '# Mine\n\nKeep the line current with ~/.claude/bin/agent-status "<work>" "<state>".\n' > "$SLH/.claude/CLAUDE.md"
+cp "$SLH/.claude/CLAUDE.md" "$SANDBOX/sl-claude-md"
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"$SLH/.claude/CLAUDE.md already mentions"*"line(s) 3"*"--status-line-no-text"* && ! -e "$SLREC" && ! -e "$SLS" ]] \
+    && cmp -s "$SLH/.claude/CLAUDE.md" "$SANDBOX/sl-claude-md" \
+    && pass "--status-line with hand-written text in CLAUDE.md: refused, naming the line, nothing written, CLAUDE.md untouched" \
+    || fail "hand-written CLAUDE.md (rc=$rc out=${out:0:400})"
+out="$(srun --status-line-no-text)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r .statusLine.command "$SLS")" == "$SL_CMD" ]] && grep -qx 'text=off' "$SLREC" && sl_rules_present \
+    && cmp -s "$SLH/.claude/CLAUDE.md" "$SANDBOX/sl-claude-md" \
+    && pass "--status-line-no-text: installed with text=off, CLAUDE.md byte-identical" || fail "--status-line-no-text (rc=$rc out=${out:0:400})"
+srun >/dev/null
+grep -qx 'text=off' "$SLREC" && pass "...a plain install keeps text=off" || fail "...plain install changed text"
+srun --uninstall >/dev/null
+rm -f "$SLH/.claude/CLAUDE.md" "$SLS" "$SLS".agent-workspace-backup.*
+
+# A checkout path that is not a literal path: refused, with the path, the
+# reason, and that the rest of the tier installs without the opt-in.
+for odd in "sl odd dir" 'sl$odd'; do
+    oddws="$SANDBOX/$odd/ws"
+    mkdir -p "$oddws"
+    cp -r "$WSC/.agent" "$WSC/.claude" "$WSC/.claude-plugin" "$oddws/"
+    out="$(SL_INSTALL="$oddws/.agent/scripts/user_tier_install.sh" srun --status-line)"; rc=$?
+    [[ "$rc" -eq 1 && "$out" == *"checkout: $oddws"* && "$out" == *"space, a quote or a shell character"* \
+       && "$out" == *"rest of the user tier still installs"* && ! -e "$SLS" && ! -e "$SLREC" && ! -e "$SLH/.claude/agent-workspace-root" ]] \
+        && pass "a checkout path with '${odd//sl/}' in it: --status-line refused, nothing written, the message says the rest installs" \
+        || fail "odd checkout path '$odd' (rc=$rc out=${out:0:500})"
+    rm -rf "${SANDBOX:?}/${odd:?}"
+done
+
+# Another checkout owns the user tier: refused as the rest of the installer
+# refuses. With --force the tier moves here, the opt-in with it, and a note
+# names the other checkout's rules left behind.
+printf '%s' "$SL_OTHER" > "$SLH/.claude/agent-workspace-root"
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"already installed for a different workspace checkout"* && ! -e "$SLREC" ]] \
+    && pass "another checkout owns the tier: --status-line refuses, nothing recorded" || fail "foreign tier (rc=$rc out=${out:0:300})"
+OAS="$SL_OTHER/.agent/scripts/agent_status.sh"
+printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=ours\nallow=Bash(%s)\nallow=Bash(%s:*)\n' "$SL_OTHER" "$OAS" "$OAS" "$OAS" > "$SLREC"
+jq -n --arg a "Bash($OAS)" --arg b "Bash($OAS:*)" '{permissions: {allow: [$a, $b]}}' > "$SLS"
+out="$(srun --force)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^checkout=' "$SLREC")" == "checkout=$WSC" \
+   && "$out" == *"recorded by another checkout ($SL_OTHER)"*"allow-rules stay in $SLS: Bash($OAS) Bash($OAS:*)"* ]] && sl_rules_present \
+    && pass "--force takeover: the opt-in recorded for this checkout, a note lists the other checkout's rules left behind" \
+    || fail "--force takeover of the opt-in (rc=$rc out=${out:0:600})"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" == *"status line: installed"* ]] && pass "...and --check is clean after it" || fail "...--check after takeover (rc=$rc out=${out:0:400})"
+
+# Parts with no record: 'not installed', never 'installed'; the rules are
+# drift as any rule of this checkout outside the manifest is.
+rm -f "$SLREC"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"status line: not installed (no opt-in is recorded"* && "$out" == *"no longer in the manifest"* ]] \
+    && pass "statusLine and rules with no record: --check says not installed, and the rules are drift" \
+    || fail "parts without a record (rc=$rc out=${out:0:500})"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq 'has("statusLine")' "$SLS")" == false ]] && ! sl_rules_present \
+    && pass "...--no-status-line removes them" || fail "...--no-status-line without a record (rc=$rc)"
+rm -rf "$SLH"; mkdir -p "$SLH/.claude"
+
+# A rule for agent_status.sh the user had before opting in is theirs: the
+# record lists only the rule the opt-in added, a re-run keeps it that way,
+# and --no-status-line and --uninstall leave the user's.
+jq -n --arg a "Bash($SL_AS)" '{permissions: {allow: [$a]}}' > "$SLS"
+srun >/dev/null
+out="$(srun --status-line)"; rc=$?
+[[ "$rc" -eq 0 && "$(grep '^allow=' "$SLREC")" == "allow=Bash($SL_AS:*)" ]] && sl_rules_present \
+    && pass "a rule the user had before the opt-in: the record lists only the one the opt-in added" \
+    || fail "user's own rule before the opt-in (rc=$rc record=$(grep '^allow=' "$SLREC" 2>/dev/null | paste -sd' ' -))"
+srun --status-line >/dev/null; srun >/dev/null
+[[ "$(grep '^allow=' "$SLREC")" == "allow=Bash($SL_AS:*)" ]] \
+    && pass "...a re-run and a plain install keep the record to that rule" \
+    || fail "...re-run changed the recorded rules ($(grep '^allow=' "$SLREC" | paste -sd' ' -))"
+out="$(srun --check)"; rc=$?
+[[ "$rc" -eq 0 && "$out" != *"no longer in the manifest"* ]] \
+    && pass "...--check counts the user's rule as no orphan" || fail "...--check with the user's rule (rc=$rc out=${out:0:400})"
+out="$(srun --no-status-line)"; rc=$?
+[[ "$rc" -eq 0 ]] && jq -e --arg a "Bash($SL_AS)" --arg b "Bash($SL_AS:*)" \
+        '(.permissions.allow // []) as $h | ($h | index($a)) != null and ($h | index($b)) == null' "$SLS" >/dev/null \
+    && pass "...--no-status-line removes the added rule and keeps the user's" \
+    || fail "...--no-status-line with the user's rule (rc=$rc allow=$(jq -c '.permissions.allow' "$SLS"))"
+srun --status-line >/dev/null
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 ]] && jq -e --arg a "Bash($SL_AS)" '(.permissions.allow // []) == [$a]' "$SLS" >/dev/null \
+    && pass "...--uninstall removes the added rule and keeps the user's" \
+    || fail "...--uninstall with the user's rule (rc=$rc allow=$(jq -c '.permissions.allow' "$SLS"))"
+rm -rf "$SLH"; mkdir -p "$SLH/.claude"
+
+# --uninstall that cannot delete the record: exit 1, said, never "removed".
+srun --status-line >/dev/null
+mk_fail_shim "$SANDBOX/sl-rm-shim" rm '*/agent-workspace-status-line'
+out="$(RUN_PATH_PREFIX="$SANDBOX/sl-rm-shim" srun --uninstall)"; rc=$?
+[[ "$rc" -eq 1 && "$out" == *"could not remove $SLREC"* && "$out" != *"user tier removed."* && -f "$SLREC" ]] \
+    && pass "--uninstall that cannot delete the opt-in record: exit 1, the failure named" \
+    || fail "--uninstall, record not deleted (rc=$rc out=${out:0:400})"
+rm -rf "$SLH" "$SANDBOX/sl-rm-shim"; mkdir -p "$SLH/.claude"
+
+# A record of another checkout's, while statusLine names this checkout's
+# status_line_command.sh (that checkout's opt-in left it in place, recorded
+# other): --uninstall here leaves statusLine, which that record relies on.
+srun --status-line >/dev/null
+OAS="$SL_OTHER/.agent/scripts/agent_status.sh"
+printf 'checkout=%s\nagent_status=%s\ntext=on\nstatusline=other\nstatusline_command=%s\nallow=Bash(%s)\nallow=Bash(%s:*)\n' \
+    "$SL_OTHER" "$OAS" "$SL_CMD" "$OAS" "$OAS" > "$SLREC"
+out="$(srun --uninstall)"; rc=$?
+[[ "$rc" -eq 0 && "$(jq -r '.statusLine.command // ""' "$SLS")" == "$SL_CMD" && "$(grep '^checkout=' "$SLREC")" == "checkout=$SL_OTHER" \
+   && "$out" == *"statusLine"*"left"* ]] \
+    && pass "--uninstall with another checkout's record: statusLine naming this checkout's script is left, with a note" \
+    || fail "--uninstall, another checkout's record over this statusLine (rc=$rc sl=$(jq -c .statusLine "$SLS") out=${out:0:400})"
+rm -rf "$SLH"
+
 echo ""
 echo "test_user_tier_install: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

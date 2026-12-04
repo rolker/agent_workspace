@@ -18,6 +18,20 @@
 #     are named in this session, the workspace-root idiom, the workspace
 #     layer (rendered from AGENTS.md by a pinned heading list) and the
 #     project layer.
+#   - cwd in the workspace checkout (not under a registered root): no
+#     layer, the checkout's own instructions already load.
+#   The one branch on top (issue 649): on a machine that opted in to the
+#   status line (user_tier_install.sh --status-line, recorded in
+#   ~/.claude/agent-workspace-status-line with text=on), the status line
+#   block (.agent/status_line_instructions.md, the recorded agent_status.sh
+#   path put in) follows the layer under a registered root, and is all that
+#   is printed in the workspace checkout, while the status_line_command.sh
+#   the record names (statusline_command=) is an executable file. Outside
+#   both it is never printed.
+#   Without the opt-in, or with any other text= (off, or held: the
+#   installer's record while statusLine names a status_line_command.sh
+#   that is not an executable file, so nothing draws the line), the output is what it was before the
+#   branch existed, in all three places.
 #
 # This hook does not deliver the workspace SKILLS. They come from the
 # agent-workspace Claude Code plugin, which user_tier_install.sh enables
@@ -35,7 +49,8 @@
 #   - the workspace checkout's repository: the checkout's tracked
 #     .claude/settings.json sets the plugin to false, so a session at the
 #     checkout's root or in a worktree of it lists each shipped skill once,
-#     bare (this hook is silent there: no registered root). A session
+#     bare (this hook prints no layer there: no registered root; on a
+#     machine opted in to the status line, only its block). A session
 #     started in a subdirectory of the checkout -- a plain subdirectory, or
 #     a registered root inside its tree with no .git of its own, where this
 #     hook does print -- lists each shipped skill under both names, bare
@@ -72,11 +87,59 @@ fi
 # shellcheck source=../../.agent/scripts/_project_registry.sh
 source "$WS_ROOT/.agent/scripts/_project_registry.sh" 2>/dev/null || exit 0
 
+# --- the optional status line (issue 649) ----------------------------------
+# Prints the status line block for <dir> on an opted-in machine with
+# text=on, when the recorded statusline_command (the status_line_command.sh
+# the statusLine named at the last installer run; none only for a user's
+# own statusLine, recorded statusline=yours) is an executable file now, when <dir> is in the status line's
+# scope (status_line_in_scope, the one scope function the draw scripts and
+# agent_status.sh use too) and the recorded agent_status.sh is an
+# executable file at a literal absolute path (the installer refuses any
+# other, so the printed command needs no quoting); nothing otherwise, and
+# nothing on any read error. Without the opt-in it returns after one file
+# test, before any scope work. settings.json itself is not read here: a
+# statusLine changed by hand since the last installer run is followed only
+# as far as that file test goes (--check reports the rest; re-run the
+# installer).
+STATUS_TEXT_FILE="$WS_ROOT/.agent/status_line_instructions.md"
+status_line_block() {  # <dir>
+    local path text cmd bad='[][[:space:]'"'"'"$~\;&|<>()`*?{}!#]'
+    # shellcheck source=../../.agent/scripts/_status_line_scope.sh
+    source "$WS_ROOT/.agent/scripts/_status_line_scope.sh" 2>/dev/null || return 0
+    [[ -f "$STATUS_LINE_OPT_IN_FILE" ]] || return 0
+    [[ "$(status_line_opt_in_value text 2>/dev/null)" == on ]] || return 0
+    # Only while the statusLine draws: the command it named at the last
+    # installer run must be an executable file now. None recorded is the
+    # user's own statusLine, theirs to keep drawing, only when the record
+    # says statusline=yours; an ours or other record without the key (an
+    # earlier build's) names nothing that is known to draw.
+    cmd="$(status_line_opt_in_value statusline_command 2>/dev/null)"
+    if [[ -z "$cmd" ]]; then
+        [[ "$(status_line_opt_in_value statusline 2>/dev/null)" == yours ]] || return 0
+    else
+        [[ -f "$cmd" && -x "$cmd" ]] || return 0
+    fi
+    status_line_in_scope "$WS_ROOT" "$1" || return 0
+    path="$(status_line_opt_in_value agent_status 2>/dev/null)" || return 0
+    [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 0
+    [[ "$path" =~ $bad ]] && return 0
+    [[ -f "$STATUS_TEXT_FILE" ]] || return 0
+    text="$(cat "$STATUS_TEXT_FILE" 2>/dev/null)" || return 0
+    [[ -n "$text" ]] || return 0
+    printf '%s\n' "${text//"{{AGENT_STATUS}}"/$path}"
+}
+
 # The root that owns the cwd, including a worktree in a root's worktrees=
 # directory outside its hosting dir -- the same resolution session_root.sh
 # uses (registry_resolve_session_dir).
-ENTRY="$(registry_resolve_session_dir "$WS_ROOT" "$CWD" 2>/dev/null)" || exit 0
-[[ -n "$ENTRY" ]] || exit 0
+ENTRY="$(registry_resolve_session_dir "$WS_ROOT" "$CWD" 2>/dev/null)" || ENTRY=""
+if [[ -z "$ENTRY" ]]; then
+    # No registered root. In the workspace checkout (or a worktree under it)
+    # its own layer already loads, so only the status line block; on this
+    # path the scope function lets it through there and nowhere else.
+    status_line_block "$CWD"
+    exit 0
+fi
 
 IFS=$'\t' read -r P_NAME P_TYPE P_PATH <<< "$ENTRY"
 [[ -n "$P_NAME" ]] || exit 0
@@ -256,4 +319,5 @@ if [[ -f "$PROJECT_CLAUDE" ]]; then
 fi
 
 echo "=== end agent_workspace session layer ==="
+status_line_block "$CWD"
 exit 0

@@ -74,6 +74,60 @@
 #   (Before ADR-0018, item 5 was a symlink per skill in ~/.claude/skills/.
 #   Those links were global to the machine and shadowed a project's own
 #   same-named skills. Install removes any left behind; --check reports them.)
+#   6. Optional, only with --status-line (issue 649): the status line. One
+#      file, ~/.claude/agent-workspace-status-line, is both the opt-in and
+#      its record, flat key=value lines: checkout=<this checkout>,
+#      agent_status=<absolute path of .agent/scripts/agent_status.sh>,
+#      text=on|off|held, statusline=ours|yours|other (what `statusLine` in
+#      settings.json is: this checkout's status_line_command.sh, the user's
+#      own, or another or a moved checkout's left in place),
+#      statusline_command=<the status_line_command.sh it names> (not for
+#      the user's own), and one allow=<rule> line per allow-rule the opt-in
+#      added (a rule the user had before opting in is not listed, and no
+#      removal takes it out). In settings.json
+#      it adds two allow-rules for agent_status.sh (outside the manifest,
+#      recorded only in that file) and sets `statusLine` to
+#      {"type": "command", "command": "<checkout>/.agent/scripts/
+#      status_line_command.sh"} only when there is none (no key, or
+#      `null`). A `statusLine` is this checkout's when its type is
+#      "command" and its command is exactly a literal
+#      <dir>/.agent/scripts/status_line_command.sh with <dir> this checkout
+#      (dir_class, below; other keys such as `padding` do not change that).
+#      Another or a dead checkout's is left in place with a note naming it
+#      (install still exits 0), --check reports it as drift, and --force
+#      takes it over. One left in place whose status_line_command.sh is not
+#      an executable file (a dead checkout's, or another checkout's without
+#      the script or its x bit) draws nothing, so while it is left the text
+#      the opt-in asked for is recorded text=held: no instructions are
+#      printed, and the next run that finds a statusLine that draws records
+#      text=on again (text=off, when asked for, stays off).
+#      Anything else is the user's and is never changed (install prints
+#      how to call status_line_lines.sh from it). With the file present and
+#      text=on, the SessionStart hook prints the status line instructions
+#      in the workspace checkout and under registered roots, while the
+#      recorded statusline_command (if any) is an executable file; it does
+#      not read settings.json, so a statusLine changed by hand since the
+#      last run is followed only that far (--check reports it). The opt-in is refused
+#      (exit 1, nothing changed) when this checkout's path is not a literal
+#      path (a space, quote or shell character: the instructions print it
+#      unquoted, and the allow-rule must match it), and --status-line (not
+#      --status-line-no-text) when ~/.claude/CLAUDE.md already mentions
+#      agent-status or agent_status: a hand-written section would be a
+#      second copy of the text. A plain install on an opted-in machine
+#      re-applies the record and never drops it; --no-status-line and
+#      --uninstall remove the recorded rules and, when it is this
+#      checkout's, `statusLine`, in the one settings rewrite, and only then
+#      delete the file. A record made by another checkout (its --force
+#      takeover) is that checkout's: --no-status-line refuses it, and
+#      --uninstall leaves it, its rules and a statusLine naming this
+#      checkout's script (that record may rely on it), but still removes
+#      this checkout's own two rules, which the takeover left behind. With
+#      no record, both remove this checkout's two rules. Something
+#      at the file's path that is not a readable file (a directory, a file
+#      without read permission) makes every mode but --list-skills and
+#      --generate-plugin-manifest refuse (exit 1, nothing changed).
+#      ~/.claude/agent-status/, where agent_status.sh
+#      writes, is left (its files prune themselves after 7 days).
 #
 # Hook commands in ~/.claude/settings.json are recognised by their path, one
 # command at a time, because the `claude plugin` commands rewrite that file
@@ -118,19 +172,39 @@
 #
 # Modes:
 #   (default)            install or repair; idempotent, safe to re-run
+#     --status-line      with an install: also opt in to the status line
+#                        (item 6), or repair it; idempotent.
+#     --status-line-no-text
+#                        the same, recorded with text=off: the scripts,
+#                        the allow-rules and `statusLine` install, and the
+#                        SessionStart hook prints no status line text (for
+#                        a machine whose own CLAUDE.md already says it).
+#                        Both are modifiers of install, like --force: with
+#                        any mode they exit 2, and with each other too.
 #   --check              report drift. Exits 0 with a one-line note when the
 #                        user tier is simply not installed -- `make validate`
 #                        must stay green on a machine that never installed
-#                        it. Exits 1 on drift when it IS installed.
+#                        it. Exits 1 on drift when it IS installed. With the
+#                        status line recorded or its parts found it prints
+#                        one more line, `status line: installed`, `status
+#                        line: your own status line left alone` or `status
+#                        line: not installed`; drift only when the opt-in is
+#                        recorded and a part is missing or wrong.
 #   --check --require    also exit 1 when it is not installed, for a machine
 #                        that expects it.
 #   --uninstall          remove this checkout's hook commands and
 #                        allow-rules, the plugin at user scope when this
 #                        checkout declared it there, and every per-root
 #                        entry install would migrate (another checkout's
-#                        is left alone). An entry it cannot remove -- no
+#                        is left alone), and the status line opt-in as
+#                        --no-status-line does. An entry it cannot remove -- no
 #                        CLI, or a root the CLI is not run in -- is an
 #                        error naming the removal by hand.
+#   --no-status-line     remove the status line opt-in (item 6) and only
+#                        it; the rest of the tier stays. Removes the
+#                        recorded allow-rules and this checkout's
+#                        `statusLine`, then the record. Refuses (exit 1) a
+#                        record made by another checkout.
 #   --list-skills        print the skills the plugin exposes (session_scope
 #                        project|both), one per line.
 #   --generate-plugin-manifest
@@ -205,15 +279,29 @@ TAG="$WS_ROOT"
 MODE=""
 REQUIRE=false
 FORCE=false
+STATUS_FLAG=""   # on (--status-line) or no-text (--status-line-no-text)
+mode_flag() {  # <mode>: the flag that selects it
+    case "$1" in
+        status-line-off) echo "--no-status-line" ;;
+        *)               echo "--$1" ;;
+    esac
+}
 set_mode() {
     if [[ -n "$MODE" && "$MODE" != "$1" ]]; then
-        echo "ERROR: --$1 and --$MODE are mutually exclusive; pick one" >&2
+        echo "ERROR: $(mode_flag "$1") and $(mode_flag "$MODE") are mutually exclusive; pick one" >&2
         exit 2
     fi
     MODE="$1"
 }
+set_status_flag() {  # on | no-text
+    if [[ -n "$STATUS_FLAG" && "$STATUS_FLAG" != "$1" ]]; then
+        echo "ERROR: --status-line and --status-line-no-text are mutually exclusive; pick one" >&2
+        exit 2
+    fi
+    STATUS_FLAG="$1"
+}
 usage_line() {
-    echo "usage: user_tier_install.sh [--force] | --check [--require] | --uninstall | --list-skills | --generate-plugin-manifest" >&2
+    echo "usage: user_tier_install.sh [--force] [--status-line | --status-line-no-text] | --check [--require] | --uninstall | --no-status-line | --list-skills | --generate-plugin-manifest" >&2
 }
 while [[ $# -gt 0 ]]; do
     arg="$1"
@@ -222,6 +310,9 @@ while [[ $# -gt 0 ]]; do
         --check)       set_mode check ;;
         --require)     REQUIRE=true ;;
         --force)       FORCE=true ;;
+        --status-line) set_status_flag on ;;
+        --status-line-no-text) set_status_flag no-text ;;
+        --no-status-line) set_mode status-line-off ;;
         --uninstall)   set_mode uninstall ;;
         --list-skills) set_mode list-skills ;;
         --generate-plugin-manifest) set_mode generate-plugin-manifest ;;
@@ -241,12 +332,23 @@ if [[ "$REQUIRE" == true && "$MODE" != "check" ]]; then
     echo "ERROR: --require is only meaningful with --check" >&2
     exit 2
 fi
+# The status line flags modify an install (like --force); --no-status-line
+# is a mode of its own, so it excludes them the way modes exclude each other.
+if [[ -n "$STATUS_FLAG" && "$MODE" != "install" ]]; then
+    _sl_flag="--status-line"; [[ "$STATUS_FLAG" == no-text ]] && _sl_flag="--status-line-no-text"
+    if [[ "$MODE" == "status-line-off" ]]; then
+        echo "ERROR: --no-status-line and $_sl_flag are mutually exclusive; pick one" >&2
+    else
+        echo "ERROR: $_sl_flag modifies an install; it does not go with --$MODE" >&2
+    fi
+    exit 2
+fi
 
 # jq is needed only by the modes that read or merge settings.json. Checking
 # it up front made `make validate` exit 3 on a jq-less machine -- the exact
 # case this script's --check is supposed to keep green.
 case "$MODE" in
-    install|check|uninstall|generate-plugin-manifest)
+    install|check|uninstall|status-line-off|generate-plugin-manifest)
         if ! command -v jq >/dev/null 2>&1; then
             if [[ "$MODE" == "check" ]]; then
                 echo "agent_workspace user tier: jq not installed -- cannot check (install jq to enable this check)"
@@ -627,6 +729,118 @@ config_dir_note() {
     echo "  NOTE: CLAUDE_CONFIG_DIR is set ($CLAUDE_CONFIG_DIR): the plugin's user-scope entries and machine-level record are read there, but the rest of the user tier lives in $CLAUDE_DIR, which a claude CLI with CLAUDE_CONFIG_DIR set does not read"
 }
 
+# ------------------------------------------- the status line (item 6) ---
+# shellcheck source=_status_line_scope.sh
+source "$SCRIPT_DIR/_status_line_scope.sh"
+STATUS_FILE="$STATUS_LINE_OPT_IN_FILE"
+AGENT_STATUS_PATH="$WS_ROOT/.agent/scripts/agent_status.sh"
+STATUS_LINE_CMD="$WS_ROOT/.agent/scripts/status_line_command.sh"
+STATUS_LINES_SCRIPT="$WS_ROOT/.agent/scripts/status_line_lines.sh"
+USER_CLAUDE_MD="$CLAUDE_DIR/CLAUDE.md"
+
+# The two allow-rules the opt-in adds, for this checkout, as a JSON array.
+status_rules_json() {
+    jq -cn --arg p "$AGENT_STATUS_PATH" '["Bash(\($p):*)", "Bash(\($p))"]'
+}
+
+# The allow= lines of the record, as a JSON array ([] without a record).
+recorded_status_rules_json() {
+    [[ -f "$STATUS_FILE" ]] || { echo '[]'; return 0; }
+    { grep -E '^allow=' "$STATUS_FILE" || true; } | sed -e 's/^allow=//' -e 's/\r$//' | jq -R . | jq -cs .
+}
+
+# The status line rules a removal takes out (--no-status-line, and
+# --uninstall when the record is this checkout's or there is none): with a
+# record, exactly its allow= lines, the rules the opt-in added (a rule the
+# user had before opting in is not among them); without one, this
+# checkout's two, as nothing tells whose they are.
+status_rules_to_remove_json() {
+    if [[ -f "$STATUS_FILE" ]]; then
+        recorded_status_rules_json
+    else
+        status_rules_json
+    fi
+}
+
+# Which checkout the record names ("" without one).
+recorded_status_checkout() {
+    status_line_opt_in_value checkout 2>/dev/null || true
+}
+
+# Whose is `statusLine`? Prints "<class>\t<dir>": absent (no key, or null), self
+# (this checkout's status_line_command.sh), foreign or dead (another
+# checkout's, or one no longer on disk; <dir> names it), yours (anything
+# else). Only .type and .command are read (header, item 6).
+statusline_class() {  # <settings json>
+    local t c dir
+    t="$(jq -r 'if (has("statusLine") | not) or .statusLine == null then "<absent>"
+               elif (.statusLine | type) == "object" then (.statusLine.type // "" | tostring)
+               else "<other>" end' <<< "$1")" || return 1
+    if [[ "$t" == "<absent>" ]]; then
+        printf 'absent\t\n'
+        return 0
+    fi
+    c="$(jq -r '.statusLine | if type == "object" then (.command // "" | if type == "string" then . else "" end) else "" end' <<< "$1")" || return 1
+    if [[ "$t" == command && "$c" == /* ]] && ! [[ "$c" =~ $NOT_LITERAL_RE ]] \
+         && [[ "$c" =~ ^(/.*)/\.agent/scripts/status_line_command\.sh$ ]]; then
+        dir="${BASH_REMATCH[1]}"
+        case "$(dir_class "$dir")" in
+            self)    printf 'self\t%s\n' "$dir" ;;
+            foreign) printf 'foreign\t%s\n' "$dir" ;;
+            dead)    printf 'dead\t%s\n' "$dir" ;;
+            *)       printf 'yours\t\n' ;;
+        esac
+    else
+        printf 'yours\t\n'
+    fi
+}
+
+# The jq that removes the opt-in from a settings file: the rules in $srules
+# from permissions.allow, and statusLine when $drop_sl. Used by
+# --no-status-line and --uninstall (there inside its one rewrite).
+STATUS_REMOVE_JQ='
+    (if (.permissions.allow? // null) != null then
+        .permissions.allow |= map(select(. as $a | ($srules | index($a)) == null))
+     else . end)
+    | (if $drop_sl then del(.statusLine) else . end)'
+
+# Does a status_line_command.sh path draw? Only when it is an executable
+# file: a dead checkout's is not on disk, and another checkout may lack the
+# script or have it without the x bit. Both draw nothing.
+statusline_draws() {  # <path of a status_line_command.sh>
+    [[ -f "$1" && -x "$1" ]]
+}
+
+# The record's text, for this checkout. <text> on|off, <statusline>
+# ours|yours|other. The allow= lines are SL_RECORD_RULES: the rules the
+# opt-in added, never one the user had before it.
+status_record_text() {  # <text> <statusline> [<statusline command>]
+    local r
+    printf '# agent_workspace status line opt-in (user_tier_install.sh --status-line).\n'
+    printf '# Removed by user_tier_install.sh --no-status-line or --uninstall.\n'
+    printf 'checkout=%s\n' "$WS_ROOT"
+    printf 'agent_status=%s\n' "$AGENT_STATUS_PATH"
+    printf 'text=%s\n' "$1"
+    printf 'statusline=%s\n' "$2"
+    [[ -z "${3:-}" ]] || printf 'statusline_command=%s\n' "$3"
+    while IFS= read -r r; do
+        printf 'allow=%s\n' "$r"
+    done < <(jq -r '.[]' <<< "$SL_RECORD_RULES")
+}
+
+# Is this checkout's path usable in the opt-in? The instructions print it
+# unquoted and the allow-rule names it literally, so it must be a literal
+# path (NOT_LITERAL_RE, the rule hook commands are classified by).
+status_path_literal() {
+    ! [[ "$WS_ROOT" =~ $NOT_LITERAL_RE ]]
+}
+
+# How a user with their own status line adds the two lines (install prints
+# it when their statusLine is left alone).
+status_lines_hint() {
+    echo "  your own statusLine is left alone; to add this terminal's two status lines to it, pipe its input through $STATUS_LINES_SCRIPT from your script, e.g.: input=\"\$(cat)\"; ...; printf '%s' \"\$input\" | $STATUS_LINES_SCRIPT"
+}
+
 # ------------------------------------------------------------- list mode ---
 if [[ "$MODE" == "list-skills" ]]; then
     selected_skills
@@ -658,6 +872,15 @@ if [[ "$MODE" == "generate-plugin-manifest" ]]; then
     fi
     echo "Wrote $(jq length <<< "$skills_json") skill path(s) to $PLUGIN_MANIFEST"
     exit 0
+fi
+
+# The status line opt-in file, when something is at its path, must be a
+# readable file. Read as empty, an unreadable one would lose text=off, the
+# other-checkout guard and the recorded rules, and a directory would take
+# the record inside it; every other mode refuses before it changes anything.
+if [[ -e "$STATUS_FILE" ]] && ! [[ -f "$STATUS_FILE" && -r "$STATUS_FILE" ]]; then
+    echo "ERROR: $STATUS_FILE (the status line opt-in) cannot be read: it is $([[ -d "$STATUS_FILE" ]] && echo "a directory" || { [[ -f "$STATUS_FILE" ]] && echo "a file without read permission" || echo "not a regular file"; }) -- nothing changed; fix or remove it, then run this again" >&2
+    exit 1
 fi
 
 # ------------------------------------------------- legacy skill symlinks ---
@@ -1126,8 +1349,62 @@ plugin_anywhere() {
     return 1
 }
 
+# ------------------------------------------------------ --no-status-line ---
+# Remove the status line opt-in (item 6) and nothing else: the recorded
+# allow-rules (this checkout's two when there is no record) and, when it is
+# this checkout's, statusLine, in one settings rewrite after one backup;
+# the record is deleted only after that write, so a failed write leaves it
+# and the next run still knows the rules.
+if [[ "$MODE" == "status-line-off" ]]; then
+    require_parseable_settings || exit 1
+    sl_rec_checkout="$(recorded_status_checkout)"
+    if [[ -f "$STATUS_FILE" && -n "$sl_rec_checkout" && "$sl_rec_checkout" != "$WS_ROOT" ]]; then
+        echo "ERROR: the status line opt-in in $STATUS_FILE was recorded by another checkout ($sl_rec_checkout), not this one ($WS_ROOT) -- run --no-status-line from that checkout; nothing changed" >&2
+        exit 1
+    fi
+    sl_settings="$(read_settings)"
+    sl_class="$(statusline_class "$sl_settings")" || {
+        echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
+        exit 1
+    }
+    sl_rules="$(status_rules_to_remove_json)" || {
+        echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
+        exit 1
+    }
+    sl_drop=false
+    [[ "${sl_class%%$'\t'*}" == self ]] && sl_drop=true
+    sl_new="$(jq --argjson srules "$sl_rules" --argjson drop_sl "$sl_drop" "$STATUS_REMOVE_JQ" <<< "$sl_settings")" || {
+        echo "ERROR: could not build the rewrite of $SETTINGS (jq failed: see above) -- nothing changed" >&2
+        exit 1
+    }
+    sl_changed=false
+    [[ -f "$SETTINGS" && "$(jq -S . <<< "$sl_new")" != "$(jq -S . <<< "$sl_settings")" ]] && sl_changed=true
+    if [[ "$sl_changed" == false && ! -f "$STATUS_FILE" ]]; then
+        echo "agent_workspace status line: not installed -- nothing to remove"
+        exit 0
+    fi
+    if [[ "$sl_changed" == true ]]; then
+        backup_settings || { echo "ERROR: could not back up $SETTINGS -- not proceeding; nothing changed" >&2; exit 1; }
+        write_settings <<< "$sl_new" || {
+            echo "ERROR: failed to write $SETTINGS -- nothing changed (the backup above is a copy of it); $STATUS_FILE is kept" >&2
+            exit 1
+        }
+        echo "  removed the status line's allow-rules$([[ "$sl_drop" == true ]] && echo " and statusLine") from $SETTINGS"
+    fi
+    case "${sl_class%%$'\t'*}" in
+        yours) echo "  your own statusLine is left as it is" ;;
+        foreign|dead) echo "  statusLine names another or a moved checkout's script (${sl_class#*$'\t'}) -- left as it is" ;;
+    esac
+    if [[ -f "$STATUS_FILE" ]]; then
+        rm -f "$STATUS_FILE" || { echo "ERROR: could not remove $STATUS_FILE" >&2; exit 1; }
+        echo "  removed $STATUS_FILE"
+    fi
+    echo "agent_workspace status line removed; the rest of the user tier is unchanged."
+    exit 0
+fi
+
 if [[ "$MODE" == "uninstall" ]]; then
-    if [[ ! -e "$ROOT_FILE" && ! -e "$SESSION_HOOK_LINK" && ! -f "$SETTINGS" ]] && ! plugin_anywhere; then
+    if [[ ! -e "$ROOT_FILE" && ! -e "$SESSION_HOOK_LINK" && ! -f "$SETTINGS" && ! -e "$STATUS_FILE" ]] && ! plugin_anywhere; then
         echo "agent_workspace user tier: nothing installed at $CLAUDE_DIR"
         exit 0
     fi
@@ -1148,8 +1425,41 @@ if [[ "$MODE" == "uninstall" ]]; then
             echo "ERROR: could not read the allow-rules this checkout wrote ($RULES_FILE) -- nothing changed" >&2
             exit 1
         }
+        # The status line opt-in (item 6), in the same rewrite. When the
+        # record is this checkout's, or there is none: the rules
+        # --no-status-line removes, and statusLine when it is this
+        # checkout's. A record made by another checkout is left whole (its
+        # rules and file), as its hook commands are, and so is a statusLine
+        # naming this checkout's script, which that record may rely on;
+        # this checkout's two rules still go (that checkout's --force
+        # takeover left them behind, and its record no longer tells whether
+        # the user had them first).
+        uninstall_drop_sl=false
+        uninstall_sl_rec="$(recorded_status_checkout)"
+        uninstall_sl_ours=false
+        [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]] && uninstall_sl_ours=true
+        if [[ "$uninstall_sl_ours" == true ]]; then
+            uninstall_srules="$(status_rules_to_remove_json)" || {
+                echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
+                exit 1
+            }
+        else
+            uninstall_srules="$(status_rules_json)"
+        fi
+        uninstall_slc="$(statusline_class "$uninstall_settings")" || {
+            echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
+            exit 1
+        }
+        if [[ "${uninstall_slc%%$'\t'*}" == self ]]; then
+            if [[ "$uninstall_sl_ours" == true ]]; then
+                uninstall_drop_sl=true
+            else
+                uninstall_sl_left_note="  NOTE: statusLine in $SETTINGS names this checkout's status_line_command.sh, and the status line opt-in was recorded by another checkout ($uninstall_sl_rec), which relies on it -- left in place; that checkout's --no-status-line or --uninstall, or its installer with --status-line --force, deals with it"
+            fi
+        fi
         uninstall_merged="$(jq --arg tag "$TAG" --argjson force false --argjson dead false \
             --argjson cls "$uninstall_cls" \
+            --argjson srules "$uninstall_srules" --argjson drop_sl "$uninstall_drop_sl" \
             --argjson rules "$uninstall_rules" "$PRUNE_JQ_DEFS"'
             .hooks //= {} |
             .hooks |= with_entries(
@@ -1159,6 +1469,7 @@ if [[ "$MODE" == "uninstall" ]]; then
             if (.permissions.allow? // null) != null then
                 .permissions.allow |= map(select(. as $a | ($rules | index($a)) == null))
             else . end
+            | '"$STATUS_REMOVE_JQ"'
         ' <<< "$uninstall_settings")" || {
             echo "ERROR: could not build the rewrite of $SETTINGS (jq failed: see above) -- nothing changed" >&2
             exit 1
@@ -1169,6 +1480,7 @@ if [[ "$MODE" == "uninstall" ]]; then
             exit 1
         }
         echo "  removed this checkout's hook commands and allow-rules from $SETTINGS"
+        [[ -z "${uninstall_sl_left_note:-}" ]] || echo "$uninstall_sl_left_note"
     fi
     [[ -f "$ROOT_FILE" ]] && [[ "$(cat "$ROOT_FILE")" == "$WS_ROOT" ]] && rm -f "$ROOT_FILE" \
         && echo "  removed $ROOT_FILE"
@@ -1223,8 +1535,23 @@ if [[ "$MODE" == "uninstall" ]]; then
     # find rules written by an earlier manifest generation, and a failed
     # rewrite exited above with the file still here.
     [[ -f "$RULES_FILE" ]] && rm -f "$RULES_FILE" && echo "  removed $RULES_FILE"
+    # The status line record, for the same reason only now; another
+    # checkout's is left for that checkout's --uninstall.
+    if [[ -f "$STATUS_FILE" ]]; then
+        uninstall_sl_rec="$(recorded_status_checkout)"
+        if [[ -z "$uninstall_sl_rec" || "$uninstall_sl_rec" == "$WS_ROOT" ]]; then
+            if rm -f "$STATUS_FILE"; then
+                echo "  removed $STATUS_FILE"
+            else
+                echo "  ERROR: could not remove $STATUS_FILE (the status line opt-in record); settings.json no longer holds what it names -- delete it by hand" >&2
+                uninstall_rc=1
+            fi
+        else
+            echo "  NOTE: $STATUS_FILE was recorded by another checkout ($uninstall_sl_rec) -- left for that checkout's --uninstall or --no-status-line"
+        fi
+    fi
     if [[ "$uninstall_rc" -ne 0 ]]; then
-        echo "agent_workspace user tier removed, except the plugin entries named above." >&2
+        echo "agent_workspace user tier: not all removed -- see the errors above." >&2
         exit 1
     fi
     echo "agent_workspace user tier removed."
@@ -1257,6 +1584,8 @@ if [[ "$MODE" == "check" ]]; then
             exit 1
         fi
         echo "agent_workspace user tier: not installed (optional; run .agent/scripts/user_tier_install.sh to enable project sessions)"
+        [[ -f "$STATUS_FILE" ]] \
+            && echo "  status line: not installed ($STATUS_FILE is left from an earlier install; run the installer with --status-line to install it, or --no-status-line to remove it)"
         exit 0
     fi
 
@@ -1395,16 +1724,92 @@ if [[ "$MODE" == "check" ]]; then
     fi
 
     # Rules recorded by an earlier generation that the current manifest no
-    # longer names: still in settings.json, no longer wanted.
-    orphan_rules="$(jq -r --argjson want "$(allow_rules_json)" '
+    # longer names: still in settings.json, no longer wanted. The status
+    # line's rules are not in the manifest but in its record (item 6), so
+    # the recorded ones are not orphans.
+    orphan_srec="$(recorded_status_rules_json)"
+    # While the opt-in is recorded, this checkout's two status rules are
+    # wanted, the user's own one included (the record lists only the added).
+    [[ -f "$STATUS_FILE" ]] && orphan_srec="$(jq -cn --argjson a "$orphan_srec" --argjson b "$(status_rules_json)" '$a + $b')"
+    orphan_rules="$(jq -r --argjson want "$(allow_rules_json)" --argjson srec "$orphan_srec" '
         (.permissions.allow // []) as $have
-        | [$want[]] as $w
+        | ([$want[]] + $srec) as $w
         | [$have[] | . as $r | select(($w | index($r)) == null)
            | select(startswith("Bash(" + $ENV.WS_ROOT_PREFIX))] | .[]
     ' <<< "$settings" 2>/dev/null)"
     if [[ -n "$orphan_rules" ]]; then
         n=$(grep -c . <<< "$orphan_rules")
         note "$n allow-rule(s) for this checkout are no longer in the manifest (re-run the installer, or --uninstall to clear them)"
+    fi
+
+    # The status line (item 6): one line when the opt-in is recorded or a
+    # part of it is found; drift only when it is recorded and a part is
+    # missing or wrong. Not installed is never drift.
+    sl_class="$(statusline_class "$settings")" || { echo "ERROR: could not read statusLine in $SETTINGS (jq failed)" >&2; exit 1; }
+    sl_kind="${sl_class%%$'\t'*}"
+    sl_dir="${sl_class#*$'\t'}"
+    if [[ -f "$STATUS_FILE" ]]; then
+        sl_rec="$(recorded_status_checkout)"
+        sl_bad=0
+        sl_note() { note "status line: $1"; sl_bad=1; }
+        if [[ "$sl_rec" != "$WS_ROOT" ]]; then
+            sl_note "the opt-in in $STATUS_FILE is recorded for ${sl_rec:-no checkout}, not this one (re-run the installer: it records it for this checkout)"
+        else
+            sl_text="$(status_line_opt_in_value text 2>/dev/null || true)"
+            [[ "$sl_text" == on || "$sl_text" == off || "$sl_text" == held ]] \
+                || sl_note "text= in $STATUS_FILE is '${sl_text}', not on, off or held (re-run the installer)"
+            # What the statusLine names now, and whether it draws: the
+            # record's statusline_command= must match it (the hook tests
+            # that path), and held must mean that nothing draws.
+            case "$sl_kind" in
+                yours)        sl_cmd_now="" ;;
+                foreign|dead) sl_cmd_now="$sl_dir/.agent/scripts/status_line_command.sh" ;;
+                *)            sl_cmd_now="$STATUS_LINE_CMD" ;;
+            esac
+            sl_draws=true
+            [[ "$sl_kind" == absent ]] && sl_draws=false
+            [[ -n "$sl_cmd_now" ]] && ! statusline_draws "$sl_cmd_now" && sl_draws=false
+            sl_cmd_rec="$(status_line_opt_in_value statusline_command 2>/dev/null || true)"
+            [[ "$sl_kind" == absent || "$sl_cmd_rec" == "$sl_cmd_now" ]] \
+                || sl_note "statusline_command= in $STATUS_FILE is '${sl_cmd_rec}', not '${sl_cmd_now}', the command statusLine names (re-run the installer)"
+            if [[ "$sl_text" == held ]] && ! [[ ( "$sl_kind" == foreign || "$sl_kind" == dead ) && "$sl_draws" == false ]]; then
+                sl_note "text=held in $STATUS_FILE, but statusLine no longer names another or a dead checkout's script that draws nothing (re-run the installer: it turns the text on)"
+            fi
+            sl_as="$(status_line_opt_in_value agent_status 2>/dev/null || true)"
+            [[ "$sl_as" == "$AGENT_STATUS_PATH" ]] \
+                || sl_note "agent_status= in $STATUS_FILE is '${sl_as}', not $AGENT_STATUS_PATH (re-run the installer)"
+            # The three scripts the opt-in runs: agent_status.sh (sessions),
+            # status_line_command.sh (Claude Code, when statusLine is ours)
+            # and status_line_lines.sh (that one, or a user's own script).
+            for sl_script in "$AGENT_STATUS_PATH" "$STATUS_LINE_CMD" "$STATUS_LINES_SCRIPT"; do
+                [[ -x "$sl_script" ]] || sl_note "$sl_script is missing or not executable"
+            done
+            sl_missing="$(jq -r --argjson want "$(jq -cn --argjson a "$(recorded_status_rules_json)" --argjson b "$(status_rules_json)" '($a + $b) | unique')" '
+                (.permissions.allow // []) as $have
+                | [$want[] | . as $w | select(($have | index($w)) == null)] | .[]' <<< "$settings")"
+            [[ -z "$sl_missing" ]] \
+                || sl_note "$(grep -c . <<< "$sl_missing") allow-rule(s) for agent_status.sh missing from $SETTINGS (re-run the installer)"
+            case "$sl_kind" in
+                absent)  sl_note "statusLine is missing from $SETTINGS (re-run the installer: it sets it)" ;;
+                foreign) sl_note "statusLine names another workspace checkout's status_line_command.sh ($sl_dir)$([[ "$sl_draws" == false ]] && echo ", which is not an executable file, so nothing draws the status line")$([[ "$sl_text" == held ]] && echo ", and the instruction text is held off (text=held)"); re-run the installer with --force to take it over" ;;
+                dead)    sl_note "statusLine names status_line_command.sh in a directory not on disk ($sl_dir: a moved or deleted checkout?), so nothing draws the status line$([[ "$sl_text" == held ]] && echo ", and the instruction text is held off (text=held)"); re-run the installer with --force to replace it" ;;
+            esac
+        fi
+        if [[ "$sl_bad" -eq 0 ]]; then
+            if [[ "$sl_kind" == yours ]]; then
+                echo "  status line: your own status line left alone"
+            else
+                echo "  status line: installed"
+            fi
+        fi
+    else
+        sl_found=""
+        [[ "$sl_kind" == self ]] && sl_found="statusLine names this checkout's status_line_command.sh"
+        if jq -e --argjson s "$(status_rules_json)" '(.permissions.allow // []) as $h | any($s[]; . as $r | ($h | index($r)) != null)' <<< "$settings" >/dev/null 2>&1; then
+            sl_found="${sl_found:+$sl_found, and }allow-rules for this checkout's agent_status.sh are present"
+        fi
+        [[ -z "$sl_found" ]] \
+            || echo "  status line: not installed (no opt-in is recorded, though in $SETTINGS $sl_found: run the installer with --status-line to record it, or --no-status-line to remove them)"
     fi
 
     # Legacy skill symlinks: any link left in ~/.claude/skills/ that resolves
@@ -1583,6 +1988,127 @@ if [[ -n "$shape_errors" ]]; then
     exit 1
 fi
 install_cls="$(classify_hooks "$current_settings")" || exit 1
+
+# The status line (item 6): applied when asked for (--status-line,
+# --status-line-no-text) or when a record exists (a plain install repairs
+# it and never drops it). Its refusals come here, before anything is
+# written, like every other refusal of install.
+SL_APPLY=false
+SL_TEXT=on
+SL_OTHER_REC=""
+SL_OTHER_RULES='[]'
+SL_RECORD_RULES='[]'
+if [[ -n "$STATUS_FLAG" ]]; then
+    SL_APPLY=true
+    [[ "$STATUS_FLAG" == no-text ]] && SL_TEXT=off
+elif [[ -f "$STATUS_FILE" ]]; then
+    SL_APPLY=true
+    # on or held (held off while a dead statusLine draws nothing, below):
+    # the text is wanted, and whether it is held is decided again.
+    case "$(status_line_opt_in_value text 2>/dev/null || true)" in
+        off) SL_TEXT=off ;;
+    esac
+fi
+if [[ "$SL_APPLY" == true ]]; then
+    sl_flag_name="--status-line"; [[ "$STATUS_FLAG" == no-text ]] && sl_flag_name="--status-line-no-text"
+    if ! status_path_literal; then
+        if [[ -n "$STATUS_FLAG" ]]; then
+            cat >&2 <<EOF
+ERROR: refusing $sl_flag_name: this checkout's path is not a literal path.
+
+  checkout: $WS_ROOT
+
+It holds a space, a quote or a shell character. The status line
+instructions print agent_status.sh's path unquoted, and its allow-rule
+must name it exactly, so the opt-in needs a path without them. Nothing
+was changed. The rest of the user tier still installs without the
+opt-in: run $WS_ROOT/.agent/scripts/user_tier_install.sh without
+$sl_flag_name (or move the checkout to a plain path first).
+EOF
+            exit 1
+        fi
+        echo "  NOTE: the status line opt-in in $STATUS_FILE is not applied: this checkout's path ($WS_ROOT) holds a space, a quote or a shell character, which the opt-in cannot use"
+        SL_APPLY=false
+    fi
+fi
+if [[ "$SL_APPLY" == true && "$STATUS_FLAG" == on && -f "$USER_CLAUDE_MD" ]]; then
+    sl_hand="$(grep -n -E 'agent[-_]status' "$USER_CLAUDE_MD" 2>/dev/null | cut -d: -f1 | paste -sd, -)"
+    if [[ -n "$sl_hand" ]]; then
+        cat >&2 <<EOF
+ERROR: refusing --status-line: $USER_CLAUDE_MD already mentions
+agent-status (line(s) $sl_hand), so it looks like it carries status line
+instructions of its own. The opt-in's text would be a second copy.
+
+Nothing was changed, and the installer never edits that file. Either run
+with --status-line-no-text (the scripts, the allow-rules and statusLine
+install; no text is printed into sessions), or remove that section from
+$USER_CLAUDE_MD yourself and run --status-line again.
+EOF
+        exit 1
+    fi
+fi
+if [[ "$SL_APPLY" == true ]]; then
+    install_slc="$(statusline_class "$current_settings")" || {
+        echo "ERROR: could not read statusLine in $SETTINGS (jq failed) -- nothing changed" >&2
+        exit 1
+    }
+    sl_kind="${install_slc%%$'\t'*}"
+    sl_dir="${install_slc#*$'\t'}"
+    SL_SET=false
+    SL_RECORD_SL=ours
+    case "$sl_kind" in
+        absent) SL_SET=true ;;
+        self)   ;;
+        yours)  SL_RECORD_SL=yours ;;
+        foreign|dead)
+            if [[ "$FORCE" == true ]]; then
+                SL_SET=true
+            else
+                SL_RECORD_SL=other
+            fi ;;
+    esac
+    # The status_line_command.sh the statusLine names once this run is
+    # done ("" for the user's own), recorded for the hook's file test.
+    SL_DRAW_CMD=""
+    if [[ "$sl_kind" != yours ]]; then
+        SL_DRAW_CMD="$STATUS_LINE_CMD"
+        [[ "$sl_kind" == foreign || "$sl_kind" == dead ]] && [[ "$SL_SET" == false ]] \
+            && SL_DRAW_CMD="$sl_dir/.agent/scripts/status_line_command.sh"
+    fi
+    # Another or a dead checkout's statusLine left in place whose
+    # status_line_command.sh is not an executable file draws nothing, so
+    # sessions are not told to keep a line current that no one sees: the
+    # wanted text is recorded held (the hook prints only text=on), and a
+    # later run that finds a statusLine that draws turns it on again.
+    if [[ ( "$sl_kind" == foreign || "$sl_kind" == dead ) && "$SL_SET" == false && "$SL_TEXT" == on ]] \
+         && ! statusline_draws "$SL_DRAW_CMD"; then
+        SL_TEXT=held
+    fi
+    # A record made by another checkout (a takeover): its rules stay in
+    # settings.json; they name that checkout's script, and a note lists them.
+    sl_rec="$(recorded_status_checkout)"
+    if [[ -f "$STATUS_FILE" && -n "$sl_rec" && "$sl_rec" != "$WS_ROOT" ]]; then
+        SL_OTHER_REC="$sl_rec"
+        SL_OTHER_RULES="$(recorded_status_rules_json)" || SL_OTHER_RULES='[]'
+    fi
+    # The rules the record lists: those this checkout's record already
+    # lists, and those not in settings.json before this run. A rule the
+    # user had before opting in is theirs, and a removal leaves it.
+    sl_own_rec='[]'
+    if [[ -f "$STATUS_FILE" && -z "$SL_OTHER_REC" ]]; then
+        sl_own_rec="$(recorded_status_rules_json)" || {
+            echo "ERROR: could not read the allow-rules recorded in $STATUS_FILE -- nothing changed" >&2
+            exit 1
+        }
+    fi
+    SL_RECORD_RULES="$(jq -c --argjson s "$(status_rules_json)" --argjson r "$sl_own_rec" '
+        (.permissions.allow // []) as $h
+        | [$s[] | . as $x | select(($r | index($x)) != null or ($h | index($x)) == null)]
+    ' <<< "$current_settings")" || {
+        echo "ERROR: could not read the allow-rules in $SETTINGS (jq failed) -- nothing changed" >&2
+        exit 1
+    }
+fi
 # Remove the previous generation of our commands, the user's own commands
 # staying (prune, PRUNE_JQ_DEFS): ours, and dead ones. Under --force we are
 # deliberately taking the tier over from another checkout, so its commands
@@ -1618,6 +2144,20 @@ merged_settings="$(jq \
     | .permissions.allow //= []
     | .permissions.allow = ((.permissions.allow + $rules) | unique)
 ' <<< "$current_settings")" || { echo "ERROR: could not merge $SETTINGS -- nothing changed" >&2; exit 1; }
+
+# The status line's two allow-rules, and statusLine where it is ours to set
+# (none there, or another or a dead checkout's under --force: only its
+# type and command change, other keys stay).
+if [[ "$SL_APPLY" == true ]]; then
+    merged_settings="$(jq --argjson srules "$(status_rules_json)" --arg cmd "$STATUS_LINE_CMD" \
+        --argjson set "$SL_SET" '
+        .permissions.allow = ((.permissions.allow + $srules) | unique)
+        | if $set then
+              .statusLine = ((if (.statusLine | type) == "object" then .statusLine else {} end)
+                             + {type: "command", command: $cmd})
+          else . end
+    ' <<< "$merged_settings")" || { echo "ERROR: could not merge the status line into $SETTINGS -- nothing changed" >&2; exit 1; }
+fi
 
 # What the merge removes and does not write back, and the dead commands it
 # leaves because nothing attributes them to this installer (header): both
@@ -1692,6 +2232,40 @@ if [[ -n "$install_left" ]]; then
     while IFS= read -r cmd; do
         echo "  NOTE: left in place: hook command $cmd names a workspace hook in a directory that is not on disk, and nothing attributes it to this installer (a moved or deleted checkout, or a drive not mounted?). If it is a dead checkout's, remove it with: $WS_ROOT/.agent/scripts/user_tier_install.sh --force"
     done <<< "$install_left"
+fi
+
+# 4b. the status line record (item 6), after settings.json holds what it
+# names; rewritten only when its text changes.
+if [[ "$SL_APPLY" == true ]]; then
+    sl_record="$(status_record_text "$SL_TEXT" "$SL_RECORD_SL" "$SL_DRAW_CMD")"
+    if [[ -f "$STATUS_FILE" && "$(cat "$STATUS_FILE" 2>/dev/null)" == "$sl_record" ]]; then
+        echo "  status line: $STATUS_FILE already current (text=$SL_TEXT)"
+    else
+        sl_tmp="$(mktemp "$CLAUDE_DIR/.agent-workspace-status-line.XXXXXX")" \
+            && printf '%s\n' "$sl_record" > "$sl_tmp" && mv "$sl_tmp" "$STATUS_FILE" || {
+            rm -f "${sl_tmp:-}"
+            echo "ERROR: could not write $STATUS_FILE -- the status line opt-in is not recorded (settings.json already holds its rules: re-run the installer)" >&2
+            exit 1
+        }
+        echo "  status line: recorded the opt-in in $STATUS_FILE (text=$SL_TEXT)"
+    fi
+    case "$sl_kind" in
+        absent)  echo "  status line: set statusLine in $SETTINGS to $STATUS_LINE_CMD" ;;
+        self)    echo "  status line: statusLine in $SETTINGS is already this checkout's" ;;
+        yours)   status_lines_hint ;;
+        foreign|dead)
+            if [[ "$FORCE" == true ]]; then
+                echo "  status line: --force: statusLine named $sl_dir's status_line_command.sh ($sl_kind); it now names this checkout's"
+            else
+                echo "  NOTE: statusLine in $SETTINGS names status_line_command.sh in $sl_dir ($([[ "$sl_kind" == dead ]] && echo "not on disk: a moved or deleted checkout?" || echo "another workspace checkout")) -- left in place; re-run with --force to replace it with this checkout's"
+            fi ;;
+    esac
+    [[ "$SL_TEXT" == off ]] && echo "  status line: text=off -- the SessionStart hook prints no status line instructions"
+    [[ "$SL_TEXT" == held ]] && echo "  NOTE: status line: text=held -- statusLine names $SL_DRAW_CMD, which is not an executable file, so nothing draws the status line, and the SessionStart hook prints no status line instructions until one does; re-run with --force to replace it with this checkout's (the text is then on)"
+    if [[ -n "$SL_OTHER_REC" ]]; then
+        sl_left="$(jq -r '.[]' <<< "$SL_OTHER_RULES" 2>/dev/null | paste -sd' ' -)"
+        echo "  NOTE: the status line opt-in was recorded by another checkout ($SL_OTHER_REC); it is now recorded for this one. That checkout's allow-rules stay in $SETTINGS${sl_left:+: $sl_left} -- remove them by hand if that checkout is gone"
+    fi
 fi
 
 # 5. retire legacy skill symlinks (ADR-0018), this checkout's or another's
