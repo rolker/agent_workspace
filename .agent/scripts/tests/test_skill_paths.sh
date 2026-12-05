@@ -1040,43 +1040,14 @@ has "$RI" "run-issue step 10: a push starts CI only where the root's pull reques
 SUITE_RULE='its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is the script'"'"'s file name without a leading `_` and without `.sh` or `.py`), and every suite that names the script'"'"'s file, which one grep lists: `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`'
 has "$RI" "run-issue step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
 has "$AF" "address-findings step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
-# Issue 696 review: the manifest tool's suite, no longer run by a host
-# pass before the merge, is a touched suite of the pass that changes the
-# tool, run against the worktree's own code.
-MANIFEST_CMD='cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \ && <main checkout>/.venv/bin/python -c '"'"'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])'"'"' \ && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests'
-# The skills' account of what skips and what fails follows the suite's own
-# conftest.py: its vcs fixture fails, and the colcon marker skips.
-has "$WS_ROOT/tools/repos-manifest/tests/conftest.py" "repos-manifest conftest: a missing vcs fails (the skills say so), the colcon marker skips" \
-    'pytest.fail( "no `vcs` on PATH: install vcs2l or vcstool"' \
-    'skipped when colcon or cmake is missing'
-has "$WS_ROOT/tools/repos-manifest/pyproject.toml" "repos-manifest pyproject: the [test] extra the skills name holds pytest and vcs2l" \
-    'test = [ "pytest>=7.0", "vcs2l>=1.1.7", ]'
+# Issue 675: the manifest tool's suite step went with the tool's copy in
+# this repository (its own repository runs that suite on every pull
+# request), so neither skill names the removed path.
 for f in "$RI" "$AF"; do
-    has "$f" "${f#"$WS_ROOT"/}: a change under tools/repos-manifest/ runs that tool's suite as one chained, guarded command" \
-        'that tool'"'"'s `pytest` suite, which no hook runs, with the one command below' \
-        "$MANIFEST_CMD" \
-        'runs as this one chained command, in one call, so the export holds for `pytest`' \
-        '`-rs` prints each skip'"'"'s reason, and a skipped test is named as skipped, never passed. A failed check or import is a failed suite.' \
-        'First check its prerequisites, the tool'"'"'s `[test]` extra in the main checkout'"'"'s venv (`pytest`, and `vcs2l`, which gives the `vcs` command; `make setup` installs the tool without that extra)' \
-        '<main checkout>/.venv/bin/python -c '"'"'import pytest'"'"' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo "prerequisites: present" || echo "not run: prerequisites missing"' \
-        'the entry says "manifest suite: not run: prerequisites missing"' \
-        '`<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"`. The pass does not run that install itself.' \
-        'without `vcs`, every test that clones fails, not skips (the `vcs` fixture fails, naming what to install)' \
-        'without `colcon` or `cmake`, the tests marked `colcon` skip' \
-        'It can take well over 10 minutes: run that one call in the background'
-    # A missing vcs fails the tests (conftest.py's vcs fixture), so no text
-    # may call it a skip (issue 696 cold read).
-    if tr '\n' ' ' < "$f" | tr -s ' ' | grep -qF 'missing tool (`vcs`'; then
-        fail "${f#"$WS_ROOT"/}: still says a missing vcs skips tests"
+    if grep -qF "tools/repos-manifest" "$f"; then
+        fail "${f#"$WS_ROOT"/}: still names tools/repos-manifest (removed by issue 675)"
     else
-        pass "${f#"$WS_ROOT"/}: does not say a missing vcs skips tests"
-    fi
-    # The import check is never a separate step of its own (a sub-agent's
-    # shell resets between calls, so an export in one call is gone in the next).
-    if grep -qF "print(repos_manifest.__file__)" "$f"; then
-        fail "${f#"$WS_ROOT"/}: the manifest suite's import check is a separate command again"
-    else
-        pass "${f#"$WS_ROOT"/}: the manifest suite's import check is inside the chained command"
+        pass "${f#"$WS_ROOT"/}: names no tools/repos-manifest step (issue 675)"
     fi
 done
 INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
@@ -1087,7 +1058,7 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
     'under `never` (the workspace'"'"'s setting) no CI wait and no local pass hold the merge (a review check-run still in progress and the owner'"'"'s answer still do)' \
     '"This is the kind of test I don'"'"'t want to have to wait on, especially if we run it nightly"; offered options, he chose "Drop it now", knowing GitHub CI runs on `main` after the merge (owner, 2026-12-04, issue 696).' \
     'Still in force: "yes, do the third option on both machines" (owner, 2026-11-13: the SKIP on every commit and the pass'"'"'s own suites)' \
-    'now carried by the dispatched pass that changes the tool. Dropped by issue 696: "yes, one local run before a pr" (owner, 2026-11-13)'
+    'dropped by issue 675: the tool moved to its own repository (rolker/repos-manifest), so no pass here changes it, and that repository requires its test suite on every pull request. Dropped by issue 696: "yes, one local run before a pr" (owner, 2026-11-13)'
 # Issue 696: nothing that drives the loop, and no current design text,
 # keeps the host's full pass. The checks look for its structural markers,
 # not for phrases: the pass's own command (`pre-commit run`, or the main
