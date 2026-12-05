@@ -500,6 +500,6 @@ No PR reviews or conversation comments; no Copilot review was requested. No chec
 
 ### Findings
 - [x] (must-fix) distro_results stops at the first entry that does not fit, so a long non-pass entry hides a later failing distro that would fit (verified: width 60 gives "distros: (+3 more)" with "jazzy fail" hidden); keep scanning and count only the omitted — `.agent/background_checks/test_suite:581`
-- [ ] (suggestion) A TERM that arrives after the tests ended (during read_summary and the state writes) is not rechecked, so failing/last_summary.json are updated while the runner records the run interrupted; recheck STOPPED before writing persistent state, as the header promises — `.agent/background_checks/test_suite:758`
+- [x] (suggestion) A TERM that arrives after the tests ended (during read_summary and the state writes) is not rechecked, so failing/last_summary.json are updated while the runner records the run interrupted; recheck STOPPED before writing persistent state, as the header promises — `.agent/background_checks/test_suite:758`
 - [ ] (suggestion) finding_key hashes space-joined "distro repo commit" lines, which are ambiguous when names hold spaces or newlines; hash JSON-encoded tuples instead — `.agent/background_checks/test_suite:609`
 - [ ] (suggestion) The finding names failing.summary.json even when its cp failed (the previous copy is already removed); add the path to the note only when the copy succeeded — `.agent/background_checks/test_suite:849`

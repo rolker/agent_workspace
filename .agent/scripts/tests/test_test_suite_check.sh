@@ -1461,6 +1461,52 @@ test_project_term_with_an_unmarked_process() {
     assert_eq "stubborn: nothing left running" "none" "$(no_leftovers "$d")"
 }
 
+test_project_stop_after_the_tests_ended() {
+    echo "TEST: TERM after the tests ended (while summary.json is read, or the key made): ends by the signal, last_summary.json and failing unchanged, no finding"
+    local d i rc realjq pat
+    realjq="$(command -v jq)"
+    for pat in 'length == 1' '.repos[]'; do
+        d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+        # A jq for the check that, on the call matching <pat>, says so and
+        # waits for <d>/go: the TERM lands while the check waits on it.
+        mkdir -p "$d/bin"
+        cat > "$d/bin/jq" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+    *"$pat"*)
+        : > "$d/paused"
+        for (( i = 0; i < 100; i++ )); do [ -e "$d/go" ] && break; sleep 0.1; done ;;
+esac
+exec "$realjq" "\$@"
+EOF
+        chmod +x "$d/bin/jq"
+        psum "$d" fail pass
+        echo 1 > "$d/prc"
+        mkdir -p "$d/state" "$d/out"
+        echo '{"kept": "the last run"}' > "$d/state/last_summary.json"
+        echo "known 2026-01-02 2026-01-03 main" > "$d/state/failing"
+        (cd "$d/out" && exec env PATH="$d/bin:$PATH" HOME="$d/realhome" BG_ROOT_NAME=proj BG_ROOT_PATH="$d/main" \
+            BG_REPOS="$d/repos" BG_OUT="$d/out" BG_STATE="$d/state" BG_WORKSPACE="$d/ws" \
+            BG_DEADLINE=$(( $(date +%s) + 600 )) BG_TEST_SUITE_URL="file://$d/up.git" \
+            "$CHECK" run </dev/null >"$d/stdout" 2>"$d/stderr") &
+        PID=$!
+        for (( i = 0; i < 300; i++ )); do [ -e "$d/paused" ] && break; sleep 0.1; done
+        assert_eq "$pat: paused after the tests ended" "yes" "$([ -e "$d/paused" ] && echo yes || echo no)"
+        rc=0; kill -TERM "$PID"; : > "$d/go"
+        wait "$PID" || rc=$?
+        assert_eq "$pat: ended by the signal (143)" "143" "$rc"
+        assert_contains "$pat: says so" "stopped by TERM after the tests ended" "$(cat "$d/stderr")"
+        assert_eq "$pat: failing unchanged" "known 2026-01-02 2026-01-03 main" "$(cat "$d/state/failing")"
+        assert_eq "$pat: no finding" "no" "$([ -s "$d/out/findings.jsonl" ] && echo yes || echo no)"
+        assert_eq "$pat: no failing.log" "no" "$([ -e "$d/state/failing.log" ] && echo yes || echo no)"
+        if [ "$pat" = 'length == 1' ]; then
+            assert_eq "$pat: the last run's kept summary stays" '{"kept": "the last run"}' "$(cat "$d/state/last_summary.json" 2>&1)"
+        fi
+        assert_eq "$pat: nothing left running" "none" "$(no_leftovers "$d")"
+        assert_eq "$pat: the copy is removed" "no" "$([ -e "$d/state/work" ] && echo yes || echo no)"
+    done
+}
+
 test_describe() {
     echo "TEST: describe: no needs, a timeout, a summary; writes nothing"
     local out
@@ -1522,6 +1568,7 @@ ALL_TESTS=(
     test_project_skip_after_the_clone
     test_project_deadline_cut
     test_project_term_with_an_unmarked_process
+    test_project_stop_after_the_tests_ended
 )
 for t in "${@:-${ALL_TESTS[@]}}"; do "$t"; done
 

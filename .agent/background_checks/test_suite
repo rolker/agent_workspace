@@ -307,6 +307,15 @@ stop_self() {
     exit 1
 }
 
+# A stop that came after the tests ended (while summary.json was read or
+# the finding made): end by it before any state is written, so a stopped
+# run never replaces last_summary.json or touches failing.
+stop_if_stopped() {
+    [ -n "$STOPPED" ] || return 0
+    echo "stopped by $STOPPED after the tests ended, before the state was written" >&2
+    stop_self
+}
+
 on_stop() {  # <signal>
     STOPPED="$1"
     # The clone or the command gets the signal (timeout passes it on); the
@@ -759,6 +768,7 @@ cmd_run() {
     fi
     if [ "$PROJECT" -eq 1 ]; then
         read_summary "$BG_OUT/run" || true
+        stop_if_stopped
         rm -f "$BG_STATE/last_summary.json"
         if [ -n "$SUMMARY_SNAP" ]; then cp -f "$SUMMARY_SNAP" "$BG_STATE/last_summary.json" 2>/dev/null || true; fi
     fi
@@ -816,6 +826,7 @@ cmd_run() {
         [ "$RC" -ne 2 ] || verdict="setup or build failed"
     fi
 
+    stop_if_stopped
     if [ "$RC" -eq 0 ]; then
         rm -f "$BG_STATE/failing" "$BG_STATE/failing.log" "$BG_STATE/failing.summary.json"
         return 0
@@ -828,6 +839,7 @@ cmd_run() {
         first_seen="$(state_field "$BG_STATE/failing" 1)"
         [[ "$first_seen" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || first_seen="$today"
     fi
+    stop_if_stopped
     printf '%s %s %s %s\n' "$key" "$first_seen" "$today" "$branch" > "$BG_STATE/failing"
     # The failing run's own log, which a later cut or stopped run does not
     # overwrite (last_tests.log is every run's).
