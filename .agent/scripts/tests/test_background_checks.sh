@@ -680,7 +680,7 @@ test_check_grace() {
     # The check ignores TERM: cut at its 2 s timeout, KILLed 4 s later (its
     # grace), not 1 s later (the runner's).
     d="$(make_sandbox)"
-    mkcheck "$d" stubborn 'needs:\ntimeout: 2\ngrace: 4\n' "        trap '' TERM; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 2\ngrace: 4\n' "        trap '' TERM; env BG_TEST_LEFTOVER='$d' sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
     settings "$d" background_checks=stubborn
     t0="$(date +%s)"
     BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
@@ -688,28 +688,28 @@ test_check_grace() {
     assert_eq "cut by its timeout" "failed: timeout after 2s" "$(st "$d" _workspace stubborn)"
     assert_eq "KILLed after its own grace, not the runner's 1 s (took ${took}s)" "yes" \
         "$([ "$took" -ge 6 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
-    stop_leftover "$d/w.pid" >/dev/null
+    stop_leftover "$d/w.pid" "$d" >/dev/null
 
     # A stop while it runs: the runner waits the check's grace, then KILLs.
     d="$(make_sandbox)"
-    mkcheck "$d" stubborn 'needs:\ntimeout: 600\ngrace: 4\n' "        trap '' TERM; : > '$d/started'; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 600\ngrace: 4\n' "        trap '' TERM; : > '$d/started'; env BG_TEST_LEFTOVER='$d' sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
     settings "$d" background_checks=stubborn
     BG_KILL_GRACE=1 start_runner "$d" run
     for _ in $(seq 1 150); do [ -e "$d/started" ] && break; sleep 0.1; done
     t0="$(date +%s)"
-    kill -TERM "$RUNNER_PID"
+    signal_runner TERM "$d"
     rc=0; wait "$RUNNER_PID" || rc=$?
     took=$(( $(date +%s) - t0 ))
     assert_eq "stop: the runner exits 143" "143" "$rc"
     assert_eq "stop: interrupted" "failed: interrupted (TERM)" "$(st "$d" _workspace stubborn)"
     assert_eq "stop: waited the check's 4 s grace (took ${took}s)" "yes" \
         "$([ "$took" -ge 3 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
-    assert_eq "stop: nothing of it left" "0" "$(stop_leftover "$d/w.pid")"
+    assert_eq "stop: nothing of it left" "0" "$(stop_leftover "$d/w.pid" "$d")"
 
     # A worker left behind by a check that exited: stopped after the
     # runner's grace (1 s), not the check's (20 s).
     d="$(make_sandbox)"
-    mkcheck "$d" leaver 'needs:\ngrace: 20\n' "        ( trap '' TERM; exec sleep 40 ) & echo \$! > '$d/w.pid'; exit 0"
+    mkcheck "$d" leaver 'needs:\ngrace: 20\n' "        ( trap '' TERM; exec env BG_TEST_LEFTOVER='$d' sleep 40 ) & echo \$! > '$d/w.pid'; exit 0"
     settings "$d" background_checks=leaver
     t0="$(date +%s)"
     BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
@@ -717,7 +717,7 @@ test_check_grace() {
     assert_eq "leftovers: ran" "ran: " "$(st "$d" _workspace leaver)"
     assert_eq "leftovers: KILLed after the runner's grace, not the check's 20 s (took ${took}s)" "yes" \
         "$([ "$took" -lt 15 ] && echo yes || echo no)"
-    assert_eq "leftovers: the worker is gone" "0" "$(stop_leftover "$d/w.pid")"
+    assert_eq "leftovers: the worker is gone" "0" "$(stop_leftover "$d/w.pid" "$d")"
 
     # Clamped to 90 with a warning; a grace that is not a number is the
     # runner's, with a warning.

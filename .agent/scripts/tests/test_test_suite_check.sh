@@ -1044,7 +1044,7 @@ echo "origin=$(git remote get-url origin 2>&1)"
 [ -e "$d/psum" ] && cp "$d/psum" "$out/summary.json"
 case "$(cat "$d/pmode" 2>/dev/null)" in
     own124) echo "deadline $dl reached"; exit 124 ;;
-    hang) : > "$d/started"; sleep 300 & echo "$!" >> "$d/pids"; wait; exit 0 ;;
+    hang) : > "$d/started"; sleep 300 & echo "$! ${TEST_SUITE_RUN_MARK-}" >> "$d/pids"; wait; exit 0 ;;
     detach)
         env -u TEST_SUITE_RUN_MARK setsid sleep 300 </dev/null >/dev/null 2>&1 &
         kid=$!
@@ -1052,7 +1052,7 @@ case "$(cat "$d/pmode" 2>/dev/null)" in
         trap 'kill -TERM "$kid"; : > "$d/cleaned"; exit 143' TERM
         : > "$d/started"
         while :; do sleep 0.2; done ;;
-    stubborn) trap '' TERM; sleep 300 & echo "$!" >> "$d/pids"; : > "$d/started"; wait; exit 0 ;;
+    stubborn) trap '' TERM; sleep 300 & echo "$! ${TEST_SUITE_RUN_MARK-}" >> "$d/pids"; : > "$d/started"; wait; exit 0 ;;
 esac
 echo "the last line of the log"
 exit "$(cat "$d/prc" 2>/dev/null || echo 0)"
