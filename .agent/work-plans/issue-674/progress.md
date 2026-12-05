@@ -337,3 +337,18 @@ No pull-request reviews or conversation comments (no Copilot review requested, a
 - [x] (suggestion, Local Review (Pre-Push) @ `37a55fe`, covers `8302c0d` via bookkeeping) The #674 change-log row records 1583 lines; `wc -l docs/design.md` gives 1584 at the head. Commit `549bac8a` (the Direction-pointer sentence) added a line without updating the count. Fix: change the row's Lines cell to 1584 — `docs/design.md`
 
 ### False positives
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 06:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `32f80771`
+**Addressed**: Integrated Review at `8302c0d` (2026-12-05 05:56 -05:00)
+**Commits**: 32f80771
+
+### Actions
+- [x] The #674 change-log row's line count is now 1584, matching `wc -l docs/design.md` — `docs/design.md:1530`
+
+### Checks
+- check-design-anchors passed on the commit; docs only, no script suite applies. The extract was not touched; nothing pushed.
