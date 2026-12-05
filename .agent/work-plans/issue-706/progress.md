@@ -434,3 +434,22 @@ Cross-model: skipped (the cold read has run, per handoff). Both fixes hold. a60b
 
 ### Findings
 - [x] (must-fix) cleanup signals BG_PIDS by bare pid, which can reach a reused pid after bash has reaped an exited child. Record each entry with its mark (pid and mark, as end_pidfiles does), start the fake model servers under env BG_TEST_LEFTOVER=<their dir>, and have cleanup kill only on an exact grep -qzxF match of /proc/<pid>/environ — `.agent/scripts/tests/test_background_checks.sh:71-74,205,222,488`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #707 at `c8975735`
+**Addressed**: Local Review at `dd033046` (2026-12-04 19:01 -05:00)
+**Commits**: c8975735
+
+### Actions
+- [x] (must-fix) BG_PIDS entries are "<pid> <mark>"; the exit cleanup (stop_bg_pids) kills only when /proc/<pid>/environ holds exactly BG_TEST_LEFTOVER=<mark> (new has_mark, also used by stop_leftover); the fake model servers start under env BG_TEST_LEFTOVER=<their dir>, the lock holder is recorded with its mark. Beyond the cited lines: the runners the suite signals (test_work_dirs_cleaned, start_runner) now carry BG_TEST_LEFTOVER=<dir>/runner and are signalled only while they do (signal_runner). New test test_exit_cleanup_matches_the_mark: an entry whose process carries another mark survives the cleanup, the one carrying its own is stopped — `.agent/scripts/tests/test_background_checks.sh:62-95,242,509,525-547,1010,1294-1305`
+
+Remaining kills in the suite that use no mark: the mv stub's kill of $PPID (the runner that is synchronously waiting on that mv), a check's kill of its own $$, and signal_runner_lines (exact argv match, earlier round).
+
+### Checks
+- test_background_checks.sh (whole): 286 passed, 0 failed
+- test_test_suite_check.sh: 232 passed, 0 failed
+- shellcheck -S warning: clean; after a run of test_one_root_many_outcomes (fake model server), no process with a BG_TEST_LEFTOVER mark was left
