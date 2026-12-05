@@ -368,3 +368,22 @@ Since the round-2 pre-push review (`37a55fea`) only `32f80771` changed a doc: th
 ### Findings
 - [ ] (suggestion) "#675 removes it and these references with it" groups the links into the tool's design and Commands with the Direction pointer row; the plan says #675 points the links at the tool's repository and removes the row. Say the two outcomes separately (codex, gemini) — `docs/design.md:619`
 - [ ] (suggestion) The links called "its own design" go to the copy in `tools/repos-manifest`, which can fall behind the tool's repository until #675; say they are the copy's (codex, gemini) — `docs/design.md:615`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 06:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `47cd770`
+**Sources**: 2 (Local Review @ `973909a`, covering `47cd770` via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments (no Copilot review requested). No check-run on the head: the workspace's validate workflow runs on pushes to main, not on pull requests. The pre-push round-2 finding (change-log row 1583 vs 1584) was fixed in `32f80771` and its entry is now stale.
+
+### Findings
+- [ ] (suggestion, Local Review @ `973909a`, covers `47cd770` via bookkeeping) "#675, which removes it and these references with it" lumps two different outcomes: per the plan (Consequences, line 75; Risks, line 100), #675 repoints the links to the tool's design and Commands at the tool's repository and removes the roadmap's Direction pointer row and the copy. Fix: say the two outcomes separately, links repointed, the copy and the pointer row removed — `docs/design.md`
+- [ ] (suggestion, Local Review @ `973909a`, covers `47cd770` via bookkeeping) "Its format, its commands ... are in its own design" links to `tools/repos-manifest/docs/design.md`, the workspace copy, which can fall behind the tool's repository until #675 (plan Risks, line 102: changes in that window land in the new repo). Fix: say the links go to the copy's design, kept until #675 — `docs/design.md`
+
+### False positives
