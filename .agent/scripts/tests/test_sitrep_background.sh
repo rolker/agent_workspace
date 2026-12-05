@@ -574,6 +574,31 @@ bg "$WS"
     && pass "the skip reason shows whole on the check line" || fail "check: '$(line background_check)'"
 settings background_checks=dnc
 
+echo "TEST: a project root's test_suite: its finding, a failed run's reason, a pass as ran (issue #694)"
+echo "background_checks=test_suite" > "$WS/.agent/projects.d/proj"
+PKEY="$SHA-0123456789ab"
+PTF="$(jq -nc --arg key "$PKEY" --arg sha "$SHA" '{id: $key, title: "Nightly tests on rolling: setup or build failed at d4531b211af1",
+    verdict: "setup or build failed", summary: "Setup or build failed. rolling error; jazzy pass",
+    evidence: [{repo: "owner/example", ref: $sha, note: "log: /s/failing.log; summary: /s/failing.summary.json"}], first_seen: "2026-12-03"}')"
+put proj "$(file "{\"test_suite\": $(ran "[$PTF]")}")"
+bg "$R/proj"
+f="$(line background_finding)"
+[[ "$(field 1 "$f")" == test_suite && "$(field 3 "$f")" == "setup or build failed" ]] && pass "the project's finding with its verdict" || fail "finding: '$f'"
+[[ "$(line background_finding_note)" == "no mark-wrong offer: no fingerprint" ]] && pass "no mark-wrong offer (the key stays in the file)" || fail "note: '$(line background_finding_note)'"
+[[ "$(field 7 "$f")" == "Nightly tests on rolling: setup or build failed at d4531b211af1" ]] && pass "its title" || fail "title: '$(field 7 "$f")'"
+[[ "$(field 8 "$f")" == "Setup or build failed. rolling error; jazzy pass" ]] && pass "per-distro summary" || fail "summary: '$(field 8 "$f")'"
+PREASON="exit 1: the test command could not run (exit 4); distros: rolling fail, jazzy error; lock held by another run; rolling was failing at d4531b211af1 since 2026-12-03, last tested 2026-12-03"
+put proj "$(file "{\"test_suite\": {\"status\": \"failed\", \"reason\": $(jq -n --arg r "$PREASON" '$r'), \"started\": \"2026-12-04T02:30:00-05:00\", \"seconds\": 9, \"findings\": [], \"counts\": {}}}")"
+bg "$R/proj"
+[[ "$(line background_check)" == $'test_suite\tfailed\t2026-12-04T02:30:00-05:00\t4\t'"$PREASON" ]] \
+    && pass "a failed run: its reason, each distro and the known failure" || fail "check: '$(line background_check)'"
+put proj "$(file "{\"test_suite\": $(ran "[]")}")"
+bg "$R/proj"
+[[ "$(line background_check)" == $'test_suite\tran\t2026-12-04T02:30:00-05:00\t4\t' ]] && pass "a pass: ran, nothing more" \
+    || fail "check: '$(line background_check)'"
+[[ -z "$(line background_finding)" ]] && pass "a pass: no finding" || fail "finding: '$(line background_finding)'"
+echo "background_checks=dnc" > "$WS/.agent/projects.d/proj"
+
 # --- the sit-rep skill's own blocks ---------------------------------------------
 skill_step() {  # <n> [k]: the k-th (default first) bash block of step n
     awk -v n="$1" -v k="${2:-1}" '

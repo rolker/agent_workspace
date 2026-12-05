@@ -755,18 +755,21 @@ runner_number() {  # <name>
 
 test_stop_timeout_derivation() {
     echo "TEST: TimeoutStopSec covers the runner's longest stop: during a check and during a probe"
-    local grace cap model stop n bound=0 during_check during_card during_model
+    local grace max_check_grace cap model stop n bound=0 during_check during_card during_model
     grace="$(runner_number GRACE)"
+    max_check_grace="$(runner_number MAX_CHECK_GRACE)"
     cap="$(runner_number STOP_SNAPSHOT_CAP)"
     model="$(runner_number MODEL_PROBE_TIMEOUT)"
-    for n in grace cap model; do
+    for n in grace max_check_grace cap model; do
         assert_eq "the runner's $n is read" "yes" "$([[ "${!n}" =~ ^[0-9]+$ ]] && echo yes || echo no)"
     done
     new_ws
     tm -- install
     stop="$(sed -n 's/^TimeoutStopSec=//p' "$UNITS/$SVC_NAME")"
-    if [[ "$grace$cap$model" =~ ^[0-9]+$ ]]; then
-        during_check=$(( 3 * grace + cap ))
+    if [[ "$grace$max_check_grace$cap$model" =~ ^[0-9]+$ ]]; then
+        # A check's own grace (describe's grace:, at most MAX_CHECK_GRACE)
+        # is its group's kill only; its leftovers and the retake keep GRACE.
+        during_check=$(( max_check_grace + 2 * grace + cap ))
         during_card=$(( grace + grace + cap + grace ))
         during_model=$(( model + cap + grace ))
         for n in $during_check $during_card $during_model; do [ "$n" -gt "$bound" ] && bound="$n"; done

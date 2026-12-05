@@ -101,9 +101,10 @@
 # Time limits: TimeoutStartSec is background_run_limit (default 7200) plus
 #   600: the runner ends itself by its deadline, so systemd's cut is the
 #   last resort. TimeoutStopSec=240 is derived from the runner's stop path
-#   (background_checks.sh, Interrupts): after TERM it takes at most GRACE
-#   (30, the check's group) + GRACE (its leftovers) + STOP_SNAPSHOT_CAP (60,
-#   the second snapshot retaken) + GRACE (the retake's kill) = 150 s, and
+#   (background_checks.sh, Interrupts): after TERM it takes at most
+#   MAX_CHECK_GRACE (90, the check's group, whose describe may ask for up to
+#   that in place of GRACE) + GRACE (30, its leftovers) + STOP_SNAPSHOT_CAP
+#   (60, the second snapshot retaken) + GRACE (the retake's kill) = 210 s, and
 #   during a probe the probe and its kill (the card probe is stopped at
 #   once: GRACE for the command + GRACE for its group; the model probe,
 #   MODEL_PROBE_TIMEOUT 10, is waited out) and then the retake and its
@@ -113,7 +114,7 @@
 #   KILL then ends the runner and the previous result file stays.
 #   KillMode=mixed sends TERM to the runner alone, so it records the
 #   running check before anything gets KILL. A change to the runner's
-#   grace, probe timeouts or cap is a change to this number; the test
+#   grace, MAX_CHECK_GRACE, probe timeouts or cap is a change to this number; the test
 #   holds them together.
 #
 # Exit codes: 0 done (also nothing to remove, and every status); 1 usage

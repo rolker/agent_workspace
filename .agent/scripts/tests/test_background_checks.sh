@@ -422,19 +422,34 @@ test_check_timeout() {
 }
 
 test_run_limit_skips_later_checks() {
-    echo "TEST: whole-run limit: a check is not started with under 60 s left (after the 30 s grace)"
+    echo "TEST: whole-run limit: a check is not started with under 60 s left (after its kill grace, the sweep's grace and the snapshot's share)"
     local d
     d="$(make_sandbox)"
-    # Limit 130: at the start 130-30=100, less the 33 s kept back for the
-    # second snapshot (its 3 s share and the 30 s grace), is 67 >= 60, so
-    # `first` starts; it takes 12 s, leaving `second` about 100-12-33=55 <
-    # 60, so `second` is not started.
+    # Limit 160: at the start 160 less the check's 30 s kill grace, the
+    # sweep's 30 s and the 33 s kept back for the second snapshot (its 3 s
+    # share and the 30 s grace) is 67 >= 60, so `first` starts; it takes
+    # 12 s, leaving `second` about 67-12=55 < 60, so `second` is not
+    # started.
     mkcheck "$d" first 'needs:\n' '        sleep 12'
     mkcheck "$d" second 'needs:\n' '        exit 0'
-    settings "$d" "background_checks=first second" background_run_limit=130
+    settings "$d" "background_checks=first second" background_run_limit=160
     bg "$d" run >/dev/null 2>&1
     assert_eq "first ran" "ran: " "$(st "$d" _workspace first)"
     assert_eq "second skipped" "skipped: run time limit reached" "$(st "$d" _workspace second)"
+}
+
+test_budget_counts_the_sweep() {
+    echo "TEST: a check's BG_DEADLINE leaves room for its own kill grace and the sweep of its leftovers (the runner's grace), not only the first"
+    local d left
+    d="$(make_sandbox)"
+    mkcheck "$d" teller 'needs:\ntimeout: 3600\ngrace: 5\n' '        echo $(( BG_DEADLINE - $(date +%s) )) > "$BG_STATE/left"'
+    settings "$d" background_checks=teller background_run_limit=200
+    BG_KILL_GRACE=20 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1
+    left="$(cat "$d/store/_workspace/state/teller/left" 2>/dev/null || echo 0)"
+    # 200 less the check's 5 s, the sweep's 20 s and the second snapshot's
+    # share and grace (20 s and a few): about 150. Without the sweep
+    # counted it would be about 170.
+    assert_eq "the time given is about 150 s (${left}s)" "yes" "$([ "$left" -ge 135 ] && [ "$left" -le 158 ] && echo yes || echo no)"
 }
 
 test_deadline_inside_a_check() {
@@ -623,6 +638,104 @@ test_dry_run() {
     assert_contains "alpha's repo" "repo alpha:$p" "$out"
     assert_contains "a missing check" "check missing: no such check" "$out"
     assert_eq "no store created" "no" "$([ -e "$d/store" ] && echo yes || echo no)"
+}
+
+test_describe_sees_the_root() {
+    echo "TEST: describe gets BG_ROOT_NAME, BG_ROOT_PATH and BG_WORKSPACE (run, dry-run and mark-wrong), so its timeout may be the root's"
+    local d p out rc
+    d="$(make_sandbox)"
+    cat > "$d/checks/rootseer" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    describe)
+        printf 'describe root=%s path=%s ws=%s\n' "\${BG_ROOT_NAME-unset}" "\${BG_ROOT_PATH-unset}" "\${BG_WORKSPACE-unset}" >> '$d/seen'
+        t=5; [ "\${BG_ROOT_NAME:-}" = alpha ] && t=7
+        printf 'needs:\ntimeout: %s\nmark_wrong: yes\nsummary: root %s\n' "\$t" "\${BG_ROOT_NAME-unset}" ;;
+    run) printf '%s\n' "\$(( BG_DEADLINE - \$(date +%s) ))" > "\$BG_STATE/left" ;;
+    mark-wrong) exit 0 ;;
+    *) exit 64 ;;
+esac
+EOF
+    chmod +x "$d/checks/rootseer"
+    settings "$d" background_checks=rootseer
+    p="$(make_single_project "$d" alpha rootseer)"
+    out="$(bg "$d" run --dry-run 2>&1)"
+    assert_contains "dry-run: the workspace's describe names it" "check rootseer: $d/checks/rootseer (needs: nothing; timeout 5s; grace 30s) root _workspace" "$out"
+    assert_contains "dry-run: alpha's describe names alpha" "(needs: nothing; timeout 7s; grace 30s) root alpha" "$out"
+    : > "$d/seen"
+    bg "$d" run >/dev/null 2>&1
+    assert_contains "run: the workspace's describe saw its root" "describe root=_workspace path=$d/ws ws=$d/ws" "$(cat "$d/seen")"
+    assert_contains "run: alpha's describe saw alpha" "describe root=alpha path=$p ws=$d/ws" "$(cat "$d/seen")"
+    assert_eq "run: alpha's check was given its own timeout" "yes" \
+        "$(v="$(cat "$d/store/alpha/state/rootseer/left" 2>/dev/null || echo 99)"; [ "$v" -le 7 ] && [ "$v" -ge 5 ] && echo yes || echo no)"
+    : > "$d/seen"
+    rc=0; out="$(bg "$d" mark-wrong alpha rootseer x 2>&1)" || rc=$?
+    assert_eq "mark-wrong: exit 0" "0" "$rc"
+    assert_contains "mark-wrong: describe saw alpha" "describe root=alpha path=$p ws=$d/ws" "$(cat "$d/seen")"
+}
+
+test_check_grace() {
+    echo "TEST: describe's grace: replaces the runner's for the check's own kill and a stop's wait; clamped to 90; leftovers keep the runner's"
+    local d t0 took out rc
+    # The check ignores TERM: cut at its 2 s timeout, KILLed 4 s later (its
+    # grace), not 1 s later (the runner's).
+    d="$(make_sandbox)"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 2\ngrace: 4\n' "        trap '' TERM; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    settings "$d" background_checks=stubborn
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "cut by its timeout" "failed: timeout after 2s" "$(st "$d" _workspace stubborn)"
+    assert_eq "KILLed after its own grace, not the runner's 1 s (took ${took}s)" "yes" \
+        "$([ "$took" -ge 6 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
+    stop_leftover "$d/w.pid" >/dev/null
+
+    # A stop while it runs: the runner waits the check's grace, then KILLs.
+    d="$(make_sandbox)"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 600\ngrace: 4\n' "        trap '' TERM; : > '$d/started'; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    settings "$d" background_checks=stubborn
+    BG_KILL_GRACE=1 start_runner "$d" run
+    for _ in $(seq 1 150); do [ -e "$d/started" ] && break; sleep 0.1; done
+    t0="$(date +%s)"
+    kill -TERM "$RUNNER_PID"
+    rc=0; wait "$RUNNER_PID" || rc=$?
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "stop: the runner exits 143" "143" "$rc"
+    assert_eq "stop: interrupted" "failed: interrupted (TERM)" "$(st "$d" _workspace stubborn)"
+    assert_eq "stop: waited the check's 4 s grace (took ${took}s)" "yes" \
+        "$([ "$took" -ge 3 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
+    assert_eq "stop: nothing of it left" "0" "$(stop_leftover "$d/w.pid")"
+
+    # A worker left behind by a check that exited: stopped after the
+    # runner's grace (1 s), not the check's (20 s).
+    d="$(make_sandbox)"
+    mkcheck "$d" leaver 'needs:\ngrace: 20\n' "        ( trap '' TERM; exec sleep 40 ) & echo \$! > '$d/w.pid'; exit 0"
+    settings "$d" background_checks=leaver
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "leftovers: ran" "ran: " "$(st "$d" _workspace leaver)"
+    assert_eq "leftovers: KILLed after the runner's grace, not the check's 20 s (took ${took}s)" "yes" \
+        "$([ "$took" -lt 15 ] && echo yes || echo no)"
+    assert_eq "leftovers: the worker is gone" "0" "$(stop_leftover "$d/w.pid")"
+
+    # Clamped to 90 with a warning; a grace that is not a number is the
+    # runner's, with a warning.
+    d="$(make_sandbox)"
+    mkcheck "$d" greedy 'needs:\ngrace: 500\n' '        exit 0'
+    mkcheck "$d" wordy 'needs:\ngrace: soon\n' '        exit 0'
+    settings "$d" "background_checks=greedy wordy"
+    out="$(bg "$d" run --dry-run 2>&1)"
+    assert_contains "clamped to 90" "timeout 3600s; grace 90s)" "$out"
+    assert_contains "warned" "WARNING: check greedy asks for a grace of 500s; clamped to 90s" "$out"
+    assert_contains "not a number: the runner's 30 s" "(needs: nothing; timeout 3600s; grace 30s)" "$out"
+    assert_contains "not a number: warned" "WARNING: check wordy gives a grace that is not a positive whole number ('soon')" "$out"
+    # A later line that is not a number undoes an earlier good one.
+    d="$(make_sandbox)"
+    mkcheck "$d" twice 'needs:\ngrace: 50\ngrace: soon\n' '        exit 0'
+    settings "$d" "background_checks=twice"
+    out="$(bg "$d" run --dry-run 2>&1)"
+    assert_contains "a bad second grace: the runner's 30 s" "(needs: nothing; timeout 3600s; grace 30s)" "$out"
 }
 
 # ---- Repos through the adapter ----
@@ -906,16 +1019,17 @@ test_glob_words() {
 }
 
 test_run_limit_leading_zero() {
-    echo "TEST: background_run_limit=0128 is 128 seconds, not an octal error (8 is no octal digit)"
+    echo "TEST: background_run_limit=0168 is 168 seconds, not an octal error (8 is no octal digit)"
     local d out rc=0
     d="$(make_sandbox)"
-    # 128 leaves the check 128-30-33=65 >= 60 seconds (see the test above).
-    settings "$d" background_checks=example background_run_limit=0128
+    # 168 leaves the check 168-30-30-33=75 >= 60 seconds (its kill grace,
+    # the sweep, the snapshot's share and grace; see the test above).
+    settings "$d" background_checks=example background_run_limit=0168
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_eq "example ran" "ran: " "$(st "$d" _workspace example)"
     out="$(bg "$d" run --dry-run 2>&1)" || true
-    assert_contains "--dry-run shows 128 s" "run limit 128s" "$out"
+    assert_contains "--dry-run shows 168 s" "run limit 168s" "$out"
 }
 
 test_unwritable_store() {
@@ -1792,12 +1906,15 @@ ALL_TESTS=(
     test_check_timeout
     test_run_limit_skips_later_checks
     test_deadline_inside_a_check
+    test_budget_counts_the_sweep
     test_lock_held
     test_exit_cleanup_matches_the_mark
     test_result_shape_and_dropout
     test_result_atomic
     test_only_check_keeps_others
     test_dry_run
+    test_describe_sees_the_root
+    test_check_grace
     test_repos_single_project
     test_repos_many
     test_repos_adapter_failure
