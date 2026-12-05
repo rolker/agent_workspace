@@ -454,3 +454,19 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 **After**: findings
 **Decision**: address
 **Decided-by**: host (two wording findings in docs/design.md, both valid; the third is parked for #675)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 06:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `50e943f3`
+**Addressed**: Integrated Review at `79a566f` (2026-12-05 06:57 -05:00)
+**Commits**: 50e943f3
+
+### Actions
+- [x] The Direction section is said to point at manifest support's roadmap and the copy's roadmap in `tools/repos-manifest`, and the pointer row #675 removes is the copy's roadmap's — `docs/design.md:621`
+- [x] What #675 does now includes repointing `make install-repos-manifest` off the copy — `docs/design.md:620`
+
+### Checks
+- The paragraph grew by one line; the #674 change-log row counts 1586, matching `wc -l docs/design.md`; the tool's repository is not named. check-design-anchors passed on the commit; docs only, no script suite applies. Extract and main checkout untouched; nothing pushed.
