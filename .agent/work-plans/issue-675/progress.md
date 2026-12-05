@@ -154,3 +154,12 @@ Revise for every Plan Review finding, with these host decisions (owner may veto)
 5. List and fix the fake repos-manifest scripts that must answer `--version` (test_ros2_colcon.sh ~2675, test_register_session_root.sh:313, and any others).
 6. Serves line names a README goal.
 7. host_standing_rules.md:32: the reason column says why the clause is dropped.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 17:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a64dea1120fee563c, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-675/plan.md` at `d2468e63`
+
+Revised for the seven plan-review findings: the lighter-review rows stay as history (no rewording); no network in shell tests, with a CI assertion that `repos-manifest --version` equals the pin file; the pip migration test dropped, recipe-order check kept; the tool repository's CI and protection stated as verified, in the plan and the CI checkpoint; the fake repos-manifest scripts listed (test_ros2_colcon.sh 2675 and 5232, test_register_session_root.sh:313, test_register_project.sh:732) and made to answer `--version`; Serves names the README goals Modular and Light touch on projects; host_standing_rules.md:32's reason column says why the clause is dropped.
