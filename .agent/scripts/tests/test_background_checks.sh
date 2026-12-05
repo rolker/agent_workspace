@@ -81,10 +81,12 @@ forget_bg_pid() {
     for e in "${BG_PIDS[@]-}"; do [ -n "$e" ] && [ "${e%% *}" != "$1" ] && keep+=("$e"); done
     BG_PIDS=(${keep[@]+"${keep[@]}"})
 }
-# Stop each BG_PIDS process that still carries its recorded mark.
+# Stop each process of the "<pid> <mark>" entries given (BG_PIDS when none
+# are) that still carries its recorded mark.
 stop_bg_pids() {
-    local e p m
-    for e in "${BG_PIDS[@]-}"; do
+    local e p m entries=("$@")
+    [ "$#" -gt 0 ] || entries=("${BG_PIDS[@]-}")
+    for e in "${entries[@]}"; do
         [ -n "$e" ] || continue
         read -r p m <<< "$e"
         if has_mark "$p" "$m"; then kill "$p" 2>/dev/null || true; fi
@@ -524,26 +526,26 @@ test_lock_held() {
 
 test_exit_cleanup_matches_the_mark() {
     echo "TEST: the exit cleanup signals a BG_PIDS entry only while its process carries the recorded mark (#706)"
-    local d saved pid kpid
+    local d pid kpid
     d="$(make_sandbox)"
-    saved=(${BG_PIDS[@]+"${BG_PIDS[@]}"})
     # One process recorded under another mark than it carries (a reused
     # pid), one under its own.
     env BG_TEST_LEFTOVER="$d/foreign" sleep 30 </dev/null >/dev/null 2>&1 &
     pid=$!
     env BG_TEST_LEFTOVER="$d/own" sleep 30 </dev/null >/dev/null 2>&1 &
     kpid=$!
+    # Recorded under their own marks too, so an interrupt stops them.
+    BG_PIDS+=("$pid $d/foreign" "$kpid $d/own")
     for _ in $(seq 1 50); do has_mark "$pid" "$d/foreign" && has_mark "$kpid" "$d/own" && break; sleep 0.1; done
-    BG_PIDS=("$pid $d/recorded" "$kpid $d/own")
-    stop_bg_pids
+    stop_bg_pids "$pid $d/recorded" "$kpid $d/own"
     for _ in $(seq 1 50); do has_mark "$kpid" "$d/own" || break; sleep 0.1; done
     assert_eq "a different mark: left alive" "yes" "$(has_mark "$pid" "$d/foreign" && echo yes || echo no)"
     assert_eq "the recorded mark: stopped" "no" "$(has_mark "$kpid" "$d/own" && echo yes || echo no)"
     # Stopped by its own mark before both are collected.
-    BG_PIDS=("$pid $d/foreign")
-    stop_bg_pids
-    BG_PIDS=(${saved[@]+"${saved[@]}"})
+    stop_bg_pids "$pid $d/foreign"
     wait "$pid" "$kpid" 2>/dev/null || true
+    forget_bg_pid "$pid"
+    forget_bg_pid "$kpid"
 }
 
 # ---- The result file ----
