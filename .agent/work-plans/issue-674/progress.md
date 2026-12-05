@@ -204,3 +204,32 @@ The revision answers all seven findings and follows the revise Checkpoint. Ready
 Host decisions on the plan review's two notes (owner may veto):
 - The PR's merge is held until registration (B5), not only the push (B2), so the design text's "registered project" is a fact when it merges.
 - Branch protection (B4) also requires the new repo's pre-commit CI job.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 05:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-674 at `765f2122`
+
+Part C (this branch, commit `765f2122`):
+- `docs/design.md`: Registry and adapters says the tool lives in `rolker/repos-manifest`, an external dependency (`make install-repos-manifest`) and a registered project, not a part, so ADR-0022's rule for parts does not apply; the `tools/repos-manifest` copy, its links, the Direction pointer row, the Rules exemption (line 212) and the stamp rows stay until #675. Documentation layers' citation example is now `docs/manifest/design.md#<section>`. Change-log row added (1583 lines). No Status-key row for the tool exists, so C3 had nothing to change.
+- ADR-0022: a Status note (ADR-0008 addendum) that its `tools/repos-manifest` example is a historical path; Context and Decision text untouched.
+- `check_design_anchors.sh`: exit 0. No `.agent/scripts/` file changed, so no script suite applies.
+- The merge is held until B5 (Checkpoint 13:05).
+
+Part A (extract, nothing pushed, no tag): `/home/roland/agent_workspace/worktrees/workspace/issue-workspace-674/.agent/scratchpad/repos-manifest-extract/extract` (kept for the owner; venvs `venv/` (git-filter-repo a40bce548d2c), `testvenv-3.14/`, `lintvenv/` beside it).
+- Pre-checks: no open PR touches `tools/`; the ten named remote branches no longer exist on GitHub and their stale local refs diff empty on the tool paths. Extracted from `main` at `1eb408e9` (cloned from GitHub; the main checkout was not touched).
+- `git filter-repo --path tools/repos-manifest/ --path tools/ros-manifest/ --path-rename ...:` with messages kept: 477 commits = 454 non-merge (equal to the workspace's `git log --no-merges` count on the two paths) + 23 merges filter-repo kept (the 462 of the plan is git log's simplified count: 454 + 8 merges). `git log --follow src/repos_manifest/cli.py` reaches 37 commits back to `df42977` "Add ros-manifest own-resolver prototype for #267" (2026-09-16), before #505's rename (`fc8f4f2`). First commit adding README.md: `df42977`. `git ls-files`: README.md, pyproject.toml, docs/ (3), src/ (22), tests/ (104). Token-pattern grep over `git log -p --all`: no hits; gitleaks not installed. No `../../docs` or `../../.agent` links in the docs.
+- Tests, Python 3.14.4, git, vcs2l 1.1.7, real colcon, `REPOS_MANIFEST_REQUIRE_COLCON=1 pytest` single process: before the new files `2252 passed in 730.43s`; after them `2252 passed in 738.74s` (0 skipped, 0 failed). Python 3.10: skipped, not installed on this machine (only 3.14); the new repo's CI matrix runs it at B3.
+- black 23.12.1 and flake8 7.0.0 with the workspace args: clean, no reformatting. `pre-commit run --all-files` (SKIP=no-commit-to-branch, since the extract is on `main`): all passed after one fix.
+- Commits on the extract's `main` after the history: `90e54c2` .gitignore, `62b58d3` LICENSE (gh api licenses/apache-2.0), `0d5fa83` .pre-commit-config.yaml, `1d2fe89` .github/workflows/test.yml (tests 3.10/3.14 + pre-commit job), `16234d5` README install from the git URL at v0.1.0 with and without `[vcs]`, git/colcon needs, the #497 mention cited as "the rename of 2026-11-18", `337eb55` LICENSE end-of-file fix. Folding that last fix into `62b58d3` by rewriting the extract's commits was denied, so it is its own commit.
+- B4 ruleset body prepared at `.agent/scratchpad/repos-manifest-extract/b4-ruleset.json`: the workspace uses ruleset `require_pr` (no classic branch protection; `branches/main/protection` returns 404), copied with required checks `tests (Python 3.10)`, `tests (Python 3.14)`, `pre-commit`.
+
+Part B, pending owner checkpoints (none run):
+1. `gh repo create rolker/repos-manifest --public --description "Manifest resolver and system manager for ROS 2 projects made of many repos" --disable-wiki` (public or private asked first).
+2. In the extract: `git remote add origin git@github.com:rolker/repos-manifest.git && git push -u origin main` (no tag).
+3. `gh run list -R rolker/repos-manifest --branch main` and `gh run watch`; when green: `git tag -a v0.1.0 -m "First release from the workspace" && git push origin v0.1.0`, then the README install line from a clean venv.
+4. `gh api -X POST repos/rolker/repos-manifest/rulesets --input .agent/scratchpad/repos-manifest-extract/b4-ruleset.json` (body shown to the owner first).
+5. `.agent/scripts/register_project.sh <path> --name repos-manifest`, then `project_setting.sh set repos-manifest build="pip install -e .[test]" test=pytest`; checkout location open; `/onboard-project` there.
+6. `for n in 498 510 519 532 578 653 663 676; do gh issue transfer $n rolker/repos-manifest -R rolker/agent_workspace; done` after a dry list of titles and labels; mapping table afterwards.
+Also pending at PR time: the #675 comment listing the rows left to it (plan C4).
