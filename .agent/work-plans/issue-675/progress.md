@@ -138,3 +138,19 @@ The plan is thorough and its file list matches a fresh grep; pin, stamp, floor a
 - [ ] List the existing `repos-manifest` stubs in tests and update them for the `--version` floor check.
 - [ ] Serves: name a README workspace goal instead of the principle.
 - [ ] host_standing_rules.md:32: note why the tool-suite clause is dropped.
+
+## Checkpoint
+**When**: 2026-12-05 16:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (seven fixable findings; none changes scope)
+
+Revise for every Plan Review finding, with these host decisions (owner may veto):
+1. The lighter-review rows and section in host_standing_rules.md stay as written (history); add at most a dated note that the rule ended when issue 436 closed. The final grep counts them as history.
+2. No network in workspace shell tests: CI's adapter job, which installs the pinned tag, checks `repos-manifest --version` equals the pin file.
+3. Drop the pip-based migration test; keep the check that the recipe uninstalls before it installs.
+4. State the tool repository's own CI and protection as verified (test workflow green on main; main requires tests (Python 3.10), tests (Python 3.14), pre-commit and PRs; tag v0.1.0 exists), in the plan and in the owner checkpoint on CI.
+5. List and fix the fake repos-manifest scripts that must answer `--version` (test_ros2_colcon.sh ~2675, test_register_session_root.sh:313, and any others).
+6. Serves line names a README goal.
+7. host_standing_rules.md:32: the reason column says why the clause is dropped.
