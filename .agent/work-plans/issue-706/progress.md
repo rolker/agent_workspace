@@ -572,3 +572,26 @@ Scope: the merge's docs/design.md resolution and a32a69ca only. The design.md Ch
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 19:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #707 at `23382c7`
+**Sources**: 2 (Local Review @ `65badb4c` (d9d24431), approved with 0 findings; Local Review @ `538b1fec` (23382c73), approved with 0 findings and covers `23382c7` via bookkeeping). The PR has no GitHub reviews or comments, and no Copilot review was requested. The cold read already ran at `8c6c81cb`.
+**Cross-source confirmations**: 0
+**CI**: none
+
+The earlier boxes are closed by the fixes. This triage decides them; the older entries are left as written.
+- Integrated Review @ `9adcfe6` (1d330081), the suggestion that test_exit_cleanup_matches_the_mark replaced BG_PIDS: fixed in 874d98f9. `stop_bg_pids` checks the entries it is given and falls back to BG_PIDS. The test adds its two sleeps under their own marks and no longer replaces the array. The re-review at `65badb4c` confirmed it, including a live interrupt that left no marked process behind.
+- The Local Review @ `37e56c01` suggestion: the same finding, closed by the same fix.
+- The merge of main (e422c358, PR #708 for issue 694) and the clash fix a32a69ca: the re-review at `538b1fec` found 0 issues. It found no conflict markers. The docs/design.md change-log rows are whole. 694's new leftovers now carry marks and are stopped only through the mark check.
+
+The older entries at `bbd8390`, `8c6c81c` and `37e56c0` show as stale in the sources helper because code changed after them. Each of their open boxes was ruled on in an earlier Integrated Review (`9059869`, `9adcfe6`) and is now fixed or dismissed. GitHub reports the PR as MERGEABLE. No CI check has run on the head.
+
+### Findings
+- [x] No open findings.
+
+### False positives
