@@ -236,3 +236,27 @@ Commits (8): 9240cd2a pin and Makefile; a5d98787 adapter floor and tests; cb5cea
 - Acceptance grep `tools/(repos|ros)-manifest` outside work plans: only history (ADR-0022, change-log rows, host_standing_rules:48) and the tests that assert absence.
 
 Suites (each on its own, `bash .agent/scripts/tests/<suite>`; the tool-using ones with PATH led by a scratch venv at `.agent/scratchpad/rm-venv` holding `repos-manifest[vcs] @ git+https://github.com/rolker/repos-manifest@v0.1.0`, removed afterwards; main checkout untouched): test_repos_manifest_install 11/0; test_ros2_colcon 1828 passed, 0 failed, 0 skipped; test_register_project 450/0; test_register_session_root 100/0; test_dispatch_phase 244/0; test_skill_paths 298/0; test_validate_workflow 31/0; test_sitrep_checks 312/0; test_sitrep_ci_main 131/0; test_script_tests_hook_scope 474/0 (failed 471/1 first: the new suite had no ROOT_READERS entry; fixed in c25341de); and every suite naming adapter.sh, dispatch_phase.sh, sitrep_checks.sh, check_design_anchors.sh, _project_registry.sh or Makefile, all exit 0: test_adapter 267/0, test_background_checks 308/0, test_capture 41/0, test_checkpoint_269 43/0, test_ci_wait_setting 50/0, test_design_anchors 82/0, test_discover_governance 32/0, test_fresh_clone_no_project 26/0, test_gh_create_issue (exit 0, no summary line), test_gh_create_pr (exit 0, no summary line), test_merge_pr_gate 259/0, test_merge_pr 187/0, test_merge_pr_skill 138/0, test_package_issue_loop 228/0, test_precommit_hook_path 19/0, test_project_documents 204/0, test_project_file 895/0, test_project_integration_audit 286/0, test_project_registry 423/0, test_pr_status 3/0, test_records_write_gate 68/0, test_review_code_convergence 54/0, test_ros2_colcon_test_limits 259 passed, 0 failed, 3 skipped, test_run_script_tests 170/0, test_session_start_layer 74/0, test_sitrep_carried 78/0, test_sitrep_root 94/0, test_status_line 78/0, test_update_roadmap 26/0, test_user_tier_guard 69/0, test_validate_workspace_stale 126/0, test_worktree_create (exit 0, no summary line), test_worktree_enter_stderr 35/0, test_worktree_main_root 250/0, test_worktree_remove 153/0. `check_design_anchors.sh` exit 0. No real install through the Makefile was run (offline tests only; the real pinned install is CI's).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 17:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-675 at `60265143`
+**Base**: main
+**Depth**: Deep (reason: CI workflow change and governance files, 163 files)
+**Must-fix**: 2 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Specialists: static (new suites run: test_repos_manifest_install 11/0, test_validate_workflow 31/0, test_skill_paths 298/0), governance, plan drift, Claude adversarial (no must-fix), cross-model gemini (complete), codex (failed: input 1.74M chars over its 1.05M limit, the deleted directory's diff).
+
+### Findings
+- [ ] (must-fix) CI Lint job (`make lint`, CI=true) installs no repos-manifest; with tools/ gone, test_ros2_colcon, test_register_project and test_register_session_root find no python importing repos_manifest and FAIL under CI, so main goes red on merge. Install the pinned tool in that job too (and update test_validate_workflow) — `.github/workflows/validate.yml:15`, `.agent/scripts/tests/test_ros2_colcon.sh:2434`
+- [ ] (must-fix) `_rc_tool_status` runs `_rc_check_resolver` before its `$py` check: with a dangling `.venv/bin/python3`, `--version` exits 127 and the user is told `make install-repos-manifest` (which cannot rebuild the venv) instead of the existing remove-.venv-and-stamps message; check `$py` first (same order in setup --distro) and add a test with a stub whose shebang is the venv python — `.agent/project_types/ros2_colcon/adapter.sh:1627`
+- [ ] (suggestion) `REPOS_MANIFEST_SRC` unquoted inside `sh -c` (spaces, metacharacters), not `$(strip)`ped or made absolute; `FORCE` not in `.PHONY` — `Makefile:220`
+- [ ] (suggestion) version parse: a pre-release of the floor (`0.2.0rc1` once the floor is 0.2.0) passes; `0.1` fails vs `0.1.0`; any output starting with a digit passes — `.agent/project_types/ros2_colcon/adapter.sh:1852`
+- [ ] (suggestion) test probes use `python3 -I`, which hides a `pip install --user` tool that the PATH check then counts as present (hard FAIL); `-E` would do — `.agent/scripts/tests/test_ros2_colcon.sh:2427`
+- [ ] (suggestion) roadmap check `file-contains ... _RC_MANIFEST_MIN_VERSION=0.1.0` turns false when the floor is raised; match the constant name only — `docs/manifest/roadmap.md:28`
+- [ ] (suggestion) design links point at the tool's `blob/main` docs while the workspace installs v0.1.0; link the tag or say the links follow main — `docs/design.md:616`
+- [ ] (suggestion) machine install has no `[vcs]` extra (as on main, not a regression); `repos-manifest[vcs]` would make setup complete — `Makefile:223`
