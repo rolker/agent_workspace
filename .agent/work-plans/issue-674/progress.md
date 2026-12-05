@@ -561,3 +561,18 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 - [x] "that repository is registered as a project" reworded: a project of its own, registered where it is used (the registry is per machine), still a root and not a part; the same wording fixed in the #674 change-log row and ADR-0022's Status note — `docs/design.md:612`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
 
 Change-log line count still equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 07:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `24e4d0e7`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+New since the last entry: `ed32cbc1` rewords "registered as a project" to "a project of its own, registered where it is used" in docs/design.md:612, the #674 change-log row and the ADR-0022 note, answering the last entry's suggestion. Checked: `wc -l docs/design.md` = 1586 as the row says; `check_design_anchors.sh` exit 0; local HEAD equals the PR head; the tool's repository is not named. Cross-model gemini and codex on the PR (`--issue 674`), both complete. Rejected as repeats of earlier rounds (gemini): the #675 repository-link must-fix (parked for #675), the change-log Rules clause, the install-source qualifier and the B5 precondition. Rejected as new but not worth a change: gemini's point on marking `tools/ros-manifest/docs/` historical (the note already says "later `tools/repos-manifest`"), and codex's point on documenting the sit-rep's handling of the interim pointer (true until #675, and the text already says the row stays until then).
+
+### Findings
+- [ ] (suggestion) "registered where it is used" reads as if a workspace that only installs the tool through `make install-repos-manifest` registers its repository; registration is for a checkout where the tool is worked on (plan B5). "registered where it is developed" or "where it is worked on" says that (gemini and codex both) — `docs/design.md:612`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
