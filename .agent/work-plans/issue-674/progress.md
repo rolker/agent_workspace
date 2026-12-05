@@ -615,3 +615,18 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 - [x] "registered where it is used" replaced with "registered where it is worked on" — `docs/design.md:613`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
 
 Change-log line count still equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 07:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `94d3f4df`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+New since the last entry: `3b9f0a46` changes "registered where it is used" to "registered where it is worked on" in all three places (two in docs/design.md, one in ADR-0022; no "where it is used" left), answering the last entry's suggestion. Checked: `wc -l docs/design.md` = 1586 as the row says; `check_design_anchors.sh` exit 0; local HEAD equals the PR head; the tool's repository is not named. Cross-model gemini and codex on the PR (`--issue 674`), both complete, no fact found wrong. Rejected as repeats of earlier rounds (gemini): #675's repository links (parked for #675), the change-log Rules clause, the install-source qualifier, and the `tools/ros-manifest/docs/` historical-path point. Codex's point on the #675 checklist comment is already known (deferred to the owner).
+
+### Findings
+- [ ] (suggestion) The note calls itself "an addendum under ADR-0008", but ADR-0008's permitted list is a Status note naming a related ADR, a References section, and link/typo fixes; this note is a status fact with a design link, with no precedent in docs/decisions. It passes ADR-0008's "how to tell" test (the decision is unchanged), so this is a fit question rather than a wrong fact; drop the label or keep it as the owner prefers (codex; wording only) — `docs/decisions/0022-a-part-owns-its-inside.md:11`
