@@ -394,3 +394,19 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 **After**: findings
 **Decision**: address
 **Decided-by**: host (two wording findings in docs/design.md, both valid)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 06:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `068b516a`
+**Addressed**: Integrated Review at `47cd770` (2026-12-05 06:53 -05:00)
+**Commits**: 068b516a
+
+### Actions
+- [x] #675's two outcomes said separately: it points the links to the tool's design and Commands at the tool's repository, and removes the copy and the Direction pointer row; the #674 change-log row now says the same — `docs/design.md:619`, `docs/design.md:1531`
+- [x] The links are said to go to the design of the copy in `tools/repos-manifest`, which stays until #675 and can fall behind the tool's repository — `docs/design.md:615`
+
+### Checks
+- The paragraph grew by one line; the #674 change-log row counts 1585, matching `wc -l docs/design.md`. check-design-anchors passed on the commit; docs only, no script suite applies. Extract and main checkout untouched; nothing pushed.
