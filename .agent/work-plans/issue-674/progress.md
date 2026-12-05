@@ -387,3 +387,10 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 - [ ] (suggestion, Local Review @ `973909a`, covers `47cd770` via bookkeeping) "Its format, its commands ... are in its own design" links to `tools/repos-manifest/docs/design.md`, the workspace copy, which can fall behind the tool's repository until #675 (plan Risks, line 102: changes in that window land in the new repo). Fix: say the links go to the copy's design, kept until #675 — `docs/design.md`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 06:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (two wording findings in docs/design.md, both valid)
