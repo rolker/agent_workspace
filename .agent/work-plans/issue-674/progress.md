@@ -193,3 +193,14 @@ The revision answers all seven findings and follows the revise Checkpoint. Ready
 
 - [ ] Align the C1 registration wording with the merge point (hold until B5, or word it as planned).
 - [ ] Include the pre-commit CI job in B4's required status checks.
+
+## Checkpoint
+**When**: 2026-12-05 13:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: plan
+**Decision**: proceed
+**Decided-by**: host (plan review verdict ready; its two notes are taken as below)
+
+Host decisions on the plan review's two notes (owner may veto):
+- The PR's merge is held until registration (B5), not only the push (B2), so the design text's "registered project" is a fact when it merges.
+- Branch protection (B4) also requires the new repo's pre-commit CI job.
