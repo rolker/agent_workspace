@@ -90,3 +90,51 @@ Host decisions for the plan (owner may veto):
 **Plan**: `.agent/work-plans/issue-675/plan.md` at `25059808`
 
 Pin repos-manifest to v0.1.0 (git tag on rolker/repos-manifest) in `.agent/repos-manifest.version`; the stamp depends on it and `make setup` uninstalls the old editable install before the pinned install. The adapter gets a separate version floor with a `--version` check; tests cover floor, stamp, migration and install. Live mentions of the path and moved issue numbers are rewritten, history kept, `tools/repos-manifest/` removed, design and change log updated. CI job removal is an owner checkpoint before publish.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 16:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #675 — Workspace installs repos-manifest from rolker/repos-manifest at a pinned version and removes tools/repos-manifest
+**Plan**: `.agent/work-plans/issue-675/plan.md` at `25059808`
+**Branch**: `feature/issue-675`
+
+Repository: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: many small text edits plus the 131-file removal. A fresh grep for `tools/(repos|ros)-manifest` outside the directory and work plans lists the same files the plan names (26 files, ADR-0022 kept as history). |
+| Issue alignment | Needs work | Covers the issue's Makefile, adapter, CI, roadmap, script and removal items and every Issue Review action, and the Checkpoint's naming reading. Serves line: "Workspace goal 'Put each thing at the level it applies to' and the manifest goal of Path 6: `docs/design.md#registry-and-adapters`, `docs/manifest/design.md#two-routes`". Both anchors resolve (design.md:457, manifest/design.md:61), but "Put each thing at the level it applies to" is a principle (docs/principles.md:50), not a goal under README.md#workspace-goals (Quality of the work, Trust..., Flexibility, Modular, Light touch on projects, Easy to use, The long view). |
+| File targeting | Needs work | Existing `repos-manifest` stubs that do not answer `--version` (test_ros2_colcon.sh ~2675, test_register_session_root.sh:313) will hit the new floor check and refuse; not listed. |
+| Consequences | Needs work | The ended manifest-work rule (host_standing_rules.md:48) is handled wrongly (finding 1). rolker/repos-manifest's CI is called "not verified here" but it is verified (finding 4). |
+| Principle alignment | Needs work | "Enforce what matters, as simply as possible": the network-gated install test and the editable-migration test are heavier and less hermetic than needed (findings 2, 3). Design picture stated with sections (Good). Prior art stated (Good). |
+| ADR compliance | Good | 0007 (stamp input = pin file), 0009 (.venv), 0017 (same-PR design + change-log row), 0022 (history kept, examples replaced) all addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** host_standing_rules.md:48 (the manifest-work lighter review level) has already ended: its end condition, issue 436 closed as completed, is met (`gh issue view 436` gives CLOSED / COMPLETED). The plan's Open Question says it is "reworded, not ended (its end condition is issue 436)", which is wrong, and rewording it (step 7, "the tool's repository") would edit an ended owner-decision record as if it were live. The row says itself the relaxed rows apply again "with no further edit". Resolution: leave line 48's text as written and treat it as history for the acceptance grep (as with work plans and change-log rows); the same for the row after it (the deferred-suggestions authorization, "until it ends") and the `## Manifest work: the lighter review level` section. If the plan wants the file to read correctly, add only a dated note that the rule ended when issue 436 closed, not a rewording; the host decides whether even that note goes in this PR.
+2. **[Principle alignment]** The network-gated install test (step 5) has no stated gate. A probe-then-install in the shell suite runs on every CI `make lint`, the daily run and nightly checks; a transient network failure after a passing probe fails the suite (flaky), and a failing probe that skips cannot be told from a missing tag. The suite has no network-gating convention today (no existing test reaches the network; `test_repo_pin_kinds_online` uses local bare repos). Resolution: keep the shell suite offline. Put the real check in CI where the network is already used: the `validate-adapter-contract` job installs the pinned tag and can assert `repos-manifest --version` equals `.agent/repos-manifest.version` (one line, fails when the tag or pin is wrong). If a shell test is kept, make it opt-in by an explicit environment variable (default skip, printed), never auto-detected.
+3. **[Principle alignment]** The editable-migration test (`pip install -e` of a stub in a temp venv) is not hermetic: pip's build isolation fetches setuptools from the network, and a fresh venv may have no setuptools. It also mainly tests pip's own uninstall. Resolution: drop it in favour of the `make -n` recipe-order assertion already planned (uninstall before install), or run it with `--no-index --no-build-isolation` and skip loudly when setuptools is absent.
+4. **[Consequences]** Step 6 says the repos-manifest repository's CI is "that repository's matter, not verified here". It is verified: rolker/repos-manifest has workflow `test` (jobs `tests (Python 3.10)`, `tests (Python 3.14)`, `pre-commit`), the last run on main succeeded, and main's ruleset requires those three checks plus pull requests. State that in the plan and in the CI owner checkpoint: it is what makes deleting `validate-repos-manifest` safe. Tag v0.1.0 exists (`git ls-remote`).
+5. **[File targeting]** The adapter floor check calls `"$(_rc_resolver_bin)" --version`; test stubs that write a fake `repos-manifest` (test_ros2_colcon.sh ~2675, test_register_session_root.sh:313, and any others found by grep for `.venv/bin/repos-manifest` writes) answer nothing to `--version` and would be refused as unparseable. List them and make each stub print a version at or above the floor, or scope the check so stubbed paths are covered by one deliberate test.
+6. **[Issue alignment]** Serves line names a principle as the workspace goal. Name a README goal (for example "Modular" or "Light touch on projects") and keep the two design anchors.
+7. **[Consequences, minor]** host_standing_rules.md:32's clause about the tool's pytest suite is an owner decision (2026-11-30, issue 550). Dropping it is right (the condition can no longer occur), but say so in that row's reason column (moot after #675; the tool's repository runs its own required CI) rather than deleting the clause silently.
+
+### Summary
+
+The plan is thorough and its file list matches a fresh grep; pin, stamp, floor and history handling are sound. It needs the ended manifest-work rule left as history instead of reworded, the network-dependent tests replaced by an offline suite plus a CI version assertion, the existing tool stubs added to the floor-check consequences, and the repos-manifest CI stated as verified.
+
+### Recommended Actions
+
+- [ ] Leave host_standing_rules.md:48, the deferred-suggestions row and the lighter-review section as written (history; issue 436 closed as completed); at most a dated "ended" note. Remove the Open Question that says it is reworded.
+- [ ] Replace the network-gated shell install test with a CI assertion in `validate-adapter-contract` that `repos-manifest --version` equals the pin file; if a shell test stays, gate it on an explicit opt-in variable.
+- [ ] Drop the editable-migration venv test or make it hermetic (`--no-index --no-build-isolation`, loud skip without setuptools).
+- [ ] Record in step 6 and the CI checkpoint that rolker/repos-manifest's `test` workflow (3.10, 3.14, pre-commit) is required on its protected main.
+- [ ] List the existing `repos-manifest` stubs in tests and update them for the `--version` floor check.
+- [ ] Serves: name a README workspace goal instead of the principle.
+- [ ] host_standing_rules.md:32: note why the tool-suite clause is dropped.
