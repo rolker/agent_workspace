@@ -2416,9 +2416,12 @@ mr_pick_python() {
     local c onpath shebang common
     local -a cands=()
     # The interpreter named by REPOS_MANIFEST_TEST_PYTHON (the nightly
-    # check names the main checkout's venv Python): that one alone.
+    # check names the main checkout's venv Python): that one alone. It must
+    # be an executable path, as in the register suites: a bare name would
+    # pass the import and leave a python3 -> python3 link in a sandbox.
     if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ]; then
-        if (cd / && "$REPOS_MANIFEST_TEST_PYTHON" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
+        if [ -x "$REPOS_MANIFEST_TEST_PYTHON" ] \
+            && (cd / && "$REPOS_MANIFEST_TEST_PYTHON" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
             MR_PY="$REPOS_MANIFEST_TEST_PYTHON"
             return 0
         fi
