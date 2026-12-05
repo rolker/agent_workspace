@@ -62,3 +62,17 @@ issue: 674
 - [ ] Order: extract and verify locally, owner approves repo creation and push, CI green on `main`, then protection, then registration, then transfers, then #675.
 - [ ] Split the acceptance: this issue's PR closes when the repo, CI, protection, registration and transfers are done; "#675 merged" is tracked by #675.
 - [ ] Give the new repo a README with install instructions that work before PyPI (install from the git URL at a tag), and add a first tag.
+
+## Checkpoint
+**When**: 2026-12-05 12:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: issue-actions
+**Decision**: proceed
+**Decided-by**: host (the actions are mechanism or are already owner-gated; none changes scope)
+
+Host decisions for the plan (owner may veto):
+- Docs: the two sets are not copies. `tools/repos-manifest/docs/` (spec, design, roadmap of the tool, which never mention the workspace) moves with the tool. `docs/manifest/` (how the workspace uses the tool) stays in the workspace. Its links to the tool's docs are updated in #675, together with the other workspace references. `docs/design.md` and ADR-0022's example are updated in this issue's PR.
+- History commit messages are kept as written (no `--message-callback`): they are records, and their `#NNN` refer to workspace issues, which stay in the workspace.
+- Acceptance stays as the issue writes it (no split): the PR delivers this issue's part, and the issue closes once #675 is merged, as an issue delivered in parts.
+- Each outward step waits for the owner's yes at the time: creating the repo, pushing the history, branch protection, registering the project, transferring the issues. The extraction is done and checked in a scratch clone first.
+- `git-filter-repo` goes into a venv (ADR-0009), not a bare pip install.
