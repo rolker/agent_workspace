@@ -379,3 +379,25 @@ The four round-2 suggestions are resolved at the head: 4dcfdfc3 (relative SRC re
 - [ ] (suggestion) `REPOS_MANIFEST_SRC_CHECK` accepts any directory: a wrong one (no `pyproject.toml`) uninstalls the working tool and removes the stamp before `pip install -e` fails; check for `pyproject.toml` too — `Makefile:229`
 - [ ] (suggestion) `register_project.sh --manifest --dry-run` checks only that the tool is executable, so after the merge and before `make setup` it reports success where the real run fails in the adapter's floor check and rolls back — `.agent/scripts/register_project.sh:1041`
 - [ ] (suggestion) stale comment "written by THIS checkout's resolver" — `.agent/scripts/tests/test_register_project.sh:1646`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 18:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #710 at `7720f48`
+**Sources**: 2 (Local Review @ `418b672` (covers 7720f48 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR has no reviews or comments, and no check ran on the head. Commits 4dcfdfc3, 4f6023dc, 320f2e52 and 7ad37dc8 fixed the previous round's four suggestions (the round-2 pre-push entry is now stale). I checked the newest Local Review's four suggestions against the code at the head, and all four hold.
+
+### Findings
+- [ ] (suggestion, Local Review @ 418b672) The three suites look for a `repos-manifest` on PATH and use its Python before the main checkout's `.venv/bin/python3`. If a pipx or user-local install is on PATH, they test that copy instead of the one the adapter runs, and a `REPOS_MANIFEST_SRC` editable install in the venv is skipped. Fix: try the main venv's Python before the one found on PATH. CI is unaffected because it has no venv tool — `.agent/scripts/tests/test_ros2_colcon.sh`, `.agent/scripts/tests/test_register_project.sh`, `.agent/scripts/tests/test_register_session_root.sh`
+- [ ] (suggestion, Local Review @ 418b672) `REPOS_MANIFEST_SRC_CHECK` accepts any directory that `cd` can enter. If the directory is wrong, the recipe removes the stamp and uninstalls the working tool, and only then does `pip install -e` fail. Fix: also require `$src/pyproject.toml` before anything is uninstalled, and add a test case for it — `Makefile`
+- [ ] (suggestion, Local Review @ 418b672) `register_project.sh --manifest --dry-run` checks only that `$TOOL_BIN` is executable (line ~1041), not the adapter's version floor. After merge and before `make setup`, the dry run reports success while the real run fails at the floor check and rolls back. Fix: run the same version-floor check, reusing the adapter's check rather than a second copy — `.agent/scripts/register_project.sh`
+- [ ] (suggestion, Local Review @ 418b672) The comment "written by THIS checkout's resolver (MR_PY, found above)" is stale, because the resolver is no longer in this checkout. Fix: say "by the installed resolver (MR_PY, found above)" — `.agent/scripts/tests/test_register_project.sh`
+
+### False positives
