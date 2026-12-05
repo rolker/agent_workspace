@@ -489,3 +489,21 @@ New since the last entry: `50e943f3` (docs/design.md); both suggestions of the p
 - [x] (suggestion) The row also says #675 removes the Rules project-names exception, which #675's body does not list, and no comment on #675 lists it or the other design.md rows the plan (line 53) promised to add when the PR opened; post that comment — `docs/design.md:1532` (deferred: row reworded as a fact about the copy (the exemption is moot once the copy goes); the comment on #675 is the owner's to post)
 - [x] (suggestion) "Its order of work is in its own roadmap (#486)" does not say it is the copy's roadmap, as the design links now say — `docs/design.md:618`
 - [x] (suggestion) ADR-0022 note "named in the Context": the Context names `tools/ros-manifest/docs/` with `tools/repos-manifest` only in a parenthesis; accurate but loose (wording only) — `docs/decisions/0022-a-part-owns-its-inside.md:11`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 07:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `5fa9f48f`
+**Addressed**: Local Review at `a93c7aff` (2026-12-05 07:03 -05:00)
+**Commits**: c7e7bf13, 5fa9f48f
+
+### Actions
+- [x] The pointer-table sentence names the two manifest roadmaps without a total — `docs/design.md:622`
+- [x] Change-log row drops the setup-stamp rows (#675 keeps the `repos-manifest.done` step) — `docs/design.md:1532`
+- [x] Change-log row: the Rules project-names exception is worded as a fact about the copy (moot once the copy goes), not a claim about #675 — `docs/design.md:1532` (deferred: the comment on #675 is the owner's to post)
+- [x] "its own roadmap (#486)" now says it is the copy's roadmap, `tools/repos-manifest/docs/roadmap.md` — `docs/design.md:618`
+- [x] ADR-0022 note says the Context names `tools/ros-manifest/docs/` (later `tools/repos-manifest`) and decision 6's example cites it — `docs/decisions/0022-a-part-owns-its-inside.md:11`
+
+Final read: the manifest-tool paragraph and the #674 row were checked against `docs/roadmap.md` (pointer table, three rows), the `Makefile` (`repos-manifest.done` installs editable from the copy), and #675's body (repoints the install, removes the copy and the pointer row, links by URL); no other wrong fact found. Change-log line count equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change; anchor hook passed on both commits).
