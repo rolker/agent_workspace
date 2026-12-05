@@ -544,3 +544,25 @@ No PR reviews or conversation comments; no Copilot review was requested. No chec
 - Each new test fails on the old test_suite (f855f487, scratch worktree, since removed): long_entry 1 fail, key_unambiguous 2, note_names_only_kept_copies 3, stop_after_the_tests_ended 11; all pass at HEAD.
 - test_test_suite_check.sh at HEAD: 405 passed, 0 failed. shellcheck --severity=warning clean on both changed scripts.
 - Stubs stay in the sandbox: the jq and cp stubs live in the fixture's <d>/bin, reach only the check's PATH (XPATH / env PATH), exec the real tool otherwise, and write only <d>/paused. The stop test's kill targets $! of a subshell that execs the check, so only that check gets TERM; its jq stub child is released by <d>/go.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 19:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #708 at `329d4a4`
+**Sources**: 2 (Local Review @ `d7ccc91` (covers 329d4a4 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No PR reviews or conversation comments, and no Copilot review. There are no check-runs on the head because `validate.yml` does not run on pull requests. The cold read's four findings (Local Review @ `d4034519`: one must-fix and three suggestions) are closed by 5029f264, 3aa6ddd0, d28f3f0d and 36eac267. Their boxes are ticked in that entry and in the Implementation entry at `36eac267`, and the re-review at `d7ccc91` confirms them. The pre-push suggestion at `0f7dd60` was closed in the previous Integrated Review.
+
+### Findings
+- [x] (must-fix, Local Review @ `d4034519`) distro_results stopped at the first entry that did not fit — fixed in 5029f264 (test_project_long_entry_hides_no_failure) — `.agent/background_checks/test_suite`
+- [x] (suggestion, Local Review @ `d4034519`) recheck for a stop after the tests end, before state is written — fixed in 3aa6ddd0 (test_project_stop_after_the_tests_ended) — `.agent/background_checks/test_suite`
+- [x] (suggestion, Local Review @ `d4034519`) finding_key's space-joined lines were ambiguous — fixed in d28f3f0d (test_project_key_unambiguous) — `.agent/background_checks/test_suite`
+- [x] (suggestion, Local Review @ `d4034519`) the note named copies that were not made — fixed in 36eac267 (test_project_note_names_only_kept_copies) — `.agent/background_checks/test_suite`
+
+### False positives
+- (Local Review @ `d7ccc91`, suggestion) a late TERM on the post-test `fail_with` paths (exit 4, 124, deadline cut, other exit) makes the runner record a failed run instead of a stopped one (`.agent/background_checks/test_suite` ~780). Not fixed and not deferred, because the outcome cannot occur. `fail_with` writes no state: it prints a line and exits 1. `last_tests.log` is every run's, and `last_summary.json` and `failing` are already guarded by `stop_if_stopped` at 774, 832 and 845. That guard is what the 3aa6ddd0 fix was for. The runner's record does not depend on the check's exit code on either path a stop takes. (1) When the runner is signalled, `run_bounded` sets CHILD_CUT, and RB_CUT makes the outcome `interrupted` whatever the check's rc was (`.agent/scripts/background_checks.sh` ~877–879, 899–901). (2) When the run's time limit is reached, the check runs under `timeout` without `--preserve-status`, so the rc is 124 or 137 whatever the check exits with, and the outcome is `cut`. Only a TERM sent to the check's own pid by something outside the runner would change the label, and nothing in the system sends one.
