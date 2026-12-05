@@ -663,3 +663,20 @@ Codex (EXIT=0) raised one suggestion: confirm the full cutover checklist (CI, sc
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 08:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `6f704c5`
+**Sources**: 2 (Local Review @ `5ea5496` (cold read, codex; covers 6f704c5 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace validate workflow does not run on pull requests). The cold read approves with no findings: its one suggestion (record the cutover checklist on #675) was dropped by the reviewer because #675's body already lists it. The previous Integrated Review's decision (keep the ADR-0008 addendum label) stands. Step B5, which this PR's merge was held for, is done: the tool's repository is cloned at ~/src/repos-manifest (origin rolker/repos-manifest) and registered as project repos-manifest (`.agent/projects.d/repos-manifest` exists). The #675 checklist comment stays deferred to the owner.
+
+### Findings
+
+### False positives
