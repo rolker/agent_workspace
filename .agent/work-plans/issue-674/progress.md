@@ -130,3 +130,19 @@ The plan is sound and matches the issue, the Issue Review and the Checkpoint. It
 - [ ] Name the source of the Apache-2.0 LICENSE text.
 - [ ] Settle C1's wording rule (hold until B2 vs "is moving to").
 - [ ] Fix the garbled pytest line in A5.
+
+## Checkpoint
+**When**: 2026-12-05 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: plan
+**Decision**: revise
+**Decided-by**: host (the plan review's seven findings are all fixable in the plan; none changes scope)
+
+Revise the plan for every finding of the Plan Review, with these host decisions (owner may veto):
+- C1: one rule. This PR's merge is held until the owner's push step (B2) has happened, so the design text states a fact ("lives in rolker/repos-manifest"), not "is moving to".
+- The tool is described as an external dependency that is also a registered project (its own root), not as a part cited by URL. #675 removes the roadmap's Direction pointer row to the tool's roadmap; this PR does not.
+- The new repo keeps black and flake8 with the same versions and arguments as the workspace's config, and CI runs pre-commit.
+- The tag v0.1.0 is made after CI is green on main, not before.
+- The Apache-2.0 text comes from `gh api licenses/apache-2.0 --jq .body`.
+- The design.md rows the review lists (the Rules exemption for `tools/repos-manifest/` prose, the stamp rows) go to #675, which removes the directory; this PR leaves them, since the copy stays until then.
+- Whether the repo is public or private is asked of the owner at B1.
