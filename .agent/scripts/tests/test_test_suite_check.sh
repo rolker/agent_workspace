@@ -1358,6 +1358,36 @@ test_project_key_unambiguous() {
     assert_eq "newlines: different keys" "no" "$([ "$k1" = "$k2" ] && echo yes || echo no)"
 }
 
+test_project_note_names_only_kept_copies() {
+    echo "TEST: the finding names failing.summary.json and failing.log only when their copies were made"
+    local d realcp note f
+    realcp="$(command -v cp)"
+    for f in failing.summary.json failing.log; do
+        d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+        # A cp for the check that fails when the copy's target is <f>.
+        mkdir -p "$d/bin"
+        cat > "$d/bin/cp" <<EOF
+#!/usr/bin/env bash
+case "\${@: -1}" in */$f) exit 1 ;; esac
+exec "$realcp" "\$@"
+EOF
+        chmod +x "$d/bin/cp"
+        psum "$d" fail pass
+        echo 1 > "$d/prc"
+        XPATH="$d/bin" prun "$d"
+        assert_eq "$f: a finding" "tests failed" "$(jq -r .verdict "$d/out/findings.jsonl")"
+        note="$(jq -r '.evidence[0].note' "$d/out/findings.jsonl")"
+        assert_eq "$f: not left behind" "no" "$([ -e "$d/state/$f" ] && echo yes || echo no)"
+        if [ "$f" = failing.summary.json ]; then
+            assert_eq "$f: the note names the log alone" "log: $d/state/failing.log" "$note"
+        else
+            assert_not_contains "$f: the note does not name it as kept" "log: $d/state/failing.log" "$note"
+            assert_contains "$f: says it was not kept" "log: not kept" "$note"
+            assert_contains "$f: the summary still named" "summary: $d/state/failing.summary.json" "$note"
+        fi
+    done
+}
+
 test_project_tier_result_not_a_string() {
     echo "TEST: a tier whose result is not a string is left out of the finding, never printed as JSON"
     local d sum
@@ -1581,6 +1611,7 @@ ALL_TESTS=(
     test_project_many_distros_whole
     test_project_long_entry_hides_no_failure
     test_project_key_unambiguous
+    test_project_note_names_only_kept_copies
     test_project_many_distros_long_branch
     test_project_tier_result_not_a_string
     test_project_too_little_time_skips

@@ -106,7 +106,7 @@
 # $BG_STATE/failing holds `<key> <first_seen> <last tested> <branch>`
 # (the same key keeps its first_seen; a new one takes today's date),
 # $BG_STATE/failing.log that run's log, and for a project
-# failing.summary.json its summary, which the finding names.
+# failing.summary.json its summary; the finding names each one kept.
 # A pass writes no finding and removes them. Every night runs the tests,
 # an unchanged commit included. A project's exit 4 (the run failed for a
 # reason outside the branch: summary.json's `reason`, else the log's last
@@ -846,8 +846,15 @@ cmd_run() {
     printf '%s %s %s %s\n' "$key" "$first_seen" "$today" "$branch" > "$BG_STATE/failing"
     # The failing run's own log, which a later cut or stopped run does not
     # overwrite (last_tests.log is every run's).
-    cp -f "$log" "$BG_STATE/failing.log" 2>/dev/null || true
-    note="log: $BG_STATE/failing.log"
+    # The note names only a copy that was made (an older one is removed
+    # first, so a failed copy never leaves the last failure's log named).
+    rm -f "$BG_STATE/failing.log"
+    if cp -f "$log" "$BG_STATE/failing.log" 2>/dev/null; then
+        note="log: $BG_STATE/failing.log"
+    else
+        rm -f "$BG_STATE/failing.log"
+        note="log: not kept (the copy to $BG_STATE/failing.log failed)"
+    fi
     title="Nightly tests on $branch failed at $short"
     if [ "$PROJECT" -eq 0 ]; then
         list="$(failed_suites "$log")"
@@ -864,8 +871,11 @@ cmd_run() {
             *) summary="" ;;
         esac
         if [ -n "$SUMMARY" ]; then
-            cp -f "$SUMMARY_SNAP" "$BG_STATE/failing.summary.json" 2>/dev/null || true
-            note="$note; summary: $BG_STATE/failing.summary.json"
+            if cp -f "$SUMMARY_SNAP" "$BG_STATE/failing.summary.json" 2>/dev/null; then
+                note="$note; summary: $BG_STATE/failing.summary.json"
+            else
+                rm -f "$BG_STATE/failing.summary.json"
+            fi
         fi
         # A summary with no usable distro says nothing per distro: the
         # finding falls back to the exit code and the log, as without one.
