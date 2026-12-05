@@ -517,3 +517,18 @@ The one open suggestion is valid. I recommend fixing it before the merge. It is 
 ### Checks
 - test_background_checks.sh (whole): 286 passed, 0 failed
 - shellcheck -S warning: clean
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 19:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #707 at `65badb4c`
+**Depth**: Standard (reason: narrow re-review of fix diff 874d98f9, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (the cold read has run, per handoff). The 9adcfe6e suggestion is fixed. stop_bg_pids checks the entries it is given and falls back to BG_PIDS when it gets none, so the exit cleanup is unchanged. The test adds its two sleeps to BG_PIDS under their own marks and no longer replaces the array. Interrupt checked live: test_model_and_card was run with this test, and TERM was sent while the own-mark sleep ran. Three marked processes were alive (the fake server and both sleeps). The suite exited 143, and none were left afterwards. forget_bg_pid compares each entry's pid field exactly, so after the wait it drops only the two sleeps' entries. Another entry with the same pid could only belong to a process that already died, and dropping it is harmless. Checked: test_background_checks.sh 286 passed, 0 failed; no process carrying BG_TEST_LEFTOVER left afterwards; shellcheck -S warning clean.
+
+### Findings
+- [ ] No issues found. LGTM.
