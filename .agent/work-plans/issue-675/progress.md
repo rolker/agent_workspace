@@ -341,3 +341,22 @@ No pull-request reviews or comments (no Copilot review requested). No check ran 
 **After**: findings
 **Decision**: address
 **Decided-by**: host (four small valid findings)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 18:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a566540ec6eb41b84, resume 1 of 3)
+
+**PR**: #710 at `7ad37dc8`
+**Addressed**: Integrated Review at `2b46b6d` (2026-12-05 18:24 -05:00)
+**Commits**: 4dcfdfc3, 4f6023dc, 320f2e52, 7ad37dc8
+
+### Actions
+- [x] CDPATH in REPOS_MANIFEST_SRC's check — `Makefile`: 4dcfdfc3; a relative path is read as ./<path> with CDPATH empty and cd's output dropped. Tests: CDPATH exported with the same relative path present (taken from make's directory), present only under CDPATH (refused, nothing uninstalled, stamp kept), and `-` as a directory name.
+- [x] the tracked pin — `test_repos_manifest_install.sh`: 4f6023dc; tracked, one bare version line, at or above the adapter's `_RC_MANIFEST_MIN_VERSION` (compared as the adapter does). Hook-scope readers now `Makefile .agent/repos-manifest.version .agent/project_types`, the pin a literal file prefix; suites_for_files selects the suite for the pin.
+- [x] REPOS_MANIFEST_TEST_PYTHON an executable path — `test_ros2_colcon.sh`: 320f2e52; checked with `python3` as the value: the loud FAIL, then the skips.
+- [x] change-log line count — `docs/design.md`: 7ad37dc8, done last; 1599 lines, and the row names where the suites find the tool.
+
+### Suites (each on its own)
+test_repos_manifest_install 21 passed, 0 failed; test_script_tests_hook_scope 479/0; test_ros2_colcon 1861 passed, 0 failed, 0 skipped (scratch venv .agent/scratchpad/rm-venv first on PATH); test_design_anchors 82/0; suites naming Makefile: test_checkpoint_269 43/0, test_project_integration_audit 286/0, test_run_script_tests 170/0, test_register_session_root 100/0, test_precommit_hook_path 19/0, test_register_project 450/0, test_skill_paths 298/0. The scratch venv and logs under .agent/scratchpad/ (git-ignored) are still there: removing them was denied in round 1.
