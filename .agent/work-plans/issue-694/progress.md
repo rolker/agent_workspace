@@ -487,3 +487,19 @@ No PR reviews or conversation comments; no Copilot review was requested. No chec
 - [x] (suggestion, Local Review (Pre-Push) @ `0f7dd60`) take the #457 contract changes from the latest entry, not round 3's (which lists the withdrawn `repo_list: optional`) — met: the PR body's "Contract with the project side" lists the five current changes and omits `repo_list: optional` — `.agent/work-plans/issue-694/progress.md`
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 19:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #708 at `d4034519`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 3
+
+### Findings
+- [ ] (must-fix) distro_results stops at the first entry that does not fit, so a long non-pass entry hides a later failing distro that would fit (verified: width 60 gives "distros: (+3 more)" with "jazzy fail" hidden); keep scanning and count only the omitted — `.agent/background_checks/test_suite:581`
+- [ ] (suggestion) A TERM that arrives after the tests ended (during read_summary and the state writes) is not rechecked, so failing/last_summary.json are updated while the runner records the run interrupted; recheck STOPPED before writing persistent state, as the header promises — `.agent/background_checks/test_suite:758`
+- [ ] (suggestion) finding_key hashes space-joined "distro repo commit" lines, which are ambiguous when names hold spaces or newlines; hash JSON-encoded tuples instead — `.agent/background_checks/test_suite:609`
+- [ ] (suggestion) The finding names failing.summary.json even when its cp failed (the previous copy is already removed); add the path to the note only when the copy succeeded — `.agent/background_checks/test_suite:849`
