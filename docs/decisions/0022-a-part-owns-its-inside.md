@@ -8,6 +8,13 @@ levels of planning and design). Scopes
 [ADR-0017](0017-design-document-is-the-current-picture.md) without
 editing it ([ADR-0008](0008-permit-cross-reference-addendums-in-adrs.md)).
 
+Note of 2026-12-05 (#674, an addendum under ADR-0008): the manifest tool
+named in the Context and in decision 6's example has since moved to its
+own repository, `rolker/repos-manifest`, and is a registered project (a
+root of its own), not a part of the workspace, so `tools/repos-manifest`
+in this record is a historical path. `docs/manifest/` is still a part.
+See [docs/design.md](../design.md#registry-and-adapters).
+
 ## Context
 
 ADR-0017 makes one design document the current picture of how the parts

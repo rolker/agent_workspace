@@ -121,7 +121,7 @@ A root (the workspace, or a project) may have parts that carry their own goals, 
 only by what crosses its boundary and points at the part's design, which is the one current picture of
 that part, so ADR-0017's one picture holds per owner. A part's design is cited as
 `<path>/design.md#<section>`, `<path>` being the design file's directory
-(`tools/repos-manifest/docs/design.md#<section>`); `check_design_anchors.sh` resolves it against that file's
+(`docs/manifest/design.md#<section>`); `check_design_anchors.sh` resolves it against that file's
 headings (a Markdown link from the linking file's directory, any other citation from the citing file's
 directory and then the root; a file missing from both is an error), and reads each tracked design or
 roadmap under a `docs/` directory, and each sub-roadmap the pointer table names with the design beside
@@ -607,11 +607,16 @@ Status: `decided`
   the routes as built and the design they are moving to (the adapter calling the manifest tool's
   own commands, with a project instance as one of the tool's system directories) are in
   [manifest/design.md](manifest/design.md), the routes under
-  [their own section](manifest/design.md#two-routes); the order of that work is in [manifest/roadmap.md](manifest/roadmap.md) (#487). The resolver is the manifest tool in
-  `tools/repos-manifest`, a part too: its format, its commands and what it relies on are in its own
-  design, [tools/repos-manifest/docs/design.md](../tools/repos-manifest/docs/design.md) (the commands
-  under [Commands](../tools/repos-manifest/docs/design.md#commands)), and its order of work in its own
-  roadmap (#486). The roadmap's Direction section points at both parts' roadmaps.
+  [their own section](manifest/design.md#two-routes); the order of that work is in [manifest/roadmap.md](manifest/roadmap.md) (#487). The resolver is the manifest tool, which
+  lives in its own repository, `rolker/repos-manifest`, with its history (#674). It is not a part of
+  the workspace: it is an external dependency, installed by `make install-repos-manifest`, and a
+  registered project, a root with its own goals, design and roadmap in that repository, so ADR-0022's
+  rule for parts (decision 8 included) does not apply to it. Its format, its commands and what it relies
+  on are in its own design, [tools/repos-manifest/docs/design.md](../tools/repos-manifest/docs/design.md)
+  (the commands under [Commands](../tools/repos-manifest/docs/design.md#commands)), and its order of
+  work in its own roadmap (#486). The copy in `tools/repos-manifest`, which `make install-repos-manifest`
+  installs from and these links and the roadmap's Direction pointer row for the tool's roadmap point at,
+  stays until #675, which removes it and these references with it.
 - The active project is resolved in this order: `--project`, then the cwd (or `--from`) inside a
   registered hosting directory (longest match); nothing else (`adapter` header, "Multi-tenant
   resolution"; the legacy `project/` step went in #265 part 4).
@@ -1521,6 +1526,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge; the manifest tool's suite moves to the dispatched pass that changes the tool; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
 | 2026-12-04 | Background checks | Issue 694: `test_suite` runs a project's own command from its `test_suite_*` settings (command, repo, branch, timeout, grace), with `XDG_RUNTIME_DIR` added to its environment; the isolation text says what that reaches. `describe` gets the root, and a check may ask for its own grace (at most 90 s). Detail and the command's contract stay in the knowledge note | #694 | 1575 |
 | 2026-12-04 | Background checks | Issue 706: the backstop's reason adds "; if another process (a pull, a merge) made the change, a re-run clears it" (not retried: a pull or merge in the main checkout during the nightly run fails the check that was running). The TERM that stopped the first nightly runs came from a test stub matching any runner by command-line shape; the stubs now match their sandbox's exact path (no design change) | #706 | 1562 |
+| 2026-12-05 | Documentation layers, Registry and adapters | The manifest tool lives in its own repository, `rolker/repos-manifest`, with its history (#674): an external dependency installed by `make install-repos-manifest` and a registered project with its own goals, design and roadmap, no longer a part of the workspace, so ADR-0022's rule for parts does not apply to it; the copy in `tools/repos-manifest`, the links into its docs, the Direction pointer row for its roadmap, the Rules project-names exception and the setup-stamp rows stay until #675 removes them. The part-citation example becomes `docs/manifest/design.md#<section>`; ADR-0022 gains a Status note that its `tools/repos-manifest` example is a historical path | #674 | 1583 |
 
 ## Glossary
 
