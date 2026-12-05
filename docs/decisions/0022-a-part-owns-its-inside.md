@@ -8,8 +8,9 @@ levels of planning and design). Scopes
 [ADR-0017](0017-design-document-is-the-current-picture.md) without
 editing it ([ADR-0008](0008-permit-cross-reference-addendums-in-adrs.md)).
 
-Note of 2026-12-05 (#674, an addendum under ADR-0008): the manifest tool
-named in the Context and in decision 6's example has since moved to its
+Note of 2026-12-05 (#674, an addendum under ADR-0008): the manifest tool,
+whose documents the Context names as `tools/ros-manifest/docs/` (later
+`tools/repos-manifest`) and decision 6's example cites, has since moved to its
 own repository, which is registered as a project (a root of its own);
 the tool is not a part of the workspace, so `tools/repos-manifest`
 in this record is a historical path. `docs/manifest/` is still a part.
