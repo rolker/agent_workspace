@@ -283,3 +283,24 @@ Specialists: static (new suites run: test_repos_manifest_install 11/0, test_vali
 
 ### Suites (each on its own; PATH led by a scratch venv .agent/scratchpad/rm-venv with repos-manifest[vcs] at v0.1.0)
 test_ros2_colcon 1861 passed, 0 failed, 0 skipped; test_register_project 450/0; test_register_session_root 100/0 (also with REPOS_MANIFEST_TEST_PYTHON=/usr/bin/python3: 91/1, the intended FAIL naming it); test_test_suite_check 422/0; test_validate_workflow 32/0; test_repos_manifest_install 15/0; test_adapter 267/0; test_background_checks 308/0; test_checkpoint_269 43/0; test_precommit_hook_path 19/0; test_project_file 895/0; test_project_integration_audit 286/0; test_project_registry 423/0; test_run_script_tests 170/0; test_script_tests_hook_scope 474/0; test_sitrep_background 121/0; test_skill_paths 298/0; test_worktree_create exit 0 (no summary line); test_sitrep_checks 312/0. Removing the scratch venv and logs under .agent/scratchpad/ (git-ignored) was denied; they remain for the host to remove.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 18:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a77eac346cea05da7, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-675 at `0a0dd5dd`
+**Base**: main
+**Depth**: Deep (reason: CI workflow change and governance files, 163 files)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Round 1's findings checked: both must-fix resolved (Lint job installs the pin and asserts its version, bf4c596d; venv-python check first in status and the layout read, and named on a failed `--version`, 707e20e8/b3f949a1, with shebang-is-venv-python tests); suggestions taken as listed in the Implementation entry; `[vcs]` deferred to its own issue (host). Nightly: test_suite passes `REPOS_MANIFEST_TEST_PYTHON=$BG_WORKSPACE/.venv/bin/python3` to the workspace command only (BG_WORKSPACE is WS_MAIN in background_checks.sh), and the three suites use it alone and FAIL naming it and the install step; test_test_suite_check asserts it. Main checkout right after merge, before `make setup`: its `.venv/bin/repos-manifest` is the editable install of the removed `tools/` path, so `--version` fails and the adapter refuses naming `make install-repos-manifest`; local suites and the nightly FAIL with that fix named; the new pin file is newer than the old stamp, so `make setup` reinstalls (uninstalling the editable first). Nothing runs on merge automatically (merge_pr.sh calls no make). Suites run: test_repos_manifest_install 15/0, test_validate_workflow 32/0, test_test_suite_check 422/0. Cross-model: gemini complete; codex failed again (input 1.76M chars over its 1.05M limit; cross_model_review.sh has no pathspec option, so the diff without tools/ could not be given). Gemini's other points dropped: sort|head SIGPIPE (two short lines, not reachable), PATH-shebang parsing (pre-existing fallback), host_standing_rules:48 (kept as history by host decision).
+
+### Findings
+- [ ] (suggestion) `REPOS_MANIFEST_SRC_CHECK`: with `CDPATH` set (or SRC `-`), `cd` prints a path, `$src` gets two lines, the check passes and the recipe uninstalls the tool before `pip install -e` fails; use `CDPATH= cd -- ... >/dev/null` and anchor relative paths with `./` — `Makefile:227`
+- [ ] (suggestion) change-log row for #675 says 1592 lines; the file is now 1599 — `docs/design.md:1545`
+- [ ] (suggestion) no test checks the tracked `.agent/repos-manifest.version` is a bare version at or above `_RC_MANIFEST_MIN_VERSION` (CI runs only after merge) — `.agent/scripts/tests/test_repos_manifest_install.sh:40`
+- [ ] (suggestion) `test_ros2_colcon.sh` takes `REPOS_MANIFEST_TEST_PYTHON` without the `-x` path check the other two suites apply; a bare name links `python3 -> python3` — `.agent/scripts/tests/test_ros2_colcon.sh:2420`
