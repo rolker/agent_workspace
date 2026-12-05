@@ -19,7 +19,13 @@
 # `unset` (_rc_refuse_removed_source), and on the tool route validate names
 # them as a second record. The manifest tool is the workspace-installed
 # repos-manifest (<main checkout>/.venv/bin/repos-manifest, from `make
-# install-repos-manifest`; called by CLI only).
+# install-repos-manifest`; called by CLI only). Every call path that runs
+# the tool checks first that it is installed and at least version
+# _RC_MANIFEST_MIN_VERSION (`repos-manifest --version`, once per run,
+# _rc_check_resolver), and refuses with the installed version, the one
+# needed and `make install-repos-manifest`. The floor is the oldest tool
+# this adapter works with; the version the workspace installs is the pin
+# in .agent/repos-manifest.version, which may be newer.
 # Package worktrees' env.sh is written once at create time.
 #
 # The tool route (issue 503 part 1), checked first: a root that holds
@@ -1297,8 +1303,8 @@ _rc_tool_sync() {
     local -a args=()
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     if [ -n "$want" ]; then
@@ -1439,8 +1445,8 @@ _rc_tool_setup_distro() {
         return 2
     fi
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     _rc_tool_distro_select --dir || return 1
@@ -1618,8 +1624,8 @@ _rc_tool_status() {
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
     py="$(dirname "$bin")/python3"
-    if [ ! -x "$bin" ]; then
-        echo "❌ distro $d: the manifest tool is not installed at $bin, so status cannot be read; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "❌ distro $d: status cannot be read: $_RC_RESOLVER_WHY" >&2
         _RC_STATUS_ISSUES=1
         return 0
     fi
@@ -1818,6 +1824,43 @@ _rc_resolver_bin() {
     common="$(_rc_nofd git -C "$WORKSPACE_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
     [ -n "$common" ] && main="${common%/.git}"
     echo "$main/.venv/bin/repos-manifest"
+}
+
+# The oldest manifest tool this adapter works with (see the header). Not
+# the pin (.agent/repos-manifest.version), which says what `make
+# install-repos-manifest` installs and may be newer.
+_RC_MANIFEST_MIN_VERSION=0.1.0
+
+# _rc_check_resolver <bin>: 0 when <bin> is executable and its `--version`
+# prints a version (its first line: digits and dots, anything after the
+# numbers ignored) at or above _RC_MANIFEST_MIN_VERSION, compared with
+# sort -V. Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
+# needed and the way out, for the caller's ERROR or ❌ line) and returns 1.
+# A tool that passed is not asked again in the same run.
+_RC_RESOLVER_OK=""
+_rc_check_resolver() {
+    local bin="$1" out rc=0 got lowest fix
+    _RC_RESOLVER_WHY=""
+    [ -n "$_RC_RESOLVER_OK" ] && [ "$_RC_RESOLVER_OK" = "$bin" ] && return 0
+    fix="run: make install-repos-manifest (from the workspace main checkout)"
+    if [ ! -x "$bin" ]; then
+        _RC_RESOLVER_WHY="the manifest tool is not installed at $bin; $fix"
+        return 1
+    fi
+    out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?
+    out="${out%%$'\n'*}"
+    if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*([0-9]+(\.[0-9]+)*) ]]; then
+        _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
+        return 1
+    fi
+    got="${BASH_REMATCH[1]}"
+    lowest="$(printf '%s\n%s\n' "$got" "$_RC_MANIFEST_MIN_VERSION" | sort -V | head -n 1)"
+    if [ "$lowest" != "$_RC_MANIFEST_MIN_VERSION" ]; then
+        _RC_RESOLVER_WHY="the manifest tool at $bin is version $got; this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
+        return 1
+    fi
+    _RC_RESOLVER_OK="$bin"
+    return 0
 }
 
 # Source a ROS setup script with nounset relaxed — ROS setup files
@@ -2102,8 +2145,8 @@ _rc_setup_from_manifest() {
         return 1
     fi
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     # The tool records the location as given and reads a relative one from
@@ -2253,8 +2296,8 @@ _rc_tool_build() {
     _rc_tool_distro_select || return 1
     _rc_tool_read_layers || return 1
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     underlay="$(_rc_underlay)" || return 1

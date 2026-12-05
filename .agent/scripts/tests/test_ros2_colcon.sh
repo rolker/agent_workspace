@@ -2394,18 +2394,18 @@ test_repo_pin_two_layers() {
 
 # ---- toolchain for the tool-route tests ----
 #
-# The resolver these tests run is THIS checkout's source
-# (tools/repos-manifest/src on PYTHONPATH), never a copy installed elsewhere
-# (the main checkout's venv holds main's code; a worktree and CI have no
-# venv of their own). The interpreter is the first that imports both yaml
-# and that source: the python of a repos-manifest on PATH (CI installs one),
-# the main checkout's .venv python, then python3. When none can, the tests
-# are SKIPPED loudly, and that is a FAILURE where the resolver is meant to
-# be present: a repos-manifest on PATH, a main-checkout .venv/bin/repos-manifest,
-# or CI set (the adapter-contract job installs the resolver, so a quiet
-# skip there would pass the job without running these tests).
+# The resolver these tests run is the installed repos-manifest: the tool
+# lives in its own repository (https://github.com/rolker/repos-manifest)
+# since #675, and the workspace installs it at the pin in
+# .agent/repos-manifest.version. The interpreter is the first that imports
+# both yaml and repos_manifest: the python of a repos-manifest on PATH (CI
+# installs one), the main checkout's .venv python, then python3. When none
+# can, the tests are SKIPPED loudly, and that is a FAILURE where the
+# resolver is meant to be present: a repos-manifest on PATH, a
+# main-checkout .venv/bin/repos-manifest, or CI set (the adapter-contract
+# job installs the resolver, so a quiet skip there would pass the job
+# without running these tests).
 
-MR_SRC="$REAL_ROOT/tools/repos-manifest/src"
 MR_PY=""
 MR_SKIPPED=0
 mr_pick_python() {
@@ -2424,9 +2424,7 @@ mr_pick_python() {
     cands+=("$(command -v python3 2>/dev/null || true)")
     for c in "${cands[@]}"; do
         [ -n "$c" ] && [ -x "$c" ] || continue
-        if PYTHONPATH="$MR_SRC" "$c" -c '
-import sys, yaml, repos_manifest
-sys.exit(0 if repos_manifest.__file__.startswith(sys.argv[1] + "/") else 3)' "$MR_SRC" 2>/dev/null; then
+        if (cd / && "$c" -I -c 'import yaml, repos_manifest') 2>/dev/null; then
             MR_PY="$c"
             return 0
         fi
@@ -2437,7 +2435,7 @@ if ! mr_pick_python; then
     _mr_common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
     if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_mr_common" ] && [ -x "${_mr_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        echo "  FAIL: tool-route tests: no python imports both yaml and $MR_SRC, though the resolver is meant to be present here (a repos-manifest on PATH, a main-checkout .venv/bin/repos-manifest, or CI)"
+        echo "  FAIL: tool-route tests: no python imports both yaml and repos_manifest, though the resolver is meant to be present here (a repos-manifest on PATH, a main-checkout .venv/bin/repos-manifest, or CI)"
         FAIL=$((FAIL + 1))
     fi
 fi
@@ -2446,7 +2444,7 @@ fi
 mr_test() {
     if [ -z "$MR_PY" ]; then
         echo "TEST: $1"
-        echo "  SKIPPED: PyYAML not importable with this checkout's resolver source ($MR_SRC); install it (make install-repos-manifest, or a python3 with PyYAML)"
+        echo "  SKIPPED: no python imports both yaml and repos_manifest; install the tool (make install-repos-manifest)"
         MR_SKIPPED=$((MR_SKIPPED + 1))
         return 0
     fi
@@ -2544,12 +2542,12 @@ LOCALE_SKIPPED=0
 # A system directory of the manifest tool, outside every git repository:
 # <outer>/toolsys, where <outer> is a sibling of the workspace sandbox
 # (both under $SANDBOX, which is no repository), registered as toolsys by
-# its absolute path. Its manifest, in the format of
-# tools/repos-manifest/docs/spec.md, has distros fakefox and fakefox2 and
+# its absolute path. Its manifest, in the format of the tool's spec
+# (https://github.com/rolker/repos-manifest, docs/spec.md), has distros fakefox and fakefox2 and
 # layers core and extra: pkg_u in the unnamed layer, pkg_a in core (pinned
 # at the branch fakefox for fakefox, main otherwise), pkg_b in core and
-# optional, pkg_c in extra. Each distro given is resolved by THIS
-# checkout's resolver into .repos-manifest/resolved/<distro>/ (the tool's
+# optional, pkg_c in extra. Each distro given is resolved by the
+# installed resolver into .repos-manifest/resolved/<distro>/ (the tool's
 # own output), and each repo is cloned at <outer>/toolsys/<distro>/<layer>/src
 # (the unnamed layer's at <distro>/src) from a bare remote in
 # <outer>/fake_remotes, with origin git@github.com:owner/<name>.git, which
@@ -2633,7 +2631,7 @@ if [ -n "\${FLAT_BODY:-}" ]; then
     out="$root/.repos-manifest/resolved"
     base="$root"
 fi
-(cd "$outer" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve \\
+(cd "$outer" && "$MR_PY" -m repos_manifest.cli resolve \\
     --manifest m.manifest.yaml --distro "\$d" --out "\$out" >/dev/null)
 for name in pkg_u pkg_a pkg_b pkg_c; do
     case "\$name" in
@@ -2684,7 +2682,9 @@ EOF
 # prints TOOL_STDERR on stderr; with TOOL_HOLD (a file's path), writes
 # what is in TMPDIR to tool.started (written whole, then moved into place)
 # and waits for that file to exist, at most 10 seconds, before going on.
+# --version prints the adapter's floor (its version check).
 case "\${1:-}" in
+    --version) echo 0.1.0; exit 0 ;;
     status)
         echo "STATUS_RAN_IN:\$(pwd -P) ARGS:\$*" >> "$sb/status.log"
         if [ -n "\${TOOL_STATUS_FILE:-}" ]; then
@@ -4284,7 +4284,7 @@ d["repos"].append(dict(r["pkg_a"], key="pkg_new", path="fakefox/core/src/pkg_new
     rc=0; out="$(run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
     assert_eq "the tool missing: exit 1" "1" "$rc"
     assert_contains "the tool missing: not installed, the install step" \
-        "the manifest tool is not installed at $sb/.venv/bin/repos-manifest, so status cannot be read; run: make install-repos-manifest" "$out"
+        "status cannot be read: the manifest tool is not installed at $sb/.venv/bin/repos-manifest; run: make install-repos-manifest" "$out"
     mv "$sb/repos-manifest.aside" "$sb/.venv/bin/repos-manifest"
     # A leftover of another route is noted, without failing.
     mkdir -p "$root/configs/manifest"
@@ -4812,7 +4812,7 @@ test_tool_quoted_keys_from_the_tool() {
     layer: extra
 EOF
     rm -r "$root/.repos-manifest/resolved/fakefox"
-    (cd "$outer" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve \
+    (cd "$outer" && "$MR_PY" -m repos_manifest.cli resolve \
         --manifest m.manifest.yaml --distro fakefox --out "$root/.repos-manifest/resolved/fakefox" >/dev/null)
     assert_contains "precondition: the tool wrote the keys quoted" "  '123':" "$(cat "$root/.repos-manifest/resolved/fakefox/extra.repos")"
     for key in 123 on 1.5; do
@@ -5221,6 +5221,50 @@ test_tool_worktree_create_records_distro() {
     assert_eq "copy: ...with nothing on stderr" "" "$(cat "$sb/enter.err")"
 }
 
+# The manifest tool's version floor (issue 675): the adapter runs
+# `repos-manifest --version` before it runs the tool and refuses an older,
+# unparseable or missing tool, naming the version it needs and
+# `make install-repos-manifest`; the floor itself and anything newer pass
+# (compared as versions, so 0.10.0 is newer than 0.2.0).
+test_tool_version_floor() {
+    echo "TEST: the adapter refuses a manifest tool older than its floor, naming the version needed and the install step (issue 675)"
+    local sb out rc root v
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    make_manifest_stub "$sb"
+    mkdir -p "$sb/m" "$sb/roots"
+    printf 'format: 1\n' > "$sb/m/m.yaml"
+    root="$sb/roots/fresh"
+    echo "fresh ros2_colcon $root" >> "$sb/.agent/projects.local"
+    run_fresh() { (cd "$sb" && PATH="$sb/bin:$PATH" "$sb/.agent/scripts/adapter" --project fresh "$@"); }
+    rc=0; out="$(STUB_VERSION=0.0.9 run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "0.0.9: exit 1" "1" "$rc"
+    assert_contains "0.0.9: names the installed and the needed version and the install step" \
+        "the manifest tool at $sb/.venv/bin/repos-manifest is version 0.0.9; this adapter needs version 0.1.0 or newer; run: make install-repos-manifest" "$out"
+    assert_eq "0.0.9: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rc=0; out="$(STUB_VERSION="repos-manifest, a tool" run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "no version printed: exit 1" "1" "$rc"
+    assert_contains "no version printed: said so, with the version needed and the install step" \
+        "did not print its version (\`--version\` exited 0, printed 'repos-manifest, a tool'); this adapter needs version 0.1.0 or newer; run: make install-repos-manifest" "$out"
+    assert_eq "no version printed: the tool not run" "false" "$([ -e "$sb/tool.log" ] && echo true || echo false)"
+    rc=0; out="$(STUB_VERSION="" STUB_VERSION_EXIT=2 run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "--version fails (an old tool without it): exit 1" "1" "$rc"
+    assert_contains "--version fails: said so" "did not print its version (\`--version\` exited 2); this adapter needs version 0.1.0 or newer" "$out"
+    mv "$sb/.venv/bin/repos-manifest" "$sb/repos-manifest.aside"
+    rc=0; out="$(run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+    mv "$sb/repos-manifest.aside" "$sb/.venv/bin/repos-manifest"
+    assert_eq "missing: exit 1" "1" "$rc"
+    assert_contains "missing: names the install step" "the manifest tool is not installed at $sb/.venv/bin/repos-manifest; run: make install-repos-manifest" "$out"
+    # The floor, and newer: the version check passes and init runs (it
+    # refuses here, STUB_INIT=early, so nothing is made between cases).
+    for v in 0.1.0 0.2.0 0.10.0 "1.0.0.dev1"; do
+        rm -f "$sb/tool.log"
+        rc=0; out="$(STUB_VERSION="$v" STUB_INIT=early run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+        assert_not_contains "$v: not refused for its version" "this adapter needs version" "$out"
+        assert_eq "$v: init runs" "TOOL_RAN_IN:$root ARGS:init $sb/m/m.yaml --distro fakefox --yes" "$(cat "$sb/tool.log" 2>/dev/null)"
+    done
+}
+
 # `setup --manifest ...` (issue 503 part 2): a root that is not set up yet,
 # registered as "fresh", and a stub tool at <sb>/.venv/bin/repos-manifest
 # that records where it ran and its arguments, then by STUB_INIT refuses
@@ -5231,6 +5275,12 @@ make_manifest_stub() {  # <sb>
     mkdir -p "$sb/.venv/bin"
     cat > "$sb/.venv/bin/repos-manifest" <<EOF
 #!/usr/bin/env bash
+# --version: STUB_VERSION, default the adapter's floor (its version check);
+# STUB_VERSION_EXIT, its exit status (default 0). Not logged.
+if [ "\${1:-}" = --version ]; then
+    printf '%s\n' "\${STUB_VERSION-0.1.0}"
+    exit "\${STUB_VERSION_EXIT:-0}"
+fi
 echo "TOOL_RAN_IN:\$(pwd -P) ARGS:\$*" >> "$sb/tool.log"
 case "\${STUB_INIT:-made}" in
     early) exit 1 ;;
@@ -5555,7 +5605,7 @@ repositories:
     layer: core
 EOF
     mkdir -p "$sb/.venv/bin" "$root"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     out="$(cd "$root" && "$sb/.venv/bin/repos-manifest" init ../m.manifest.yaml --distro-dirs --distro fakefox --yes 2>&1)" || rc=$?
@@ -5626,7 +5676,7 @@ repositories:
         version: fakefox2
 EOF
     mkdir -p "$sb/.venv/bin"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     echo "toolsys ros2_colcon $root" >> "$sb/.agent/projects.local"
@@ -5694,7 +5744,7 @@ repositories:
     layer: core
 EOF
     mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     cat > "$sb/stubbin/colcon" <<EOF
@@ -5782,7 +5832,7 @@ repositories:
     layer: core
 EOF
     mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     cat > "$sb/stubbin/colcon" <<EOF
@@ -5883,7 +5933,7 @@ repositories:
     layer: core
 EOF
     mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     cat > "$sb/stubbin/colcon" <<EOF
@@ -5986,7 +6036,7 @@ repositories:
     layer: core
 EOF
     mkdir -p "$sb/.venv/bin" "$sb/stubbin" "$root"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$sb/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$sb/.venv/bin/repos-manifest"
     chmod +x "$sb/.venv/bin/repos-manifest"
     ln -s "$MR_PY" "$sb/.venv/bin/python3"
     # A stub colcon: records where it ran and its arguments, and writes the
@@ -6184,6 +6234,7 @@ mr_test test_tool_rule1_skips_registered_worktrees_dir
 mr_test test_tool_worktree_create_records_distro
 test_bootstrap_no_url_names_the_tool
 test_setup_from_manifest
+test_tool_version_floor
 mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
 mr_test test_tool_real_distro_dirs_then_setup_distro
@@ -6197,7 +6248,7 @@ fi
 
 echo ""
 if [ "$MR_SKIPPED" -gt 0 ]; then
-    echo "=== SKIPPED: $MR_SKIPPED tool-route test(s): PyYAML not importable with $MR_SRC ==="
+    echo "=== SKIPPED: $MR_SKIPPED tool-route test(s): no python imports both yaml and repos_manifest ==="
 fi
 if [ "$LOCALE_SKIPPED" -gt 0 ]; then
     echo "=== SKIPPED: the locale part of test_tool_validate (no en_US.UTF-8 locale or no GNU comm) ==="

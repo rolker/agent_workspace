@@ -307,10 +307,11 @@ check "rolled back: no registry line, no settings file" \
 echo "TEST: --manifest and its options are passed to register_project.sh; a folder holding only .claude/ counts as empty (issue 503 part 2)"
 # A stub manifest tool in the sandbox workspace: records where it ran and
 # its arguments, makes .repos-manifest/resolved/ with nothing resolved and
-# exits 0, so the gate then refuses the root (the real tool's run is below).
+# exits 0, so the gate then refuses the root (the real tool's run is below);
+# --version prints the adapter's floor (its version check), not logged.
 mkdir -p "$WS/.venv/bin"
 MSTUB_LOG="$SANDBOX/mtool.log"
-printf '#!/usr/bin/env bash\necho "INIT_IN:$(pwd -P) ARGS:$*" >> "%s"\nmkdir -p .repos-manifest/resolved\nexit 0\n' "$MSTUB_LOG" > "$WS/.venv/bin/repos-manifest"
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.1.0; exit 0; }\necho "INIT_IN:$(pwd -P) ARGS:$*" >> "%s"\nmkdir -p .repos-manifest/resolved\nexit 0\n' "$MSTUB_LOG" > "$WS/.venv/bin/repos-manifest"
 chmod +x "$WS/.venv/bin/repos-manifest"
 MDIR="$SANDBOX/manifests"
 mkdir -p "$MDIR"
@@ -383,25 +384,35 @@ rm -f "$WS/.venv/bin/repos-manifest"
 
 # ------------------------------------- a root the manifest tool set up ---
 echo "TEST: a root the manifest tool set up, in no git repository, registers from its own session (issue 503)"
-# Its resolved files are written by THIS checkout's resolver, run by the
-# first python that imports it and yaml; with none, a failure where the
+# Its resolved files are written by the installed resolver (its own
+# repository since #675), run by the first python that imports it and yaml
+# (the python of a repos-manifest on PATH, the main checkout's venv, else
+# python3); with none, a failure where the
 # resolver is meant to be present, a loud skip elsewhere.
-MR_SRC="$REAL_ROOT/tools/repos-manifest/src"
 MR_PY=""
 _common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-for _py in ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)"; do
+_onpath_py=""
+_onpath="$(command -v repos-manifest 2>/dev/null || true)"
+if [ -n "$_onpath" ] && IFS= read -r _shebang < "$_onpath" && [[ "$_shebang" == '#!'* ]]; then
+    _shebang="${_shebang#\#!}"
+    case "$_shebang" in
+        "/usr/bin/env "*) _onpath_py="$(command -v "${_shebang#/usr/bin/env }" 2>/dev/null || true)" ;;
+        *) _onpath_py="$_shebang" ;;
+    esac
+fi
+for _py in ${_onpath_py:+"$_onpath_py"} ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)"; do
     [ -n "$_py" ] && [ -x "$_py" ] || continue
-    if PYTHONPATH="$MR_SRC" "$_py" -c 'import sys, yaml, repos_manifest; sys.exit(0 if repos_manifest.__file__.startswith(sys.argv[1] + "/") else 3)' "$MR_SRC" 2>/dev/null; then
+    if (cd / && "$_py" -I -c 'import yaml, repos_manifest') 2>/dev/null; then
         MR_PY="$_py"; break
     fi
 done
 if [ -n "$MR_PY" ]; then
     # The gate's validate runs the tool's status, from the workspace's
-    # .venv/bin/repos-manifest (this checkout's source) with python3 beside
+    # .venv/bin/repos-manifest (the installed tool) with python3 beside
     # it, as make install-repos-manifest installs them; the root's
     # config.yaml is the tool's shape, and its repo a clone of a local one.
     mkdir -p "$WS/.venv/bin"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$WS/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$WS/.venv/bin/repos-manifest"
     chmod +x "$WS/.venv/bin/repos-manifest"
     ln -sf "$MR_PY" "$WS/.venv/bin/python3"
     TS="$SANDBOX/toolsys"
@@ -414,7 +425,7 @@ if [ -n "$MR_PY" ]; then
     mkdir -p "$TROOT/.repos-manifest/resolved"
     printf 'format: 1\ndistros: [fakefox]\nlayers: [core]\nrepositories:\n  pkg_a:\n    type: git\n    url: file://%s\n    version: main\n    layer: core\n' "$TS/remote/pkg_a" > "$TS/m.manifest.yaml"
     printf 'manifest: ../m.manifest.yaml\nlayout: distro-dirs\ndistros:\n  fakefox: {}\n' > "$TROOT/.repos-manifest/config.yaml"
-    (cd "$TS" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve --manifest m.manifest.yaml \
+    (cd "$TS" && "$MR_PY" -m repos_manifest.cli resolve --manifest m.manifest.yaml \
         --distro fakefox --out "$TROOT/.repos-manifest/resolved/fakefox" >/dev/null)
     gitq clone --quiet "file://$TS/remote/pkg_a" "$TROOT/fakefox/core/src/pkg_a"
     check "precondition: the root is in no git repository" bash -c '! git -C "$1" rev-parse --git-dir >/dev/null 2>&1' _ "$TROOT"
@@ -433,7 +444,7 @@ if [ -n "$MR_PY" ]; then
     printf 'format: 1\ndistros: [fakefox, fakefox2]\nlayers: [core]\nrepositories:\n  pkg_a:\n    type: git\n    url: file://%s\n    version: main\n    layer: core\n' "$TS/remote/pkg_a" > "$TS/m2.manifest.yaml"
     printf 'manifest: ../m2.manifest.yaml\nlayout: distro-dirs\ndistros:\n  fakefox: {}\n  fakefox2: {}\n' > "$T2/.repos-manifest/config.yaml"
     for _d in fakefox fakefox2; do
-        (cd "$TS" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve --manifest m2.manifest.yaml \
+        (cd "$TS" && "$MR_PY" -m repos_manifest.cli resolve --manifest m2.manifest.yaml \
             --distro "$_d" --out "$T2/.repos-manifest/resolved/$_d" >/dev/null)
         gitq clone --quiet "file://$TS/remote/pkg_a" "$T2/$_d/core/src/pkg_a"
     done
@@ -457,9 +468,9 @@ if [ -n "$MR_PY" ]; then
 else
     if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_common" ] && [ -x "${_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        fail "no python imports both yaml and $MR_SRC, though the resolver is meant to be present here"
+        fail "no python imports both yaml and repos_manifest, though the resolver is meant to be present here"
     else
-        echo "  SKIPPED: PyYAML not importable with this checkout's resolver source ($MR_SRC)"
+        echo "  SKIPPED: no python imports both yaml and repos_manifest; install the tool (make install-repos-manifest)"
     fi
 fi
 
