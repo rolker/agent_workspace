@@ -470,3 +470,22 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 
 ### Checks
 - The paragraph grew by one line; the #674 change-log row counts 1586, matching `wc -l docs/design.md`; the tool's repository is not named. check-design-anchors passed on the commit; docs only, no script suite applies. Extract and main checkout untouched; nothing pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 07:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #709 at `a93c7aff`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 2 | **Suggestions**: 3
+
+New since the last entry: `50e943f3` (docs/design.md); both suggestions of the previous Integrated Review are answered (Direction row named as the copy's roadmap; #675 repoints `make install-repos-manifest`). Checked: ADR-0022 decisions 6 and 8 say what the note and bullet claim; Makefile installs from the copy (`pip install -e tools/repos-manifest`); `wc -l docs/design.md` = 1586 as the row says; `check_design_anchors.sh` exit 0; the tool's repository is not named. Not yet registered in `.agent/projects.local` (merge held to B5 by the Checkpoint, so not a finding). Cross-model gemini and codex on the PR (`--issue 674`), both complete; Claude adversarial subagent complete. Rejected: gemini's must-fix that #675 linking the tool's repository breaks the Rules row (parked for #675), its install-source qualifier and the line-count and ADR checks (verified).
+
+### Findings
+- [ ] (must-fix) "Until then the roadmap's Direction section points at two roadmaps": the pointer table (`docs/roadmap.md:214-218`) has three, `docs/agent-cli/roadmap.md` included; say the two manifest pointers without a total (codex) — `docs/design.md:621`
+- [ ] (must-fix) Change-log row says "the setup-stamp rows stay until #675 removes them": #675 keeps the `repos-manifest.done` stamp (it changes what it installs), so the rows at `docs/design.md:661` and `:1309` stay true; drop them from the list (Claude adversarial, lead) — `docs/design.md:1532`
+- [ ] (suggestion) The row also says #675 removes the Rules project-names exception, which #675's body does not list, and no comment on #675 lists it or the other design.md rows the plan (line 53) promised to add when the PR opened; post that comment — `docs/design.md:1532`
+- [ ] (suggestion) "Its order of work is in its own roadmap (#486)" does not say it is the copy's roadmap, as the design links now say — `docs/design.md:618`
+- [ ] (suggestion) ADR-0022 note "named in the Context": the Context names `tools/ros-manifest/docs/` with `tools/repos-manifest` only in a parenthesis; accurate but loose (wording only) — `docs/decisions/0022-a-part-owns-its-inside.md:11`
