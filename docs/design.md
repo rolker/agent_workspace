@@ -624,7 +624,13 @@ Status: `decided`
   the tool and the adapter together. The `ros2_colcon` adapter has a version floor of its own
   (`_RC_MANIFEST_MIN_VERSION`, the oldest tool it works with, apart from the pin): before it runs the
   tool it reads `repos-manifest --version` and refuses an older, missing or unreadable tool, naming
-  the version it needs and `make install-repos-manifest` (#675).
+  the version it needs and `make install-repos-manifest` (#675). The workspace suites whose tests
+  run the real tool (`test_ros2_colcon.sh`, `test_register_project.sh`,
+  `test_register_session_root.sh`) use an installed one: CI's Lint and adapter-contract jobs
+  install it at the pin, a local run finds the main checkout's venv, and the nightly test-suite
+  check, whose copy has no venv, passes them that venv's Python (`REPOS_MANIFEST_TEST_PYTHON`).
+  Where the tool is meant to be present and cannot be imported they fail; elsewhere they skip,
+  saying so.
 - The active project is resolved in this order: `--project`, then the cwd (or `--from`) inside a
   registered hosting directory (longest match); nothing else (`adapter` header, "Multi-tenant
   resolution"; the legacy `project/` step went in #265 part 4).
