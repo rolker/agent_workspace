@@ -233,3 +233,30 @@ Part B, pending owner checkpoints (none run):
 5. `.agent/scripts/register_project.sh <path> --name repos-manifest`, then `project_setting.sh set repos-manifest build="pip install -e .[test]" test=pytest`; checkout location open; `/onboard-project` there.
 6. `for n in 498 510 519 532 578 653 663 676; do gh issue transfer $n rolker/repos-manifest -R rolker/agent_workspace; done` after a dry list of titles and labels; mapping table afterwards.
 Also pending at PR time: the #675 comment listing the rows left to it (plan C4).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 05:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-674 at `e2e17d47`
+**Base**: main
+**Depth**: Standard (reason: ADR file changed, a governance override trigger)
+**Must-fix**: 2 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Scope: the branch diff (docs/design.md, ADR-0022) and, at the host's request, the extract at `.agent/scratchpad/repos-manifest-extract/extract` (the six commits on top of the history), `b4-ruleset.json` and the pending owner commands. Specialists: governance, plan drift, a Claude adversarial subagent on the extract, cross-model gemini and codex on the branch (both complete). `check_design_anchors.sh`: exit 0. No drift: `origin/main` has no commit on the tool paths since `1eb408e9`.
+
+### Findings
+- [ ] (must-fix) Branch: design.md now names the project `rolker/repos-manifest` in current prose, which the Rules row "Nothing committed to the workspace names a particular project" does not allow (its exceptions are history, comments, fixtures and `tools/repos-manifest/` prose). Needs a decision: add a narrow exception to that row (the manifest tool's repository, as a dependency), or word the text so it stays within the row; if B1 makes the repo private, the row's "public repository only" also bites (codex) — `docs/design.md:611`, `docs/design.md:212`
+- [ ] (must-fix) Extract: the hint users see still says `pip install -e '<checkout>/tools/repos-manifest[vcs]'`, a path that does not exist in the new repo; v0.1.0 would ship it. Fix before the push as a commit in the extract: `src/repos_manifest/sync.py:75` (`VCS_HINT`), `tests/test_init_refusals.py:319`, `docs/design.md:426` (the tool's), and `pip install -e tools/repos-manifest[test]` in `tests/conftest.py:49` and `tests/test_vcs_lookup.py:52` — `src/repos_manifest/sync.py:75`
+- [ ] (suggestion) Branch: the replaced sentence dropped that the Direction section points at `manifest/roadmap.md` (still true, `docs/roadmap.md:217`); say both pointer rows (gemini) — `docs/design.md:614`
+- [ ] (suggestion) Plan: Part C's intro still says the merge is held until B2; the Checkpoint of 13:05 moved it to B5. Update the plan line so a later reader is not misled (gemini read it as a contradiction) — `.agent/work-plans/issue-674/plan.md`
+- [ ] (suggestion) Extract: README paragraph about an ignored `tools/ros-manifest/` directory after pulling is monorepo-only; drop it — `README.md:307`
+- [ ] (suggestion) Extract: workspace-specific mentions in the tool's own text: "the workspace's issue 503" (`docs/design.md:1950`), "the workspace this tool is used from" (`docs/design.md:1167`), "the workspace adapter's version check" (`src/repos_manifest/cli.py:230`); generalize or cite `rolker/agent_workspace#503` — `docs/design.md:1950`
+- [ ] (suggestion) Extract history: 333 commit subjects carry workspace `#NNN` numbers that will link to the wrong items in the new repo. The host kept messages as decided (Checkpoint); noted only because it cannot change after the push — history
+- [ ] (suggestion) Extract: the README's `git+https://...@v0.1.0` lines work without credentials only if B1 makes the repo public; if private, the install section needs another line — `README.md:252`
+- [ ] (suggestion) Extract: `license = { text = "Apache-2.0" }` is setuptools' deprecated table form; `license = "Apache-2.0"` with `setuptools>=77` — `pyproject.toml:12`
+
+Checked and fine (extract): the ruleset's three contexts match the workflow (`tests (Python 3.10)`, `tests (Python 3.14)`, `pre-commit`); the test job copies the workspace's `validate-repos-manifest` job, green on `main` for these same files (extract base tree equals `origin/main:tools/repos-manifest`); no 3.11+ syntax or APIs in src/tests for the 3.10 leg; no test reads outside the repo root or needs network; black/flake8/generic hooks clean; history holds no real secrets, no `/home/roland`, no host names, only test-fixture passwords; author emails already public in agent_workspace; the private `CCOMJHC/ccomjhc_project11` URL in fixtures is already public in agent_workspace. Rejected: gemini's "registered project before B5" (the Checkpoint holds the merge until B5) and "#675 flips rather than removes the links" (wording, no fact wrong).
