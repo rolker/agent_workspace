@@ -453,3 +453,18 @@ Remaining kills in the suite that use no mark: the mv stub's kill of $PPID (the 
 - test_background_checks.sh (whole): 286 passed, 0 failed
 - test_test_suite_check.sh: 232 passed, 0 failed
 - shellcheck -S warning: clean; after a run of test_one_root_many_outcomes (fake model server), no process with a BG_TEST_LEFTOVER mark was left
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 19:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #707 at `37e56c01`
+**Depth**: Standard (reason: narrow re-review of fix diff c8975735, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cross-model: skipped (the cold read has run, per handoff). The b7e9ac40 must-fix is fixed: every BG_PIDS entry is "<pid> <mark>", and stop_bg_pids, signal_runner, stop_leftover and the test_work_dirs_cleaned TERM all go through has_mark, an exact grep -qzxF of BG_TEST_LEFTOVER=<mark> in /proc/<pid>/environ. The fake servers, the lock holder and both runner starts set the mark on the recorded pid (env or an exec'd assignment). test_exit_cleanup_matches_the_mark asserts a wrong-mark process survives only after the own-mark one is seen stopped. The three unmarked kills reach only processes the test started. The fake mv's $PPID is the sandbox runner (or its subshell), alive while it waits for mv, and the stub is only on the PATH of that one bg run. The check's own $$ is itself. signal_runner_lines walks only live ancestors of the stub and kills the farthest one whose argv is exactly bash <this sandbox's mktemp path> run, which the real nightly runner and a parallel run do not match. Checked: test_background_checks.sh 286 passed, 0 failed; afterwards no process carried BG_TEST_LEFTOVER; shellcheck -S warning clean.
+
+### Findings
+- [ ] (suggestion) test_exit_cleanup_matches_the_mark replaces BG_PIDS wholesale while it runs, so an interrupt in that window drops the fake model server that test_model_and_card started from the exit cleanup, and the server keeps running. Pass the test's entries to stop_bg_pids without overwriting the saved entries (for example, append and then restore) — `.agent/scripts/tests/test_background_checks.sh:529-546`
