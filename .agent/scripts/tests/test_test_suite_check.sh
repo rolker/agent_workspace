@@ -1339,6 +1339,25 @@ test_project_long_entry_hides_no_failure() {
     assert_not_contains "the long entry is not cut into the line" "xxxxxxxxxx" "$line"
 }
 
+test_project_key_unambiguous() {
+    echo "TEST: the key's member list is unambiguous: names with spaces or newlines that would join to the same text give different keys"
+    local d k1 k2 sha
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    sha="$(upsha "$d")"
+    echo 1 > "$d/prc"
+    jq -n '{schema: 1, distros: [{name: "a b", result: "fail", repos: [{name: "c", commit: "d"}]}]}' > "$d/psum"
+    prun "$d"; k1="$(jq -r .id "$d/out/findings.jsonl")"
+    jq -n '{schema: 1, distros: [{name: "a", result: "fail", repos: [{name: "b c", commit: "d"}]}]}' > "$d/psum"
+    prun "$d"; k2="$(jq -r .id "$d/out/findings.jsonl")"
+    assert_eq "spaces: a key with the members' hash" "yes" "$([[ "$k1" =~ ^$sha-[0-9a-f]{12}$ ]] && echo yes || echo no)"
+    assert_eq "spaces: different keys" "no" "$([ "$k1" = "$k2" ] && echo yes || echo no)"
+    jq -n '{schema: 1, distros: [{name: "r", result: "fail", repos: [{name: "p", commit: "1"}, {name: "q", commit: "2"}]}]}' > "$d/psum"
+    prun "$d"; k1="$(jq -r .id "$d/out/findings.jsonl")"
+    jq -n '{schema: 1, distros: [{name: "r p 1\nr", result: "fail", repos: [{name: "q", commit: "2"}]}]}' > "$d/psum"
+    prun "$d"; k2="$(jq -r .id "$d/out/findings.jsonl")"
+    assert_eq "newlines: different keys" "no" "$([ "$k1" = "$k2" ] && echo yes || echo no)"
+}
+
 test_project_tier_result_not_a_string() {
     echo "TEST: a tier whose result is not a string is left out of the finding, never printed as JSON"
     local d sum
@@ -1561,6 +1580,7 @@ ALL_TESTS=(
     test_project_failed_reason_keeps_the_failing_distro
     test_project_many_distros_whole
     test_project_long_entry_hides_no_failure
+    test_project_key_unambiguous
     test_project_many_distros_long_branch
     test_project_tier_result_not_a_string
     test_project_too_little_time_skips

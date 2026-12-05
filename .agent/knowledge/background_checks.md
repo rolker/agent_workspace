@@ -587,7 +587,8 @@ Findings and state. The title is `Nightly tests on <branch> failed at <short sha
 tests on <branch>: setup or build failed at <short sha>`); the summary gives each distro's result, its
 first five failed names (and how many more) and the non-gating tiers that failed. The `id`, and the
 key in `failing`, is the commit's sha, or `<sha>-<12 hex>` when summary.json lists repos: the first 12
-hex digits of the sha256 of the sorted `<distro> <repo> <commit>` lines, so a member repo's new commit
+hex digits of the sha256 of the sorted lines, each the JSON array `[distro, repo, commit]` (so names
+with spaces or newlines cannot collide), so a member repo's new commit
 is a new failure with a new first date. `counts.json`: `distros`, `distros_failed` (those not `pass` or
 `skipped`), `failed` (the failed names) and `seconds`, kept in the file and not printed.
 `$BG_STATE/last_summary.json` is every run's summary.json (a stopped run's is not read), and `failing.summary.json` the failing

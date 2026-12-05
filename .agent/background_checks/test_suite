@@ -101,11 +101,12 @@
 # (a project's exit 1, or 3 "flaky only"; the workspace's any non-zero) or
 # `setup or build failed` (a project's exit 2), id = the key: the full
 # commit sha, or for a project whose summary.json lists repos `<sha>-<12
-# hex of sha256 of the sorted "distro repo commit" lines>`, so a member
-# repo's new commit is a new failure. $BG_STATE/failing holds `<key>
-# <first_seen> <last tested> <branch>` (the same key keeps its first_seen;
-# a new one takes today's date), $BG_STATE/failing.log that run's log, and
-# for a project failing.summary.json its summary, which the finding names.
+# hex of sha256 of the sorted lines, each the JSON array [distro, repo,
+# commit]>`, so a member repo's new commit is a new failure.
+# $BG_STATE/failing holds `<key> <first_seen> <last tested> <branch>`
+# (the same key keeps its first_seen; a new one takes today's date),
+# $BG_STATE/failing.log that run's log, and for a project
+# failing.summary.json its summary, which the finding names.
 # A pass writes no finding and removes them. Every night runs the tests,
 # an unchanged commit included. A project's exit 4 (the run failed for a
 # reason outside the branch: summary.json's `reason`, else the log's last
@@ -616,9 +617,11 @@ distro_summary() {
 }
 
 # The finding's key: <sha>, or <sha>-<12 hex> when SUMMARY lists repos.
+# Each (distro, repo, commit) is one JSON array on its own line, so names
+# that hold spaces or newlines cannot make two different lists hash alike.
 finding_key() {  # <sha>
     local lines
-    lines="$( [ -z "$SUMMARY" ] || jq -r '.distros[] | .name as $d | .repos[] | "\($d) \(.name) \(.commit)"' <<< "$SUMMARY" \
+    lines="$( [ -z "$SUMMARY" ] || jq -c '.distros[] | .name as $d | .repos[] | [$d, .name, .commit]' <<< "$SUMMARY" \
         | LC_ALL=C sort)"
     if [ -n "$lines" ]; then
         printf '%s-%s\n' "$1" "$(printf '%s\n' "$lines" | sha256sum | cut -c 1-12)"
