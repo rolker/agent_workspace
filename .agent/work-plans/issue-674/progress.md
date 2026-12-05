@@ -76,3 +76,11 @@ Host decisions for the plan (owner may veto):
 - Acceptance stays as the issue writes it (no split): the PR delivers this issue's part, and the issue closes once #675 is merged, as an issue delivered in parts.
 - Each outward step waits for the owner's yes at the time: creating the repo, pushing the history, branch protection, registering the project, transferring the issues. The extraction is done and checked in a scratch clone first.
 - `git-filter-repo` goes into a venv (ADR-0009), not a bare pip install.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 12:30 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-674/plan.md` at `e3b90eac`
+
+Three parts: (A) agent extracts in a scratch clone with filter-repo from a venv, verifies history and tests, and commits the new repo's CI, pre-commit and README in the extract; (B) six owner checkpoints with exact commands (create repo, push and v0.1.0 tag, CI green, protection, register, transfer the eight issues); (C) this PR edits docs/design.md and ADR-0022 only, the tools/repos-manifest copy stays until #675. Open questions: public or private, where the registered checkout lives, labels on transfer, hold the PR until the push.
