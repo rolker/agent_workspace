@@ -154,3 +154,42 @@ Revise the plan for every finding of the Plan Review, with these host decisions 
 **Plan**: `.agent/work-plans/issue-674/plan.md` (revision answering the Plan Review and the revise Checkpoint)
 
 Revised for all seven findings: new repo keeps black 23.12.1 and flake8 7.0.0 with the workspace args and CI runs pre-commit; C1/C2 describe the tool as an external dependency and registered project, one wording rule (merge held until B2, "lives in rolker/repos-manifest"); design.md line 212 and stamp rows 653/1301 and the roadmap Direction pointer row go to #675; tag v0.1.0 moves after CI green (B3); LICENSE from `gh api licenses/apache-2.0 --jq .body`; A5 pytest line fixed; public or private asked at B1.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 04:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #674 — Spin repos-manifest out to rolker/repos-manifest, with its history
+**Plan**: `.agent/work-plans/issue-674/plan.md` at `c1047c27`
+**Branch**: `feature/issue-674`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: small workspace PR plus owner-gated outward steps; #675 separate. |
+| Issue alignment | Good | Serves: "Roadmap Path 6, the manifest path; `docs/design.md#registry-and-adapters`" (anchor checked). Follows the revise Checkpoint's seven decisions point by point. |
+| File targeting | Good | design.md line 212 and stamp rows 653/1301 assigned to #675 (C4), plus a comment on #675 listing them when the PR opens. |
+| Consequences | Good | Consequences row names the Direction pointer row and the design.md rows for #675. |
+| Principle alignment | Good | black 23.12.1 / flake8 7.0.0 with the workspace args, and a pre-commit CI job; the tag comes after CI is green (B3). |
+| ADR compliance | Good | ADR-0022 example kept as history; the tool is described as an external dependency and registered project, not a part cited by URL. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+Each finding of the previous review (plan `e3b90eac`) is answered: 1 black/flake8 and a CI pre-commit job (A6); 2 dependency and registered project, Direction row to #675 (C1, C2, C4); 3 rows 212/653/1301 to #675 (C4); 4 tag after CI green (B2, B3); 5 LICENSE from `gh api licenses/apache-2.0 --jq .body` (A6); 6 one wording rule, merge held until B2, "lives in" (Part C intro); 7 pytest line fixed (A5).
+
+Two minor notes for the implementer. Neither blocks the plan:
+1. **[Consequences]** C1 calls the tool a registered project "after B5", but the PR's merge is held only until B2. If it merges between B2 and B5, the text would claim a registration that has not happened. Either hold the merge until B5, or word the registration as planned until B5 is done.
+2. **[Principle alignment]** B4's required status checks name "the test jobs of step A6". Also require the new pre-commit job, so the hooks it runs are enforced on PRs.
+
+### Summary
+
+The revision answers all seven findings and follows the revise Checkpoint. Ready for implementation; the two notes can be settled while implementing.
+
+### Recommended Actions
+
+- [ ] Align the C1 registration wording with the merge point (hold until B5, or word it as planned).
+- [ ] Include the pre-commit CI job in B4's required status checks.
