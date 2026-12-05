@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_repos_manifest_install.sh
+# Issue #675: the Makefile installs repos-manifest from its own repository
+# at the version pinned in .agent/repos-manifest.version. Checks, against a
+# copy of the real Makefile in a sandbox whose venv python3 is a stub that
+# logs its arguments (no pip, no network):
+#   - a fresh install uninstalls ros-manifest, then repos-manifest (an old
+#     editable install of the removed tools/repos-manifest), then installs
+#     git+https://github.com/rolker/repos-manifest@v<pin>, and writes the stamp;
+#   - the pin file is a prerequisite of the stamp: an unchanged pin does
+#     nothing, a newer pin reinstalls at the new version;
+#   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
+#     runs and leaves no stamp, so a plain run goes back to the pin;
+#   - a failing uninstall or install leaves no stamp.
+# The real install of the pinned tag is checked in CI (validate.yml,
+# validate-adapter-contract), where the network is used anyway.
+# Hermetic: mktemp -d sandboxes only.
+# Run: bash .agent/scripts/tests/test_repos_manifest_install.sh
+
+set -u
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+
+URL="https://github.com/rolker/repos-manifest"
+
+mk_ws() {  # a workspace-shaped repo: Makefile, pin, stub venv, setup-dev stamp
+    local sb
+    sb="$(mktemp -d -p "$SANDBOX")"
+    mkdir -p "$sb/.agent" "$sb/.venv/bin" "$sb/.make"
+    cp "$REAL_ROOT/Makefile" "$sb/Makefile"
+    printf '0.1.0\n' > "$sb/.agent/repos-manifest.version"
+    touch "$sb/requirements.txt"
+    # The stub python3 logs one line per call; FAIL_ON makes a call whose
+    # arguments contain that text exit 1.
+    cat > "$sb/.venv/bin/python3" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$(dirname "$0")/../../pip.log"
+if [[ -n "${FAIL_ON:-}" && "$*" == *"$FAIL_ON"* ]]; then exit 1; fi
+exit 0
+STUB
+    chmod +x "$sb/.venv/bin/python3"
+    git -C "$sb" init --quiet -b main
+    # Older than everything the test touches later, newer than requirements.txt.
+    touch -d '-1 hour' "$sb/requirements.txt"
+    touch -d '-30 minutes' "$sb/.make/setup-dev.done" "$sb/.agent/repos-manifest.version"
+    echo "$sb"
+}
+run_make() {  # <sb> [make args...]
+    local sb="$1"; shift
+    (cd "$sb" && make --no-print-directory -f "$sb/Makefile" "$@" 2>&1)
+}
+
+# ---- fresh install: order, pinned URL, stamp ----
+sb="$(mk_ws)"
+rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 \
+      && "${calls[0]}" == "-m pip uninstall -qq -y ros-manifest" \
+      && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
+      && "${calls[2]}" == "-m pip install --quiet git+$URL@v0.1.0" ]]; then
+    pass "fresh install: uninstall ros-manifest, uninstall repos-manifest, then install the pinned tag"
+else
+    fail "fresh install (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
+fi
+if [[ -f "$sb/.make/repos-manifest.done" ]]; then
+    pass "fresh install writes the stamp"
+else
+    fail "fresh install: no stamp"
+fi
+
+# ---- unchanged pin: nothing to do ----
+: > "$sb/pip.log"
+rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+if [[ "$rc" -eq 0 && ! -s "$sb/pip.log" ]]; then
+    pass "unchanged pin: the stamp is up to date, pip is not called"
+else
+    fail "unchanged pin (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- pin bump: the pin file is a prerequisite, so the stamp is stale ----
+printf '0.2.0\n' > "$sb/.agent/repos-manifest.version"
+touch -d '+1 minute' "$sb/.agent/repos-manifest.version"
+if ! (cd "$sb" && make -q -f "$sb/Makefile" "$sb/.make/repos-manifest.done" 2>/dev/null); then
+    pass "a pin file newer than the stamp makes the stamp stale"
+else
+    fail "pin bump: make -q says the stamp is up to date"
+fi
+rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet git+$URL@v0.2.0" "$sb/pip.log"; then
+    pass "pin bump reinstalls at the new version"
+else
+    fail "pin bump (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- REPOS_MANIFEST_SRC: editable install of a local checkout ----
+# Runs even with an up-to-date stamp (the pinned install done first), and
+# leaves no stamp, so the next plain run goes back to the pin.
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+: > "$sb/pip.log"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=/some/checkout/repos-manifest)" || rc=$?
+mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 \
+      && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
+      && "${calls[2]}" == "-m pip install --quiet -e /some/checkout/repos-manifest" ]]; then
+    pass "REPOS_MANIFEST_SRC installs that path editable, even over an up-to-date stamp"
+else
+    fail "REPOS_MANIFEST_SRC (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
+fi
+if [[ ! -e "$sb/.make/repos-manifest.done" ]]; then
+    pass "REPOS_MANIFEST_SRC leaves no stamp"
+else
+    fail "REPOS_MANIFEST_SRC left the stamp"
+fi
+: > "$sb/pip.log"
+rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet git+$URL@v0.1.0" "$sb/pip.log" \
+   && [[ -f "$sb/.make/repos-manifest.done" ]]; then
+    pass "after REPOS_MANIFEST_SRC, a plain run goes back to the pinned tag"
+else
+    fail "back to the pin (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- a failing uninstall stops the recipe before the stamp ----
+sb="$(mk_ws)"
+rc=0; out="$(FAIL_ON="uninstall -qq -y repos-manifest" run_make "$sb" install-repos-manifest)" || rc=$?
+if [[ "$rc" -ne 0 && ! -f "$sb/.make/repos-manifest.done" ]] && ! grep -qF "pip install" "$sb/pip.log"; then
+    pass "a failing uninstall of the old install stops the recipe: no install, no stamp"
+else
+    fail "failing uninstall (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- a failing install after a pin bump removes the old stamp ----
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+printf '0.2.0\n' > "$sb/.agent/repos-manifest.version"
+touch -d '+1 minute' "$sb/.agent/repos-manifest.version"
+rc=0; out="$(FAIL_ON="pip install --quiet git+" run_make "$sb" install-repos-manifest)" || rc=$?
+if [[ "$rc" -ne 0 && ! -e "$sb/.make/repos-manifest.done" ]]; then
+    pass "a failing install leaves no stamp, so the next make setup tries again"
+else
+    fail "failing install (rc=$rc stamp=$(ls "$sb/.make") out=${out:0:300})"
+fi
+
+# ---- help names the variable ----
+out="$(run_make "$(mk_ws)" help)"
+if [[ "$out" == *"install-repos-manifest"*"REPOS_MANIFEST_SRC=<path>"* ]]; then
+    pass "make help names install-repos-manifest and REPOS_MANIFEST_SRC"
+else
+    fail "help text (${out:0:300})"
+fi
+
+echo ""
+echo "test_repos_manifest_install: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

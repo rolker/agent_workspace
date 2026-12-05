@@ -67,7 +67,8 @@ help:
 	@echo "  make lint             Install and run pre-commit on all files"
 	@echo "  make validate         Check workspace configuration is valid"
 	@echo "  make repair           Fix stale venv/hooks after workspace rename"
-	@echo "  make install-repos-manifest  Install the repos-manifest resolver into the venv (part of setup)"
+	@echo "  make install-repos-manifest  Install the repos-manifest resolver at the pinned version into the venv (part of setup)"
+	@echo "                       (a local checkout, editable: make install-repos-manifest REPOS_MANIFEST_SRC=<path>; again without it goes back to the pin)"
 	@echo ""
 	@echo "Development:"
 	@echo "  make build            Run the build command from the project's settings file (PROJECT=<name>)"
@@ -190,23 +191,38 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 	@echo "--- Setting up dev tools ---"
 	@$(LOCKED) 'python3 -m venv $(VENV_DIR) && $(VENV_BIN)/python3 -m pip install --quiet --upgrade pip && $(VENV_BIN)/python3 -m pip install --quiet -r $(WS_ROOT)/requirements.txt && cd $(WS_ROOT) && $(PRE_COMMIT) install && touch $@'
 
-# repos-manifest: the manifest resolver (tools/repos-manifest), installed
-# editable into the shared venv from the main checkout, so the ros2_colcon
-# adapter finds it at .venv/bin/repos-manifest from any worktree. Editable
-# means code changes on main need no reinstall; the stamp is re-made only
-# when pyproject.toml (dependencies, entry point) changes. A make target and
-# not a requirements.txt line (ADR-0009 tier 1): requirements.txt is
-# installed with `pip install -r` before the recipe cds to WS_ROOT, so a
-# relative `-e tools/repos-manifest` there would resolve against the caller's
-# cwd, and that file lists PyPI tools; this is a path in this repository.
-# The tool was called ros-manifest until #497: the recipe first removes that
-# install (distribution, command and stamp) on a machine that still has it.
-# pip exits 0 when ros-manifest is not installed, so a non-zero exit is a
-# real failure and stops the recipe before the stamp is written; -qq hides
-# pip's "not installed" warning and keeps its errors.
-$(STAMP)/repos-manifest.done: $(WS_ROOT)/tools/repos-manifest/pyproject.toml $(STAMP)/setup-dev.done
+# repos-manifest: the manifest resolver, a separate repository
+# (https://github.com/rolker/repos-manifest) installed into the shared venv
+# from the main checkout, so the ros2_colcon adapter finds it at
+# .venv/bin/repos-manifest from any worktree. The version is pinned in
+# .agent/repos-manifest.version (a git tag, v<version>, until the tool is on
+# PyPI: rolker/repos-manifest#8), which CI reads too; the stamp depends on
+# that file, so a pin bump reinstalls. A make target and not a
+# requirements.txt line (ADR-0009 tier 1): the pin lives in one file that
+# make and CI both read.
+# The recipe first removes older installs: the tool was called ros-manifest
+# until #497 (distribution, command and stamp), and until #675 it was an
+# editable install of a copy in this repository, a path that no longer
+# exists. pip exits 0 when a distribution is not installed, so a non-zero
+# exit is a real failure and stops the recipe before the stamp is written;
+# -qq hides pip's "not installed" warning and keeps its errors.
+# The stamp is removed first, so an install that fails half-way (the old
+# install gone, the new one not in) leaves no stamp and the next
+# `make setup` tries again.
+# `make install-repos-manifest REPOS_MANIFEST_SRC=<path to a repos-manifest
+# checkout>` installs that checkout editable instead, for work that changes
+# the tool and the adapter together. It always runs (FORCE) and leaves no
+# stamp, since the venv then holds something other than the pin: the next
+# `make setup` or `make install-repos-manifest` goes back to the pin.
+REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
+REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
+REPOS_MANIFEST_SRC ?=
+REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC),-e $(REPOS_MANIFEST_SRC),"git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
+$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
-	@$(LOCKED) '$(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip install --quiet -e $(WS_ROOT)/tools/repos-manifest && touch $@'
+	@$(LOCKED) 'rm -f $@ && $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet $(REPOS_MANIFEST_SPEC)$(if $(REPOS_MANIFEST_SRC),, && touch $@)'
+
+FORCE:
 
 # git-bug: configure identity + GitHub bridge
 $(STAMP)/git-bug.done: $(STAMP)/setup-dev.done
