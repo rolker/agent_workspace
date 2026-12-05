@@ -218,13 +218,15 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # the environment (REPOS_MANIFEST_SRC_PATH), never pasted into its text, so
 # a space or a shell character in it is taken as it is (read with $(value),
 # so make does not expand a $ in it either); a relative path is
-# made absolute from the directory make runs in, and one that is not a
+# made absolute from the directory make runs in (as ./<path>, with no
+# CDPATH, so neither a CDPATH entry nor `-` for the last directory is
+# taken instead), and one that is not a
 # directory stops the recipe before anything is uninstalled.
 REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
 REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
 REPOS_MANIFEST_SRC ?=
 REPOS_MANIFEST_SRC_PATH := $(strip $(value REPOS_MANIFEST_SRC))
-REPOS_MANIFEST_SRC_CHECK = src="$$(cd -- "$$REPOS_MANIFEST_SRC_PATH" 2>/dev/null && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$REPOS_MANIFEST_SRC_PATH is not a directory (a repos-manifest checkout)" >&2; exit 1; }
+REPOS_MANIFEST_SRC_CHECK = src="$$REPOS_MANIFEST_SRC_PATH" && case "$$src" in /*) ;; *) src="./$$src" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$REPOS_MANIFEST_SRC_PATH is not a directory (a repos-manifest checkout)" >&2; exit 1; }
 REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC_PATH),-e "$$src","git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_PATH),FORCE)

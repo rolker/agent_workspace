@@ -154,6 +154,36 @@ if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --qui
 else
     fail "relative REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
+# CDPATH exported, holding a directory with the same relative path: the
+# path is still read from where make runs, and one that is missing there
+# is refused, not found through CDPATH (cd would print it, and src would
+# hold two lines).
+sb="$(mk_ws)"
+mkdir -p "$sb/rel/repos-manifest" "$SANDBOX/cdp/rel/repos-manifest" "$SANDBOX/cdp/only/repos-manifest"
+rc=0; out="$(CDPATH="$SANDBOX/cdp" run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
+    pass "with CDPATH exported, a relative REPOS_MANIFEST_SRC is still taken from where make runs"
+else
+    fail "CDPATH, relative path present (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+: > "$sb/pip.log"
+rc=0; out="$(CDPATH="$SANDBOX/cdp" run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=only/repos-manifest)" || rc=$?
+if [[ "$rc" -ne 0 && ! -s "$sb/pip.log" && -f "$sb/.make/repos-manifest.done" \
+      && "$out" == *"REPOS_MANIFEST_SRC: only/repos-manifest is not a directory"* ]]; then
+    pass "with CDPATH exported, a relative REPOS_MANIFEST_SRC found only through CDPATH: refused, nothing uninstalled"
+else
+    fail "CDPATH, relative path only under CDPATH (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+sb="$(mk_ws)"
+mkdir -p "$sb/-"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=-)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/-" && pwd -P)" ]]; then
+    pass "REPOS_MANIFEST_SRC=- is the directory named -, not the last directory"
+else
+    fail "REPOS_MANIFEST_SRC=- (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
 sb="$(mk_ws)"
 run_make "$sb" install-repos-manifest >/dev/null
 : > "$sb/pip.log"
