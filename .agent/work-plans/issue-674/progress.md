@@ -507,3 +507,18 @@ New since the last entry: `50e943f3` (docs/design.md); both suggestions of the p
 - [x] ADR-0022 note says the Context names `tools/ros-manifest/docs/` (later `tools/repos-manifest`) and decision 6's example cites it — `docs/decisions/0022-a-part-owns-its-inside.md:11`
 
 Final read: the manifest-tool paragraph and the #674 row were checked against `docs/roadmap.md` (pointer table, three rows), the `Makefile` (`repos-manifest.done` installs editable from the copy), and #675's body (repoints the install, removes the copy and the pointer row, links by URL); no other wrong fact found. Change-log line count equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change; anchor hook passed on both commits).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 07:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `0125150c`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+New since the last entry: `c7e7bf13` (docs/design.md) and `5fa9f48f` (ADR-0022). Both must-fixes are answered: the pointer-table sentence names the two manifest roadmaps without a total (the table has three rows), and the change-log row no longer says #675 removes the setup-stamp rows. The suggestions are answered too: the copy's roadmap is named, the ADR note says what the Context names, and the Rules exception is worded as moot once the copy goes. The #675 comment is deferred to the owner. Checked: `wc -l docs/design.md` = 1586 as the row says; `check_design_anchors.sh` exit 0; local HEAD equals the PR head; the tool's repository is still not named. Cross-model gemini and codex on the PR (`--issue 674`), both complete. Rejected from gemini: the #675 repository-link must-fix (parked for #675), the install-source qualifier (rejected in earlier rounds), the B5 precondition (the Checkpoint holds the merge until B5), and the Status-key row (none exists, verified in an earlier round). Also rejected from gemini: the change-log scope point (the row now states a true fact about the Rules row) and the "registered, so not a part" wording (defensible, since a registered project is a root).
+
+### Findings
+- [ ] (suggestion) "that repository is registered as a project": the registry is per machine (`docs/design.md:463`), so a fresh clone does not have it registered; consider "registered as a project where it is used" or similar (codex; wording only) — `docs/design.md:612`
