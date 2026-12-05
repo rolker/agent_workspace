@@ -3108,7 +3108,7 @@ project_file_unset() {
 # (ssh://git@host/...) is kept, and in a file:// url only the authority's
 # user:password is masked. Anything else (git@host:path, a local path) is
 # printed as given. A short form of the manifest tool's mask_url
-# (tools/repos-manifest/src/repos_manifest/masking.py), which is the
+# (repos_manifest/masking.py in the tool's repository), which is the
 # fuller one; only what is printed is masked, never the value passed on.
 # Usage: mask_url_userinfo <url>
 mask_url_userinfo() {

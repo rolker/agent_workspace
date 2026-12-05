@@ -209,7 +209,7 @@ daily, not on pull requests ([Merge gate](#merge-gate)).
 | The root's design describes a part only by what crosses its boundary and points at the part's design | Keep one current design; ADR-0022 | `review only` | Review guide row "Keep one current design": the reviewer compares the root's text about a part with the part's own design; mechanics, steps and internals belong in the part's |
 | `AGENTS.md` stays at most 200 lines | Only what's needed | `hook` | `check_agents_md_budget.sh` (`agents-md-line-budget`), run only when `AGENTS.md`, the script or `.pre-commit-config.yaml` is staged; `make lint` and CI run it again |
 | A change that alters how the parts fit updates this file | Keep one current design | `review only` | Review guide rows "Keep one current design" and ADR-0017 |
-| Nothing committed to the workspace names a particular project, except history (ADRs, roadmap, work plans), comments saying where code or a bug came from, test fixtures and `tools/repos-manifest/` prose; examples and guidance use synthetic names | Put each thing at the level it applies to | `review only` | Review guide row "Put each thing at the level it applies to" (search the diff for project names; a real project name only for a public repository). The exceptions are the owner decision of 2026-10-09 (#335), with work plans added on 2026-10-12; from 2026-10-12 a new mention names only a public repository, and existing mentions are not scrubbed |
+| Nothing committed to the workspace names a particular project, except history (ADRs, roadmap, work plans), comments saying where code or a bug came from, test fixtures; examples and guidance use synthetic names. The rule is for the projects the workspace serves, not its dependencies: "the not naming projects is for client projects, not dependencies" (owner, 2026-12-05, #675), so the manifest tool's repository is named where it is installed and its documents linked | Put each thing at the level it applies to | `review only` | Review guide row "Put each thing at the level it applies to" (search the diff for project names; a real project name only for a public repository). The exceptions are the owner decision of 2026-10-09 (#335), with work plans added on 2026-10-12; from 2026-10-12 a new mention names only a public repository, and existing mentions are not scrubbed |
 | Work happens in a worktree, not the main tree | ADR-0002 | `review only` | The main tree stays on `main`, so `no-commit-to-branch` stops the usual slip; nothing stops a branch switch there. The guide's ADR-0002 row says the worktree scripts and hooks enforce it; the hooks do not |
 | Ask first: instruction files, CI or branch protection, the project remote URL | Leave a trail; start limits strict | `review only` | Review guide row "Name the rule before bending it" (an Ask-First rule treated as bendable). No code-owner file or hook watches those paths |
 | A pull request or an issue carries the AI signature | Leave a trail; start limits strict | `script` | `gh_create_pr.sh` and `gh_create_issue.sh` append it to a given body and exit 2 when `AGENT_NAME` and `AGENT_MODEL` are unset (`--no-signature` skips it); a body gh would write itself (`--fill` and its variants or `--template` with no body flag, `--recover` with or without one) also exits 2 without `--no-signature`. An issue made with `gh issue create` directly is not checked. Comments are signed by habit only: no wrapper signs them |
@@ -612,14 +612,19 @@ Status: `decided`
   an external dependency, installed by `make install-repos-manifest`, and that repository is a project of
   its own, registered where it is worked on: a root with its own goals, design and roadmap, so ADR-0022's
   rule for parts (decision 8 included) does not apply to it. Its format, its commands and what it relies
-  on are in its own design; the links here go to the design of the copy in `tools/repos-manifest`,
-  [tools/repos-manifest/docs/design.md](../tools/repos-manifest/docs/design.md) (the commands under
-  [Commands](../tools/repos-manifest/docs/design.md#commands)), which stays until #675 and can fall
-  behind the tool's repository meanwhile. The copy's roadmap is
-  `tools/repos-manifest/docs/roadmap.md` (#486), and `make install-repos-manifest` installs from the
-  copy. #675 points these links at the tool's repository, repoints `make install-repos-manifest` off
-  the copy, and removes the copy and the roadmap's Direction pointer row for the copy's roadmap.
-  Until then that pointer table lists both manifest roadmaps: manifest support's and the copy's.
+  on are in its own design,
+  [docs/design.md](https://github.com/rolker/repos-manifest/blob/main/docs/design.md) in that
+  repository (the commands under
+  [Commands](https://github.com/rolker/repos-manifest/blob/main/docs/design.md#commands)), and its
+  order of work in its own roadmap. `make install-repos-manifest` installs the pinned release:
+  `git+https://github.com/rolker/repos-manifest@v<version>` into the main checkout's `.venv`, the
+  version in `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin
+  reinstalls) and CI installs too (a git tag until the tool is on PyPI, rolker/repos-manifest#8).
+  `REPOS_MANIFEST_SRC=<checkout>` installs a local checkout editable instead, for work that changes
+  the tool and the adapter together. The `ros2_colcon` adapter has a version floor of its own
+  (`_RC_MANIFEST_MIN_VERSION`, the oldest tool it works with, apart from the pin): before it runs the
+  tool it reads `repos-manifest --version` and refuses an older, missing or unreadable tool, naming
+  the version it needs and `make install-repos-manifest` (#675).
 - The active project is resolved in this order: `--project`, then the cwd (or `--from`) inside a
   registered hosting directory (longest match); nothing else (`adapter` header, "Multi-tenant
   resolution"; the legacy `project/` step went in #265 part 4).
@@ -940,7 +945,7 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `address-findings`, the re-review, then triage. The host runs no full local pre-commit pass, before
   the push or before the merge (owner, 2026-12-04, issue 696: "This is the kind of test I don't want to
   have to wait on, especially if we run it nightly"); dispatched passes run the suites that test what
-  they changed (the manifest tool's suite when they change the tool), and CI on `main` and the nightly check where it is switched on (the shell suites; its
+  they changed, and CI on `main` and the nightly check where it is switched on (the shell suites; its
   failures show in the sit-rep's background-check results) catch the rest after the merge.
 - **The host checks the exit, not the sub-agent's word.** `dispatch_phase.sh --check-exit` compares the
   count of entries of the phase's type before and after, and returns `OK`, `PARTIAL`, `FAILED` or
@@ -1021,7 +1026,7 @@ Status: `decided`
   head, not on whatever the head has moved to. Under `never` it reads no CI verdict and does not wait
   for CI, and CI holds the merge only where the hosting service itself requires the checks. The
   workspace is on `never` with no local pass before the merge (issue 696): a bad merge is caught after
-  it, by its CI (`validate.yml`, every hook and the manifest tool's suite), shown in the sit-rep's line
+  it, by its CI (`validate.yml`: every hook, and the adapter suites against the pinned manifest tool; the tool's own suite runs in its repository since #675), shown in the sit-rep's line
   for a failing CI run on the default branch, and by the nightly check where it is switched on (the
   shell suites), shown in the sit-rep's background-check results. That CI runs
   after the merge, on a push to `main`, daily, and when started by hand, never on a pull request, so
@@ -1530,6 +1535,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-04 | Background checks | Issue 694: `test_suite` runs a project's own command from its `test_suite_*` settings (command, repo, branch, timeout, grace), with `XDG_RUNTIME_DIR` added to its environment; the isolation text says what that reaches. `describe` gets the root, and a check may ask for its own grace (at most 90 s). Detail and the command's contract stay in the knowledge note | #694 | 1575 |
 | 2026-12-04 | Background checks | Issue 706: the backstop's reason adds "; if another process (a pull, a merge) made the change, a re-run clears it" (not retried: a pull or merge in the main checkout during the nightly run fails the check that was running). The TERM that stopped the first nightly runs came from a test stub matching any runner by command-line shape; the stubs now match their sandbox's exact path (no design change) | #706 | 1562 |
 | 2026-12-05 | Documentation layers, Registry and adapters | The manifest tool lives in a repository of its own, with its history (#674): an external dependency installed by `make install-repos-manifest`, that repository a project of its own (registered where it is worked on) with its own goals, design and roadmap, no longer a part of the workspace, so ADR-0022's rule for parts does not apply to it; the copy in `tools/repos-manifest` and the Direction pointer row for its roadmap stay until #675 removes them, and the links into the copy's docs until #675 points them at the tool's repository; the Rules project-names exception for the copy's prose is moot once the copy goes. The part-citation example becomes `docs/manifest/design.md#<section>`; ADR-0022 gains a Status note that its `tools/repos-manifest` example is a historical path | #674 | 1586 |
+| 2026-12-05 | Registry and adapters, Rules, Review loop and timeline, Merge gate | The workspace installs the manifest tool from its own repository at the version pinned in `.agent/repos-manifest.version` (a git tag, `git+https://github.com/rolker/repos-manifest@v<version>`; the stamp depends on the pin; `REPOS_MANIFEST_SRC` installs a local checkout editable), and the copy in `tools/repos-manifest` is removed with its Direction pointer row; the links go to the tool's repository. The `ros2_colcon` adapter refuses a tool older than its version floor (`_RC_MANIFEST_MIN_VERSION`, 0.1.0), naming `make install-repos-manifest`. CI's tool test job goes (the tool's repository runs it on every pull request), and dispatched passes no longer run the tool's suite. The Rules project-names row says, in the owner's words, that it covers the projects the workspace serves, not its dependencies, and loses the copy's prose exception | #675 | 1592 |
 
 ## Glossary
 

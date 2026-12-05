@@ -25,7 +25,7 @@ checks are relative to the workspace's root.
 | The workspace's design for using the tool is written down (#487) | `file-exists docs/manifest/design.md` |
 | The tool's design covers starting with one distro in a directory of its own and adding a distro later (#495) | `gh-issue 495 closed` |
 | The tool's design gives what the adapter relies on today: a status a script can read with an exit status, protection against two runs at once, time limits on fetches, a resolve that changes nothing when it fails, and a manifest named by a commit | |
-| The tool has the commands the adapter calls: `show`, `init`, `add-distro`, `sync`, `build` and `status` | `file-exists tools/repos-manifest/src/repos_manifest/add_distro.py` |
+| The tool has the commands the adapter calls: `show`, `init`, `add-distro`, `sync`, `build` and `status` | `file-contains .agent/project_types/ros2_colcon/adapter.sh _RC_MANIFEST_MIN_VERSION=0.1.0` |
 | The adapter reads a root the tool set up, flat or with a directory per distro, its distro from the directory the call comes from (on a flat root, its one distro), and its `setup` and `sync` run the tool's `sync` (#503 part 1, #625) | `file-contains .agent/project_types/ros2_colcon/adapter.sh .repos-manifest/resolved` |
 | Project11 has a manifest in the new format, with its layers, groups, roles and distros | |
 | Registration passes the manifest's location (a file on the local disk or in a git repo), role, distro and fetch settings to `init` (#503 part 2, #615) | `file-contains .agent/project_types/ros2_colcon/registration.conf manifest=local-file git-repo` |

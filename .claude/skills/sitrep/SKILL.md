@@ -167,7 +167,7 @@ paragraph has no `path` row, and is one group, as before. A root's Direction sec
 roadmaps of its parts (a `| Sub-roadmap | Root |` table, ADR-0022); each
 is followed one level, and its rows come after the root's: a `part` row
 for the pointer, then `subline`, `subdeferral` and `subformat` rows whose
-item starts with the sub-roadmap's path (`tools/repos-manifest/docs/
+item starts with the sub-roadmap's path (`parts/example/docs/
 roadmap.md: <line>`). Show a part's rows under its path, never mixed with
 the root's. A `part` row whose result is `unchecked` (a broken pointer:
 missing, outside the root, circular or repeated, or a sub-roadmap with
@@ -492,7 +492,7 @@ Direction section writes them (issue #563):
   first path in roadmap order.
 - No root line names it but a line of a followed sub-roadmap does, by the
   same rules (`named_part`): that sub-roadmap's path, such as
-  `tools/repos-manifest/docs/roadmap.md`, whether or not the root has
+  `parts/example/docs/roadmap.md`, whether or not the root has
   paths: the path stands for the part (issue #488).
 - No line names it: `no path line`, then in brackets what the newest
   complete Issue Review on its timeline says it serves: `(serves a goal)`
@@ -1570,7 +1570,7 @@ Rules for the report:
   - Last, after a period, the path step 3 printed: a path's name as
     the roadmap writes it (`Path 2, modular workflows`), `Across the
     paths`, `no path (a line names it)`, a sub-roadmap path (work a
-    part's line names, e.g. `tools/repos-manifest/docs/roadmap.md`), one
+    part's line names, e.g. `parts/example/docs/roadmap.md`), one
     of the `no path line (...)` labels, or `path unknown (steps not
     checked)`; nothing when step 3 printed an empty path (the root's
     Direction section is not written as paths).
