@@ -616,7 +616,8 @@ Status: `decided`
   [docs/design.md](https://github.com/rolker/repos-manifest/blob/main/docs/design.md) in that
   repository (the commands under
   [Commands](https://github.com/rolker/repos-manifest/blob/main/docs/design.md#commands)), and its
-  order of work in its own roadmap. `make install-repos-manifest` installs the pinned release:
+  order of work in its own roadmap; these links follow the tool's main branch, which can be ahead
+  of the version the workspace installs. `make install-repos-manifest` installs the pinned release:
   `git+https://github.com/rolker/repos-manifest@v<version>` into the main checkout's `.venv`, the
   version in `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin
   reinstalls) and CI installs too (a git tag until the tool is on PyPI, rolker/repos-manifest#8).
