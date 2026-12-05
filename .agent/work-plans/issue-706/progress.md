@@ -468,3 +468,28 @@ Cross-model: skipped (the cold read has run, per handoff). The b7e9ac40 must-fix
 
 ### Findings
 - [ ] (suggestion) test_exit_cleanup_matches_the_mark replaces BG_PIDS wholesale while it runs, so an interrupt in that window drops the fake model server that test_model_and_card started from the exit cleanup, and the server keeps running. Pass the test's entries to stop_bg_pids without overwriting the saved entries (for example, append and then restore) — `.agent/scripts/tests/test_background_checks.sh:529-546`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 19:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #707 at `9adcfe6`
+**Sources**: 1 (the PR-mode re-review, a Local Review @ `37e56c01` that covers `9adcfe6` via bookkeeping and approved with 0 must-fix and 1 suggestion). The earlier entries are closed below. The PR has no GitHub reviews or comments, and no Copilot review was requested.
+**Cross-source confirmations**: 0
+**CI**: none
+
+The earlier boxes are closed by the fixes. This triage decides them; the older entries are left as written.
+- Integrated Review @ `9059869` (74a7898a), the 300 s `wait`: fixed in a60b6282. `end_pidfiles` runs before each collecting `wait`; the re-review at `dd033046` confirmed it.
+- Integrated Review @ `9059869`, test_lock_held's bare-pid kill: fixed in d7dda42f. The holder is stopped by its mark through `stop_leftover`; confirmed at `dd033046`.
+- Integrated Review @ `bbd8390`, the "No open findings." placeholder: closed in the `9059869` entry, and is not a finding.
+- The cold read @ `8c6c81cb`: two suggestions are the two fixes above. The third, the check-then-kill gap, was dismissed in the `9059869` entry.
+- The Local Review @ `dd033046` must-fix (the exit cleanup kills BG_PIDS by bare pid): fixed in c8975735. BG_PIDS entries are now "<pid> <mark>", and `stop_bg_pids` stops only on an exact `has_mark` match. The re-review at `37e56c01` confirmed it.
+
+The one open suggestion is valid. I recommend fixing it before the merge. It is a two-line change, and what it leaks is a process that never ends. test_model_and_card's fake model server is a Python HTTP server that serves until it is killed. test_exit_cleanup_matches_the_mark (lines 529-546) holds a copy of BG_PIDS in `saved` and runs with only its own two entries in BG_PIDS. An interrupt in that window (Ctrl-C, a TERM, or a `set -e` abort) runs the EXIT cleanup without the server, which then keeps running and holding its port after the suite ends. The cost is never a wrong kill. Holding the window to about a second does not make the leak harmless.
+
+### Findings
+- [ ] (suggestion, Local Review @ `37e56c01`; fix before merge) Leave BG_PIDS untouched in test_exit_cleanup_matches_the_mark. Give `stop_bg_pids` the entries to check as arguments, defaulting to BG_PIDS (`local entries=("${@}")`, falling back to `"${BG_PIDS[@]-}"` when none are given). Call it as `stop_bg_pids "$pid $d/recorded" "$kpid $d/own"` and then `stop_bg_pids "$pid $d/foreign"`. Drop `saved` and the restore. While the test runs, record its two sleeps in BG_PIDS under their own marks (`BG_PIDS+=("$pid $d/foreign" "$kpid $d/own")`) and `forget_bg_pid` both after the `wait`. An interrupt then stops them too. — `.agent/scripts/tests/test_background_checks.sh:82-90,529-546`
+
+### False positives
