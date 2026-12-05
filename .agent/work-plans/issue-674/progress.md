@@ -352,3 +352,19 @@ No pull-request reviews or conversation comments (no Copilot review requested, a
 
 ### Checks
 - check-design-anchors passed on the commit; docs only, no script suite applies. The extract was not touched; nothing pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 06:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `973909a5`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Since the round-2 pre-push review (`37a55fea`) only `32f80771` changed a doc: the #674 change-log row now says 1584, which `wc -l docs/design.md` confirms. The rest is progress entries. The extract is out of scope (pushed). PR: no reviews, no comments, no checks (the workspace's validate workflow runs on `main` and on schedule, not on pull requests). Cross-model gemini and codex on the PR (`--issue 674`, since the body says "part of #674"), both complete. Rejected: gemini's must-fix on the Direction sentence (true until #675, and the line before already says the pointer row stays until #675; round 1 asked for it), its "historical path" wording and B5 points (merge held to B5 by the Checkpoint).
+
+### Findings
+- [ ] (suggestion) "#675 removes it and these references with it" groups the links into the tool's design and Commands with the Direction pointer row; the plan says #675 points the links at the tool's repository and removes the row. Say the two outcomes separately (codex, gemini) — `docs/design.md:619`
+- [ ] (suggestion) The links called "its own design" go to the copy in `tools/repos-manifest`, which can fall behind the tool's repository until #675; say they are the copy's (codex, gemini) — `docs/design.md:615`
