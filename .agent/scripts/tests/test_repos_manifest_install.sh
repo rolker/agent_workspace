@@ -10,7 +10,10 @@
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
 #     nothing, a newer pin reinstalls at the new version;
 #   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
-#     runs and leaves no stamp, so a plain run goes back to the pin;
+#     runs and leaves no stamp, so a plain run goes back to the pin; the
+#     path is stripped, made absolute and taken as it is (spaces, shell
+#     characters), and one that is no directory is refused before any
+#     uninstall;
 #   - a failing uninstall or install leaves no stamp.
 # The real install of the pinned tag is checked in CI (validate.yml,
 # validate-adapter-contract), where the network is used anyway.
@@ -104,11 +107,13 @@ fi
 sb="$(mk_ws)"
 run_make "$sb" install-repos-manifest >/dev/null
 : > "$sb/pip.log"
-rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=/some/checkout/repos-manifest)" || rc=$?
+mkdir -p "$SANDBOX/checkout/repos-manifest"
+srcdir="$(cd "$SANDBOX/checkout/repos-manifest" && pwd -P)"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/checkout/repos-manifest")" || rc=$?
 mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
 if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 \
       && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
-      && "${calls[2]}" == "-m pip install --quiet -e /some/checkout/repos-manifest" ]]; then
+      && "${calls[2]}" == "-m pip install --quiet -e $srcdir" ]]; then
     pass "REPOS_MANIFEST_SRC installs that path editable, even over an up-to-date stamp"
 else
     fail "REPOS_MANIFEST_SRC (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
@@ -125,6 +130,44 @@ if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet git+$URL@v0.1.0" "$
     pass "after REPOS_MANIFEST_SRC, a plain run goes back to the pinned tag"
 else
     fail "back to the pin (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- REPOS_MANIFEST_SRC: blanks around it, a relative path, shell characters ----
+# The path reaches the shell through the environment: a space, a quote, a
+# $ or a ; in it is taken as it is; surrounding blanks are stripped; a
+# relative path is made absolute from where make runs.
+odd="$SANDBOX/odd dir/it's \$HOME; true"
+mkdir -p "$odd"
+odd="$(cd "$odd" && pwd -P)"
+sb="$(mk_ws)"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="  $odd  ")" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $odd" ]]; then
+    pass "REPOS_MANIFEST_SRC with a space, a quote, \$ and ; and blanks around it: installed as that one path"
+else
+    fail "odd REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+sb="$(mk_ws)"
+mkdir -p "$sb/rel/repos-manifest"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
+    pass "a relative REPOS_MANIFEST_SRC is made absolute from where make runs"
+else
+    fail "relative REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+: > "$sb/pip.log"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/no such checkout")" || rc=$?
+if [[ "$rc" -ne 0 && ! -s "$sb/pip.log" && -f "$sb/.make/repos-manifest.done" \
+      && "$out" == *"REPOS_MANIFEST_SRC: $SANDBOX/no such checkout is not a directory"* ]]; then
+    pass "a REPOS_MANIFEST_SRC that is not a directory: refused, nothing uninstalled, the pinned install's stamp kept"
+else
+    fail "missing REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+if grep -qxE '\.PHONY:.*\bFORCE\b.*' "$REAL_ROOT/Makefile" && [[ "$(grep -m1 '^\.PHONY:' "$REAL_ROOT/Makefile")" != *FORCE* ]]; then
+    pass "FORCE is .PHONY, on a line of its own (no /make_FORCE skill)"
+else
+    fail "FORCE is not .PHONY on a line of its own"
 fi
 
 # ---- a failing uninstall stops the recipe before the stamp ----
