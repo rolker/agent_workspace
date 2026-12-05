@@ -547,3 +547,17 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 **After**: findings
 **Decision**: address
 **Decided-by**: host (one wording finding: the registry is per machine)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 07:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `ed32cbc1`
+**Addressed**: Integrated Review at `385c509` (2026-12-05 07:08 -05:00)
+**Commits**: ed32cbc1
+
+### Actions
+- [x] "that repository is registered as a project" reworded: a project of its own, registered where it is used (the registry is per machine), still a root and not a part; the same wording fixed in the #674 change-log row and ADR-0022's Status note — `docs/design.md:612`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
+
+Change-log line count still equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change).
