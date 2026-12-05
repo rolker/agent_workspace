@@ -427,3 +427,23 @@ New since the last entry: `068b516a` (docs/design.md). Both suggestions of that 
 - [ ] (suggestion) "points at both roadmaps, manifest support's and the tool's": the Direction row points at the copy's roadmap in `tools/repos-manifest`, as the links now say for the design (codex, gemini) — `docs/design.md:620`
 - [ ] (suggestion) The list of what #675 does could also name repointing `make install-repos-manifest` off the copy (gemini) — `docs/design.md:619`
 - [ ] (suggestion) For #675, not this PR: links "at the tool's repository" name the project in workspace prose; #675 needs either a Rules-row exception for it or links that avoid the name. Add to the #675 comment (gemini) — `docs/design.md:212`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 06:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `79a566f`
+**Sources**: 2 (Local Review @ `ec830d4`, covering `79a566f` via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments (no Copilot review requested). No check-run on the head: the workspace's validate workflow does not run on pull requests. The two findings of the previous Integrated Review were fixed in `068b516a`.
+
+### Findings
+- [ ] (suggestion, Local Review @ `ec830d4`, covers `79a566f` via bookkeeping) "points at both roadmaps, manifest support's and the tool's": the Direction pointer row (`docs/roadmap.md:216`) names `tools/repos-manifest/docs/roadmap.md`, the copy's roadmap, not the tool repository's. Fix: say the row points at the copy's roadmap, as the design links now say — `docs/design.md`
+- [ ] (suggestion, Local Review @ `ec830d4`, covers `79a566f` via bookkeeping) The sentence on what #675 does names repointing the links and removing the copy and the pointer row, but not `make install-repos-manifest`, which the previous sentence says installs from the copy and which has to change once the copy is removed. Fix: add that #675 repoints `make install-repos-manifest` off the copy — `docs/design.md`
+
+### False positives
+- (Local Review @ `ec830d4`) Links "at the tool's repository" name the project in workspace prose, so #675 needs a Rules-row exception or links that avoid the name — out of scope for this PR, not a false positive: the links this PR writes point at the in-workspace copy, so the concern arises only in #675's change; the host parked it in the inbox for #675.
