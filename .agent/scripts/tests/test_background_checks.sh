@@ -61,17 +61,37 @@ assert_contains() {
 # ---- Sandbox helpers ----
 
 SANDBOX="$(mktemp -d)"
+# Processes this suite started in the background and stops at exit, one
+# "<pid> <mark>" entry each: the process was started with
+# BG_TEST_LEFTOVER=<mark> in its environment (<mark> is its sandbox
+# directory, a value no other process carries).
 BG_PIDS=()
-# Drop <pid> from BG_PIDS: called once a background process has been
-# stopped and collected, whose pid may then be reused.
+# True when <pid> is running and its environment holds exactly
+# BG_TEST_LEFTOVER=<mark>. A pid bash has reaped and the system has given
+# to another process (an unrelated one, the real nightly runner, a
+# parallel run of this suite) fails it (#706).
+has_mark() {  # <pid> <mark>
+    [[ "$1" =~ ^[0-9]+$ ]] && [ -n "$2" ] \
+        && grep -qzxF -- "BG_TEST_LEFTOVER=$2" "/proc/$1/environ" 2>/dev/null
+}
+# Drop <pid>'s entry from BG_PIDS: called once that process has been
+# stopped and collected.
 forget_bg_pid() {
-    local p keep=()
-    for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && [ "$p" != "$1" ] && keep+=("$p"); done
+    local e keep=()
+    for e in "${BG_PIDS[@]-}"; do [ -n "$e" ] && [ "${e%% *}" != "$1" ] && keep+=("$e"); done
     BG_PIDS=(${keep[@]+"${keep[@]}"})
 }
+# Stop each BG_PIDS process that still carries its recorded mark.
+stop_bg_pids() {
+    local e p m
+    for e in "${BG_PIDS[@]-}"; do
+        [ -n "$e" ] || continue
+        read -r p m <<< "$e"
+        if has_mark "$p" "$m"; then kill "$p" 2>/dev/null || true; fi
+    done
+}
 cleanup() {
-    local p
-    for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
+    stop_bg_pids
     rm -rf "$SANDBOX"
 }
 trap cleanup EXIT
@@ -198,7 +218,7 @@ start_fake_model() {
     local d="$1" models="$2" portfile
     portfile="$d/port"
     printf '%s\n' "$models" > "$d/models"
-    python3 - "$d/models" "$portfile" >/dev/null 2>&1 <<'PY' &
+    env BG_TEST_LEFTOVER="$d" python3 - "$d/models" "$portfile" >/dev/null 2>&1 <<'PY' &
 import http.server, json, sys
 models_file, portfile = sys.argv[1], sys.argv[2]
 class H(http.server.BaseHTTPRequestHandler):
@@ -219,7 +239,7 @@ open(portfile + ".tmp", "w").write(str(s.server_address[1]))
 import os; os.rename(portfile + ".tmp", portfile)
 s.serve_forever()
 PY
-    BG_PIDS+=("$!")
+    BG_PIDS+=("$! $d")
     for _ in $(seq 1 100); do [ -s "$portfile" ] && break; sleep 0.1; done
     FAKE_URL="http://127.0.0.1:$(cat "$portfile")"
 }
@@ -486,7 +506,7 @@ test_lock_held() {
     ( exec 8>"$d/store/.lock"; flock 8; exec env BG_TEST_LEFTOVER="$d" sleep 30 ) &
     local holder=$!
     echo "$holder" > "$d/holder.pid"
-    BG_PIDS+=("$holder")
+    BG_PIDS+=("$holder $d")
     for _ in $(seq 1 50); do flock -n "$d/store/.lock" true 2>/dev/null || break; sleep 0.1; done
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
@@ -500,6 +520,30 @@ test_lock_held() {
     forget_bg_pid "$holder"
     assert_eq "the holder's process was the one holding the lock" "free" \
         "$(flock -n "$d/store/.lock" true 2>/dev/null && echo free || echo held)"
+}
+
+test_exit_cleanup_matches_the_mark() {
+    echo "TEST: the exit cleanup signals a BG_PIDS entry only while its process carries the recorded mark (#706)"
+    local d saved pid kpid
+    d="$(make_sandbox)"
+    saved=(${BG_PIDS[@]+"${BG_PIDS[@]}"})
+    # One process recorded under another mark than it carries (a reused
+    # pid), one under its own.
+    env BG_TEST_LEFTOVER="$d/foreign" sleep 30 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    env BG_TEST_LEFTOVER="$d/own" sleep 30 </dev/null >/dev/null 2>&1 &
+    kpid=$!
+    for _ in $(seq 1 50); do has_mark "$pid" "$d/foreign" && has_mark "$kpid" "$d/own" && break; sleep 0.1; done
+    BG_PIDS=("$pid $d/recorded" "$kpid $d/own")
+    stop_bg_pids
+    for _ in $(seq 1 50); do has_mark "$kpid" "$d/own" || break; sleep 0.1; done
+    assert_eq "a different mark: left alive" "yes" "$(has_mark "$pid" "$d/foreign" && echo yes || echo no)"
+    assert_eq "the recorded mark: stopped" "no" "$(has_mark "$kpid" "$d/own" && echo yes || echo no)"
+    # Stopped by its own mark before both are collected.
+    BG_PIDS=("$pid $d/foreign")
+    stop_bg_pids
+    BG_PIDS=(${saved[@]+"${saved[@]}"})
+    wait "$pid" "$kpid" 2>/dev/null || true
 }
 
 # ---- The result file ----
@@ -958,10 +1002,12 @@ test_work_dirs_cleaned() {
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "the stale directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
     settings "$d" "background_checks=waiter"
-    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 &
+    # The runner carries its own mark and is signalled only while it does:
+    # never by a bare pid bash may already have reaped (#706).
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" BG_TEST_LEFTOVER="$d/runner" exec "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 &
     pid=$!
     for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
-    kill -TERM "$pid"
+    if has_mark "$pid" "$d/runner"; then kill -TERM "$pid"; fi
     wait "$pid" || rc=$?
     assert_eq "the runner ended on TERM (143)" "143" "$rc"
     assert_eq "its work directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
@@ -1243,14 +1289,19 @@ test_switched_on_root_kept_with_many_roots() {
 
 # Start the sandbox's runner in the background with SIGINT at its default
 # (a background job of a script starts with it ignored, and a shell cannot
-# trap a signal ignored at entry). Sets RUNNER_PID.
+# trap a signal ignored at entry). Sets RUNNER_PID. The runner carries
+# BG_TEST_LEFTOVER=<dir>/runner, and signal_runner signals it only while
+# it does (#706).
 RUNNER_PID=""
 start_runner() {
     local d="$1"; shift
-    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec python3 -c \
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" BG_TEST_LEFTOVER="$d/runner" exec python3 -c \
         'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' \
         "$d/ws/.agent/scripts/background_checks.sh" "$@") >/dev/null 2>&1 &
     RUNNER_PID=$!
+}
+signal_runner() {  # <signal> <dir>
+    if has_mark "$RUNNER_PID" "$2/runner"; then kill "-$1" "$RUNNER_PID"; fi
 }
 
 # Stop the fixture's own leftover process, whose pid is in <pid file> (a
@@ -1261,10 +1312,9 @@ start_runner() {
 # is signalled: a reused pid, the real nightly runner or a parallel test
 # run is left alone (#706).
 stop_leftover() {
-    local p mark="$2"
+    local p
     p="$(cat "$1" 2>/dev/null || true)"
-    if [ -n "$p" ] && [ -n "$mark" ] \
-        && grep -qzxF -- "BG_TEST_LEFTOVER=$mark" "/proc/$p/environ" 2>/dev/null; then
+    if has_mark "$p" "$2"; then
         kill "$p" 2>/dev/null || true
         echo 1
     else
@@ -1285,7 +1335,7 @@ test_interrupt_stops_the_run() {
         start_runner "$d" run
         for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
         t0="$(date +%s)"
-        kill "-$sig" "$RUNNER_PID"
+        signal_runner "$sig" "$d"
         rc=0; wait "$RUNNER_PID" || rc=$?
         took=$(( $(date +%s) - t0 ))
         code=130; [ "$sig" = TERM ] && code=143
@@ -1718,7 +1768,7 @@ EOF
     BG_KILL_GRACE=2 start_runner "$d" run
     for _ in $(seq 1 150); do [ -e "$d/marker" ] && break; sleep 0.1; done
     t0="$(date +%s)"
-    kill -TERM "$RUNNER_PID"
+    signal_runner TERM "$d"
     rc=0; wait "$RUNNER_PID" || rc=$?
     took=$(( $(date +%s) - t0 ))
     assert_eq "stop: the runner exits 143" "143" "$rc"
@@ -1741,6 +1791,7 @@ ALL_TESTS=(
     test_run_limit_skips_later_checks
     test_deadline_inside_a_check
     test_lock_held
+    test_exit_cleanup_matches_the_mark
     test_result_shape_and_dropout
     test_result_atomic
     test_only_check_keeps_others
