@@ -65,3 +65,20 @@ issue: 675
 - [ ] Pin the version in one place (Makefile variable or a small file) used by both the Makefile and CI, and have the adapter's floor read separately, since floor and pin differ.
 - [ ] Include a test for the older-tool refusal that names the needed version, and a test or check that a fresh `make setup` installs the pinned tag; v0.1.0 exists on the remote.
 - [ ] Rewrite live references to the moved issues (498, 510, 519, 532, 578, 653, 663, 676) as `rolker/repos-manifest#N`, using the mapping in the newest comment on #674; leave history alone.
+
+## Checkpoint
+**When**: 2026-12-05 16:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: issue-actions
+**Decision**: proceed
+**Decided-by**: owner (naming question); host (the rest)
+
+Owner, asked how the design Rules row on naming projects (docs/design.md ~212) treats the tool's repository, chose "Already allowed" with: "the not naming projects is for client projects, not dependencies."
+So: the workspace names rolker/repos-manifest where it installs it (Makefile pin, CI) and links to its docs. The PR records this reading in the Rules row's text in the owner's words (projects the workspace serves, not its dependencies), and replaces the row's `tools/repos-manifest/` prose exception, which goes with the copy.
+
+Host decisions for the plan (owner may veto):
+- Start from the full grep for `tools/repos-manifest` and `tools/ros-manifest` (the acceptance check); live text is updated, history (work plans, progress files, change-log rows, ADR context) stays as written.
+- Live mentions of the transferred issues (#498, #510, #519, #532, #578, #653, #663, #676) become rolker/repos-manifest#1..#8 per the mapping on #674; history stays.
+- The Makefile stamp gets the pinned version as an input, `make setup` uninstalls an old editable install of the removed path, and the version floor gets a test.
+- Removing the tool's test job from CI is "Changing CI" (AGENTS.md Ask First): the plan names it as an owner checkpoint before the PR is published.
+- docs/design.md and a change-log row change in the same PR (ADR-0017).
