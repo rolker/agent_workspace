@@ -2400,9 +2400,9 @@ test_repo_pin_two_layers() {
 # .agent/repos-manifest.version. The interpreter is REPOS_MANIFEST_TEST_PYTHON
 # when that is set (the nightly test-suite check sets it to the main
 # checkout's venv Python, since its copy of the workspace has no venv), and
-# otherwise the first that imports both yaml and repos_manifest: the python
-# of a repos-manifest on PATH (CI installs one), the main checkout's .venv
-# python, then python3 (probed with -E, not -I, so a tool in the user's
+# otherwise the first that imports both yaml and repos_manifest: the main
+# checkout's .venv python (the tool the adapter runs), the python of a
+# repos-manifest on PATH (CI installs one), then python3 (probed with -E, not -I, so a tool in the user's
 # site-packages counts as it does on PATH). When none can, the tests are
 # SKIPPED loudly, and that is a FAILURE where the resolver is meant to be
 # present: REPOS_MANIFEST_TEST_PYTHON set, a repos-manifest on PATH, a
@@ -2427,6 +2427,11 @@ mr_pick_python() {
         fi
         return 1
     fi
+    # The main checkout's venv first: it is the tool the adapter runs (a
+    # REPOS_MANIFEST_SRC editable install included), not a pipx or
+    # user-local copy that happens to be on PATH.
+    common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    [ -n "$common" ] && cands+=("${common%/.git}/.venv/bin/python3")
     onpath="$(command -v repos-manifest 2>/dev/null || true)"
     if [ -n "$onpath" ] && IFS= read -r shebang < "$onpath" && [[ "$shebang" == '#!'* ]]; then
         shebang="${shebang#\#!}"
@@ -2435,8 +2440,6 @@ mr_pick_python() {
             *) cands+=("$shebang") ;;
         esac
     fi
-    common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-    [ -n "$common" ] && cands+=("${common%/.git}/.venv/bin/python3")
     cands+=("$(command -v python3 2>/dev/null || true)")
     for c in "${cands[@]}"; do
         [ -n "$c" ] && [ -x "$c" ] || continue

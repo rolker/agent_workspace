@@ -1283,8 +1283,9 @@ check "the rollback said it removed the root" has "$out" "removed $MRS (empty, m
 # The tool route's registration test below ("a root the manifest tool set
 # up") runs the installed repos-manifest (its own repository since #675),
 # by REPOS_MANIFEST_TEST_PYTHON when set (the nightly check's), else the
-# first python that imports it and yaml (the python of a repos-manifest on
-# PATH, the main checkout's venv, else python3); with none it is a failure
+# first python that imports it and yaml (the main checkout's venv, which
+# the adapter runs, then the python of a repos-manifest on PATH, else
+# python3); with none it is a failure
 # where the resolver is meant to be present (REPOS_MANIFEST_TEST_PYTHON
 # set, a repos-manifest on PATH, the main checkout's
 # .venv/bin/repos-manifest, or CI), a loud skip elsewhere.
@@ -1302,7 +1303,7 @@ fi
 if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ]; then
     _cands=("$REPOS_MANIFEST_TEST_PYTHON")
 else
-    _cands=(${_onpath_py:+"$_onpath_py"} ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)")
+    _cands=(${_common:+"${_common%/.git}/.venv/bin/python3"} ${_onpath_py:+"$_onpath_py"} "$(command -v python3 2>/dev/null || true)")
 fi
 for _py in "${_cands[@]}"; do
     [ -n "$_py" ] && [ -x "$_py" ] || continue
