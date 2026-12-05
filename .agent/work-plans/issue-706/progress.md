@@ -557,3 +557,18 @@ Cross-model: skipped (the cold read has run, per handoff). The 9adcfe6e suggesti
 - test_background_checks.sh (whole): 308 passed, 0 failed
 - test_test_suite_check.sh: 421 passed, 0 failed
 - shellcheck -S warning (both files): clean
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 19:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #707 at `538b1fec`
+**Depth**: Standard (reason: narrow PR-mode re-review of the main merge e422c358 and a32a69ca, per handoff; no cross-model reviewers, the cold read has run)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the merge's docs/design.md resolution and a32a69ca only. The design.md Change log keeps both rows whole (the #694 and #706 rows are byte-identical to their sides, d9d24431 and 6bcb746d; no conflict markers anywhere). Every leftover main's 694 commits added carries a mark and is stopped only through the mark check: test_check_grace's three sleeps start under `env BG_TEST_LEFTOVER='$d'` (env and `exec env` keep the recorded pid), each `stop_leftover` gets "$d", the runner stop is `signal_runner TERM "$d"`; the project fixture's `hang` and `stubborn` record `<pid> <mark>` for end_pidfiles. Assertions and timing bounds are unchanged, and the "0" of stop_leftover still means gone, since the sleeps carry the mark. The `detach` exception holds: its bare-pid line is skipped by end_pidfiles (no mark), and only the stub that started it signals it in its TERM trap. The check-process kills (`kill -TERM "$PID"`) are of the test's own child while it is running, the pattern the branch already used. Cross-model: skipped (per handoff). Checked: test_background_checks.sh whole 308 passed, 0 failed (grace: 7 s, 5 s, 1 s); test_test_suite_check.sh 421 passed, 0 failed; shellcheck -S warning on both clean.
+
+### Findings
+- [ ] No issues found. LGTM.
