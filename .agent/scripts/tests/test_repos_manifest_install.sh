@@ -15,6 +15,8 @@
 #     characters), and one that is no directory is refused before any
 #     uninstall;
 #   - a failing uninstall or install leaves no stamp.
+#   - the tracked .agent/repos-manifest.version is one bare version line,
+#     at or above the ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION.
 # The real install of the pinned tag is checked in CI (validate.yml,
 # validate-adapter-contract), where the network is used anyway.
 # Hermetic: mktemp -d sandboxes only.
@@ -219,6 +221,35 @@ if [[ "$rc" -ne 0 && ! -e "$sb/.make/repos-manifest.done" ]]; then
     pass "a failing install leaves no stamp, so the next make setup tries again"
 else
     fail "failing install (rc=$rc stamp=$(ls "$sb/.make") out=${out:0:300})"
+fi
+
+# ---- the tracked pin: one bare version line, at or above the adapter's floor ----
+# The tests above write their own pin; this reads the real one, so a
+# malformed pin (a leading v, a blank or second line) or one below the
+# ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION fails here, not after the
+# merge. Releases are compared as the adapter compares them: trailing .0
+# parts dropped, then sort -V.
+PIN_FILE="$REAL_ROOT/.agent/repos-manifest.version"
+ADAPTER="$REAL_ROOT/.agent/project_types/ros2_colcon/adapter.sh"
+release() { local v="$1"; while [[ "$v" == *.0 ]]; do v="${v%.0}"; done; printf '%s\n' "$v"; }
+if git -C "$REAL_ROOT" ls-files --error-unmatch -- .agent/repos-manifest.version >/dev/null 2>&1; then
+    pass ".agent/repos-manifest.version is tracked"
+else
+    fail ".agent/repos-manifest.version is not tracked"
+fi
+pin="$(cat "$PIN_FILE" 2>/dev/null || true)"
+if [[ "$pin" =~ ^[0-9]+(\.[0-9]+)*$ ]] && [[ "$(cat "$PIN_FILE"; echo x)" == "$pin"$'\n'x ]]; then
+    pass "the tracked pin is one bare version line ($pin)"
+else
+    fail "the tracked pin is not one bare version line: $(od -c "$PIN_FILE" 2>&1 | head -n 3 | tr '\n' '~')"
+fi
+floor="$(sed -n 's/^_RC_MANIFEST_MIN_VERSION=\([0-9][0-9.]*\)$/\1/p' "$ADAPTER")"
+if [[ -z "$floor" ]]; then
+    fail "no _RC_MANIFEST_MIN_VERSION=<version> line in $ADAPTER"
+elif [[ "$(printf '%s\n%s\n' "$(release "$pin")" "$(release "$floor")" | sort -V | head -n 1)" == "$(release "$floor")" ]]; then
+    pass "the tracked pin $pin is at or above the adapter's floor $floor"
+else
+    fail "the tracked pin $pin is below the adapter's floor $floor"
 fi
 
 # ---- help names the variable ----

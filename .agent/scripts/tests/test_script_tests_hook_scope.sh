@@ -270,9 +270,10 @@ declare -A ROOT_READERS=(
     # The same copies, and it reads the real user-tier list to check that
     # register_session_root.sh is not promoted (#466).
     [test_register_session_root.sh]=".agent/scripts .agent/project_types .agent/user_tier_scripts.txt .claude .claude-plugin"
-    # Copies the real Makefile into its sandbox; the pin file it writes there
-    # itself (issue 675).
-    [test_repos_manifest_install.sh]="Makefile"
+    # Copies the real Makefile into its sandbox, where it writes its own pin
+    # file; reads the tracked pin and the ros2_colcon adapter's version
+    # floor to check the one against the other (issue 675).
+    [test_repos_manifest_install.sh]="Makefile .agent/repos-manifest.version .agent/project_types"
     [test_resolve_work_plans_dir.sh]=""
     # Text pin on the real review-code SKILL.md (issue 452: the round-3 and
     # cold-read handoff words, the cold-read metadata query); everything
@@ -354,7 +355,7 @@ done
 # descendant appended before the regex check (see assert_prefix_covered).
 LITERAL_FILE_PREFIXES=(
     "AGENTS.md" "Makefile" ".agent/user_tier_scripts.txt"
-    ".github/PULL_REQUEST_TEMPLATE.md" ".agent/workspace_settings"
+    ".github/PULL_REQUEST_TEMPLATE.md" ".agent/workspace_settings" ".agent/repos-manifest.version"
 )
 is_literal_file_prefix() {
     local p="$1" f
