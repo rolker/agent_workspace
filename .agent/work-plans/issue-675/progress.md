@@ -401,3 +401,10 @@ The PR has no reviews or comments, and no check ran on the head. Commits 4dcfdfc
 - [ ] (suggestion, Local Review @ 418b672) The comment "written by THIS checkout's resolver (MR_PY, found above)" is stale, because the resolver is no longer in this checkout. Fix: say "by the installed resolver (MR_PY, found above)" — `.agent/scripts/tests/test_register_project.sh`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 18:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (four valid findings, all small)
