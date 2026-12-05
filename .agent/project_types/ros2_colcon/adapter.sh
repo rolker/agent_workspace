@@ -1845,16 +1845,29 @@ _rc_venv_python_why() {
 # install-repos-manifest` installs and may be newer.
 _RC_MANIFEST_MIN_VERSION=0.1.0
 
+# _rc_version_release <release>: <release> without its trailing .0 parts
+# (0.1.0 and 0.1 are both 0.1; 0 stays 0), for comparing with sort -V.
+_rc_version_release() {
+    local v="$1"
+    while [[ "$v" == *.0 ]]; do v="${v%.0}"; done
+    printf '%s\n' "$v"
+}
+
 # _rc_check_resolver <bin>: 0 when <bin> is executable and its `--version`
-# prints a version (its first line: digits and dots, anything after the
-# numbers ignored) at or above _RC_MANIFEST_MIN_VERSION, compared with
-# sort -V. Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
+# prints a version at or above _RC_MANIFEST_MIN_VERSION. The version is
+# the whole first line, a PEP 440 version as the tool's packaging writes
+# it: a release (digits and dots), then optionally a pre-release
+# (a|b|rc<n>), .post<n>, .dev<n> and a local +<label>; anything else is no
+# version. Releases are compared with sort -V after trailing .0 parts are
+# dropped (0.1 is 0.1.0); a pre-release or a .dev (not of a .post) of the
+# floor's own release is older than the floor, which is a final release.
+# Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
 # needed and the way out, for the caller's ERROR or ❌ line) and returns 1.
 # A tool that passed is not asked again in the same run. The venv's Python
 # beside <bin> is checked before `--version` runs (_rc_venv_python_why).
 _RC_RESOLVER_OK=""
 _rc_check_resolver() {
-    local bin="$1" out rc=0 got lowest fix
+    local bin="$1" out rc=0 got rel floor lowest fix
     _RC_RESOLVER_WHY=""
     [ -n "$_RC_RESOLVER_OK" ] && [ "$_RC_RESOLVER_OK" = "$bin" ] && return 0
     fix="run: make install-repos-manifest (from the workspace main checkout)"
@@ -1870,13 +1883,16 @@ _rc_check_resolver() {
     fi
     out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?
     out="${out%%$'\n'*}"
-    if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*([0-9]+(\.[0-9]+)*) ]]; then
+    if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*(([0-9]+(\.[0-9]+)*)((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?(\+[A-Za-z0-9.]+)?)[[:space:]]*$ ]]; then
         _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
         return 1
     fi
     got="${BASH_REMATCH[1]}"
-    lowest="$(printf '%s\n%s\n' "$got" "$_RC_MANIFEST_MIN_VERSION" | sort -V | head -n 1)"
-    if [ "$lowest" != "$_RC_MANIFEST_MIN_VERSION" ]; then
+    rel="$(_rc_version_release "${BASH_REMATCH[2]}")"
+    floor="$(_rc_version_release "$_RC_MANIFEST_MIN_VERSION")"
+    lowest="$(printf '%s\n%s\n' "$rel" "$floor" | sort -V | head -n 1)"
+    if [ "$lowest" != "$floor" ] || { [ "$rel" = "$floor" ] \
+        && { [ -n "${BASH_REMATCH[4]}" ] || { [ -n "${BASH_REMATCH[7]}" ] && [ -z "${BASH_REMATCH[6]}" ]; }; }; }; then
         _RC_RESOLVER_WHY="the manifest tool at $bin is version $got; this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
         return 1
     fi

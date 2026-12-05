@@ -5251,7 +5251,8 @@ test_tool_worktree_create_records_distro() {
 # `repos-manifest --version` before it runs the tool and refuses an older,
 # unparseable or missing tool, naming the version it needs and
 # `make install-repos-manifest`; the floor itself and anything newer pass
-# (compared as versions, so 0.10.0 is newer than 0.2.0).
+# (compared as versions, so 0.10.0 is newer than 0.2.0, 0.1 is 0.1.0, and
+# a pre-release of the floor is older than it).
 test_tool_version_floor() {
     echo "TEST: the adapter refuses a manifest tool older than its floor, naming the version needed and the install step (issue 675)"
     local sb out rc root v
@@ -5283,7 +5284,22 @@ test_tool_version_floor() {
     assert_contains "missing: names the install step" "the manifest tool is not installed at $sb/.venv/bin/repos-manifest; run: make install-repos-manifest" "$out"
     # The floor, and newer: the version check passes and init runs (it
     # refuses here, STUB_INIT=early, so nothing is made between cases).
-    for v in 0.1.0 0.2.0 0.10.0 "1.0.0.dev1"; do
+    # A pre-release or a .dev of the floor's own release is older than the
+    # floor; output that only starts with a version is no version.
+    for v in 0.1.0rc1 0.1.0a2 0.1.0.dev3 0.1rc1; do
+        rc=0; out="$(STUB_VERSION="$v" run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+        assert_eq "$v: exit 1" "1" "$rc"
+        assert_contains "$v: older than the floor, said" \
+            "the manifest tool at $sb/.venv/bin/repos-manifest is version $v; this adapter needs version 0.1.0 or newer" "$out"
+    done
+    for v in 1abc "0.1.0 extra" "0.1.0-1"; do
+        rc=0; out="$(STUB_VERSION="$v" run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+        assert_eq "'$v': exit 1" "1" "$rc"
+        assert_contains "'$v': no version, said" "did not print its version (\`--version\` exited 0, printed '$v')" "$out"
+    done
+    # 0.1 is 0.1.0; a .post, a local label or a .dev of a .post of the
+    # floor is not older than it; a pre-release of a newer release passes.
+    for v in 0.1.0 0.1 0.1.0.0 0.1.0.post1 0.1.0+local.1 0.1.0.post1.dev2 0.2.0 0.2.0rc1 0.10.0 "1.0.0.dev1"; do
         rm -f "$sb/tool.log"
         rc=0; out="$(STUB_VERSION="$v" STUB_INIT=early run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
         assert_not_contains "$v: not refused for its version" "this adapter needs version" "$out"
