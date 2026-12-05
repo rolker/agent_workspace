@@ -82,3 +82,11 @@ Host decisions for the plan (owner may veto):
 - The Makefile stamp gets the pinned version as an input, `make setup` uninstalls an old editable install of the removed path, and the version floor gets a test.
 - Removing the tool's test job from CI is "Changing CI" (AGENTS.md Ask First): the plan names it as an owner checkpoint before the PR is published.
 - docs/design.md and a change-log row change in the same PR (ADR-0017).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 16:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-675/plan.md` at `25059808`
+
+Pin repos-manifest to v0.1.0 (git tag on rolker/repos-manifest) in `.agent/repos-manifest.version`; the stamp depends on it and `make setup` uninstalls the old editable install before the pinned install. The adapter gets a separate version floor with a `--version` check; tests cover floor, stamp, migration and install. Live mentions of the path and moved issue numbers are rewritten, history kept, `tools/repos-manifest/` removed, design and change log updated. CI job removal is an owner checkpoint before publish.
