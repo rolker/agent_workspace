@@ -287,3 +287,28 @@ Checked and fine (extract): the ruleset's three contexts match the workflow (`te
 - Extract `pre-commit run --all-files` (SKIP=no-commit-to-branch, extract on main): all passed after that black fix.
 - Workspace: docs and plan only, no script changed, so no script suite; check-design-anchors passed in the commit hooks.
 - Nothing pushed, tagged or created on GitHub; the main checkout untouched.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 05:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-674 at `37a55fea`
+**Base**: main
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings
+
+Scope: the branch diff and, as in round 1, the extract (new commits `ac0b1b6`, `8da6b08`, `c3fbddf`; tree clean) and `b4-ruleset.json` (unchanged, contexts still match). Cross-model gemini and codex on the branch, both complete.
+
+Round 1 findings checked against the fixes:
+- Project-name rule: no added line in the branch names `rolker/` (grep of the diff); design.md, its change-log row and the ADR-0022 note say "a repository of its own". Fixed.
+- Install hint: `VCS_HINT`, the tool's design table, `test_init_refusals.py`, `conftest.py`, `test_vcs_lookup.py` now say `'<checkout>[vcs]'` / `'.[test]' in the checkout`; a grep of src, tests, docs and README finds no `tools/repos-manifest` or `tools/ros-manifest` (only the ignored, untracked `egg-info`). The implementer's run: 2252 passed, pre-commit clean. Fixed.
+- Direction pointer, plan B5 wording, README paragraph, workspace mentions in the tool: fixed as listed in the Implementation entry.
+- History `#NNN`, private-repo install lines, `pyproject` license form: deferred by host decision; accepted.
+
+Rejected from cross-model: gemini's four wording suggestions (transitional wording already says the copy stays until #675; the Direction sentence is the one round 1 asked for; registration is held to B5 by the Checkpoint).
+
+### Findings
+- [ ] (suggestion) The #674 change-log row records 1583 lines; `wc -l docs/design.md` is 1584 (codex) — `docs/design.md:1530`
