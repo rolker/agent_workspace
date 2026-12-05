@@ -12,8 +12,8 @@
 #   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
 #     runs and leaves no stamp, so a plain run goes back to the pin; the
 #     path is stripped, made absolute and taken as it is (spaces, shell
-#     characters), and one that is no directory is refused before any
-#     uninstall;
+#     characters), and one that is no directory or has no pyproject.toml
+#     is refused before any uninstall;
 #   - a failing uninstall or install leaves no stamp.
 #   - the tracked .agent/repos-manifest.version is one bare version line,
 #     at or above the ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION.
@@ -55,6 +55,10 @@ STUB
     touch -d '-1 hour' "$sb/requirements.txt"
     touch -d '-30 minutes' "$sb/.make/setup-dev.done" "$sb/.agent/repos-manifest.version"
     echo "$sb"
+}
+mkcheckout() {  # <dir>...: a stand-in repos-manifest checkout (a pyproject.toml)
+    local d
+    for d in "$@"; do mkdir -p "$d" && : > "$d/pyproject.toml"; done
 }
 run_make() {  # <sb> [make args...]
     local sb="$1"; shift
@@ -109,7 +113,7 @@ fi
 sb="$(mk_ws)"
 run_make "$sb" install-repos-manifest >/dev/null
 : > "$sb/pip.log"
-mkdir -p "$SANDBOX/checkout/repos-manifest"
+mkcheckout "$SANDBOX/checkout/repos-manifest"
 srcdir="$(cd "$SANDBOX/checkout/repos-manifest" && pwd -P)"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/checkout/repos-manifest")" || rc=$?
 mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
@@ -139,7 +143,7 @@ fi
 # $ or a ; in it is taken as it is; surrounding blanks are stripped; a
 # relative path is made absolute from where make runs.
 odd="$SANDBOX/odd dir/it's \$HOME; true"
-mkdir -p "$odd"
+mkcheckout "$odd"
 odd="$(cd "$odd" && pwd -P)"
 sb="$(mk_ws)"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="  $odd  ")" || rc=$?
@@ -149,7 +153,7 @@ else
     fail "odd REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
 sb="$(mk_ws)"
-mkdir -p "$sb/rel/repos-manifest"
+mkcheckout "$sb/rel/repos-manifest"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
 if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
     pass "a relative REPOS_MANIFEST_SRC is made absolute from where make runs"
@@ -161,7 +165,7 @@ fi
 # is refused, not found through CDPATH (cd would print it, and src would
 # hold two lines).
 sb="$(mk_ws)"
-mkdir -p "$sb/rel/repos-manifest" "$SANDBOX/cdp/rel/repos-manifest" "$SANDBOX/cdp/only/repos-manifest"
+mkcheckout "$sb/rel/repos-manifest" "$SANDBOX/cdp/rel/repos-manifest" "$SANDBOX/cdp/only/repos-manifest"
 rc=0; out="$(CDPATH="$SANDBOX/cdp" run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
 if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
     pass "with CDPATH exported, a relative REPOS_MANIFEST_SRC is still taken from where make runs"
@@ -179,7 +183,7 @@ else
     fail "CDPATH, relative path only under CDPATH (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
 sb="$(mk_ws)"
-mkdir -p "$sb/-"
+mkcheckout "$sb/-"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=-)" || rc=$?
 if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/-" && pwd -P)" ]]; then
     pass "REPOS_MANIFEST_SRC=- is the directory named -, not the last directory"
@@ -195,6 +199,20 @@ if [[ "$rc" -ne 0 && ! -s "$sb/pip.log" && -f "$sb/.make/repos-manifest.done" \
     pass "a REPOS_MANIFEST_SRC that is not a directory: refused, nothing uninstalled, the pinned install's stamp kept"
 else
     fail "missing REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+# A directory that is no repos-manifest checkout (no pyproject.toml):
+# refused before the working tool is uninstalled.
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+: > "$sb/pip.log"
+mkdir -p "$SANDBOX/not-a-checkout"
+notco="$(cd "$SANDBOX/not-a-checkout" && pwd -P)"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/not-a-checkout")" || rc=$?
+if [[ "$rc" -ne 0 && ! -s "$sb/pip.log" && -f "$sb/.make/repos-manifest.done" \
+      && "$out" == *"REPOS_MANIFEST_SRC: $notco has no pyproject.toml, so it is not a repos-manifest checkout"* ]]; then
+    pass "a REPOS_MANIFEST_SRC with no pyproject.toml: refused, nothing uninstalled, the pinned install's stamp kept"
+else
+    fail "REPOS_MANIFEST_SRC without pyproject.toml (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
 if grep -qxE '\.PHONY:.*\bFORCE\b.*' "$REAL_ROOT/Makefile" && [[ "$(grep -m1 '^\.PHONY:' "$REAL_ROOT/Makefile")" != *FORCE* ]]; then
     pass "FORCE is .PHONY, on a line of its own (no /make_FORCE skill)"
