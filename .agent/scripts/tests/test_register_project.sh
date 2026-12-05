@@ -1644,7 +1644,7 @@ fi
 echo "TEST: a root the manifest tool set up, in no git repository (issue 503): type detected, the gate passes, no role= or distro="
 # Its config.yaml is the tool's shape (the manifest, the layout, the
 # distros: validate runs the real status, which reads it); its resolved
-# files are written by THIS checkout's resolver (MR_PY, found above); each
+# files are written by the installed resolver (MR_PY, found above); each
 # repo is a git clone of a local repository at <root>/<distro>/<layer>/src.
 if [ -n "$MR_PY" ]; then
     TS="$(mktemp -d -p "$SANDBOX")"
