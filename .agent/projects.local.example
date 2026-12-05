@@ -137,6 +137,22 @@
 #   test_layer_timeout    <seconds> | none  (optional; ros2_colcon only):
 #                         the limit of one layer's colcon test; absent is
 #                         14400.
+#   test_suite_command    (optional) the nightly test_suite check's command
+#                         for this project (issue 694): split on blanks, run
+#                         without a shell from the top of the check's copy,
+#                         the first word a relative path inside it (e.g.
+#                         tools/nightly.sh all). Unset: the check skips the
+#                         project. The check adds --out <dir> --deadline
+#                         <epoch> --jobs 4; the contract (exit codes,
+#                         summary.json) is in
+#                         .agent/knowledge/background_checks.md.
+#   test_suite_repo       (optional) owner/repo on github.com the check
+#                         clones anonymously; unset: the root's own repo.
+#   test_suite_branch     (optional) the branch tested; unset: the remote's
+#                         HEAD.
+#   test_suite_timeout    (optional) seconds, 1 to 86400; absent is 3600.
+#   test_suite_grace      (optional) seconds the command gets after TERM
+#                         before KILL, 1 to 70; absent is 10.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
 # contain '#'). An unknown or duplicate key or an empty value is an error,

@@ -183,6 +183,26 @@
 #                           (14400). Past it the layer's whole process
 #                           group is ended and the layer reported as timed
 #                           out. Read by ros2_colcon only.
+#     test_suite_command    the nightly test_suite check's command for this
+#                           project (issue 694): split on blanks, run without
+#                           a shell from the top of the check's copy, the
+#                           first word a relative path inside the copy (no
+#                           leading '/', '~' or '-', no '..' component); the
+#                           command build/test refuse is refused here too.
+#                           Unset: the check skips the project. The check
+#                           passes --out, --deadline and --jobs (the contract
+#                           is .agent/knowledge/background_checks.md).
+#     test_suite_repo       owner/repo on github.com the check clones
+#                           anonymously over https. Unset: the repo of the
+#                           root's list that is the root's own directory.
+#     test_suite_branch     the branch the check tests (a name git's
+#                           `check-ref-format --branch` takes, not HEAD, not
+#                           starting with '-'). Unset: the remote's HEAD.
+#     test_suite_timeout    seconds, 1 to 86400: the check's timeout for this
+#                           project. Unset: 3600.
+#     test_suite_grace      seconds, 1 to 70, the command gets after TERM
+#                           before KILL. Unset: 10. Every type reads the
+#                           test_suite_* keys (the check, not the adapter).
 # - records combinations (docs/design.md, Worktrees Target): valid are
 #   (project, project), (project, untracked), (outside, untracked),
 #   (outside, repo); refused are (outside, project), (project, repo),
@@ -875,7 +895,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -928,12 +948,24 @@ _project_matches_in_c() {
 _project_file_value_error() {
     local key="$1" value="$2" i c
     case "$key" in
-        build|test|install)
+        test_suite_command)
+            # A command, never 'none' (unset is "no command"); then the
+            # refusals of a build or test command, then the first word.
+            if [ "$value" = none ]; then
+                echo "test_suite_command takes a command, not 'none' (unset it to skip the project)"
+                return 1
+            fi
+            ;;&
+        build|test|install|test_suite_command)
             [ "$value" = "none" ] && return 0
+            # Where to point the key instead: a script (test_suite_command's
+            # must be inside the project's copy).
+            local cmd_hint="$key=./scripts/$key.sh, relative to the project root, or an absolute path"
+            [ "$key" != test_suite_command ] || cmd_hint="$key=tools/nightly.sh, a script in the project, relative to its top"
             for ((i = 0; i < ${#_PROJECT_FILE_CMD_REFUSED}; i++)); do
                 c="${_PROJECT_FILE_CMD_REFUSED:i:1}"
                 if [[ "$value" == *"$c"* ]]; then
-                    echo "'$key' contains '$c': a command here is split on blanks and run without a shell, so quotes, & | ; < > \$ ( ) \` and backslash are refused; point the key at a script instead ($key=./scripts/$key.sh, relative to the project root, or an absolute path)"
+                    echo "'$key' contains '$c': a command here is split on blanks and run without a shell, so quotes, & | ; < > \$ ( ) \` and backslash are refused; point the key at a script instead ($cmd_hint)"
                     return 1
                 fi
             done
@@ -941,7 +973,7 @@ _project_file_value_error() {
             # shell applies it as an environment assignment).
             local first="${value%%[[:blank:]]*}"
             if [[ "$first" == *=* ]]; then
-                echo "'$key' starts with an environment assignment '$first': a command here is run without a shell, so it would be run as a command named '$first'; point the key at a script that sets the variable instead ($key=./scripts/$key.sh, relative to the project root, or an absolute path)"
+                echo "'$key' starts with an environment assignment '$first': a command here is run without a shell, so it would be run as a command named '$first'; point the key at a script that sets the variable instead ($cmd_hint)"
                 return 1
             fi
             # A word starting with ~ would reach the command literally (no
@@ -955,7 +987,8 @@ _project_file_value_error() {
                     return 1
                 fi
             done
-            ;;
+            # test_suite_command goes on to its own branch below.
+            ;;&
         bootstrap_url)
             if ! [[ "$value" =~ ^(https?|file)://[^[:space:]]+$ ]]; then
                 echo "bootstrap_url must be an http://, https:// or file:// URL with no blanks, got '$value'"
@@ -1094,6 +1127,49 @@ _project_file_value_error() {
                     return 1
                 fi
             done
+            ;;
+        test_suite_command)
+            # After the build/test refusals above (no shell characters, no
+            # VAR=value first word, no '~' word): the first word is a
+            # relative path inside the check's copy.
+            local tsc_first tsc_comp
+            local -a tsc_comps=()
+            tsc_first="${value%%[[:blank:]]*}"
+            if [[ "$tsc_first" == /* ]] || [[ "$tsc_first" == -* ]] || [[ "$tsc_first" == "~"* ]]; then
+                echo "test_suite_command's first word must be a relative path inside the project's copy (no leading '/', '-' or '~'), got '$tsc_first'"
+                return 1
+            fi
+            IFS='/' read -r -a tsc_comps <<< "$tsc_first"
+            for tsc_comp in "${tsc_comps[@]}"; do
+                if [ "$tsc_comp" = .. ]; then
+                    echo "test_suite_command's first word must stay inside the project's copy (no '..' component), got '$tsc_first'"
+                    return 1
+                fi
+            done
+            ;;
+        test_suite_repo)
+            # owner/repo as GitHub names them; never a URL (the check
+            # builds https://github.com/<owner>/<repo>.git from it).
+            if ! _project_matches_in_c "$value" '^[A-Za-z0-9]([A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$' \
+                || [[ "${value#*/}" == . ]] || [[ "${value#*/}" == .. ]] || [[ "$value" == *.git ]]; then
+                echo "test_suite_repo must be owner/repo on github.com (letters, digits and '-' for the owner; letters, digits, '.', '_' and '-' for the repo, not ending in .git; no URL), got '$value'"
+                return 1
+            fi
+            ;;
+        test_suite_branch)
+            if [[ "$value" == -* ]] || [ "$value" = HEAD ] || [[ "$value" == *@\{* ]] \
+                || ! git check-ref-format --branch "$value" >/dev/null 2>&1; then
+                echo "test_suite_branch must be a branch name (git check-ref-format --branch), not HEAD and not starting with '-', got '$value'"
+                return 1
+            fi
+            ;;
+        test_suite_timeout|test_suite_grace)
+            local ts_max=86400
+            [ "$key" = test_suite_grace ] && ts_max=70
+            if ! [[ "$value" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$value" -gt "$ts_max" ]; then
+                echo "$key must be a whole number of seconds from 1 to $ts_max, got '$value'"
+                return 1
+            fi
             ;;
         pytest_timeout|test_layer_timeout)
             if [ "$value" != none ] && ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then

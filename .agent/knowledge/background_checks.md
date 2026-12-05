@@ -28,7 +28,9 @@ language works; the file must be a regular executable file.
 ## The contract
 
 `<check> describe` prints `key: value` lines, all optional. It must not write anything: `--dry-run`
-runs it with no backstop around it (in a real run the backstop's first snapshot comes before it).
+runs it with no backstop around it (in a real run the backstop's first snapshot comes before it). It
+gets `BG_ROOT_NAME`, `BG_ROOT_PATH` and `BG_WORKSPACE` (below), so its answer may be the root's (in a
+run, a dry run and `mark-wrong` alike).
 
 | Key | Value |
 |---|---|
@@ -36,6 +38,7 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `timeout` | seconds, default 3600. The runner may cut it shorter to keep within the whole run's limit. |
 | `summary` | one line saying what the check looks for |
 | `mark_wrong` | `yes` when the check takes `mark-wrong <id>` |
+| `grace` | seconds the check's run gets after the runner's TERM before its KILL, in place of the runner's 30, for the check's own process group only (its timeout's kill-after, the wait after a stop, and the time kept back in its budget). 1 to 90 (`MAX_CHECK_GRACE`): a larger value is clamped with a warning, one that is not a whole number is ignored with a warning. What the check leaves behind, the snapshots and the probes keep the runner's 30, so a stop still ends inside the nightly unit's `TimeoutStopSec` (240: 90 + 30 + 60 + 30 = 210). |
 
 `<check> run` runs in `$BG_OUT` with stdin from `/dev/null`, and gets:
 
@@ -48,7 +51,7 @@ runs it with no backstop around it (in a real run the backstop's first snapshot 
 | `BG_STATE` | a directory kept between runs, private to this root and check |
 | `BG_WORKSPACE` | the workspace's main checkout (for its settings) |
 | `BG_MODEL`, `BG_MODEL_URL` | the model name (may be empty) and the model server's URL |
-| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less the grace and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
+| `BG_DEADLINE` | the epoch second at which the runner will cut the check: its effective limit, the smaller of its declared `timeout` and the time the run has left (less its kill grace, the runner's grace for sweeping what its group leaves, and the backstop's share). A check that wants to keep its findings stops starting work before it and exits 0 with what it has; a check cut by the runner is `failed` and its findings are dropped. |
 
 Git's repository-selecting variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of
 `git rev-parse --local-env-vars`) are removed before anything runs, for the runner's own git calls and
@@ -379,12 +382,14 @@ characters a token) or by the server's own count.
 
 ## The nightly test-suite check
 
-`.agent/background_checks/test_suite` (issues #693, #700) runs a root's own tests on this machine
-against its default branch's tip, cloned from the repository's public address, so a failure on main
+`.agent/background_checks/test_suite` (issues #693, #700, #694) runs a root's own tests on this
+machine against a branch's tip, cloned from the repository's public address, so a failure on main
 shows in the sit-rep the next morning without waiting on GitHub CI (which is left as it is).
-`describe` says no `needs` and `timeout: 720`. Switch it on with `background_checks=... test_suite`.
-Today it knows the workspace's tests only; a root with no test command is `skipped: no test command
-for this root`. Projects are #694, which adds a source to the check's `test_command` function.
+`describe` says no `needs`, the root's timeout (the workspace's 720; a project's `test_suite_timeout`,
+default 3600) and `grace: <g + 20>`, g being the command's time after TERM (10, or a project's
+`test_suite_grace`). Switch it on with `background_checks=... test_suite`. The workspace's command is
+its own suite runner (below); a project's is the one its settings name (A project's command, below). A
+root with no test command is `skipped: no test command for this root`.
 
 What it runs: `.agent/scripts/tests/run_script_tests.sh -j 4`, an explicit job count (the runner's
 own default follows the CPU count), from the top of a fresh clone of the workspace repository at the
@@ -434,9 +439,10 @@ room for the runner's `exit 1: ` and the whole notice:
 - `could not clone <url>: <git's line>` (its first `fatal:` or `error:` line, so a `warning:` before
   it does not hide the cause; else its first line), or `could not clone <url>: timed out after <n>s`.
   A private or removed repository lands here at once (`fatal: could not read Username for
-  'https://github.com': terminal prompts disabled`): switch the check off for that root. #694 may give
-  that case a skip of its own; no privacy probe is made, since it would bring a token back.
-- `the clone of <url> has no default branch`: the remote's `HEAD` names no branch.
+  'https://github.com': terminal prompts disabled`): switch the check off for that root. No privacy
+  probe is made, since it would bring a token back.
+- `the clone of <url> has no default branch`: the remote's `HEAD` names no branch; for a project with
+  `test_suite_branch`, `the clone of <url> has no branch <b>`.
 
 Any later step that fails (the checkout, the origin, the push URL) is `the copy of <repo> at <sha>
 could not be made: <why>`, a checkout past its bound `... the checkout timed out after <n>s`. The
@@ -460,13 +466,14 @@ reads the real `~/.ssh` (it looks up the home directory itself). `LANG=C.UTF-8` 
 needing it: without a UTF-8 locale `test_sitrep_background.sh` fails its cut-at-a-word case, which
 counts characters.
 
-Time and leftovers. The command runs under `timeout --foreground -k 10 <t>`, `t` ending 60 seconds
-before `BG_DEADLINE` (the kill grace and the copy's removal), so the check ends a run that is too long
+Time and leftovers. The command runs under `timeout --foreground -k <g> <t>`, `t` ending g + 50
+seconds before `BG_DEADLINE` (60 for the workspace: the command's KILL g after its cut, the reap's 5
+seconds and the copy's removal), so the check ends a run that is too long
 itself, as `failed: exit 1` with "did not finish in the <t>s left", rather than the runner's cut. A
 TERM, INT or HUP to the check is passed on to the clone or the command (`run_script_tests.sh` then
 stops its suites' process groups), also one that came before either started (no test then starts).
-The check waits at most 10 seconds for either, then KILLs it, so its whole stop (that wait, the
-reap's 5 seconds and the removal) ends well inside the runner's 30-second grace before its KILL. Every process the clone, the checkout or the command starts carries
+The check waits at most g seconds for either, then KILLs it, so its whole stop (that wait, the
+reap's 5 seconds and the removal) ends inside the g + 20 seconds its describe asks of the runner. Every process the clone, the checkout or the command starts carries
 a mark in its environment (`TEST_SUITE_RUN_MARK`); after they exit, any process still carrying it, one
 in a group or session of its own included, gets TERM, then KILL, before the copy is removed. A
 process that clears its whole environment (`env -i`) loses the mark: such a leftover is the suite's
@@ -491,7 +498,8 @@ inside `background_run_limit` (7200 seconds by default). With
 the default limit for projects' checks. In the other order `test_suite` goes first and
 `done_not_closed` still has its whole 3000 seconds; either order fits.
 
-Findings and state. A failing run is one finding: `id` the full commit sha, `verdict` `tests failed`,
+Findings and state (the workspace's; a project's differ as below). A failing run is one finding: `id`
+the full commit sha, `verdict` `tests failed`,
 title `Nightly tests on <branch> failed at <short sha>`, summary the failing suites, each with its
 first line that says FAIL (else its first line), from the runner's `===== FAILED: <suite> =====`
 banners (a failing command with no banner: its exit code and last lines), evidence the repo, the
@@ -506,6 +514,94 @@ deadline, stopped by a signal, or whose clone or copy failed exits non-zero, so 
 "tests failed" finding. `counts.json`: `suites`, `failed`, `seconds`. The
 sit-rep shows the finding with "no mark-wrong offer: no fingerprint": the check takes no `mark-wrong`,
 since a failure clears when a later commit passes.
+
+### A project's command
+
+A project names its own nightly command in its settings (`.agent/projects.d/<name>`, set with
+`project_setting.sh set`); the project's script owns everything specific to it (its toolchain,
+containers, the repos it pulls in), and the workspace names no project. With the examples of an
+`owner/example` repository and a script `tools/nightly.sh`:
+
+| Setting | Value | Unset |
+|---|---|---|
+| `test_suite_command` | a command line, split on blanks, run without a shell from the copy's top; the first word a relative path inside the copy (no `..`, not absolute; `tools/nightly.sh all`) | the project is skipped |
+| `test_suite_repo` | `owner/repo` on github.com, cloned anonymously from `https://github.com/<owner>/<repo>.git` (`owner/example`) | the root's own repo (the address rules above) |
+| `test_suite_branch` | a branch name (`git check-ref-format --branch`) | the remote's `HEAD` |
+| `test_suite_timeout` | seconds, 1 to 86400: the check's timeout for this root; set it well above 2g + 50 (the check keeps g + 50 back and the command's deadline is g before its cut), or every run is skipped | 3600 |
+| `test_suite_grace` | seconds, 1 to 70, the command gets after TERM before KILL | 10 |
+
+The runner needs the project's repo list (the adapter's `repos`) for any of its checks, this one
+included: when `repos` fails or lists nothing, test_suite is skipped `no repo list (<message>)` like
+every other check of the root, even with `test_suite_repo` set. The backstop watches the repos of
+that list, and without it a run could change a member repo unseen.
+
+The run. From the copy's top, at the branch's tip, detached: `<test_suite_command> --out <dir>
+--deadline <epoch> --jobs 4`. `<dir>` is `$BG_OUT/run`, new and empty, outside the copy. `<epoch>` is
+the command's cut less g, so the script stops itself first, then `timeout`'s TERM, then KILL g later,
+all done 50 seconds before the runner's cut. With no more than 2g + 50 seconds left (the runner starts a
+check with 60), the run is `skipped: run time limit reached (...)`, before the clone, never failed; one
+whose clone took the time left is skipped the same way. No cache argument is passed: the script keeps its own
+cache outside the work home, which is removed every run. The first word must be an executable file
+inside the copy (a link out of it, or a missing file, fails the check, `the test command <path> is not
+an executable file inside <repo> at <sha>`).
+
+The environment. The clean one above, plus one variable from the runner's environment when it is set:
+`XDG_RUNTIME_DIR` (a container tool needs it; the script derives the session bus from it, and exits 4
+when it cannot use it). Nothing else, and the list is in code, not a setting. That directory holds the
+user's session sockets (agents, keyring, session bus): a project's command runs with the trust of its
+script run by hand. The same user could reach them by path anyway, so the environment is not a
+security boundary; it keeps a suite from finding them by accident.
+
+Exit codes. The check reads only the one code; a script whose distros end differently returns the
+first of 124, 4, 2, 1, 3, 0 that applies.
+
+- `0` pass: no finding; a known failure is cleared.
+- `1` tests failed, `3` flaky only: a `tests failed` finding (3 says "Flaky only." in its summary).
+- `2` the branch is at fault (its manifest does not resolve, a pin names a ref missing from a reachable
+  remote, a dependency the branch declares does not resolve, the build fails): a `setup or build
+  failed` finding, keyed like a test failure, so the same key keeps its first date.
+- `4` the run failed for a reason outside the branch (its lock held, the container tool or image store
+  broken, `XDG_RUNTIME_DIR` missing or unusable, the cache unwritable or the disk full, the network
+  down, a mirror's error in an image build): `failed`, the reason summary.json's top-level `reason`
+  (its first line) or else the log's last line, no finding, `failing` left as it was.
+- `124` the script's own deadline: `failed: ... stopped at its deadline (<n>s)`, no finding. `timeout`'s
+  own cut also exits 124 (or 137): the check tells them apart by the time the command took, and a cut
+  is "did not finish in the <t>s left".
+- `143` after the check's TERM: stopped, as for the workspace; without one, `the test command exited
+  143`. Any other code: `the test command exited <n>`, no finding.
+
+Every failed reason ends with the known failure (above) and lists each distro's result from
+summary.json (`distros: <name> <result>, ...`, those that did not pass first, whole entries within 160 characters, or the room the known failure leaves, and the rest counted as `(+<n> more)`, and before an exit 4's
+free-form cause, so the cut to the sit-rep's width takes the cause, not a failing distro), so a deadline
+or an environment failure on one distro never hides another distro's test failure.
+
+summary.json. `<dir>/summary.json`, of which the check reads only: `schema` (1); an optional top-level
+`reason` (a string, set on exit 4); `distros[]`, each with `name`, `result` (`pass`, `fail`, `flaky`,
+`error`, `deadline` or `skipped`), optional `failed[]` (test or package names), `repos[]` (`name`,
+`commit`) and optional `tiers[]` (`name`, `gating` true or false, `result`). A non-gating tier never
+changes the exit code; it is listed in the summary only. Anything else is ignored. A file that is
+missing, not a regular file, over 1 MiB, not one JSON object, of another schema or without a distros
+list is not used: the finding is then made from the exit code and says why.
+
+Findings and state. The title is `Nightly tests on <branch> failed at <short sha>` (exit 2: `Nightly
+tests on <branch>: setup or build failed at <short sha>`); the summary gives each distro's result, its
+first five failed names (and how many more) and the non-gating tiers that failed. The `id`, and the
+key in `failing`, is the commit's sha, or `<sha>-<12 hex>` when summary.json lists repos: the first 12
+hex digits of the sha256 of the sorted lines, each the JSON array `[distro, repo, commit]` (so names
+with spaces or newlines cannot collide), so a member repo's new commit
+is a new failure with a new first date. `counts.json`: `distros`, `distros_failed` (those not `pass` or
+`skipped`), `failed` (the failed names) and `seconds`, kept in the file and not printed.
+`$BG_STATE/last_summary.json` is every run's summary.json (a stopped run's is not read), and `failing.summary.json` the failing
+run's, beside `failing.log`; the finding's evidence names both. A pass shows `ran` and nothing more.
+
+The stop. TERM goes to the command (the check's, or the runner's to the check's group), then KILL
+after g. The script removes what it started (its containers) inside g and sweeps a killed run's
+leftovers at its next start: the check's mark reaper cannot reach a process that does not carry the
+mark, as a container's processes do not. On a stop the check waits g, KILLs, reaps for at most 5 seconds and removes the
+copy inside the g + 20 seconds it asks of the runner, which leaves the removal about 15 seconds (g is
+at most 70 and the runner allows at most 90). So the command builds and keeps its caches outside the
+copy (in `--out` or its own cache): the copy is the clone alone. A copy that takes longer to remove is
+cut by the runner's KILL, and the next run removes the leftover before it clones.
 
 Test hooks: `BG_TEST_SUITE_CMD` replaces the test command (split on blanks, no shell), and
 `BG_TEST_SUITE_URL` replaces only where the clone comes from (the copy's `origin` is still set to the

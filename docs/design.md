@@ -512,7 +512,9 @@ Status: `decided`
   [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
   it waits), `background_checks`, the background checks run for it (#644, see
-  [Background checks](#background-checks)), and, read by `ros2_colcon` only, the test limits `pytest_timeout` (seconds one pytest test
+  [Background checks](#background-checks)), the `test_suite` check's `test_suite_command`,
+  `test_suite_repo`, `test_suite_branch`, `test_suite_timeout` and `test_suite_grace` (#694, every
+  type), and, read by `ros2_colcon` only, the test limits `pytest_timeout` (seconds one pytest test
   may run, default 1200, through pytest-timeout, never replacing a limit the package sets; gtest and
   other CTest tests keep CTest's own) and `test_layer_timeout` (seconds one layer's `colcon test` may
   run, default 14400; past it `run_bounded.py` beside the adapter ends the layer's whole process
@@ -1214,19 +1216,31 @@ sit-rep's read of the results, and part (d) the nightly timer.
   before a merge: "replace (or not depend on) CI running on github with CI running on this machine on
   a schedule so merges can occure without waiting on CI. This would go for the workspace and
   projects." It runs a root's own tests (the workspace's: `run_script_tests.sh` with a fixed job
-  count) against its default branch's tip, cloned anonymously from the repository's public address
-  (`https://github.com/<owner>/<repo>.git`, from the root repo's origin through `extract_gh_slug`; an
-  origin with no such address is skipped with the reason) into the check's state directory, never in
+  count; a project's: the command its `test_suite_command` setting names, a script inside the project
+  that owns its toolchain and containers) against a branch's tip (the default branch, or a project's
+  `test_suite_branch`), cloned anonymously from the repository's public address
+  (`https://github.com/<owner>/<repo>.git`: a project's `test_suite_repo`, else from the root repo's
+  origin through `extract_gh_slug`; an origin with no such address is skipped with the reason) into
+  the check's state directory, never in
   or from the main checkout, so the read-only contract holds and no login is needed. The clone runs in
   the same clean environment as the tests, so no token, askpass or `.netrc` reaches it, and is
   bounded; a clone that fails (a private repository included) or a copy that could not be made fails
   the check with its reason before any test runs. The copy has no template hooks, its origin is the
   public URL and pushes nowhere, and the command runs with a clean environment whose home and config
-  directories are inside that state, with no token or ssh agent, so a suite does not find the real
-  checkout, `~/.claude` or `~/.config` through its environment; a suite that names an absolute path
-  still reaches it (isolation by environment, not a sandbox). A failure is one finding keyed by the
-  commit; a pass clears it. What it leaves running is stopped and the copy removed before it exits.
-  GitHub CI is left as it is. Projects are #694.
+  directories are inside that state, with no token variable or `SSH_AUTH_SOCK`, so a suite does not
+  find the real checkout, `~/.claude` or `~/.config` through its environment. A project's command also
+  gets `XDG_RUNTIME_DIR` (its container tool needs it), and that directory holds the user's session
+  sockets (ssh and gpg agents, the keyring, the session bus): it runs with the trust of the project's
+  script run by hand. The same user can reach any of these by path, so the environment is not a
+  security boundary: isolation by environment, not a sandbox. A project's command gets `--out`,
+  `--deadline` (before the check's own cut) and `--jobs`, and answers with an exit code (pass; tests
+  failed or flaky; the branch's setup or build failed, a finding too; the run failed outside the
+  branch; its own deadline) and a `summary.json` of per-distro results. A failure is one finding keyed
+  by the commit (and, for a project, its member repos' commits); a pass clears it; a failed run
+  names each distro's result. What it leaves running is stopped and the copy removed before it exits;
+  a project's script removes its own containers, which the check cannot see. A check may ask the
+  runner for a longer grace after TERM (at most 90 seconds, the stop still inside the nightly unit's
+  limit). GitHub CI is left as it is.
 - Nothing fetches: neither the checks nor the runner update the main checkout's refs (#700 removed
   the runner's nightly fetch, which failed on a key that needs its passphrase), so `done_not_closed`
   reads each default branch as of the main checkout's last fetch or pull.
@@ -1504,6 +1518,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-04 | Change log | Main merged into issue 649's branch again after #652, #657, #661 and #644 parts (b) to (d) landed: the rows of both sides are kept, main's fifteen (already on main) before #649's, and their line counts are each side's own file at the time; this row's count is the merged file's | #649 | 1536 |
 | 2026-12-04 | Background checks | Issue 700: `test_suite` clones its default branch anonymously from the public address (from the origin through `extract_gh_slug`; none: skipped) in the clean environment, bounded, instead of copying the main checkout; the runner's fetch bullet becomes "Nothing fetches", `BG_FETCH` gone. Detail stays in the knowledge note | #700 | 1557 |
 | 2026-12-04 | Review loop and timeline, Merge gate | The host's full local pass is dropped (owner, 2026-12-04: "Drop it now"): no pass before the push, before the merge question or on the merge answer, no trial merge; the manifest tool's suite moves to the dispatched pass that changes the tool; the Merge gate says the workspace's `never` rests on CI on `main` and the nightly check, shown in the sit-rep | #696 | 1559 |
+| 2026-12-04 | Background checks | Issue 694: `test_suite` runs a project's own command from its `test_suite_*` settings (command, repo, branch, timeout, grace), with `XDG_RUNTIME_DIR` added to its environment; the isolation text says what that reaches. `describe` gets the root, and a check may ask for its own grace (at most 90 s). Detail and the command's contract stay in the knowledge note | #694 | 1575 |
 
 ## Glossary
 
