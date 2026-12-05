@@ -648,3 +648,18 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 - [x] (suggestion, Local Review @ 94d3f4d; codex) Whether the ADR-0022 note keeps the label "an addendum under ADR-0008" — decided, no change: keep the label. The note passes ADR-0008's test (the decision is unchanged); host decision, the owner may veto — `docs/decisions/0022-a-part-owns-its-inside.md`
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 07:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `5ea54966`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Codex (EXIT=0) raised one suggestion: confirm the full cutover checklist (CI, scripts, tests) is recorded on #675 before merge. Lead checked #675's body: it lists the Makefile, adapter, CI job, roadmaps, the scripts and tests that name the path, and the removal, so the finding is already met and was dropped. Codex reported check_design_anchors.sh passing; lead confirmed docs/manifest/design.md exists and design.md is 1586 lines (matches the change-log row).
+
+### Findings
+- [ ] No issues found. LGTM.
