@@ -313,3 +313,24 @@ Round 1's findings checked: both must-fix resolved (Lint job installs the pin an
 **Decided-by**: owner
 
 Owner answered "Yes, publish (Recommended)" to the CI change (AGENTS.md Ask First): ce09d7ea and bf4c596d install repos-manifest at the pin in the Lint and adapter-contract jobs and delete the job that tested the copy. The round-2 suggestions (CDPATH in the REPOS_MANIFEST_SRC check, change-log line count, a test of the pin file against the floor, the executable check in test_ros2_colcon.sh) go to triage.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 18:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #710 at `2b46b6d`
+**Sources**: 2 (Local Review (Pre-Push) @ `0a0dd5d` (covers 2b46b6d via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or comments (no Copilot review requested). No check ran on the head (the workspace validate workflow does not run on pull requests). The round-1 pre-push entry's findings were all closed in the round-2 review. The four round-2 suggestions were checked against the code at the head; all four hold.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 0a0dd5d) `REPOS_MANIFEST_SRC_CHECK` runs `cd -- "$REPOS_MANIFEST_SRC_PATH" && pwd -P` with CDPATH honoured: with CDPATH exported and a relative path it matches, `cd` prints the path, `$src` holds two lines, the check passes and the recipe uninstalls the tool before `pip install -e` fails (reproduced: `CDPATH=/home` gives a two-line value). Fix: `CDPATH= cd -- ... >/dev/null`, and prefix a relative path with `./` so `-` is not read as OLDPWD; add a test case with CDPATH set — `Makefile`
+- [ ] (suggestion, Local Review (Pre-Push) @ 0a0dd5d) the #675 change-log row records 1592 lines; `docs/design.md` is 1599 at the head. Fix: update the count (after any other design.md edit in this round) — `docs/design.md`
+- [ ] (suggestion, Local Review (Pre-Push) @ 0a0dd5d) no test reads the tracked `.agent/repos-manifest.version`: `test_repos_manifest_install.sh` writes its own `0.1.0`, and `test_validate_workflow.sh` checks only the workflow text, so a malformed pin (leading `v`, blank or extra line) or a pin below `_RC_MANIFEST_MIN_VERSION` would surface only after merge. Fix: assert the tracked file is one bare version line at or above the adapter's floor, and add the file to that test's hook-scope readers — `.agent/scripts/tests/test_repos_manifest_install.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ 0a0dd5d) `mr_pick_python` takes `REPOS_MANIFEST_TEST_PYTHON` without the `[ -x ]` path check that `test_register_project.sh` and `test_register_session_root.sh` apply; a bare name such as `python3` passes the import check and later `ln -s "$MR_PY"` makes a `python3 -> python3` link in the sandbox. Fix: require an executable path (`[ -x "$REPOS_MANIFEST_TEST_PYTHON" ]`) as the other two suites do — `.agent/scripts/tests/test_ros2_colcon.sh`
+
+### False positives
