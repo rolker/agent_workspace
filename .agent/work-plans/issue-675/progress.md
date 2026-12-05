@@ -334,3 +334,10 @@ No pull-request reviews or comments (no Copilot review requested). No check ran 
 - [ ] (suggestion, Local Review (Pre-Push) @ 0a0dd5d) `mr_pick_python` takes `REPOS_MANIFEST_TEST_PYTHON` without the `[ -x ]` path check that `test_register_project.sh` and `test_register_session_root.sh` apply; a bare name such as `python3` passes the import check and later `ln -s "$MR_PY"` makes a `python3 -> python3` link in the sandbox. Fix: require an executable path (`[ -x "$REPOS_MANIFEST_TEST_PYTHON" ]`) as the other two suites do — `.agent/scripts/tests/test_ros2_colcon.sh`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 18:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (four small valid findings)
