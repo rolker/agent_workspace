@@ -408,3 +408,22 @@ The PR has no reviews or comments, and no check ran on the head. Commits 4dcfdfc
 **After**: findings
 **Decision**: address
 **Decided-by**: host (four valid findings, all small)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 18:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a566540ec6eb41b84, resume 2 of 3)
+
+**PR**: #710 at `f1c6fa7f`
+**Addressed**: Integrated Review at `7720f48` (2026-12-05 18:43 -05:00)
+**Commits**: 9fbcb0d2, 330d84a1, 323ec8b0, f1c6fa7f
+
+### Actions
+- [x] main venv's Python before a repos-manifest on PATH — the three suites: 9fbcb0d2 (candidate order and comments).
+- [x] REPOS_MANIFEST_SRC needs a pyproject.toml — `Makefile`: 323ec8b0; refused before anything is uninstalled, stamp kept; test added, the other SRC cases now make a stand-in pyproject.toml.
+- [x] `register_project.sh --manifest` dry run checks the version floor — f1c6fa7f: the ros2_colcon adapter defines `registration_manifest_tool_check` (its `_rc_check_resolver`); register_project.sh sources the type's adapter.sh in a subshell and calls it when the type defines it, so no second copy and the script still names no type. Test: a 0.0.9 tool refused in the real run and the dry run (no line, no root, tool not run), a 0.1.0 tool passes the dry run. script_reference.md and design.md say so; change-log row 1600 lines.
+- [x] stale comment — `test_register_project.sh`: 330d84a1.
+
+### Suites (each on its own)
+test_ros2_colcon 1861 passed, 0 failed, 0 skipped; test_register_project 453/0; test_register_session_root 100/0; test_repos_manifest_install 22/0; test_adapter 267/0; test_background_checks 308/0; test_fresh_clone_no_project 26/0; test_project_file 895/0; test_project_integration_audit 286/0; test_project_registry 423/0; test_script_tests_hook_scope 479/0; test_skill_paths 298/0; test_validate_workspace_stale 126/0; test_design_anchors 82/0; test_worktree_create exit 0 (no summary line). The scratch venv under .agent/scratchpad/ (git-ignored) is still there; its removal was denied in round 1.
