@@ -1042,6 +1042,22 @@ if [ -n "$MANIFEST" ]; then
         echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
         final refused "install the manifest tool, then re-run" 1
     fi
+    # Installed, but one the type's setup will refuse (older than its
+    # version floor, say): the type's own check, the one its setup makes,
+    # when it defines registration_manifest_tool_check (its adapter.sh,
+    # sourced in a subshell; nothing of it reaches this script).
+    _tool_rc=0
+    _tool_why="$(
+        # shellcheck source=/dev/null
+        source "$ROOT/.agent/project_types/$TYPE/adapter.sh" >/dev/null 2>&1 \
+            || { echo "the adapter of type $TYPE ($ROOT/.agent/project_types/$TYPE/adapter.sh) could not be read"; exit 1; }
+        declare -F registration_manifest_tool_check >/dev/null || exit 0
+        registration_manifest_tool_check "$TOOL_BIN"
+    )" || _tool_rc=$?
+    if [ "$_tool_rc" -ne 0 ]; then
+        echo "ERROR: ${_tool_why:-the manifest tool at $TOOL_BIN cannot be used (the check of type $TYPE exited $_tool_rc)}" >&2
+        final refused "fix the manifest tool as above, then re-run" 1
+    fi
 fi
 # --distro or --role without --manifest on a root the manifest tool set up,
 # for a type that reads the tool's record: validate refuses them there as

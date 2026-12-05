@@ -1903,6 +1903,19 @@ _rc_check_resolver() {
     return 0
 }
 
+# registration_manifest_tool_check <bin>: the check register_project.sh
+# makes, a dry run too, before a --manifest registration writes anything:
+# the manifest tool at <bin> is one this type's setup will run
+# (_rc_check_resolver, the same check, version floor included). Returns 0,
+# or prints what is wrong and the way out and returns 1. Not a contract
+# verb: register_project.sh calls it, in a subshell that sources this file,
+# when the type defines it.
+registration_manifest_tool_check() {
+    _rc_check_resolver "$1" && return 0
+    printf '%s\n' "$_RC_RESOLVER_WHY"
+    return 1
+}
+
 # Source a ROS setup script with nounset relaxed — ROS setup files
 # reference unbound variables — then restore it so the adapter's own logic
 # keeps full set -euo pipefail protection. A failing setup script is a

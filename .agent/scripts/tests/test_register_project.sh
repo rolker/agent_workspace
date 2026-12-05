@@ -1175,6 +1175,24 @@ for dry in "" --dry-run; do
         _ "$rc" "$out" "$WSN/.agent/projects.local" "$MG"
 done
 
+echo "TEST: --manifest: a manifest tool older than the type's version floor is refused before anything is written, a dry run too (issue 675)"
+# The type's own check (registration_manifest_tool_check, the adapter's
+# _rc_check_resolver): the dry run says what the real run's setup would.
+mkdir -p "$WSN/.venv/bin"
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.0.9; exit 0; }\necho "RAN:$*" >> "%s"\nexit 0\n' "$SANDBOX/oldtool.log" > "$WSN/.venv/bin/repos-manifest"
+chmod +x "$WSN/.venv/bin/repos-manifest"
+for dry in "" --dry-run; do
+    out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "an older tool, ${dry:-(real run)}: refused naming its version, the floor and make install-repos-manifest; no line, no root, the tool not run" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"the manifest tool at $3 is version 0.0.9; this adapter needs version 0.1.0 or newer; run: make install-repos-manifest"* && "$2" == *"STATUS=refused"* && "$2" != *"added the registry line"* ]] && ! grep -q "^gitform " "$4" 2>/dev/null && [ ! -e "$5" ] && [ ! -e "$6" ]' \
+        _ "$rc" "$out" "$WSN/.venv/bin/repos-manifest" "$WSN/.agent/projects.local" "$MG" "$SANDBOX/oldtool.log"
+done
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.1.0; exit 0; }\nexit 1\n' > "$WSN/.venv/bin/repos-manifest"
+out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+check "a tool at the floor: the dry run passes the check" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"this adapter needs version"* ]]' _ "$rc" "$out"
+rm -f "$WSN/.venv/bin/repos-manifest"
+
 echo "TEST: --manifest on a registered name or path is refused (adoption keeps the line)"
 mkdir -p "$SANDBOX/mroots/known"
 echo "known  ros2_colcon  $SANDBOX/mroots/known" >> "$WSM/.agent/projects.local"
