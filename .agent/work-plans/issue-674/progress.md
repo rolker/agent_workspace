@@ -522,3 +522,21 @@ New since the last entry: `c7e7bf13` (docs/design.md) and `5fa9f48f` (ADR-0022).
 
 ### Findings
 - [ ] (suggestion) "that repository is registered as a project": the registry is per machine (`docs/design.md:463`), so a fresh clone does not have it registered; consider "registered as a project where it is used" or similar (codex; wording only) — `docs/design.md:612`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 07:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `385c509`
+**Sources**: 2 (Local Review @ `0125150`, covering `385c509` via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments (no Copilot review requested). No check-run on the head: the workspace's validate workflow does not run on pull requests. The previous Integrated Review's two findings were fixed in `c7e7bf13`; its out-of-scope item stays parked for #675.
+
+### Findings
+- [ ] (suggestion, wording, Local Review @ `0125150`, covers `385c509` via bookkeeping) "that repository is registered as a project" reads as a fact true everywhere, but the registry is per machine (`.agent/projects.local`, gitignored, `docs/design.md:463`), so a fresh clone or another machine does not have it registered. The point the sentence needs, that the tool is a root of its own and not a part, holds either way. Fix: say it is a project, registered where it is used (or similar) — `docs/design.md`
+
+### False positives
