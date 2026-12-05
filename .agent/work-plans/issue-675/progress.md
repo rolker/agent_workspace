@@ -163,3 +163,51 @@ Revise for every Plan Review finding, with these host decisions (owner may veto)
 **Plan**: `.agent/work-plans/issue-675/plan.md` at `d2468e63`
 
 Revised for the seven plan-review findings: the lighter-review rows stay as history (no rewording); no network in shell tests, with a CI assertion that `repos-manifest --version` equals the pin file; the pip migration test dropped, recipe-order check kept; the tool repository's CI and protection stated as verified, in the plan and the CI checkpoint; the fake repos-manifest scripts listed (test_ros2_colcon.sh 2675 and 5232, test_register_session_root.sh:313, test_register_project.sh:732) and made to answer `--version`; Serves names the README goals Modular and Light touch on projects; host_standing_rules.md:32's reason column says why the clause is dropped.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 16:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent af66e45a0dda7dc5b, resume 1 of 3)
+**Verdict**: ready
+
+**Issue**: #675 — Workspace installs repos-manifest from rolker/repos-manifest at a pinned version and removes tools/repos-manifest
+**Plan**: `.agent/work-plans/issue-675/plan.md` at `d2468e63`
+**Branch**: `feature/issue-675`
+**Serves**: README workspace goals "Modular" and "Light touch on projects", with the manifest goal of Path 6: `docs/design.md#registry-and-adapters`, `docs/manifest/design.md#two-routes`
+
+Repository: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: one PR, many small text edits plus the folder removal. |
+| Issue alignment | Good | Serves now names README goals (both exist under Workspace goals); anchors resolve (design.md:457, manifest/design.md:61). Issue Review actions and Checkpoint decisions covered. |
+| File targeting | Good | Fake tools listed: test_ros2_colcon.sh 2675 and 5232, test_register_project.sh:732 (confirmed by grep), test_register_session_root.sh:313 (printf stub, confirmed earlier); the PYTHONPATH wrappers switch to the installed tool; implementer re-greps. |
+| Consequences | Good | Ended manifest-work rule left as history; tool repo CI and protection stated as verified; floor-check row added. |
+| Principle alignment | Good | No network in shell tests; the install check is one CI line. The `--version` equality check matches the tool: v0.1.0's cli.py prints the bare `__version__` ("The bare version, which the workspace adapter's version check reads"). |
+| ADR compliance | Good | 0007, 0009, 0017, 0022 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+Previous round's seven findings, checked against plan d2468e63 and the 16:39 plan-revise Checkpoint:
+
+1. Ended lighter-review rule (host_standing_rules.md:48, the next row, the section): resolved. Step 7 keeps them as written; at most a dated note; no rewording. Open Question removed.
+2. Network-gated test: resolved. No shell test reaches the network; CI asserts `repos-manifest --version` equals the pin file.
+3. pip migration test: resolved. Dropped; the `make -n` recipe-order check stays.
+4. Tool repo CI: resolved. Stated as verified in step 6 and in the CI owner checkpoint.
+5. Fake tools and `--version`: resolved. Listed with a `--version` branch printing the floor.
+6. Serves: resolved.
+7. host_standing_rules.md:32 reason column: resolved.
+
+No new findings.
+
+### Summary
+
+All seven findings are resolved. The plan is ready to implement. The CI job deletion still waits for the owner checkpoint before publish, as the plan says.
+
+### Recommended Actions
+
+- [ ] None before implementation; the CI owner checkpoint stays before publish.
