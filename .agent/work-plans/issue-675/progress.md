@@ -304,3 +304,12 @@ Round 1's findings checked: both must-fix resolved (Lint job installs the pin an
 - [ ] (suggestion) change-log row for #675 says 1592 lines; the file is now 1599 — `docs/design.md:1545`
 - [ ] (suggestion) no test checks the tracked `.agent/repos-manifest.version` is a bare version at or above `_RC_MANIFEST_MIN_VERSION` (CI runs only after merge) — `.agent/scripts/tests/test_repos_manifest_install.sh:40`
 - [ ] (suggestion) `test_ros2_colcon.sh` takes `REPOS_MANIFEST_TEST_PYTHON` without the `-x` path check the other two suites apply; a bare name links `python3 -> python3` — `.agent/scripts/tests/test_ros2_colcon.sh:2420`
+
+## Checkpoint
+**When**: 2026-12-05 18:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: publish
+**Decision**: publish
+**Decided-by**: owner
+
+Owner answered "Yes, publish (Recommended)" to the CI change (AGENTS.md Ask First): ce09d7ea and bf4c596d install repos-manifest at the pin in the Lint and adapter-contract jobs and delete the job that tested the copy. The round-2 suggestions (CDPATH in the REPOS_MANIFEST_SRC check, change-log line count, a test of the pin file against the floor, the executable check in test_ros2_colcon.sh) go to triage.
