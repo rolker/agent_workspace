@@ -2397,13 +2397,17 @@ test_repo_pin_two_layers() {
 # The resolver these tests run is the installed repos-manifest: the tool
 # lives in its own repository (https://github.com/rolker/repos-manifest)
 # since #675, and the workspace installs it at the pin in
-# .agent/repos-manifest.version. The interpreter is the first that imports
-# both yaml and repos_manifest: the python of a repos-manifest on PATH (CI
-# installs one), the main checkout's .venv python, then python3. When none
-# can, the tests are SKIPPED loudly, and that is a FAILURE where the
-# resolver is meant to be present: a repos-manifest on PATH, a
-# main-checkout .venv/bin/repos-manifest, or CI set (the adapter-contract
-# job installs the resolver, so a quiet skip there would pass the job
+# .agent/repos-manifest.version. The interpreter is REPOS_MANIFEST_TEST_PYTHON
+# when that is set (the nightly test-suite check sets it to the main
+# checkout's venv Python, since its copy of the workspace has no venv), and
+# otherwise the first that imports both yaml and repos_manifest: the python
+# of a repos-manifest on PATH (CI installs one), the main checkout's .venv
+# python, then python3 (probed with -E, not -I, so a tool in the user's
+# site-packages counts as it does on PATH). When none can, the tests are
+# SKIPPED loudly, and that is a FAILURE where the resolver is meant to be
+# present: REPOS_MANIFEST_TEST_PYTHON set, a repos-manifest on PATH, a
+# main-checkout .venv/bin/repos-manifest, or CI set (both CI jobs that run
+# this suite install the resolver, so a quiet skip there would pass the job
 # without running these tests).
 
 MR_PY=""
@@ -2411,6 +2415,15 @@ MR_SKIPPED=0
 mr_pick_python() {
     local c onpath shebang common
     local -a cands=()
+    # The interpreter named by REPOS_MANIFEST_TEST_PYTHON (the nightly
+    # check names the main checkout's venv Python): that one alone.
+    if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ]; then
+        if (cd / && "$REPOS_MANIFEST_TEST_PYTHON" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
+            MR_PY="$REPOS_MANIFEST_TEST_PYTHON"
+            return 0
+        fi
+        return 1
+    fi
     onpath="$(command -v repos-manifest 2>/dev/null || true)"
     if [ -n "$onpath" ] && IFS= read -r shebang < "$onpath" && [[ "$shebang" == '#!'* ]]; then
         shebang="${shebang#\#!}"
@@ -2424,7 +2437,7 @@ mr_pick_python() {
     cands+=("$(command -v python3 2>/dev/null || true)")
     for c in "${cands[@]}"; do
         [ -n "$c" ] && [ -x "$c" ] || continue
-        if (cd / && "$c" -I -c 'import yaml, repos_manifest') 2>/dev/null; then
+        if (cd / && "$c" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
             MR_PY="$c"
             return 0
         fi
@@ -2433,9 +2446,9 @@ mr_pick_python() {
 }
 if ! mr_pick_python; then
     _mr_common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-    if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
+    if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ] || command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_mr_common" ] && [ -x "${_mr_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        echo "  FAIL: tool-route tests: no python imports both yaml and repos_manifest, though the resolver is meant to be present here (a repos-manifest on PATH, a main-checkout .venv/bin/repos-manifest, or CI)"
+        echo "  FAIL: tool-route tests: no python imports both yaml and repos_manifest, though the resolver is meant to be present here (REPOS_MANIFEST_TEST_PYTHON set, a repos-manifest on PATH, a main-checkout .venv/bin/repos-manifest, or CI)${REPOS_MANIFEST_TEST_PYTHON:+; REPOS_MANIFEST_TEST_PYTHON is $REPOS_MANIFEST_TEST_PYTHON}; install it with make install-repos-manifest from the main checkout"
         FAIL=$((FAIL + 1))
     fi
 fi

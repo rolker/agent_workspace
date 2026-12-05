@@ -385,10 +385,12 @@ rm -f "$WS/.venv/bin/repos-manifest"
 # ------------------------------------- a root the manifest tool set up ---
 echo "TEST: a root the manifest tool set up, in no git repository, registers from its own session (issue 503)"
 # Its resolved files are written by the installed resolver (its own
-# repository since #675), run by the first python that imports it and yaml
-# (the python of a repos-manifest on PATH, the main checkout's venv, else
-# python3); with none, a failure where the
-# resolver is meant to be present, a loud skip elsewhere.
+# repository since #675), run by REPOS_MANIFEST_TEST_PYTHON when set (the
+# nightly check's), else the first python that imports it and yaml (the
+# python of a repos-manifest on PATH, the main checkout's venv, else
+# python3); with none, a failure where the resolver is meant to be present
+# (that variable set, a repos-manifest on PATH, the main checkout's
+# .venv/bin/repos-manifest, or CI), a loud skip elsewhere.
 MR_PY=""
 _common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
 _onpath_py=""
@@ -400,9 +402,14 @@ if [ -n "$_onpath" ] && IFS= read -r _shebang < "$_onpath" && [[ "$_shebang" == 
         *) _onpath_py="$_shebang" ;;
     esac
 fi
-for _py in ${_onpath_py:+"$_onpath_py"} ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)"; do
+if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ]; then
+    _cands=("$REPOS_MANIFEST_TEST_PYTHON")
+else
+    _cands=(${_onpath_py:+"$_onpath_py"} ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)")
+fi
+for _py in "${_cands[@]}"; do
     [ -n "$_py" ] && [ -x "$_py" ] || continue
-    if (cd / && "$_py" -I -c 'import yaml, repos_manifest') 2>/dev/null; then
+    if (cd / && "$_py" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
         MR_PY="$_py"; break
     fi
 done
@@ -466,9 +473,9 @@ if [ -n "$MR_PY" ]; then
         echo "  SKIPPED: vcs is not on PATH; the real tool's init needs it"
     fi
 else
-    if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
+    if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ] || command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_common" ] && [ -x "${_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        fail "no python imports both yaml and repos_manifest, though the resolver is meant to be present here"
+        fail "no python imports both yaml and repos_manifest, though the resolver is meant to be present here (${REPOS_MANIFEST_TEST_PYTHON:+REPOS_MANIFEST_TEST_PYTHON is $REPOS_MANIFEST_TEST_PYTHON; }install it with make install-repos-manifest from the main checkout)"
     else
         echo "  SKIPPED: no python imports both yaml and repos_manifest; install the tool (make install-repos-manifest)"
     fi

@@ -145,6 +145,7 @@ echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK-unset}"
 echo "SSH_ASKPASS=${SSH_ASKPASS-unset}"
 echo "GIT_SSH_COMMAND=${GIT_SSH_COMMAND-unset}"
 echo "LANG=${LANG-unset}"
+echo "REPOS_MANIFEST_TEST_PYTHON=${REPOS_MANIFEST_TEST_PYTHON-unset}"
 echo "head=$(git rev-parse HEAD)"
 echo "origin=$(git remote get-url origin 2>&1)"
 echo "email=$(git config user.email)"
@@ -659,6 +660,8 @@ test_isolation() {
     assert_contains "SSH_ASKPASS unset" "SSH_ASKPASS=unset" "$log"
     assert_contains "ssh in batch mode, the caller's GIT_SSH_COMMAND not passed" "GIT_SSH_COMMAND=ssh -o BatchMode=yes" "$log"
     assert_contains "a git identity" "email=nightly-tests@localhost.invalid" "$log"
+    assert_contains "the manifest tool's suites get the main checkout's venv Python (issue 675)" \
+        "REPOS_MANIFEST_TEST_PYTHON=$d/main/.venv/bin/python3" "$log"
     assert_contains "origin is the public URL, not the clone source or the main checkout" \
         "origin=https://github.com/o/r.git"$'\n' "$log"$'\n'
     assert_not_contains "push failed" "push_rc=0" "$log"

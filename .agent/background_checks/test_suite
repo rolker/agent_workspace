@@ -71,6 +71,11 @@
 #      from the runner's environment when it is set (its container tool
 #      needs it); that directory holds the user's session sockets, so the
 #      command runs with the trust of the project's script run by hand.
+#      The workspace's command also gets REPOS_MANIFEST_TEST_PYTHON, the
+#      main checkout's .venv/bin/python3 (from BG_WORKSPACE): the copy has
+#      no venv, and the suites that run the manifest tool (installed there
+#      by `make setup`) use that Python, failing when it cannot import
+#      the tool (issue 675).
 #      This is isolation by environment, not a security boundary: a suite
 #      that names an absolute path can still reach it. A project's command
 #      gets `--out $BG_OUT/run --deadline <epoch> --jobs JOBS`, the
@@ -735,6 +740,12 @@ cmd_run() {
         # The one variable taken from the runner's environment: the
         # project's container tool needs the user's runtime directory.
         [ -z "${XDG_RUNTIME_DIR:-}" ] || cenv+=("XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR")
+    elif [ -n "${BG_WORKSPACE:-}" ]; then
+        # The workspace's suites that run the manifest tool find no venv in
+        # the copy: they are given the main checkout's venv Python, where
+        # `make setup` installs the tool, and fail, not skip, when it cannot
+        # import it (issue 675).
+        cenv+=("REPOS_MANIFEST_TEST_PYTHON=$BG_WORKSPACE/.venv/bin/python3")
     fi
 
     t=$(( ${BG_DEADLINE:-$(( $(date +%s) + TIMEOUT ))} - KEEP - $(date +%s) ))
