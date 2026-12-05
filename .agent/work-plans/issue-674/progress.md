@@ -334,6 +334,6 @@ Rejected from cross-model: gemini's four wording suggestions (transitional wordi
 No pull-request reviews or conversation comments (no Copilot review requested, as the loop intends). The CI rollup had no check-run on the head when read, about a minute after the pull request opened; recorded as pending, and the merge gate checks CI.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ `37a55fe`, covers `8302c0d` via bookkeeping) The #674 change-log row records 1583 lines; `wc -l docs/design.md` gives 1584 at the head. Commit `549bac8a` (the Direction-pointer sentence) added a line without updating the count. Fix: change the row's Lines cell to 1584 — `docs/design.md`
+- [x] (suggestion, Local Review (Pre-Push) @ `37a55fe`, covers `8302c0d` via bookkeeping) The #674 change-log row records 1583 lines; `wc -l docs/design.md` gives 1584 at the head. Commit `549bac8a` (the Direction-pointer sentence) added a line without updating the count. Fix: change the row's Lines cell to 1584 — `docs/design.md`
 
 ### False positives
