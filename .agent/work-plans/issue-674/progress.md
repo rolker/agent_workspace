@@ -540,3 +540,10 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 - [ ] (suggestion, wording, Local Review @ `0125150`, covers `385c509` via bookkeeping) "that repository is registered as a project" reads as a fact true everywhere, but the registry is per machine (`.agent/projects.local`, gitignored, `docs/design.md:463`), so a fresh clone or another machine does not have it registered. The point the sentence needs, that the tool is a root of its own and not a part, holds either way. Fix: say it is a project, registered where it is used (or similar) — `docs/design.md`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 07:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (one wording finding: the registry is per machine)
