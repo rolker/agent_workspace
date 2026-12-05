@@ -11,7 +11,7 @@ editing it ([ADR-0008](0008-permit-cross-reference-addendums-in-adrs.md)).
 Note of 2026-12-05 (#674, an addendum under ADR-0008): the manifest tool,
 whose documents the Context names as `tools/ros-manifest/docs/` (later
 `tools/repos-manifest`) and decision 6's example cites, has since moved to its
-own repository, a project of its own (a root, registered where it is used);
+own repository, a project of its own (a root, registered where it is worked on);
 the tool is not a part of the workspace, so `tools/repos-manifest`
 in this record is a historical path. `docs/manifest/` is still a part.
 See [docs/design.md](../design.md#registry-and-adapters).
