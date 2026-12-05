@@ -146,3 +146,11 @@ Revise the plan for every finding of the Plan Review, with these host decisions 
 - The Apache-2.0 text comes from `gh api licenses/apache-2.0 --jq .body`.
 - The design.md rows the review lists (the Rules exemption for `tools/repos-manifest/` prose, the stamp rows) go to #675, which removes the directory; this PR leaves them, since the copy stays until then.
 - Whether the repo is public or private is asked of the owner at B1.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 13:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-674/plan.md` (revision answering the Plan Review and the revise Checkpoint)
+
+Revised for all seven findings: new repo keeps black 23.12.1 and flake8 7.0.0 with the workspace args and CI runs pre-commit; C1/C2 describe the tool as an external dependency and registered project, one wording rule (merge held until B2, "lives in rolker/repos-manifest"); design.md line 212 and stamp rows 653/1301 and the roadmap Direction pointer row go to #675; tag v0.1.0 moves after CI green (B3); LICENSE from `gh api licenses/apache-2.0 --jq .body`; A5 pytest line fixed; public or private asked at B1.
