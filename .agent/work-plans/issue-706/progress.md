@@ -501,3 +501,19 @@ The one open suggestion is valid. I recommend fixing it before the merge. It is 
 **Decided-by**: host (one two-line fix triage put before the merge)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #707 at `874d98f9`
+**Addressed**: Integrated Review at `9adcfe6` (2026-12-04 19:09 -05:00)
+**Commits**: 874d98f9
+
+### Actions
+- [x] (suggestion) stop_bg_pids takes the "<pid> <mark>" entries to check as arguments, defaulting to BG_PIDS; test_exit_cleanup_matches_the_mark no longer replaces BG_PIDS (saved/restore gone): it adds its two sleeps under their own marks, calls stop_bg_pids with explicit entries, and forgets both after the wait, so an interrupt still stops them and the fake model servers — `.agent/scripts/tests/test_background_checks.sh:84-93,526-547`
+
+### Checks
+- test_background_checks.sh (whole): 286 passed, 0 failed
+- shellcheck -S warning: clean
