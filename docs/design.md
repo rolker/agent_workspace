@@ -616,7 +616,8 @@ Status: `decided`
   (the commands under [Commands](../tools/repos-manifest/docs/design.md#commands)), and its order of
   work in its own roadmap (#486). The copy in `tools/repos-manifest`, which `make install-repos-manifest`
   installs from and these links and the roadmap's Direction pointer row for the tool's roadmap point at,
-  stays until #675, which removes it and these references with it.
+  stays until #675, which removes it and these references with it. The roadmap's Direction section
+  points at both roadmaps, manifest support's and the tool's.
 - The active project is resolved in this order: `--project`, then the cwd (or `--from`) inside a
   registered hosting directory (longest match); nothing else (`adapter` header, "Multi-tenant
   resolution"; the legacy `project/` step went in #265 part 4).
