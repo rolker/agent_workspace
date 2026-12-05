@@ -312,3 +312,10 @@ Rejected from cross-model: gemini's four wording suggestions (transitional wordi
 
 ### Findings
 - [ ] (suggestion) The #674 change-log row records 1583 lines; `wc -l docs/design.md` is 1584 (codex) — `docs/design.md:1530`
+
+## Checkpoint
+**When**: 2026-12-05 14:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: publish
+**Decision**: publish
+**Decided-by**: host (round 2 approved, 0 must-fix; the one suggestion, a line count in the change-log row, goes to triage)
