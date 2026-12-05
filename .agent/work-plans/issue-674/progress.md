@@ -680,3 +680,12 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 15:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner
+
+Owner answered "Merge (Recommended)" for PR 709. Owner steps done before it: repo created public and history pushed, CI green, v0.1.0 tagged, main protected, registered at ~/src/repos-manifest. Still to do: transfer the eight tool issues (B6), and #675.
