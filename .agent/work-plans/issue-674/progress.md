@@ -601,3 +601,17 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 **After**: findings
 **Decision**: address
 **Decided-by**: host (one wording finding: registered where it is worked on)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 07:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #709 at `3b9f0a46`
+**Addressed**: Integrated Review at `ae808ff` (2026-12-05 07:12 -05:00)
+**Commits**: 3b9f0a46
+
+### Actions
+- [x] "registered where it is used" replaced with "registered where it is worked on" — `docs/design.md:613`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
+
+Change-log line count still equals `wc -l docs/design.md` (1586). Suites: none run (doc-only change).
