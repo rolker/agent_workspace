@@ -3,10 +3,12 @@
 # the owner approved (issue 550, part 3): CI runs on a push to main, daily on
 # a schedule, and when started by hand; no pull-request trigger, no
 # feature-branch or fix-branch push trigger, no path filters; a newer run on
-# the same ref cancels the older one; the four jobs, their names, the Lint
-# job's SKIP list and the Python versions (3.10, and 3.10 with 3.14 in the
-# repos-manifest matrix) are unchanged, so the sit-rep's per-workflow
-# reading stays continuous.
+# the same ref cancels the older one; the jobs, their names, the Lint
+# job's SKIP list and the Python version (3.10) are unchanged, so the
+# sit-rep's per-workflow reading stays continuous. Issue 675 removed the
+# repos-manifest job (the tool's own repository runs its tests) and made
+# the adapter-contract job install the tool at the pinned version
+# (.agent/repos-manifest.version) and check that version.
 #
 # No CI runs on a workspace pull request, so a broken trigger block would
 # show only on main after a merge; this suite is the check before it.
@@ -14,7 +16,7 @@
 # Text checks only, no YAML library (CI's Lint job cannot assume one): the
 # blocks are cut out by indentation and compared with the expected text;
 # whole-line comments are passed over, never taken as a block's end; single
-# lines (the SKIP list, the matrix) must equal the expected text as a whole
+# lines (the SKIP list, the install lines) must equal the expected text as a whole
 # line, so a commented-out copy or an appended item does not count.
 # A negative case runs the same checks on sandbox copies with a forbidden
 # trigger added or the cancelling turned off, and expects the failure.
@@ -51,11 +53,11 @@ EXPECTED_CONCURRENCY='concurrency:
 # job id <TAB> its name: line's value, in file order.
 EXPECTED_JOBS='validate-scripts	Lint (pre-commit)
 validate-adapter-contract	Validate Adapter Contract
-validate-repos-manifest	repos-manifest tests (#267 prototype) (Python ${{ matrix.python-version }})
 validate-documentation	Validate Documentation'
 
 EXPECTED_SKIP='SKIP: check-commit-identity,no-commit-to-branch,check-branch-updates,verify-issue-branch'
-EXPECTED_MATRIX="python-version: ['3.10', '3.14']"
+EXPECTED_INSTALL='pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"'
+EXPECTED_VERSION_CHECK='test "$(repos-manifest --version)" = "$(cat .agent/repos-manifest.version)"'
 
 # top_block <file> <key-line regex>: the top-level block whose first line
 # matches, up to (not including) the next non-blank, non-comment line at
@@ -158,7 +160,7 @@ check_workflow() {
     fi
     got="$(jobs_list "$f")"
     if [[ "$got" == "$EXPECTED_JOBS" ]]; then
-        echo "ok|the four job ids and their names are unchanged"
+        echo "ok|the three job ids and their names are unchanged"
     else
         echo "bad|the jobs differ; got: $(tr '\n\t' '~:' <<<"$got")"
     fi
@@ -172,12 +174,21 @@ check_workflow() {
     else
         echo "bad|the SKIP line appears $in_job times in the Lint job and $total in the file (expected 1 and 1)"
     fi
-    in_job="$(job_block "$f" validate-repos-manifest | count_line "$EXPECTED_MATRIX")"
-    total="$(count_line "$EXPECTED_MATRIX" <"$f")"
-    if [[ "$in_job" == 1 && "$total" == 1 ]]; then
-        echo "ok|the repos-manifest matrix is ['3.10', '3.14']"
+    local line what
+    for what in install version; do
+        if [[ "$what" == install ]]; then line="$EXPECTED_INSTALL"; else line="$EXPECTED_VERSION_CHECK"; fi
+        in_job="$(job_block "$f" validate-adapter-contract | count_line "$line")"
+        total="$(count_line "$line" <"$f")"
+        if [[ "$in_job" == 1 && "$total" == 1 ]]; then
+            echo "ok|the adapter-contract job has the pinned repos-manifest $what line"
+        else
+            echo "bad|the pinned repos-manifest $what line appears $in_job times in the adapter-contract job and $total in the file (expected 1 and 1)"
+        fi
+    done
+    if grep -qE '^[^#]*tools/repos-manifest' "$f"; then
+        echo "bad|the file names tools/repos-manifest, removed by issue 675"
     else
-        echo "bad|the matrix line appears $in_job times in the repos-manifest job and $total in the file (expected 1 and 1)"
+        echo "ok|no tools/repos-manifest path"
     fi
     in_job="$(job_block "$f" validate-scripts | count_line "$py310")"
     in_job2="$(job_block "$f" validate-adapter-contract | count_line "$py310")"
@@ -249,13 +260,20 @@ if [[ -f "$WORKFLOW" ]]; then
     sed 's/^\([[:space:]]*\)\(SKIP: \)/\1# \2/' "$WORKFLOW" > "$copy"
     expect_bad "a commented-out SKIP line does not count" "$copy" "the SKIP line appears 0 times"
 
-    copy="$SANDBOX/matrixcomment.yml"
-    awk '/^[[:space:]]*python-version: \[/ {
+    copy="$SANDBOX/installcomment.yml"
+    awk '/^[[:space:]]*pip install "git\+https:\/\/github.com\/rolker\/repos-manifest/ {
             ind = $0; sub(/[^[:space:]].*$/, "", ind)
-            print ind "# " substr($0, length(ind) + 1)
-            print ind "python-version: [\x273.10\x27]"; next
+            print ind "# " substr($0, length(ind) + 1); next
         } { print }' "$WORKFLOW" > "$copy"
-    expect_bad "a commented-out matrix line does not count" "$copy" "the matrix line appears 0 times"
+    expect_bad "a commented-out pinned install line does not count" "$copy" "the pinned repos-manifest install line appears 0 times"
+
+    copy="$SANDBOX/editable.yml"
+    sed 's|^\([[:space:]]*\)pip install "git+https://github.com/rolker/repos-manifest.*$|\1pip install -e tools/repos-manifest|' "$WORKFLOW" > "$copy"
+    expect_bad "the old editable install of tools/repos-manifest fails" "$copy" "the file names tools/repos-manifest"
+
+    copy="$SANDBOX/noversioncheck.yml"
+    grep -vF -- "$EXPECTED_VERSION_CHECK" "$WORKFLOW" > "$copy"
+    expect_bad "the version check removed fails" "$copy" "the pinned repos-manifest version line appears 0 times"
 
     copy="$SANDBOX/aftercomment.yml"
     awk '{ print } /^  workflow_dispatch:/ { print "# a column-0 comment inside on:"; print "  release:"; print "    types: [published]" }' \
@@ -289,12 +307,12 @@ if [[ -f "$WORKFLOW" ]]; then
       $EXPECTED_SKIP" > "$copy"
     expect_bad "the SKIP line moved to another job fails" "$copy" "the SKIP line appears 0 times in the Lint job and 1 in the file"
 
-    copy="$SANDBOX/matrixmoved.yml"
-    move_line '^[[:space:]]*python-version: [[]' validate-documentation \
-        "    strategy:
-      matrix:
-        $EXPECTED_MATRIX" > "$copy"
-    expect_bad "the matrix line moved to another job fails" "$copy" "the matrix line appears 0 times in the repos-manifest job and 1 in the file"
+    copy="$SANDBOX/installmoved.yml"
+    move_line '^[[:space:]]*pip install "git[+]https://github.com/rolker/repos-manifest' validate-documentation \
+        "    steps:
+      - run: |
+          $EXPECTED_INSTALL" > "$copy"
+    expect_bad "the pinned install line moved to another job fails" "$copy" "the pinned repos-manifest install line appears 0 times in the adapter-contract job and 1 in the file"
 
     copy="$SANDBOX/py310moved.yml"
     awk '/^  validate-scripts:/ { lint = 1 } /^  validate-adapter-contract:/ { lint = 0 }
