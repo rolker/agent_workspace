@@ -493,3 +493,11 @@ The one open suggestion is valid. I recommend fixing it before the merge. It is 
 - [ ] (suggestion, Local Review @ `37e56c01`; fix before merge) Leave BG_PIDS untouched in test_exit_cleanup_matches_the_mark. Give `stop_bg_pids` the entries to check as arguments, defaulting to BG_PIDS (`local entries=("${@}")`, falling back to `"${BG_PIDS[@]-}"` when none are given). Call it as `stop_bg_pids "$pid $d/recorded" "$kpid $d/own"` and then `stop_bg_pids "$pid $d/foreign"`. Drop `saved` and the restore. While the test runs, record its two sleeps in BG_PIDS under their own marks (`BG_PIDS+=("$pid $d/foreign" "$kpid $d/own")`) and `forget_bg_pid` both after the `wait`. An interrupt then stops them too. — `.agent/scripts/tests/test_background_checks.sh:82-90,529-546`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 19:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one two-line fix triage put before the merge)
+**After**: findings
+**Decision**: address
