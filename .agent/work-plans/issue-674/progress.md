@@ -84,3 +84,49 @@ Host decisions for the plan (owner may veto):
 **Plan**: `.agent/work-plans/issue-674/plan.md` at `e3b90eac`
 
 Three parts: (A) agent extracts in a scratch clone with filter-repo from a venv, verifies history and tests, and commits the new repo's CI, pre-commit and README in the extract; (B) six owner checkpoints with exact commands (create repo, push and v0.1.0 tag, CI green, protection, register, transfer the eight issues); (C) this PR edits docs/design.md and ADR-0022 only, the tools/repos-manifest copy stays until #675. Open questions: public or private, where the registered checkout lives, labels on transfer, hold the PR until the push.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 04:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #674 — Spin repos-manifest out to rolker/repos-manifest, with its history
+**Plan**: `.agent/work-plans/issue-674/plan.md` at `e3b90eac`
+**Branch**: `feature/issue-674`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Small workspace PR (design.md, ADR-0022) plus the extraction in a scratch clone and six owner-gated outward steps; #675 kept separate, as the Checkpoint decided. |
+| Issue alignment | Good | Covers every issue step and acceptance item; every Issue Review action is addressed or settled by the Checkpoint (docs split, messages kept, acceptance unsplit, owner yes per outward step, venv for filter-repo). Serves: "Roadmap Path 6, the manifest path; `docs/design.md#registry-and-adapters`" plus the tool roadmap's line; the anchor exists (`## Registry and adapters`, line 457). |
+| File targeting | Needs work | `docs/design.md` Rules row at line 212 (the project-names exception for "`tools/repos-manifest/` prose") is in neither Part C nor the #675 list (finding 3). |
+| Consequences | Good | Interim coexistence, issue renumbering, drift window and registration are all in the table. |
+| Principle alignment | Needs work | New repo's pre-commit drops black and flake8, which check the tool's Python today (finding 1); tag cut before CI is known green (finding 4). |
+| ADR compliance | Needs work | ADR-0022 edit treats the tool as a part in another repo; once registered at B5 it is a root of its own, which the design text should say (finding 2). ADR-0009 (venv), ADR-0013, ADR-0017 addressed. |
+| ROS conventions | N/A | Workspace plan; the tool has no ROS path in scope. |
+
+### Findings
+
+1. **[Principle alignment]** A6's `.pre-commit-config.yaml` lists only generic hooks. Today the workspace's `black` (`--line-length=100`) and `flake8` (`--max-line-length=100 --extend-ignore=E203,W503,E402`) hooks run over `tools/repos-manifest/**/*.py` (`.pre-commit-config.yaml` lines 116-126, no `files:` filter). Dropping them removes checks the tool's code already meets, so they are its own needs, not workspace ones. Keep both with the same versions and args. Consider also running pre-commit in the new repo's CI, since nothing else enforces it there.
+2. **[ADR compliance / design]** C1/C2 describe the tool as "a part in another repository, cited by URL" (ADR-0022 decision 8). B5 registers it as a project, which makes it a root with its own goals, design and roadmap, not a part of the workspace. The Registry and adapters text should say which it is from then on: an external dependency installed by `make install-repos-manifest`, and a registered project. ADR-0022's Context and the decision 6 example should keep `tools/repos-manifest` only as history. Also say that the roadmap's Direction pointer row for the tool's roadmap must go in #675, because decision 8 does not support cross-repo roadmap pointers. #675's list says only "roadmap".
+3. **[File targeting]** `docs/design.md` line 212 (Rules, project-names row) exempts "`tools/repos-manifest/` prose". The exemption stays true while the copy exists, but give it an owner: either #675 removes or retargets it, or Part C notes it. Lines 653 and 1301 (setup stamps) stay true until #675 changes the Makefile; list them under #675 too.
+4. **[Principle alignment]** B2 pushes `main` and tags `v0.1.0` in the same step, and B3 then checks CI. A red first run leaves the release tag on a broken commit, and the README's install line points at it. Tag after B3 is green, or say that the tag is moved before anyone installs from it.
+5. **[File targeting]** A6 says to copy the Apache-2.0 text from the workspace, but the workspace has no `LICENSE` file (`ls LICENSE*` finds nothing). Name the source instead: `gh api licenses/apache-2.0 --jq .body`, or the SPDX text.
+6. **[Scope]** C1 says both "hold the merge until B2" and "'is moving to' until #675 lands, and #675 flips the links". Pick one wording rule for the implementer. Holding until B2 and writing "lives in rolker/repos-manifest (the copy here stays until #675)" is consistent with the links staying relative until #675.
+7. **[Minor]** A5 reads "`REPOS_MANIFEST_REQUIRE_COLCON=1 pytest -j`-free (`pytest` single process)", which is garbled; it should say "`REPOS_MANIFEST_REQUIRE_COLCON=1 pytest` (single process)". Verified: the 10 remote branches named in A1 all exist; `git log --follow` on `cli.py` reaches the #267 prototype commit `1eabc24c` (37 commits); 462 commits touch the two paths; the tool's `docs/*.md` hold no `#NNN` references, and README line 6 holds the only one (#497).
+
+### Summary
+
+The plan is sound and matches the issue, the Issue Review and the Checkpoint. Its outward steps are correctly gated on the owner, and the extraction is verified before anything is pushed. Before implementation, fix the dropped Python lint hooks, settle whether the tool is a part or a registered root in the design and ADR text, and order the tag after CI is green. The rest are small corrections.
+
+### Recommended Actions
+
+- [ ] Add black and flake8, with the workspace's versions and args, to the new repo's pre-commit; consider a pre-commit CI job.
+- [ ] Reword C1/C2: after B5 the tool is a registered project and an external dependency, not a workspace part. Note the Direction pointer row removal for #675.
+- [ ] Assign `docs/design.md` line 212 (and the stamp rows 653/1301) to Part C or to #675 explicitly.
+- [ ] Move the `v0.1.0` tag after B3 (CI green on `main`).
+- [ ] Name the source of the Apache-2.0 LICENSE text.
+- [ ] Settle C1's wording rule (hold until B2 vs "is moving to").
+- [ ] Fix the garbled pytest line in A5.
