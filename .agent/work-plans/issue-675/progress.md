@@ -360,3 +360,22 @@ No pull-request reviews or comments (no Copilot review requested). No check ran 
 
 ### Suites (each on its own)
 test_repos_manifest_install 21 passed, 0 failed; test_script_tests_hook_scope 479/0; test_ros2_colcon 1861 passed, 0 failed, 0 skipped (scratch venv .agent/scratchpad/rm-venv first on PATH); test_design_anchors 82/0; suites naming Makefile: test_checkpoint_269 43/0, test_project_integration_audit 286/0, test_run_script_tests 170/0, test_register_session_root 100/0, test_precommit_hook_path 19/0, test_register_project 450/0, test_skill_paths 298/0. The scratch venv and logs under .agent/scratchpad/ (git-ignored) are still there: removing them was denied in round 1.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 18:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a77eac346cea05da7, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `418b6722`
+**Depth**: Deep (reason: CI workflow change and governance files, 166 files)
+**Must-fix**: 0 | **Suggestions**: 4
+
+The four round-2 suggestions are resolved at the head: 4dcfdfc3 (relative SRC read as ./<path> with CDPATH empty and cd's output dropped; tests for CDPATH both ways and `-`), 4f6023dc (tracked pin: tracked, one bare line, at or above the adapter floor; hook-scope readers and literal prefix updated), 320f2e52 (`[ -x ]` on REPOS_MANIFEST_TEST_PYTHON), 7ad37dc8 (row count 1599 = `wc -l`; the added clause matches design.md's suite paragraph). Suites run: test_repos_manifest_install 21/0, test_script_tests_hook_scope 479/0. No PR reviews, comments or CI checks (fetch_pr_reviews). Cross-model: PR mode could not get the diff (GitHub 406, over 20,000 lines), so it ran in branch mode on the same head (418b6722): gemini complete; codex failed (input 1.76M chars over its 1.05M limit). Gemini points dropped: leading-zero release segments (packaging normalizes the version the tool prints), sort|head SIGPIPE (two short lines), $(strip) collapsing double spaces inside a path, a duplicate helper call, floor tests per verb (status path covered by the venv tests), host_standing_rules:48 (history by host decision).
+
+### Findings
+- [ ] (suggestion) the suites try the Python of a `repos-manifest` on PATH before the main checkout's venv, so with a pipx/user install on PATH they test that copy, not the one the adapter runs (and `REPOS_MANIFEST_SRC` work is bypassed); try the venv first (CI has no venv tool, so unchanged there) — `.agent/scripts/tests/test_ros2_colcon.sh:2430`, `test_register_project.sh:1293`, `test_register_session_root.sh:396`
+- [ ] (suggestion) `REPOS_MANIFEST_SRC_CHECK` accepts any directory: a wrong one (no `pyproject.toml`) uninstalls the working tool and removes the stamp before `pip install -e` fails; check for `pyproject.toml` too — `Makefile:229`
+- [ ] (suggestion) `register_project.sh --manifest --dry-run` checks only that the tool is executable, so after the merge and before `make setup` it reports success where the real run fails in the adapter's floor check and rolls back — `.agent/scripts/register_project.sh:1041`
+- [ ] (suggestion) stale comment "written by THIS checkout's resolver" — `.agent/scripts/tests/test_register_project.sh:1646`
