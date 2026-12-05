@@ -410,3 +410,20 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 
 ### Checks
 - The paragraph grew by one line; the #674 change-log row counts 1585, matching `wc -l docs/design.md`. check-design-anchors passed on the commit; docs only, no script suite applies. Extract and main checkout untouched; nothing pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 06:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #709 at `ec830d4b`
+**Depth**: Standard (reason: ADR file changed, a governance override trigger; fix round classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+New since the last entry: `068b516a` (docs/design.md). Both suggestions of that entry are answered: #675's two outcomes are stated separately (links repointed; copy and Direction row removed), and the links are said to go to the copy's design. The unrequested change-log row rewording was checked: it says the same as the bullet (links until #675 repoints them, the rest until #675 removes them) and is needed, since the old row said #675 removes the links. `wc -l docs/design.md` = 1585, as the row says; `check_design_anchors.sh` exit 0; local HEAD equals the PR head. Cross-model gemini and codex on the PR, both complete. Rejected: gemini's must-fix on #675 linking the tool's repository against the project-names Rules row (that is #675's design question, not a claim this PR makes wrong; carried below as a note for #675), its must-fix that #675's list omits repointing `make install-repos-manifest` (the text states today's install source correctly; the Makefile is in #675's list in the plan; carried as a suggestion), and the repeated "historical path" wording.
+
+### Findings
+- [ ] (suggestion) "points at both roadmaps, manifest support's and the tool's": the Direction row points at the copy's roadmap in `tools/repos-manifest`, as the links now say for the design (codex, gemini) — `docs/design.md:620`
+- [ ] (suggestion) The list of what #675 does could also name repointing `make install-repos-manifest` off the copy (gemini) — `docs/design.md:619`
+- [ ] (suggestion) For #675, not this PR: links "at the tool's repository" name the project in workspace prose; #675 needs either a Rules-row exception for it or links that avoid the name. Add to the #675 comment (gemini) — `docs/design.md:212`
