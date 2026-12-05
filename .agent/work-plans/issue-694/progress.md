@@ -525,3 +525,22 @@ No PR reviews or conversation comments; no Copilot review was requested. No chec
 - test_script_tests_hook_scope.sh: 470 passed, 0 failed
 - test_sitrep_background.sh: 121 passed, 0 failed
 - test_skill_paths.sh: 304 passed, 0 failed (knowledge text changed)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 19:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #708 at `d7ccc914`
+**Depth**: Deep (reason: re-review of the cold read's findings and their fix diff per handoff; no cross-model reviewers, no Copilot)
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) Follow-up, outside the fix diff: a TERM during the post-tests fail_with paths (exit 4, 124, deadline cut, other exit) is not rechecked, so the check exits 1 with a reason instead of ending by the signal; calling stop_if_stopped before those fail_with calls would make the runner record the run as stopped — `.agent/background_checks/test_suite:780`
+
+### Verified
+- All four cold-read findings fixed at the lines named (distro_results scan, stop_if_stopped before state writes, JSON-array key, note names only kept copies).
+- Each new test fails on the old test_suite (f855f487, scratch worktree, since removed): long_entry 1 fail, key_unambiguous 2, note_names_only_kept_copies 3, stop_after_the_tests_ended 11; all pass at HEAD.
+- test_test_suite_check.sh at HEAD: 405 passed, 0 failed. shellcheck --severity=warning clean on both changed scripts.
+- Stubs stay in the sandbox: the jq and cp stubs live in the fixture's <d>/bin, reach only the check's PATH (XPATH / env PATH), exec the real tool otherwise, and write only <d>/paused. The stop test's kill targets $! of a subshell that execs the check, so only that check gets TERM; its jq stub child is released by <d>/go.
