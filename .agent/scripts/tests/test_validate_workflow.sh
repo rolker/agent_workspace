@@ -7,8 +7,10 @@
 # job's SKIP list and the Python version (3.10) are unchanged, so the
 # sit-rep's per-workflow reading stays continuous. Issue 675 removed the
 # repos-manifest job (the tool's own repository runs its tests) and made
-# the adapter-contract job install the tool at the pinned version
-# (.agent/repos-manifest.version) and check that version.
+# the Lint and adapter-contract jobs each install the tool at the pinned
+# version (.agent/repos-manifest.version) and check that version: the
+# Lint job's `make lint` runs every suite, and with CI set the suites'
+# tool-route tests fail without the tool.
 #
 # No CI runs on a workspace pull request, so a broken trigger block would
 # show only on main after a merge; this suite is the check before it.
@@ -177,12 +179,13 @@ check_workflow() {
     local line what
     for what in install version; do
         if [[ "$what" == install ]]; then line="$EXPECTED_INSTALL"; else line="$EXPECTED_VERSION_CHECK"; fi
-        in_job="$(job_block "$f" validate-adapter-contract | count_line "$line")"
+        in_job="$(job_block "$f" validate-scripts | count_line "$line")"
+        in_job2="$(job_block "$f" validate-adapter-contract | count_line "$line")"
         total="$(count_line "$line" <"$f")"
-        if [[ "$in_job" == 1 && "$total" == 1 ]]; then
-            echo "ok|the adapter-contract job has the pinned repos-manifest $what line"
+        if [[ "$in_job" == 1 && "$in_job2" == 1 && "$total" == 2 ]]; then
+            echo "ok|the Lint and adapter-contract jobs each have the pinned repos-manifest $what line"
         else
-            echo "bad|the pinned repos-manifest $what line appears $in_job times in the adapter-contract job and $total in the file (expected 1 and 1)"
+            echo "bad|the pinned repos-manifest $what line appears $in_job times in the Lint job, $in_job2 in the adapter-contract job and $total in the file (expected 1, 1 and 2)"
         fi
     done
     if grep -qE '^[^#]*tools/repos-manifest' "$f"; then
@@ -265,7 +268,13 @@ if [[ -f "$WORKFLOW" ]]; then
             ind = $0; sub(/[^[:space:]].*$/, "", ind)
             print ind "# " substr($0, length(ind) + 1); next
         } { print }' "$WORKFLOW" > "$copy"
-    expect_bad "a commented-out pinned install line does not count" "$copy" "the pinned repos-manifest install line appears 0 times"
+    expect_bad "a commented-out pinned install line does not count" "$copy" "the pinned repos-manifest install line appears 0 times in the Lint job, 0 in the adapter-contract job"
+
+    copy="$SANDBOX/lintnoinstall.yml"
+    awk '/^  [^[:space:]#]/ { lint = ($1 == "validate-scripts:") }
+         lint && /^[[:space:]]*pip install "git\+https:\/\/github.com\/rolker\/repos-manifest/ { next } { print }' \
+        "$WORKFLOW" > "$copy"
+    expect_bad "the pinned install dropped from the Lint job alone fails" "$copy" "the pinned repos-manifest install line appears 0 times in the Lint job, 1 in the adapter-contract job and 1 in the file"
 
     copy="$SANDBOX/editable.yml"
     sed 's|^\([[:space:]]*\)pip install "git+https://github.com/rolker/repos-manifest.*$|\1pip install -e tools/repos-manifest|' "$WORKFLOW" > "$copy"
@@ -273,7 +282,7 @@ if [[ -f "$WORKFLOW" ]]; then
 
     copy="$SANDBOX/noversioncheck.yml"
     grep -vF -- "$EXPECTED_VERSION_CHECK" "$WORKFLOW" > "$copy"
-    expect_bad "the version check removed fails" "$copy" "the pinned repos-manifest version line appears 0 times"
+    expect_bad "the version check removed fails" "$copy" "the pinned repos-manifest version line appears 0 times in the Lint job, 0 in the adapter-contract job"
 
     copy="$SANDBOX/aftercomment.yml"
     awk '{ print } /^  workflow_dispatch:/ { print "# a column-0 comment inside on:"; print "  release:"; print "    types: [published]" }' \
@@ -312,7 +321,7 @@ if [[ -f "$WORKFLOW" ]]; then
         "    steps:
       - run: |
           $EXPECTED_INSTALL" > "$copy"
-    expect_bad "the pinned install line moved to another job fails" "$copy" "the pinned repos-manifest install line appears 0 times in the adapter-contract job and 1 in the file"
+    expect_bad "the pinned install line moved to another job fails" "$copy" "the pinned repos-manifest install line appears 0 times in the Lint job, 0 in the adapter-contract job and 1 in the file"
 
     copy="$SANDBOX/py310moved.yml"
     awk '/^  validate-scripts:/ { lint = 1 } /^  validate-adapter-contract:/ { lint = 0 }

@@ -24,6 +24,15 @@ jobs:
         with:
           python-version: '3.10'
 
+      # The resolver the suites' tool-route tests run (test_ros2_colcon,
+      # test_register_project, test_register_session_root): with CI set they
+      # fail, not skip, without it. The same pinned install as the
+      # adapter-contract job's (issue 675).
+      - name: Install repos-manifest at the pinned version
+        run: |
+          pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"
+          test "$(repos-manifest --version)" = "$(cat .agent/repos-manifest.version)"
+
       - name: Lint
         env:
           SKIP: check-commit-identity,no-commit-to-branch,check-branch-updates,verify-issue-branch
