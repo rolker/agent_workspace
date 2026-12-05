@@ -260,3 +260,30 @@ Scope: the branch diff (docs/design.md, ADR-0022) and, at the host's request, th
 - [x] (suggestion) Extract: `license = { text = "Apache-2.0" }` is setuptools' deprecated table form; `license = "Apache-2.0"` with `setuptools>=77` — `pyproject.toml:12` (deferred: host decision: a packaging change that belongs with the PyPI release, issue 676)
 
 Checked and fine (extract): the ruleset's three contexts match the workflow (`tests (Python 3.10)`, `tests (Python 3.14)`, `pre-commit`); the test job copies the workspace's `validate-repos-manifest` job, green on `main` for these same files (extract base tree equals `origin/main:tools/repos-manifest`); no 3.11+ syntax or APIs in src/tests for the 3.10 leg; no test reads outside the repo root or needs network; black/flake8/generic hooks clean; history holds no real secrets, no `/home/roland`, no host names, only test-fixture passwords; author emails already public in agent_workspace; the private `CCOMJHC/ccomjhc_project11` URL in fixtures is already public in agent_workspace. Rejected: gemini's "registered project before B5" (the Checkpoint holds the merge until B5) and "#675 flips rather than removes the links" (wording, no fact wrong).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 05:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-674 at `0d7a6507`
+**Addressed**: Local Review (Pre-Push) at `e2e17d47` (2026-12-05 05:36 -05:00)
+**Commits**: 6a68b3cc, 549bac8a, 91bf8ad4, 0d7a6507; extract (scratchpad, not pushed): ac0b1b6, 8da6b08, c3fbddf
+**Decided-by**: host, owner may veto (rewording over an exception to the Rules row; which suggestions to take; three deferrals)
+
+### Actions
+- [x] (must-fix) design.md no longer names the tool's repository: the Registry and adapters bullet and its change-log row say it lives in a repository of its own that is registered as a project; the ADR-0022 note reworded the same way; no exception added to the Rules row — `docs/design.md:610`, `docs/design.md:1529`, `docs/decisions/0022-a-part-owns-its-inside.md:11`
+- [x] (must-fix) Extract: the five `tools/repos-manifest` install hints now say `pip install -e '<checkout>[vcs]'` / `pip install -e '.[test]' in the checkout`; a re-grep of the extract tree finds no `tools/repos-manifest` or `tools/ros-manifest` left — `src/repos_manifest/sync.py:75`, `tests/test_init_refusals.py:319`, `docs/design.md:426`, `tests/conftest.py:49`, `tests/test_vcs_lookup.py:52`
+- [x] (suggestion) Direction pointer to both roadmaps restored — `docs/design.md:619`
+- [x] (suggestion) Plan Part C: merge held until B5, and the wording rule no longer names the repository — `.agent/work-plans/issue-674/plan.md:48`
+- [x] (suggestion) Extract README: the `tools/ros-manifest/` paragraph dropped — `README.md:307`
+- [x] (suggestion) Extract: "the workspace this tool is used from", the workspace's validate and issue 503, and the cli.py comment now read without the workspace — `docs/design.md:1167`, `docs/design.md:1950`, `src/repos_manifest/cli.py:230`
+- [x] (suggestion) Workspace #NNN in extract commit subjects — history (deferred: host decision, messages kept as decided at the Checkpoint)
+- [x] (suggestion) git+https install lines if private — `README.md:252` (deferred: host decision, owner decides public or private at B1)
+- [x] (suggestion) pyproject license form — `pyproject.toml:12` (deferred: host decision, belongs with the PyPI release, issue 676)
+
+### Checks
+- Extract, testvenv-3.14, single process, REPOS_MANIFEST_REQUIRE_COLCON=1: `2252 passed in 725.48s (0:12:05)`, 0 skipped, 0 failed. black rejoined one line of tests/test_vcs_lookup.py while the suite ran (c3fbddf, formatting only).
+- Extract `pre-commit run --all-files` (SKIP=no-commit-to-branch, extract on main): all passed after that black fix.
+- Workspace: docs and plan only, no script changed, so no script suite; check-design-anchors passed in the commit hooks.
+- Nothing pushed, tagged or created on GitHub; the main checkout untouched.
