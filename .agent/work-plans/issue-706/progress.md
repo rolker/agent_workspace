@@ -595,3 +595,13 @@ The older entries at `bbd8390`, `8c6c81c` and `37e56c0` show as stale in the sou
 - [x] No open findings.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 19:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner's answer to the merge dialog for PR 707: "Merge (Recommended)".
