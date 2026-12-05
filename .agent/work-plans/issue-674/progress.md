@@ -630,3 +630,21 @@ New since the last entry: `3b9f0a46` changes "registered where it is used" to "r
 
 ### Findings
 - [ ] (suggestion) The note calls itself "an addendum under ADR-0008", but ADR-0008's permitted list is a Status note naming a related ADR, a References section, and link/typo fixes; this note is a status fact with a design link, with no precedent in docs/decisions. It passes ADR-0008's "how to tell" test (the decision is unchanged), so this is a fit question rather than a wrong fact; drop the label or keep it as the owner prefers (codex; wording only) — `docs/decisions/0022-a-part-owns-its-inside.md:11`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 07:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `75f45c0`
+**Sources**: 2 (Local Review @ `94d3f4d` (covers 75f45c0 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace validate workflow does not run on pull requests). The previous Integrated Review's one finding ("registered where it is used") is fixed in `3b9f0a46` and confirmed by the Local Review @ 94d3f4d. The older stale Local Review entries were ruled on in earlier rounds. The #675 checklist comment stays deferred to the owner; naming the tool's repository stays with #675.
+
+### Findings
+- [x] (suggestion, Local Review @ 94d3f4d; codex) Whether the ADR-0022 note keeps the label "an addendum under ADR-0008" — decided, no change: keep the label. The note passes ADR-0008's test (the decision is unchanged); host decision, the owner may veto — `docs/decisions/0022-a-part-owns-its-inside.md`
+
+### False positives
