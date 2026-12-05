@@ -532,3 +532,28 @@ Cross-model: skipped (the cold read has run, per handoff). The 9adcfe6e suggesti
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Addressed**: semantic clash from merging main (PR #708, issue #694) into feature/issue-706 at `e422c358`
+**Commits**: a32a69ca
+
+### Actions
+- [x] test_check_grace: its three leftover sleeps start with `env BG_TEST_LEFTOVER='$d'` (the third as `exec env ...` so the recorded pid carries the mark); every `stop_leftover "$d/w.pid"` passes "$d" (one argument aborted the suite under set -u); the bare `kill -TERM "$RUNNER_PID"` is `signal_runner TERM "$d"`. Assertions and timings unchanged — `.agent/scripts/tests/test_background_checks.sh:682-720`
+- [x] test_test_suite_check.sh, 694's project fixture: the `hang` and `stubborn` modes record `<pid> ${TEST_SUITE_RUN_MARK-}` in $d/pids (they recorded a bare pid, which end_pidfiles skips, so a failed test leaked them). `detach` still records a bare pid: that process is deliberately started without the mark (the test asserts it), so end_pidfiles never signals it; the script's TERM trap removes it — `.agent/scripts/tests/test_test_suite_check.sh:1047,1055`
+
+### Remaining kills in test_background_checks.sh, each safe
+- 92 (stop_bg_pids), 1434 (stop_leftover), 1126, 1420 (signal_runner): signal only after has_mark matches the exact BG_TEST_LEFTOVER mark.
+- 603: a stub `mv` KILLs its own parent ($PPID), the sandbox runner that is calling it and so still alive.
+- 903: a check KILLs itself ($$).
+- 1783 (signal_runner_lines): TERMs only an ancestor whose argv is exactly the sandbox's own background_checks.sh path plus `run`.
+- 1535, 1559, 1868: `kill -0` probes, no signal sent.
+- test_test_suite_check.sh's 694 `kill -TERM "$PID"` calls signal the test's own background check subshell before it is waited on, so the pid cannot have been reused (same as the 706-era calls there).
+
+### Checks
+- test_background_checks.sh (whole): 308 passed, 0 failed
+- test_test_suite_check.sh: 421 passed, 0 failed
+- shellcheck -S warning (both files): clean
