@@ -576,3 +576,21 @@ New since the last entry: `ed32cbc1` rewords "registered as a project" to "a pro
 
 ### Findings
 - [ ] (suggestion) "registered where it is used" reads as if a workspace that only installs the tool through `make install-repos-manifest` registers its repository; registration is for a checkout where the tool is worked on (plan B5). "registered where it is developed" or "where it is worked on" says that (gemini and codex both) — `docs/design.md:612`, `docs/design.md:1532`, `docs/decisions/0022-a-part-owns-its-inside.md:14`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 07:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #709 at `ae808ff`
+**Sources**: 2 (Local Review @ `24e4d0e` (covers ae808ff via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace validate workflow does not run on pull requests). The four older Local Review entries the helper lists as stale (37a55fe, 973909a, ec830d4, 0125150) were followed by fix rounds and re-reviews; the latest Local Review re-read the whole diff and rejected their repeats. The parked item (naming the tool's repository, a #675 matter) stays out of scope.
+
+### Findings
+- [ ] (suggestion, Local Review @ 24e4d0e; gemini and codex agree) "registered where it is used" can be read as every workspace that installs the tool through `make install-repos-manifest` registering its repository; registration (plan B5) is for the checkout where the tool is worked on. Replace with "registered where it is worked on" at `docs/design.md:613`, the #674 change-log row `docs/design.md:1532`, and `docs/decisions/0022-a-part-owns-its-inside.md:14`; recheck the row's line count after the edit — `docs/design.md`, `docs/decisions/0022-a-part-owns-its-inside.md`
+
+### False positives
