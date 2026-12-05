@@ -1390,8 +1390,7 @@ _rc_tool_config_layout() {
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
     py="$(dirname "$bin")/python3"
-    if [ ! -x "$py" ]; then
-        _RC_TOOL_CONFIG_WHY="$py, the venv's Python that reads status's document, is missing or not executable (make the venv again with make install-repos-manifest)"
+    if _RC_TOOL_CONFIG_WHY="$(_rc_venv_python_why "$bin")"; then
         return 1
     fi
     doc="$(cd "$root" && _rc_nofd "$bin" status --json)" || rc=$?
@@ -1624,20 +1623,16 @@ _rc_tool_status() {
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
     py="$(dirname "$bin")/python3"
-    if ! _rc_check_resolver "$bin"; then
-        echo "❌ distro $d: status cannot be read: $_RC_RESOLVER_WHY" >&2
+    # The venv's Python first: with it gone the tool's own `--version`
+    # fails too, and the version check's advice (install the tool again)
+    # cannot make the venv again.
+    if [ -x "$bin" ] && _rc_venv_python_why "$bin" >/dev/null; then
+        echo "❌ distro $d: the manifest tool is at $bin, but $(_rc_venv_python_why "$bin")" >&2
         _RC_STATUS_ISSUES=1
         return 0
     fi
-    if [ ! -x "$py" ]; then
-        local why="is missing"
-        if [ -L "$py" ] && [ ! -e "$py" ]; then
-            why="is a link to nothing ($(readlink "$py"))"
-        elif [ -e "$py" ]; then
-            why="is not executable"
-        fi
-        local main="${bin%/.venv/bin/repos-manifest}"
-        echo "❌ distro $d: the manifest tool is at $bin, but $py, the venv's Python that runs it and reads status's document, $why (the Python the venv was made from was moved or removed); make the venv again: remove the directory $main/.venv and the two stamp files $main/.make/setup-dev.done and $main/.make/repos-manifest.done, then run make install-repos-manifest from $main" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "❌ distro $d: status cannot be read: $_RC_RESOLVER_WHY" >&2
         _RC_STATUS_ISSUES=1
         return 0
     fi
@@ -1826,6 +1821,25 @@ _rc_resolver_bin() {
     echo "$main/.venv/bin/repos-manifest"
 }
 
+# _rc_venv_python_why <bin>: when python3 beside <bin>, the venv's Python
+# that runs the manifest tool and reads status's document, is not
+# executable (the Python the venv was made from was moved or removed),
+# prints what is wrong with it and how to make the venv again, and returns
+# 0; returns 1, printing nothing, when it is executable.
+_rc_venv_python_why() {
+    local bin="$1" py why main
+    py="$(dirname "$bin")/python3"
+    [ -x "$py" ] && return 1
+    why="is missing"
+    if [ -L "$py" ] && [ ! -e "$py" ]; then
+        why="is a link to nothing ($(readlink "$py"))"
+    elif [ -e "$py" ]; then
+        why="is not executable"
+    fi
+    main="${bin%/.venv/bin/repos-manifest}"
+    printf '%s\n' "$py, the venv's Python that runs it and reads status's document, $why (the Python the venv was made from was moved or removed); make the venv again: remove the directory $main/.venv and the two stamp files $main/.make/setup-dev.done and $main/.make/repos-manifest.done, then run make install-repos-manifest from $main"
+}
+
 # The oldest manifest tool this adapter works with (see the header). Not
 # the pin (.agent/repos-manifest.version), which says what `make
 # install-repos-manifest` installs and may be newer.
@@ -1836,7 +1850,8 @@ _RC_MANIFEST_MIN_VERSION=0.1.0
 # numbers ignored) at or above _RC_MANIFEST_MIN_VERSION, compared with
 # sort -V. Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
 # needed and the way out, for the caller's ERROR or ❌ line) and returns 1.
-# A tool that passed is not asked again in the same run.
+# A tool that passed is not asked again in the same run. The venv's Python
+# beside <bin> is checked before `--version` runs (_rc_venv_python_why).
 _RC_RESOLVER_OK=""
 _rc_check_resolver() {
     local bin="$1" out rc=0 got lowest fix
@@ -1845,6 +1860,12 @@ _rc_check_resolver() {
     fix="run: make install-repos-manifest (from the workspace main checkout)"
     if [ ! -x "$bin" ]; then
         _RC_RESOLVER_WHY="the manifest tool is not installed at $bin; $fix"
+        return 1
+    fi
+    # The venv's Python, which runs the tool, gone: installing the tool
+    # again cannot help, the venv is made again (_rc_venv_python_why).
+    if _RC_RESOLVER_WHY="$(_rc_venv_python_why "$bin")"; then
+        _RC_RESOLVER_WHY="the manifest tool is at $bin, but $_RC_RESOLVER_WHY"
         return 1
     fi
     out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?

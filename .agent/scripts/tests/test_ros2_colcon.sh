@@ -3785,7 +3785,21 @@ test_tool_setup_distro_asks_the_tool_for_the_layout() {
     mv "$sb/python3.aside" "$sb/.venv/bin/python3"
     assert_eq "the venv's Python gone: exit 1, add-distro not run" "1 false" \
         "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
-    assert_contains "the venv's Python gone: names it" "$sb/.venv/bin/python3, the venv's Python that reads status's document, is missing or not executable" "$out"
+    assert_contains "the venv's Python gone: names it, with the step that makes the venv again" \
+        "the manifest tool is at $sb/.venv/bin/repos-manifest, but $sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing (the Python the venv was made from was moved or removed); make the venv again: remove the directory $sb/.venv" "$out"
+    # ... and so with a tool whose shebang is that Python, as pip writes
+    # it: its `--version` cannot run (exit 127), and the advice is still to
+    # make the venv again, not to install the tool again (issue 675).
+    cp "$sb/.venv/bin/repos-manifest" "$sb/repos-manifest.bash"
+    printf '#!%s\nprint("0.1.0")\n' "$sb/.venv/bin/python3" > "$sb/.venv/bin/repos-manifest"
+    mv "$sb/.venv/bin/python3" "$sb/python3.aside"
+    rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox2 2>&1)" || rc=$?
+    mv "$sb/python3.aside" "$sb/.venv/bin/python3"
+    cp "$sb/repos-manifest.bash" "$sb/.venv/bin/repos-manifest"
+    assert_eq "a python-shebang tool, its Python gone: exit 1" "1" "$rc"
+    assert_contains "a python-shebang tool, its Python gone: make the venv again" \
+        "$sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing" "$out"
+    assert_not_contains "a python-shebang tool, its Python gone: not read as a tool without a version" "did not print its version" "$out"
     # A distro that is resolved: its sync, status not asked.
     rm -f "$sb/status.log"
     rc=0; out="$(run_tool "$sb" "$root" setup --distro fakefox 2>&1)" || rc=$?
@@ -4277,6 +4291,18 @@ d["repos"].append(dict(r["pkg_a"], key="pkg_new", path="fakefox/core/src/pkg_new
     assert_contains "python3 a link to nothing: named, with its target" \
         "$sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is a link to nothing ($sb/nowhere/python3)" "$out"
     assert_contains "python3 a link to nothing: the step" "$venv_step" "$out"
+    # A tool whose shebang is that Python, as pip writes it: its
+    # `--version` cannot run (exit 127); still the venv step, not the
+    # install step and not "did not print its version" (issue 675).
+    cp "$sb/.venv/bin/repos-manifest" "$sb/repos-manifest.bash"
+    printf '#!%s\nprint("0.1.0")\n' "$sb/.venv/bin/python3" > "$sb/.venv/bin/repos-manifest"
+    rc=0; out="$(run_tool "$sb" "$sb" validate 2>&1)" || rc=$?
+    cp "$sb/repos-manifest.bash" "$sb/.venv/bin/repos-manifest"
+    assert_eq "a python-shebang tool, python3 a link to nothing: exit 1" "1" "$rc"
+    assert_contains "a python-shebang tool, python3 a link to nothing: named, with the venv step" \
+        "❌ distro fakefox: the manifest tool is at $sb/.venv/bin/repos-manifest, but $sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is a link to nothing ($sb/nowhere/python3)" "$out"
+    assert_contains "a python-shebang tool, python3 a link to nothing: the step" "$venv_step" "$out"
+    assert_not_contains "a python-shebang tool, python3 a link to nothing: not read as a tool without a version" "did not print its version" "$out"
     rm "$sb/.venv/bin/python3"
     mv "$sb/python3.aside" "$sb/.venv/bin/python3"
     # The tool itself missing: not installed, the install step.
