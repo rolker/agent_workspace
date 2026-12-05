@@ -503,3 +503,25 @@ No PR reviews or conversation comments; no Copilot review was requested. No chec
 - [x] (suggestion) A TERM that arrives after the tests ended (during read_summary and the state writes) is not rechecked, so failing/last_summary.json are updated while the runner records the run interrupted; recheck STOPPED before writing persistent state, as the header promises — `.agent/background_checks/test_suite:758`
 - [x] (suggestion) finding_key hashes space-joined "distro repo commit" lines, which are ambiguous when names hold spaces or newlines; hash JSON-encoded tuples instead — `.agent/background_checks/test_suite:609`
 - [x] (suggestion) The finding names failing.summary.json even when its cp failed (the previous copy is already removed); add the path to the note only when the copy succeeded — `.agent/background_checks/test_suite:849`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #708 at `36eac267`
+**Addressed**: Local Review at `d4034519` (2026-12-04 19:00 -05:00)
+**Commits**: 5029f264, 3aa6ddd0, d28f3f0d, 36eac267
+
+### Actions
+- [x] (must-fix) distro_results keeps scanning past an entry that does not fit, counting only those left out; the " (+n more)" room is reserved unless the entry is the last and none was skipped. Test test_project_long_entry_hides_no_failure (fails on the old code: "jazzy fail" hidden) — `.agent/background_checks/test_suite:581`
+- [x] (suggestion) stop_if_stopped rechecks for a stop after read_summary, before the pass/fail state branch and before `failing` is written; a stop there ends the check by the signal with last_summary.json and failing unchanged. Test test_project_stop_after_the_tests_ended (a jq stub pauses on read_summary's and finding_key's calls while the test TERMs the check it started; 11 assertions fail on the old code) — `.agent/background_checks/test_suite:758`
+- [x] (suggestion) finding_key hashes one JSON array [distro, repo, commit] per line (jq -c), sorted; header and .agent/knowledge/background_checks.md updated. Every existing project key changes once (first_seen resets on its next failing run); no real run has happened yet. Test test_project_key_unambiguous (space and newline collisions; both fail on the old code) — `.agent/background_checks/test_suite:609`
+- [x] (suggestion) the evidence note names failing.summary.json only when its copy succeeded; the same applied to failing.log (removed first; a failed copy says "log: not kept"). Test test_project_note_names_only_kept_copies (a cp stub fails on that target; 3 assertions fail on the old code) — `.agent/background_checks/test_suite:849`
+
+### Suites run
+- test_test_suite_check.sh: 405 passed, 0 failed
+- test_background_checks.sh: 297 passed, 0 failed
+- test_script_tests_hook_scope.sh: 470 passed, 0 failed
+- test_sitrep_background.sh: 121 passed, 0 failed
+- test_skill_paths.sh: 304 passed, 0 failed (knowledge text changed)
