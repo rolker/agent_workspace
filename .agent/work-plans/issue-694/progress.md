@@ -566,3 +566,13 @@ No PR reviews or conversation comments, and no Copilot review. There are no chec
 
 ### False positives
 - (Local Review @ `d7ccc91`, suggestion) a late TERM on the post-test `fail_with` paths (exit 4, 124, deadline cut, other exit) makes the runner record a failed run instead of a stopped one (`.agent/background_checks/test_suite` ~780). Not fixed and not deferred, because the outcome cannot occur. `fail_with` writes no state: it prints a line and exits 1. `last_tests.log` is every run's, and `last_summary.json` and `failing` are already guarded by `stop_if_stopped` at 774, 832 and 845. That guard is what the 3aa6ddd0 fix was for. The runner's record does not depend on the check's exit code on either path a stop takes. (1) When the runner is signalled, `run_bounded` sets CHILD_CUT, and RB_CUT makes the outcome `interrupted` whatever the check's rc was (`.agent/scripts/background_checks.sh` ~877–879, 899–901). (2) When the run's time limit is reached, the check runs under `timeout` without `--preserve-status`, so the rc is 124 or 137 whatever the check exits with, and the outcome is `cut`. Only a TERM sent to the check's own pid by something outside the runner would change the label, and nothing in the system sends one.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 19:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner's answer to the merge dialog for PR 708: "Merge (Recommended)".
