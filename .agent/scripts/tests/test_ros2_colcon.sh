@@ -3786,7 +3786,7 @@ test_tool_setup_distro_asks_the_tool_for_the_layout() {
     assert_eq "the venv's Python gone: exit 1, add-distro not run" "1 false" \
         "$rc $([ -e "$sb/tool.log" ] && echo true || echo false)"
     assert_contains "the venv's Python gone: names it, with the step that makes the venv again" \
-        "the manifest tool is at $sb/.venv/bin/repos-manifest, but $sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing (the Python the venv was made from was moved or removed); make the venv again: remove the directory $sb/.venv" "$out"
+        "($sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing (the Python the venv was made from was moved or removed); make the venv again: remove the directory $sb/.venv" "$out"
     # ... and so with a tool whose shebang is that Python, as pip writes
     # it: its `--version` cannot run (exit 127), and the advice is still to
     # make the venv again, not to install the tool again (issue 675).
@@ -3798,7 +3798,7 @@ test_tool_setup_distro_asks_the_tool_for_the_layout() {
     cp "$sb/repos-manifest.bash" "$sb/.venv/bin/repos-manifest"
     assert_eq "a python-shebang tool, its Python gone: exit 1" "1" "$rc"
     assert_contains "a python-shebang tool, its Python gone: make the venv again" \
-        "$sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing" "$out"
+        "ERROR: the manifest tool is at $sb/.venv/bin/repos-manifest, but $sb/.venv/bin/python3, the venv's Python that runs it and reads status's document, is missing (the Python the venv was made from was moved or removed); make the venv again: remove the directory $sb/.venv" "$out"
     assert_not_contains "a python-shebang tool, its Python gone: not read as a tool without a version" "did not print its version" "$out"
     # A distro that is resolved: its sync, status not asked.
     rm -f "$sb/status.log"
@@ -5259,6 +5259,9 @@ test_tool_version_floor() {
     sb="$(make_sandbox)"
     make_toolchain_stubs "$sb"
     make_manifest_stub "$sb"
+    # python3 beside the tool, as in a venv: a failing --version is then
+    # the tool's own failure, not the venv's Python gone.
+    ln -sf "$(command -v python3)" "$sb/.venv/bin/python3"
     mkdir -p "$sb/m" "$sb/roots"
     printf 'format: 1\n' > "$sb/m/m.yaml"
     root="$sb/roots/fresh"

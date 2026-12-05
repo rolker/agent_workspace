@@ -1863,8 +1863,9 @@ _rc_version_release() {
 # floor's own release is older than the floor, which is a final release.
 # Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
 # needed and the way out, for the caller's ERROR or ❌ line) and returns 1.
-# A tool that passed is not asked again in the same run. The venv's Python
-# beside <bin> is checked before `--version` runs (_rc_venv_python_why).
+# A tool that passed is not asked again in the same run. When `--version`
+# fails and the venv's Python beside <bin> is gone, that is what is named
+# (_rc_venv_python_why), with the step that makes the venv again.
 _RC_RESOLVER_OK=""
 _rc_check_resolver() {
     local bin="$1" out rc=0 got rel floor lowest fix
@@ -1875,14 +1876,16 @@ _rc_check_resolver() {
         _RC_RESOLVER_WHY="the manifest tool is not installed at $bin; $fix"
         return 1
     fi
-    # The venv's Python, which runs the tool, gone: installing the tool
-    # again cannot help, the venv is made again (_rc_venv_python_why).
-    if _RC_RESOLVER_WHY="$(_rc_venv_python_why "$bin")"; then
+    out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?
+    out="${out%%$'\n'*}"
+    # A tool that could not run because the venv's Python beside it, its
+    # interpreter, is gone (exit 127): installing the tool again cannot
+    # help, the venv is made again (_rc_venv_python_why). Asked only on a
+    # failure, so a tool that runs without that Python is not refused.
+    if [ "$rc" -ne 0 ] && _RC_RESOLVER_WHY="$(_rc_venv_python_why "$bin")"; then
         _RC_RESOLVER_WHY="the manifest tool is at $bin, but $_RC_RESOLVER_WHY"
         return 1
     fi
-    out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?
-    out="${out%%$'\n'*}"
     if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*(([0-9]+(\.[0-9]+)*)((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?(\+[A-Za-z0-9.]+)?)[[:space:]]*$ ]]; then
         _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
         return 1
