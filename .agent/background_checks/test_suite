@@ -565,8 +565,10 @@ read_summary() {  # <dir>
 
 # "distros: <name> <result>, ..." from SUMMARY, those that did not pass
 # (or were not skipped) first, or nothing. Whole entries only, within
-# <width> characters (at most 160): those that do not fit are counted,
-# "(+<n> more)", and with none fitting it is "distros: (+<n> more)".
+# <width> characters (at most 160): each that does not fit is counted,
+# "(+<n> more)", and the later ones still tried, so a long entry never
+# hides a shorter failing one after it; with none fitting it is
+# "distros: (+<n> more)".
 distro_results() {  # [<width>]
     [ -n "$SUMMARY" ] || return 0
     local width="${1:-160}"
@@ -577,13 +579,14 @@ distro_results() {  # [<width>]
         | ($e | length) as $n
         | if $n == 0 then empty else
             # <width> less "distros: " (9), and room for " (+<n> more)"
-            # (12) unless the entry is the last.
-            (reduce $e[] as $x ({out: [], len: 0, full: false};
-                if .full then .
-                else ((($x | length) + (if (.out | length) > 0 then 2 else 0 end)) as $add
-                      | if .len + $add <= ($w - 9 - (if (.out | length) + 1 == $n then 0 else 12 end))
-                        then .out += [$x] | .len += $add else .full = true end)
-                end)) as $f
+            # (12) unless the entry is the last and none was left out.
+            # An entry that does not fit is counted and the scan goes on,
+            # so a shorter failing entry after it is still shown.
+            (reduce range(0; $n) as $i ({out: [], len: 0, skipped: 0};
+                ($e[$i]) as $x
+                | ((($x | length) + (if (.out | length) > 0 then 2 else 0 end)) as $add
+                   | if .len + $add <= ($w - 9 - (if $i + 1 == $n and .skipped == 0 then 0 else 12 end))
+                     then .out += [$x] | .len += $add else .skipped += 1 end))) as $f
             | ($n - ($f.out | length)) as $more
             | "distros: " + ($f.out | join(", "))
               + (if $more == 0 then "" elif ($f.out | length) == 0 then "(+\($more) more)" else " (+\($more) more)" end)

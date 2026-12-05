@@ -1324,6 +1324,21 @@ test_project_many_distros_whole() {
     assert_eq "only whole entries" "" "$(sed 's/^.*distros: //; s/ (+[0-9]* more).*$//' <<< "$line" | tr ',' '\n' | sed 's/^ //' | grep -vxE 'failing_distro_number_[0-9] fail' || true)"
 }
 
+test_project_long_entry_hides_no_failure() {
+    echo "TEST: a non-pass entry too long to fit is counted and the scan goes on: a later failing distro that fits is shown"
+    local d line long
+    d="$(make_project_fixture)"; PIDFILES+=("$d/pids")
+    long="$(printf 'x%.0s' $(seq 1 170))"
+    jq -n --arg l "$long" '{schema: 1, distros: [{name: $l, result: "error"},
+        {name: "jazzy", result: "fail"}, {name: "rolling", result: "pass"}]}' > "$d/psum"
+    echo 4 > "$d/prc"
+    prun "$d"
+    line="$(cat "$d/stderr")"
+    assert_eq "failed (exit 1)" "1" "$RC"
+    assert_contains "the later failing distro shown, the long one counted" "distros: jazzy fail, rolling pass (+1 more)" "$line"
+    assert_not_contains "the long entry is not cut into the line" "xxxxxxxxxx" "$line"
+}
+
 test_project_tier_result_not_a_string() {
     echo "TEST: a tier whose result is not a string is left out of the finding, never printed as JSON"
     local d sum
@@ -1499,6 +1514,7 @@ ALL_TESTS=(
     test_project_summary_no_distro
     test_project_failed_reason_keeps_the_failing_distro
     test_project_many_distros_whole
+    test_project_long_entry_hides_no_failure
     test_project_many_distros_long_branch
     test_project_tier_result_not_a_string
     test_project_too_little_time_skips
