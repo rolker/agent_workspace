@@ -26,6 +26,9 @@ EXAMPLE_CHECK="$SCRIPT_DIR/fixtures/background_checks/example"
 
 unset AGENT_SETTINGS_FILE BG_CHECKS_DIR BG_FETCH BG_KILL_GRACE BG_START_FLOOR BG_TEST_SIGNAL_AFTER_WAIT BG_STOP_SNAPSHOT_CAP
 
+# The tail of the backstop's reason (#706).
+RERUN='; if another process (a pull, a merge) made the change, a re-run clears it'
+
 PASS=0
 FAIL=0
 
@@ -58,10 +61,39 @@ assert_contains() {
 # ---- Sandbox helpers ----
 
 SANDBOX="$(mktemp -d)"
+# Processes this suite started in the background and stops at exit, one
+# "<pid> <mark>" entry each: the process was started with
+# BG_TEST_LEFTOVER=<mark> in its environment (<mark> is its sandbox
+# directory, a value no other process carries).
 BG_PIDS=()
+# True when <pid> is running and its environment holds exactly
+# BG_TEST_LEFTOVER=<mark>. A pid bash has reaped and the system has given
+# to another process (an unrelated one, the real nightly runner, a
+# parallel run of this suite) fails it (#706).
+has_mark() {  # <pid> <mark>
+    [[ "$1" =~ ^[0-9]+$ ]] && [ -n "$2" ] \
+        && grep -qzxF -- "BG_TEST_LEFTOVER=$2" "/proc/$1/environ" 2>/dev/null
+}
+# Drop <pid>'s entry from BG_PIDS: called once that process has been
+# stopped and collected.
+forget_bg_pid() {
+    local e keep=()
+    for e in "${BG_PIDS[@]-}"; do [ -n "$e" ] && [ "${e%% *}" != "$1" ] && keep+=("$e"); done
+    BG_PIDS=(${keep[@]+"${keep[@]}"})
+}
+# Stop each process of the "<pid> <mark>" entries given (BG_PIDS when none
+# are) that still carries its recorded mark.
+stop_bg_pids() {
+    local e p m entries=("$@")
+    [ "$#" -gt 0 ] || entries=("${BG_PIDS[@]-}")
+    for e in "${entries[@]}"; do
+        [ -n "$e" ] || continue
+        read -r p m <<< "$e"
+        if has_mark "$p" "$m"; then kill "$p" 2>/dev/null || true; fi
+    done
+}
 cleanup() {
-    local p
-    for p in "${BG_PIDS[@]-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
+    stop_bg_pids
     rm -rf "$SANDBOX"
 }
 trap cleanup EXIT
@@ -188,7 +220,7 @@ start_fake_model() {
     local d="$1" models="$2" portfile
     portfile="$d/port"
     printf '%s\n' "$models" > "$d/models"
-    python3 - "$d/models" "$portfile" >/dev/null 2>&1 <<'PY' &
+    env BG_TEST_LEFTOVER="$d" python3 - "$d/models" "$portfile" >/dev/null 2>&1 <<'PY' &
 import http.server, json, sys
 models_file, portfile = sys.argv[1], sys.argv[2]
 class H(http.server.BaseHTTPRequestHandler):
@@ -209,7 +241,7 @@ open(portfile + ".tmp", "w").write(str(s.server_address[1]))
 import os; os.rename(portfile + ".tmp", portfile)
 s.serve_forever()
 PY
-    BG_PIDS+=("$!")
+    BG_PIDS+=("$! $d")
     for _ in $(seq 1 100); do [ -s "$portfile" ] && break; sleep 0.1; done
     FAKE_URL="http://127.0.0.1:$(cat "$portfile")"
 }
@@ -484,21 +516,51 @@ test_lock_held() {
     d="$(make_sandbox)"
     settings "$d" background_checks=example
     mkdir -p "$d/store"
-    # The holder is the process recorded: the subshell becomes sleep, which
-    # holds the lock on fd 8 itself.
-    ( exec 8>"$d/store/.lock"; flock 8; exec sleep 30 ) &
+    # The holder is the process recorded: the subshell becomes sleep (env
+    # execs it, so the pid and fd 8 stay), which holds the lock itself. It
+    # carries BG_TEST_LEFTOVER=<sandbox dir>, so it is stopped by that mark
+    # and never by a bare pid bash may already have reaped (#706).
+    ( exec 8>"$d/store/.lock"; flock 8; exec env BG_TEST_LEFTOVER="$d" sleep 30 ) &
     local holder=$!
-    BG_PIDS+=("$holder")
+    echo "$holder" > "$d/holder.pid"
+    BG_PIDS+=("$holder $d")
     for _ in $(seq 1 50); do flock -n "$d/store/.lock" true 2>/dev/null || break; sleep 0.1; done
     out="$(bg "$d" run 2>&1)" || rc=$?
     assert_eq "exit 0" "0" "$rc"
     assert_contains "says already running" "already running" "$out"
     assert_eq "no result written" "no" "$([ -e "$d/store/_workspace" ] && echo yes || echo no)"
     # Stopping the holder frees the lock: no child of it is left holding it.
-    kill "$holder" 2>/dev/null || true
+    assert_eq "the holder is found by its mark and stopped" "1" "$(stop_leftover "$d/holder.pid" "$d")"
     wait "$holder" 2>/dev/null || true
+    # Collected now, so its pid may be reused: the exit cleanup must not
+    # signal it.
+    forget_bg_pid "$holder"
     assert_eq "the holder's process was the one holding the lock" "free" \
         "$(flock -n "$d/store/.lock" true 2>/dev/null && echo free || echo held)"
+}
+
+test_exit_cleanup_matches_the_mark() {
+    echo "TEST: the exit cleanup signals a BG_PIDS entry only while its process carries the recorded mark (#706)"
+    local d pid kpid
+    d="$(make_sandbox)"
+    # One process recorded under another mark than it carries (a reused
+    # pid), one under its own.
+    env BG_TEST_LEFTOVER="$d/foreign" sleep 30 </dev/null >/dev/null 2>&1 &
+    pid=$!
+    env BG_TEST_LEFTOVER="$d/own" sleep 30 </dev/null >/dev/null 2>&1 &
+    kpid=$!
+    # Recorded under their own marks too, so an interrupt stops them.
+    BG_PIDS+=("$pid $d/foreign" "$kpid $d/own")
+    for _ in $(seq 1 50); do has_mark "$pid" "$d/foreign" && has_mark "$kpid" "$d/own" && break; sleep 0.1; done
+    stop_bg_pids "$pid $d/recorded" "$kpid $d/own"
+    for _ in $(seq 1 50); do has_mark "$kpid" "$d/own" || break; sleep 0.1; done
+    assert_eq "a different mark: left alive" "yes" "$(has_mark "$pid" "$d/foreign" && echo yes || echo no)"
+    assert_eq "the recorded mark: stopped" "no" "$(has_mark "$kpid" "$d/own" && echo yes || echo no)"
+    # Stopped by its own mark before both are collected.
+    stop_bg_pids "$pid $d/foreign"
+    wait "$pid" "$kpid" 2>/dev/null || true
+    forget_bg_pid "$pid"
+    forget_bg_pid "$kpid"
 }
 
 # ---- The result file ----
@@ -618,7 +680,7 @@ test_check_grace() {
     # The check ignores TERM: cut at its 2 s timeout, KILLed 4 s later (its
     # grace), not 1 s later (the runner's).
     d="$(make_sandbox)"
-    mkcheck "$d" stubborn 'needs:\ntimeout: 2\ngrace: 4\n' "        trap '' TERM; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 2\ngrace: 4\n' "        trap '' TERM; env BG_TEST_LEFTOVER='$d' sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
     settings "$d" background_checks=stubborn
     t0="$(date +%s)"
     BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
@@ -626,28 +688,28 @@ test_check_grace() {
     assert_eq "cut by its timeout" "failed: timeout after 2s" "$(st "$d" _workspace stubborn)"
     assert_eq "KILLed after its own grace, not the runner's 1 s (took ${took}s)" "yes" \
         "$([ "$took" -ge 6 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
-    stop_leftover "$d/w.pid" >/dev/null
+    stop_leftover "$d/w.pid" "$d" >/dev/null
 
     # A stop while it runs: the runner waits the check's grace, then KILLs.
     d="$(make_sandbox)"
-    mkcheck "$d" stubborn 'needs:\ntimeout: 600\ngrace: 4\n' "        trap '' TERM; : > '$d/started'; sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
+    mkcheck "$d" stubborn 'needs:\ntimeout: 600\ngrace: 4\n' "        trap '' TERM; : > '$d/started'; env BG_TEST_LEFTOVER='$d' sleep 30 & echo \$! > '$d/w.pid'; wait; wait"
     settings "$d" background_checks=stubborn
     BG_KILL_GRACE=1 start_runner "$d" run
     for _ in $(seq 1 150); do [ -e "$d/started" ] && break; sleep 0.1; done
     t0="$(date +%s)"
-    kill -TERM "$RUNNER_PID"
+    signal_runner TERM "$d"
     rc=0; wait "$RUNNER_PID" || rc=$?
     took=$(( $(date +%s) - t0 ))
     assert_eq "stop: the runner exits 143" "143" "$rc"
     assert_eq "stop: interrupted" "failed: interrupted (TERM)" "$(st "$d" _workspace stubborn)"
     assert_eq "stop: waited the check's 4 s grace (took ${took}s)" "yes" \
         "$([ "$took" -ge 3 ] && [ "$took" -lt 20 ] && echo yes || echo no)"
-    assert_eq "stop: nothing of it left" "0" "$(stop_leftover "$d/w.pid")"
+    assert_eq "stop: nothing of it left" "0" "$(stop_leftover "$d/w.pid" "$d")"
 
     # A worker left behind by a check that exited: stopped after the
     # runner's grace (1 s), not the check's (20 s).
     d="$(make_sandbox)"
-    mkcheck "$d" leaver 'needs:\ngrace: 20\n' "        ( trap '' TERM; exec sleep 40 ) & echo \$! > '$d/w.pid'; exit 0"
+    mkcheck "$d" leaver 'needs:\ngrace: 20\n' "        ( trap '' TERM; exec env BG_TEST_LEFTOVER='$d' sleep 40 ) & echo \$! > '$d/w.pid'; exit 0"
     settings "$d" background_checks=leaver
     t0="$(date +%s)"
     BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1
@@ -655,7 +717,7 @@ test_check_grace() {
     assert_eq "leftovers: ran" "ran: " "$(st "$d" _workspace leaver)"
     assert_eq "leftovers: KILLed after the runner's grace, not the check's 20 s (took ${took}s)" "yes" \
         "$([ "$took" -lt 15 ] && echo yes || echo no)"
-    assert_eq "leftovers: the worker is gone" "0" "$(stop_leftover "$d/w.pid")"
+    assert_eq "leftovers: the worker is gone" "0" "$(stop_leftover "$d/w.pid" "$d")"
 
     # Clamped to 90 with a warning; a grace that is not a number is the
     # runner's, with a warning.
@@ -714,7 +776,7 @@ test_repos_adapter_failure() {
 # ---- Backstop ----
 
 test_backstop() {
-    echo "TEST: backstop: a commit, an edit or a staged file during a check is failed: changed during check <repo>"
+    echo "TEST: backstop: a commit, an edit or a staged file during a check is failed: changed during check <repo>; ... a re-run clears it"
     local d p
     d="$(make_sandbox)"
     mkcheck "$d" committer 'needs:\n' '        while IFS=: read -r n path; do git -C "$path" -c user.name=t -c user.email=t@example.invalid commit --quiet --allow-empty -m x; done < "$BG_REPOS"'
@@ -723,9 +785,9 @@ test_backstop() {
     settings "$d"
     p="$(make_single_project "$d" alpha "committer editor stager example")"
     bg "$d" run >/dev/null 2>&1
-    assert_eq "committer" "failed: changed during check alpha" "$(st "$d" alpha committer)"
-    assert_eq "editor" "failed: changed during check alpha" "$(st "$d" alpha editor)"
-    assert_eq "stager" "failed: changed during check alpha" "$(st "$d" alpha stager)"
+    assert_eq "committer" "failed: changed during check alpha$RERUN" "$(st "$d" alpha committer)"
+    assert_eq "editor" "failed: changed during check alpha$RERUN" "$(st "$d" alpha editor)"
+    assert_eq "stager" "failed: changed during check alpha$RERUN" "$(st "$d" alpha stager)"
     assert_eq "a check that changes nothing, after them" "ran: " "$(st "$d" alpha example)"
 }
 
@@ -854,6 +916,33 @@ add_git_repo() {
     gitq -C "$1" commit --quiet -m init
 }
 
+test_backstop_other_process_commit() {
+    echo "TEST: backstop: another process committing during a clean check: failed, naming the repo, a re-run clears it (#706)"
+    local d p marker
+    d="$(make_sandbox)"
+    marker="$d/marker"
+    mkcheck "$d" quiet 'needs:\n' "        touch '$marker.started'
+        for i in \$(seq 1 100); do [ -e '$marker.done' ] && break; sleep 0.1; done"
+    settings "$d"
+    p="$(make_single_project "$d" alpha quiet)"
+    bg "$d" run >/dev/null 2>&1 &
+    local run_pid=$!
+    for _ in $(seq 1 100); do [ -e "$marker.started" ] && break; sleep 0.1; done
+    # The commit must land while the check runs, or the test proves nothing.
+    assert_eq "the check started" "yes" "$([ -e "$marker.started" ] && echo yes || echo no)"
+    if [ ! -e "$marker.started" ]; then touch "$marker.done"; wait "$run_pid" || true; return 0; fi
+    local crc=0
+    echo more >> "$p/README"
+    gitq -C "$p" commit --quiet -am "a merge lands" || crc=$?
+    assert_eq "the other process's commit landed" "0" "$crc"
+    touch "$marker.done"
+    wait "$run_pid" || true
+    assert_eq "quiet failed, the reason names alpha" "failed: changed during check alpha$RERUN" "$(st "$d" alpha quiet)"
+    # The re-run's check finds $marker.done already there and ends at once.
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "a re-run clears it" "ran: " "$(st "$d" alpha quiet)"
+}
+
 test_backstop_repo_identity() {
     echo "TEST: backstop: repos with one basename are told apart by path (the collation half is test_snapshot_diff_collation)"
     local d p
@@ -873,7 +962,7 @@ test_backstop_repo_identity() {
     fi
     assert_eq "a check that changes nothing: ran" "ran: " "$(st "$d" tiered nothing)"
     assert_eq "a change in l2's pkg_a names that repo by its path" \
-        "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)" "$(st "$d" tiered touchl2)"
+        "failed: changed during check pkg_a ($p/layers/main/l2_ws/src/pkg_a)$RERUN" "$(st "$d" tiered touchl2)"
 }
 
 test_backstop_broken_repo() {
@@ -888,9 +977,9 @@ test_backstop_broken_repo() {
     make_single_project "$d" beta "mover nothing" >/dev/null
     bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "exit 0" "0" "$rc"
-    assert_eq "breaker" "failed: changed during check alpha" "$(st "$d" alpha breaker)"
+    assert_eq "breaker" "failed: changed during check alpha$RERUN" "$(st "$d" alpha breaker)"
     assert_eq "alpha: nothing still recorded" "ran: " "$(st "$d" alpha nothing)"
-    assert_eq "mover" "failed: changed during check beta" "$(st "$d" beta mover)"
+    assert_eq "mover" "failed: changed during check beta$RERUN" "$(st "$d" beta mover)"
     assert_eq "beta: nothing still recorded" "ran: " "$(st "$d" beta nothing)"
 }
 
@@ -983,7 +1072,7 @@ test_backstop_already_dirty() {
     echo "dirty before the run" >> "$p/README"
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "nothing: ran" "ran: " "$(st "$d" alpha nothing)"
-    assert_eq "editor: changed" "failed: changed during check alpha" "$(st "$d" alpha editor)"
+    assert_eq "editor: changed" "failed: changed during check alpha$RERUN" "$(st "$d" alpha editor)"
 }
 
 test_findings_one_object_per_line() {
@@ -1029,10 +1118,12 @@ test_work_dirs_cleaned() {
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "the stale directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
     settings "$d" "background_checks=waiter"
-    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 &
+    # The runner carries its own mark and is signalled only while it does:
+    # never by a bare pid bash may already have reaped (#706).
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" BG_TEST_LEFTOVER="$d/runner" exec "$d/ws/.agent/scripts/background_checks.sh" run) >/dev/null 2>&1 &
     pid=$!
     for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
-    kill -TERM "$pid"
+    if has_mark "$pid" "$d/runner"; then kill -TERM "$pid"; fi
     wait "$pid" || rc=$?
     assert_eq "the runner ended on TERM (143)" "143" "$rc"
     assert_eq "its work directory is gone" "0" "$(find "$d/store" -maxdepth 1 -name '.work.*' | wc -l)"
@@ -1314,24 +1405,32 @@ test_switched_on_root_kept_with_many_roots() {
 
 # Start the sandbox's runner in the background with SIGINT at its default
 # (a background job of a script starts with it ignored, and a shell cannot
-# trap a signal ignored at entry). Sets RUNNER_PID.
+# trap a signal ignored at entry). Sets RUNNER_PID. The runner carries
+# BG_TEST_LEFTOVER=<dir>/runner, and signal_runner signals it only while
+# it does (#706).
 RUNNER_PID=""
 start_runner() {
     local d="$1"; shift
-    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" exec python3 -c \
+    (cd "$d/ws" && BG_CHECKS_DIR="$d/checks" BG_TEST_LEFTOVER="$d/runner" exec python3 -c \
         'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' \
         "$d/ws/.agent/scripts/background_checks.sh" "$@") >/dev/null 2>&1 &
     RUNNER_PID=$!
 }
+signal_runner() {  # <signal> <dir>
+    if has_mark "$RUNNER_PID" "$2/runner"; then kill "-$1" "$RUNNER_PID"; fi
+}
 
 # Stop the fixture's own leftover process, whose pid is in <pid file> (a
-# check's child that outlived the runner), if it is still a running
-# `sleep`; prints 1 when it was, 0 when not. Never matches another
-# process by its command line, so a parallel test run is left alone.
+# check's child that outlived the runner), if it is still running; prints
+# 1 when it was, 0 when not. The fixture starts that process with
+# BG_TEST_LEFTOVER=<sandbox dir> in its environment, a value no other
+# process carries, and only a pid whose environment holds exactly that
+# is signalled: a reused pid, the real nightly runner or a parallel test
+# run is left alone (#706).
 stop_leftover() {
     local p
     p="$(cat "$1" 2>/dev/null || true)"
-    if [ -n "$p" ] && [ "$(ps -o comm= -p "$p" 2>/dev/null)" = sleep ]; then
+    if has_mark "$p" "$2"; then
         kill "$p" 2>/dev/null || true
         echo 1
     else
@@ -1345,20 +1444,20 @@ test_interrupt_stops_the_run() {
     for sig in INT TERM; do
         d="$(make_sandbox)"
         marker="$d/marker"
-        mkcheck "$d" waiter 'needs:\n' "        sleep 37 & echo \$! > '$d/waiter.pid'; touch '$marker'; wait"
+        mkcheck "$d" waiter 'needs:\n' "        env BG_TEST_LEFTOVER='$d' sleep 37 & echo \$! > '$d/waiter.pid'; touch '$marker'; wait"
         mkcheck "$d" after 'needs:\n' '        exit 0'
         settings "$d" "background_checks=example waiter after"
         make_single_project "$d" alpha example >/dev/null
         start_runner "$d" run
         for _ in $(seq 1 100); do [ -e "$marker" ] && break; sleep 0.1; done
         t0="$(date +%s)"
-        kill "-$sig" "$RUNNER_PID"
+        signal_runner "$sig" "$d"
         rc=0; wait "$RUNNER_PID" || rc=$?
         took=$(( $(date +%s) - t0 ))
         code=130; [ "$sig" = TERM ] && code=143
         assert_eq "$sig: the runner exits $code" "$code" "$rc"
         assert_eq "$sig: at once (took ${took}s)" "yes" "$([ "$took" -lt 10 ] && echo yes || echo no)"
-        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover "$d/waiter.pid")"
+        assert_eq "$sig: the check's process is gone" "0" "$(stop_leftover "$d/waiter.pid" "$d")"
         assert_eq "$sig: the finished check is written" "ran: " "$(st "$d" _workspace example)"
         assert_eq "$sig: the cut check" "failed: interrupted ($sig)" "$(st "$d" _workspace waiter)"
         assert_eq "$sig: the check not started" "skipped: run interrupted ($sig)" "$(st "$d" _workspace after)"
@@ -1417,7 +1516,7 @@ test_signal_after_check_exited() {
     mkcheck "$d" writer 'needs:\n' "        echo more >> '$p/README'; touch '$marker'"
     rc=0; BG_TEST_SIGNAL_AFTER_WAIT="TERM:$marker" bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "writer: the runner exits 143" "143" "$rc"
-    assert_eq "writer: caught by the backstop" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+    assert_eq "writer: caught by the backstop" "failed: changed during check alpha$RERUN" "$(st "$d" alpha writer)"
 }
 
 test_leftover_worker_stopped() {
@@ -1434,7 +1533,6 @@ test_leftover_worker_stopped() {
     sleep 3
     worker="$(cat "$pidfile" 2>/dev/null || true)"
     assert_eq "the worker is gone" "no" "$([ -n "$worker" ] && kill -0 "$worker" 2>/dev/null && echo yes || echo no)"
-    [ -z "$worker" ] || kill "$worker" 2>/dev/null || true
     assert_eq "nothing was written after the check" "no" "$(grep -q leaked "$p/README" && echo yes || echo no)"
     assert_eq "leaver ran" "ran: " "$(st "$d" alpha leaver)"
 }
@@ -1459,7 +1557,6 @@ EOF
     assert_eq "holder ran" "ran: " "$(st "$d" _workspace holder)"
     left="$(cat "$d/holder.pid" 2>/dev/null || true)"
     assert_eq "the describe leftover is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
-    [ -z "$left" ] || kill "$left" 2>/dev/null || true
 }
 
 test_git_dir_from_the_caller_ignored() {
@@ -1478,7 +1575,7 @@ test_git_dir_from_the_caller_ignored() {
     mkcheck "$d" envprobe 'needs:\n' '        echo "${GIT_DIR-unset} ${GIT_WORK_TREE-unset} ${GIT_INDEX_FILE-unset}" > "$BG_OUT/reason"; exit 75'
     GIT_DIR="$other/.git" GIT_WORK_TREE="$other" GIT_INDEX_FILE="$other/.git/index" \
         bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "writer: the change is seen" "failed: changed during check alpha" "$(st "$d" alpha writer)"
+    assert_eq "writer: the change is seen" "failed: changed during check alpha$RERUN" "$(st "$d" alpha writer)"
     assert_eq "the check does not inherit them" "skipped: unset unset unset" "$(st "$d" alpha envprobe)"
 }
 
@@ -1498,7 +1595,7 @@ esac
 EOF
     chmod +x "$d/checks/describer"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "describer" "failed: changed during check alpha" "$(st "$d" alpha describer)"
+    assert_eq "describer" "failed: changed during check alpha$RERUN" "$(st "$d" alpha describer)"
 }
 
 test_snapshots_inside_the_budget() {
@@ -1650,23 +1747,11 @@ test_no_card_probe_after_signal_in_model_probe() {
     printf '#!/usr/bin/env bash\ntouch %q\necho 0\n' "$d/card_ran" > "$d/card"
     chmod +x "$d/card"
     # A stub curl stands in for the model server: it answers that the
-    # model is installed, then sends TERM to the runner while the probe is
-    # still running. The runner is its farthest ancestor whose command line
-    # is exactly `bash <path>/.agent/scripts/background_checks.sh run` (the
-    # command substitution's subshell has the same command line). The runner handles the signal once the probe
-    # returns, with the model found.
+    # model is installed, then sends TERM to the sandbox's runner while the
+    # probe is still running (signal_runner_lines). The runner handles the
+    # signal once the probe returns, with the model found.
     mkdir -p "$d/stubbin"
-    cat > "$d/stubbin/curl" <<'EOF'
-#!/usr/bin/env bash
-echo '{"models":[{"name":"m","model":"m"}]}'
-pid=$PPID; runner=""
-while [ "$pid" -gt 1 ]; do
-    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
-    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
-    pid="$(awk '{print $4}' "/proc/$pid/stat")"
-done
-[ -z "$runner" ] || kill -TERM "$runner"
-EOF
+    { echo '#!/usr/bin/env bash'; echo "echo '{\"models\":[{\"name\":\"m\",\"model\":\"m\"}]}'"; signal_runner_lines "$d"; } > "$d/stubbin/curl"
     chmod +x "$d/stubbin/curl"
     settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
     rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
@@ -1675,16 +1760,24 @@ EOF
     assert_eq "skipped as interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
 }
 
-# A stub that sends TERM to the runner: its farthest ancestor whose
-# command line is exactly `bash <path>/.agent/scripts/background_checks.sh
-# run` (a subshell of the runner has the same command line). Prints the
-# lines to add to a stub script.
+# A stub that sends TERM to the sandbox's runner: its farthest ancestor
+# whose command line is exactly `bash <d>/ws/.agent/scripts/background_checks.sh
+# run`, the path compared whole (a subshell of the runner has the same
+# command line, so the farthest match is the runner itself). Prints the
+# lines to add to a stub script; takes the sandbox <d>.
+#
+# Rule for every test: a test signals only what it started, by pid or by
+# its own sandbox's exact path, never by a pattern. The nightly run runs
+# this suite inside the real runner, whose command line has the same shape
+# (#706).
 signal_runner_lines() {
+    local d="$1"
+    printf 'want=%q\n' "$d/ws/.agent/scripts/background_checks.sh"
     cat <<'EOF'
 pid=$PPID; runner=""
 while [ "$pid" -gt 1 ]; do
     mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || argv=()
-    if [ "${#argv[@]}" -eq 3 ] && [[ "${argv[1]}" == */.agent/scripts/background_checks.sh ]] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
+    if [ "${#argv[@]}" -eq 3 ] && [ "${argv[1]}" = "$want" ] && [ "${argv[2]}" = run ]; then runner="$pid"; fi
     pid="$(awk '{print $4}' "/proc/$pid/stat")"
 done
 [ -z "$runner" ] || kill -TERM "$runner"
@@ -1699,7 +1792,7 @@ test_signal_during_probe_is_interrupted() {
     mkcheck "$d" modeler 'needs: model\n' '        exit 0'
     printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
     mkdir -p "$d/stubbin"
-    { echo '#!/usr/bin/env bash'; signal_runner_lines; echo 'exit 7'; } > "$d/stubbin/curl"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines "$d"; echo 'exit 7'; } > "$d/stubbin/curl"
     chmod +x "$d/stubbin/curl"
     settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
     rc=0; PATH="$d/stubbin:$PATH" bg "$d" run >/dev/null 2>&1 || rc=$?
@@ -1709,12 +1802,45 @@ test_signal_during_probe_is_interrupted() {
     # card: the card command signals the runner and reads busy.
     d="$(make_sandbox)"
     mkcheck "$d" carder 'needs: card\n' '        exit 0'
-    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines; } > "$d/card"
+    { echo '#!/usr/bin/env bash'; echo 'echo 99'; signal_runner_lines "$d"; } > "$d/card"
     chmod +x "$d/card"
     settings "$d" background_checks=carder "background_card_command=$d/card"
     rc=0; bg "$d" run >/dev/null 2>&1 || rc=$?
     assert_eq "card: the runner exits 143" "143" "$rc"
     assert_eq "card: interrupted, not 'card busy'" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
+}
+
+test_signal_stub_spares_an_outer_runner() {
+    echo "TEST: the signalling stub stops its own sandbox's runner, never an outer runner (#706)"
+    local d rc outer
+    # The nightly run runs this suite inside the real runner, whose command
+    # line has the same shape as the sandbox runner's. A decoy stands in
+    # for it: a script at another <path>/.agent/scripts/background_checks.sh,
+    # started as `bash <path> run`, that starts the sandbox runner (bg's
+    # directory and environment, repeated) and records a TERM it receives.
+    d="$(make_sandbox)"
+    mkcheck "$d" modeler 'needs: model\n' '        exit 0'
+    printf '#!/usr/bin/env bash\necho 0\n' > "$d/card"; chmod +x "$d/card"
+    mkdir -p "$d/stubbin"
+    { echo '#!/usr/bin/env bash'; signal_runner_lines "$d"; echo 'exit 7'; } > "$d/stubbin/curl"
+    chmod +x "$d/stubbin/curl"
+    settings "$d" background_checks=modeler background_model=m background_model_url=http://127.0.0.1:9 "background_card_command=$d/card"
+    outer="$d/outer/.agent/scripts/background_checks.sh"
+    mkdir -p "$(dirname "$outer")"
+    {
+        echo '#!/usr/bin/env bash'
+        printf 'trap %q TERM\n' "touch $(printf %q "$d/outer_signalled")"
+        printf 'cd %q || exit 1\n' "$d/ws"
+        printf 'rc=0; BG_CHECKS_DIR=%q ROS_ROOT_DIR=%q PATH=%q %q run >/dev/null 2>&1 || rc=$?\n' \
+            "$d/checks" "$d/rosroot" "$d/stubbin:$PATH" "$d/ws/.agent/scripts/background_checks.sh"
+        printf 'echo "$rc" > %q\n' "$d/inner_rc"
+    } > "$outer"
+    chmod +x "$outer"
+    rc=0; bash "$outer" run || rc=$?
+    assert_eq "the decoy finished" "0" "$rc"
+    assert_eq "the sandbox runner exits 143" "143" "$(cat "$d/inner_rc" 2>/dev/null || echo none)"
+    assert_eq "the sandbox runner was interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace modeler)"
+    assert_eq "the outer runner was not signalled" "no" "$([ -e "$d/outer_signalled" ] && echo yes || echo no)"
 }
 
 test_card_probe_worker_does_not_hold_the_run() {
@@ -1740,7 +1866,6 @@ EOF
     assert_eq "the check ran" "ran: " "$(st "$d" _workspace carder)"
     left="$(cat "$d/worker.pid" 2>/dev/null || true)"
     assert_eq "the worker is gone" "no" "$([ -n "$left" ] && kill -0 "$left" 2>/dev/null && echo yes || echo no)"
-    [ -z "$left" ] || kill -KILL "$left" 2>/dev/null || true
 
     # A stop during the probe: the card command itself ignores TERM and
     # holds its stdout; the stop is not held for the probe's 30 s.
@@ -1749,7 +1874,7 @@ EOF
     cat > "$d/card" <<EOF
 #!/usr/bin/env bash
 trap '' TERM
-sleep 33 &
+env BG_TEST_LEFTOVER='$d' sleep 33 &
 echo \$! > '$d/worker.pid'
 touch '$d/marker'
 wait
@@ -1759,13 +1884,13 @@ EOF
     BG_KILL_GRACE=2 start_runner "$d" run
     for _ in $(seq 1 150); do [ -e "$d/marker" ] && break; sleep 0.1; done
     t0="$(date +%s)"
-    kill -TERM "$RUNNER_PID"
+    signal_runner TERM "$d"
     rc=0; wait "$RUNNER_PID" || rc=$?
     took=$(( $(date +%s) - t0 ))
     assert_eq "stop: the runner exits 143" "143" "$rc"
     assert_eq "stop: at once (took ${took}s)" "yes" "$([ "$took" -lt 15 ] && echo yes || echo no)"
     assert_eq "stop: interrupted" "skipped: run interrupted (TERM)" "$(st "$d" _workspace carder)"
-    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid")"
+    assert_eq "stop: the worker is gone" "0" "$(stop_leftover "$d/worker.pid" "$d")"
 }
 
 # Run the tests named as arguments, or every test.
@@ -1783,6 +1908,7 @@ ALL_TESTS=(
     test_deadline_inside_a_check
     test_budget_counts_the_sweep
     test_lock_held
+    test_exit_cleanup_matches_the_mark
     test_result_shape_and_dropout
     test_result_atomic
     test_only_check_keeps_others
@@ -1794,6 +1920,7 @@ ALL_TESTS=(
     test_repos_adapter_failure
     test_backstop
     test_backstop_other_process
+    test_backstop_other_process_commit
     test_mark_wrong
     test_mark_wrong_timeout_and_none
     test_large_output
@@ -1840,6 +1967,7 @@ ALL_TESTS=(
     test_no_probe_after_signal
     test_no_card_probe_after_signal_in_model_probe
     test_signal_during_probe_is_interrupted
+    test_signal_stub_spares_an_outer_runner
     test_card_probe_worker_does_not_hold_the_run
     test_runner_does_not_fetch
     test_runner_drops_test_suite_hooks

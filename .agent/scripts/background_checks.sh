@@ -765,7 +765,7 @@ run_one() {  # <root name> <root path> <repos file> <check> <record file>
             changed="$(snapshot_diff "$WORK/before" "$WORK/after")"
             if [ -n "$changed" ]; then
                 R_STATUS=failed
-                R_REASON="changed during check $changed"
+                R_REASON="changed during check $changed; if another process (a pull, a merge) made the change, a re-run clears it"
             fi
         fi
     fi
