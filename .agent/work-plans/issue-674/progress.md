@@ -447,3 +447,10 @@ No pull-request reviews or conversation comments (no Copilot review requested). 
 
 ### False positives
 - (Local Review @ `ec830d4`) Links "at the tool's repository" name the project in workspace prose, so #675 needs a Rules-row exception or links that avoid the name — out of scope for this PR, not a false positive: the links this PR writes point at the in-workspace copy, so the concern arises only in #675's change; the host parked it in the inbox for #675.
+
+## Checkpoint
+**When**: 2026-12-05 06:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (two wording findings in docs/design.md, both valid; the third is parked for #675)
