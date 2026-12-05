@@ -594,3 +594,10 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 - [ ] (suggestion, Local Review @ 24e4d0e; gemini and codex agree) "registered where it is used" can be read as every workspace that installs the tool through `make install-repos-manifest` registering its repository; registration (plan B5) is for the checkout where the tool is worked on. Replace with "registered where it is worked on" at `docs/design.md:613`, the #674 change-log row `docs/design.md:1532`, and `docs/decisions/0022-a-part-owns-its-inside.md:14`; recheck the row's line count after the edit — `docs/design.md`, `docs/decisions/0022-a-part-owns-its-inside.md`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 07:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (one wording finding: registered where it is worked on)
