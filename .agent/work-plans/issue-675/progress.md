@@ -920,3 +920,23 @@ CI: the newest workflow_dispatch run of validate.yml on feature/issue-675 is 475
 - test_register_project.sh: 456 passed, 0 failed
 - test_register_session_root.sh: 100 passed, 0 failed
 - manifest pytest suite: not run, no file under tools/repos-manifest/ changed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 21:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `32412f6`
+**Depth**: Deep (reason: 168 files, Makefile and adapter; fix-round re-review of d2913318 and e76875e1, classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Both suggestions from the previous entry are fixed. The probe's `ok` now also requires `os.access(c, os.X_OK)`, with a noexec case and the other cases' commands written 755. The three suites' wrapper read takes the first word after `'''exec' `, with or without quotes, which matches distlib's `enquote_executable` (it quotes only a path with a space); `line2` is local in mr_pick_python. I compared the test_ros2_colcon.sh copy line by line with the other two: the same logic.
+
+Cross-model ran in branch mode on feature/issue-675 at 32412f6 against origin/main (GitHub refuses the PR diff). Gemini failed: its quota was exhausted (RESOURCE_EXHAUSTED 429, "Individual quota reached", reset in about 43 minutes). Codex was not run: it fails on its input limit for this diff (1.80M characters against 1.05M). Both are recorded as failed. So this round has no cross-model read; the delta is two small commits answering this reviewer's own suggestions, and the Claude adversarial pass was the lead's read of them.
+
+Checks run here: test_repos_manifest_install.sh 56 passed, 0 failed; test_ros2_colcon.sh 1878 passed, 0 failed, 0 skipped; test_register_project.sh 456 passed; test_register_session_root.sh 100 passed; shellcheck --severity=warning on the four test files clean.
+
+### Findings
+- [ ] No issues found. LGTM.
