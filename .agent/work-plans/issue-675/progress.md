@@ -848,3 +848,26 @@ Dropped: host_standing_rules.md:48 (deferred at the plan, decided), line 44's pr
 - test_register_project.sh: 456 passed, 0 failed
 - test_register_session_root.sh: 100 passed, 0 failed
 - manifest pytest suite: not run, no file under tools/repos-manifest/ changed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 21:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `87cc2ce`
+**Depth**: Deep (reason: 168 files, Makefile and adapter; fix-round re-review of c35c26d9, a9d80596, 7818b761, 2de90dc7, classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+The previous must-fix is fixed. `make install-repos-manifest` now always runs the pinned install (FORCE on the stamp when it is among the make goals), so the step the adapter names reaches the probe over a current stamp; `make setup` still goes by the stamp, and `make repair`'s -W sub-make is unaffected. The fixer's choice of FORCE over a -W sub-make is sound: it keeps the one recipe, the cost is a pip/git check on each explicit run (asked for by name), and an offline run fails loudly while leaving the working tool in place (the install runs before anything is removed). The X_OK check and the design.md line refs (Makefile line 182 confirmed) are right.
+
+Cross-model ran in branch mode on feature/issue-675 at 87cc2ce against origin/main (GitHub refuses the PR diff). Gemini completed. Codex was not run: it fails on its input limit for this diff (1.80M characters against 1.05M), recorded as failed for that reason. The Claude adversarial pass was the lead's own read of the four commits.
+
+Checks run here: test_repos_manifest_install.sh 55 passed, 0 failed; test_ros2_colcon.sh 1878 passed, 0 failed, 0 skipped; test_register_project.sh 456 passed; test_register_session_root.sh 100 passed; shellcheck --severity=warning on the four changed test files clean; pip's distlib `enquote_executable` read (quotes only a path with a space).
+
+Gemini points dropped: the SRC install removing the stamp before pip -e (a later `make setup` reinstalls, harmless), leading zeros in version segments and the copy-pasted test failure message (both dropped in earlier rounds).
+
+### Findings
+- [ ] (suggestion; low likelihood: a dev machine where the main checkout's venv lacks the tool and the repos-manifest on PATH lives in a venv whose Python path is over ~124 characters with no space; tests only) The suites' wrapper read matches only the quoted form `'''exec' "<python>"`, but distlib quotes the path only when it has a space; a long path without one is written unquoted, so the read still yields /bin/sh. Handle the unquoted form too (first word after `'''exec' `), and add `line2` to mr_pick_python's locals (it leaks a global). Also found by Gemini — `.agent/scripts/tests/test_ros2_colcon.sh:2440`, `test_register_project.sh:1330`, `test_register_session_root.sh:404`
+- [ ] (suggestion; very low likelihood: `.venv/bin/repos-manifest` present but not executable, e.g. a manual chmod, with the pinned install intact) The probe checks the interpreter is executable but not the command itself, so it answers keep and pip leaves the mode as is; the adapter's `[ -x ]` check then still fails. Add `os.access(c, os.X_OK)` to `ok`. From Gemini — `Makefile` (REPOS_MANIFEST_PROBE)
