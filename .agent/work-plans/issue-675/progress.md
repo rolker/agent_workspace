@@ -940,3 +940,25 @@ Checks run here: test_repos_manifest_install.sh 56 passed, 0 failed; test_ros2_c
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 21:39 -0500
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #710 at `dee2860`
+**Sources**: 2 (Local Review @ `32412f6` (covers dee2860 via bookkeeping), CI rollup: workflow_dispatch run 47598734645 on 32412f6)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The newest Local Review approves with no findings, and the `sources` helper lists no open local findings covering the head. That round had no cross-model read: Gemini failed on quota (429) and Codex on its input limit (1.80M characters against 1.05M). The last cross-model read was the Gemini cold read in the Local Review at 87cc2ce (committed in 663e31b9). Its findings were triaged in the previous Integrated Review and fixed since: d2913318 (the probe requires the command itself to be executable) and e76875e1 (the wrapper read takes the first word after `'''exec'`, quoted or not; `line2` is local). There are no GitHub reviews or comments.
+
+CI: run 47598734645 on 32412f6 (the head's code; dee2860 adds only progress.md), still in progress at triage time. Validate Adapter Contract and Validate Documentation succeeded; Lint (pre-commit) was still running.
+
+### Findings
+- none
+
+### False positives
+- none
