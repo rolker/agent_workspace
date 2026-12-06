@@ -759,3 +759,19 @@ There are no GitHub reviews or comments, and no check runs on the head itself. R
 
 ### False positives
 - (Local Review @ 50f0ff7) "On Python 3.10, a dist-info without METADATA makes `x.metadata` None, so `.get` raises AttributeError" (`Makefile:258`). The CPython 3.10 source (Lib/importlib/metadata/__init__.py, branch 3.10, lines 598-612) shows `metadata` returning `_adapters.Message(email.message_from_string(text))`, where `text` is `read_text('METADATA') or read_text('PKG-INFO') or read_text('')`. `PathDistribution.read_text` suppresses FileNotFoundError/IsADirectoryError and returns None, so `text` is None. 3.10's `Parser.parsestr` is `self.parse(StringIO(text))`, and `StringIO(None)` is an empty buffer, so the result is an empty Message and `.get("Name")` is None, which the probe's `or ""` handles. Run here: `email.message_from_string(None)` gives an empty Message, and a bare `broken-1.0.dist-info` gives an empty Message from `importlib.metadata` on 3.14. I did not run 3.10 itself, but its source settles the question. A None `metadata` belongs to the third-party importlib_metadata backport, which the probe does not import (it runs `python3 -I` with the stdlib module). A `(x.metadata or {})` guard would do no harm but fixes nothing that can happen.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 20:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #710 at `4beb09f`
+**Depth**: Deep (reason: cold read, cross-model only: gemini, per handoff; 168 files, +1990 -35140. GitHub refuses the PR diff (over 20,000 lines), so the Gemini read ran in branch mode on feature/issue-675 at 4beb09f against origin/main)
+**Must-fix**: 1 | **Suggestions**: 3
+
+### Findings
+- [ ] (must-fix) `make install-repos-manifest` cannot repair a broken or missing `.venv/bin/repos-manifest` when the pinned tag from the tool's repository is already installed: the probe prints `keep`, pip reports "already satisfied" without rewriting the console script, and the stamp is written. After a workspace rename (`make repair` does not reinstall the tool) the script's shebang is dead, the adapter says to run `make install-repos-manifest`, and that does not fix it. Have the probe return `force` for an installed non-editable copy at the pin's version (or when the venv's console script is missing or its shebang is not the venv's Python), and consider reinstalling the tool from `make repair` — `Makefile` (REPOS_MANIFEST_PROBE, REPOS_MANIFEST_PIN_INSTALL, repair)
+- [ ] (suggestion) REPOS_MANIFEST_PROBE fails (loudly, stopping the recipe) on a corrupt `direct_url.json` or a dist-info without METADATA (Python 3.10), which blocks the reinstall that would heal it; guard `x.metadata`, `dir_info`/`vcs_info`, and fall back to `force` on a JSON error — `Makefile` (REPOS_MANIFEST_PROBE)
+- [ ] (suggestion) The version-floor refusal is tested only through `setup --manifest`; sync, setup-distro, status/validate and build call `_rc_check_resolver` too with no test of an under-floor tool — `.agent/scripts/tests/test_ros2_colcon.sh` (test_tool_version_floor)
+- [ ] (suggestion) The manifest-work standing rule still defines manifest work as "the tool at `tools/repos-manifest`", which this PR removes — `.agent/knowledge/host_standing_rules.md:48`
