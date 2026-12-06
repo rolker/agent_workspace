@@ -584,3 +584,10 @@ The PR has no reviews or comments. No check-run is on the head. The CI value com
 - [ ] (suggestion, Local Review @ 446b53e) The `REPOS_MANIFEST_SRC` path still removes the stamp and uninstalls repos-manifest before `pip install -e "$src"`. That install can fail: build isolation fetches its build backend from PyPI, and the checkout may be broken. When it fails, the venv is left with no tool, and the comment "a local install, no network to lose" is wrong. pip already reinstalls when the candidate is editable, so drop the uninstall and install first (dropping the old ros-manifest name after), as the pin path does. Add a test where `pip install -e` fails and the tool is kept — `Makefile`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 19:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (three valid findings in the install recipe)
