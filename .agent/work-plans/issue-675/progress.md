@@ -707,3 +707,35 @@ No GitHub reviews or comments (no Copilot, by design). No check-runs on the head
 - test_project_file.sh: 895 passed, 0 failed
 - test_skill_paths.sh: 298 passed, 0 failed
 - No manifest-tool files changed, so no pytest run.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 20:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `50f0ff73`
+**Depth**: Deep (reason: CI workflow change and governance files; whole-diff classification for a fix round)
+**Must-fix**: 0 | **Suggestions**: 2
+
+The previous entry's suggestions are resolved at the head:
+- f25bd54c: the pin test requires X.Y.Z, and the comment says the probe compares versions as text.
+- 972c7b17: the force path no longer passes `--no-deps`.
+- 2c25c728: `WORKSPACE_ROOT` and `ADAPTER_TYPE_DIR` are set before adapter.sh is sourced. A test reads both at source time.
+
+The Python 3.10 `metadata` guard, the second half of the previous S1, was not addressed. It is carried below.
+
+Checks:
+- Suites: test_repos_manifest_install passed 41 of 41, test_register_project 456 of 456.
+- shellcheck --severity=warning on the changed shell files: clean.
+- Branch CI run 47590387007 on 491b23dd passed all three jobs, as the host reported.
+- The Claude adversarial pass for this delta was the lead's own read of the three commits, since they are small; no separate subagent was dispatched.
+
+Cross-model ran in branch mode on the same head. Gemini completed and found no must-fix. Codex failed: its input was 1.80M characters against a limit of 1.05M.
+
+Gemini points dropped, as in earlier rounds: leading zeros in version segments, the `pyproject.toml` check, host_standing_rules.md:48, and the temp file left on a signal. Also dropped: a test failure message that names no diagnostics (nit).
+
+### Findings
+- [ ] (suggestion; low likelihood: a Python 3.10 venv holding a dist-info without METADATA, e.g. after an interrupted pip; it fails safe, because the probe stops the recipe before anything changes, but every run then fails until the venv is fixed by hand) `x.metadata` is None there, so `.get` raises AttributeError. Use `(x.metadata or {}).get("Name")`. CI and Ubuntu 22.04 use 3.10 — `Makefile:258`
+- [ ] (suggestion; very low likelihood and impact: only the force case, a same-version copy from another source) `--force-reinstall` without `--no-deps` makes pip treat every dependency as not installed (factory.py `_get_installed_candidate`), so PyYAML is reinstalled at its newest version from the index. That is harmless today, because requirements.txt does not pin PyYAML. If that changes, add `--no-deps` back and follow it with a plain install to fill in missing dependencies — `Makefile:267`
