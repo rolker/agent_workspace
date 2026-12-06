@@ -591,3 +591,27 @@ The PR has no reviews or comments. No check-run is on the head. The CI value com
 **After**: findings
 **Decision**: address
 **Decided-by**: host (three valid findings in the install recipe)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 19:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+
+**PR**: #710 at `47c63cf7`
+**Addressed**: Integrated Review at `eec8684` (2026-12-05 19:52 -05:00)
+**Commits**: 302063c2, b3bbb843, 47c63cf7
+
+### Actions
+- [x] (suggestion) a copy of the pin's version from another source kept as "already satisfied": the probe (REPOS_MANIFEST_PROBE) now reads the installed version and direct_url.json against the tool's URL and v<pin> and prints stale, force or keep; force installs with --force-reinstall --no-deps; a failing probe stops the recipe before anything changes; comment corrected. Stub tests: force path, failing probe — `Makefile` (47c63cf7)
+- [x] (suggestion) probe uses metadata.get("Name") and runs as python3 -I; the suite runs the probe, as make passes it, in a real python3 (a venv made --without-pip, fake dist-info written by the test, no pip install) with a nameless distribution and a json.py in make's directory that would shadow it without -I (checked: without -I the keep cases fail). Cases: stale editable (also %20), live editable, pinned tag (also .git URL), another revision, a fork, a local non-editable install, another version, none — `Makefile`, `.agent/scripts/tests/test_repos_manifest_install.sh` (b3bbb843, cases extended in 47c63cf7)
+- [x] (suggestion) REPOS_MANIFEST_SRC path installs first: no uninstall of repos-manifest, ros-manifest dropped after the editable install; comment corrected (the install can need the network); test where pip install -e fails and nothing is uninstalled — `Makefile` (302063c2)
+
+### Checks
+- test_repos_manifest_install.sh: 41 passed, 0 failed
+- test_register_project.sh: 455 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- No manifest-tool files changed, so no pytest run.
+
+### Notes
+- The scratch folders left by the last pass (.agent/scratchpad/tmp.69todiUkau, .agent/scratchpad/tmp.U80up4bWRv, git-ignored) are still there; their removal was denied then and is left to the host.
