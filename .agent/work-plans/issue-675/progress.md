@@ -899,3 +899,24 @@ CI: the newest workflow_dispatch run of validate.yml on feature/issue-675 is 475
 **After**: findings
 **Decision**: address
 **Decided-by**: host (two valid, unlikely findings, each a line or two; fixed now per the Quality Standard)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 21:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+
+**PR**: #710 at `e76875e`
+**Addressed**: Integrated Review at `28e16ca` (2026-12-05 21:31 -0500)
+**Commits**: d291331, e76875e
+
+### Actions
+- [x] suggestion: the three suites' pip-wrapper read takes the first word after `'''exec' `, quoted (a path with a space) or not (a long path with none); `line2` added to mr_pick_python's locals. Checked by hand, running the block copied from test_register_session_root.sh and test_register_project.sh on a quoted wrapper, an unquoted one and a plain #!: each gave its Python — `.agent/scripts/tests/test_ros2_colcon.sh:2440`, `test_register_project.sh:1330`, `test_register_session_root.sh:404`
+- [x] suggestion: the probe's `ok` also requires `os.access(c, os.X_OK)` on the command itself; new real-python probe case, a pinned tag whose command is mode 644, answers force (the other cases' commands are now written 755, as pip writes them) — `Makefile` (REPOS_MANIFEST_PROBE)
+
+### Suites
+- test_repos_manifest_install.sh: 56 passed, 0 failed
+- test_ros2_colcon.sh: Results: 1878 passed, 0 failed, 0 skipped
+- test_register_project.sh: 456 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- manifest pytest suite: not run, no file under tools/repos-manifest/ changed
