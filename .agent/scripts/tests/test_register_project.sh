@@ -1353,6 +1353,19 @@ out="$(reg "$WS" "$(make_proj rho)" bare_type)"; rc=$?
 check "refused, naming the missing file" bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"registration.conf is missing or invalid"* ]]' _ "$rc" "$out"
 rm -rf "$WS/.agent/project_types/bare_type"
 
+echo "TEST: a type that is not a plain name (../x) is refused before any path is built from it (issue 675)"
+mkdir -p "$WS/.agent/escape"
+cp "$WS/.agent/project_types/single_project/adapter.sh" "$WS/.agent/escape/adapter.sh"
+cp "$WS/.agent/project_types/single_project/registration.conf" "$WS/.agent/escape/registration.conf" 2>/dev/null || true
+printf ': > %q\n' "$SANDBOX/escape.sourced" >> "$WS/.agent/escape/adapter.sh"
+for dry in "" --dry-run; do
+    out="$(reg "$WS" "$(make_proj "esc${dry:+d}")" ../escape $dry)"; rc=$?
+    check "../escape ${dry:-(real run)}: refused as no type name, nothing sourced, no line" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"'"'"'../escape'"'"' is not a project type name"* && "$2" == *"STATUS=refused"* ]] && [ ! -e "$3" ] && ! grep -q "^esc" "$4"' \
+        _ "$rc" "$out" "$SANDBOX/escape.sourced" "$WS/.agent/projects.local"
+done
+rm -rf "$WS/.agent/escape"
+
 # ------------------------------------------------------------ remove ---
 echo "TEST: --remove refuses live worktrees, then removes the line and the file, not the project"
 mkdir -p "$PL/worktrees/issue-lambda-7"

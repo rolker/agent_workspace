@@ -828,6 +828,13 @@ elif [ -d "$PROJECT_ROOT/configs/manifest" ] || [ -e "$PROJECT_ROOT/.repos-manif
 else
     TYPE="single_project"
 fi
+# A type is the name of a directory under .agent/project_types: refused
+# before any path is built from it, so ../x or a/b cannot reach a file
+# outside it (its adapter.sh is sourced for a --manifest check).
+if ! [[ "$TYPE" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]; then
+    echo "ERROR: '$TYPE' is not a project type name (letters, digits, _ and -, not starting with -)" >&2
+    final refused "choose a type" 1
+fi
 IS_PARENT=0
 [ "$TYPE" = "$REGISTRY_PARENT_TYPE" ] && IS_PARENT=1
 if [ "$IS_PARENT" -eq 0 ]; then
