@@ -739,3 +739,23 @@ Gemini points dropped, as in earlier rounds: leading zeros in version segments, 
 ### Findings
 - [ ] (suggestion; low likelihood: a Python 3.10 venv holding a dist-info without METADATA, e.g. after an interrupted pip; it fails safe, because the probe stops the recipe before anything changes, but every run then fails until the venv is fixed by hand) `x.metadata` is None there, so `.get` raises AttributeError. Use `(x.metadata or {}).get("Name")`. CI and Ubuntu 22.04 use 3.10 — `Makefile:258`
 - [ ] (suggestion; very low likelihood and impact: only the force case, a same-version copy from another source) `--force-reinstall` without `--no-deps` makes pip treat every dependency as not installed (factory.py `_get_installed_candidate`), so PyYAML is reinstalled at its newest version from the index. That is harmless today, because requirements.txt does not pin PyYAML. If that changes, add `--no-deps` back and follow it with a plain install to fill in missing dependencies — `Makefile:267`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 20:38 -0500
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #710 at `b5c5d63`
+**Sources**: 2 (Local Review @ `50f0ff7` (covers b5c5d63 via bookkeeping), CI rollup: workflow_dispatch run 47592607211 on 50f0ff7)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+There are no GitHub reviews or comments, and no check runs on the head itself. Run 47592607211 (on 50f0ff7): Validate Documentation and Validate Adapter Contract passed, and Lint (pre-commit) was still in progress at triage time. Of the prior round's three findings, two were fixed in f25bd54c (three-part pin test) and 972c7b17 (`--no-deps` dropped); the third (register_project.sh adapter variables) was not re-raised by the new review.
+
+### Findings
+- [ ] (suggestion, Local Review @ 50f0ff7) `--force-reinstall` without `--no-deps` reinstalls PyYAML at the newest version on the index. Confirmed in pip: `factory.py` `_get_installed_candidate` returns None under `--force-reinstall`, so the installed version is ignored. Likelihood: very low. It needs the force case (a copy of the pin's version from another source), and the result is harmless today, because requirements.txt does not pin PyYAML and pre-commit/yamllint accept any 6.x. Either keep it as it is and note it, or use `--no-deps` followed by a plain install to fill in missing dependencies — `Makefile:267`
+
+### False positives
+- (Local Review @ 50f0ff7) "On Python 3.10, a dist-info without METADATA makes `x.metadata` None, so `.get` raises AttributeError" (`Makefile:258`). The CPython 3.10 source (Lib/importlib/metadata/__init__.py, branch 3.10, lines 598-612) shows `metadata` returning `_adapters.Message(email.message_from_string(text))`, where `text` is `read_text('METADATA') or read_text('PKG-INFO') or read_text('')`. `PathDistribution.read_text` suppresses FileNotFoundError/IsADirectoryError and returns None, so `text` is None. 3.10's `Parser.parsestr` is `self.parse(StringIO(text))`, and `StringIO(None)` is an empty buffer, so the result is an empty Message and `.get("Name")` is None, which the probe's `or ""` handles. Run here: `email.message_from_string(None)` gives an empty Message, and a bare `broken-1.0.dist-info` gives an empty Message from `importlib.metadata` on 3.14. I did not run 3.10 itself, but its source settles the question. A None `metadata` belongs to the third-party importlib_metadata backport, which the probe does not import (it runs `python3 -I` with the stdlib module). A `(x.metadata or {})` guard would do no harm but fixes nothing that can happen.
