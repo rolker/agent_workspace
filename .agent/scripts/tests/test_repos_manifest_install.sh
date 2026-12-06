@@ -8,7 +8,7 @@
 #     installed repos-manifest needs; only a stale editable install is
 #     uninstalled before git+https://github.com/rolker/repos-manifest@v<pin>
 #     is installed, a copy of the pin's version from another source is
-#     installed over with --force-reinstall --no-deps, and only after the
+#     installed over with --force-reinstall, and only after the
 #     install is ros-manifest uninstalled and the stamp written; a failing
 #     install or probe uninstalls nothing, so the working tool stays;
 #   - that probe, run by a real python3 against fake dist-info
@@ -116,10 +116,10 @@ sb2="$(mk_ws)"
 rc=0; out="$(PROBE_OUT=force run_make "$sb2" install-repos-manifest)" || rc=$?
 mapfile -t calls < "$sb2/pip.log" 2>/dev/null || calls=()
 if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
-      && "${calls[1]}" == "-m pip install --quiet --force-reinstall --no-deps git+$URL@v0.1.0" \
+      && "${calls[1]}" == "-m pip install --quiet --force-reinstall git+$URL@v0.1.0" \
       && "${calls[2]}" == "-m pip uninstall -qq -y ros-manifest" \
       && -f "$sb2/.make/repos-manifest.done" ]]; then
-    pass "the pin's version from another source: installed with --force-reinstall --no-deps, nothing uninstalled first"
+    pass "the pin's version from another source: installed with --force-reinstall and its dependencies (no --no-deps), nothing uninstalled first"
 else
     fail "force reinstall (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
@@ -158,7 +158,7 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
         fi
         sb="$(mk_ws)"
         printf 'print("stale")\nraise SystemExit(0)\n' > "$sb/json.py"
-        [[ "$want" == force ]] && opts="--force-reinstall --no-deps "
+        [[ "$want" == force ]] && opts="--force-reinstall "
         rc=0; out="$(REAL_PY="$RVENV/bin/python" run_make "$sb" install-repos-manifest)" || rc=$?
         if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet ${opts}git+$URL@v0.1.0" "$sb/pip.log" \
            && { if [[ "$want" == stale ]]; then grep -qxF -- "-m pip uninstall -qq -y repos-manifest" "$sb/pip.log"

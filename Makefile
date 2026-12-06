@@ -209,7 +209,8 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # local `pip install <checkout>`, a git install of another revision) it
 # would keep as "already satisfied", so a probe (REPOS_MANIFEST_PROBE)
 # reads the installed copy's direct_url.json and, for such a copy, the
-# install adds --force-reinstall --no-deps. Only what must go is removed:
+# install adds --force-reinstall (dependencies included: pip resolves and
+# installs them as for any install). Only what must go is removed:
 # before the install, an editable repos-manifest whose source directory no
 # longer exists (until #675 an editable install of a copy in this
 # repository; it is no working tool, so nothing is lost); after it, the
@@ -263,7 +264,7 @@ REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-m
 # candidate, so no uninstall comes first; the old name goes after. No stamp.
 REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
 # The pin: install first, then remove what must go (see above).
-REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall --no-deps) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
