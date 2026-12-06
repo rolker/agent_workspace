@@ -871,3 +871,24 @@ Gemini points dropped: the SRC install removing the stamp before pip -e (a later
 ### Findings
 - [ ] (suggestion; low likelihood: a dev machine where the main checkout's venv lacks the tool and the repos-manifest on PATH lives in a venv whose Python path is over ~124 characters with no space; tests only) The suites' wrapper read matches only the quoted form `'''exec' "<python>"`, but distlib quotes the path only when it has a space; a long path without one is written unquoted, so the read still yields /bin/sh. Handle the unquoted form too (first word after `'''exec' `), and add `line2` to mr_pick_python's locals (it leaks a global). Also found by Gemini — `.agent/scripts/tests/test_ros2_colcon.sh:2440`, `test_register_project.sh:1330`, `test_register_session_root.sh:404`
 - [ ] (suggestion; very low likelihood: `.venv/bin/repos-manifest` present but not executable, e.g. a manual chmod, with the pinned install intact) The probe checks the interpreter is executable but not the command itself, so it answers keep and pip leaves the mode as is; the adapter's `[ -x ]` check then still fails. Add `os.access(c, os.X_OK)` to `ok`. From Gemini — `Makefile` (REPOS_MANIFEST_PROBE)
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 21:31 -0500
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #710 at `28e16ca`
+**Sources**: 2 (Local Review @ `87cc2ce` (covers 28e16ca via bookkeeping; it cites Gemini as a second reader), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+CI: the newest workflow_dispatch run of validate.yml on feature/issue-675 is 47592607211 on 50f0ff7 (completed, success), two code rounds behind the head. The head 28e16ca has run 47598338505 (Validate Documentation, Lint (pre-commit), Validate Adapter Contract), none of them concluded at triage time. There are no GitHub reviews or comments.
+
+### Findings
+- [ ] (suggestion, Local Review @ 87cc2ce + Gemini) The test suites' wrapper read accepts only the quoted form `'''exec' "<python>"`. pip's distlib quotes the path only when it has a space (`enquote_executable`, scripts.py:73-74; the wrapper is written at :183), so a long path with no space is unquoted, and the read falls back to /bin/sh as the candidate. Also, `line2` is missing from `mr_pick_python`'s `local` line (test_ros2_colcon.sh:2416), so it leaks a global. Tests only: the Makefile probe parses the wrapper with `shlex.split` and handles both forms. Likelihood: low. It needs a dev machine where the main checkout's venv lacks the tool and the repos-manifest on PATH sits in a venv whose Python path is over ~127 characters with no space; the suite would then skip or pick the wrong Python, never touching production. Fix: take the first shell word after `'''exec' ` (quoted or not), and add `line2` to the locals — `.agent/scripts/tests/test_ros2_colcon.sh:2440`, `.agent/scripts/tests/test_register_project.sh:1330`, `.agent/scripts/tests/test_register_session_root.sh:404`
+- [ ] (suggestion, Local Review @ 87cc2ce + Gemini) The probe's `ok` checks that the command's interpreter is executable (`os.access(i[0], os.X_OK)`), but not `.venv/bin/repos-manifest` itself, so a non-executable command still gets "keep" and pip leaves its mode alone. The adapter's own `[ -x "$bin" ]` (ros2_colcon adapter.sh:1629) still refuses it, and `make install-repos-manifest` would not repair it. Likelihood: very low. It needs a manual chmod or a copy that drops modes, with the pinned install otherwise intact. Fix: add `os.access(c, os.X_OK)` to `ok` — `Makefile` (REPOS_MANIFEST_PROBE, line 275)
+
+### False positives
+- none
