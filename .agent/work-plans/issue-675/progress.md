@@ -892,3 +892,10 @@ CI: the newest workflow_dispatch run of validate.yml on feature/issue-675 is 475
 
 ### False positives
 - none
+
+## Checkpoint
+**When**: 2026-12-05 21:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (two valid, unlikely findings, each a line or two; fixed now per the Quality Standard)
