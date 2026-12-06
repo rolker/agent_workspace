@@ -4,14 +4,16 @@
 # at the version pinned in .agent/repos-manifest.version. Checks, against a
 # copy of the real Makefile in a sandbox whose venv python3 is a stub that
 # logs its arguments (no pip, no network):
-#   - the pinned install comes first: the recipe asks python whether
-#     repos-manifest is an editable install of a directory that is gone,
-#     uninstalls it only then, installs
-#     git+https://github.com/rolker/repos-manifest@v<pin>, and only after
-#     that uninstalls ros-manifest and writes the stamp; a failing install
-#     uninstalls nothing, so the working tool stays;
-#   - that probe, run by a real python3 (-I) against fake dist-info
-#     directories, picks out only a stale editable install;
+#   - the pinned install comes first: a probe (python3 -I) says what the
+#     installed repos-manifest needs; only a stale editable install is
+#     uninstalled before git+https://github.com/rolker/repos-manifest@v<pin>
+#     is installed, a copy of the pin's version from another source is
+#     installed over with --force-reinstall --no-deps, and only after the
+#     install is ros-manifest uninstalled and the stamp written; a failing
+#     install or probe uninstalls nothing, so the working tool stays;
+#   - that probe, run by a real python3 against fake dist-info
+#     directories: stale editable, live editable, the pinned tag, another
+#     revision or a local install at the pin's version, another version, none;
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
 #     nothing, a newer pin reinstalls at the new version;
 #   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
@@ -49,15 +51,16 @@ mk_ws() {  # a workspace-shaped repo: Makefile, pin, stub venv, setup-dev stamp
     printf '0.1.0\n' > "$sb/.agent/repos-manifest.version"
     touch "$sb/requirements.txt"
     # The stub python3 logs one line per call; FAIL_ON (texts separated by
-    # |) makes a call whose arguments contain one of them exit 1. "-c " in
-    # it makes the stale-editable check answer "no". With REAL_PY set, that
-    # check (python3 -I) runs in the real python REAL_PY names instead.
+    # |) makes a call whose arguments contain one of them exit 1. The
+    # probe (python3 -I) prints PROBE_OUT (stale, force; none means keep);
+    # with REAL_PY set, it runs in the real python REAL_PY names instead.
     cat > "$sb/.venv/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$(dirname "$0")/../../pip.log"
 if [[ -n "${REAL_PY:-}" && "${1:-}" == -I ]]; then exec "$REAL_PY" "$@"; fi
 IFS='|' read -ra pats <<< "${FAIL_ON:-}"
 for p in "${pats[@]}"; do [[ -n "$p" && "$*" == *"$p"* ]] && exit 1; done
+if [[ "${1:-}" == -I && -n "${PROBE_OUT:-}" ]]; then echo "$PROBE_OUT"; fi
 exit 0
 STUB
     chmod +x "$sb/.venv/bin/python3"
@@ -78,10 +81,10 @@ run_make() {  # <sb> [make args...]
 
 # ---- fresh install: order, pinned URL, stamp ----
 sb="$(mk_ws)"
-rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+rc=0; out="$(PROBE_OUT=stale run_make "$sb" install-repos-manifest)" || rc=$?
 mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
 if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 4 \
-      && "${calls[0]}" == "-I -c import json, os, sys, urllib.parse"*"direct_url.json"*"editable"* \
+      && "${calls[0]}" == "-I -c import json, os, sys, urllib.parse"*"direct_url.json"*" $URL v0.1.0" \
       && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
       && "${calls[2]}" == "-m pip install --quiet git+$URL@v0.1.0" \
       && "${calls[3]}" == "-m pip uninstall -qq -y ros-manifest" ]]; then
@@ -97,7 +100,7 @@ fi
 
 # ---- no stale editable: install first, repos-manifest is never uninstalled ----
 sb2="$(mk_ws)"
-rc=0; out="$(FAIL_ON="-c " run_make "$sb2" install-repos-manifest)" || rc=$?
+rc=0; out="$(PROBE_OUT=keep run_make "$sb2" install-repos-manifest)" || rc=$?
 mapfile -t calls < "$sb2/pip.log" 2>/dev/null || calls=()
 if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
       && "${calls[1]}" == "-m pip install --quiet git+$URL@v0.1.0" \
@@ -108,12 +111,35 @@ else
     fail "no stale editable (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
 
-# ---- the stale-editable probe itself, run by a real python3 ----
+# ---- the pin's version from another source: installed over, without deps ----
+sb2="$(mk_ws)"
+rc=0; out="$(PROBE_OUT=force run_make "$sb2" install-repos-manifest)" || rc=$?
+mapfile -t calls < "$sb2/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
+      && "${calls[1]}" == "-m pip install --quiet --force-reinstall --no-deps git+$URL@v0.1.0" \
+      && "${calls[2]}" == "-m pip uninstall -qq -y ros-manifest" \
+      && -f "$sb2/.make/repos-manifest.done" ]]; then
+    pass "the pin's version from another source: installed with --force-reinstall --no-deps, nothing uninstalled first"
+else
+    fail "force reinstall (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
+fi
+
+# ---- a failing probe stops the recipe before anything changes ----
+sb2="$(mk_ws)"
+rc=0; out="$(FAIL_ON="-I -c" run_make "$sb2" install-repos-manifest)" || rc=$?
+mapfile -t calls < "$sb2/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -ne 0 && "${#calls[@]}" -eq 1 && ! -e "$sb2/.make/repos-manifest.done" ]]; then
+    pass "a failing probe stops the recipe: no install, no uninstall, no stamp"
+else
+    fail "failing probe (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
+fi
+
+# ---- the probe itself, run by a real python3 ----
 # The probe text comes from the Makefile through make, as the recipe runs
 # it; a venv made --without-pip (no network) holds fake dist-info
-# directories. Only a stale editable install is uninstalled before the
-# install. A distribution with no Name and a json.py in the directory make
-# runs in (shadowing the probe's import without -I) change nothing.
+# directories. A distribution with no Name and a json.py in the directory
+# make runs in (which, without -I, would answer "stale" every time) change
+# nothing.
 RVENV="$SANDBOX/realvenv"
 if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
    && SITE="$("$RVENV/bin/python" -I -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
@@ -122,29 +148,35 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     mkdir -p "$SITE/noname-1.0.dist-info"
     printf 'Metadata-Version: 2.1\nVersion: 1.0\n' > "$SITE/noname-1.0.dist-info/METADATA"
     live="$(mkdir -p "$SANDBOX/live-checkout" && cd "$SANDBOX/live-checkout" && pwd -P)"
-    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: uninstall|keep>
-        local name="$1" du="$2" want="$3" sb rc out
+    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: stale|force|keep> [version]
+        local name="$1" du="$2" want="$3" ver="${4:-0.1.0}" sb rc out opts=""
         rm -rf "$DI"
         if [[ "$du" != none ]]; then
             mkdir -p "$DI"
-            printf 'Metadata-Version: 2.1\nName: repos-manifest\nVersion: 0.1.0\n' > "$DI/METADATA"
+            printf 'Metadata-Version: 2.1\nName: repos-manifest\nVersion: %s\n' "$ver" > "$DI/METADATA"
             printf '%s\n' "$du" > "$DI/direct_url.json"
         fi
         sb="$(mk_ws)"
-        printf 'raise SystemExit(0)\n' > "$sb/json.py"
+        printf 'print("stale")\nraise SystemExit(0)\n' > "$sb/json.py"
+        [[ "$want" == force ]] && opts="--force-reinstall --no-deps "
         rc=0; out="$(REAL_PY="$RVENV/bin/python" run_make "$sb" install-repos-manifest)" || rc=$?
-        if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet git+$URL@v0.1.0" "$sb/pip.log" \
-           && { if [[ "$want" == uninstall ]]; then grep -qxF -- "-m pip uninstall -qq -y repos-manifest" "$sb/pip.log"
+        if [[ "$rc" -eq 0 ]] && grep -qxF -- "-m pip install --quiet ${opts}git+$URL@v0.1.0" "$sb/pip.log" \
+           && { if [[ "$want" == stale ]]; then grep -qxF -- "-m pip uninstall -qq -y repos-manifest" "$sb/pip.log"
                 else ! grep -qxF -- "-m pip uninstall -qq -y repos-manifest" "$sb/pip.log"; fi; }; then
-            pass "probe with a real python3, $name: repos-manifest $([[ "$want" == uninstall ]] && echo "uninstalled first" || echo "not uninstalled")"
+            pass "probe with a real python3, $name: $want"
         else
             fail "probe, $name (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
         fi
     }
-    probe_case "stale editable" '{"url": "file:///nonexistent/tools/repos-manifest", "dir_info": {"editable": true}}' uninstall
-    probe_case "stale editable, %20 in its path" '{"url": "file:///nonexistent/a%20b", "dir_info": {"editable": true}}' uninstall
+    probe_case "stale editable" '{"url": "file:///nonexistent/tools/repos-manifest", "dir_info": {"editable": true}}' stale
+    probe_case "stale editable, %20 in its path" '{"url": "file:///nonexistent/a%20b", "dir_info": {"editable": true}}' stale
     probe_case "live editable" "{\"url\": \"file://$live\", \"dir_info\": {\"editable\": true}}" keep
-    probe_case "vcs install" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
+    probe_case "the pinned tag from the tool's repository" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
+    probe_case "the pinned tag, URL ending .git" "{\"url\": \"$URL.git\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
+    probe_case "the pin's version at another revision (main)" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"main\", \"commit_id\": \"abc\"}}" force
+    probe_case "the pin's version from a fork" "{\"url\": \"https://github.com/someone/repos-manifest\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" force
+    probe_case "the pin's version from a local non-editable install" "{\"url\": \"file://$live\", \"dir_info\": {}}" force
+    probe_case "another version at another revision" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"main\", \"commit_id\": \"abc\"}}" keep 0.0.9
     probe_case "none installed" none keep
     rm -rf "$DI"
 else
@@ -338,7 +370,7 @@ run_make "$sb" install-repos-manifest >/dev/null
 printf '0.2.0\n' > "$sb/.agent/repos-manifest.version"
 touch -d '+1 minute' "$sb/.agent/repos-manifest.version"
 : > "$sb/pip.log"
-rc=0; out="$(FAIL_ON="-c |pip install --quiet git+" run_make "$sb" install-repos-manifest)" || rc=$?
+rc=0; out="$(FAIL_ON="pip install --quiet" run_make "$sb" install-repos-manifest)" || rc=$?
 if [[ "$rc" -ne 0 && ! -e "$sb/.make/repos-manifest.done" ]] \
    && grep -qxF -- "-m pip install --quiet git+$URL@v0.2.0" "$sb/pip.log" \
    && ! grep -qF "uninstall" "$sb/pip.log"; then
@@ -357,7 +389,7 @@ fi
 
 # ---- a failing uninstall stops the recipe before the stamp ----
 sb="$(mk_ws)"
-rc=0; out="$(FAIL_ON="uninstall -qq -y repos-manifest" run_make "$sb" install-repos-manifest)" || rc=$?
+rc=0; out="$(PROBE_OUT=stale FAIL_ON="uninstall -qq -y repos-manifest" run_make "$sb" install-repos-manifest)" || rc=$?
 if [[ "$rc" -ne 0 && ! -f "$sb/.make/repos-manifest.done" ]] && ! grep -qF "pip install" "$sb/pip.log"; then
     pass "a failing uninstall of a stale editable install stops the recipe: no install, no stamp"
 else

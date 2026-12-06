@@ -203,8 +203,13 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # The pinned install runs before anything is removed, so an install that
 # fails (offline, GitHub down, a pin bump pulled with no network) leaves the
 # working tool in place: pip fetches and builds first, replaces the
-# installed repos-manifest only then (an editable install included), and
-# puts it back if the replacement fails. Only what must go is removed:
+# installed repos-manifest only then, and puts it back if the replacement
+# fails. pip replaces it when its version differs from the pin's or it is
+# an editable install; a copy of the pin's version from another source (a
+# local `pip install <checkout>`, a git install of another revision) it
+# would keep as "already satisfied", so a probe (REPOS_MANIFEST_PROBE)
+# reads the installed copy's direct_url.json and, for such a copy, the
+# install adds --force-reinstall --no-deps. Only what must go is removed:
 # before the install, an editable repos-manifest whose source directory no
 # longer exists (until #675 an editable install of a copy in this
 # repository; it is no working tool, so nothing is lost); after it, the
@@ -238,12 +243,16 @@ REPOS_MANIFEST_SRC ?=
 REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
 REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
 REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
-# Exits 0 only when repos-manifest is an editable install whose source
-# directory is gone (read from its direct_url.json); any other exit keeps it.
-# Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
+# Given the tool's URL and v<pin>, prints what the installed repos-manifest
+# needs, from its version and direct_url.json: "stale" (an editable install
+# whose source directory is gone: uninstall it first), "force" (the pin's
+# version from another source: reinstall) or "keep" (none, another
+# version, an editable install, or the pinned tag from the tool's
+# repository: a plain install is right). A failing probe stops the recipe
+# before anything changes. Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
 # cannot shadow a module it imports; .get, since a distribution's metadata
 # can lack a Name (a missing key warns from Python 3.12 on).
-REPOS_MANIFEST_STALE_EDITABLE = import json, os, sys, urllib.parse as u, importlib.metadata as m; d = [x for x in m.distributions() if (x.metadata.get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); sys.exit(0 if j.get(\"dir_info\", {}).get(\"editable\") and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else 1)
+REPOS_MANIFEST_PROBE = import json, os, sys, urllib.parse as u, importlib.metadata as m; url, rev = sys.argv[1:3]; d = [x for x in m.distributions() if (x.metadata.get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); e = j.get(\"dir_info\", {}).get(\"editable\"); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or e or d[0].version != rev[1:] or (j.get(\"vcs_info\", {}).get(\"requested_revision\") == rev and j.get(\"url\", \"\").removesuffix(\".git\") == url) else \"force\")
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
 # REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
 # anything is removed, as on the pinned path: that install can fail too
@@ -252,7 +261,7 @@ REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-m
 # candidate, so no uninstall comes first; the old name goes after. No stamp.
 REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
 # The pin: install first, then remove what must go (see above).
-REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && { ! $(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_STALE_EDITABLE)" || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet "git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall --no-deps) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
