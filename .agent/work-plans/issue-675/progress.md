@@ -775,3 +775,30 @@ There are no GitHub reviews or comments, and no check runs on the head itself. R
 - [x] (suggestion) REPOS_MANIFEST_PROBE fails (loudly, stopping the recipe) on a corrupt `direct_url.json` or a dist-info without METADATA (Python 3.10), which blocks the reinstall that would heal it; guard `x.metadata`, `dir_info`/`vcs_info`, and fall back to `force` on a JSON error — `Makefile` (REPOS_MANIFEST_PROBE)
 - [x] (suggestion) The version-floor refusal is tested only through `setup --manifest`; sync, setup-distro, status/validate and build call `_rc_check_resolver` too with no test of an under-floor tool — `.agent/scripts/tests/test_ros2_colcon.sh` (test_tool_version_floor)
 - [x] (suggestion) The manifest-work standing rule still defines manifest work as "the tool at `tools/repos-manifest`", which this PR removes — `.agent/knowledge/host_standing_rules.md:48` (deferred: no change: the line is history (an ended rule), as decided at the plan. Decided-by: host, owner may veto)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 20:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 3 of 3)
+
+**PR**: #710 at `8bb6f22c`
+**Addressed**: Local Review at `4beb09f` (2026-12-05 20:46 -05:00)
+**Commits**: eb95aaab, 817238fb, 8bb6f22c
+
+### Actions
+- [x] (must-fix) install-repos-manifest could not repair a missing or dead .venv/bin/repos-manifest at the pin: the probe answers force when the command is missing or its Python (the #! line's, or the one pip's #!/bin/sh wrapper execs) is not beside the venv's; make repair reruns the pinned install (make -W on the pin). Tests: real-python probe cases (missing command, stale #! line, wrapper to the venv's Python, wrapper to a gone Python, none installed with no command); make -n repair shows the install after the dev tools (fails without the -W line). Decided-by: host, owner may veto — `Makefile` (eb95aaab)
+- [x] (suggestion) a probe that cannot read the installed copy now answers force: metadata, dir_info and vcs_info guarded against None, and a failing probe makes the recipe say so and reinstall. Tests: stub (failing probe → --force-reinstall, stamp written), real python (corrupt direct_url.json, a list, dir_info null on the pinned tag → keep, vcs_info null, a dist-info with no METADATA beside the pinned tag → keep). Decided-by: host, owner may veto — `Makefile` (817238fb)
+- [x] (suggestion) table-driven under-floor test for sync, setup --distro (set up and new), validate and build: each fails naming version, floor and install step, and runs neither the tool's verb nor its status — `.agent/scripts/tests/test_ros2_colcon.sh` (8bb6f22c)
+- [x] (suggestion) host_standing_rules.md:48 — `.agent/knowledge/host_standing_rules.md:48` (deferred: no change, the line is history (an ended rule), as decided at the plan. Decided-by: host, owner may veto)
+
+### Checks
+- test_repos_manifest_install.sh: 52 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_register_project.sh: 456 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- No manifest-tool files changed, so no pytest run.
+
+### Notes
+- Scratch folders left in this worktree's .agent/scratchpad/ (git-ignored): tmp.69todiUkau and tmp.U80up4bWRv (removal denied in round 5), and tmp.eMMfTbzTgy (a make -n sandbox from this round); left for the host to remove.
