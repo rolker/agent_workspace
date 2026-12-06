@@ -66,7 +66,7 @@ help:
 	@echo "  make setup            Full setup (venv + pre-commit + repos-manifest resolver + git-bug)"
 	@echo "  make lint             Install and run pre-commit on all files"
 	@echo "  make validate         Check workspace configuration is valid"
-	@echo "  make repair           Fix stale venv/hooks after workspace rename"
+	@echo "  make repair           Fix stale venv/hooks/repos-manifest after workspace rename"
 	@echo "  make install-repos-manifest  Install the repos-manifest resolver at the pinned version into the venv (part of setup)"
 	@echo "                       (a local checkout, editable: make install-repos-manifest REPOS_MANIFEST_SRC=<path>; again without it goes back to the pin)"
 	@echo ""
@@ -134,10 +134,14 @@ validate:
 	python3 $(MAIN_ROOT)/.agent/scripts/validate_workspace.py --verbose
 	@$(MAIN_ROOT)/.agent/scripts/user_tier_install.sh --check
 
+# repair reinstalls the manifest tool too: its command's #! line names the
+# venv's Python by path, dead after a rename. -W reruns its install, whose
+# probe then reinstalls a pinned copy whose command runs another Python.
 repair: | $(STAMP)
-	@echo "--- Repairing venv and pre-commit hook ---"
+	@echo "--- Repairing venv, pre-commit hook and the repos-manifest resolver ---"
 	@$(LOCKED) '$(VENV_BIN)/python3 -m pip install --quiet --force-reinstall -r $(WS_ROOT)/requirements.txt && cd $(WS_ROOT) && $(PRE_COMMIT) install && rm -f $(STAMP)/setup-dev.done'
 	@$(MAKE) --no-print-directory $(STAMP)/setup-dev.done
+	@$(MAKE) --no-print-directory -W $(REPOS_MANIFEST_PIN) $(STAMP)/repos-manifest.done
 	@echo "✅ Repair complete. Run 'make validate' to verify."
 
 sync:
@@ -247,15 +251,21 @@ REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:
 # Given the tool's URL and v<pin>, prints what the installed repos-manifest
 # needs, from its version and direct_url.json: "stale" (an editable install
 # whose source directory is gone: uninstall it first), "force" (the pin's
-# version from another source: reinstall) or "keep" (none, another
+# version from another source, or the pinned tag whose command
+# .venv/bin/repos-manifest is missing or runs another Python: reinstall,
+# as pip, finding the pin "already satisfied", would not rewrite the
+# command, say after the workspace is renamed) or "keep" (none, another
 # version, an editable install, or the pinned tag from the tool's
-# repository: a plain install is right). Versions are compared as text, so
+# repository with its command beside the venv's Python: a plain install
+# is right). The command's Python is its #! line's, or, for the
+# #!/bin/sh wrapper pip writes when that path is long or has a space,
+# the one its second line execs. Versions are compared as text, so
 # the pin is X.Y.Z, the tool's own form (test_repos_manifest_install.sh
 # checks it). A failing probe stops the recipe before anything changes.
 # Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
 # cannot shadow a module it imports; .get, since a distribution's metadata
 # can lack a Name (a missing key warns from Python 3.12 on).
-REPOS_MANIFEST_PROBE = import json, os, sys, urllib.parse as u, importlib.metadata as m; url, rev = sys.argv[1:3]; d = [x for x in m.distributions() if (x.metadata.get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); e = j.get(\"dir_info\", {}).get(\"editable\"); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or e or d[0].version != rev[1:] or (j.get(\"vcs_info\", {}).get(\"requested_revision\") == rev and j.get(\"url\", \"\").removesuffix(\".git\") == url) else \"force\")
+REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; url, rev = sys.argv[1:3]; d = [x for x in m.distributions() if (x.metadata.get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); e = j.get(\"dir_info\", {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or e or d[0].version != rev[1:] or (j.get(\"vcs_info\", {}).get(\"requested_revision\") == rev and j.get(\"url\", \"\").removesuffix(\".git\") == url and ok) else \"force\")
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
 # REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
 # anything is removed, as on the pinned path: that install can fail too

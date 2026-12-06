@@ -14,6 +14,9 @@
 #   - that probe, run by a real python3 against fake dist-info
 #     directories: stale editable, live editable, the pinned tag, another
 #     revision or a local install at the pin's version, another version, none;
+#     the pinned tag whose command is missing or runs a Python that is gone
+#     (#! line or pip's #!/bin/sh wrapper) is reinstalled;
+#   - make repair reruns the pinned install;
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
 #     nothing, a newer pin reinstalls at the new version;
 #   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
@@ -84,7 +87,7 @@ sb="$(mk_ws)"
 rc=0; out="$(PROBE_OUT=stale run_make "$sb" install-repos-manifest)" || rc=$?
 mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
 if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 4 \
-      && "${calls[0]}" == "-I -c import json, os, sys, urllib.parse"*"direct_url.json"*" $URL v0.1.0" \
+      && "${calls[0]}" == "-I -c import json, os, "*"direct_url.json"*" $URL v0.1.0" \
       && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
       && "${calls[2]}" == "-m pip install --quiet git+$URL@v0.1.0" \
       && "${calls[3]}" == "-m pip uninstall -qq -y ros-manifest" ]]; then
@@ -139,7 +142,10 @@ fi
 # it; a venv made --without-pip (no network) holds fake dist-info
 # directories. A distribution with no Name and a json.py in the directory
 # make runs in (which, without -I, would answer "stale" every time) change
-# nothing.
+# nothing. The venv's bin/repos-manifest is written per case: by default
+# a command whose #! line is the venv's Python; missing, one whose #! line
+# is a Python that is gone (a renamed workspace), or pip's #!/bin/sh
+# wrapper exec'ing the venv's Python or one that is gone.
 RVENV="$SANDBOX/realvenv"
 if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
    && SITE="$("$RVENV/bin/python" -I -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
@@ -148,9 +154,18 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     mkdir -p "$SITE/noname-1.0.dist-info"
     printf 'Metadata-Version: 2.1\nVersion: 1.0\n' > "$SITE/noname-1.0.dist-info/METADATA"
     live="$(mkdir -p "$SANDBOX/live-checkout" && cd "$SANDBOX/live-checkout" && pwd -P)"
-    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: stale|force|keep> [version]
-        local name="$1" du="$2" want="$3" ver="${4:-0.1.0}" sb rc out opts=""
+    # pip's wrapper for a Python path that is long or has a space.
+    sh_wrap() { printf '#!/bin/sh\n%s\n%s\n' "'''exec' \"$1\" \"\$0\" \"\$@\"" "' '''"; }
+    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: stale|force|keep> [version] [command: good|none|stale|sh-good|sh-stale]
+        local name="$1" du="$2" want="$3" ver="${4:-0.1.0}" cmd="${5:-good}" sb rc out opts=""
         rm -rf "$DI"
+        rm -f "$RVENV/bin/repos-manifest"
+        case "$cmd" in
+            good) printf '#!%s\n' "$RVENV/bin/python3" > "$RVENV/bin/repos-manifest" ;;
+            stale) printf '#!%s\n' "$SANDBOX/old-workspace/.venv/bin/python3" > "$RVENV/bin/repos-manifest" ;;
+            sh-good) sh_wrap "$RVENV/bin/python3" > "$RVENV/bin/repos-manifest" ;;
+            sh-stale) sh_wrap "$SANDBOX/old workspace/.venv/bin/python3" > "$RVENV/bin/repos-manifest" ;;
+        esac
         if [[ "$du" != none ]]; then
             mkdir -p "$DI"
             printf 'Metadata-Version: 2.1\nName: repos-manifest\nVersion: %s\n' "$ver" > "$DI/METADATA"
@@ -173,6 +188,12 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     probe_case "live editable" "{\"url\": \"file://$live\", \"dir_info\": {\"editable\": true}}" keep
     probe_case "the pinned tag from the tool's repository" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
     probe_case "the pinned tag, URL ending .git" "{\"url\": \"$URL.git\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
+    PINNED="{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}"
+    probe_case "the pinned tag, its command missing" "$PINNED" force 0.1.0 none
+    probe_case "the pinned tag, its command's #! a Python that is gone (a renamed workspace)" "$PINNED" force 0.1.0 stale
+    probe_case "the pinned tag, pip's #!/bin/sh wrapper exec'ing the venv's Python" "$PINNED" keep 0.1.0 sh-good
+    probe_case "the pinned tag, pip's #!/bin/sh wrapper exec'ing a Python that is gone" "$PINNED" force 0.1.0 sh-stale
+    probe_case "none installed, no command" none keep 0.1.0 none
     probe_case "the pin's version at another revision (main)" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"main\", \"commit_id\": \"abc\"}}" force
     probe_case "the pin's version from a fork" "{\"url\": \"https://github.com/someone/repos-manifest\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" force
     probe_case "the pin's version from a local non-editable install" "{\"url\": \"file://$live\", \"dir_info\": {}}" force
@@ -438,6 +459,23 @@ elif [[ "$(printf '%s\n%s\n' "$(release "$pin")" "$(release "$floor")" | sort -V
     pass "the tracked pin $pin is at or above the adapter's floor $floor"
 else
     fail "the tracked pin $pin is below the adapter's floor $floor"
+fi
+
+# ---- make repair reruns the pinned install, over an up-to-date stamp ----
+# After a rename the command's #! line is dead; repair reruns the install
+# (make -W on the pin), whose probe then reinstalls it. Read with make -n,
+# as test_precommit_hook_path.sh reads repair, since repair's own steps
+# remake the venv.
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
+out="$(cd "$sb" && make -n --no-print-directory -f "$sb/Makefile" repair 2>&1)"
+req_line="$(grep -n -- "--force-reinstall -r $sb/requirements.txt" <<< "$out" | head -n 1 | cut -d: -f1)"
+pin_line="$(grep -n -F -- "\"git+$URL@\$pin\"" <<< "$out" | head -n 1 | cut -d: -f1)"
+if [[ -f "$sb/.make/repos-manifest.done" && -n "$req_line" && -n "$pin_line" && "$pin_line" -gt "$req_line" ]] \
+   && grep -qF -- "-I -c \"import json, os, shlex" <<< "$out"; then
+    pass "make repair reruns the pinned install with its probe, after the dev tools, though the stamp is up to date"
+else
+    fail "make repair (req_line=$req_line pin_line=$pin_line out=${out:0:400})"
 fi
 
 # ---- help names the variable ----
