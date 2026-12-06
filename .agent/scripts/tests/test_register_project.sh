@@ -1321,8 +1321,16 @@ MR_PY=""
 _common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
 _onpath_py=""
 _onpath="$(command -v repos-manifest 2>/dev/null || true)"
-if [ -n "$_onpath" ] && IFS= read -r _shebang < "$_onpath" && [[ "$_shebang" == '#!'* ]]; then
+# pip writes a #!/bin/sh wrapper when the Python's path is long or has a
+# space; its second line execs the Python ('''exec' "<python>" ...), read
+# as the Makefile's probe reads it.
+_line2=""
+if [ -n "$_onpath" ] && { IFS= read -r _shebang && IFS= read -r _line2 || true; } < "$_onpath" && [[ "$_shebang" == '#!'* ]]; then
     _shebang="${_shebang#\#!}"
+    if [[ "${_shebang%%[[:space:]]}" == /bin/sh && "$_line2" == "'''exec' \""* ]]; then
+        _line2="${_line2#"'''exec' \""}"
+        _shebang="${_line2%%\"*}"
+    fi
     case "$_shebang" in
         "/usr/bin/env "*) _onpath_py="$(command -v "${_shebang#/usr/bin/env }" 2>/dev/null || true)" ;;
         *) _onpath_py="$_shebang" ;;

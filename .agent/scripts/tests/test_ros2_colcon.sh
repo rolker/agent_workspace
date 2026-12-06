@@ -2433,8 +2433,16 @@ mr_pick_python() {
     common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
     [ -n "$common" ] && cands+=("${common%/.git}/.venv/bin/python3")
     onpath="$(command -v repos-manifest 2>/dev/null || true)"
-    if [ -n "$onpath" ] && IFS= read -r shebang < "$onpath" && [[ "$shebang" == '#!'* ]]; then
+    # pip writes a #!/bin/sh wrapper when the Python's path is long or has
+    # a space; its second line execs the Python ('''exec' "<python>" ...),
+    # read as the Makefile's probe reads it.
+    line2=""
+    if [ -n "$onpath" ] && { IFS= read -r shebang && IFS= read -r line2 || true; } < "$onpath" && [[ "$shebang" == '#!'* ]]; then
         shebang="${shebang#\#!}"
+        if [[ "${shebang%%[[:space:]]}" == /bin/sh && "$line2" == "'''exec' \""* ]]; then
+            line2="${line2#"'''exec' \""}"
+            shebang="${line2%%\"*}"
+        fi
         case "$shebang" in
             "/usr/bin/env "*) cands+=("$(command -v "${shebang#/usr/bin/env }" 2>/dev/null || true)") ;;
             *) cands+=("$shebang") ;;
