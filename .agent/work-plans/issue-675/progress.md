@@ -532,3 +532,34 @@ The three previous suggestions are resolved at the head: 81f78f35 (type name che
 ### Notes
 - Denied: an empirical pip probe in a scratch venv (editable replaced by a same-version install; failed install keeps the old one); the recipe relies on pip's documented replace-after-build and rollback instead.
 - Denied: removing the scratch venv and sandbox at .agent/scratchpad/tmp.69todiUkau and .agent/scratchpad/tmp.U80up4bWRv (git-ignored); left for the host to remove.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 19:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `446b53e6`
+**Depth**: Deep (reason: CI workflow change and governance files; whole-diff classification for a fix round)
+**Must-fix**: 0 | **Suggestions**: 3
+
+The previous entry's must-fix and two suggestions are resolved at the head. 500ca755: `REPOS_MANIFEST_SRC_SET`, a stripped copy, is now the test in every `$(if)`, and the exported value stays raw. 9eb7229c: the pinned install runs first, and ros-manifest is dropped after it. The CI suggestion was handled by the host with workflow_dispatch run 47588625717; it was still in progress at the time of this entry (Validate Documentation and Validate Adapter Contract passed, Lint still running).
+
+On pip's behaviour, I read pip 26.3's resolver.py and `install_given_reqs` (read only, no install run):
+- An installed copy is reinstalled when its version differs, or when it or the new candidate is editable. An editable install (as from tools/repos-manifest or `REPOS_MANIFEST_SRC`) and an older pin are therefore replaced.
+- Building happens during resolution, before anything is uninstalled. The uninstall rolls back on an install error. An offline run fails while resolving the git URL, so nothing is removed.
+- The assumption holds for every supported route. The exception is suggestion 1.
+
+I ran the stale-editable probe, taken from make, against the main venv read only. That venv's editable install points to tools/repos-manifest, which still exists there, so the probe exits 1 (keep). That is correct.
+
+Suites: test_repos_manifest_install passed 28 of 28.
+
+Cross-model ran in branch mode on the same head. Gemini completed. Codex failed: its input was 1.79M characters against a limit of 1.05M. Gemini's other points were dropped:
+- the probe missing a tools/ directory that git left behind: pip replaces an editable copy anyway, so the pre-uninstall is only belt and braces;
+- a directory at the tool path: dropped as in earlier rounds.
+
+### Findings
+- [ ] (suggestion) A non-editable repos-manifest of the pin's own version from another source (`pip install ~/src/repos-manifest`, or a git install of main) is not replaced: pip says "already satisfied" and the recipe stamps it as the pin. Before 9eb7229c, the uninstall forced the pinned build. The comment "replaces the installed repos-manifest" overclaims. Either extend the probe to compare direct_url.json's `vcs_info.requested_revision` with `v<pin>` and add `--force-reinstall --no-deps` on a mismatch, or say in the comment that such a copy is kept — `Makefile:204-208,249`
+- [ ] (suggestion) Make the probe robust and test it for real. `x.metadata["Name"]` warns on Python 3.14 for a dist-info without a Name, and will raise KeyError in a later Python; use `.get`. Run it with `python3 -I` so `PYTHONPATH` cannot shadow the venv. The suite's python3 stub never runs the probe, so add a hermetic case that runs the probe text from make with real python3 against a fake dist-info: stale editable, live editable, vcs, none — `Makefile:243`, `.agent/scripts/tests/test_repos_manifest_install.sh`
+- [ ] (suggestion) The `REPOS_MANIFEST_SRC` path still removes the stamp and uninstalls repos-manifest before `pip install -e`. That install can fail: build isolation fetches setuptools from PyPI, and the checkout may be broken. The comment "a local install, no network to lose" is wrong. Install first there too; pip replaces any copy with an editable candidate — `Makefile:245-247`
