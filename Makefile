@@ -240,7 +240,10 @@ REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
 REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
 # Exits 0 only when repos-manifest is an editable install whose source
 # directory is gone (read from its direct_url.json); any other exit keeps it.
-REPOS_MANIFEST_STALE_EDITABLE = import json, os, sys, urllib.parse as u, importlib.metadata as m; d = [x for x in m.distributions() if (x.metadata[\"Name\"] or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); sys.exit(0 if j.get(\"dir_info\", {}).get(\"editable\") and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else 1)
+# Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
+# cannot shadow a module it imports; .get, since a distribution's metadata
+# can lack a Name (a missing key warns from Python 3.12 on).
+REPOS_MANIFEST_STALE_EDITABLE = import json, os, sys, urllib.parse as u, importlib.metadata as m; d = [x for x in m.distributions() if (x.metadata.get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); sys.exit(0 if j.get(\"dir_info\", {}).get(\"editable\") and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else 1)
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
 # REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
 # anything is removed, as on the pinned path: that install can fail too
@@ -249,7 +252,7 @@ REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-m
 # candidate, so no uninstall comes first; the old name goes after. No stamp.
 REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
 # The pin: install first, then remove what must go (see above).
-REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && { ! $(VENV_BIN)/python3 -c "$(REPOS_MANIFEST_STALE_EDITABLE)" || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet "git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && { ! $(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_STALE_EDITABLE)" || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet "git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
