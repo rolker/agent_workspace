@@ -24,7 +24,7 @@
 #   - REPOS_MANIFEST_SRC installs first as well: a failing editable install
 #     uninstalls nothing;
 #   - a failing uninstall or install leaves no stamp.
-#   - the tracked .agent/repos-manifest.version is one bare version line,
+#   - the tracked .agent/repos-manifest.version is one bare X.Y.Z line,
 #     at or above the ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION.
 # The real install of the pinned tag is checked in CI (validate.yml,
 # validate-adapter-contract), where the network is used anyway.
@@ -408,11 +408,14 @@ else
     fail "failing install (rc=$rc stamp=$(ls "$sb/.make") out=${out:0:300})"
 fi
 
-# ---- the tracked pin: one bare version line, at or above the adapter's floor ----
+# ---- the tracked pin: one bare X.Y.Z line, at or above the adapter's floor ----
 # The tests above write their own pin; this reads the real one, so a
-# malformed pin (a leading v, a blank or second line) or one below the
+# malformed pin (a leading v, a blank or second line, a version not of
+# three parts) or one below the
 # ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION fails here, not after the
-# merge. Releases are compared as the adapter compares them: trailing .0
+# merge. Three parts, the form of the tool's own version: the Makefile's
+# probe compares the installed version with the pin as text, so a pin of
+# 0.2 would not match an installed 0.2.0. Releases are compared as the adapter compares them: trailing .0
 # parts dropped, then sort -V.
 PIN_FILE="$REAL_ROOT/.agent/repos-manifest.version"
 ADAPTER="$REAL_ROOT/.agent/project_types/ros2_colcon/adapter.sh"
@@ -423,10 +426,10 @@ else
     fail ".agent/repos-manifest.version is not tracked"
 fi
 pin="$(cat "$PIN_FILE" 2>/dev/null || true)"
-if [[ "$pin" =~ ^[0-9]+(\.[0-9]+)*$ ]] && [[ "$(cat "$PIN_FILE"; echo x)" == "$pin"$'\n'x ]]; then
-    pass "the tracked pin is one bare version line ($pin)"
+if [[ "$pin" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ "$(cat "$PIN_FILE"; echo x)" == "$pin"$'\n'x ]]; then
+    pass "the tracked pin is one bare X.Y.Z line ($pin)"
 else
-    fail "the tracked pin is not one bare version line: $(od -c "$PIN_FILE" 2>&1 | head -n 3 | tr '\n' '~')"
+    fail "the tracked pin is not one bare X.Y.Z line: $(od -c "$PIN_FILE" 2>&1 | head -n 3 | tr '\n' '~')"
 fi
 floor="$(sed -n 's/^_RC_MANIFEST_MIN_VERSION=\([0-9][0-9.]*\)$/\1/p' "$ADAPTER")"
 if [[ -z "$floor" ]]; then
