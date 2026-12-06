@@ -615,3 +615,37 @@ The PR has no reviews or comments. No check-run is on the head. The CI value com
 
 ### Notes
 - The scratch folders left by the last pass (.agent/scratchpad/tmp.69todiUkau, .agent/scratchpad/tmp.U80up4bWRv, git-ignored) are still there; their removal was denied then and is left to the host.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 20:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `491b23dd`
+**Depth**: Deep (reason: CI workflow change and governance files; whole-diff classification for a fix round)
+**Must-fix**: 0 | **Suggestions**: 3
+
+The previous entry's three suggestions are resolved at the head:
+- 302063c2: the `REPOS_MANIFEST_SRC` install now runs first, with no uninstall before it.
+- b3bbb843: the probe runs as `python3 -I`, reads Name with `.get`, and is tested with a real python.
+- 47c63cf7: `REPOS_MANIFEST_PROBE` answers stale, force or keep from direct_url.json against `v<pin>`.
+
+The probe matches what pip writes, checked in pip 26.3's source (read only):
+- `direct_url_from_link` drops the `git+` prefix and the `@rev`, so a pinned install records `url` https://github.com/rolker/repos-manifest with `requested_revision` v0.1.0.
+- The resolver reinstalls an installed copy whose version differs, or when it or the new candidate is editable; for a same-version non-editable copy it reports "already satisfied".
+- So "force" is needed exactly where the probe gives it, and the editable `REPOS_MANIFEST_SRC` install needs no prior uninstall.
+- `install_given_reqs` rolls back on a failed install.
+- Quoting inside `sh -c '...'` is sound: the probe text holds no `'`, `$`, backtick or `#`, and the real-python cases run the text from make.
+
+Suites: test_repos_manifest_install passed 41 of 41. Branch CI run 47588625717 on 446b53e passed all three jobs, as the host reported.
+
+Cross-model ran in branch mode on the same head. Gemini completed with "approve with suggestions". Codex failed: its input was 1.80M characters against a limit of 1.05M.
+
+Dropped as in earlier rounds: leading zeros in version segments, a directory at the tool path, and the `../escape` test not using `--manifest`. Also dropped: a relative `REPOS_MANIFEST_TEST_PYTHON`, because the nightly check passes an absolute path.
+
+### Findings
+- [ ] (suggestion) The probe compares versions as strings (`d[0].version != rev[1:]`). A pin written `0.1` against an installed `0.1.0` from another source gives "keep", pip then says "already satisfied", and the copy gets stamped. Either compare normalized versions or require three-part pins in the pin test. Also, on Python 3.10 `x.metadata` is None for a dist-info without METADATA, so `.get` raises and every run stops; guard it with `(x.metadata or {})` — `Makefile:255`
+- [ ] (suggestion) The force path uses `--force-reinstall --no-deps`. If the copy from another source had been installed without its dependencies, they stay missing and the stamp is still written. Drop `--no-deps`, or let pip check dependencies after the install — `Makefile:264`
+- [ ] (suggestion) The `--manifest` tool check sources the type's `adapter.sh` without the documented contract variables `WORKSPACE_ROOT` and `ADAPTER_TYPE_DIR`, under `set -u`. Today's adapters do not read them at source time, but one that did would fail as "could not be read". Set both inside the subshell — `.agent/scripts/register_project.sh:1059`
