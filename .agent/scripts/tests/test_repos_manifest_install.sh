@@ -127,12 +127,16 @@ else
     fail "force reinstall (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
 
-# ---- a failing probe stops the recipe before anything changes ----
+# ---- a failing probe answers force: the reinstall heals what it could not read ----
 sb2="$(mk_ws)"
 rc=0; out="$(FAIL_ON="-I -c" run_make "$sb2" install-repos-manifest)" || rc=$?
 mapfile -t calls < "$sb2/pip.log" 2>/dev/null || calls=()
-if [[ "$rc" -ne 0 && "${#calls[@]}" -eq 1 && ! -e "$sb2/.make/repos-manifest.done" ]]; then
-    pass "a failing probe stops the recipe: no install, no uninstall, no stamp"
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
+      && "${calls[1]}" == "-m pip install --quiet --force-reinstall git+$URL@v0.1.0" \
+      && "${calls[2]}" == "-m pip uninstall -qq -y ros-manifest" \
+      && -f "$sb2/.make/repos-manifest.done" \
+      && "$out" == *"repos-manifest: the installed copy could not be read (above); reinstalling it"* ]]; then
+    pass "a failing probe: said so, then the pinned tag is reinstalled (--force-reinstall), nothing uninstalled first"
 else
     fail "failing probe (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
@@ -199,6 +203,16 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     probe_case "the pin's version from a local non-editable install" "{\"url\": \"file://$live\", \"dir_info\": {}}" force
     probe_case "another version at another revision" "{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"main\", \"commit_id\": \"abc\"}}" keep 0.0.9
     probe_case "none installed" none keep
+    # What the probe cannot read: a corrupt or non-object direct_url.json
+    # answers force (the recipe's fallback); a dist-info with no METADATA
+    # beside the pinned tag changes nothing.
+    probe_case "a corrupt direct_url.json" '{not json' force
+    probe_case "a direct_url.json that is a list" '[]' force
+    probe_case "the pinned tag with a dir_info of null (read, not a crash)" "{\"url\": \"$URL\", \"dir_info\": null, \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}" keep
+    probe_case "the pin's version with a vcs_info of null" "{\"url\": \"$URL\", \"vcs_info\": null}" force
+    mkdir -p "$SITE/nometa-1.0.dist-info"
+    probe_case "the pinned tag, beside a dist-info with no METADATA" "$PINNED" keep
+    rm -rf "$SITE/nometa-1.0.dist-info"
     rm -rf "$DI"
 else
     fail "could not make a venv --without-pip for the probe cases (python3 -m venv)"
