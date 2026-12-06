@@ -396,14 +396,20 @@ _common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir
 _onpath_py=""
 _onpath="$(command -v repos-manifest 2>/dev/null || true)"
 # pip writes a #!/bin/sh wrapper when the Python's path is long or has a
-# space; its second line execs the Python ('''exec' "<python>" ...), read
-# as the Makefile's probe reads it.
+# space; its second line execs the Python ('''exec' <python> ..., the path
+# quoted only when it has a space), read as the Makefile's probe reads it:
+# the first word after '''exec' .
 _line2=""
 if [ -n "$_onpath" ] && { IFS= read -r _shebang && IFS= read -r _line2 || true; } < "$_onpath" && [[ "$_shebang" == '#!'* ]]; then
     _shebang="${_shebang#\#!}"
-    if [[ "${_shebang%%[[:space:]]}" == /bin/sh && "$_line2" == "'''exec' \""* ]]; then
-        _line2="${_line2#"'''exec' \""}"
-        _shebang="${_line2%%\"*}"
+    if [[ "${_shebang%%[[:space:]]}" == /bin/sh && "$_line2" == "'''exec' "* ]]; then
+        _line2="${_line2#"'''exec' "}"
+        if [[ "$_line2" == \"* ]]; then
+            _line2="${_line2#\"}"
+            _shebang="${_line2%%\"*}"
+        else
+            _shebang="${_line2%%[[:space:]]*}"
+        fi
     fi
     case "$_shebang" in
         "/usr/bin/env "*) _onpath_py="$(command -v "${_shebang#/usr/bin/env }" 2>/dev/null || true)" ;;

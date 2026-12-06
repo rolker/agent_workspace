@@ -2413,7 +2413,7 @@ test_repo_pin_two_layers() {
 MR_PY=""
 MR_SKIPPED=0
 mr_pick_python() {
-    local c onpath shebang common
+    local c onpath shebang line2 common
     local -a cands=()
     # The interpreter named by REPOS_MANIFEST_TEST_PYTHON (the nightly
     # check names the main checkout's venv Python): that one alone. It must
@@ -2434,14 +2434,20 @@ mr_pick_python() {
     [ -n "$common" ] && cands+=("${common%/.git}/.venv/bin/python3")
     onpath="$(command -v repos-manifest 2>/dev/null || true)"
     # pip writes a #!/bin/sh wrapper when the Python's path is long or has
-    # a space; its second line execs the Python ('''exec' "<python>" ...),
-    # read as the Makefile's probe reads it.
+    # a space; its second line execs the Python ('''exec' <python> ...,
+    # the path quoted only when it has a space), read as the Makefile's
+    # probe reads it: the first word after '''exec' .
     line2=""
     if [ -n "$onpath" ] && { IFS= read -r shebang && IFS= read -r line2 || true; } < "$onpath" && [[ "$shebang" == '#!'* ]]; then
         shebang="${shebang#\#!}"
-        if [[ "${shebang%%[[:space:]]}" == /bin/sh && "$line2" == "'''exec' \""* ]]; then
-            line2="${line2#"'''exec' \""}"
-            shebang="${line2%%\"*}"
+        if [[ "${shebang%%[[:space:]]}" == /bin/sh && "$line2" == "'''exec' "* ]]; then
+            line2="${line2#"'''exec' "}"
+            if [[ "$line2" == \"* ]]; then
+                line2="${line2#\"}"
+                shebang="${line2%%\"*}"
+            else
+                shebang="${line2%%[[:space:]]*}"
+            fi
         fi
         case "$shebang" in
             "/usr/bin/env "*) cands+=("$(command -v "${shebang#/usr/bin/env }" 2>/dev/null || true)") ;;
