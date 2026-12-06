@@ -427,3 +427,21 @@ The PR has no reviews or comments, and no check ran on the head. Commits 4dcfdfc
 
 ### Suites (each on its own)
 test_ros2_colcon 1861 passed, 0 failed, 0 skipped; test_register_project 453/0; test_register_session_root 100/0; test_repos_manifest_install 22/0; test_adapter 267/0; test_background_checks 308/0; test_fresh_clone_no_project 26/0; test_project_file 895/0; test_project_integration_audit 286/0; test_project_registry 423/0; test_script_tests_hook_scope 479/0; test_skill_paths 298/0; test_validate_workspace_stale 126/0; test_design_anchors 82/0; test_worktree_create exit 0 (no summary line). The scratch venv under .agent/scratchpad/ (git-ignored) is still there; its removal was denied in round 1.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 19:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a77eac346cea05da7, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #710 at `f5e961c1`
+**Depth**: Deep (reason: CI workflow change and governance files, 166 files)
+**Must-fix**: 0 | **Suggestions**: 3
+
+The four previous suggestions are resolved at the head: 9fbcb0d2 (main venv Python before a PATH copy, all three suites), 323ec8b0 (`REPOS_MANIFEST_SRC` needs a `pyproject.toml` before anything is uninstalled; test added), f1c6fa7f (`register_project.sh --manifest` runs the type's `registration_manifest_tool_check`, the adapter's `_rc_check_resolver`, in a subshell, a dry run too; tests for 0.0.9 refused both ways and the floor passing), 330d84a1 (comment). Suites run: test_repos_manifest_install 22/0, test_register_project 453/0, test_adapter 267/0. Cross-model: branch mode on the same head (GitHub refuses the PR diff, over 20,000 lines): gemini complete; codex failed (input 1.78M chars over its 1.05M limit). Gemini's must-fix (a `<type>` argument with `../` makes the dry run source an `adapter.sh` outside `.agent/project_types`) is taken as a suggestion: TYPE was already unvalidated (line 834 tests and a real run's setup sources the same path), and the path is named by the user running the command, with that user's rights, so no boundary is crossed. Dropped: leading-zero release segments (the tool prints a canonical version), `host_standing_rules.md:48` (history by host decision), a directory at the tool path (exit 126 is still refused).
+
+### Findings
+- [ ] (suggestion) validate `<type>` as a plain name (`^[A-Za-z0-9_][A-Za-z0-9_-]*$`) before any `.agent/project_types/$TYPE/...` path is read or sourced; the new floor check sources the type's `adapter.sh` on a dry run too — `.agent/scripts/register_project.sh:819`
+- [ ] (suggestion) a failing `--version` drops the tool's stderr, so an import or syntax error in a `REPOS_MANIFEST_SRC` checkout shows only "did not print its version" and the advice to reinstall the pin; keep its first stderr line in the message — `.agent/project_types/ros2_colcon/adapter.sh:1879`
+- [ ] (suggestion) `$(strip ...)` also collapses runs of blanks inside `REPOS_MANIFEST_SRC`, so a path with two spaces in a row is refused; strip only for the emptiness test and trim ends in the shell — `Makefile:228`
