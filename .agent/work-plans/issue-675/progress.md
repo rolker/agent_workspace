@@ -507,4 +507,28 @@ The three previous suggestions are resolved at the head: 81f78f35 (type name che
 ### Findings
 - [x] (must-fix) `REPOS_MANIFEST_SRC` of only blanks from the environment (`REPOS_MANIFEST_SRC="   " make install-repos-manifest`) now counts as set: `$(if)` strips the condition's text, not its expanded value, so the comment "The $(if)s below strip it to test for empty" is wrong. The check trims it to empty, `src=./` resolves to the make cwd, and the run refuses with "has no pyproject.toml" instead of installing the pin; under `make -f <ws>/Makefile` from a directory holding a `pyproject.toml`, it uninstalls repos-manifest and installs that directory editable. Fix: `REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))` used in every `$(if)` (export stays raw), and a test with a blank-only value in the environment — `Makefile:230-236`
 - [x] (suggestion) the pinned path uninstalls repos-manifest before `pip install git+...@v<pin>`; a pin bump pulled while offline (or GitHub down) leaves the venv with no tool, where it had a working one. Uninstall only on the `REPOS_MANIFEST_SRC` path, or after a failed install, or say in the recipe comment why the order is kept — `Makefile:236`
-- [ ] (suggestion) validate.yml has no pull_request trigger (predates this PR), so the new pinned-install CI steps first run after merge; run workflow_dispatch on `feature/issue-675` before merging — `.github/workflows/validate.yml`
+- [x] (suggestion) validate.yml has no pull_request trigger (predates this PR), so the new pinned-install CI steps first run after merge; run workflow_dispatch on `feature/issue-675` before merging — `.github/workflows/validate.yml` (deferred: no CI change in this PR (CI changes need the owner's yes); the host runs validate.yml on feature/issue-675 by workflow_dispatch before the merge question. Decided-by: host, owner may veto)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 19:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #710 at `9eb7229c`
+**Addressed**: Local Review at `0dfdcaf0` (2026-12-05 19:34 -05:00)
+**Commits**: 500ca755, 9eb7229c
+
+### Actions
+- [x] (must-fix) a REPOS_MANIFEST_SRC of blanks alone counted as set: the $(if)s now test REPOS_MANIFEST_SRC_SET, a stripped copy; the exported value stays raw; comment fixed; tests with a blank-only value in the environment (failed before the fix) and on the command line (make already strips that one) — `Makefile:228-234` (500ca755)
+- [x] (suggestion) pinned path now installs first: pip install of the pin runs before anything is removed; repos-manifest is uninstalled first only when it is an editable install whose source directory is gone (a python probe of direct_url.json), ros-manifest after the install; the comment says why; the REPOS_MANIFEST_SRC path is unchanged. Tests: order with a stale editable, order with none, a failed pin-bump install uninstalls nothing, a failing ros-manifest uninstall leaves no stamp. The suite drives the real recipe with a logging python3 stub, as its existing cases do (not make -n). The probe was also run by hand with a real python against fake dist-info: stale editable, stale with a %20 path -> uninstall; live editable and VCS install -> no uninstall. Decided-by: host, owner may veto — `Makefile:236-251` (9eb7229c)
+- [x] (suggestion) no pull_request trigger in validate.yml — `.github/workflows/validate.yml` (deferred: no CI change in this PR; the host runs the workflow on feature/issue-675 by workflow_dispatch before the merge question. Decided-by: host, owner may veto)
+
+### Checks
+- test_repos_manifest_install.sh: 28 passed, 0 failed
+- test_register_project.sh: 455 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- No manifest-tool files changed, so no pytest run.
+
+### Notes
+- Denied: an empirical pip probe in a scratch venv (editable replaced by a same-version install; failed install keeps the old one); the recipe relies on pip's documented replace-after-build and rollback instead.
+- Denied: removing the scratch venv and sandbox at .agent/scratchpad/tmp.69todiUkau and .agent/scratchpad/tmp.U80up4bWRv (git-ignored); left for the host to remove.
