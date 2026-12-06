@@ -2392,14 +2392,14 @@ names as Path 1).
 | Design later: kinds of work beyond coding issues (Path 2) | |
 | Design later: knowledge as a part of its own, in three tiers (Path 4) | |
 
-The parts with a roadmap of their own (ADR-0022): the manifest tool,
+The parts with a roadmap of their own (ADR-0022): an example part,
 whose checks are relative to its own directory, and the workspace's
 manifest support, whose checks are relative to this root. Both belong to
 Path 1.
 
 | Sub-roadmap | Root |
 |-------------|------|
-| `tools/repos-manifest/docs/roadmap.md` | `tools/repos-manifest` |
+| `parts/example/docs/roadmap.md` | `parts/example` |
 | `docs/manifest/roadmap.md` | . |
 
 Things set aside for good are under [Decided Against](#decided-against).

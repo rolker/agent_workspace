@@ -828,6 +828,13 @@ elif [ -d "$PROJECT_ROOT/configs/manifest" ] || [ -e "$PROJECT_ROOT/.repos-manif
 else
     TYPE="single_project"
 fi
+# A type is the name of a directory under .agent/project_types: refused
+# before any path is built from it, so ../x or a/b cannot reach a file
+# outside it (its adapter.sh is sourced for a --manifest check).
+if ! [[ "$TYPE" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]; then
+    echo "ERROR: '$TYPE' is not a project type name (letters, digits, _ and -, not starting with -)" >&2
+    final refused "choose a type" 1
+fi
 IS_PARENT=0
 [ "$TYPE" = "$REGISTRY_PARENT_TYPE" ] && IS_PARENT=1
 if [ "$IS_PARENT" -eq 0 ]; then
@@ -1041,6 +1048,27 @@ if [ -n "$MANIFEST" ]; then
     if [ ! -x "$TOOL_BIN" ] || [ -d "$TOOL_BIN" ]; then
         echo "ERROR: the manifest tool is not installed at $TOOL_BIN; run: make install-repos-manifest (from the workspace main checkout $ROOT)" >&2
         final refused "install the manifest tool, then re-run" 1
+    fi
+    # Installed, but one the type's setup will refuse (older than its
+    # version floor, say): the type's own check, the one its setup makes,
+    # when it defines registration_manifest_tool_check (its adapter.sh,
+    # sourced in a subshell; nothing of it reaches this script). It gets
+    # WORKSPACE_ROOT and ADAPTER_TYPE_DIR as the adapter dispatcher sets
+    # them, so an adapter that reads them when sourced works here too.
+    _tool_rc=0
+    _tool_why="$(
+        WORKSPACE_ROOT="$ROOT"
+        ADAPTER_TYPE_DIR="$ROOT/.agent/project_types/$TYPE"
+        export WORKSPACE_ROOT ADAPTER_TYPE_DIR
+        # shellcheck source=/dev/null
+        source "$ROOT/.agent/project_types/$TYPE/adapter.sh" >/dev/null 2>&1 \
+            || { echo "the adapter of type $TYPE ($ROOT/.agent/project_types/$TYPE/adapter.sh) could not be read"; exit 1; }
+        declare -F registration_manifest_tool_check >/dev/null || exit 0
+        registration_manifest_tool_check "$TOOL_BIN"
+    )" || _tool_rc=$?
+    if [ "$_tool_rc" -ne 0 ]; then
+        echo "ERROR: ${_tool_why:-the manifest tool at $TOOL_BIN cannot be used (the check of type $TYPE exited $_tool_rc)}" >&2
+        final refused "fix the manifest tool as above, then re-run" 1
     fi
 fi
 # --distro or --role without --manifest on a root the manifest tool set up,

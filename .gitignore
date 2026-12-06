@@ -66,7 +66,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# repos-manifest git-backed extends cache (tools/repos-manifest, #267)
+# repos-manifest git-backed extends cache (#267)
 .repos-manifest-cache/
 
 # CodeQL generated files

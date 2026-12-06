@@ -731,6 +731,8 @@ MLOG="$SANDBOX/mtool.log"
 mkdir -p "$WSM/.venv/bin"
 cat > "$WSM/.venv/bin/repos-manifest" <<EOF
 #!/usr/bin/env bash
+# --version prints the adapter's floor (its version check); not logged.
+[ "\${1:-}" = --version ] && { echo 0.1.0; exit 0; }
 echo "INIT_IN:\$(pwd -P) ARGS:\$*" >> "$MLOG"
 case "\${STUB_INIT:-made}" in
     early) echo "stub tool: refused, nothing set up" >&2; exit 1 ;;
@@ -1173,6 +1175,34 @@ for dry in "" --dry-run; do
         _ "$rc" "$out" "$WSN/.agent/projects.local" "$MG"
 done
 
+echo "TEST: --manifest: a manifest tool older than the type's version floor is refused before anything is written, a dry run too (issue 675)"
+# The type's own check (registration_manifest_tool_check, the adapter's
+# _rc_check_resolver): the dry run says what the real run's setup would.
+mkdir -p "$WSN/.venv/bin"
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.0.9; exit 0; }\necho "RAN:$*" >> "%s"\nexit 0\n' "$SANDBOX/oldtool.log" > "$WSN/.venv/bin/repos-manifest"
+chmod +x "$WSN/.venv/bin/repos-manifest"
+for dry in "" --dry-run; do
+    out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox $dry)"; rc=$?
+    check "an older tool, ${dry:-(real run)}: refused naming its version, the floor and make install-repos-manifest; no line, no root, the tool not run" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"the manifest tool at $3 is version 0.0.9; this adapter needs version 0.1.0 or newer; run: make install-repos-manifest"* && "$2" == *"STATUS=refused"* && "$2" != *"added the registry line"* ]] && ! grep -q "^gitform " "$4" 2>/dev/null && [ ! -e "$5" ] && [ ! -e "$6" ]' \
+        _ "$rc" "$out" "$WSN/.venv/bin/repos-manifest" "$WSN/.agent/projects.local" "$MG" "$SANDBOX/oldtool.log"
+done
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.1.0; exit 0; }\nexit 1\n' > "$WSN/.venv/bin/repos-manifest"
+out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+check "a tool at the floor: the dry run passes the check" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"this adapter needs version"* ]]' _ "$rc" "$out"
+# An adapter that reads WORKSPACE_ROOT and ADAPTER_TYPE_DIR when sourced
+# (under set -u) gets them as the adapter dispatcher sets them.
+cp "$WSN/.agent/project_types/ros2_colcon/adapter.sh" "$SANDBOX/rc_adapter.orig"
+printf '\nprintf "%%s|%%s\\n" "$WORKSPACE_ROOT" "$ADAPTER_TYPE_DIR" > "%s"\n' "$SANDBOX/adapter_env.log" >> "$WSN/.agent/project_types/ros2_colcon/adapter.sh"
+out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+wsn_p="$(cd "$WSN" && pwd -P)"
+check "an adapter reading WORKSPACE_ROOT and ADAPTER_TYPE_DIR when sourced: the check passes, with both set as the dispatcher sets them" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"could not be read"* ]] && [ "$(cat "$3")" = "$4|$4/.agent/project_types/ros2_colcon" ]' \
+    _ "$rc" "$out" "$SANDBOX/adapter_env.log" "$wsn_p"
+cp "$SANDBOX/rc_adapter.orig" "$WSN/.agent/project_types/ros2_colcon/adapter.sh"
+rm -f "$WSN/.venv/bin/repos-manifest"
+
 echo "TEST: --manifest on a registered name or path is refused (adoption keeps the line)"
 mkdir -p "$SANDBOX/mroots/known"
 echo "known  ros2_colcon  $SANDBOX/mroots/known" >> "$WSM/.agent/projects.local"
@@ -1279,33 +1309,63 @@ check "no line, no settings file, no root and no directory above it made, no KEP
 check "the rollback said it removed the root" has "$out" "removed $MRS (empty, made by setup)"
 
 # The tool route's registration test below ("a root the manifest tool set
-# up") runs THIS checkout's tools/repos-manifest/src, by the first python
-# that imports it and yaml (the main checkout's venv, else python3); with
-# none it is a failure where the resolver is meant to be present (a
-# repos-manifest on PATH, the main checkout's .venv/bin/repos-manifest, or
-# CI), a loud skip elsewhere.
-MR_SRC="$REAL_ROOT/tools/repos-manifest/src"
+# up") runs the installed repos-manifest (its own repository since #675),
+# by REPOS_MANIFEST_TEST_PYTHON when set (the nightly check's), else the
+# first python that imports it and yaml (the main checkout's venv, which
+# the adapter runs, then the python of a repos-manifest on PATH, else
+# python3); with none it is a failure
+# where the resolver is meant to be present (REPOS_MANIFEST_TEST_PYTHON
+# set, a repos-manifest on PATH, the main checkout's
+# .venv/bin/repos-manifest, or CI), a loud skip elsewhere.
 MR_PY=""
 _common="$(git -C "$REAL_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-for _py in ${_common:+"${_common%/.git}/.venv/bin/python3"} "$(command -v python3 2>/dev/null || true)"; do
+_onpath_py=""
+_onpath="$(command -v repos-manifest 2>/dev/null || true)"
+# pip writes a #!/bin/sh wrapper when the Python's path is long or has a
+# space; its second line execs the Python ('''exec' <python> ..., the path
+# quoted only when it has a space), read as the Makefile's probe reads it:
+# the first word after '''exec' .
+_line2=""
+if [ -n "$_onpath" ] && { IFS= read -r _shebang && IFS= read -r _line2 || true; } < "$_onpath" && [[ "$_shebang" == '#!'* ]]; then
+    _shebang="${_shebang#\#!}"
+    if [[ "${_shebang%%[[:space:]]}" == /bin/sh && "$_line2" == "'''exec' "* ]]; then
+        _line2="${_line2#"'''exec' "}"
+        if [[ "$_line2" == \"* ]]; then
+            _line2="${_line2#\"}"
+            _shebang="${_line2%%\"*}"
+        else
+            _shebang="${_line2%%[[:space:]]*}"
+        fi
+    fi
+    case "$_shebang" in
+        "/usr/bin/env "*) _onpath_py="$(command -v "${_shebang#/usr/bin/env }" 2>/dev/null || true)" ;;
+        *) _onpath_py="$_shebang" ;;
+    esac
+fi
+if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ]; then
+    _cands=("$REPOS_MANIFEST_TEST_PYTHON")
+else
+    _cands=(${_common:+"${_common%/.git}/.venv/bin/python3"} ${_onpath_py:+"$_onpath_py"} "$(command -v python3 2>/dev/null || true)")
+fi
+for _py in "${_cands[@]}"; do
     [ -n "$_py" ] && [ -x "$_py" ] || continue
-    if PYTHONPATH="$MR_SRC" "$_py" -c 'import sys, yaml, repos_manifest; sys.exit(0 if repos_manifest.__file__.startswith(sys.argv[1] + "/") else 3)' "$MR_SRC" 2>/dev/null; then
+    if (cd / && "$_py" -E -c 'import yaml, repos_manifest') 2>/dev/null; then
         MR_PY="$_py"; break
     fi
 done
 if [ -n "$MR_PY" ]; then
     mkdir -p "$WS/.venv/bin"
-    printf '#!/usr/bin/env bash\nPYTHONPATH=%q exec %q -m repos_manifest.cli "$@"\n' "$MR_SRC" "$MR_PY" > "$WS/.venv/bin/repos-manifest"
+    printf '#!/usr/bin/env bash\nexec %q -m repos_manifest.cli "$@"\n' "$MR_PY" > "$WS/.venv/bin/repos-manifest"
     chmod +x "$WS/.venv/bin/repos-manifest"
     # python3 beside the tool, as in the venv make install-repos-manifest
     # makes: the tool route's validate reads status's document with it.
     ln -sf "$MR_PY" "$WS/.venv/bin/python3"
 else
-    if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
+    if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ] || command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_common" ] && [ -x "${_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        fail "no python imports both yaml and $MR_SRC, though the resolver is meant to be present here"
+        fail "no python imports both yaml and repos_manifest, though the resolver is meant to be present here (${REPOS_MANIFEST_TEST_PYTHON:+REPOS_MANIFEST_TEST_PYTHON is $REPOS_MANIFEST_TEST_PYTHON; }install it with make install-repos-manifest from the main checkout)"
     else
-        echo "  SKIPPED: PyYAML not importable with this checkout's resolver source ($MR_SRC)"
+        echo "  SKIPPED: no python imports both yaml and repos_manifest; install the tool (make install-repos-manifest)"
     fi
 fi
 
@@ -1316,6 +1376,19 @@ cp "$WS/.agent/project_types/single_project/adapter.sh" "$WS/.agent/project_type
 out="$(reg "$WS" "$(make_proj rho)" bare_type)"; rc=$?
 check "refused, naming the missing file" bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"registration.conf is missing or invalid"* ]]' _ "$rc" "$out"
 rm -rf "$WS/.agent/project_types/bare_type"
+
+echo "TEST: a type that is not a plain name (../x) is refused before any path is built from it (issue 675)"
+mkdir -p "$WS/.agent/escape"
+cp "$WS/.agent/project_types/single_project/adapter.sh" "$WS/.agent/escape/adapter.sh"
+cp "$WS/.agent/project_types/single_project/registration.conf" "$WS/.agent/escape/registration.conf" 2>/dev/null || true
+printf ': > %q\n' "$SANDBOX/escape.sourced" >> "$WS/.agent/escape/adapter.sh"
+for dry in "" --dry-run; do
+    out="$(reg "$WS" "$(make_proj "esc${dry:+d}")" ../escape $dry)"; rc=$?
+    check "../escape ${dry:-(real run)}: refused as no type name, nothing sourced, no line" \
+        bash -c '[ "$1" -eq 1 ] && [[ "$2" == *"'"'"'../escape'"'"' is not a project type name"* && "$2" == *"STATUS=refused"* ]] && [ ! -e "$3" ] && ! grep -q "^esc" "$4"' \
+        _ "$rc" "$out" "$SANDBOX/escape.sourced" "$WS/.agent/projects.local"
+done
+rm -rf "$WS/.agent/escape"
 
 # ------------------------------------------------------------ remove ---
 echo "TEST: --remove refuses live worktrees, then removes the line and the file, not the project"
@@ -1626,7 +1699,7 @@ fi
 echo "TEST: a root the manifest tool set up, in no git repository (issue 503): type detected, the gate passes, no role= or distro="
 # Its config.yaml is the tool's shape (the manifest, the layout, the
 # distros: validate runs the real status, which reads it); its resolved
-# files are written by THIS checkout's resolver (MR_PY, found above); each
+# files are written by the installed resolver (MR_PY, found above); each
 # repo is a git clone of a local repository at <root>/<distro>/<layer>/src.
 if [ -n "$MR_PY" ]; then
     TS="$(mktemp -d -p "$SANDBOX")"
@@ -1642,7 +1715,7 @@ if [ -n "$MR_PY" ]; then
     printf 'format: 1\ndistros: [fakefox]\nlayers: [core]\nrepositories:\n  pkg_u:\n    type: git\n    url: file://%s\n    version: main\n  pkg_a:\n    type: git\n    url: file://%s\n    version: main\n    layer: core\n' \
         "$TS/remote/pkg_u" "$TS/remote/pkg_a" > "$TS/m.manifest.yaml"
     printf 'manifest: ../m.manifest.yaml\nlayout: distro-dirs\ndistros:\n  fakefox: {}\n' > "$TROOT/.repos-manifest/config.yaml"
-    (cd "$TS" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve --manifest m.manifest.yaml \
+    (cd "$TS" && "$MR_PY" -m repos_manifest.cli resolve --manifest m.manifest.yaml \
         --distro fakefox --out "$TROOT/.repos-manifest/resolved/fakefox" >/dev/null)
     gitq clone --quiet "file://$TS/remote/pkg_u" "$TROOT/fakefox/src/pkg_u"
     gitq clone --quiet "file://$TS/remote/pkg_a" "$TROOT/fakefox/core/src/pkg_a"
@@ -1682,7 +1755,7 @@ if [ -n "$MR_PY" ]; then
         "$TS/remote/pkg_a" > "$TS/m2.manifest.yaml"
     printf 'manifest: ../m2.manifest.yaml\nlayout: distro-dirs\ndistros:\n  fakefox: {}\n  fakefox2: {}\n' > "$T2/.repos-manifest/config.yaml"
     for _d in fakefox fakefox2; do
-        (cd "$TS" && PYTHONPATH="$MR_SRC" "$MR_PY" -m repos_manifest.cli resolve --manifest m2.manifest.yaml \
+        (cd "$TS" && "$MR_PY" -m repos_manifest.cli resolve --manifest m2.manifest.yaml \
             --distro "$_d" --out "$T2/.repos-manifest/resolved/$_d" >/dev/null)
         gitq clone --quiet "file://$TS/remote/pkg_a" "$T2/$_d/core/src/pkg_a"
     done
@@ -1791,11 +1864,11 @@ if [ -n "$MR_PY" ]; then
         echo "  SKIPPED: vcs is not on PATH; the real tool's sync needs it"
     fi
 else
-    if command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
+    if [ -n "${REPOS_MANIFEST_TEST_PYTHON:-}" ] || command -v repos-manifest >/dev/null 2>&1 || [ -n "${CI:-}" ] \
         || { [ -n "$_common" ] && [ -x "${_common%/.git}/.venv/bin/repos-manifest" ]; }; then
-        fail "no python imports both yaml and $MR_SRC, though the resolver is meant to be present here"
+        fail "no python imports both yaml and repos_manifest, though the resolver is meant to be present here (${REPOS_MANIFEST_TEST_PYTHON:+REPOS_MANIFEST_TEST_PYTHON is $REPOS_MANIFEST_TEST_PYTHON; }install it with make install-repos-manifest from the main checkout)"
     else
-        echo "  SKIPPED: PyYAML not importable with this checkout's resolver source ($MR_SRC)"
+        echo "  SKIPPED: no python imports both yaml and repos_manifest; install the tool (make install-repos-manifest)"
     fi
 fi
 

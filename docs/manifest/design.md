@@ -4,8 +4,8 @@ How this workspace uses the manifest tool, repos-manifest, to set up, update and
 project made of many repos. The tool's own documents do not mention the workspace and are
 not repeated here:
 
-- the format: [`tools/repos-manifest/docs/spec.md`](../../tools/repos-manifest/docs/spec.md)
-- the tools: [`tools/repos-manifest/docs/design.md`](../../tools/repos-manifest/docs/design.md)
+- the format: [`docs/spec.md`](https://github.com/rolker/repos-manifest/blob/main/docs/spec.md) in the tool's repository
+- the tools: [`docs/design.md`](https://github.com/rolker/repos-manifest/blob/main/docs/design.md) in the tool's repository
 
 The order of work is in [roadmap.md](roadmap.md). The tool's code, command and directory
 carry the name repos-manifest.
@@ -443,8 +443,10 @@ tool route the worktree's `.worktree-repos` header records the distro its creati
 
 ### Installing the resolver
 
-`make install-repos-manifest`, which `make setup` includes, installs `tools/repos-manifest`
-editable into the workspace's shared `.venv` in the main checkout. The adapter runs
+`make install-repos-manifest`, which `make setup` includes, installs the pinned release of the
+tool (`.agent/repos-manifest.version`, from its repository, rolker/repos-manifest) into the
+workspace's shared `.venv` in the main checkout; the adapter refuses a tool older than its
+version floor (`_RC_MANIFEST_MIN_VERSION`), naming that target. The adapter runs
 `.venv/bin/repos-manifest` from there and does not look on `PATH`.
 
 ## The design we are working towards
@@ -697,10 +699,10 @@ checkout, in the way the tool's design gives for changing them after `init`.
 
 ### Installing the tool
 
-`make install-repos-manifest`, part of `make setup`, installs the tool from
-`tools/repos-manifest` into the workspace's shared `.venv`. That stays until the tool lives in
-its own repo and is published as a package; the workspace then installs it as it installs
-its other tools.
+`make install-repos-manifest`, part of `make setup`, installs the pinned release of the tool
+from its own repository (rolker/repos-manifest, the version in `.agent/repos-manifest.version`)
+into the workspace's shared `.venv` (#675). The pin is a git tag until the tool is published
+as a package (rolker/repos-manifest#8); the workspace then installs it from there.
 
 ### Retiring the bootstrap route
 
