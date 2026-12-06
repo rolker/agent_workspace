@@ -226,7 +226,7 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # made absolute from the directory make runs in (as ./<path>, with no
 # CDPATH, so neither a CDPATH entry nor `-` for the last directory is
 # taken instead), and one that is not a directory, or has no
-# pyproject.toml, stops the recipe before anything is uninstalled.
+# pyproject.toml, stops the recipe before pip runs.
 REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
 REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
 REPOS_MANIFEST_SRC ?=
@@ -242,9 +242,12 @@ REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:
 # directory is gone (read from its direct_url.json); any other exit keeps it.
 REPOS_MANIFEST_STALE_EDITABLE = import json, os, sys, urllib.parse as u, importlib.metadata as m; d = [x for x in m.distributions() if (x.metadata[\"Name\"] or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); sys.exit(0 if j.get(\"dir_info\", {}).get(\"editable\") and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else 1)
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
-# REPOS_MANIFEST_SRC: checked, then the old installs removed and the
-# checkout installed editable (a local install, no network to lose); no stamp.
-REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(REPOS_MANIFEST_DROP_OLD_NAME) && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src"
+# REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
+# anything is removed, as on the pinned path: that install can fail too
+# (build isolation fetches the build backend from PyPI, or the checkout is
+# broken), and pip replaces any installed repos-manifest for an editable
+# candidate, so no uninstall comes first; the old name goes after. No stamp.
+REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
 # The pin: install first, then remove what must go (see above).
 REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && { ! $(VENV_BIN)/python3 -c "$(REPOS_MANIFEST_STALE_EDITABLE)" || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet "git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)

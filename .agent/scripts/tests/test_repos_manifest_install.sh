@@ -16,7 +16,9 @@
 #     runs and leaves no stamp, so a plain run goes back to the pin; the
 #     path is stripped, made absolute and taken as it is (spaces, shell
 #     characters), and one that is no directory or has no pyproject.toml
-#     is refused before any uninstall; one of blanks alone counts as unset;
+#     is refused before pip runs; one of blanks alone counts as unset;
+#   - REPOS_MANIFEST_SRC installs first as well: a failing editable install
+#     uninstalls nothing;
 #   - a failing uninstall or install leaves no stamp.
 #   - the tracked .agent/repos-manifest.version is one bare version line,
 #     at or above the ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION.
@@ -136,15 +138,27 @@ mkcheckout "$SANDBOX/checkout/repos-manifest"
 srcdir="$(cd "$SANDBOX/checkout/repos-manifest" && pwd -P)"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/checkout/repos-manifest")" || rc=$?
 mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
-if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 \
-      && "${calls[1]}" == "-m pip uninstall -qq -y repos-manifest" \
-      && "${calls[2]}" == "-m pip install --quiet -e $srcdir" ]]; then
-    pass "REPOS_MANIFEST_SRC installs that path editable, even over an up-to-date stamp"
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 2 \
+      && "${calls[0]}" == "-m pip install --quiet -e $srcdir" \
+      && "${calls[1]}" == "-m pip uninstall -qq -y ros-manifest" ]]; then
+    pass "REPOS_MANIFEST_SRC installs that path editable first, even over an up-to-date stamp, then drops ros-manifest"
 else
     fail "REPOS_MANIFEST_SRC (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
 if [[ ! -e "$sb/.make/repos-manifest.done" ]]; then
     pass "REPOS_MANIFEST_SRC leaves no stamp"
+else
+    fail "REPOS_MANIFEST_SRC left the stamp"
+fi
+# A failing editable install uninstalls nothing: the installed tool stays.
+sb2="$(mk_ws)"
+run_make "$sb2" install-repos-manifest >/dev/null
+: > "$sb2/pip.log"
+rc=0; out="$(FAIL_ON="pip install --quiet -e" run_make "$sb2" install-repos-manifest REPOS_MANIFEST_SRC="$SANDBOX/checkout/repos-manifest")" || rc=$?
+if [[ "$rc" -ne 0 && ! -e "$sb2/.make/repos-manifest.done" ]] \
+   && grep -qxF -- "-m pip install --quiet -e $srcdir" "$sb2/pip.log" \
+   && ! grep -qF "uninstall" "$sb2/pip.log"; then
+    pass "REPOS_MANIFEST_SRC whose editable install fails uninstalls nothing: the tool stays"
 else
     fail "REPOS_MANIFEST_SRC left the stamp"
 fi
@@ -166,7 +180,7 @@ mkcheckout "$odd"
 odd="$(cd "$odd" && pwd -P)"
 sb="$(mk_ws)"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="  $odd  ")" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $odd" ]]; then
+if [[ "$rc" -eq 0 ]] && [[ "$(head -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $odd" ]]; then
     pass "REPOS_MANIFEST_SRC with a space, a quote, \$ and ; and blanks around it: installed as that one path"
 else
     fail "odd REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
@@ -177,7 +191,7 @@ mkcheckout "$two"
 two="$(cd "$two" && pwd -P)"
 sb="$(mk_ws)"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=" $two ")" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $two" ]]; then
+if [[ "$rc" -eq 0 ]] && [[ "$(head -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $two" ]]; then
     pass "REPOS_MANIFEST_SRC with two blanks in a row: kept as they are"
 else
     fail "double-blank REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
@@ -185,7 +199,7 @@ fi
 sb="$(mk_ws)"
 mkcheckout "$sb/rel/repos-manifest"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
+if [[ "$rc" -eq 0 ]] && [[ "$(head -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
     pass "a relative REPOS_MANIFEST_SRC is made absolute from where make runs"
 else
     fail "relative REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
@@ -197,7 +211,7 @@ fi
 sb="$(mk_ws)"
 mkcheckout "$sb/rel/repos-manifest" "$SANDBOX/cdp/rel/repos-manifest" "$SANDBOX/cdp/only/repos-manifest"
 rc=0; out="$(CDPATH="$SANDBOX/cdp" run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
+if [[ "$rc" -eq 0 ]] && [[ "$(head -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/rel/repos-manifest" && pwd -P)" ]]; then
     pass "with CDPATH exported, a relative REPOS_MANIFEST_SRC is still taken from where make runs"
 else
     fail "CDPATH, relative path present (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
@@ -215,7 +229,7 @@ fi
 sb="$(mk_ws)"
 mkcheckout "$sb/-"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=-)" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/-" && pwd -P)" ]]; then
+if [[ "$rc" -eq 0 ]] && [[ "$(head -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $(cd "$sb/-" && pwd -P)" ]]; then
     pass "REPOS_MANIFEST_SRC=- is the directory named -, not the last directory"
 else
     fail "REPOS_MANIFEST_SRC=- (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
