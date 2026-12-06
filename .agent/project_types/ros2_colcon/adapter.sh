@@ -1868,7 +1868,7 @@ _rc_version_release() {
 # (_rc_venv_python_why), with the step that makes the venv again.
 _RC_RESOLVER_OK=""
 _rc_check_resolver() {
-    local bin="$1" out rc=0 got rel floor lowest fix
+    local bin="$1" out rc=0 got rel floor lowest fix errf="" err="" errpart=""
     _RC_RESOLVER_WHY=""
     [ -n "$_RC_RESOLVER_OK" ] && [ "$_RC_RESOLVER_OK" = "$bin" ] && return 0
     fix="run: make install-repos-manifest (from the workspace main checkout)"
@@ -1876,7 +1876,15 @@ _rc_check_resolver() {
         _RC_RESOLVER_WHY="the manifest tool is not installed at $bin; $fix"
         return 1
     fi
-    out="$(_rc_nofd "$bin" --version 2>/dev/null)" || rc=$?
+    # Its stderr kept apart: on a failure its last non-blank line (where a
+    # Python traceback names the error, an import error in a
+    # REPOS_MANIFEST_SRC checkout, say) goes into the message.
+    errf="$(mktemp 2>/dev/null)" || errf=""
+    out="$(_rc_nofd "$bin" --version 2>"${errf:-/dev/null}")" || rc=$?
+    if [ -n "$errf" ]; then
+        err="$(grep -v '^[[:space:]]*$' "$errf" 2>/dev/null | tail -n 1 | cut -c 1-300)" || err=""
+        rm -f "$errf"
+    fi
     out="${out%%$'\n'*}"
     # A tool that could not run because the venv's Python beside it, its
     # interpreter, is gone (exit 127): installing the tool again cannot
@@ -1886,8 +1894,9 @@ _rc_check_resolver() {
         _RC_RESOLVER_WHY="the manifest tool is at $bin, but $_RC_RESOLVER_WHY"
         return 1
     fi
+    [ -z "$err" ] || errpart="; its last line on stderr: '$err'"
     if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*(([0-9]+(\.[0-9]+)*)((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?(\+[A-Za-z0-9.]+)?)[[:space:]]*$ ]]; then
-        _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
+        _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}$errpart); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
         return 1
     fi
     got="${BASH_REMATCH[1]}"

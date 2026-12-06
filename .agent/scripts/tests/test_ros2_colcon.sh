@@ -5299,6 +5299,12 @@ test_tool_version_floor() {
     rc=0; out="$(STUB_VERSION="" STUB_VERSION_EXIT=2 run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
     assert_eq "--version fails (an old tool without it): exit 1" "1" "$rc"
     assert_contains "--version fails: said so" "did not print its version (\`--version\` exited 2); this adapter needs version 0.1.0 or newer" "$out"
+    # A tool that fails with a traceback (an import error in a
+    # REPOS_MANIFEST_SRC checkout, say): its last stderr line is named.
+    rc=0; out="$(STUB_VERSION="" STUB_VERSION_EXIT=1 STUB_VERSION_ERR='Traceback (most recent call last):\n  File "cli.py", line 3, in <module>\nModuleNotFoundError: No module named '"'"'yaml'"'"'\n' run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
+    assert_eq "--version fails with a traceback: exit 1" "1" "$rc"
+    assert_contains "--version fails with a traceback: its last stderr line named" \
+        "did not print its version (\`--version\` exited 1; its last line on stderr: 'ModuleNotFoundError: No module named 'yaml''); this adapter needs version 0.1.0 or newer" "$out"
     mv "$sb/.venv/bin/repos-manifest" "$sb/repos-manifest.aside"
     rc=0; out="$(run_fresh setup --manifest m/m.yaml --distro fakefox 2>&1)" || rc=$?
     mv "$sb/repos-manifest.aside" "$sb/.venv/bin/repos-manifest"
@@ -5340,8 +5346,10 @@ make_manifest_stub() {  # <sb>
     cat > "$sb/.venv/bin/repos-manifest" <<EOF
 #!/usr/bin/env bash
 # --version: STUB_VERSION, default the adapter's floor (its version check);
-# STUB_VERSION_EXIT, its exit status (default 0). Not logged.
+# STUB_VERSION_EXIT, its exit status (default 0); STUB_VERSION_ERR, printed
+# on stderr first (printf %b). Not logged.
 if [ "\${1:-}" = --version ]; then
+    [ -z "\${STUB_VERSION_ERR:-}" ] || printf '%b\n' "\$STUB_VERSION_ERR" >&2
     printf '%s\n' "\${STUB_VERSION-0.1.0}"
     exit "\${STUB_VERSION_EXIT:-0}"
 fi
