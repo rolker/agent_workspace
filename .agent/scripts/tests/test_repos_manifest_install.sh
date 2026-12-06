@@ -15,7 +15,8 @@
 #     directories: stale editable, live editable, the pinned tag, another
 #     revision or a local install at the pin's version, another version, none;
 #     the pinned tag whose command is missing or runs a Python that is gone
-#     (#! line or pip's #!/bin/sh wrapper) is reinstalled;
+#     (#! line or pip's #!/bin/sh wrapper, elsewhere or in the venv's own
+#     bin) is reinstalled;
 #   - make repair reruns the pinned install;
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
 #     nothing on the stamp make setup uses, a newer pin reinstalls at the
@@ -162,13 +163,14 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     live="$(mkdir -p "$SANDBOX/live-checkout" && cd "$SANDBOX/live-checkout" && pwd -P)"
     # pip's wrapper for a Python path that is long or has a space.
     sh_wrap() { printf '#!/bin/sh\n%s\n%s\n' "'''exec' \"$1\" \"\$0\" \"\$@\"" "' '''"; }
-    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: stale|force|keep> [version] [command: good|none|stale|sh-good|sh-stale]
+    probe_case() {  # <name> <direct_url.json text, or "none"> <expect: stale|force|keep> [version] [command: good|none|stale|gone|sh-good|sh-stale]
         local name="$1" du="$2" want="$3" ver="${4:-0.1.0}" cmd="${5:-good}" sb rc out opts=""
         rm -rf "$DI"
         rm -f "$RVENV/bin/repos-manifest"
         case "$cmd" in
             good) printf '#!%s\n' "$RVENV/bin/python3" > "$RVENV/bin/repos-manifest" ;;
             stale) printf '#!%s\n' "$SANDBOX/old-workspace/.venv/bin/python3" > "$RVENV/bin/repos-manifest" ;;
+            gone) printf '#!%s\n' "$RVENV/bin/python3.0" > "$RVENV/bin/repos-manifest" ;;
             sh-good) sh_wrap "$RVENV/bin/python3" > "$RVENV/bin/repos-manifest" ;;
             sh-stale) sh_wrap "$SANDBOX/old workspace/.venv/bin/python3" > "$RVENV/bin/repos-manifest" ;;
         esac
@@ -197,6 +199,7 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     PINNED="{\"url\": \"$URL\", \"vcs_info\": {\"vcs\": \"git\", \"requested_revision\": \"v0.1.0\", \"commit_id\": \"abc\"}}"
     probe_case "the pinned tag, its command missing" "$PINNED" force 0.1.0 none
     probe_case "the pinned tag, its command's #! a Python that is gone (a renamed workspace)" "$PINNED" force 0.1.0 stale
+    probe_case "the pinned tag, its command's #! a Python in the venv's bin that is gone (python3.0)" "$PINNED" force 0.1.0 gone
     probe_case "the pinned tag, pip's #!/bin/sh wrapper exec'ing the venv's Python" "$PINNED" keep 0.1.0 sh-good
     probe_case "the pinned tag, pip's #!/bin/sh wrapper exec'ing a Python that is gone" "$PINNED" force 0.1.0 sh-stale
     probe_case "none installed, no command" none keep 0.1.0 none
