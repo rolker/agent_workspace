@@ -152,6 +152,17 @@ if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --qui
 else
     fail "odd REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
+# Two blanks in a row inside the path are kept (only the ends are trimmed).
+two="$SANDBOX/two  spaces/repos-manifest"
+mkcheckout "$two"
+two="$(cd "$two" && pwd -P)"
+sb="$(mk_ws)"
+rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=" $two ")" || rc=$?
+if [[ "$rc" -eq 0 ]] && [[ "$(tail -n 1 "$sb/pip.log")" == "-m pip install --quiet -e $two" ]]; then
+    pass "REPOS_MANIFEST_SRC with two blanks in a row: kept as they are"
+else
+    fail "double-blank REPOS_MANIFEST_SRC (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
 sb="$(mk_ws)"
 mkcheckout "$sb/rel/repos-manifest"
 rc=0; out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC=rel/repos-manifest)" || rc=$?

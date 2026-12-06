@@ -214,7 +214,7 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # the tool and the adapter together. It always runs (FORCE) and leaves no
 # stamp, since the venv then holds something other than the pin: the next
 # `make setup` or `make install-repos-manifest` goes back to the pin.
-# The path, stripped of surrounding blanks, reaches the recipe's shell in
+# The path reaches the recipe's shell, which trims blanks from its ends, in
 # the environment (REPOS_MANIFEST_SRC_PATH), never pasted into its text, so
 # a space or a shell character in it is taken as it is (read with $(value),
 # so make does not expand a $ in it either); a relative path is
@@ -225,8 +225,10 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
 REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
 REPOS_MANIFEST_SRC ?=
-REPOS_MANIFEST_SRC_PATH := $(strip $(value REPOS_MANIFEST_SRC))
-REPOS_MANIFEST_SRC_CHECK = src="$$REPOS_MANIFEST_SRC_PATH" && case "$$src" in /*) ;; *) src="./$$src" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$REPOS_MANIFEST_SRC_PATH is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
+# Raw: $(strip) would also collapse a run of blanks inside the path. The
+# $(if)s below strip it to test for empty; the recipe trims its ends.
+REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
+REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
 REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC_PATH),-e "$$src","git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_PATH),FORCE)
