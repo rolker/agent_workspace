@@ -466,3 +466,10 @@ The PR has no reviews or comments, and no check ran on the head. The earlier loc
 - [ ] (suggestion, Local Review @ f5e961c) `$(strip $(value REPOS_MANIFEST_SRC))` also collapses runs of blanks inside the value. I reproduced this: `' a  b '` becomes `[a b]`. A path with two spaces in a row is refused, which contradicts the Makefile comment that a space "is taken as it is". Fix: use `$(strip ...)` only to test whether the value is empty, export the raw `$(value ...)`, and trim the ends in the recipe's shell. Add a test with a double-space path — `Makefile`
 
 ### False positives
+
+## Checkpoint
+**When**: 2026-12-05 19:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (three valid findings, all small)
