@@ -649,3 +649,24 @@ Dropped as in earlier rounds: leading zeros in version segments, a directory at 
 - [ ] (suggestion) The probe compares versions as strings (`d[0].version != rev[1:]`). A pin written `0.1` against an installed `0.1.0` from another source gives "keep", pip then says "already satisfied", and the copy gets stamped. Either compare normalized versions or require three-part pins in the pin test. Also, on Python 3.10 `x.metadata` is None for a dist-info without METADATA, so `.get` raises and every run stops; guard it with `(x.metadata or {})` — `Makefile:255`
 - [ ] (suggestion) The force path uses `--force-reinstall --no-deps`. If the copy from another source had been installed without its dependencies, they stay missing and the stamp is still written. Drop `--no-deps`, or let pip check dependencies after the install — `Makefile:264`
 - [ ] (suggestion) The `--manifest` tool check sources the type's `adapter.sh` without the documented contract variables `WORKSPACE_ROOT` and `ADAPTER_TYPE_DIR`, under `set -u`. Today's adapters do not read them at source time, but one that did would fail as "could not be read". Set both inside the subshell — `.agent/scripts/register_project.sh:1059`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 20:12 -0500
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #710 at `f7f6fcb`
+**Sources**: 2 (Local Review @ `491b23d` (covers f7f6fcb via bookkeeping), CI rollup: workflow_dispatch run 47590387007 on 491b23d)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No GitHub reviews or comments (no Copilot, by design). No check-runs on the head itself; run 47590387007 on 491b23d had Validate Documentation and Validate Adapter Contract passed and Lint (pre-commit) still running at triage time. Earlier run 47588625717 on 446b53e passed all three jobs. All three findings are valid, all suggestions, none must-fix; the likelihood notes are for the host's fix-now-or-follow-up call.
+
+### Findings
+- [ ] (suggestion, Local Review @ 491b23d) The probe compares versions as text (`d[0].version != rev[1:]`): a pin of `0.1` against an installed `0.1.0` from another source gives "keep", pip says "already satisfied", and the copy is stamped. Likelihood: very low. The pin file holds `0.1.0` and the tag is `v0.1.0`; it needs a pin written in a form other than the tool's own version string (a tag like `v0.2` on a tool whose pyproject says `0.2.0`) and a copy from another source at that version in the workspace venv. Cheap fix: have the pin test require a three-part `X.Y.Z` pin — `Makefile:255`
+- [ ] (suggestion, Local Review @ 491b23d) The force path's `--force-reinstall --no-deps` can leave missing dependencies with the stamp written. Likelihood: none today, very low later. The tool's only runtime dependency is PyYAML, which pre-commit and yamllint (requirements.txt, installed by the setup-dev prerequisite) already bring into the venv. It would take a future pin that adds a dependency, plus a copy of that version installed from another source without its dependencies (`pip install --no-deps`). Fix: run `pip check` after the force install, or drop `--no-deps` — `Makefile:264`
+- [ ] (suggestion, Local Review @ 491b23d) The `--manifest` tool check sources the type's `adapter.sh` under `set -u` without `WORKSPACE_ROOT` and `ADAPTER_TYPE_DIR`. Likelihood: none today. Neither adapter reads them at source time, and `registration_manifest_tool_check` → `_rc_check_resolver` uses neither (checked). A future adapter that reads them at source time would be refused with a misleading "could not be read". Fix: set both inside the subshell — `.agent/scripts/register_project.sh:1059`
+
+### False positives
+- (Local Review @ 491b23d) "On Python 3.10 `x.metadata` is None for a dist-info without METADATA, so `.get` raises." The probe uses the stdlib `importlib.metadata`, not the importlib_metadata backport. In CPython 3.10, `metadata` parses `read_text(...) or ...` with `email.message_from_string`, and that accepts None (StringIO(None) is empty), so the result is an empty Message whose `.get("Name")` is None, which the probe's `or ""` handles. On 3.14 here, a bare `broken-1.0.dist-info` gave an empty `_adapters.Message` (tested). 3.10 was reasoned from its source, not run: no 3.10 on this machine.
