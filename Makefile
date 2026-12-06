@@ -200,15 +200,20 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # that file, so a pin bump reinstalls. A make target and not a
 # requirements.txt line (ADR-0009 tier 1): the pin lives in one file that
 # make and CI both read.
-# The recipe first removes older installs: the tool was called ros-manifest
-# until #497 (distribution, command and stamp), and until #675 it was an
-# editable install of a copy in this repository, a path that no longer
-# exists. pip exits 0 when a distribution is not installed, so a non-zero
-# exit is a real failure and stops the recipe before the stamp is written;
-# -qq hides pip's "not installed" warning and keeps its errors.
-# The stamp is removed first, so an install that fails half-way (the old
-# install gone, the new one not in) leaves no stamp and the next
-# `make setup` tries again.
+# The pinned install runs before anything is removed, so an install that
+# fails (offline, GitHub down, a pin bump pulled with no network) leaves the
+# working tool in place: pip fetches and builds first, replaces the
+# installed repos-manifest only then (an editable install included), and
+# puts it back if the replacement fails. Only what must go is removed:
+# before the install, an editable repos-manifest whose source directory no
+# longer exists (until #675 an editable install of a copy in this
+# repository; it is no working tool, so nothing is lost); after it, the
+# tool's name until #497, ros-manifest (distribution, command and stamp).
+# pip exits 0 when a distribution is not installed, so a non-zero exit is
+# a real failure and stops the recipe before the stamp is written; -qq
+# hides pip's "not installed" warning and keeps its errors. The stamp is
+# removed first, so a failed run leaves no stamp and the next `make setup`
+# tries again.
 # `make install-repos-manifest REPOS_MANIFEST_SRC=<path to a repos-manifest
 # checkout>` installs that checkout editable instead, for work that changes
 # the tool and the adapter together. It always runs (FORCE) and leaves no
@@ -233,11 +238,19 @@ REPOS_MANIFEST_SRC ?=
 REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
 REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
 REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
-REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC_SET),-e "$$src","git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
+# Exits 0 only when repos-manifest is an editable install whose source
+# directory is gone (read from its direct_url.json); any other exit keeps it.
+REPOS_MANIFEST_STALE_EDITABLE = import json, os, sys, urllib.parse as u, importlib.metadata as m; d = [x for x in m.distributions() if (x.metadata[\"Name\"] or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); sys.exit(0 if j.get(\"dir_info\", {}).get(\"editable\") and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else 1)
+REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
+# REPOS_MANIFEST_SRC: checked, then the old installs removed and the
+# checkout installed editable (a local install, no network to lose); no stamp.
+REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(REPOS_MANIFEST_DROP_OLD_NAME) && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src"
+# The pin: install first, then remove what must go (see above).
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && { ! $(VENV_BIN)/python3 -c "$(REPOS_MANIFEST_STALE_EDITABLE)" || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet "git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
-	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_SET),$(REPOS_MANIFEST_SRC_CHECK) && )rm -f $@ && $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet $(REPOS_MANIFEST_SPEC)$(if $(REPOS_MANIFEST_SRC_SET),, && touch $@)'
+	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_SET),$(REPOS_MANIFEST_SRC_INSTALL),$(REPOS_MANIFEST_PIN_INSTALL))'
 
 # A .PHONY line of its own: generate_make_skills.sh reads only the first,
 # and FORCE is no command to offer.
