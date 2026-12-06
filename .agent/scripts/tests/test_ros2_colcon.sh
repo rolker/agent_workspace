@@ -2701,9 +2701,10 @@ EOF
 # prints TOOL_STDERR on stderr; with TOOL_HOLD (a file's path), writes
 # what is in TMPDIR to tool.started (written whole, then moved into place)
 # and waits for that file to exist, at most 10 seconds, before going on.
-# --version prints the adapter's floor (its version check).
+# --version prints TOOL_VERSION, default the adapter's floor (its version
+# check).
 case "\${1:-}" in
-    --version) echo 0.1.0; exit 0 ;;
+    --version) echo "\${TOOL_VERSION:-0.1.0}"; exit 0 ;;
     status)
         echo "STATUS_RAN_IN:\$(pwd -P) ARGS:\$*" >> "$sb/status.log"
         if [ -n "\${TOOL_STATUS_FILE:-}" ]; then
@@ -5335,6 +5336,33 @@ test_tool_version_floor() {
     done
 }
 
+# Every other entry point that runs the tool checks its version first:
+# sync, setup --distro (a distro set up, and one not yet), validate (the
+# tool's status) and build each refuse a tool older than the floor, naming
+# the version needed and the install step, and run neither the tool's
+# verb nor its status.
+test_tool_version_floor_every_entry_point() {
+    echo "TEST: tool route: sync, setup --distro, validate and build refuse a manifest tool older than the floor, the tool not run (issue 675)"
+    local sb root out rc case verb dir args want
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    want="the manifest tool at $sb/.venv/bin/repos-manifest is version 0.0.9; this adapter needs version 0.1.0 or newer; run: make install-repos-manifest"
+    for case in "sync|$root|sync" "setup --distro, set up|$sb|setup --distro fakefox" \
+                "setup --distro, a new distro|$sb|setup --distro fakefox2" "validate|$sb|validate" \
+                "build|$root/fakefox/core|build"; do
+        IFS='|' read -r verb dir args <<< "$case"
+        rm -f "$sb/tool.log" "$sb/status.log"
+        rc=0
+        # shellcheck disable=SC2086  # the verb and its arguments, split on purpose
+        out="$(TOOL_VERSION=0.0.9 run_tool "$sb" "$dir" $args 2>&1)" || rc=$?
+        assert_eq "$verb, 0.0.9: fails" "true" "$([ "$rc" -ne 0 ] && echo true || echo false)"
+        assert_contains "$verb, 0.0.9: names the version, the floor and the install step" "$want" "$out"
+        assert_eq "$verb, 0.0.9: neither the tool's verb nor its status run" "false false" \
+            "$([ -e "$sb/tool.log" ] && echo true || echo false) $([ -e "$sb/status.log" ] && echo true || echo false)"
+    done
+}
+
 # `setup --manifest ...` (issue 503 part 2): a root that is not set up yet,
 # registered as "fresh", and a stub tool at <sb>/.venv/bin/repos-manifest
 # that records where it ran and its arguments, then by STUB_INIT refuses
@@ -6307,6 +6335,7 @@ mr_test test_tool_worktree_create_records_distro
 test_bootstrap_no_url_names_the_tool
 test_setup_from_manifest
 test_tool_version_floor
+mr_test test_tool_version_floor_every_entry_point
 mr_test test_route_read_once_in_setup_and_sync
 mr_test test_tool_real_init_and_sync
 mr_test test_tool_real_distro_dirs_then_setup_distro
