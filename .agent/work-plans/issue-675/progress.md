@@ -802,3 +802,27 @@ There are no GitHub reviews or comments, and no check runs on the head itself. R
 
 ### Notes
 - Scratch folders left in this worktree's .agent/scratchpad/ (git-ignored): tmp.69todiUkau and tmp.U80up4bWRv (removal denied in round 5), and tmp.eMMfTbzTgy (a make -n sandbox from this round); left for the host to remove.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 21:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #710 at `0d6b266`
+**Depth**: Deep (reason: 168 files, +2127 -35142, Makefile and adapter; fix-round re-review of eb95aaab, 817238fb, 8bb6f22c, classified on the whole diff)
+**Must-fix**: 1 | **Suggestions**: 3
+
+Re-review after the fix pass for the cold read's must-fix. GitHub refuses the PR diff, so the cross-model read ran in branch mode on feature/issue-675 at 0d6b266 against origin/main (the PR head). Gemini completed. Codex was not run: it fails on its input limit for this diff (1.80M characters against 1.05M), recorded as failed for that reason. The Claude adversarial pass was the lead's own read of the three fix commits.
+
+Checks run here: test_repos_manifest_install.sh 52 passed, 0 failed; test_ros2_colcon.sh 1878 passed, 0 failed, 0 skipped (the new every-entry-point floor test included); shellcheck --severity=warning on both changed test files clean; pip's distlib `_build_shebang` read to confirm the `#!/bin/sh` wrapper shape the probe parses.
+
+The probe changes (command missing or another Python → force; unreadable install → force) and `make repair`'s rerun are correct as far as they reach. The must-fix is that the probe is reached only when the stamp rebuilds.
+
+Dropped: host_standing_rules.md:48 (deferred at the plan, decided), line 44's project-names wording, and a test failure message without diagnostics (nit), as in earlier rounds.
+
+### Findings
+- [ ] (must-fix; likelihood low to moderate in real use: a renamed or moved workspace (the venv's python3 symlink still works, so the adapter does not take the "make the venv again" branch) or a deleted `.venv/bin/repos-manifest`) The adapter's way out for a missing or failing tool is still `run: make install-repos-manifest`, and that is a no-op whenever `.make/repos-manifest.done` is newer than the pin and setup-dev.done (a rename keeps mtimes): the new probe never runs. The suite's own "unchanged pin: the stamp is up to date, pip is not called" case shows it. Only `make repair` (-W on the pin) reaches the probe. Either make `install-repos-manifest` always run the pin recipe (the probe already makes the plain case right, at the cost of a pip/git check each run), or have `_rc_check_resolver`'s fix text name a step that does rebuild (`make repair`, or `make -W .agent/repos-manifest.version install-repos-manifest`); add a test that a missing command with an up-to-date stamp is reinstalled by the step the adapter names — `Makefile:121`, `.agent/project_types/ros2_colcon/adapter.sh:1874`
+- [ ] (suggestion; very low likelihood: the command's #! names a Python inside the venv's bin that is gone, e.g. python3.10 after a system Python upgrade, where the venv is broken anyway and the adapter already says to remake it) `ok` checks only that the #! interpreter's directory is the venv's bin, not that the interpreter exists and is executable; add `os.access(i[0], os.X_OK)` — `Makefile` (REPOS_MANIFEST_PROBE)
+- [ ] (suggestion; certain, trivial) The fix round's four added lines in `repair` moved `user-tier-install:` to Makefile line 178; docs/design.md still says line 174 — `docs/design.md:679`
+- [ ] (suggestion; low likelihood: only a dev machine where the main checkout's venv lacks the tool and the repos-manifest on PATH lives in a venv whose path is long or has a space) The test suites' `_onpath` shebang read takes line 1 only, so pip's `#!/bin/sh` wrapper yields `/bin/sh` and the suite fails hard instead of finding the Python — `.agent/scripts/tests/test_ros2_colcon.sh:2436` (same in test_register_project.sh and test_register_session_root.sh)
