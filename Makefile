@@ -225,15 +225,19 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
 REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
 REPOS_MANIFEST_SRC ?=
-# Raw: $(strip) would also collapse a run of blanks inside the path. The
-# $(if)s below strip it to test for empty; the recipe trims its ends.
+# Raw: $(strip) would also collapse a run of blanks inside the path; the
+# recipe trims its ends. $(if) strips only its condition's text, not the
+# value it expands to, so a value of blanks alone (from the environment or
+# the command line) would count as set: the $(if)s below test
+# REPOS_MANIFEST_SRC_SET, the stripped copy, and such a value installs the pin.
 REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
+REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
 REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
-REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC_PATH),-e "$$src","git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
+REPOS_MANIFEST_SPEC = $(if $(REPOS_MANIFEST_SRC_SET),-e "$$src","git+$(REPOS_MANIFEST_URL)@v$$(cat $(REPOS_MANIFEST_PIN))")
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
-$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_PATH),FORCE)
+$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
-	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_PATH),$(REPOS_MANIFEST_SRC_CHECK) && )rm -f $@ && $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet $(REPOS_MANIFEST_SPEC)$(if $(REPOS_MANIFEST_SRC_PATH),, && touch $@)'
+	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_SET),$(REPOS_MANIFEST_SRC_CHECK) && )rm -f $@ && $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest && $(VENV_BIN)/python3 -m pip install --quiet $(REPOS_MANIFEST_SPEC)$(if $(REPOS_MANIFEST_SRC_SET),, && touch $@)'
 
 # A .PHONY line of its own: generate_make_skills.sh reads only the first,
 # and FORCE is no command to offer.

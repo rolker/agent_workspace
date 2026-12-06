@@ -13,7 +13,7 @@
 #     runs and leaves no stamp, so a plain run goes back to the pin; the
 #     path is stripped, made absolute and taken as it is (spaces, shell
 #     characters), and one that is no directory or has no pyproject.toml
-#     is refused before any uninstall;
+#     is refused before any uninstall; one of blanks alone counts as unset;
 #   - a failing uninstall or install leaves no stamp.
 #   - the tracked .agent/repos-manifest.version is one bare version line,
 #     at or above the ros2_colcon adapter's _RC_MANIFEST_MIN_VERSION.
@@ -225,6 +225,27 @@ if [[ "$rc" -ne 0 && ! -s "$sb/pip.log" && -f "$sb/.make/repos-manifest.done" \
 else
     fail "REPOS_MANIFEST_SRC without pyproject.toml (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
 fi
+# A REPOS_MANIFEST_SRC of blanks alone, from the environment or the command
+# line, is unset: the pinned tag is installed and the stamp written, even
+# when make runs in a directory holding a pyproject.toml (which a blank
+# path would otherwise resolve to and install editable).
+for how in env cmdline; do
+    sb="$(mk_ws)"
+    : > "$sb/pyproject.toml"
+    rc=0
+    if [[ "$how" == env ]]; then
+        out="$(REPOS_MANIFEST_SRC="   " run_make "$sb" install-repos-manifest)" || rc=$?
+    else
+        out="$(run_make "$sb" install-repos-manifest REPOS_MANIFEST_SRC="   ")" || rc=$?
+    fi
+    if [[ "$rc" -eq 0 && -f "$sb/.make/repos-manifest.done" ]] \
+       && grep -qxF -- "-m pip install --quiet git+$URL@v0.1.0" "$sb/pip.log" \
+       && ! grep -qF -- " -e " "$sb/pip.log"; then
+        pass "REPOS_MANIFEST_SRC of blanks alone ($how): the pinned tag is installed, the stamp written"
+    else
+        fail "blank REPOS_MANIFEST_SRC ($how) (rc=$rc log=$(cat "$sb/pip.log" 2>/dev/null) out=${out:0:300})"
+    fi
+done
 if grep -qxE '\.PHONY:.*\bFORCE\b.*' "$REAL_ROOT/Makefile" && [[ "$(grep -m1 '^\.PHONY:' "$REAL_ROOT/Makefile")" != *FORCE* ]]; then
     pass "FORCE is .PHONY, on a line of its own (no /make_FORCE skill)"
 else
