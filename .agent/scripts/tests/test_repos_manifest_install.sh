@@ -18,7 +18,9 @@
 #     (#! line or pip's #!/bin/sh wrapper) is reinstalled;
 #   - make repair reruns the pinned install;
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
-#     nothing, a newer pin reinstalls at the new version;
+#     nothing on the stamp make setup uses, a newer pin reinstalls at the
+#     new version; make install-repos-manifest always runs the install, so
+#     over a current stamp it still repairs a missing command;
 #   - REPOS_MANIFEST_SRC=<path> installs that path editable instead, always
 #     runs and leaves no stamp, so a plain run goes back to the pin; the
 #     path is stripped, made absolute and taken as it is (spaces, shell
@@ -218,13 +220,41 @@ else
     fail "could not make a venv --without-pip for the probe cases (python3 -m venv)"
 fi
 
-# ---- unchanged pin: nothing to do ----
+# ---- unchanged pin: the stamp (make setup's route) does nothing ----
+sb="$(mk_ws)"
+run_make "$sb" install-repos-manifest >/dev/null
 : > "$sb/pip.log"
-rc=0; out="$(run_make "$sb" install-repos-manifest)" || rc=$?
+rc=0; out="$(run_make "$sb" "$sb/.make/repos-manifest.done")" || rc=$?
 if [[ "$rc" -eq 0 && ! -s "$sb/pip.log" ]]; then
-    pass "unchanged pin: the stamp is up to date, pip is not called"
+    pass "unchanged pin: the stamp make setup depends on is up to date, pip is not called"
 else
     fail "unchanged pin (rc=$rc log=$(cat "$sb/pip.log") out=${out:0:300})"
+fi
+
+# ---- make install-repos-manifest always runs, so it repairs a missing command ----
+# The step the ros2_colcon adapter names for a missing or broken tool: with
+# the stamp current, the probe still runs, and its answer (force: the
+# pinned tag's command is missing, as the real-python probe cases show)
+# reinstalls the pin; with nothing to repair it is a plain install.
+: > "$sb/pip.log"
+rc=0; out="$(PROBE_OUT=force run_make "$sb" install-repos-manifest)" || rc=$?
+mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
+      && "${calls[1]}" == "-m pip install --quiet --force-reinstall git+$URL@v0.1.0" \
+      && "${calls[2]}" == "-m pip uninstall -qq -y ros-manifest" \
+      && -f "$sb/.make/repos-manifest.done" ]]; then
+    pass "stamp current, command missing: make install-repos-manifest probes and reinstalls the pin (--force-reinstall)"
+else
+    fail "install-repos-manifest over a current stamp, command missing (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
+fi
+: > "$sb/pip.log"
+rc=0; out="$(PROBE_OUT=keep run_make "$sb" install-repos-manifest)" || rc=$?
+mapfile -t calls < "$sb/pip.log" 2>/dev/null || calls=()
+if [[ "$rc" -eq 0 && "${#calls[@]}" -eq 3 && "${calls[0]}" == "-I -c "* \
+      && "${calls[1]}" == "-m pip install --quiet git+$URL@v0.1.0" ]]; then
+    pass "stamp current, nothing to repair: make install-repos-manifest still runs the probe and a plain install"
+else
+    fail "install-repos-manifest over a current stamp, keep (rc=$rc calls=$(printf '[%s] ' "${calls[@]}") out=${out:0:300})"
 fi
 
 # ---- pin bump: the pin file is a prerequisite, so the stamp is stale ----

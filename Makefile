@@ -118,6 +118,10 @@ test: $(STAMP)/setup-dev.done
 install: $(STAMP)/setup-dev.done
 	@$(MAIN_ROOT)/.agent/scripts/adapter $(PROJECT_FLAG) install
 
+# Asked for by name, the install always runs (FORCE on the stamp, below):
+# it is the step the ros2_colcon adapter names for a missing or broken
+# command, which a current stamp would otherwise skip. Its probe then
+# decides keep, force or stale. `make setup` still goes by the stamp.
 install-repos-manifest: $(STAMP)/repos-manifest.done
 
 lint: $(STAMP)/setup-dev.done
@@ -201,7 +205,8 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # .venv/bin/repos-manifest from any worktree. The version is pinned in
 # .agent/repos-manifest.version (a git tag, v<version>, until the tool is on
 # PyPI: rolker/repos-manifest#8), which CI reads too; the stamp depends on
-# that file, so a pin bump reinstalls. A make target and not a
+# that file, so a pin bump reinstalls on `make setup` (`make
+# install-repos-manifest` runs the install every time). A make target and not a
 # requirements.txt line (ADR-0009 tier 1): the pin lives in one file that
 # make and CI both read.
 # The pinned install runs before anything is removed, so an install that
@@ -277,7 +282,7 @@ REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_B
 # The pin: install first, then remove what must go (see above).
 REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && { act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" || { echo "repos-manifest: the installed copy could not be read (above); reinstalling it" >&2; act=force; }; } && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
-$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(REPOS_MANIFEST_SRC_SET),FORCE)
+$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(or $(REPOS_MANIFEST_SRC_SET),$(filter install-repos-manifest,$(MAKECMDGOALS))),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
 	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_SET),$(REPOS_MANIFEST_SRC_INSTALL),$(REPOS_MANIFEST_PIN_INSTALL))'
 
