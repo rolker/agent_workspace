@@ -1191,6 +1191,16 @@ printf '#!/usr/bin/env bash\n[ "${1:-}" = --version ] && { echo 0.1.0; exit 0; }
 out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
 check "a tool at the floor: the dry run passes the check" \
     bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"this adapter needs version"* ]]' _ "$rc" "$out"
+# An adapter that reads WORKSPACE_ROOT and ADAPTER_TYPE_DIR when sourced
+# (under set -u) gets them as the adapter dispatcher sets them.
+cp "$WSN/.agent/project_types/ros2_colcon/adapter.sh" "$SANDBOX/rc_adapter.orig"
+printf '\nprintf "%%s|%%s\\n" "$WORKSPACE_ROOT" "$ADAPTER_TYPE_DIR" > "%s"\n' "$SANDBOX/adapter_env.log" >> "$WSN/.agent/project_types/ros2_colcon/adapter.sh"
+out="$(reg "$WSN" "$MG" --manifest "$MGURL" --manifest-path m.yaml --distro fakefox --dry-run)"; rc=$?
+wsn_p="$(cd "$WSN" && pwd -P)"
+check "an adapter reading WORKSPACE_ROOT and ADAPTER_TYPE_DIR when sourced: the check passes, with both set as the dispatcher sets them" \
+    bash -c '[ "$1" -eq 0 ] && [[ "$2" != *"could not be read"* ]] && [ "$(cat "$3")" = "$4|$4/.agent/project_types/ros2_colcon" ]' \
+    _ "$rc" "$out" "$SANDBOX/adapter_env.log" "$wsn_p"
+cp "$SANDBOX/rc_adapter.orig" "$WSN/.agent/project_types/ros2_colcon/adapter.sh"
 rm -f "$WSN/.venv/bin/repos-manifest"
 
 echo "TEST: --manifest on a registered name or path is refused (adoption keeps the line)"

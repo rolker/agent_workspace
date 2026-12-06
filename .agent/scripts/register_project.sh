@@ -1052,9 +1052,14 @@ if [ -n "$MANIFEST" ]; then
     # Installed, but one the type's setup will refuse (older than its
     # version floor, say): the type's own check, the one its setup makes,
     # when it defines registration_manifest_tool_check (its adapter.sh,
-    # sourced in a subshell; nothing of it reaches this script).
+    # sourced in a subshell; nothing of it reaches this script). It gets
+    # WORKSPACE_ROOT and ADAPTER_TYPE_DIR as the adapter dispatcher sets
+    # them, so an adapter that reads them when sourced works here too.
     _tool_rc=0
     _tool_why="$(
+        WORKSPACE_ROOT="$ROOT"
+        ADAPTER_TYPE_DIR="$ROOT/.agent/project_types/$TYPE"
+        export WORKSPACE_ROOT ADAPTER_TYPE_DIR
         # shellcheck source=/dev/null
         source "$ROOT/.agent/project_types/$TYPE/adapter.sh" >/dev/null 2>&1 \
             || { echo "the adapter of type $TYPE ($ROOT/.agent/project_types/$TYPE/adapter.sh) could not be read"; exit 1; }
