@@ -670,3 +670,10 @@ No GitHub reviews or comments (no Copilot, by design). No check-runs on the head
 
 ### False positives
 - (Local Review @ 491b23d) "On Python 3.10 `x.metadata` is None for a dist-info without METADATA, so `.get` raises." The probe uses the stdlib `importlib.metadata`, not the importlib_metadata backport. In CPython 3.10, `metadata` parses `read_text(...) or ...` with `email.message_from_string`, and that accepts None (StringIO(None) is empty), so the result is an empty Message whose `.get("Name")` is None, which the probe's `or ""` handles. On 3.14 here, a bare `broken-1.0.dist-info` gave an empty `_adapters.Message` (tested). 3.10 was reasoned from its source, not run: no 3.10 on this machine.
+
+## Checkpoint
+**When**: 2026-12-05 20:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: findings
+**Decision**: address
+**Decided-by**: host (three valid, unlikely findings; each is a small fix, so fixed now rather than deferred, per the Quality Standard)
