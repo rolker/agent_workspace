@@ -677,3 +677,33 @@ No GitHub reviews or comments (no Copilot, by design). No check-runs on the head
 **After**: findings
 **Decision**: address
 **Decided-by**: host (three valid, unlikely findings; each is a small fix, so fixed now rather than deferred, per the Quality Standard)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 20:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 2 of 3)
+
+**PR**: #710 at `972c7b17`
+**Addressed**: Integrated Review at `f7f6fcb` (2026-12-05 20:12 -0500)
+**Commits**: 2c25c728, f25bd54c, 972c7b17
+
+### Actions
+- [x] (suggestion) the probe compares versions as text: the pin test now requires a three-part X.Y.Z pin, and the Makefile comment says why — `.agent/scripts/tests/test_repos_manifest_install.sh`, `Makefile` (f25bd54c)
+- [x] (suggestion) the force path's --no-deps could leave a dependency missing: dropped --no-deps (the simpler of the two fixes), so pip resolves and installs dependencies; the test asserts the exact install line, --force-reinstall without --no-deps — `Makefile` (972c7b17)
+- [x] (suggestion) the --manifest tool check now sets WORKSPACE_ROOT and ADAPTER_TYPE_DIR in the subshell, as the adapter dispatcher does, before sourcing adapter.sh; a test appends a source-time read of both to the sandbox adapter and checks the values (it fails without the fix) — `.agent/scripts/register_project.sh` (2c25c728)
+
+### Checks
+- test_repos_manifest_install.sh: 41 passed, 0 failed
+- test_register_project.sh: 456 passed, 0 failed
+- test_adapter.sh: 267 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- test_fresh_clone_no_project.sh: 26 passed, 0 failed
+- test_project_integration_audit.sh: 286 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+- test_script_tests_hook_scope.sh: 479 passed, 0 failed
+- test_worktree_create.sh: FAIL: 0 (exit 0)
+- test_project_file.sh: 895 passed, 0 failed
+- test_skill_paths.sh: 298 passed, 0 failed
+- No manifest-tool files changed, so no pytest run.
