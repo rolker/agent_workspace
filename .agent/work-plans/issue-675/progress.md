@@ -563,3 +563,24 @@ Cross-model ran in branch mode on the same head. Gemini completed. Codex failed:
 - [ ] (suggestion) A non-editable repos-manifest of the pin's own version from another source (`pip install ~/src/repos-manifest`, or a git install of main) is not replaced: pip says "already satisfied" and the recipe stamps it as the pin. Before 9eb7229c, the uninstall forced the pinned build. The comment "replaces the installed repos-manifest" overclaims. Either extend the probe to compare direct_url.json's `vcs_info.requested_revision` with `v<pin>` and add `--force-reinstall --no-deps` on a mismatch, or say in the comment that such a copy is kept — `Makefile:204-208,249`
 - [ ] (suggestion) Make the probe robust and test it for real. `x.metadata["Name"]` warns on Python 3.14 for a dist-info without a Name, and will raise KeyError in a later Python; use `.get`. Run it with `python3 -I` so `PYTHONPATH` cannot shadow the venv. The suite's python3 stub never runs the probe, so add a hermetic case that runs the probe text from make with real python3 against a fake dist-info: stale editable, live editable, vcs, none — `Makefile:243`, `.agent/scripts/tests/test_repos_manifest_install.sh`
 - [ ] (suggestion) The `REPOS_MANIFEST_SRC` path still removes the stamp and uninstalls repos-manifest before `pip install -e`. That install can fail: build isolation fetches setuptools from PyPI, and the checkout may be broken. The comment "a local install, no network to lose" is wrong. Install first there too; pip replaces any copy with an editable candidate — `Makefile:245-247`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 19:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #710 at `eec8684`
+**Sources**: 2 (Local Review @ `446b53e` (covers eec8684 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The PR has no reviews or comments. No check-run is on the head. The CI value comes from the `workflow_dispatch` run 47588625717 on the branch at 446b53e, which differs from the head only in bookkeeping files. At 19:48 it was in progress: Validate Documentation passed, Validate Adapter Contract passed (3m25s), and Lint (pre-commit) was still running. The earlier local entries (0a0dd5d, 418b672, f5e961c) are stale. I checked the newest Local Review's three suggestions against the head's Makefile, and all three hold.
+
+### Findings
+- [ ] (suggestion, Local Review @ 446b53e) Since 9eb7229c the pin path installs without uninstalling first. Suppose a non-editable repos-manifest of the pin's version is installed from another source, such as a local `pip install <checkout>` or a git install of main. For a VCS URL of the same version, pip's resolver keeps that copy ("already satisfied"); it reinstalls only when the version differs or one side is editable. The recipe then touches the stamp as if the pin were installed, and the comment "replaces the installed repos-manifest" overclaims. Fix: have the probe also read `direct_url.json`, and when its `vcs_info.requested_revision` (or URL) is not `v<pin>` from the tool's repository, install with `--force-reinstall --no-deps`. Add a test case for it. Correcting the comment is the minimum — `Makefile`
+- [ ] (suggestion, Local Review @ 446b53e) The `REPOS_MANIFEST_STALE_EDITABLE` probe reads `x.metadata["Name"]`. Python 3.12+ warns when that key is missing, and a later Python raises KeyError there, so use `.get("Name")`. Also run the probe with `python3 -I`, so `PYTHONPATH` or a file in the cwd cannot shadow it. The suite's python3 stub exits 0 on every call, so the probe's own logic is never run. Fix: add a hermetic case that runs the probe text, taken from make, with a real python3 against fake dist-info directories: a stale editable, a live editable, a vcs install and none — `Makefile`, `.agent/scripts/tests/test_repos_manifest_install.sh`
+- [ ] (suggestion, Local Review @ 446b53e) The `REPOS_MANIFEST_SRC` path still removes the stamp and uninstalls repos-manifest before `pip install -e "$src"`. That install can fail: build isolation fetches its build backend from PyPI, and the checkout may be broken. When it fails, the venv is left with no tool, and the comment "a local install, no network to lose" is wrong. pip already reinstalls when the candidate is editable, so drop the uninstall and install first (dropping the old ros-manifest name after), as the pin path does. Add a test where `pip install -e` fails and the tool is kept — `Makefile`
+
+### False positives
