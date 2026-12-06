@@ -826,3 +826,25 @@ Dropped: host_standing_rules.md:48 (deferred at the plan, decided), line 44's pr
 - [x] (suggestion; very low likelihood: the command's #! names a Python inside the venv's bin that is gone, e.g. python3.10 after a system Python upgrade, where the venv is broken anyway and the adapter already says to remake it) `ok` checks only that the #! interpreter's directory is the venv's bin, not that the interpreter exists and is executable; add `os.access(i[0], os.X_OK)` — `Makefile` (REPOS_MANIFEST_PROBE)
 - [x] (suggestion; certain, trivial) The fix round's four added lines in `repair` moved `user-tier-install:` to Makefile line 178; docs/design.md still says line 174 — `docs/design.md:679`
 - [x] (suggestion; low likelihood: only a dev machine where the main checkout's venv lacks the tool and the repos-manifest on PATH lives in a venv whose path is long or has a space) The test suites' `_onpath` shebang read takes line 1 only, so pip's `#!/bin/sh` wrapper yields `/bin/sh` and the suite fails hard instead of finding the Python — `.agent/scripts/tests/test_ros2_colcon.sh:2436` (same in test_register_project.sh and test_register_session_root.sh)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 21:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #710 at `2de90dc`
+**Addressed**: Local Review at `0d6b266` (2026-12-05 21:09 -05:00)
+**Commits**: c35c26d, a9d8059, 7818b76, 2de90dc
+
+### Actions
+- [x] must-fix: `make install-repos-manifest` always runs the pinned install (FORCE on the stamp when it is a goal), so the step the adapter names repairs a missing or broken command; the probe decides keep, force or stale; `make setup` still goes by the stamp. Tests: over a current stamp it probes and reinstalls with --force-reinstall (stub probe answers force), and runs a plain install when the probe answers keep; the stamp target alone (setup's route) still calls no pip — `Makefile:121`, `.agent/scripts/tests/test_repos_manifest_install.sh`
+- [x] suggestion: the probe also requires the command's interpreter to exist and be executable (`os.access(..., os.X_OK)`); real-python probe case for a #! naming a gone python3.0 in the venv's bin answers force — `Makefile` (REPOS_MANIFEST_PROBE)
+- [x] suggestion: docs/design.md's `user-tier-install` citation is now Makefile line 182 (line 100 for `setup` still right); the Registry and adapters text and the #675 change-log row say `make install-repos-manifest` always runs; line count unchanged at 1600 — `docs/design.md:679`
+- [x] suggestion: the three suites' PATH shebang read follows pip's #!/bin/sh wrapper to the Python its second line execs; no suite test added (the read is inline ahead of the main-checkout venv candidate, so not cheap to drive), checked by hand on a wrapper, a plain #!, an env #! and a file with no newline — `.agent/scripts/tests/test_ros2_colcon.sh:2436`, `test_register_project.sh`, `test_register_session_root.sh`
+
+### Suites
+- test_repos_manifest_install.sh: 55 passed, 0 failed
+- test_ros2_colcon.sh: Results: 1878 passed, 0 failed, 0 skipped
+- test_register_project.sh: 456 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- manifest pytest suite: not run, no file under tools/repos-manifest/ changed
