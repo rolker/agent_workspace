@@ -473,3 +473,21 @@ The PR has no reviews or comments, and no check ran on the head. The earlier loc
 **After**: findings
 **Decision**: address
 **Decided-by**: host (three valid findings, all small)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 19:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a566540ec6eb41b84, resume 3 of 3)
+
+**PR**: #710 at `b54223db`
+**Addressed**: Integrated Review at `026a6a4` (2026-12-05 19:09 -05:00)
+**Commits**: 81f78f35, e0433c38, b54223db
+
+### Actions
+- [x] a type that is not a plain name — `register_project.sh`: 81f78f35; `^[A-Za-z0-9_][A-Za-z0-9_-]*$` checked once the type is chosen, before any path is built from it. Test: `../escape` (an adapter.sh outside project_types that marks being sourced) refused in the real run and the dry run, nothing sourced, no line.
+- [x] the tool's stderr in a failed `--version` — `adapter.sh`: b54223db; stderr kept in a temp file, its last non-blank line (cut at 300 characters) named as "its last line on stderr". Test: a stub failing with a traceback ending in ModuleNotFoundError.
+- [x] blanks inside REPOS_MANIFEST_SRC — `Makefile`: e0433c38; the raw $(value) is exported, the $(if)s strip it only to test for empty, the recipe's shell trims the ends (`#` escaped as `\#` in the Makefile). Test: a path with two blanks in a row, padded.
+
+### Suites (each on its own)
+test_ros2_colcon 1863 passed, 0 failed, 0 skipped; test_register_project 455/0; test_repos_manifest_install 23/0; test_register_session_root 100/0; test_adapter 267/0; test_background_checks 308/0; test_fresh_clone_no_project 26/0; test_project_file 895/0; test_project_integration_audit 286/0; test_project_registry 423/0; test_script_tests_hook_scope 479/0; test_skill_paths 298/0; test_validate_workspace_stale 126/0; test_checkpoint_269 43/0; test_run_script_tests 170/0; test_precommit_hook_path 19/0; test_worktree_create exit 0 (no summary line). The scratch venv under .agent/scratchpad/ (git-ignored) is still there; its removal was denied in round 1.
