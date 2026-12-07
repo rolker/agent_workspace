@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/worktree_enter.sh
-# Enter a worktree and set up the environment
+# Summary: Enter a worktree and set up its environment (or print its path or a shell snippet)
+# Sourced: yes
 #
 # Usage:
 #   source ./worktree_enter.sh --issue <number> --type workspace|project [--project <name>] [--repo-slug <slug>]
@@ -19,6 +20,17 @@
 #   source ./.agent/scripts/worktree_enter.sh --issue 123 --type workspace
 #   source ./.agent/scripts/worktree_enter.sh --issue 123 --type project
 #   source ./.agent/scripts/worktree_enter.sh --skill research --type workspace
+#
+# Exit: 0 entered; 1 no worktree found, or a refusal (sourced, a refusal
+# returns 1 without ending the shell); 3 a package worktree whose
+# .worktree-repos records distro= when the adapter's session_distro from the
+# calling directory names another distro, both named (ADR-0024).
+#
+# Its root is the main checkout, as for worktree_create.sh, also as a
+# worktree's copy; run as that copy it calls the main checkout's
+# check_branch_updates.sh and the main checkout's project-type adapter for
+# session_distro, so the distro comparison reads the main checkout's
+# registry.
 
 # Don't use set -e since we're sourced
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

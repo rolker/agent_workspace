@@ -20,7 +20,6 @@
 .agent/scripts/_roadmap_issue_rows.sh
 .agent/scripts/_settings.sh
 .agent/scripts/_status_line_scope.sh
-.agent/scripts/_worktree_helpers.sh
 .agent/scripts/adapter
 .agent/scripts/agent
 .agent/scripts/agent_status.sh
@@ -76,7 +75,3 @@
 .agent/scripts/update_roadmap.sh
 .agent/scripts/user_tier_install.sh
 .agent/scripts/validate_adapter.sh
-.agent/scripts/worktree_create.sh
-.agent/scripts/worktree_enter.sh
-.agent/scripts/worktree_list.sh
-.agent/scripts/worktree_remove.sh
