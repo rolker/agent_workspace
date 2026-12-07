@@ -161,8 +161,20 @@ def in_scope():
     return sorted(keep)
 
 
+PYTHON = re.compile(r"^python[0-9.]*$")
+
+
 def is_python(rel, first_line):
-    return rel.endswith(".py") or (first_line.startswith("#!") and "python" in first_line)
+    """A `.py` name, or a `#!` line whose interpreter (after `env` and its
+    options) is python, python3 or pythonX.Y; `/opt/python/bin/bash` is not."""
+    if rel.endswith(".py"):
+        return True
+    if not first_line.startswith("#!"):
+        return False
+    words = first_line[2:].split()
+    if words and os.path.basename(words[0]) == "env":
+        words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]
+    return bool(words) and bool(PYTHON.match(os.path.basename(words[0])))
 
 
 def read_python(text):

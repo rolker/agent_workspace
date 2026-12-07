@@ -20,7 +20,8 @@ lists the suites).
 ## Shell and extensionless scripts
 
 A file is read as Python when its name ends in `.py` or its first line is a
-`#!` line naming `python`; every other file follows this rule.
+`#!` line whose interpreter (after `env` and its options) is `python`,
+`python3` or `pythonX.Y`; every other file follows this rule.
 
 The first comment block (the run of `#` lines after the `#!` line, blank lines
 before it skipped) carries:

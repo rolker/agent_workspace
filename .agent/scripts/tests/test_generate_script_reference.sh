@@ -13,8 +13,9 @@
 #       a second --write is byte-identical, --check passes
 #   (b) the row shapes: `#!/bin/bash` and `#!/usr/bin/env bash` headers, an
 #       extensionless script, a Python docstring (leading blank line
-#       skipped), an extensionless Python script, a lib/ shell and a lib/
-#       Python file, `Sourced: yes` marked **(source)**, a `|` escaped
+#       skipped), an extensionless Python script (`env -S python3 -u` and
+#       `python3.12` too; a bash under /opt/python-tools/ stays shell), a
+#       lib/ shell and a lib/ Python file, `Sourced: yes` marked **(source)**, a `|` escaped
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
@@ -97,6 +98,9 @@ printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
+printf '#!/opt/python-tools/bin/bash\n# Summary: Bash under a python path\n' > "$S/pathy"
+printf '#!/usr/bin/env -S python3 -u\n"""Env with options."""\n' > "$S/envopt"
+printf '#!/usr/bin/python3.12\n"""Versioned python."""\n' > "$S/pyver"
 printf '#!/bin/bash\n# Sourced: yes\n# Summary: Lib helpers\n' > "$S/lib/helpers.sh"
 printf '"""\nLibrary package.\n"""\n' > "$S/lib/__init__.py"
 printf '#!/bin/bash\n# Summary: Suite runner\n' > "$S/tests/run_script_tests.sh"
@@ -127,10 +131,13 @@ ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
 .agent/scripts/base.sh
 .agent/scripts/env.sh
+.agent/scripts/envopt
 .agent/scripts/lib/__init__.py
 .agent/scripts/lib/helpers.sh
+.agent/scripts/pathy
 .agent/scripts/plain.py
 .agent/scripts/pyexec
+.agent/scripts/pyver
 .agent/scripts/tests/run_script_tests.sh
 .agent/scripts/tests/suites_for_files.sh
 .agent/scripts/tool.py"
@@ -150,6 +157,9 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
+    '| `.agent/scripts/pathy` | Bash under a python path |' \
+    '| `.agent/scripts/envopt` | Env with options. |' \
+    '| `.agent/scripts/pyver` | Versioned python. |' \
     '| `.agent/scripts/lib/helpers.sh` | Lib helpers **(source)** |' \
     '| `.agent/scripts/lib/__init__.py` | Library package. |' \
     'script_header_convention.md' \
