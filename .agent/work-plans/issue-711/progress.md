@@ -1127,3 +1127,20 @@ The ROOT_READERS entry matches what test_generate_script_reference.sh reads outs
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:50 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5fce231f94ac4c26, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #715 at `7885f417`
+**Sources**: 1 (Local Review @ `f4b29d55`, Light, approved, 0 findings; no GitHub reviews or comments on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+No open findings. The CI failure of run 47911009183 on `95ed604b` (`test_script_tests_hook_scope.sh`) was answered in b398e4dc, which gives `test_generate_script_reference.sh` its ROOT_READERS entry; the suite reports 489 passed, 0 failed. Run 47914777753 on `f4b29d55` was still in progress when triaged, so CI stays pending.
+
+### False positives
