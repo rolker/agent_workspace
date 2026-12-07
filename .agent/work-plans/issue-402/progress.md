@@ -364,3 +364,22 @@ None.
 ### Findings
 - [ ] (suggestion) triage-reviews "When to use" reads as if CI must be finished; the skill handles pending or no CI. Say it triages what is in and records CI status — `.agent/knowledge/skill_workflows.md:66`
 - [ ] (suggestion) Integration-test procedure says launch_test_template.py "for ROS 2 nodes" while the table limits it to ROS 2 launch tests; align to launch tests — `.claude/skills/test-engineering/SKILL.md:161`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a257a9514afbe5642, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #713 at `8d302a24`
+**Sources**: 1 (Local Review (codex cold read) @ `f413392`, covers `8d302a24` via bookkeeping; no GitHub reviews or conversation comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `f413392` covers `8d302a24` via bookkeeping) The `triage-reviews` row this PR adds says "After the PR's reviews and CI are in", but the skill runs once the review sources are in without waiting for CI and records `pending` or `none` (its SKILL.md 453-456, issue 314). Reword to "After the PR's reviews are in; records CI status as it stands". The finding cited line 66; the row is at line 31 — `.agent/knowledge/skill_workflows.md:31`
+- [ ] (suggestion, Local Review @ `f413392` covers `8d302a24` via bookkeeping) Integration-test procedure step 1 says `launch_test_template.py` "for ROS 2 nodes"; the table row at line 63 limits it to ROS 2 launch tests. Change to "for ROS 2 launch tests" — `.claude/skills/test-engineering/SKILL.md:161`
+
+### False positives
+None.
