@@ -34,7 +34,8 @@
 #       refused while the list exists; an empty, comment-only or
 #       non-UTF-8 list fails; in a git checkout an entry not in the
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
-#       a list re-created after HEAD dropped it may name nothing; untracked
+#       a list re-created after HEAD dropped it may name nothing; while a
+#       merge is concluded the list at MERGE_HEAD counts too; untracked
 #       files and symlinks are out of scope in a checkout
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
@@ -314,7 +315,7 @@ printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n.agent/scripts/new.sh\n' 
 sgit add .agent/scripts/new.sh
 run_gen "$T" --check
 expect "(f) git: a grown list fails" 1 \
-    ".agent/scripts/new.sh is not in the committed list (HEAD)"
+    ".agent/scripts/new.sh is not in the committed list"
 sgit rm -q --cached .agent/scripts/new.sh
 rm "$S/new.sh"
 printf '#!/bin/bash\n# Summary: Now has one\n' > "$S/old2.sh"
@@ -343,7 +344,35 @@ sgit commit -q -m "drop the list"
 printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 run_gen "$T" --check
 expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
-    ".agent/scripts/old.sh is not in the committed list (HEAD)"
+    ".agent/scripts/old.sh is not in the committed list"
+
+# A merge: a branch cut before the list merges a side that has it. While the
+# merge is being concluded the list at MERGE_HEAD counts too.
+T="$(new_tree pending_merge)"
+S="$T/.agent/scripts"
+sgit init -q -b main
+sgit add -A
+sgit commit -q -m base
+sgit checkout -q -b old-branch
+printf '#!/bin/bash\n# Summary: Branch work\n' > "$S/branch.sh"
+sgit add -A
+sgit commit -q -m "branch work"
+sgit checkout -q main
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+sgit add -A
+sgit commit -q -m "add the list"
+sgit checkout -q old-branch
+sgit merge -q --no-commit --no-ff main 2>/dev/null
+run_gen "$T" --check
+expect "(f) git: concluding a merge accepts entries in the list at MERGE_HEAD" 0
+sgit merge --abort
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+sgit add -A
+run_gen "$T" --check
+expect "(f) git: without a merge the same entries are refused" 1 \
+    ".agent/scripts/old.sh is not in the committed list"
 
 # --- (g): usage ------------------------------------------------------------------
 T="$(new_tree usage)"

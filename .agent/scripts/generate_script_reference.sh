@@ -29,9 +29,10 @@
 # names, one path per line, the files that do not have a header yet. A listed
 # file with no header passes; a listed file that has one, is missing, is out
 # of scope, is listed twice or, in a git checkout, is not in the list as
-# committed at HEAD fails, so the list can only shrink; a list that names no
-# file fails too (delete it instead). While the list exists
-# the reference is still hand-written and its drift is not checked.
+# committed at HEAD (or at MERGE_HEAD while a merge is concluded) fails, so
+# the list can only shrink; a list that names no file fails too (delete it
+# instead). While the list exists the reference is still hand-written and its
+# drift is not checked.
 #
 # Exit: 0 clean (or written), 1 a header, pending-list or drift failure,
 # 2 a usage error.
@@ -253,19 +254,25 @@ def read_header(rel):
 
 
 def committed_pending():
-    """The pending list's entries at HEAD, or None when ROOT is not the top of
-    a git checkout with a commit (a test tree). A list absent at HEAD is empty:
-    a re-created list may not name anything."""
+    """The pending list's entries at HEAD, plus those at MERGE_HEAD while a
+    merge is being concluded (merging main into a branch cut before the list,
+    or one that already removed an entry main still names), or None when ROOT
+    is not the top of a git checkout with a commit (a test tree). A list absent
+    at both is empty: a re-created list may not name anything."""
     if not IN_GIT or git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
         return None
-    shown = git("show", "HEAD:" + PENDING)
-    if shown.returncode != 0:
-        return set()
+    refs = ["HEAD"]
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0:
+        refs.append("MERGE_HEAD")
     entries = set()
-    for raw in shown.stdout.decode("utf-8", "replace").split("\n"):
-        entry = raw.strip()
-        if entry and not entry.startswith("#"):
-            entries.add(entry)
+    for ref in refs:
+        shown = git("show", ref + ":" + PENDING)
+        if shown.returncode != 0:
+            continue
+        for raw in shown.stdout.decode("utf-8", "replace").split("\n"):
+            entry = raw.strip()
+            if entry and not entry.startswith("#"):
+                entries.add(entry)
     return entries
 
 
@@ -300,7 +307,7 @@ def read_pending(scope, errors):
             errors.append("%s is not a file the convention covers; remove the line" % where)
         elif committed is not None and entry not in committed:
             errors.append(
-                "%s is not in the committed list (HEAD); the list only shrinks, "
+                "%s is not in the committed list (HEAD, or MERGE_HEAD in a merge); the list only shrinks, "
                 "so give the file a header instead" % where
             )
         listed.append(entry)
