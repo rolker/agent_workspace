@@ -395,7 +395,7 @@ no git repository that holds no `.claude` and no `.mcp.json`.
   registered projects and says to pass `--project <name>` or register one: the adapter dispatcher,
   `worktree_create.sh`, `session_root.sh`, `wt_resolve_project_repo_root` (`merge_pr.sh` with `--type
   project`). `sync` is the one exception: with no project it syncs the workspace alone (the
-  dispatcher's `_WORKSPACE_ONLY_SYNC_TYPE`, `adapter` line 84). The registered root a cwd is in counts
+  dispatcher's `_WORKSPACE_ONLY_SYNC_TYPE`, `adapter` line 90). The registered root a cwd is in counts
   its `worktrees=` directory wherever that lies (`registry_resolve_session_dir`), for
   the adapter dispatcher, `worktree_create.sh`, `wt_resolve_project_repo_root`, with `--type project` and no `--project`
   `worktree_enter.sh` and `worktree_remove.sh`, and the `--type` derivation when it is omitted
@@ -490,7 +490,9 @@ Status: `decided`
   file, and leaves the project root, its records, its memory and the user tier alone. The script header
   holds the order and the output lines. From a session in a folder that is not registered,
   `register_session_root.sh` registers that folder alone (#466, ADR-0021): it takes no path and only
-  `--dry-run` and `--set build=`/`test=`, refuses a folder already registered (before handing over,
+  `--dry-run`, `--set build=`/`test=` and the manifest options it passes to `register_project.sh` as
+  given (`--manifest`, `--manifest-path`, `--manifest-ref`, `--distro`, `--distro-dirs`, `--role`,
+  `--with`, `--fetch-from`; issues 503, 615, 625), refuses a folder already registered (before handing over,
   since `register_project.sh` would adopt it and write the `--set` keys), inside or over a registered root
   or the workspace, not its repository's top, a linked worktree or an invalid or registered name, then
   runs `register_project.sh <folder> --skip-run`, never `--install-user-tier`. A single-repository
@@ -555,10 +557,16 @@ Status: `decided`
   `registration.conf` (#332): the commands a project of the type must have of its own, whether
   registration runs `setup` for a missing hosting directory, the verbs it runs, and whether the type
   is set up from a manifest (`manifest=` lists `local-file` and `git-repo`, or says `none`; issues 503, 615), so
-  `register_project.sh` names no type; `validate_adapter.sh` checks it too.
+  `register_project.sh` reads those from the type rather than naming them; `validate_adapter.sh` checks
+  it too. Choosing the type is the exception: given no type, no `--manifest` and no line to adopt,
+  `register_project.sh` names both types by detection, `ros2_colcon` for a root holding
+  `configs/manifest` or `.repos-manifest` or a set `bootstrap_url`, else `single_project`
+  (`register_project.sh` lines 825-829). This is a known gap against ADR-0011 (shape knowledge outside
+  the adapters); moving the detection behind the types is not yet planned (found in #402).
 - Workflow scripts call adapter verbs and do not branch on the project type: a grep of `.agent/scripts/`
-  for the two type names finds only help text and docstrings, and the dispatcher's one named type,
-  `_WORKSPACE_ONLY_SYNC_TYPE` (`adapter` line 84: `sync` with no project resolved; ADR-0011 lets the
+  for the two type names finds help text and docstrings, the detection in `register_project.sh`
+  (above), and the dispatcher's one named type,
+  `_WORKSPACE_ONLY_SYNC_TYPE` (`adapter` line 90: `sync` with no project resolved; ADR-0011 lets the
   dispatcher name a default type), which issue #295's workspace adapter type replaces (2026-11-17).
 - Two types exist. `single_project` is one repository at the hosting directory. `ros2_colcon` is ordered
   colcon layers driven by a manifest directory, `configs/manifest` or the manifest tool's
@@ -651,7 +659,7 @@ probe, not a description to keep current.
 
 | Script | What differs | Lines |
 |---|---|---|
-| `worktree_create.sh` | `--type` derived from the cwd when omitted; `--layer` and `--package-repos` project only; project fetches its PR slug from the project's `origin`; the repo manifest comes from the adapter's `worktree_repos` for a project only, and the workspace case never calls the adapter; worktree base is `wt_project_base` (the registry entry's own root) versus `wt_workspace_base` (`worktrees/workspace`); the draft PR targets `$PROJECT_GH_SLUG` versus the workspace remote | 370-386, 427-431, 600-605, 689-718, 768-773, 1294-1302 |
+| `worktree_create.sh` | `--type` derived from the cwd when omitted; `--layer` and `--package-repos` project only; project fetches its PR slug from the project's `origin`; the repo manifest comes from the adapter's `worktree_repos` for a project only, and the workspace case never calls the adapter; worktree base is `wt_project_base` (the registry entry's own root) versus `wt_workspace_base` (`worktrees/workspace`); the draft PR targets `$PROJECT_GH_SLUG` versus the workspace remote | 396-408, 448-452, 650-655, 705-710, 826-847, 898-904, 1456-1468 |
 | `worktree_enter.sh`, `worktree_remove.sh` | The same `--type` derivation and check; `--project` is valid only with `--type project` | enter 146-180, remove 155-185 |
 | `merge_pr.sh` | A project PR needs a resolved project root with an `origin` remote; PR-owner auto-detect queries both remotes; the Step 1 roadmap worktree lookup and the gate's timeline lookup both use `PJ_REPO_ROOT` (the registered root; no `project/` fallback since #265 part 4), and both main-tree guards include it; the gate enforces on workspace PRs only and is report-only for project PRs "until #265 settles project timelines"; cleanup deletes the branch in `PJ_REPO_ROOT` and pulls the project too | 313-358, 735, 870, 1006 and 1319, 2455-2485 |
 | `dispatch_phase.sh` | `resolve_worktree`: workspace uses `wt_workspace_base`; project uses `derive_project_name` (from `--project` or the cwd) and then `wt_project_base`; `--type` is validated in every mode (`where` and, since issue 429, `base` too) | 222, 286-337, 512, 655, 743, 775, 914 |
@@ -1141,7 +1149,7 @@ Status: `decided`
 This file describes the four layers an agent's instructions load in, and gives the first a budget.
 
 1. Always loaded. For Claude Code that is `CLAUDE.md`, which imports `AGENTS.md` with `@AGENTS.md`;
-   `AGENTS.md` is 10,513 bytes and 199 lines, `CLAUDE.md` 42 lines (`wc`, 2026-11-02; `AGENTS.md` was
+   `AGENTS.md` is 10,853 bytes and 200 lines, `CLAUDE.md` 46 lines (`wc`, 2026-12-07; `AGENTS.md` was
    33,047 bytes and 448 lines before #259 moved its reference material out). A session under a
    registered project root gets nine pinned `AGENTS.md` sections instead, rendered by the
    `SessionStart` hook ([Sessions and roots](#sessions-and-roots)).
@@ -1544,6 +1552,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-04 | Background checks | Issue 706: the backstop's reason adds "; if another process (a pull, a merge) made the change, a re-run clears it" (not retried: a pull or merge in the main checkout during the nightly run fails the check that was running). The TERM that stopped the first nightly runs came from a test stub matching any runner by command-line shape; the stubs now match their sandbox's exact path (no design change) | #706 | 1562 |
 | 2026-12-05 | Documentation layers, Registry and adapters | The manifest tool lives in a repository of its own, with its history (#674): an external dependency installed by `make install-repos-manifest`, that repository a project of its own (registered where it is worked on) with its own goals, design and roadmap, no longer a part of the workspace, so ADR-0022's rule for parts does not apply to it; the copy in `tools/repos-manifest` and the Direction pointer row for its roadmap stay until #675 removes them, and the links into the copy's docs until #675 points them at the tool's repository; the Rules project-names exception for the copy's prose is moot once the copy goes. The part-citation example becomes `docs/manifest/design.md#<section>`; ADR-0022 gains a Status note that its `tools/repos-manifest` example is a historical path | #674 | 1586 |
 | 2026-12-05 | Registry and adapters, Rules, Review loop and timeline, Merge gate | The workspace installs the manifest tool from its own repository at the version pinned in `.agent/repos-manifest.version` (a git tag, `git+https://github.com/rolker/repos-manifest@v<version>`; the stamp depends on the pin, and `make install-repos-manifest` always runs the install; `REPOS_MANIFEST_SRC` installs a local checkout editable), and the copy in `tools/repos-manifest` is removed with its Direction pointer row; the links go to the tool's repository. The `ros2_colcon` adapter refuses a tool older than its version floor (`_RC_MANIFEST_MIN_VERSION`, 0.1.0), naming `make install-repos-manifest`. CI's tool test job goes (the tool's repository runs it on every pull request), and dispatched passes no longer run the tool's suite. The workspace suites that run the tool use an installed one: CI's Lint and adapter-contract jobs install it at the pin, and the nightly check passes the main checkout's venv Python (`REPOS_MANIFEST_TEST_PYTHON`); `register_project.sh --manifest` makes the same tool check, a dry run too. The Rules project-names row says, in the owner's words, that it covers the projects the workspace serves, not its dependencies, and loses the copy's prose exception | #675 | 1600 |
+| 2026-12-07 | Registry and adapters, Instruction layers | Docs drift (#402 part 1): the registry passage now says `register_project.sh` names both types when it detects one (`ros2_colcon` for a root with `configs/manifest`, `.repos-manifest` or a `bootstrap_url`, else `single_project`, lines 825-829), a known gap against ADR-0011, and the type-name grep finds that detection too; the `_WORKSPACE_ONLY_SYNC_TYPE` citation is `adapter` line 90 (twice); `register_session_root.sh` is said to take the manifest options it passes on (`--manifest`, `--manifest-path`, `--manifest-ref`, `--distro`, `--distro-dirs`, `--role`, `--with`, `--fetch-from`); Table 1's `worktree_create.sh` line citations are re-derived; the `AGENTS.md` and `CLAUDE.md` sizes are as of today (200 and 46 lines). No other statement changes | #402 | 1609 |
 
 ## Glossary
 
