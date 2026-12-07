@@ -140,3 +140,26 @@ The plan review's five findings go into the implement handoff as directions:
 - The hook's file filter also matches the two tests/ runners and the pending list.
 - Scope wording covers non-executable .py files and lib/__init__.py, and Python summaries take the first line of the cleaned docstring.
 - The design.md Rules row says "make lint and CI run it again".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 10:52 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Branch**: feature/issue-711 at `80e69210`
+
+Part 1 of the plan (PR 1, `Part of #711`); part 2 (header migration and the switch to the generated file) is a later pass.
+
+- `.agent/knowledge/script_header_convention.md` (new): scope as files (directly in `.agent/scripts/` and `lib/`, executable or not, plus the two `tests/` runners), `# Summary:` (one line, then a bare `#`, a tag or the block's end) and `# Sourced: yes` for shell and extensionless files, the first line of the cleaned docstring for Python, what fails, the regenerate command, the pending list.
+- `.agent/scripts/generate_script_reference.sh` (new): `--write` / `--check` / `--lint`, `--root`. `--check` validates headers and the pending list (a listed file that has a header, is missing, is out of scope or is listed twice fails); its drift check turns on when the pending list is gone; `--write` is refused while the list exists. Failures name each file and the convention; drift prints `bash .agent/scripts/generate_script_reference.sh --write`.
+- `.agent/scripts/script_header_pending.txt` (new): the 75 shell and extensionless files without a header. Every Python file already has a valid docstring summary, so none is listed.
+- `.pre-commit-config.yaml`: `script-header-check` hook; `files:` matches files directly in `.agent/scripts/` and `lib/` (generator and pending list included), `tests/run_script_tests.sh`, `tests/suites_for_files.sh`, `script_reference.md`, the convention and the config.
+- `.agent/scripts/tests/test_generate_script_reference.sh` (new, 32 cases). Case (h) runs `--check` on the real tree already in PR 1, so a deletion-only commit leaving a stale pending entry fails through `validate-script-tests` (the plan review placed that case in PR 2; it costs nothing now).
+- Follow-on edits: `principles_review_guide.md` script row only; `knowledge/README.md` (reference line, new convention line); `script_reference.md` preamble note; `audit-workspace/SKILL.md` step 3 rewritten as a header audit plus `--check`, and the "Be specific" example replaced with a hypothetical; `docs/design.md` Rules row ("`make lint` and CI run it again") and a 2026-12-07 change-log row (1602 lines).
+- Plan: Serves line names README goal "Quality of the work"; scope, `git_helpers.sh` shebang, docstring cleaning, hook `files:` and CI wording folded in.
+
+Suites run:
+- `test_generate_script_reference.sh`: `Results: 32 passed, 0 failed`
+- `test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `test_script_tests_hook_scope.sh` (reads `.pre-commit-config.yaml`): `test_script_tests_hook_scope: 480 passed, 0 failed`
+
+Not run here (left to CI on `main`): `test_run_script_tests.sh` and `test_triage_reviews_integration.sh`, which also name `.pre-commit-config.yaml`.
