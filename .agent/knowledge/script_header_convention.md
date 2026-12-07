@@ -8,9 +8,9 @@ rule below (issue 711). This file is the one place the rule lives.
 
 ## Which files
 
-Every file directly in `.agent/scripts/` and every file in
-`.agent/scripts/lib/`, executable or not (`pr_start.py` and `lib/__init__.py`
-count), plus `.agent/scripts/tests/run_script_tests.sh` and
+Every file directly in `.agent/scripts/` and every file directly in
+`.agent/scripts/lib/` (not its subfolders), executable or not (`pr_start.py`
+and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` and
 `.agent/scripts/tests/suites_for_files.sh`. Left out: dot files, `*.pyc`,
 `__pycache__`, symlinks, files git does not track (a scratch copy or a
 `*.orig`), the pending list `script_header_pending.txt`, and everything
