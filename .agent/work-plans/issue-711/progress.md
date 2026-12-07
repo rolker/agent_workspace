@@ -163,3 +163,28 @@ Suites run:
 - `test_script_tests_hook_scope.sh` (reads `.pre-commit-config.yaml`): `test_script_tests_hook_scope: 480 passed, 0 failed`
 
 Not run here (left to CI on `main`): `test_run_script_tests.sh` and `test_triage_reviews_integration.sh`, which also name `.pre-commit-config.yaml`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 10:58 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `481fb278`
+**Base**: main
+**Depth**: Standard (reason: governance-touching files: `.pre-commit-config.yaml`, a skill, `docs/design.md`; about 1000 lines)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) The pending list can grow: a new headerless script added to `script_header_pending.txt` passes `--check` (reproduced), though the script header, the convention, the pending file and the design row say it only shrinks; check entries against the committed list (e.g. `git show HEAD:<pending>`) or reword all four places (adversarial, codex) — `.agent/scripts/generate_script_reference.sh:189`
+- [ ] (must-fix) audit-workspace step 3 drops the table-versus-scripts comparison and says the hook checks the generated reference, but in part 1 the table is hand-written and its drift is unchecked; keep the comparison until part 2 (codex, gemini) — `.claude/skills/audit-workspace/SKILL.md:73`
+- [ ] (must-fix) `--root ""` is accepted and falls back to the real checkout, so a caller with an empty variable checks (and after part 2 overwrites) the real reference; refuse an empty value (gemini) — `.agent/scripts/generate_script_reference.sh:52`
+- [ ] (must-fix) A pending list that exists with no entries (empty or comments only) keeps the drift check off silently; fail and say to delete the file (gemini) — `.agent/scripts/generate_script_reference.sh:284`
+- [ ] (suggestion) A deletion-only commit runs neither hook (pre-commit passes no deleted paths; `run_script_tests.sh:115` says so), yet plan step 3 and the implementation entry say `validate-script-tests` catches it via case (h); correct the claim and name CI's all-files run as the backstop (codex, gemini, adversarial) — `.agent/work-plans/issue-711/plan.md`
+- [ ] (suggestion) Scope comes from the filesystem: an untracked `foo.sh.orig` or scratch file in `.agent/scripts/` fails a commit that does not contain it, and a symlink to an outside file is pulled in; intersect with `git ls-files` when the root is a checkout (adversarial) — `.agent/scripts/generate_script_reference.sh:92`
+- [ ] (suggestion) Python detection matches `python` anywhere on the shebang line (`#!/opt/python-tools/bin/bash` would be parsed as Python); match the interpreter name (codex) — `.agent/scripts/generate_script_reference.sh:111`
+- [ ] (suggestion) Robustness: `UnicodeDecodeError` reading the reference gives a traceback; `read_pending` does not catch read errors; `--write` opens the file before a failure could leave it truncated (render first or write via `os.replace`) (codex, gemini) — `.agent/scripts/generate_script_reference.sh:289`
+- [ ] (suggestion) An empty Python docstring is reported as "no header" (so a pending-listed one passes) rather than an empty summary, and the `if not summary` branch after it is unreachable (gemini) — `.agent/scripts/generate_script_reference.sh:122`
+- [ ] (suggestion) The hand-written table has no row for `generate_script_reference.sh` while still saying "Add a row when you add a script"; the convention says "every file in lib/" where the code scans `lib/` non-recursively (adversarial, gemini) — `.agent/knowledge/script_reference.md:4`
+- [ ] (suggestion) Tests to add with the fixes: duplicate `Sourced:`, non-UTF-8 file, empty docstring, empty pending list, empty `--root`, a grown pending list; and a write just before `rm` of the same file around line 220 (gemini) — `.agent/scripts/tests/test_generate_script_reference.sh`
