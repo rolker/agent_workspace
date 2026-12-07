@@ -1060,3 +1060,19 @@ All four Integrated Review findings are fixed correctly. Checks: test_generate_s
 - `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
 - `generate_script_reference.sh --check`: exit 0
 - `pre-commit run script-header-check --all-files`: Passed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:26 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a48cbcf6b69f98221, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #715 at `64150091`
+**Depth**: Light (reason: the fix commit 1a6b8d70 only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+unstaged_new() now applies the same on_disk() filter as write_scope, so the drift list names only what --write gives a row. The (e) case adds an untracked symlink and asserts it is not named. Checks: test_generate_script_reference.sh 72 passed, 0 failed; --check exit 0. Static analysis: shellcheck not installed here, so not run (pre-commit's shellcheck hook covers the test file).
+
+### Findings
+- [ ] No issues found. LGTM.
