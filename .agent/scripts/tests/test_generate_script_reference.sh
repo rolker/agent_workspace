@@ -53,7 +53,8 @@
 #       working copy staged as a symlink or submodule and a skip-worktree
 #       entry's header from the index, and --check agrees with both
 #   (e) drift after --write picked up a new script says to stage it too and
-#       names each untracked or intent-to-add script
+#       names each untracked or intent-to-add script (an untracked symlink,
+#       which --write gives no row, is not named)
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -563,10 +564,18 @@ printf '#!/bin/bash\n# Summary: Only intended\n' > "$S/intended.sh"
 sgit add -N .agent/scripts/intended.sh
 run_gen "$T" --write
 sgit add .agent/knowledge/script_reference.md
+# An untracked symlink gets no row from --write, so it is not named either.
+ln -s base.sh "$S/untracked_link"
 run_gen "$T" --check
 expect "(e) git: drift names the untracked and intent-to-add scripts to stage" 1 \
     "and stage the result, with any new script" \
     "  .agent/scripts/fresh.sh" "  .agent/scripts/intended.sh"
+if grep -qF "untracked_link" <<<"$OUT"; then
+    fail "(e) git: drift named an untracked symlink --write gives no row; output: $OUT"
+else
+    pass "(e) git: drift does not name an untracked symlink"
+fi
+rm "$S/untracked_link"
 sgit add .agent/scripts/fresh.sh .agent/scripts/intended.sh
 run_gen "$T" --check
 expect "(e) git: staging the new scripts too passes" 0

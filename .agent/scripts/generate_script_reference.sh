@@ -249,10 +249,12 @@ def write_scope(errors):
 
 def unstaged_new():
     """In-scope files --write counts but --check does not yet: untracked
-    files git does not ignore and intent-to-add entries."""
+    files git does not ignore and intent-to-add entries whose working copy
+    is a regular file, as write_scope takes them (an untracked symlink gets
+    no row, so it is not named)."""
     found = set(untracked_scope() or ())
     found.update(p for p in (intent_to_add() or ()) if wanted(p))
-    return sorted(found)
+    return sorted(rel for rel in found if on_disk(rel))
 
 
 def read_blobs(blobs):
