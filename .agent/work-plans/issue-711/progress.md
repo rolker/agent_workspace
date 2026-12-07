@@ -905,3 +905,23 @@ Checks, run one at a time:
 - `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 - `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
 - `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:15 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a563ab63bd25eb67f, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-711 at `0c1da7b1`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's six findings and the fix diff 741ccea3, 038fb510.
+
+All six round-2 findings are fixed. (1) `--write` adds untracked, non-ignored in-scope files and the convention says so; sandbox: new script, `--write`, `git add -A`, `--check` exits 0. (2) A failed index listing is a hard "cannot read git's index" error, no disk fallback. (3) `escape_outside_code` follows CommonMark backtick runs; checked ``` ``<n> ` x`` ```, an unclosed run, a longer-run skip and the existing rows. (4) A missing blob is a named error. (5) Intent-to-add entries are left out of `--check`/`--lint` (sandbox exit 0). (6) The plan records the `always_run` deviation. Checks: test_generate_script_reference 65/0; `--check` exit 0; `--write` leaves no diff; `--help` prints the full Usage block (lines 12-23); shellcheck clean.
+
+### Findings
+- [ ] (suggestion) The drift message says only "Run --write and stage the result". After `--write` picks up an untracked or intent-to-add script, staging only the reference keeps failing with the same message (sandbox: `git add -N i.sh`, `--write`, stage the reference, `--check` exits 1). Add "and any new script" to the message — `.agent/scripts/generate_script_reference.sh` (drift message)
