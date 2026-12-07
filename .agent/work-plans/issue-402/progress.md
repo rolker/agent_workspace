@@ -58,3 +58,13 @@ issue: 402
 - [ ] Delete `ai-review.yml` and any template with no real user; wire `pr_template.md` only if a script (`gh_create_pr.sh`) can deliver it.
 - [ ] Keep the Decision register cells in a separate PR with `Part of #402`, and leave this issue open until both land.
 - [ ] Fix the issue title or close with a note that the script table moved to #711 and the thin adapters were done in #661.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the actions refine how the work is done; none changes the scope the owner started)
+**After**: issue-actions
+**Decision**: proceed
+
+The review's five actions all go to plan-task as directions: re-derive the line citations, build the roadmap rows from live sitrep_carried.sh output, delete unused templates (wire pr_template.md only if gh_create_pr.sh can deliver it), put the Decision register in a separate pull request marked Part of #402, and note at closing that the script table moved to #711 and the thin adapters were done in #661. The title is left as is; editing the owner's issue text is outside the host's boundary.
