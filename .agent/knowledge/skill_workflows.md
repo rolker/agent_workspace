@@ -14,7 +14,7 @@ brainstorm → review-issue → plan-task → review-plan → implement
 full loop, with its pre-push and post-push reviews, is in
 [`review_loop_lifecycle.md`](review_loop_lifecycle.md).
 
-Each step is optional — simple issues can skip straight to `plan-task` or implementation.
+The steps before implementation are optional: simple issues can skip straight to `plan-task` or implementation.
 
 ## Skill Index
 
