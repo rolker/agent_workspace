@@ -307,9 +307,14 @@ def committed_pending():
 
 
 def read_pending(scope, errors):
-    """The pending list's paths, or None when the file does not exist."""
+    """The pending list's paths, or None when the file does not exist (in a
+    checkout: is not in the index, so a copy left on disk after
+    `git rm --cached` does not count)."""
     path = os.path.join(ROOT, PENDING)
     if not os.path.exists(path):
+        return None
+    known = tracked()
+    if known is not None and PENDING not in known:
         return None
     listed = []
     committed = committed_pending()

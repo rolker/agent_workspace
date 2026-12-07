@@ -44,7 +44,8 @@
 #       merge is concluded the list at MERGE_HEAD counts too; untracked
 #       files and symlinks are out of scope in a checkout; a non-UTF-8 file
 #       name fails; a checkout path ending in a space is a checkout; a hook
-#       on `git commit --only` reads the temporary index it is given
+#       on `git commit --only` reads the temporary index it is given; a list
+#       removed from the index but left on disk does not count
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -388,9 +389,23 @@ rm "$S/script_header_pending.txt"
 sgit add -A
 sgit commit -q -m "drop the list"
 printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+sgit add .agent/scripts/script_header_pending.txt
 run_gen "$T" --check
 expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
     ".agent/scripts/old.sh is not in the committed list"
+
+# A list removed from the index but left on disk no longer exempts anything.
+T="$(new_tree untracked_list)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+sgit rm -q --cached .agent/scripts/script_header_pending.txt
+run_gen "$T" --lint
+expect "(f) git: a list removed from the index but left on disk does not count" 1 \
+    ".agent/scripts/old.sh: no header"
 
 # A hook on `git commit --only <path>` reads the temporary index it is given:
 # a headerless script staged but left out of the commit does not count.

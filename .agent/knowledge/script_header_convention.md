@@ -87,6 +87,8 @@ yet. A listed file without a header passes; a listed file that has a header,
 does not exist, is outside the scope above, is listed twice or is not in the
 list as committed at HEAD (or at MERGE_HEAD while a merge is concluded) fails,
 so the list only shrinks. A new script is never added to it, and a list that
-names no file fails (delete the file instead). While the list exists the
-reference is still the hand-written table and `--write` refuses; part 2 adds
-the headers, deletes the list and generates the reference.
+names no file fails (delete the file instead). In a checkout the list counts
+only while it is in the index, so a copy left on disk after `git rm --cached`
+does not. While the list exists the reference is still the hand-written table
+and `--write` refuses; part 2 adds the headers, deletes the list and generates
+the reference.
