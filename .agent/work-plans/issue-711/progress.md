@@ -382,3 +382,24 @@ The PR still has no GitHub reviews, conversation comments or check-runs. The ear
 - [ ] (suggestion) The hook drops GIT_INDEX_FILE, so under `git commit --only <path>` it judges the default index's tracked set, not the commit's; an unrelated staged new script can cause a false failure, or after part 2 a false drift pass that CI on main then catches. Keep the active index when ROOT is this checkout — `.agent/scripts/generate_script_reference.sh:104`
 - [ ] (suggestion) The pending list is read from disk even when `git rm --cached` has removed it from the commit, so an untracked leftover copy still exempts headers and skips drift; check its presence in the index, or note it for part 2's deletion commit — `.agent/scripts/generate_script_reference.sh:302`
 - [ ] (suggestion) A file name with a newline, or a docstring summary with a \\r escape, passes the checks and splits the rendered table row; refuse control characters in names and summaries, as `|` and backtick already are — `.agent/scripts/generate_script_reference.sh:380`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:21 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 2 of 3)
+
+**PR**: #712 at `e956e5f`
+**Sources**: 1 (Local Review @ `e956e5f`, codex cold read, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. The cold read approved with three suggestions. I checked each against `generate_script_reference.sh` at the head, and all three describe real behaviour. None of them causes a silent wrong result in part 1: today the pending list keeps the drift check off, and every failure mode is either a loud false failure or a visibly broken table row. Each one matters more in part 2 (the header migration that turns the drift check on and regenerates the reference), so I ruled that all three be fixed there, not in this PR. None is must-fix.
+
+### Findings
+- [ ] (suggestion, Local Review @ e956e5f) `GIT_ENV` drops every `GIT_*` variable, including `GIT_INDEX_FILE`, so `git ls-files` (line 133) reads the default index rather than the temporary index of `git commit <paths>` / `--only`. Risk in part 1: low. An unrelated staged script without a header fails the commit loudly, which is safe but confusing. In part 2, once drift is checked, the check could judge the wrong file set and pass, and nothing but a later run would catch it. Fits part 2: keep `GIT_INDEX_FILE` when ROOT is the hook's own checkout, and add a test using `git commit --only` — `.agent/scripts/generate_script_reference.sh`
+- [ ] (suggestion, Local Review @ e956e5f) `read_pending` decides that the list exists from the file on disk (line 302), so after `git rm --cached` an untracked leftover copy still exempts headers and keeps drift off. Risk: only during part 2's deletion commit, and only if the list is removed from the index but not from disk; a plain `git rm` does not trigger it. Fits part 2 exactly, since that commit is where the list goes away: check the list's presence in the index when ROOT is a git checkout — `.agent/scripts/generate_script_reference.sh`
+- [ ] (suggestion, Local Review @ e956e5f) Control characters (a newline in a file name, a `\r`/`\n` escape in a docstring summary) pass the checks and split the rendered table row (line 380 onward checks only `|` and backtick). Risk: low. No current script has one, and a broken row shows up in the reference diff; the drift check stays self-consistent, so nothing passes silently. Fits part 2, because the migration writes summaries in bulk: refuse any character below 0x20 (and 0x7f) in names and summaries, like the existing `|`/backtick refusal, and add a test case — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
