@@ -28,7 +28,9 @@
 #   (e) --check on drift: an edited reference, a missing reference and a
 #       new script without a regenerated reference fail, naming the
 #       regenerate command; a non-UTF-8 reference is drift, and --write
-#       replaces it; a --write that cannot write leaves the file whole
+#       replaces it through its own temp file (a symlink at <ref>.tmp is not
+#       followed; the mode is kept); a --write that cannot write leaves the
+#       file whole
 #   (f) the pending list: a listed file without a header passes (and no
 #       drift is checked); a listed file with a header, a listed missing
 #       file, a listed out-of-scope file and a duplicate fail; --write is
@@ -230,6 +232,18 @@ run_gen "$T" --check
 expect "(e) a reference that is not UTF-8 fails as drift" 1 "is not what the script headers generate"
 run_gen "$T" --write
 expect "(e) --write replaces a reference that is not UTF-8" 0
+echo "outside" > "$SANDBOX/outside.txt"
+ln -s "$SANDBOX/outside.txt" "$T/$REF.tmp"
+chmod 644 "$T/$REF"
+run_gen "$T" --write
+if [[ "$RC" == 0 && "$(cat "$SANDBOX/outside.txt")" == "outside" ]] \
+    && [[ "$(ls -l "$T/$REF" | cut -c1-10)" == "-rw-r--r--" ]] \
+    && [[ -z "$(find "$T/.agent/knowledge" -name '.script_reference.*')" ]]; then
+    pass "(e) --write uses its own temp file, keeps the mode and leaves none behind"
+else
+    fail "(e) --write followed a .tmp symlink, changed the mode or left a temp file"
+fi
+rm "$T/$REF.tmp"
 if [[ "$(id -u)" -ne 0 ]]; then
     cp "$T/$REF" "$SANDBOX/before.md"
     printf '#!/bin/bash\n# Summary: Another\n' > "$T/.agent/scripts/another.sh"
@@ -237,7 +251,8 @@ if [[ "$(id -u)" -ne 0 ]]; then
     run_gen "$T" --write
     chmod u+w "$T/.agent/knowledge"
     expect "(e) a --write that cannot write fails with a message" 1 "cannot write"
-    if cmp -s "$T/$REF" "$SANDBOX/before.md" && [[ ! -e "$T/$REF.tmp" ]]; then
+    if cmp -s "$T/$REF" "$SANDBOX/before.md" \
+        && [[ -z "$(find "$T/.agent/knowledge" -name '*.tmp')" ]]; then
         pass "(e) the failed --write leaves the reference whole and no temp file"
     else
         fail "(e) the failed --write changed the reference or left a temp file"

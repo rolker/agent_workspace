@@ -87,6 +87,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 MODE, ROOT = sys.argv[1], sys.argv[2]
 SCRIPTS = ".agent/scripts"
@@ -406,16 +407,31 @@ def main():
             return 1
         # Render first and swap the file in whole, so a failure never leaves
         # a truncated reference.
+        # A unique temp file (mkstemp creates it, never through a symlink),
+        # given the reference's mode, or the default one for a new file.
         text = render(rows)
         target = os.path.join(ROOT, REFERENCE)
-        temp = target + ".tmp"
+        temp = None
         try:
-            with open(temp, "w", encoding="utf-8") as handle:
+            if os.path.exists(target):
+                mode = os.stat(target).st_mode & 0o7777
+            else:
+                umask = os.umask(0)
+                os.umask(umask)
+                mode = 0o666 & ~umask
+            fd, temp = tempfile.mkstemp(
+                prefix=".script_reference.", suffix=".tmp", dir=os.path.dirname(target)
+            )
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(text)
+            os.chmod(temp, mode)
             os.replace(temp, target)
         except OSError as exc:
-            if os.path.exists(temp):
-                os.remove(temp)
+            if temp is not None:
+                try:
+                    os.remove(temp)
+                except OSError:
+                    pass
             print("generate_script_reference: cannot write %s (%s)" % (REFERENCE, exc.strerror),
                   file=sys.stderr)
             return 1
