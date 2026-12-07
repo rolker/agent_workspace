@@ -214,3 +214,27 @@ Not run here (left to CI on `main`): `test_run_script_tests.sh` and `test_triage
 ### Suites run
 - `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 50 passed, 0 failed
 - `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:10 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent adf7ba5a14919dfe0, resume 1 of 3)
+
+**Branch**: feature/issue-711 at `28ef614a`
+**Base**: main
+**Depth**: Standard (reason: governance-touching files: `.pre-commit-config.yaml`, a skill, `docs/design.md`; whole-diff classification, fix round)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+All four round-1 must-fix items and the seven suggestions are addressed (checked against commits 588154e9..d1d3897e); `test_generate_script_reference.sh` 50 passed, 0 failed; `--check` on the real tree exits 0.
+
+### Findings
+- [ ] (must-fix) The shrink-only baseline reads the list from HEAD only. Completing a merge of main into a branch cut before this change (HEAD has no list, so every entry is "not in the committed list") fails `script-header-check` when the merge conflicted in an in-scope file (reproduced with real pre-commit, adversarial); same when main's list still names an entry the branch removed. Accept an entry in the list at HEAD or at `MERGE_HEAD` and add a merge case to the suite (adversarial; codex and gemini raise the related squash/bootstrap case) — `.agent/scripts/generate_script_reference.sh:255`
+- [ ] (suggestion) Non-UTF-8 names and paths: `git ls-files` and `rev-parse --show-toplevel` output are decoded with `replace` (and the toplevel stripped), so a non-UTF-8 script name is silently dropped from the check (reproduced) and a checkout path ending in a space is taken for a non-git tree; use `surrogateescape` / `os.fsdecode` and strip only the newline (adversarial, codex) — `.agent/scripts/generate_script_reference.sh:120`
+- [ ] (suggestion) `env` options that take an argument (`env -u NAME python3`, `env -S -u FOO python3`) leave the argument as the interpreter word (adversarial, codex, gemini) — `.agent/scripts/generate_script_reference.sh:175`
+- [ ] (suggestion) `--write` uses a fixed `<reference>.tmp`: a symlink there is followed and concurrent runs share it; use `tempfile.mkstemp` in the same directory and guard the cleanup (codex, gemini) — `.agent/scripts/generate_script_reference.sh:387`
+- [ ] (suggestion) Table escaping: an already-escaped `\|` in a summary becomes `\\|`, which splits the row; the hand table has such rows that part 2 may copy into headers; a filename with `|` or a backtick is not escaped either (gemini, codex) — `.agent/scripts/generate_script_reference.sh:333`
+- [ ] (suggestion) A docstring whose leading lines are whitespace-only (`"""\n  \n\nSummary."""`) survives `clean=True` and yields an empty summary; skip leading whitespace-only lines (gemini) — `.agent/scripts/generate_script_reference.sh:186`
+- [ ] (suggestion) `ast.parse` raises `ValueError` (not `SyntaxError`) on a NUL byte under Python < 3.12 (Ubuntu 22.04 ships 3.10); catch both (gemini, carried from round 1) — `.agent/scripts/generate_script_reference.sh:182`
