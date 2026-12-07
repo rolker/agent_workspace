@@ -307,3 +307,13 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 - [ ] (suggestion, Local Review (Pre-Push) @ 44e7c12) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header"; add them to the tuple (deferred to part 2) — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (a one-line fix is cheaper than asking the owner to merge past an open finding)
+**After**: findings
+**Decision**: address
+
+Fix the one open suggestion: add -a/--argv0 and -f/--file to ENV_TAKES_ARG in generate_script_reference.sh, with a test case.
