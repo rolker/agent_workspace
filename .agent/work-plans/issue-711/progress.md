@@ -75,3 +75,11 @@ issue: 711
 **Decision**: proceed
 
 The actions go to plan-task as directions. On "one line versus nothing lost": the detail lives in each script's header comment, and the generated reference carries one line per script. The host told the owner this on 2026-12-07 ("The long explanations would stay in the script headers, where most of them are already"), and he chose this route. Two pull requests are accepted: the first holds the convention, generator and hook; the second migrates the headers (the first says Part of #711, the last Closes #711). Issue 402 does not touch script_reference.md.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 15:20 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `0e228320`
+
+Two PRs. PR 1: a header convention (`# Summary:` and `# Sourced: yes` tags for shell, first docstring line for Python), a generator with `--write`/`--check`/`--lint`, a scoped `script-header-check` hook with a shrink-only pending list, tests, and the follow-on edits. PR 2: diff the old table against the headers, migrate about 80 headers, switch to the generated file.
