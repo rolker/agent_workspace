@@ -798,3 +798,26 @@ Checks:
 - `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 
 Not run here: the other suites, which validate.yml runs on the branch.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:03 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `9564d88e`
+**Base**: origin/main
+**Depth**: Deep (reason: 87 files, +824 -557; touches .pre-commit-config.yaml, a skill and docs/design.md)
+**Must-fix**: 2 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Verified: comment-only edits outside the generator and its tests (no non-`#` +/- line in any other script; line 1 unchanged everywhere; `bash -n` clean); `framework_config.sh` gains 3 comment lines only; `--help` of the 13 self-printing scripts compared with origin/main: the 6 named-end-line scripts are byte-identical, the 6 whole-header scripts add the Summary line and moved prose, dashboard.sh's title is replaced by the Summary line; the generator's `--help` prints exactly its Usage block. `test_generate_script_reference.sh` 52/0, `test_skill_paths.sh` 298/0, `test_checkpoint_269.sh` 43/0, `test_records_write_gate.sh` 68/0 (the suites `suites_for_files.sh` names for the generator, run one at a time); `--check` exit 0; `--write` leaves no diff; shellcheck clean on the changed code. Old-table rows token-diffed against headers: no lost detail found (remaining tokens are usage-string formatting or live in background_checks.md). design.md change-log row 1613 matches `wc -l`. Cross-model: gemini and codex complete (EXIT=0).
+
+### Findings
+- [ ] (must-fix) A commit that only deletes a script skips `script-header-check` (pre-commit passes no deleted paths) and leaves a stale row; validate.yml does not run on PRs. Add `always_run: true` (the check takes ~0.06 s), update the hook comment and the design.md Rules row's "run only when ..." text, and the test-file note at lines 6-8 — `.pre-commit-config.yaml:85-91` (codex, Claude adversarial)
+- [ ] (must-fix) docs/design.md line citations now off by the inserted header lines: `register_project.sh` lines 825-829 (now 827-831) at :565; `progress_append.sh` lines 78, 93-94, 107-108 (+1) at :673 and :786; `review_progress.sh` 163-165, 366-376 (+4) at :673; Table 1's Lines column (worktree_create +41, merge_pr +28, worktree_enter +12, worktree_remove +11, dispatch_phase +4, worktree_list +4, _project_registry +3, gh_create_pr +2, agent +3) at :662-671. Re-derive them — `docs/design.md:565,662-673,786` (gemini, lead)
+- [ ] (suggestion) `--check` reads the reference from the index but script headers from the working tree; inside the hook pre-commit's stash makes them agree, but a direct `--check` (and the audit-workspace step that relies on it) can judge a mixed snapshot. Read the script blobs from the same index in git mode, or say so in the convention — `.agent/scripts/generate_script_reference.sh:315,383` (gemini, codex)
+- [ ] (suggestion) Bare `<placeholder>` tokens in summaries render as HTML and vanish on GitHub: `<ref>`, `<issue>`, `<base>`, `<key>`, `<target>`, `<name>`; wrap them in backticks in the headers and regenerate (or escape `<` in `render()`) — `.agent/knowledge/script_reference.md:26,33,41,52,53,70` (gemini, codex)
+- [ ] (suggestion) "The other keys (build, test, ...)" reads as the full list but `_project_registry.sh:901` has more; say "for example" — `.agent/scripts/project_setting.sh:98-100` (Claude adversarial)
+- [ ] (suggestion) "Used by /run-issue and /start-task" copied from the old row; seven skills use it — `.agent/scripts/session_root.sh` header end (Claude adversarial)
+- [ ] (suggestion) dashboard.sh `--help` now opens with "Summary: ..." in place of its "Agent Workspace Dashboard" title; restore a title line inside the printed range if wanted — `.agent/scripts/dashboard.sh:42` (lead)
