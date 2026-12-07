@@ -12,9 +12,11 @@ Every file directly in `.agent/scripts/` and every file directly in
 `.agent/scripts/lib/` (not its subfolders), executable or not (`pr_start.py`
 and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` and
 `.agent/scripts/tests/suites_for_files.sh`. Left out: dot files, `*.pyc`,
-`__pycache__`, symlinks, files git does not track (a scratch copy or a
-`*.orig`), and everything else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
-lists the suites).
+`__pycache__`, symlinks, files git ignores (a `*.orig`), and everything else
+under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner lists
+the suites). In a git checkout a file git does not track counts for
+`--write` but not for `--check` or `--lint` until it is staged; [Keeping the
+reference current](#keeping-the-reference-current) gives each mode's files.
 
 A file name in scope is UTF-8 and has no `|`, backtick or control character
 (below 0x20, or 0x7f), which the table cannot show; a summary has no control
@@ -78,15 +80,26 @@ After changing a header, run:
 bash .agent/scripts/generate_script_reference.sh --write
 ```
 
-and stage `.agent/knowledge/script_reference.md` with the script. A merge
-conflict in the reference is resolved the same way: take either side and
-re-run the generator. `--write` reads the working copies, so it runs before
-staging: of the files git tracks, and of a new script git does not track yet
-(an untracked file git ignores, such as a `*.orig`, is left out), so a new
-script gets its row before its first `git add`. `--check` (what the hook
-runs, on every commit) checks the headers and that the reference matches
-them; `--lint` checks the headers only. In a git checkout both read the
-index, what is staged, so a header edit, a new script or a regenerated
-reference counts once it is staged; a file added with `git add -N` is left
-out until it is added, and an index git cannot read stops the run. Outside a
-checkout they read the files on disk.
+and stage `.agent/knowledge/script_reference.md` with the script, and any
+new script too. A merge conflict in the reference is resolved the same way:
+take either side and re-run the generator.
+
+The two kinds of run take different files in a git checkout:
+
+- `--write` runs before staging, so it reads the working copies: of every
+  file git tracks whose working copy is a regular file (one staged as a
+  symlink or submodule counts once it is a regular script), of a file added
+  with `git add -N`, and of a new script git does not track yet (an untracked
+  file git ignores, such as a `*.orig`, is left out). A new script gets its
+  row before its first `git add`. A file a sparse checkout leaves off the
+  disk (skip-worktree) is read from the index.
+- `--check` (what the hook runs, on every commit) checks the headers and
+  that the reference matches them; `--lint` checks the headers only. Both
+  read the index, what is staged, so a header edit, a new script or a
+  regenerated reference counts once it is staged. Untracked files and files
+  added with `git add -N` are left out until they are added, and an index git
+  cannot read stops the run. When the reference does not match, `--check`
+  names each untracked or `git add -N` script it finds, since `--write` gave
+  it a row that only staging it makes true.
+
+Outside a checkout all three read the files on disk.

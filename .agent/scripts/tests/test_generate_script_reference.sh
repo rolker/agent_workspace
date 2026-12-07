@@ -52,6 +52,8 @@
 #       named, an unreadable index stops the run, --write reads a regular
 #       working copy staged as a symlink or submodule and a skip-worktree
 #       entry's header from the index, and --check agrees with both
+#   (e) drift after --write picked up a new script says to stage it too and
+#       names each untracked or intent-to-add script
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -545,6 +547,29 @@ sgit commit -q -m base
 printf '#!/bin/bash\necho untracked\n' > "$S/untracked.sh"
 run_gen "$T" --lint
 expect "(f) git: a checkout path ending in a space is still checked as one" 0
+
+# Drift after --write picked up a new script: staging only the reference
+# keeps failing, so the message says to stage any new script and names the
+# untracked or intent-to-add file it found.
+T="$(new_tree drift_new)"
+S="$T/.agent/scripts"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\n# Summary: Not staged yet\n' > "$S/fresh.sh"
+printf '#!/bin/bash\n# Summary: Only intended\n' > "$S/intended.sh"
+sgit add -N .agent/scripts/intended.sh
+run_gen "$T" --write
+sgit add .agent/knowledge/script_reference.md
+run_gen "$T" --check
+expect "(e) git: drift names the untracked and intent-to-add scripts to stage" 1 \
+    "and stage the result, with any new script" \
+    "  .agent/scripts/fresh.sh" "  .agent/scripts/intended.sh"
+sgit add .agent/scripts/fresh.sh .agent/scripts/intended.sh
+run_gen "$T" --check
+expect "(e) git: staging the new scripts too passes" 0
 
 # A tracked path staged as a symlink or a submodule whose working copy is
 # now a regular script: --write gives it a row, and once it is staged

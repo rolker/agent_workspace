@@ -17,7 +17,8 @@
 #            header valid, and the reference identical to what the headers
 #            generate. In a git checkout both are read from the index (what
 #            is staged), so a direct run judges what a commit would hold.
-#            Prints the regenerate command on drift.
+#            On drift prints the regenerate command and names any new
+#            script not yet staged.
 #   --lint   the header checks only (from the index too), no drift check.
 #   --root   the repository root; defaults to the checkout this script is in.
 #            The test suite points it at a temporary tree.
@@ -37,7 +38,7 @@
 set -euo pipefail
 
 usage() {
-    sed -n '12,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '12,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -619,10 +620,18 @@ def main():
             have = None
     if have != want:
         print(
-            "%s is not what the script headers generate. Run:\n  %s\nand stage the result."
-            % (REFERENCE, REGEN),
+            "%s is not what the script headers generate. Run:\n  %s\n"
+            "and stage the result, with any new script." % (REFERENCE, REGEN),
             file=sys.stderr,
         )
+        pending = unstaged_new() if IN_GIT else []
+        if pending:
+            # --write gives these a row, but --check reads the index, where
+            # they are not yet: staging only the reference keeps failing.
+            print("Not staged yet (--write counts them, --check does not until "
+                  "they are added):", file=sys.stderr)
+            for rel in pending:
+                print("  " + rel, file=sys.stderr)
         return 1
     return 0
 
