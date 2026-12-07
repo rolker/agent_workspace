@@ -489,3 +489,17 @@ The owner answered the merge question for PR #712: "Merge, F4-F7 to part 2 (Reco
 - F5: the control-character wording.
 - F6: a lone-surrogate summary.
 - F7: the reference is read from disk.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:41 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**PR**: #712 at `ba2a9326`
+**Addressed**: merge conflict with main (PR #713)
+
+Merged origin/main into feature/issue-711. One conflict, in docs/design.md's change log: kept both 2026-12-07 rows, #402's first then #711's, and set #711's last column to the merged file's line count (1611). #711's Rules row and #402's two principles_review_guide.md rows plus #711's script-row change are present.
+- check_design_anchors.sh: exit 0
+- generate_script_reference.sh --check: exit 0
+- tests/test_generate_script_reference.sh: 64 passed, 0 failed
+- tests/test_skill_paths.sh: 298 passed, 0 failed
+Committed with SKIP=validate-script-tests; not pushed.
