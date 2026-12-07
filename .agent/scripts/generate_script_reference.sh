@@ -118,7 +118,8 @@ def is_git_root():
         return False
     if top.returncode != 0:
         return False
-    return os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) == os.path.realpath(ROOT)
+    # Strip only git's newline: a checkout path may end in a space.
+    return os.path.realpath(os.fsdecode(top.stdout).rstrip("\n")) == os.path.realpath(ROOT)
 
 
 IN_GIT = is_git_root()
@@ -131,7 +132,8 @@ def tracked():
     listed = git("ls-files", "-z", "--", SCRIPTS)
     if listed.returncode != 0:
         return None
-    return set(p for p in listed.stdout.decode("utf-8", "replace").split("\0") if p)
+    # fsdecode, as os.listdir does, so a non-UTF-8 name still matches.
+    return set(p for p in os.fsdecode(listed.stdout).split("\0") if p)
 
 
 def in_scope():
@@ -351,6 +353,11 @@ def main():
     rows = []
     missing = []
     for rel in scope:
+        try:
+            rel.encode("utf-8")
+        except UnicodeEncodeError:
+            errors.append("%r: the file name is not UTF-8; rename the file" % rel)
+            continue
         summary, sourced, error = read_header(rel)
         listed = pending is not None and rel in pending
         if error == NO_HEADER:

@@ -36,7 +36,8 @@
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
 #       a list re-created after HEAD dropped it may name nothing; while a
 #       merge is concluded the list at MERGE_HEAD counts too; untracked
-#       files and symlinks are out of scope in a checkout
+#       files and symlinks are out of scope in a checkout; a non-UTF-8 file
+#       name fails; a checkout path ending in a space is a checkout
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -337,6 +338,13 @@ else
     pass "(f) git: a tracked symlink stays out of scope"
 fi
 sgit rm -q --cached .agent/scripts/scratch.sh.orig .agent/scripts/outside
+name="$(printf 'caf\xe9.sh')"
+printf '#!/bin/bash\n# Summary: Latin-1 name\n' > "$S/$name"
+sgit add -- ".agent/scripts/$name"
+run_gen "$T" --lint
+expect "(f) git: a tracked file with a non-UTF-8 name is refused" 1 "the file name is not UTF-8"
+sgit rm -q --cached -- ".agent/scripts/$name"
+rm -- "$S/$name"
 rm "$S/scratch.sh.orig" "$S/outside"
 rm "$S/script_header_pending.txt"
 sgit add -A
@@ -344,6 +352,19 @@ sgit commit -q -m "drop the list"
 printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 run_gen "$T" --check
 expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
+    ".agent/scripts/old.sh is not in the committed list"
+
+# A checkout whose path ends in a space is still a checkout.
+T="$(new_tree "trailing ")"
+S="$T/.agent/scripts"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+sgit add -A
+run_gen "$T" --check
+expect "(f) git: a checkout path ending in a space is still checked as one" 1 \
     ".agent/scripts/old.sh is not in the committed list"
 
 # A merge: a branch cut before the list merges a side that has it. While the
