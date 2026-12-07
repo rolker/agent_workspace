@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/background_checks_timer.sh
+# Summary: Install, check or remove the systemd user timer that runs background_checks.sh run once a night
+#
 # The nightly timer for the background-check runner (issue #644, part (d)):
 # writes, checks or removes a systemd user service and timer that run this
 # machine's main checkout's `.agent/scripts/background_checks.sh run` once

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .agent/scripts/capture.sh
-# Append one thought to this machine's inbox as a single line (issue #386).
+# Summary: Append one thought to this machine's inbox as a single line (issue 386)
 #
 # Usage: capture.sh "<text>"
 #   Several arguments are joined with spaces.
