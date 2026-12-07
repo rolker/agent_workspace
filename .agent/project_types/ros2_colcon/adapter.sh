@@ -19,7 +19,13 @@
 # `unset` (_rc_refuse_removed_source), and on the tool route validate names
 # them as a second record. The manifest tool is the workspace-installed
 # repos-manifest (<main checkout>/.venv/bin/repos-manifest, from `make
-# install-repos-manifest`; called by CLI only).
+# install-repos-manifest`; called by CLI only). Every call path that runs
+# the tool checks first that it is installed and at least version
+# _RC_MANIFEST_MIN_VERSION (`repos-manifest --version`, once per run,
+# _rc_check_resolver), and refuses with the installed version, the one
+# needed and `make install-repos-manifest`. The floor is the oldest tool
+# this adapter works with; the version the workspace installs is the pin
+# in .agent/repos-manifest.version, which may be newer.
 # Package worktrees' env.sh is written once at create time.
 #
 # The tool route (issue 503 part 1), checked first: a root that holds
@@ -1297,8 +1303,8 @@ _rc_tool_sync() {
     local -a args=()
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     if [ -n "$want" ]; then
@@ -1384,8 +1390,7 @@ _rc_tool_config_layout() {
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
     py="$(dirname "$bin")/python3"
-    if [ ! -x "$py" ]; then
-        _RC_TOOL_CONFIG_WHY="$py, the venv's Python that reads status's document, is missing or not executable (make the venv again with make install-repos-manifest)"
+    if _RC_TOOL_CONFIG_WHY="$(_rc_venv_python_why "$bin")"; then
         return 1
     fi
     doc="$(cd "$root" && _rc_nofd "$bin" status --json)" || rc=$?
@@ -1439,8 +1444,8 @@ _rc_tool_setup_distro() {
         return 2
     fi
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     _rc_tool_distro_select --dir || return 1
@@ -1618,20 +1623,16 @@ _rc_tool_status() {
     root="$(_rc_root)" || return 1
     bin="$(_rc_resolver_bin)"
     py="$(dirname "$bin")/python3"
-    if [ ! -x "$bin" ]; then
-        echo "❌ distro $d: the manifest tool is not installed at $bin, so status cannot be read; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    # The venv's Python first: with it gone the tool's own `--version`
+    # fails too, and the version check's advice (install the tool again)
+    # cannot make the venv again.
+    if [ -x "$bin" ] && _rc_venv_python_why "$bin" >/dev/null; then
+        echo "❌ distro $d: the manifest tool is at $bin, but $(_rc_venv_python_why "$bin")" >&2
         _RC_STATUS_ISSUES=1
         return 0
     fi
-    if [ ! -x "$py" ]; then
-        local why="is missing"
-        if [ -L "$py" ] && [ ! -e "$py" ]; then
-            why="is a link to nothing ($(readlink "$py"))"
-        elif [ -e "$py" ]; then
-            why="is not executable"
-        fi
-        local main="${bin%/.venv/bin/repos-manifest}"
-        echo "❌ distro $d: the manifest tool is at $bin, but $py, the venv's Python that runs it and reads status's document, $why (the Python the venv was made from was moved or removed); make the venv again: remove the directory $main/.venv and the two stamp files $main/.make/setup-dev.done and $main/.make/repos-manifest.done, then run make install-repos-manifest from $main" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "❌ distro $d: status cannot be read: $_RC_RESOLVER_WHY" >&2
         _RC_STATUS_ISSUES=1
         return 0
     fi
@@ -1818,6 +1819,110 @@ _rc_resolver_bin() {
     common="$(_rc_nofd git -C "$WORKSPACE_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
     [ -n "$common" ] && main="${common%/.git}"
     echo "$main/.venv/bin/repos-manifest"
+}
+
+# _rc_venv_python_why <bin>: when python3 beside <bin>, the venv's Python
+# that runs the manifest tool and reads status's document, is not
+# executable (the Python the venv was made from was moved or removed),
+# prints what is wrong with it and how to make the venv again, and returns
+# 0; returns 1, printing nothing, when it is executable.
+_rc_venv_python_why() {
+    local bin="$1" py why main
+    py="$(dirname "$bin")/python3"
+    [ -x "$py" ] && return 1
+    why="is missing"
+    if [ -L "$py" ] && [ ! -e "$py" ]; then
+        why="is a link to nothing ($(readlink "$py"))"
+    elif [ -e "$py" ]; then
+        why="is not executable"
+    fi
+    main="${bin%/.venv/bin/repos-manifest}"
+    printf '%s\n' "$py, the venv's Python that runs it and reads status's document, $why (the Python the venv was made from was moved or removed); make the venv again: remove the directory $main/.venv and the two stamp files $main/.make/setup-dev.done and $main/.make/repos-manifest.done, then run make install-repos-manifest from $main"
+}
+
+# The oldest manifest tool this adapter works with (see the header). Not
+# the pin (.agent/repos-manifest.version), which says what `make
+# install-repos-manifest` installs and may be newer.
+_RC_MANIFEST_MIN_VERSION=0.1.0
+
+# _rc_version_release <release>: <release> without its trailing .0 parts
+# (0.1.0 and 0.1 are both 0.1; 0 stays 0), for comparing with sort -V.
+_rc_version_release() {
+    local v="$1"
+    while [[ "$v" == *.0 ]]; do v="${v%.0}"; done
+    printf '%s\n' "$v"
+}
+
+# _rc_check_resolver <bin>: 0 when <bin> is executable and its `--version`
+# prints a version at or above _RC_MANIFEST_MIN_VERSION. The version is
+# the whole first line, a PEP 440 version as the tool's packaging writes
+# it: a release (digits and dots), then optionally a pre-release
+# (a|b|rc<n>), .post<n>, .dev<n> and a local +<label>; anything else is no
+# version. Releases are compared with sort -V after trailing .0 parts are
+# dropped (0.1 is 0.1.0); a pre-release or a .dev (not of a .post) of the
+# floor's own release is older than the floor, which is a final release.
+# Otherwise sets _RC_RESOLVER_WHY (what is wrong, the version
+# needed and the way out, for the caller's ERROR or ❌ line) and returns 1.
+# A tool that passed is not asked again in the same run. When `--version`
+# fails and the venv's Python beside <bin> is gone, that is what is named
+# (_rc_venv_python_why), with the step that makes the venv again.
+_RC_RESOLVER_OK=""
+_rc_check_resolver() {
+    local bin="$1" out rc=0 got rel floor lowest fix errf="" err="" errpart=""
+    _RC_RESOLVER_WHY=""
+    [ -n "$_RC_RESOLVER_OK" ] && [ "$_RC_RESOLVER_OK" = "$bin" ] && return 0
+    fix="run: make install-repos-manifest (from the workspace main checkout)"
+    if [ ! -x "$bin" ]; then
+        _RC_RESOLVER_WHY="the manifest tool is not installed at $bin; $fix"
+        return 1
+    fi
+    # Its stderr kept apart: on a failure its last non-blank line (where a
+    # Python traceback names the error, an import error in a
+    # REPOS_MANIFEST_SRC checkout, say) goes into the message.
+    errf="$(mktemp 2>/dev/null)" || errf=""
+    out="$(_rc_nofd "$bin" --version 2>"${errf:-/dev/null}")" || rc=$?
+    if [ -n "$errf" ]; then
+        err="$(grep -v '^[[:space:]]*$' "$errf" 2>/dev/null | tail -n 1 | cut -c 1-300)" || err=""
+        rm -f "$errf"
+    fi
+    out="${out%%$'\n'*}"
+    # A tool that could not run because the venv's Python beside it, its
+    # interpreter, is gone (exit 127): installing the tool again cannot
+    # help, the venv is made again (_rc_venv_python_why). Asked only on a
+    # failure, so a tool that runs without that Python is not refused.
+    if [ "$rc" -ne 0 ] && _RC_RESOLVER_WHY="$(_rc_venv_python_why "$bin")"; then
+        _RC_RESOLVER_WHY="the manifest tool is at $bin, but $_RC_RESOLVER_WHY"
+        return 1
+    fi
+    [ -z "$err" ] || errpart="; its last line on stderr: '$err'"
+    if [ "$rc" -ne 0 ] || ! [[ "$out" =~ ^[[:space:]]*(([0-9]+(\.[0-9]+)*)((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?(\+[A-Za-z0-9.]+)?)[[:space:]]*$ ]]; then
+        _RC_RESOLVER_WHY="the manifest tool at $bin did not print its version (\`--version\` exited $rc${out:+, printed '$out'}$errpart); this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
+        return 1
+    fi
+    got="${BASH_REMATCH[1]}"
+    rel="$(_rc_version_release "${BASH_REMATCH[2]}")"
+    floor="$(_rc_version_release "$_RC_MANIFEST_MIN_VERSION")"
+    lowest="$(printf '%s\n%s\n' "$rel" "$floor" | sort -V | head -n 1)"
+    if [ "$lowest" != "$floor" ] || { [ "$rel" = "$floor" ] \
+        && { [ -n "${BASH_REMATCH[4]}" ] || { [ -n "${BASH_REMATCH[7]}" ] && [ -z "${BASH_REMATCH[6]}" ]; }; }; }; then
+        _RC_RESOLVER_WHY="the manifest tool at $bin is version $got; this adapter needs version $_RC_MANIFEST_MIN_VERSION or newer; $fix"
+        return 1
+    fi
+    _RC_RESOLVER_OK="$bin"
+    return 0
+}
+
+# registration_manifest_tool_check <bin>: the check register_project.sh
+# makes, a dry run too, before a --manifest registration writes anything:
+# the manifest tool at <bin> is one this type's setup will run
+# (_rc_check_resolver, the same check, version floor included). Returns 0,
+# or prints what is wrong and the way out and returns 1. Not a contract
+# verb: register_project.sh calls it, in a subshell that sources this file,
+# when the type defines it.
+registration_manifest_tool_check() {
+    _rc_check_resolver "$1" && return 0
+    printf '%s\n' "$_RC_RESOLVER_WHY"
+    return 1
 }
 
 # Source a ROS setup script with nounset relaxed — ROS setup files
@@ -2102,8 +2207,8 @@ _rc_setup_from_manifest() {
         return 1
     fi
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     # The tool records the location as given and reads a relative one from
@@ -2253,8 +2358,8 @@ _rc_tool_build() {
     _rc_tool_distro_select || return 1
     _rc_tool_read_layers || return 1
     bin="$(_rc_resolver_bin)"
-    if [ ! -x "$bin" ]; then
-        echo "ERROR: the manifest tool is not installed at $bin; run: make install-repos-manifest (from the workspace main checkout)" >&2
+    if ! _rc_check_resolver "$bin"; then
+        echo "ERROR: $_RC_RESOLVER_WHY" >&2
         return 1
     fi
     underlay="$(_rc_underlay)" || return 1

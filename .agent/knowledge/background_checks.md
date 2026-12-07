@@ -466,7 +466,12 @@ Isolation. The command runs with `env -i` and only: `PATH`, `LANG=C.UTF-8`, `HOM
 isolation is by environment only: a suite that names an absolute path still reaches it, and ssh still
 reads the real `~/.ssh` (it looks up the home directory itself). `LANG=C.UTF-8` is there because the measurement showed one suite
 needing it: without a UTF-8 locale `test_sitrep_background.sh` fails its cut-at-a-word case, which
-counts characters.
+counts characters. The workspace's command also gets `REPOS_MANIFEST_TEST_PYTHON`, the main
+checkout's `.venv/bin/python3` (issue 675): the manifest tool is no longer in the repository, the
+copy has no venv, and `test_ros2_colcon.sh`, `test_register_project.sh` and
+`test_register_session_root.sh` run the tool `make setup` installed there with that Python. When it
+cannot import the tool (no `make setup` since the tool moved out, or a venv made from a Python that
+is gone) those suites fail, naming the variable and `make install-repos-manifest`, rather than skip.
 
 Time and leftovers. The command runs under `timeout --foreground -k <g> <t>`, `t` ending g + 50
 seconds before `BG_DEADLINE` (60 for the workspace: the command's KILL g after its cut, the reap's 5

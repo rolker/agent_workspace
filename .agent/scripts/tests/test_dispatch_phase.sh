@@ -948,7 +948,9 @@ out=$(run_handoff --issue 9 --skill implement)
 # was dropped (owner, 2026-12-04, issue 696), and CI on main and the
 # nightly check come after it. So the agent's text prints no pre-commit
 # command and names no runner (a full run per pass is what the rule
-# removed). The old rule's scope word
+# removed). The manifest tool's pytest step went with the tool's copy in
+# this repository (#675): the tool's own repository runs that suite. The
+# old rule's scope word
 # ("intermediate" commits) must not come back either (plan review note 7).
 for sk in implement address-findings; do
     out=$(run_handoff --issue 9 --skill "$sk")
@@ -959,18 +961,7 @@ for sk in implement address-findings; do
         && "$conv" == *"Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\`"* \
         && "$conv" == *"its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`"* \
         && "$conv" == *"\`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`"* \
-        && "$conv" == *"when you changed a file under \`tools/repos-manifest/\`, that tool's \`pytest\` suite, which no hook runs. First check its prerequisites, the tool's \`[test]\` extra in the main checkout's venv"* \
-        && "$conv" == *"\`<main checkout>/.venv/bin/python -c 'import pytest' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo \"prerequisites: present\" || echo \"not run: prerequisites missing\"\`"* \
-        && "$conv" == *"your entry says \"manifest suite: not run: prerequisites missing\""* \
-        && "$conv" == *"\`<main checkout>/.venv/bin/python -m pip install -e \"<main checkout>/tools/repos-manifest[test]\"\`, which you do not run yourself"* \
-        && "$conv" == *"With them present, run the suite as this one chained command in one call"* \
-        && "$conv" == *"without \`vcs\` every test that clones fails, not skips (the \`vcs\` fixture fails)"* \
-        && "$conv" == *"without \`colcon\` or \`cmake\` the tests marked \`colcon\` skip"* \
-        && "$conv" == *"it can take well over 10 minutes, so run that one call in the background"* \
-        && "$conv" != *"skipped for a missing tool"* \
-        && "$conv" == *"\`cd $SB/worktrees/workspace/issue-workspace-9 && export PYTHONPATH=\"\$PWD/tools/repos-manifest/src\" && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ[\"PYTHONPATH\"] + \"/\") else \"repos_manifest was imported from \" + f + \", not from \" + os.environ[\"PYTHONPATH\"])' && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests\`"* \
-        && "$conv" == *"a failed check or import is a failed suite"* \
-        && "$conv" != *"print(repos_manifest.__file__)"* \
+        && "$conv" != *"tools/repos-manifest"* && "$conv" != *"pytest"* && "$conv" != *"manifest suite"* \
         && "$conv" == *"A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check where it is switched on."* \
         && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` covers both after the merge."* \
         && "$conv" == *"In your entry, name each suite you ran with its result line."* \

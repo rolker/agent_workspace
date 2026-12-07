@@ -215,9 +215,7 @@ you changed, its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is
 the script's file name without a leading `_` and without `.sh` or `.py`),
 and every suite that names the script's file, which one grep lists:
 `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`;
-`test_skill_paths.sh` when you changed skill or knowledge text;
-when you changed a file under `tools/repos-manifest/`, that tool's
-`pytest` suite, which no hook runs, with the one command below; and any
+`test_skill_paths.sh` when you changed skill or knowledge text; and any
 suite file you changed. A suite that reaches a script only through
 another script or an import is left to CI on `main` after the merge
 and the nightly check where it is switched on. A changed
@@ -227,48 +225,6 @@ each suite you ran with its result line. A run of every suite takes
 about 4 minutes at 4 jobs (240 s), against 14 to 18 minutes at one job
 (824 to 1069 s), measured 2026-11-13 on a 16-CPU machine; that cost is
 why no pass runs them all.
-
-
-**The manifest tool's suite** (when you changed a file under
-`tools/repos-manifest/`) runs as this one chained command, in one call,
-so the export holds for `pytest`; the check stops the chain, with a
-message, unless `repos_manifest` imports from the worktree's own code (the
-main checkout's venv has the tool installed from the main checkout, so a
-plain run tests main's code).
-
-First check its prerequisites, the tool's `[test]` extra in the main
-checkout's venv (`pytest`, and `vcs2l`, which gives the `vcs` command;
-`make setup` installs the tool without that extra):
-
-```bash
-<main checkout>/.venv/bin/python -c 'import pytest' 2>/dev/null && { command -v vcs >/dev/null || [ -x <main checkout>/.venv/bin/vcs ]; } && echo "prerequisites: present" || echo "not run: prerequisites missing"
-```
-
-When it prints `not run: prerequisites missing`, the suite is not run and
-its failures are never read as the pass's own: the entry says "manifest
-suite: not run: prerequisites missing" and names, for the owner, the
-command that installs them (the same editable install from the main
-checkout that `make setup` makes, with the extra):
-`<main checkout>/.venv/bin/python -m pip install -e "<main checkout>/tools/repos-manifest[test]"`.
-The pass does not run that install itself. With the prerequisites
-present, the suite runs:
-
-```bash
-cd <worktree> && export PYTHONPATH="$PWD/tools/repos-manifest/src" \
-  && <main checkout>/.venv/bin/python -c 'import os, sys, repos_manifest; f = repos_manifest.__file__; sys.exit(0 if f.startswith(os.environ["PYTHONPATH"] + "/") else "repos_manifest was imported from " + f + ", not from " + os.environ["PYTHONPATH"])' \
-  && <main checkout>/.venv/bin/python -m pytest -q -rs tools/repos-manifest/tests
-```
-
-`<main checkout>` is the path in `~/.claude/agent-workspace-root`. It can
-take well over 10 minutes: run that one call in the background and wait
-for its exit. What skips and what fails (`tools/repos-manifest/tests/conftest.py`,
-`test_build.py`): without `vcs`, every test that clones fails, not skips
-(the `vcs` fixture fails, naming what to install), which is why `vcs` is
-checked first; without `colcon` or `cmake`, the tests marked `colcon`
-skip; a few tests skip where the platform cannot run them (run as root,
-a git with no `worktree add --orphan`). `-rs` prints each skip's reason,
-and a skipped test is named as skipped, never passed. A failed check or
-import is a failed suite.
 
 ### 5. Write the `## Implementation` entry
 

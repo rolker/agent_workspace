@@ -66,8 +66,9 @@ help:
 	@echo "  make setup            Full setup (venv + pre-commit + repos-manifest resolver + git-bug)"
 	@echo "  make lint             Install and run pre-commit on all files"
 	@echo "  make validate         Check workspace configuration is valid"
-	@echo "  make repair           Fix stale venv/hooks after workspace rename"
-	@echo "  make install-repos-manifest  Install the repos-manifest resolver into the venv (part of setup)"
+	@echo "  make repair           Fix stale venv/hooks/repos-manifest after workspace rename"
+	@echo "  make install-repos-manifest  Install the repos-manifest resolver at the pinned version into the venv (part of setup)"
+	@echo "                       (a local checkout, editable: make install-repos-manifest REPOS_MANIFEST_SRC=<path>; again without it goes back to the pin)"
 	@echo ""
 	@echo "Development:"
 	@echo "  make build            Run the build command from the project's settings file (PROJECT=<name>)"
@@ -117,6 +118,10 @@ test: $(STAMP)/setup-dev.done
 install: $(STAMP)/setup-dev.done
 	@$(MAIN_ROOT)/.agent/scripts/adapter $(PROJECT_FLAG) install
 
+# Asked for by name, the install always runs (FORCE on the stamp, below):
+# it is the step the ros2_colcon adapter names for a missing or broken
+# command, which a current stamp would otherwise skip. Its probe then
+# decides keep, force or stale. `make setup` still goes by the stamp.
 install-repos-manifest: $(STAMP)/repos-manifest.done
 
 lint: $(STAMP)/setup-dev.done
@@ -133,10 +138,14 @@ validate:
 	python3 $(MAIN_ROOT)/.agent/scripts/validate_workspace.py --verbose
 	@$(MAIN_ROOT)/.agent/scripts/user_tier_install.sh --check
 
+# repair reinstalls the manifest tool too: its command's #! line names the
+# venv's Python by path, dead after a rename. -W reruns its install, whose
+# probe then reinstalls a pinned copy whose command runs another Python.
 repair: | $(STAMP)
-	@echo "--- Repairing venv and pre-commit hook ---"
+	@echo "--- Repairing venv, pre-commit hook and the repos-manifest resolver ---"
 	@$(LOCKED) '$(VENV_BIN)/python3 -m pip install --quiet --force-reinstall -r $(WS_ROOT)/requirements.txt && cd $(WS_ROOT) && $(PRE_COMMIT) install && rm -f $(STAMP)/setup-dev.done'
 	@$(MAKE) --no-print-directory $(STAMP)/setup-dev.done
+	@$(MAKE) --no-print-directory -W $(REPOS_MANIFEST_PIN) $(STAMP)/repos-manifest.done
 	@echo "✅ Repair complete. Run 'make validate' to verify."
 
 sync:
@@ -190,23 +199,98 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 	@echo "--- Setting up dev tools ---"
 	@$(LOCKED) 'python3 -m venv $(VENV_DIR) && $(VENV_BIN)/python3 -m pip install --quiet --upgrade pip && $(VENV_BIN)/python3 -m pip install --quiet -r $(WS_ROOT)/requirements.txt && cd $(WS_ROOT) && $(PRE_COMMIT) install && touch $@'
 
-# repos-manifest: the manifest resolver (tools/repos-manifest), installed
-# editable into the shared venv from the main checkout, so the ros2_colcon
-# adapter finds it at .venv/bin/repos-manifest from any worktree. Editable
-# means code changes on main need no reinstall; the stamp is re-made only
-# when pyproject.toml (dependencies, entry point) changes. A make target and
-# not a requirements.txt line (ADR-0009 tier 1): requirements.txt is
-# installed with `pip install -r` before the recipe cds to WS_ROOT, so a
-# relative `-e tools/repos-manifest` there would resolve against the caller's
-# cwd, and that file lists PyPI tools; this is a path in this repository.
-# The tool was called ros-manifest until #497: the recipe first removes that
-# install (distribution, command and stamp) on a machine that still has it.
-# pip exits 0 when ros-manifest is not installed, so a non-zero exit is a
-# real failure and stops the recipe before the stamp is written; -qq hides
-# pip's "not installed" warning and keeps its errors.
-$(STAMP)/repos-manifest.done: $(WS_ROOT)/tools/repos-manifest/pyproject.toml $(STAMP)/setup-dev.done
+# repos-manifest: the manifest resolver, a separate repository
+# (https://github.com/rolker/repos-manifest) installed into the shared venv
+# from the main checkout, so the ros2_colcon adapter finds it at
+# .venv/bin/repos-manifest from any worktree. The version is pinned in
+# .agent/repos-manifest.version (a git tag, v<version>, until the tool is on
+# PyPI: rolker/repos-manifest#8), which CI reads too; the stamp depends on
+# that file, so a pin bump reinstalls on `make setup` (`make
+# install-repos-manifest` runs the install every time). A make target and not a
+# requirements.txt line (ADR-0009 tier 1): the pin lives in one file that
+# make and CI both read.
+# The pinned install runs before anything is removed, so an install that
+# fails (offline, GitHub down, a pin bump pulled with no network) leaves the
+# working tool in place: pip fetches and builds first, replaces the
+# installed repos-manifest only then, and puts it back if the replacement
+# fails. pip replaces it when its version differs from the pin's or it is
+# an editable install; a copy of the pin's version from another source (a
+# local `pip install <checkout>`, a git install of another revision) it
+# would keep as "already satisfied", so a probe (REPOS_MANIFEST_PROBE)
+# reads the installed copy's direct_url.json and, for such a copy, the
+# install adds --force-reinstall (dependencies included: pip resolves and
+# installs them as for any install). Only what must go is removed:
+# before the install, an editable repos-manifest whose source directory no
+# longer exists (until #675 an editable install of a copy in this
+# repository; it is no working tool, so nothing is lost); after it, the
+# tool's name until #497, ros-manifest (distribution, command and stamp).
+# pip exits 0 when a distribution is not installed, so a non-zero exit is
+# a real failure and stops the recipe before the stamp is written; -qq
+# hides pip's "not installed" warning and keeps its errors. The stamp is
+# removed first, so a failed run leaves no stamp and the next `make setup`
+# tries again.
+# `make install-repos-manifest REPOS_MANIFEST_SRC=<path to a repos-manifest
+# checkout>` installs that checkout editable instead, for work that changes
+# the tool and the adapter together. It always runs (FORCE) and leaves no
+# stamp, since the venv then holds something other than the pin: the next
+# `make setup` or `make install-repos-manifest` goes back to the pin.
+# The path reaches the recipe's shell, which trims blanks from its ends, in
+# the environment (REPOS_MANIFEST_SRC_PATH), never pasted into its text, so
+# a space or a shell character in it is taken as it is (read with $(value),
+# so make does not expand a $ in it either); a relative path is
+# made absolute from the directory make runs in (as ./<path>, with no
+# CDPATH, so neither a CDPATH entry nor `-` for the last directory is
+# taken instead), and one that is not a directory, or has no
+# pyproject.toml, stops the recipe before pip runs.
+REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
+REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
+REPOS_MANIFEST_SRC ?=
+# Raw: $(strip) would also collapse a run of blanks inside the path; the
+# recipe trims its ends. $(if) strips only its condition's text, not the
+# value it expands to, so a value of blanks alone (from the environment or
+# the command line) would count as set: the $(if)s below test
+# REPOS_MANIFEST_SRC_SET, the stripped copy, and such a value installs the pin.
+REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
+REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
+REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
+# Given the tool's URL and v<pin>, prints what the installed repos-manifest
+# needs, from its version and direct_url.json: "stale" (an editable install
+# whose source directory is gone: uninstall it first), "force" (the pin's
+# version from another source, or the pinned tag whose command
+# .venv/bin/repos-manifest is missing or runs another Python: reinstall,
+# as pip, finding the pin "already satisfied", would not rewrite the
+# command, say after the workspace is renamed) or "keep" (none, another
+# version, an editable install, or the pinned tag from the tool's
+# repository with its command, itself executable, beside the venv's
+# Python, which exists and is executable: a plain install is right). The command's Python is its
+# #! line's, or, for the
+# #!/bin/sh wrapper pip writes when that path is long or has a space,
+# the one its second line execs. Versions are compared as text, so
+# the pin is X.Y.Z, the tool's own form (test_repos_manifest_install.sh
+# checks it). A probe that fails (a corrupt direct_url.json, a dist-info
+# with no METADATA) answers force: the reinstall is what heals it.
+# Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
+# cannot shadow a module it imports; .get, since a distribution's metadata
+# can lack a Name (a missing key warns from Python 3.12 on).
+REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; url, rev = sys.argv[1:3]; d = [x for x in m.distributions() if ((x.metadata or {}).get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); e = (j.get(\"dir_info\") or {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b) and os.access(i[0], os.X_OK) and os.access(c, os.X_OK); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or e or d[0].version != rev[1:] or ((j.get(\"vcs_info\") or {}).get(\"requested_revision\") == rev and j.get(\"url\", \"\").removesuffix(\".git\") == url and ok) else \"force\")
+REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
+# REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
+# anything is removed, as on the pinned path: that install can fail too
+# (build isolation fetches the build backend from PyPI, or the checkout is
+# broken), and pip replaces any installed repos-manifest for an editable
+# candidate, so no uninstall comes first; the old name goes after. No stamp.
+REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
+# The pin: install first, then remove what must go (see above).
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && { act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" || { echo "repos-manifest: the installed copy could not be read (above); reinstalling it" >&2; act=force; }; } && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
+$(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
+$(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(or $(REPOS_MANIFEST_SRC_SET),$(filter install-repos-manifest,$(MAKECMDGOALS))),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"
-	@$(LOCKED) '$(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done && $(VENV_BIN)/python3 -m pip install --quiet -e $(WS_ROOT)/tools/repos-manifest && touch $@'
+	@$(LOCKED) '$(if $(REPOS_MANIFEST_SRC_SET),$(REPOS_MANIFEST_SRC_INSTALL),$(REPOS_MANIFEST_PIN_INSTALL))'
+
+# A .PHONY line of its own: generate_make_skills.sh reads only the first,
+# and FORCE is no command to offer.
+.PHONY: FORCE
+FORCE:
 
 # git-bug: configure identity + GitHub bridge
 $(STAMP)/git-bug.done: $(STAMP)/setup-dev.done

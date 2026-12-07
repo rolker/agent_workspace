@@ -121,12 +121,14 @@ now with each project agent." It has no design yet.
 **Path 6, the manifest tool.** In the owner's words (2026-12-02): "The one
 thing I do want to track as a path is the repos-manifest completion and
 finally spinning it out in it's own repo." Its detail is in the tool's own
-roadmap, in the pointer table at the end of this section.
+roadmap, in its repository
+([docs/roadmap.md](https://github.com/rolker/repos-manifest/blob/main/docs/roadmap.md)); the workspace installs
+the tool at the version pinned in `.agent/repos-manifest.version` (#675).
 
 | Line | Check |
 |------|-------|
 | The manifest tool's own roadmap lines are true | |
-| The manifest tool lives in its own repository and installs as a package | |
+| The manifest tool lives in its own repository and installs as a package | `gh-issue rolker/repos-manifest#8 closed` |
 
 **Path 7, more than one agent CLI.** In the owner's words (2026-12-03),
 after nearly running out of weekly Claude usage: "not keep too many eggs in
@@ -205,15 +207,14 @@ the first of `docs/roadmap.md`, `docs/ROADMAP.md` and `ROADMAP.md` (#551).
 | Design later: kinds of work beyond coding issues (Path 2) | |
 | Design later: knowledge as a part of its own, in three tiers (Path 4) | |
 
-The manifest tool, workspace manifest support, and cross-CLI integration
-each have their own roadmap (ADR-0022). The manifest tool's checks are
-relative to its own directory. The other checks are relative to the
-workspace root. The manifest tool belongs to Path 6, the workspace's
-manifest support to Path 1, and cross-CLI integration to Path 7.
+Workspace manifest support and cross-CLI integration each have their own
+roadmap (ADR-0022), with checks relative to the workspace root. The
+workspace's manifest support belongs to Path 1, and cross-CLI integration to
+Path 7. The manifest tool (Path 6) is a project of its own: its roadmap is
+in its own repository, not in this table.
 
 | Sub-roadmap | Root |
 |-------------|------|
-| `tools/repos-manifest/docs/roadmap.md` | `tools/repos-manifest` |
 | `docs/manifest/roadmap.md` | . |
 | `docs/agent-cli/roadmap.md` | . |
 
@@ -305,7 +306,7 @@ this table tracks the seven migration steps.
 | 1 | Adapter contract + `single_project` adapter | #210 | done | 10-verb contract (ADR-0011); pure facade over the pre-adapter scripts (PR #226) |
 | 2 | Multi-tenant hosting: `projects/<name>/` + registry | #227 | done | `.agent/projects.local`, `--project`/cwd discovery, worktree `--project` wiring (was `--repo`, #255) (PR #232) |
 | 3 | `multi_repo` adapter | — | deferred | Re-sequenced 2026-07-24 (see #172 comment): waits for a sibling-repos project to materialize; design section: [Registry and adapters](design.md#registry-and-adapters) |
-| 4 | Manifest support | #267 | planned | A manifest resolver (`tools/repos-manifest`, chosen over west) that the `ros2_colcon` adapter calls. The resolver prototype landed on PR #268, and an adapter manifest route came with #436 and was later removed (issue 569); the adapter now calls the manifest tool on its tool route (issue 503), and acceptance is the manifest sub-roadmap's. What comes next is in the manifest sub-roadmap, [manifest/roadmap.md](manifest/roadmap.md); design: [manifest/design.md](manifest/design.md) and [Registry and adapters](design.md#registry-and-adapters) |
+| 4 | Manifest support | #267 | planned | A manifest resolver (repos-manifest, chosen over west, in its own repository since #674 and #675) that the `ros2_colcon` adapter calls. The resolver prototype landed on PR #268, and an adapter manifest route came with #436 and was later removed (issue 569); the adapter now calls the manifest tool on its tool route (issue 503), and acceptance is the manifest sub-roadmap's. What comes next is in the manifest sub-roadmap, [manifest/roadmap.md](manifest/roadmap.md); design: [manifest/design.md](manifest/design.md) and [Registry and adapters](design.md#registry-and-adapters) |
 | 5 | Hosted projects anywhere, project-rooted sessions via the user tier (design B) | #265 | done | Plan revision 2 on PR #266 (reviewed 2026-09-16). Projects live anywhere; registry is the only link; separate session roots; worktrees under each root; registry-gated user-tier SessionStart hook injects workspace + project layers. PR 1 (registry fields, parent roots, worktree dirs, root guard) landed with the plan; PRs 2–4: worktrees under roots, user tier, retire `project/`/`projects/`. Acceptance: project11 port-to-rolling under `~/project11-ng` before cutover; design section: [Sessions and roots](design.md#sessions-and-roots). Part 4 (retire) merged; registering the project11 instances on the second machine is tracked by #433 (the acceptance sentence above is the owner's and is not tracked here) |
 | 6 | Port `ros2_colcon` adapter | #235, #237, #248, #252 | in progress | Pulled forward (target: host project11 with multi-distro). Phase 1 adapter core done (#235, PR #236). Phase 2 real-project smoke done (#237, PR #238): `setup` bootstraps a fresh hosting dir; `p11-jazzy` built end to end. Phase 4 isolation smoke done (#248): `p11-rolling` registered beside `p11-jazzy` from the project's `rolling` manifest branch (uma#384); setup/validate/env/discovery isolate per instance, no adapter changes needed; no Rolling build until the project is ported. Phase 3 (layer/package worktrees) complete as of PR 2 of #252: PR 1 landed the `worktree_repos`/`worktree_env` adapter verbs (ADR-0012), `.worktree-repos` manifest, manifest-driven `worktree_create`/`enter`/`remove`/`list`/`dashboard`, hermetic tests, no-symlink structural guarantee, and the real `p11-jazzy` smoke test; PR 2 adds `merge_pr.sh` repo-qualified PR resolution (`--repo`/qualified `owner/repo#N`), manifest-driven package-worktree lookup, and the sibling-PR cleanup rule. #252 closed; next up: steps 4 + 7 and retiring `ros2_agent_workspace`; design section: [Registry and adapters](design.md#registry-and-adapters) |
 | 7 | Variant-branch refinement | — | planned | `agent/manifest/base` + per-machine variant branches; builds on step 4; design section: [Registry and adapters](design.md#registry-and-adapters) |
