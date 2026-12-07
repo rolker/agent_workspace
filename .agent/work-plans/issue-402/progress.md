@@ -68,3 +68,11 @@ issue: 402
 **Decision**: proceed
 
 The review's five actions all go to plan-task as directions: re-derive the line citations, build the roadmap rows from live sitrep_carried.sh output, delete unused templates (wire pr_template.md only if gh_create_pr.sh can deliver it), put the Decision register in a separate pull request marked Part of #402, and note at closing that the script table moved to #711 and the thin adapters were done in #661. The title is left as is; editing the owner's issue text is outside the host's boundary.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 10:46 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `fd74439e`
+
+Two docs PRs: the edits from the scope comment (onboarding, skill index, missing-template references, five orphan templates deleted, consequences map, ADR-0001 note, design.md citations re-derived, 7 roadmap rows, Part of #402), then the Decision register cells (Closes #402). Does not touch script_reference.md.
