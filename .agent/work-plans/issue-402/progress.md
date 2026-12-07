@@ -268,7 +268,7 @@ Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates"
 - [x] (suggestion) "Each step is optional" now also covers triage-reviews and merge after the lifecycle line was extended; limit it to the steps the workflow lets an issue skip (Codex) — `.agent/knowledge/skill_workflows.md:17`
 - [x] (suggestion) New Decision-register row reads as if `check_design_anchors.sh` enforces one row per ADR; it checks that links resolve and that the row count is at least the ADR count, so name the per-ADR identity check as the reviewer's (Codex) — `.agent/knowledge/principles_review_guide.md:82`
 - [x] (suggestion) "reads those from the type rather than naming them": "them" is ambiguous; say "rather than naming a type" — `docs/design.md:560`
-- [ ] (suggestion) Older than this branch: the `merge_pr.sh` row cites no lines for PR-owner auto-detect (527-573) or the workspace-only gate (1733) (Claude adversarial) — `docs/design.md:664`
+- [x] (suggestion) Older than this branch: the `merge_pr.sh` row cites no lines for PR-owner auto-detect (527-573) or the workspace-only gate (1733) (Claude adversarial) — `docs/design.md:664`
 
 ## Checkpoint
 **Status**: complete
