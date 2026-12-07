@@ -185,3 +185,25 @@ Plan looks solid. Ready for implementation.
 **Decision**: proceed
 
 The revised plan at b5d935b4 is ready. Implement Part 1 only (Part of #402). Part 2, the Decision register (Closes #402), opens after Part 1 merges.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 10:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-402 at `a32d4ee3`
+
+Part 1 of the plan (Part of #402), one commit per item:
+- `.agent/AGENT_ONBOARDING.md`: skill list matches the 24 committed skills (document-package dropped; orchestrator, document-project, inspiration-tracker, sitrep, analyze-permissions added; start-task marked Claude Code only).
+- `.agent/knowledge/skill_workflows.md`: index covers all 24 skills (adds address-findings, triage-reviews, run-issue, sitrep, start-task, analyze-permissions, brand-guidelines); lifecycle line runs through triage-reviews to merge with address-findings' loop.
+- `document-project` and `test-engineering` SKILL.md no longer cite missing templates; test-engineering now cites the existing `launch_test_template.py` for ROS 2 integration tests. `docs/fork_parity.md` row 4 note updated.
+- Deleted `ISSUE_PLAN.md`, `adr_template.md`, `ai-review.yml`, `improvement_issue.md`, `pr_template.md` (no users; grep). `knowledge_update_issue.md`, `project_*.md` and `testing/` kept (each has a user). `docs/fork_parity.md` row 56 Covered-by and note updated (Fork paths column left as the fork's).
+- `principles_review_guide.md` consequences map: rows for the sit-rep's inputs and for the Decision register, appended at the table's end (the script row, #711's, untouched).
+- ADR-0001 Status line: "Immutability rule narrowed by ADR-0008".
+- `docs/design.md`: register_project.sh type detection (lines 825-829) stated as a known gap against ADR-0011; `_WORKSPACE_ONLY_SYNC_TYPE` cited as `adapter` line 90 (two places); register_session_root.sh manifest options listed; Table 1 `worktree_create.sh` lines re-derived (396-408, 448-452, 650-655, 705-710, 826-847, 898-904, 1456-1468); AGENTS.md 200 lines / 10,853 bytes, CLAUDE.md 46 lines; change-log row (1609 lines).
+- `docs/roadmap.md`: #267 (both rows), #235/#237/#248/#252 and #253 rows done; #74 and #30 declined (closed not planned 2026-09-28); Path 3 "project11 is the first" check `gh-issue 694 closed`.
+
+Deviation from the plan: the JSONL review tracking row (#51) is not marked done. #51 was closed 2026-03-23 with "Migrated to docs/ROADMAP.md", not because the work was done; the row stays deferred, its Issue cell becomes "—" and its note says why.
+
+Checks: `sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md`: stale_rows=0. `sitrep_checks.sh --summary`: lines 8/20, P3 3/5 (the new check reads true). `check_design_anchors.sh`: rc=0, no findings. Suites: `test_skill_paths.sh`: "test_skill_paths: 298 passed, 0 failed". No suite names a deleted template (grep). No script changed. Pre-commit hooks ran on each commit with SKIP=validate-script-tests; no full pass.
+
+Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates" wording at AGENTS.md and CLAUDE.md is stale now that pr_template.md is gone.
