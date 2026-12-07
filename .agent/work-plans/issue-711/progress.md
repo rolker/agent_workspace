@@ -403,3 +403,16 @@ The PR still has no GitHub reviews, conversation comments or check-runs. The col
 - [ ] (suggestion, Local Review @ e956e5f) Control characters (a newline in a file name, a `\r`/`\n` escape in a docstring summary) pass the checks and split the rendered table row (line 380 onward checks only `|` and backtick). Risk: low. No current script has one, and a broken row shows up in the reference diff; the drift check stays self-consistent, so nothing passes silently. Fits part 2, because the migration writes summaries in bulk: refuse any character below 0x20 (and 0x7f) in names and summaries, like the existing `|`/backtick refusal, and add a test case — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+The owner answered the merge question for PR #712: "Fix F1-F3 first".
+- F1: GIT_INDEX_FILE is dropped at generate_script_reference.sh:104.
+- F2: the pending list is read from disk at :302.
+- F3: control characters in names and summaries at :380.
