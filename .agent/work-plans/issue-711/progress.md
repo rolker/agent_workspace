@@ -972,3 +972,11 @@ Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions b
 - [ ] (suggestion, Local Review @ be3cead) escape_outside_code does not treat a backslash-escaped backtick as escaped, so a following `<name>` can be left unescaped — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (4 valid suggestions, all mechanism, each cheap to fix)
+**After**: findings
+**Decision**: address
