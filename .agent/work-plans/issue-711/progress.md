@@ -567,3 +567,46 @@ The plan must also keep closing keywords out of every commit message.
 **Plan**: `.agent/work-plans/issue-711/plan.md` at `c58ecae5`
 
 Part 2 is one PR: F4-F7 fixes with tests first, then verified header migration of the 74 pending scripts in area batches (removing each from the pending list), then deleting the list, regenerating the reference with the unconditional drift check, moving the test_skill_paths.sh assertion, and dropping the "until part 2" text in design.md, audit-workspace and the knowledge README.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 13:53 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `c58ecae5`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | One PR is right, but 75 header migrations plus F4-F7 plus the switch in one implement pass needs resumable stop points (finding 5) |
+| Issue alignment | Good | Covers the migration, deletion of the list, regeneration and F4-F7. Serves: README goal "Quality of the work" (`README.md#quality-of-the-work`); design section `docs/design.md#rules` (both anchors resolve) |
+| File targeting | Needs work | Misses the 13 pending scripts that print their own header as `--help` (finding 2), the `.pre-commit-config.yaml` comment and the design.md row's "its pending list" clause (finding 6) |
+| Consequences | Needs work | `--help` output of 13 scripts; pre-merge test coverage given no PR CI (finding 3) |
+| Principle alignment | Needs work | "Test what breaks": the F4 generator test cannot fail without the fix (finding 1) |
+| ADR compliance | Good | ADR-0017 change-log line planned; ADR-0004/0005 hook unchanged in kind |
+| ROS conventions | N/A | Workspace plan |
+
+### Findings
+
+1. **[Principle alignment / must-fix]** F4 widens the owner's deferral (test sandbox `sgit` only) to the generator's own git calls. That buys nothing and adds a silent failure. The generator runs only `rev-parse`, `ls-files -z` and `show` of a blob; with `-z` no global setting (`core.quotepath` included) changes their output, and `core.hooksPath`/signing never apply to read commands. But `safe.directory` is honoured only from global, system or `-c` config: in a checkout owned by another uid (a container, a shared mount, the `safe.directory` that actions/checkout writes to global config), `rev-parse` fails, `is_git_root()` returns False, and the generator silently drops into test-tree mode (untracked files in scope, pending HEAD check off, F7's index read off). The planned test also cannot fail without the fix: `GIT_ENV` already strips every `GIT_*` variable (generate_script_reference.sh:107), so a hostile `GIT_CONFIG_GLOBAL` never reaches the generator. Fix: keep F4 to `sgit` in the test, as deferred; its test sets a `GIT_CONFIG_GLOBAL` file with `core.hooksPath=/nonexistent` and `commit.gpgsign=true` around one sandbox-commit case, which fails without the fix.
+2. **[Consequences / must-fix]** 13 pending scripts print their own header as `--help`: `skill_prefix`, `register_session_root`, `sitrep_root`, `session_root`, `user_tier_install` and `agent_status` with `sed -n '2,/^set -u.../p'` (the new `# Summary:`/`# Sourced:` lines will appear in help); `register_project`, `background_checks_timer`, `project_setting`, `registration_verify`, `background_checks` and `project_integration_audit` between `# Usage:` and a named end line (`# Registering, in order`, `# The units:`, `# Records keys`, `# Checks,`, `# run:`, `# Severity:`); `dashboard.sh` until `# Note: do not use`. Moving detail into the prose can break or move those end markers. The generator's own `--help` prints lines 12-21 by number (line 43), and step 3 edits that header's pending text. Fix: name these 14 files in the plan, keep each end marker, place moved detail outside the printed range (or accept the Summary line in help deliberately), and check `--help` of each after its batch.
+3. **[Consequences / must-fix]** "The full suite pass is left to CI" means after the merge here: `validate.yml` runs on push to main, nightly and `workflow_dispatch`, never on pull requests, and `ci_wait` is `never`. `suites_for_files.sh` over the 75 pending files returns `ALL` (`_*.sh` are shared helpers), so "run the suites the change reaches" is the full pass, and nothing but the generator and skill-paths suites would run before the merge question. Fix: step 6 states the choice: trigger `validate.yml` on the branch (`gh workflow run validate.yml --ref feature/issue-711`, no local wait) and report its result, or say plainly in the hand-back that 73 suites run only after the merge.
+4. **[File targeting / suggestion]** The pending list holds 75 entries, not 74 (counted from `script_header_pending.txt`, comment lines excluded). Take the count from the file.
+5. **[Scope / suggestion]** 75 headers with a per-row diff is realistic only if the pass can stop and resume: commit each area batch as it is verified, keep the scratch diff script and its per-batch output in `.agent/scratchpad/` (not the session scratchpad) so a fresh agent can continue, and record a checkpoint after each batch. Running the switch commit only after all batches land is already implied; say it.
+6. **[File targeting / suggestion]** The hook's `files:` pattern names no pending list (`\.agent/scripts/[^/]+` covers it), so step 3's "drop the pending list from the `files:` pattern" is a no-op; the edit belongs in the hook comment (`.pre-commit-config.yaml` lines 83-84). The `docs/design.md` row (line 211) also says "a script, its pending list, the reference ..."; drop that clause with the "Until issue 711 part 2" sentence. The generator's own header (lines 25-31, 10-21) and usage text name the list too.
+7. **[Coherence / note]** Deleting the list leaves the hook and generator coherent if the deletion, code removal and regenerated reference are one commit (step 3 implies this; the drift check turns on the moment the list is gone). Once the exclusion for the list is removed, a re-created `script_header_pending.txt` is an in-scope file without a header and fails loudly, which is the right outcome; no extra guard needed.
+
+### Summary
+
+The plan is close. F4 should stay on the test sandbox as the owner deferred it; the migration must account for the 13 scripts whose `--help` prints their header; and step 6 must say what runs before the merge, since CI here never runs on pull requests.
+
+### Recommended Actions
+
+- [ ] Scope F4 to `sgit` only, with a test that fails without the fix (finding 1)
+- [ ] List the header-printing scripts and keep their `--help` working (finding 2)
+- [ ] State the pre-merge test run: branch `workflow_dispatch` or an explicit post-merge note (finding 3)
+- [ ] Fix the count to 75; add batch checkpoints; correct the `files:`/comment and design-row edits (findings 4-6)
