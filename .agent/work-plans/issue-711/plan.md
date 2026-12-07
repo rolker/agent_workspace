@@ -20,37 +20,32 @@ comment), Python module docstrings (`pr_start.py`, `identity_base.py`,
 
 ## Approach
 
-Two PRs. PR 1 (`Part of #711`) is steps 1-6; PR 2 (`Closes #711`) is steps 7-9.
+Part 1 merged as PR #712 (convention, generator with `--write`/`--check`/`--lint`/`--root`, `script_header_pending.txt` with 74 entries, the `script-header-check` hook, tests, follow-on edits). Part 2 is one PR (`Closes #711` in the PR body only; no closing keyword in any commit message). Every commit runs with `SKIP=validate-script-tests`, never `--no-verify`.
 
-1. **Convention** — write `.agent/knowledge/script_header_convention.md`, the one place the rule lives, linked from the generated banner, the hook's failure message and `knowledge/README.md`. Rules:
-   - Scope: every file directly in `.agent/scripts/` and in `.agent/scripts/lib/`, executable or not (`pr_start.py`, `lib/__init__.py`), except dot files, `*.pyc`, `__pycache__` and the pending list, plus `tests/run_script_tests.sh` and `tests/suites_for_files.sh`. Excluded: `tests/test_*` suites (the runner lists them), `tests/fixtures`, `tests/live`, `__pycache__`.
-   - Shell and extensionless scripts (kind found by shebang): the first comment block after the shebang carries a line `# Summary: <one line, no wrapping>` and, for a file that must be sourced, a line `# Sourced: yes`. Everything else in the header is free prose and holds the long detail. The summary is that one line verbatim; there is no sentence splitting, so the header and the generated line cannot disagree.
-   - Python: the first line of the cleaned module docstring (`inspect.cleandoc` semantics) is the summary (PEP 257). A Python file is never marked sourced (`lib/*.py` are imported).
-   - `lib/git_helpers.sh` (has a `#!/bin/bash` shebang, sourced) follows the shell rule with `Sourced: yes`.
-   - A file with no readable header, an empty or multi-line `Summary`, or a `Sourced` value other than `yes` is an error.
-   - Sorted, deterministic output; a merge conflict in the generated file is resolved by re-running the generator.
-2. **Generator** — `.agent/scripts/generate_script_reference.sh` (bash, with the parsing in one embedded `python3 -I` block, since Python docstrings need `ast`). `--write` rewrites `.agent/knowledge/script_reference.md`; `--check` exits non-zero on drift and prints the exact regenerate command; `--lint` only validates headers and lists each failing file with the convention link. Output: banner (generated, do not edit, command, convention link, `scripts/` symlink note), then `| path | summary |` rows with ` **(source)**` appended where `Sourced: yes`, sorted by path. `chmod +x` it.
-3. **Pending list for the split** — because PR 1 does not migrate headers, add `.agent/scripts/script_header_pending.txt` (the scripts still without a header). The check fails for a missing header unless the file is listed, and fails for a listed file that has a header, does not exist, is out of scope or is listed twice, so the list can only shrink (a deletion-only commit runs neither `script-header-check` nor `validate-script-tests`, since pre-commit passes no deleted paths; the new suite's `--check` of the real tree catches a stale entry on the next commit that runs the suites, and CI's all-files run on `main` is the backstop). PR 2 empties it and deletes the file and its code path. PR 1 does not yet check drift of `script_reference.md` (the file is still hand-written); `--check` of drift turns on in PR 2 together with the switch.
-4. **Hook** — `.pre-commit-config.yaml`: `script-header-check` (`bash .agent/scripts/generate_script_reference.sh --check`, `language: system`, `pass_filenames: false`), `files:` limited to files directly in `.agent/scripts/` and `lib/` (the generator and the pending list included), `tests/run_script_tests.sh`, `tests/suites_for_files.sh`, `script_reference.md`, the convention and the config, so ordinary commits do not pay (the `agents-md-line-budget` pattern). `make lint` and CI run it again (CI on `main` after the merge and daily, not on pull requests).
-5. **Tests** — `.agent/scripts/tests/test_generate_script_reference.sh` (`chmod +x`), over a temp tree via a `--root <dir>` option: a good bash header, a `#!/usr/bin/env bash` header, an extensionless script, a Python docstring, a `lib/` file, the `Sourced: yes` marker (and `Sourced: maybe` refused), a header with no `Summary` (refused), a multi-line summary (refused), a pending-listed file (accepted) and a stale pending entry (refused), `--check` clean and drifted, output sorted and byte-identical on a second run, excluded paths absent. Run it plus `test_skill_paths.sh`.
-6. **Follow-on edits** — `principles_review_guide.md` line 69: the script row reads "Give it a header per `script_header_convention.md` (the `script-header-check` hook enforces it); `Makefile` if it has a target" (this row only; no other edits there, to stay clear of #402); `.claude/skills/audit-workspace/SKILL.md` line 75 (drop the table-versus-scripts comparison) and line 158 (replace the `script_reference.md` example); `.agent/knowledge/README.md` line 20 ("generated from script headers; do not edit") plus a link to the convention; `docs/design.md` rule table (near line 210) gets a `script-header-check` row and a dated change-log line (ADR-0017); the old table's preamble gets a one-line note that a header, not a row, is now what a new script needs, until PR 2 replaces it.
-7. **Diff the old table against the headers (PR 2)** — a scratchpad script (not committed) takes each old row, extracts its script path, every backticked token, flag (`--x`), issue number and exit code, and checks each against that script's header text. Output: a per-script list of old-row content missing from the header. Review the list; the rows are not copied wholesale (a large share duplicates headers already).
-8. **Header migration (PR 2)** — for each script add `Summary:` (and `Sourced: yes` where the old row said **(source)**; the generator `--lint` cross-checks against the old table before it goes), and move the missing detail from step 7 into the header prose, in several commits grouped by area (worktree, project registration, review/progress, status/sitrep, hooks/checks, lib and Python, tests). Rows that are not one file (`agent start-task <N>`) go into the `agent` header's Usage text. Empty and delete the pending list.
-9. **Switch (PR 2)** — run the generator `--write`; `script_reference.md` becomes generated. Change the `test_skill_paths.sh` assertion (lines 937-939) to grep the header of `tests/run_script_tests.sh` for the same text, then run that suite. Confirm `--check` is clean and that every old row's path appears in the new file (the missing 11 plus `lib/` now appear).
+1. **F4-F7 fixes (one commit, with tests)** in `generate_script_reference.sh`, `tests/test_generate_script_reference.sh`, `script_header_convention.md`:
+   - F4: the test helper `sgit` (line 349) and the generator's own git calls run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, so a host's global config (hooks path, signing, `core.quotepath`) cannot change results. Test: a hostile `GIT_CONFIG_GLOBAL` for one case gives the same output.
+   - F5: one wording for control characters in the file-name error (line ~399), the summary error (line ~416) and the convention (lines 20-21): "a control character (below 0x20, or 0x7f)", with the tab and newline-escape examples dropped from the messages; test expectations (lines 232-234) updated to match.
+   - F6: refuse a summary that does not encode as UTF-8 (a lone surrogate from a Python docstring such as `"\ud800"`): try `summary.encode("utf-8")`, error "the summary is not valid UTF-8". Test with a `.py` docstring holding a lone surrogate; `--write` cannot crash on it.
+   - F7: `--check` reads `script_reference.md` from the index (`git show :<path>`; the working file outside a git checkout), because the hook checks what is staged. Tests: a stale staged file with a matching working copy fails; the reverse passes.
+2. **Verify, then migrate headers.** For each of the 74 pending entries: read the script, write `# Summary:` (one line) after the shebang and `# Sourced: yes` where the script is sourced (the old table's **(source)** is a cross-check, not the source of truth), and keep or move detail into the header prose. A scratchpad script (not committed) diffs each old row's backticked tokens, flags, issue numbers and exit codes against the new header and lists what the header lacks; that detail moves into the header prose (not wholesale, much already duplicates). Rows that are not one file (`agent start-task <N>`) go into the `agent` header's usage text. Commits grouped by area: worktree, project registration, review/progress, status/sitrep, hooks/checks, helpers (`_*.sh`) and `lib`, build/test/tests, identity/CLI (`adapter`, `agent`, detect, framework). Each entry leaves the pending list in the same commit as its header (the hook refuses a listed file that has a header); `--lint` runs after each batch.
+3. **Switch.** Delete `script_header_pending.txt` and its code path in the generator (`read_pending`, the pending branches and messages), the pending cases in the generator tests and the pending mention in the convention; make the drift check unconditional; drop the pending list from the hook `files:` pattern; run `--write` to regenerate `script_reference.md`; confirm `--check` is clean, every old row's path is present, and the 11 missing scripts and `lib/` appear.
+4. **`test_skill_paths.sh`** (lines 937-939): the assertion greps the header of `tests/run_script_tests.sh` for `the host runs no full pass of its own (owner, 2026-12-04, issue #696)` (and the negative check for the removed wording) instead of the reference. Run that suite and the generator suite.
+5. **Docs.** `audit-workspace/SKILL.md` step 3 (lines 75-84): drop the pending-list paragraph, keep the `--check` run; `docs/design.md` rule row (line 211): drop the "Until issue 711 part 2" sentence, add a dated change-log line (ADR-0017); `knowledge/README.md` line 20: drop "Being moved to generation". Update this plan for any deviation.
+6. **Verify**: `pre-commit run script-header-check --all-files`, the generator suite and `test_skill_paths.sh`, and `--check`; the full suite pass is left to CI (owner's note).
 
 ## Files to Change
 
 | File | Change |
 |------|--------|
-| `.agent/knowledge/script_header_convention.md` | New: the convention (PR 1) |
-| `.agent/scripts/generate_script_reference.sh` | New: generator, `--write`, `--check`, `--lint`, `--root` (PR 1) |
-| `.agent/scripts/script_header_pending.txt` | New in PR 1, deleted in PR 2 |
-| `.pre-commit-config.yaml` | `script-header-check` hook (PR 1) |
-| `.agent/scripts/tests/test_generate_script_reference.sh` | New tests (PR 1) |
-| `.agent/knowledge/principles_review_guide.md`, `.claude/skills/audit-workspace/SKILL.md`, `.agent/knowledge/README.md`, `docs/design.md` | Follow-on edits (PR 1) |
-| about 80 files in `.agent/scripts/`, `lib/`, `tests/` (two) | Header migration (PR 2) |
-| `.agent/knowledge/script_reference.md` | Regenerated (PR 2) |
-| `.agent/scripts/tests/test_skill_paths.sh` | Assertion moves to the script header (PR 2) |
+| `.agent/scripts/generate_script_reference.sh` | F4-F7 fixes; remove the pending-list code |
+| `.agent/scripts/tests/test_generate_script_reference.sh` | F4-F7 tests; drop pending cases |
+| `.agent/knowledge/script_header_convention.md` | Control-character wording (F5); drop pending mention |
+| 74 files named in `script_header_pending.txt` | Add `Summary:` / `Sourced:` and moved detail |
+| `.agent/scripts/script_header_pending.txt` | Deleted |
+| `.agent/knowledge/script_reference.md` | Regenerated |
+| `.pre-commit-config.yaml` | `files:` pattern drops the pending list |
+| `.agent/scripts/tests/test_skill_paths.sh` | Assertion reads the `run_script_tests.sh` header |
+| `.claude/skills/audit-workspace/SKILL.md`, `docs/design.md`, `.agent/knowledge/README.md` | Drop the "until part 2" text; change-log line |
 
 ## Prior Art
 
@@ -62,7 +57,7 @@ README goal "Quality of the work" (`README.md#quality-of-the-work`); design sect
 
 ## Design Picture
 
-No change to how the parts fit. `docs/design.md#rules` gains one hook row and the change log one line, in PR 1.
+No change to how the parts fit. The `docs/design.md#rules` script-header row loses its "until part 2" sentence and the change log gains one line.
 
 ## Principles Self-Check
 
@@ -86,16 +81,15 @@ No change to how the parts fit. `docs/design.md#rules` gains one hook row and th
 
 | If we change... | Also update... | Included in plan? |
 |---|---|---|
-| Script reference table | Consequences-map row, audit-workspace lines 75 and 158, knowledge README line 20, test_skill_paths.sh 937-939 | Yes (PR 1 and PR 2) |
+| Script reference table | audit-workspace step 3, knowledge README line 20, design.md rule row, test_skill_paths.sh 937-939 | Yes (steps 4-5) |
+| Deleting the pending list | Hook `files:` pattern, generator code, tests, convention | Yes (step 3) |
 | A script header | Generated file | Yes: hook `--check`, `--write` regenerates |
 | `AGENTS.md` line 198 | none (stays true; budget unaffected) | Yes |
-| Rows in principles_review_guide.md | #402 edits other rows there | Only the script row; rebase conflicts resolved by keeping both |
 
 ## Open Questions
 
-- Summary shape: a `# Summary:` tag line (chosen) against taking the first prose sentence. The tag costs one added line per script; say if you want the prose rule instead.
-- `tests/run_script_tests.sh` and `suites_for_files.sh` are in scope and the other `test_*` suites are not; the old table lists only the two. Confirm that boundary.
+- None open. Part 1's two questions were settled by the merge.
 
 ## Estimated Scope
 
-Two PRs: PR 1 about 10 files; PR 2 about 80 headers plus the regenerated file.
+Single PR (`Closes #711` in the body): one F4-F7 commit, about 8 header commits over 74 files, one switch commit with the regenerated file, one test and docs commit.
