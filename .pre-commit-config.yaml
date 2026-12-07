@@ -81,7 +81,7 @@ repos:
       # Script headers (issue 711): every script in .agent/scripts/ carries the
       # header .agent/knowledge/script_header_convention.md describes, and the
       # script reference is generated from them. Runs only when a script, the
-      # pending list, the reference, the convention or this config is staged.
+      # reference, the convention or this config is staged.
       - id: script-header-check
         name: "Check script headers and the generated script reference (issue 711)"
         entry: bash .agent/scripts/generate_script_reference.sh --check

@@ -10,37 +10,26 @@
 # module docstring.
 #
 # Usage: generate_script_reference.sh (--write | --check | --lint) [--root <dir>]
-#   --write  rewrite the reference. Refused while any file in scope has no
-#            header, including the files the pending list names.
+#   --write  rewrite the reference. Refused while any header is invalid.
 #   --check  what the `script-header-check` pre-commit hook runs: every
-#            header valid, the pending list honest, and, once the pending
-#            list is gone, the reference identical to what --write would
-#            write. Prints the regenerate command on drift.
-#   --lint   the header and pending-list checks only, no drift check.
+#            header valid, and the reference identical to what --write
+#            would write (in a git checkout, the staged reference). Prints
+#            the regenerate command on drift.
+#   --lint   the header checks only, no drift check.
 #   --root   the repository root; defaults to the checkout this script is in.
 #            The test suite points it at a temporary tree.
 #
 # Scope: every file directly in .agent/scripts/ and in .agent/scripts/lib/,
 # plus tests/run_script_tests.sh and tests/suites_for_files.sh, except
-# dot files, *.pyc, __pycache__, symlinks and the pending list itself; in a git
-# checkout, only files git tracks (an untracked scratch file is ignored).
+# dot files, *.pyc, __pycache__ and symlinks; in a git checkout, only files
+# git tracks (an untracked scratch file is ignored).
 #
-# Pending list (issue 711 part 1 only): .agent/scripts/script_header_pending.txt
-# names, one path per line, the files that do not have a header yet. A listed
-# file with no header passes; a listed file that has one, is missing, is out
-# of scope, is listed twice or, in a git checkout, is not in the list as
-# committed at HEAD (or at MERGE_HEAD while a merge is concluded) fails, so
-# the list can only shrink; a list that names no file fails too (delete it
-# instead). While the list exists the reference is still hand-written and its
-# drift is not checked.
-#
-# Exit: 0 clean (or written), 1 a header, pending-list or drift failure,
-# 2 a usage error.
+# Exit: 0 clean (or written), 1 a header or drift failure, 2 a usage error.
 
 set -euo pipefail
 
 usage() {
-    sed -n '12,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '12,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -91,7 +80,6 @@ import tempfile
 
 MODE, ROOT = sys.argv[1], sys.argv[2]
 SCRIPTS = ".agent/scripts"
-PENDING = SCRIPTS + "/script_header_pending.txt"
 REFERENCE = ".agent/knowledge/script_reference.md"
 CONVENTION = ".agent/knowledge/script_header_convention.md"
 EXTRA = [SCRIPTS + "/tests/run_script_tests.sh", SCRIPTS + "/tests/suites_for_files.sh"]
@@ -159,8 +147,6 @@ def in_scope():
         for name in os.listdir(full):
             rel = sub + "/" + name
             if name.startswith(".") or name.endswith(".pyc") or name == "__pycache__":
-                continue
-            if rel == PENDING:
                 continue
             paths.append(rel)
     paths.extend(EXTRA)
@@ -286,77 +272,6 @@ def read_header(rel):
     return read_shell(text)
 
 
-def committed_pending():
-    """The pending list's entries at HEAD, plus those at MERGE_HEAD while a
-    merge is being concluded (merging main into a branch cut before the list,
-    or one that already removed an entry main still names), or None when ROOT
-    is not the top of a git checkout with a commit (a test tree). A list absent
-    at both is empty: a re-created list may not name anything."""
-    if not IN_GIT or git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
-        return None
-    refs = ["HEAD"]
-    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0:
-        refs.append("MERGE_HEAD")
-    entries = set()
-    for ref in refs:
-        shown = git("show", ref + ":" + PENDING)
-        if shown.returncode != 0:
-            continue
-        for raw in shown.stdout.decode("utf-8", "replace").split("\n"):
-            entry = raw.strip()
-            if entry and not entry.startswith("#"):
-                entries.add(entry)
-    return entries
-
-
-def read_pending(scope, errors):
-    """The pending list's paths, or None when the file does not exist (in a
-    checkout: is not in the index, so a copy left on disk after
-    `git rm --cached` does not count)."""
-    path = os.path.join(ROOT, PENDING)
-    if not os.path.exists(path):
-        return None
-    known = tracked()
-    if known is not None and PENDING not in known:
-        return None
-    listed = []
-    committed = committed_pending()
-    try:
-        with open(path, encoding="utf-8") as handle:
-            lines = handle.read().split("\n")
-    except UnicodeDecodeError:
-        errors.append("%s is not UTF-8 text" % PENDING)
-        return set()
-    except OSError as exc:
-        errors.append("%s cannot be read (%s)" % (PENDING, exc.strerror))
-        return set()
-    if lines and lines[-1] == "":
-        lines.pop()
-    for number, raw in enumerate(lines, 1):
-        entry = raw.strip()
-        if not entry or entry.startswith("#"):
-            continue
-        where = "%s line %d: %s" % (PENDING, number, entry)
-        if entry in listed:
-            errors.append("%s is listed twice; remove the second line" % where)
-        elif not os.path.exists(os.path.join(ROOT, entry)):
-            errors.append("%s does not exist; remove the line" % where)
-        elif entry not in scope:
-            errors.append("%s is not a file the convention covers; remove the line" % where)
-        elif committed is not None and entry not in committed:
-            errors.append(
-                "%s is not in the committed list (HEAD, or MERGE_HEAD in a merge); the list only shrinks, "
-                "so give the file a header instead" % where
-            )
-        listed.append(entry)
-    if not listed:
-        # An empty list would keep the drift check off with nothing pending.
-        errors.append(
-            "%s names no file; delete it so the reference is generated and checked" % PENDING
-        )
-    return set(listed)
-
-
 def render(rows):
     out = [
         "# Script Reference",
@@ -386,9 +301,7 @@ def render(rows):
 def main():
     scope = in_scope()
     errors = []
-    pending = read_pending(scope, errors)
     rows = []
-    missing = []
     for rel in scope:
         try:
             rel.encode("utf-8")
@@ -400,14 +313,10 @@ def main():
                           "(below 0x20, or 0x7f), which the table cannot show; rename the file" % rel)
             continue
         summary, sourced, error = read_header(rel)
-        listed = pending is not None and rel in pending
         if error == NO_HEADER:
-            if listed:
-                missing.append(rel)
-            else:
-                errors.append(
-                    "%s: no header (no `# Summary:` line, or no Python docstring)" % rel
-                )
+            errors.append(
+                "%s: no header (no `# Summary:` line, or no Python docstring)" % rel
+            )
             continue
         if error:
             errors.append("%s: %s" % (rel, error))
@@ -423,8 +332,6 @@ def main():
         except UnicodeEncodeError:
             errors.append("%s: the summary is not valid UTF-8" % rel)
             continue
-        if listed:
-            errors.append("%s has a header; remove it from %s" % (rel, PENDING))
         rows.append((rel, summary, sourced))
 
     if errors:
@@ -438,14 +345,6 @@ def main():
         return 0
 
     if MODE == "write":
-        if pending is not None or missing:
-            print(
-                "generate_script_reference: %d file(s) in %s have no header yet; "
-                "the reference is written once that list is empty and removed (%s)"
-                % (len(missing), PENDING, CONVENTION),
-                file=sys.stderr,
-            )
-            return 1
         # Render first and swap the file in whole, so a failure never leaves
         # a truncated reference.
         # A unique temp file (mkstemp creates it, never through a symlink),
@@ -478,9 +377,7 @@ def main():
             return 1
         return 0
 
-    # check: the drift check turns on once the pending list is gone.
-    if pending is not None:
-        return 0
+    # check: the reference must be what --write would write.
     want = render(rows)
     have = None
     if IN_GIT:

@@ -3,10 +3,10 @@
 #
 # Every case but the last builds a small tree under a private temp dir and
 # points the generator at it with --root; the last runs --check on this
-# checkout, so a script deleted while still in the pending list fails here.
-# A commit that only deletes runs neither hook (pre-commit passes no deleted
-# paths), so this case catches it on the next run of the suites, and CI's
-# all-files run on main is the backstop.
+# checkout, so a script deleted without regenerating the reference fails
+# here. A commit that only deletes runs neither hook (pre-commit passes no
+# deleted paths), so this case catches it on the next run of the suites,
+# and CI's all-files run on main is the backstop.
 #
 # Cases:
 #   (a) a good tree: --lint passes, --write writes one sorted row per file,
@@ -37,19 +37,12 @@
 #       followed; the mode is kept); a --write that cannot write leaves the
 #       file whole; in a git checkout --check reads the staged reference,
 #       not the working copy
-#   (f) the pending list: a listed file without a header passes (and no
-#       drift is checked); a listed file with a header, a listed missing
-#       file, a listed out-of-scope file and a duplicate fail; --write is
-#       refused while the list exists; an empty, comment-only or
-#       non-UTF-8 list fails; in a git checkout an entry not in the
-#       list at HEAD fails (the list only shrinks), a removed one passes, and
-#       a list re-created after HEAD dropped it may name nothing; while a
-#       merge is concluded the list at MERGE_HEAD counts too; untracked
-#       files and symlinks are out of scope in a checkout; a non-UTF-8 file
-#       name fails; a checkout path ending in a space is a checkout; a hook
-#       on `git commit --only` reads the temporary index it is given; a list
-#       removed from the index but left on disk does not count; the sandbox
-#       git ignores a global hooksPath and commit signing
+#   (f) a file named like the deleted pending list is in scope and fails
+#       without a header; in a git checkout untracked files and symlinks
+#       are out of scope, a non-UTF-8 file name fails, a checkout path
+#       ending in a space is a checkout, a hook on `git commit --only` reads
+#       the temporary index it is given, and the sandbox git ignores a
+#       global hooksPath and commit signing
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -300,96 +293,32 @@ if [[ "$(id -u)" -ne 0 ]]; then
     fi
 fi
 
-# --- (f): the pending list -----------------------------------------------------
-T="$(new_tree pending)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
-printf '# comment\n\n.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' \
-    > "$S/script_header_pending.txt"
-echo "hand-written" > "$T/$REF"
-run_gen "$T" --check
-expect "(f) listed files without headers pass; no drift check while the list exists" 0
-run_gen "$T" --write
-expect "(f) --write is refused while the list exists" 1 "script_header_pending.txt"
-if [[ "$(cat "$T/$REF")" == "hand-written" ]]; then
-    pass "(f) the refused --write leaves the reference alone"
-else
-    fail "(f) the refused --write changed the reference"
-fi
+# --- (f): a git checkout ----------------------------------------------------------
+# A file named like the old pending list is an ordinary file in scope: once
+# that list was deleted (issue 711 part 2), re-creating it fails loudly.
+T="$(new_tree old_list)"
+printf '.agent/scripts/base.sh\n' > "$T/.agent/scripts/script_header_pending.txt"
+run_gen "$T" --lint
+expect "(f) a re-created script_header_pending.txt is a file without a header" 1 \
+    ".agent/scripts/script_header_pending.txt: no header"
 
-printf '#!/bin/bash\n# Summary: Now has one\necho old\n' > "$S/old2.sh"
-run_gen "$T" --check
-expect "(f) a listed file with a header fails" 1 \
-    ".agent/scripts/old2.sh has a header; remove it from"
-
-rm "$S/old2.sh"
-run_gen "$T" --check
-expect "(f) a listed missing file fails" 1 ".agent/scripts/old2.sh does not exist"
-
-printf '.agent/scripts/old.sh\n.agent/scripts/tests/fixtures/f.sh\n' \
-    > "$S/script_header_pending.txt"
-mkdir -p "$S/tests/fixtures"
-printf '#!/bin/bash\n' > "$S/tests/fixtures/f.sh"
-run_gen "$T" --check
-expect "(f) a listed out-of-scope file fails" 1 "is not a file the convention covers"
-
-printf '.agent/scripts/old.sh\n.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a duplicate entry fails" 1 "listed twice"
-
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-printf '#!/bin/bash\necho unlisted\n' > "$S/unlisted.sh"
-run_gen "$T" --check
-expect "(f) an unlisted file without a header still fails" 1 \
-    ".agent/scripts/unlisted.sh: no header"
-
-printf '# only a comment\n\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a list that names no file fails" 1 "names no file; delete it"
-: > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) an empty list file fails" 1 "names no file; delete it"
-
-printf '\xff\xfe\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a pending list that is not UTF-8 fails" 1 "script_header_pending.txt is not UTF-8 text"
-
-# A git checkout: the list may only shrink against HEAD. The GIT_* variables
-# a hook sets are dropped so git finds the sandbox repo.
-T="$(new_tree pending_git)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
-printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' > "$S/script_header_pending.txt"
+# The GIT_* variables a hook sets are dropped so git finds the sandbox repo,
+# and the host's global and system config (a hooksPath, commit signing)
+# must not reach it.
 sgit() {
     (
         while read -r var; do unset "$var"; done < <(compgen -e | grep '^GIT_' || true)
-        # The host's global and system config (a hooksPath, commit signing)
-        # must not reach the sandbox repo.
         GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
             git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
     )
 }
+
+# Scope in a git checkout: untracked files and symlinks are left out.
+T="$(new_tree git_scope)"
+S="$T/.agent/scripts"
 sgit init -q
 sgit add -A
 sgit commit -q -m base
-run_gen "$T" --check
-expect "(f) git: the committed list passes" 0
-printf '#!/bin/bash\necho new\n' > "$S/new.sh"
-printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n.agent/scripts/new.sh\n' \
-    > "$S/script_header_pending.txt"
-sgit add .agent/scripts/new.sh
-run_gen "$T" --check
-expect "(f) git: a grown list fails" 1 \
-    ".agent/scripts/new.sh is not in the committed list"
-sgit rm -q --cached .agent/scripts/new.sh
-rm "$S/new.sh"
-printf '#!/bin/bash\n# Summary: Now has one\n' > "$S/old2.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) git: a shrunk list passes" 0
-# Scope in a git checkout: untracked files and symlinks are left out.
 printf '#!/bin/bash\necho scratch\n' > "$S/scratch.sh.orig"
 ln -s /etc/hostname "$S/outside"
 run_gen "$T" --lint
@@ -404,35 +333,12 @@ else
     pass "(f) git: a tracked symlink stays out of scope"
 fi
 sgit rm -q --cached .agent/scripts/scratch.sh.orig .agent/scripts/outside
+rm "$S/scratch.sh.orig" "$S/outside"
 name="$(printf 'caf\xe9.sh')"
 printf '#!/bin/bash\n# Summary: Latin-1 name\n' > "$S/$name"
 sgit add -- ".agent/scripts/$name"
 run_gen "$T" --lint
 expect "(f) git: a tracked file with a non-UTF-8 name is refused" 1 "the file name is not UTF-8"
-sgit rm -q --cached -- ".agent/scripts/$name"
-rm -- "$S/$name"
-rm "$S/scratch.sh.orig" "$S/outside"
-rm "$S/script_header_pending.txt"
-sgit add -A
-sgit commit -q -m "drop the list"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add .agent/scripts/script_header_pending.txt
-run_gen "$T" --check
-expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
-
-# A list removed from the index but left on disk no longer exempts anything.
-T="$(new_tree untracked_list)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit init -q
-sgit add -A
-sgit commit -q -m base
-sgit rm -q --cached .agent/scripts/script_header_pending.txt
-run_gen "$T" --lint
-expect "(f) git: a list removed from the index but left on disk does not count" 1 \
-    ".agent/scripts/old.sh: no header"
 
 # A hook on `git commit --only <path>` reads the temporary index it is given:
 # a headerless script staged but left out of the commit does not count. This
@@ -447,8 +353,6 @@ SAVED_XDG="${XDG_CONFIG_HOME-}"
 export HOME="$HOSTILE" XDG_CONFIG_HOME="$HOSTILE/.config"
 T="$(new_tree only)"
 S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 sgit init -q
 sgit add -A
 if sgit commit -q -m base 2>/dev/null; then
@@ -457,11 +361,11 @@ else
     fail "(f) git: the sandbox commit read the global git config"
 fi
 mkdir -p "$T/.git/hooks"
-printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
+printf '#!/bin/bash\nexec bash "%s" --lint --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
 chmod +x "$T/.git/hooks/pre-commit"
 printf '#!/bin/bash\necho staged, no header\n' > "$S/staged.sh"
 sgit add .agent/scripts/staged.sh
-printf '#!/bin/bash\n# Summary: Base script, edited\n' > "$S/base.sh"
+printf '#!/bin/bash\n# Summary: Base script\n#\n# Detail, edited.\n' > "$S/base.sh"
 RC=0
 OUT="$(sgit commit -q --only -m edit .agent/scripts/base.sh 2>&1)" || RC=$?
 expect "(f) git: a --only commit is checked against the index being committed" 0
@@ -490,46 +394,16 @@ echo "edit" >> "$T/$REF"
 run_gen "$T" --check
 expect "(e) git: a matching staged reference passes though the working copy differs" 0
 
-# A checkout whose path ends in a space is still a checkout.
+# A checkout whose path ends in a space is still a checkout: an untracked
+# file without a header is out of scope there.
 T="$(new_tree "trailing ")"
 S="$T/.agent/scripts"
 sgit init -q
 sgit add -A
 sgit commit -q -m base
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add -A
-run_gen "$T" --check
-expect "(f) git: a checkout path ending in a space is still checked as one" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
-
-# A merge: a branch cut before the list merges a side that has it. While the
-# merge is being concluded the list at MERGE_HEAD counts too.
-T="$(new_tree pending_merge)"
-S="$T/.agent/scripts"
-sgit init -q -b main
-sgit add -A
-sgit commit -q -m base
-sgit checkout -q -b old-branch
-printf '#!/bin/bash\n# Summary: Branch work\n' > "$S/branch.sh"
-sgit add -A
-sgit commit -q -m "branch work"
-sgit checkout -q main
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add -A
-sgit commit -q -m "add the list"
-sgit checkout -q old-branch
-sgit merge -q --no-commit --no-ff main 2>/dev/null
-run_gen "$T" --check
-expect "(f) git: concluding a merge accepts entries in the list at MERGE_HEAD" 0
-sgit merge --abort
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-sgit add -A
-run_gen "$T" --check
-expect "(f) git: without a merge the same entries are refused" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
+printf '#!/bin/bash\necho untracked\n' > "$S/untracked.sh"
+run_gen "$T" --lint
+expect "(f) git: a checkout path ending in a space is still checked as one" 0
 
 # --- (g): usage ------------------------------------------------------------------
 T="$(new_tree usage)"

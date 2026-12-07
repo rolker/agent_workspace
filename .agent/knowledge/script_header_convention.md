@@ -13,8 +13,7 @@ Every file directly in `.agent/scripts/` and every file directly in
 and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` and
 `.agent/scripts/tests/suites_for_files.sh`. Left out: dot files, `*.pyc`,
 `__pycache__`, symlinks, files git does not track (a scratch copy or a
-`*.orig`), the pending list `script_header_pending.txt`, and everything
-else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
+`*.orig`), and everything else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
 lists the suites).
 
 A file name in scope is UTF-8 and has no `|`, backtick or control character
@@ -82,16 +81,3 @@ conflict in the reference is resolved the same way: take either side and
 re-run the generator. `--check` (what the hook runs) checks the headers and
 that the reference as staged matches them (the file on disk outside a git
 checkout); `--lint` checks the headers only.
-
-## The pending list (until issue 711 part 2)
-
-`.agent/scripts/script_header_pending.txt` names the files that have no header
-yet. A listed file without a header passes; a listed file that has a header,
-does not exist, is outside the scope above, is listed twice or is not in the
-list as committed at HEAD (or at MERGE_HEAD while a merge is concluded) fails,
-so the list only shrinks. A new script is never added to it, and a list that
-names no file fails (delete the file instead). In a checkout the list counts
-only while it is in the index, so a copy left on disk after `git rm --cached`
-does not. While the list exists the reference is still the hand-written table
-and `--write` refuses; part 2 adds the headers, deletes the list and generates
-the reference.
