@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted. Trigger and the role of accepted ADRs scoped by
+Accepted. Immutability rule narrowed by
+[ADR-0008](0008-permit-cross-reference-addendums-in-adrs.md). Trigger and
+the role of accepted ADRs scoped by
 [ADR-0017](0017-design-document-is-the-current-picture.md).
 
 ## Context
