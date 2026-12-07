@@ -120,3 +120,18 @@ The plan covers the scope comment fully and its file claims check out against th
 - [ ] State Part 2's `Closes #402` as a labelled deviation from the scope comment's `Part of #402`, opened only after Part 1 merges.
 - [ ] Rewrite the Serves line to name the goal section "Quality of the work".
 - [ ] Add the stale "Issue and PR templates" wording in AGENTS.md/CLAUDE.md to step 11's owner-kept items.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review raised must-fix plan changes; all are mechanism)
+**After**: plan
+**Decision**: revise
+
+Apply the review's five items:
+- The fork_parity.md row 4 consequence.
+- Part 2's change-log row and an anchor check.
+- Part 2 says Closes #402 and opens only after Part 1 merges. This differs from the host's scope comment, not from the owner's words, so no owner question is needed; note it in the plan.
+- The Serves line names the README goal "Quality of the work".
+- The Ask-First "Issue and PR templates" wording in AGENTS.md and CLAUDE.md goes on the closing note's list of items left for the owner.
