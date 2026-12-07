@@ -12,7 +12,8 @@ Every file directly in `.agent/scripts/` and every file in
 `.agent/scripts/lib/`, executable or not (`pr_start.py` and `lib/__init__.py`
 count), plus `.agent/scripts/tests/run_script_tests.sh` and
 `.agent/scripts/tests/suites_for_files.sh`. Left out: dot files, `*.pyc`,
-`__pycache__`, the pending list `script_header_pending.txt`, and everything
+`__pycache__`, symlinks, files git does not track (a scratch copy or a
+`*.orig`), the pending list `script_header_pending.txt`, and everything
 else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
 lists the suites).
 

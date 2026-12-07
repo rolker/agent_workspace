@@ -30,7 +30,8 @@
 #       refused while the list exists; an empty or comment-only list
 #       fails; in a git checkout an entry not in the
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
-#       a list re-created after HEAD dropped it may name nothing
+#       a list re-created after HEAD dropped it may name nothing; untracked
+#       files and symlinks are out of scope in a checkout
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -271,14 +272,32 @@ expect "(f) git: the committed list passes" 0
 printf '#!/bin/bash\necho new\n' > "$S/new.sh"
 printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n.agent/scripts/new.sh\n' \
     > "$S/script_header_pending.txt"
+sgit add .agent/scripts/new.sh
 run_gen "$T" --check
 expect "(f) git: a grown list fails" 1 \
     ".agent/scripts/new.sh is not in the committed list (HEAD)"
+sgit rm -q --cached .agent/scripts/new.sh
 rm "$S/new.sh"
 printf '#!/bin/bash\n# Summary: Now has one\n' > "$S/old2.sh"
 printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 run_gen "$T" --check
 expect "(f) git: a shrunk list passes" 0
+# Scope in a git checkout: untracked files and symlinks are left out.
+printf '#!/bin/bash\necho scratch\n' > "$S/scratch.sh.orig"
+ln -s /etc/hostname "$S/outside"
+run_gen "$T" --lint
+expect "(f) git: an untracked file and a symlink are out of scope" 0
+sgit add .agent/scripts/scratch.sh.orig .agent/scripts/outside
+run_gen "$T" --lint
+expect "(f) git: the same file once tracked is checked" 1 \
+    ".agent/scripts/scratch.sh.orig: no header"
+if grep -qF "scripts/outside" <<<"$OUT"; then
+    fail "(f) git: a tracked symlink was checked; output: $OUT"
+else
+    pass "(f) git: a tracked symlink stays out of scope"
+fi
+sgit rm -q --cached .agent/scripts/scratch.sh.orig .agent/scripts/outside
+rm "$S/scratch.sh.orig" "$S/outside"
 rm "$S/script_header_pending.txt"
 sgit add -A
 sgit commit -q -m "drop the list"

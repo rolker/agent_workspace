@@ -22,7 +22,8 @@
 #
 # Scope: every file directly in .agent/scripts/ and in .agent/scripts/lib/,
 # plus tests/run_script_tests.sh and tests/suites_for_files.sh, except
-# dot files, *.pyc, __pycache__ and the pending list itself.
+# dot files, *.pyc, __pycache__, symlinks and the pending list itself; in a git
+# checkout, only files git tracks (an untracked scratch file is ignored).
 #
 # Pending list (issue 711 part 1 only): .agent/scripts/script_header_pending.txt
 # names, one path per line, the files that do not have a header yet. A listed
@@ -97,6 +98,40 @@ TAG = re.compile(r"^#\s*(Summary|Sourced):(.*)$")
 
 NO_HEADER = "no header"
 
+# A hook runs with GIT_DIR or GIT_INDEX_FILE set; find the repo from ROOT.
+GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(*args):
+    return subprocess.run(
+        ["git", "-C", ROOT] + list(args), env=GIT_ENV,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+    )
+
+
+def is_git_root():
+    """True when ROOT is the top of a git checkout (False for a test tree)."""
+    try:
+        top = git("rev-parse", "--show-toplevel")
+    except OSError:
+        return False
+    if top.returncode != 0:
+        return False
+    return os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) == os.path.realpath(ROOT)
+
+
+IN_GIT = is_git_root()
+
+
+def tracked():
+    """The paths git tracks under SCRIPTS, or None outside a git checkout."""
+    if not IN_GIT:
+        return None
+    listed = git("ls-files", "-z", "--", SCRIPTS)
+    if listed.returncode != 0:
+        return None
+    return set(p for p in listed.stdout.decode("utf-8", "replace").split("\0") if p)
+
 
 def in_scope():
     paths = []
@@ -108,13 +143,22 @@ def in_scope():
             rel = sub + "/" + name
             if name.startswith(".") or name.endswith(".pyc") or name == "__pycache__":
                 continue
-            if rel == PENDING or not os.path.isfile(os.path.join(ROOT, rel)):
+            if rel == PENDING:
                 continue
             paths.append(rel)
-    for rel in EXTRA:
-        if os.path.isfile(os.path.join(ROOT, rel)):
-            paths.append(rel)
-    return sorted(paths)
+    paths.extend(EXTRA)
+    known = tracked()
+    keep = []
+    for rel in paths:
+        full = os.path.join(ROOT, rel)
+        # A symlink could pull in a file from outside the tree; in a checkout,
+        # an untracked file (a *.orig, a scratch copy) is not part of a commit.
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        if known is not None and rel not in known:
+            continue
+        keep.append(rel)
+    return sorted(keep)
 
 
 def is_python(rel, first_line):
@@ -199,23 +243,7 @@ def committed_pending():
     """The pending list's entries at HEAD, or None when ROOT is not the top of
     a git checkout with a commit (a test tree). A list absent at HEAD is empty:
     a re-created list may not name anything."""
-    # A hook runs with GIT_DIR or GIT_INDEX_FILE set; find the repo from ROOT.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-
-    def git(*args):
-        return subprocess.run(
-            ["git", "-C", ROOT] + list(args), env=env,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
-        )
-    try:
-        top = git("rev-parse", "--show-toplevel")
-    except OSError:
-        return None
-    if top.returncode != 0:
-        return None
-    if os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) != os.path.realpath(ROOT):
-        return None
-    if git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+    if not IN_GIT or git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
         return None
     shown = git("show", "HEAD:" + PENDING)
     if shown.returncode != 0:
