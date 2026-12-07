@@ -143,3 +143,35 @@ Apply the review's five items:
 **Plan**: `.agent/work-plans/issue-402/plan.md` at `b5d935b4`
 
 Revised after the plan review: fork_parity row 4 added to step 3, Part 2 gets a change-log row and an anchor check, Part 2 `Closes #402` is a labelled deviation from the scope comment and opens after Part 1 merges, Serves names "Quality of the work", and the AGENTS.md/CLAUDE.md "Issue and PR templates" wording goes on the closing note for the owner.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:49 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #402 — Docs drift found by the 2026-10-27 audit: script table, onboarding guide, orphan templates, consequences map, thin adapters
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `b5d935b4`
+**Branch**: `feature/issue-402`
+
+Repository: rolker/agent_workspace. Second plan review; checks the revision against the five items of the previous Plan Review and the Checkpoint (After: plan, revise). Scope settled by the "Scope for the 2026-12-07 drive" comment is not re-opened.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged from the first review: the scope comment's items, two PRs. `script_reference.md` (#711) and `AGENTS.md` are excluded. |
+| Issue alignment | Good | Serves: "Goal "Quality of the work" (README#workspace-goals; its bullet "A safeguard has to earn its cost"); `docs/design.md#the-design`". README.md:33 has the section; the anchor exists. Part 2 `Closes #402` is labelled a deviation from the host's scope comment and opens only after Part 1 merges. |
+| File targeting | Good | `docs/fork_parity.md` row 4 (line 86) added to step 3 and the Files table. Templates kept (`knowledge_update_issue.md` used by gather-project-knowledge; `project_agents_guide.md`, `project_governance.md` used by audit-project/onboard-project) match the tree. |
+| Consequences | Good | Part 2 gets its change-log row and a `check_design_anchors.sh` run (step 10). The stale "Issue and PR templates" wording at `AGENTS.md:197` and `CLAUDE.md:46` (verified) is on the closing note for the owner, recorded in the Consequences table as not included (Ask First). |
+| Principle alignment | Good | As before; docs-only change, no test, drift check named as a follow-up. |
+| ADR compliance | Good | ADR-0001/0008, 0011, 0013, 0017 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+None. All five items from the previous review are addressed, and the revision introduces no new gap (line counts 200/46 and the cited lines check out).
+
+### Summary
+
+Plan looks solid. Ready for implementation.
