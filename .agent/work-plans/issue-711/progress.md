@@ -1033,3 +1033,11 @@ All four Integrated Review findings are fixed correctly. Checks: test_generate_s
 - [ ] (suggestion, Local Review @ `95ed604b`) The drift message's "Not staged yet" list names an untracked symlink, which `--write` does not count (`write_scope` gates untracked and intent-to-add paths with `on_disk()`, `unstaged_new()` does not). Valid: filter `unstaged_new()` with `on_disk()` — `.agent/scripts/generate_script_reference.sh` (line 250), with a test for an untracked symlink
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (1 valid suggestion: a one-line filter plus a test)
+**After**: findings
+**Decision**: address
