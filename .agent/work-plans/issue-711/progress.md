@@ -821,3 +821,36 @@ Verified: comment-only edits outside the generator and its tests (no non-`#` +/-
 - [ ] (suggestion) "The other keys (build, test, ...)" reads as the full list but `_project_registry.sh:901` has more; say "for example" — `.agent/scripts/project_setting.sh:98-100` (Claude adversarial)
 - [ ] (suggestion) "Used by /run-issue and /start-task" copied from the old row; seven skills use it — `.agent/scripts/session_root.sh` header end (Claude adversarial)
 - [ ] (suggestion) dashboard.sh `--help` now opens with "Summary: ..." in place of its "Agent Workspace Dashboard" title; restore a title line inside the printed range if wanted — `.agent/scripts/dashboard.sh:42` (lead)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:08 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 2 of 3)
+
+**Branch**: feature/issue-711 at `f7599be7`
+**Addressed**: Local Review (Pre-Push) at `9564d88e` (2026-12-07 15:03 -05:00)
+**Commits**: f7599be7
+
+### Actions
+- [x] (must-fix) script-header-check is `always_run: true`, and its `files:` filter is removed. The hook comment, the design.md Rules row ("run on every commit") and the test-file notes match. New tests: a sandbox commit that only deletes a script is refused while its row is stale and passes once the reference is regenerated, and the real config's stanza is pinned as always_run with no files: — `.pre-commit-config.yaml:80-89`
+- [x] (must-fix) The design.md citations the added header lines moved are re-derived. I mapped each cited line from main (0ccc94ab) to the branch with a diff and checked that the code at the new line is the code the text describes. `register_project.sh` 825-829 is now 827-831. Table 1 is updated: worktree_create, enter/remove, merge_pr, dispatch_phase, gh_create_pr, worktree_list, _project_registry and `agent`; the run-issue SKILL.md lines are unchanged. The no-branch list is now review_progress 167-169 and 370-380, progress_append 79, 94-95 and 108-109. The records passage's progress_append lines are 108-109. `adapter` line 90 is unchanged (`_WORKSPACE_ONLY_SYNC_TYPE`). The change-log row says so. — `docs/design.md:565,662-673,786`
+- [x] (suggestion) In a checkout, `--check` and `--lint` now read the script headers from the index, as the reference already was, through one `git cat-file --batch`. An unmerged path is an error. `--write` still reads the working copies of tracked files, since it runs before staging. Tests: a working copy that lost its header passes while the staged copy has one, the reverse fails, `--write` reads the working copy, and staging both passes. The usage text (help range now lines 12-22, checked with `--help`), the convention and audit-workspace step 3 say so — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The six summaries with placeholders now put them in backticks. `render()` also writes a `<` outside a code span as `&lt;`, with a test and a line in the convention. The reference has no bare `<` left — `.agent/knowledge/script_reference.md`
+- [x] (suggestion) project_setting.sh now says every key and its rules are in `_project_registry.sh`'s header, and names the keys its own header does not describe. I checked that the registry header names all 23 keys in `_PROJECT_FILE_KEYS` — `.agent/scripts/project_setting.sh:98-100`
+- [x] (suggestion) session_root.sh now names its real callers, found by grep: the skills run-issue, start-task, onboard-project, audit-project, research and design-discussion, and the scripts sitrep_root.sh, registration_verify.sh and project_integration_audit.sh — `.agent/scripts/session_root.sh`
+- [x] (suggestion) dashboard.sh's header keeps the Summary line and has its old title and description back. Its `--help` awk skips the Summary line and the bare `#` after it, so the help is byte-identical to before the branch — `.agent/scripts/dashboard.sh:42`
+
+Found, not fixed: the records passage's `merge_pr.sh` line citations (design.md lines 776-792: PKG_OWN_REL 649-672, 848-872, 313-358, 1611/1628 and others) were already off on main at 0ccc94ab, before this branch. Re-deriving them means re-reading each claim against merge_pr.sh, so they are left for a docs-drift pass; the change-log row names them.
+
+One fix commit, not one per finding: the generator test file, the convention and design.md each carry changes from several findings.
+
+`--help` re-checked for agent, check_branch_updates, project_setting and dashboard: identical to before the branch. session_root prints its whole header, so it shows the Summary line and the new caller list.
+
+Checks, run one at a time:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: `exit 0`
+- `tests/test_generate_script_reference.sh`: `Results: 59 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
+- `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
