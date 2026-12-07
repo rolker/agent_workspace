@@ -475,3 +475,17 @@ The PR still has no GitHub reviews, conversation comments or check-runs. F1-F3 a
 - [ ] (suggestion, part 2, Local Review @ 4bffc75) The drift check reads the reference from disk (line 479), so after `git rm --cached` of the reference an untracked copy passes while the commit deletes the file. This is the same class as F2. The check is off in part 1 (it returns at line 475), so it only matters in part 2. Fix: in a checkout, read the reference from the index (`git show :<path>`) or require it to be tracked, with a test — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner answered the merge question for PR #712: "Merge, F4-F7 to part 2 (Recommended)". F4 to F7 are deferred into Part 2's plan:
+- F4: the sandbox git reads the host's global config.
+- F5: the control-character wording.
+- F6: a lone-surrogate summary.
+- F7: the reference is read from disk.
