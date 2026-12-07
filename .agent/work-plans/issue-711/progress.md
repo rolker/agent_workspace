@@ -349,3 +349,21 @@ The round-3 suggestion is addressed: `ENV_TAKES_ARG` now skips the argument of `
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 1 of 3)
+
+**PR**: #712 at `e956e5f`
+**Sources**: 1 (Local Review @ `e956e5f`, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. The earlier suggestion (`ENV_TAKES_ARG` missing `env -a`/`--argv0` and `-f`/`--file`) was fixed in 77a589a1. The tuple now lists them, and a test case covers it. The PR-mode Local Review at e956e5f approved with no findings, so the round-3 pre-push entry is stale (the code changed since then), and the fix closes it.
+
+### Findings
+
+### False positives
