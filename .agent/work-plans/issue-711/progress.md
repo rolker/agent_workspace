@@ -516,3 +516,21 @@ Committed with SKIP=validate-script-tests; not pushed.
 
 ### Findings
 - [ ] No issues found. LGTM. Checked: docs/design.md has both 2026-12-07 change-log rows (#402 at 1609, #711 at 1611) and `wc -l` is 1611 (main's side was 1609, plus the 2 rows #711 adds); the #711 Rules row and `script-header-check` text are kept; principles_review_guide.md holds both sides (main's two added rows and #711's script row); no conflict markers; `generate_script_reference.sh --check` and `check_design_anchors.sh` both exit 0 on the merged tree.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 12:50 -05:00
+**By**: Claude Code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #712 at `8fcadd05`
+**Sources**: 1 (Local Review @ `6adc2749` (covers 8fcadd05 via bookkeeping), approved with 0 findings)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs (fetch_pr_reviews.sh --pr 712: 0 reviews, 0 comments, 0 checks). The `sources` helper returns no open local findings at this head. The merge of main and its Light Local Review raised nothing new. The four suggestions from the earlier Integrated Review (F4-F7: git config isolation in the test's `sgit`, the control-character wording, the lone-surrogate check, the drift check reading the index) were deferred to part 2 by the owner ("Merge, F4-F7 to part 2") and carry forward as deferred, not open.
+
+### Findings
+- [x] (suggestion, deferred to part 2, carried from the earlier Integrated Review) F4-F7 stay deferred by the owner, 2026-12-07; no new finding at this head — `.agent/scripts/generate_script_reference.sh`, `.agent/scripts/tests/test_generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+
+### False positives
