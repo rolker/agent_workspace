@@ -1,8 +1,6 @@
 #!/bin/bash
 
-# Agent Workspace Dashboard
-# Unified workspace status: health checks, repository sync, git status,
-# worktree status, and GitHub PRs/issues.
+# Summary: Unified workspace status: health checks, repository sync, git status, worktrees, GitHub PRs and issues
 #
 # Usage:
 #   dashboard.sh [OPTIONS]

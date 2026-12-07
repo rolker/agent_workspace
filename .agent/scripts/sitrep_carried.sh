@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_carried.sh
+# Summary: Print carried work gone stale for the sit-rep: roadmap rows whose issues are all closed, and part-merged issues
+#
 # Carried work gone stale, for the sit-rep's Problems step (issue #632).
 # Read-only. Two findings, from GitHub and the root's roadmap:
 #   - stale rows: a roadmap status-table row that is not finished whose

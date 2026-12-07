@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_status_line_scope.sh
+# Summary: The optional status line's one scope rule (status_line_in_scope) and its opt-in file
+# Sourced: yes
+#
 # The one scope rule of the optional status line (issue 649): where the
 # SessionStart hook prints the status line instructions, where
 # agent_status.sh writes a session's two lines, and where the status line
@@ -19,6 +22,9 @@
 # fails is the registry read (a file read, no git call, no write). Any error
 # -- a directory that does not exist, a registry that does not parse, a
 # helper that cannot be sourced -- is "not in scope".
+#
+# Used by the SessionStart hook, agent_status.sh, status_line_lines.sh,
+# status_line_command.sh and user_tier_install.sh.
 
 # The opt-in, and its record (user_tier_install.sh --status-line writes it):
 # flat key=value lines. Without this file every status line piece does

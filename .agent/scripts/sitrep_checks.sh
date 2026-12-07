@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_checks.sh
+# Summary: Run the checks named in a roadmap's ## Direction section and print one TAB-separated row per line
+#
 # Run the checks named in a roadmap's `## Direction` section and print one
 # row per line (issue #386). Read-only. The sit-rep skill formats this
 # output; it decides nothing itself.

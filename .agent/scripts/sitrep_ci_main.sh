@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_ci_main.sh
+# Summary: Print the CI state of a root's default branch on GitHub, per workflow, for the sit-rep
+#
 # The CI state of a root's default branch on GitHub, per workflow, for the
 # sit-rep's Problems step (issue #550, part 1). Read-only. A run on the
 # default branch can fail after its merge, which waits for no such run, so

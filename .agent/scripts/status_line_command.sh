@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/status_line_command.sh
+# Summary: The minimal Claude Code status line the installer sets when the user has none: folder, model, and the two status lines
+#
 # A minimal Claude Code status line (issue 649), for a user who has none:
 # one line with the session's folder name and model, then this terminal's
 # two status lines from status_line_lines.sh. user_tier_install.sh

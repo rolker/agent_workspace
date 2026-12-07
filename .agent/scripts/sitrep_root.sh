@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_root.sh
+# Summary: Print the root the sit-rep reports on (the session's own) and what can be read there, one key=value per line
+#
 # The root the sit-rep reports on, and what can be read there (issue #418).
 # Read-only. The sit-rep covers the session's own root only (owner,
 # 2026-11-09): a session in the workspace gets the workspace's report, one
