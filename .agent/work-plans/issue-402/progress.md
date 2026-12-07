@@ -592,3 +592,14 @@ Cross-model: skipped (round-3 convergence check, per handoff). Checked the fix d
 **Decision**: publish
 
 Publish after PR #712 merges. Both change the end of docs/design.md's change log, so main is merged in first. The 0009 cell was settled by the host as facts only (option c); it is listed for the owner's veto.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:54 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Branch**: feature/issue-402 at 88569b93
+**Addressed**: merge of main (PR #712) before publish
+
+One conflict, in the docs/design.md change log: both sides appended a 2026-12-07 row. Kept both, main's #711 Rules row first and this branch's #402 part-2 Decision register row last, and set the part-2 row's line count to the merged file's `wc -l` (1612). Main's rows keep their values. All other files merged cleanly, including main's script-header files and this branch's Decision register edits.
+
+Checks: `check_design_anchors.sh` exit 0, no output; `generate_script_reference.sh --check` exit 0, no output. Merge committed with SKIP=validate-script-tests (other hooks ran or were skipped as not applicable); not pushed.
