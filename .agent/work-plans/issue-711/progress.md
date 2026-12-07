@@ -877,3 +877,31 @@ All 7 round-1 actions verified in f7599be7: `always_run: true` with no `files:` 
 - [ ] (suggestion) A missing blob makes `read_blobs` end in a `ValueError` traceback (fails closed, no message); handle `<sha> missing` and short output as a named error — `.agent/scripts/generate_script_reference.sh:176-187` (Claude adversarial)
 - [ ] (suggestion) An intent-to-add entry (`git add -N`) reads as the empty blob, so `--check` reports "no header" for a file with one, though the file is not in the commit; skip such entries or name them — `.agent/scripts/generate_script_reference.sh:149-165` (Claude adversarial, lead reproduced)
 - [ ] (suggestion) The plan's step 3 still says the hook's `files:` needs no edit; record the `always_run` deviation and why — `.agent/work-plans/issue-711/plan.md:32` (codex)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:14 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 3 of 3)
+
+**Branch**: feature/issue-711 at `038fb510`
+**Addressed**: Local Review (Pre-Push) at `de96687e` (2026-12-07 15:11 -05:00)
+**Commits**: 741ccea3, 038fb510
+
+### Actions
+- [x] (must-fix) `--write` now also reads untracked in-scope files git does not ignore (`git ls-files --others --exclude-standard`) and intent-to-add files, so a new script gets its row before its first `git add`. The documented order (write, then stage both) is now true. An ignored scratch file is left out. The test covers a new script end to end: write, stage both, `--check` passes, and an ignored `*.orig` gets no row. The convention and the usage text describe the flow (help range now lines 12-23, checked with `--help`) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [x] (suggestion) In a checkout, a failed git listing stops the run with "cannot read git's index" instead of scanning the disk. Tested with a corrupt `.git/index` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The `&lt;` escaping follows CommonMark code spans: a span closes at the next backtick run of the same length, so a ``double`` span holding a single backtick stays code, and an unclosed backtick is text. Tested in the row-shape case — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `read_blobs` handles a "missing" answer and output that is cut short. The file is named with the fix (`git fsck`, or stage it again) and there is no traceback. Tested by deleting a staged loose object — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `--check` and `--lint` leave out intent-to-add entries; `--write` reads their working copy. Why skip rather than read the working copy: the entry is the empty-blob placeholder and a commit does not hold its content, so the index-based checks judge only what a commit holds, the same rule as everywhere else. They are found through `git --no-optional-locks status --porcelain=v2` (`.A`). Tested — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The plan's step 3 now records the switch from the `files:` filter to `always_run`, and why — `.agent/work-plans/issue-711/plan.md`
+
+All seven new cases fail against the previous generator (`f7599be7`), checked on a scratch copy.
+
+Checks, run one at a time:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: `exit 0`
+- `tests/test_generate_script_reference.sh`: `Results: 65 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
+- `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
