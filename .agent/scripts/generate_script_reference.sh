@@ -125,6 +125,16 @@ def is_git_root():
 
 IN_GIT = is_git_root()
 
+# `git commit <paths>` / `--only` hands its hook a temporary index through
+# GIT_INDEX_FILE. When ROOT is the hook's own checkout (the hook runs at its
+# top), read that index, so the check judges the files being committed.
+if (
+    IN_GIT
+    and os.environ.get("GIT_INDEX_FILE")
+    and os.path.realpath(os.getcwd()) == os.path.realpath(ROOT)
+):
+    GIT_ENV["GIT_INDEX_FILE"] = os.path.abspath(os.environ["GIT_INDEX_FILE"])
+
 
 def tracked():
     """The paths git tracks under SCRIPTS, or None outside a git checkout."""

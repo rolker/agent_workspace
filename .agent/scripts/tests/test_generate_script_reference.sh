@@ -43,7 +43,8 @@
 #       a list re-created after HEAD dropped it may name nothing; while a
 #       merge is concluded the list at MERGE_HEAD counts too; untracked
 #       files and symlinks are out of scope in a checkout; a non-UTF-8 file
-#       name fails; a checkout path ending in a space is a checkout
+#       name fails; a checkout path ending in a space is a checkout; a hook
+#       on `git commit --only` reads the temporary index it is given
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -390,6 +391,29 @@ printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 run_gen "$T" --check
 expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
     ".agent/scripts/old.sh is not in the committed list"
+
+# A hook on `git commit --only <path>` reads the temporary index it is given:
+# a headerless script staged but left out of the commit does not count.
+T="$(new_tree only)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+mkdir -p "$T/.git/hooks"
+printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
+chmod +x "$T/.git/hooks/pre-commit"
+printf '#!/bin/bash\necho staged, no header\n' > "$S/staged.sh"
+sgit add .agent/scripts/staged.sh
+printf '#!/bin/bash\n# Summary: Base script, edited\n' > "$S/base.sh"
+RC=0
+OUT="$(sgit commit -q --only -m edit .agent/scripts/base.sh 2>&1)" || RC=$?
+expect "(f) git: a --only commit is checked against the index being committed" 0
+RC=0
+OUT="$(sgit commit -q -m all 2>&1)" || RC=$?
+expect "(f) git: a plain commit with the headerless script is refused" 1 \
+    ".agent/scripts/staged.sh: no header"
 
 # A checkout whose path ends in a space is still a checkout.
 T="$(new_tree "trailing ")"
