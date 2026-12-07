@@ -238,3 +238,26 @@ All four round-1 must-fix items and the seven suggestions are addressed (checked
 - [x] (suggestion) Table escaping: an already-escaped `\|` in a summary becomes `\\|`, which splits the row; the hand table has such rows that part 2 may copy into headers; a filename with `|` or a backtick is not escaped either (gemini, codex) — `.agent/scripts/generate_script_reference.sh:333`
 - [x] (suggestion) A docstring whose leading lines are whitespace-only (`"""\n  \n\nSummary."""`) survives `clean=True` and yields an empty summary; skip leading whitespace-only lines (gemini) — `.agent/scripts/generate_script_reference.sh:186`
 - [x] (suggestion) `ast.parse` raises `ValueError` (not `SyntaxError`) on a NUL byte under Python < 3.12 (Ubuntu 22.04 ships 3.10); catch both (gemini, carried from round 1) — `.agent/scripts/generate_script_reference.sh:182`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 1 of 3)
+
+**Branch**: feature/issue-711 at `fcc3fe29`
+**Addressed**: Local Review (Pre-Push) at `28ef614a` (2026-12-07 11:10 -05:00)
+**Commits**: 31a55ce0, 8e256134, 5fede8e1, 9c1dd675, 6bc3f598, 134bd402, fcc3fe29
+
+### Actions
+- [x] (must-fix) Shrink-only baseline accepts entries in the list at HEAD or, while a merge is being concluded, at MERGE_HEAD; suite adds a merge case (branch cut before the list merges main with `--no-commit`: passes; same entries without a merge: refused). Convention and pending-file comment updated — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Git output decoded with `os.fsdecode`, toplevel stripped of its newline only; a tracked non-UTF-8 file name is now refused (not silently dropped); tests for both — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `env` options that take an argument (`-u`, `--unset`, `-C`, `--chdir`, `-P`) skip it; tests for `env -S -u FOO python3` and `env -u X bash` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `--write` uses `tempfile.mkstemp` in the reference's directory (no symlink followed, unique per run), keeps the reference's mode, guarded cleanup; test with a symlink at `<ref>.tmp` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Only bare `|` is escaped (an existing `\|` stays); file names with `|` or a backtick are refused; convention says so — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Leading whitespace-only docstring lines skipped; test added — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `ValueError` from `ast.parse` caught (NUL byte, Python < 3.12); NUL test added (it exercises the SyntaxError path on this machine's Python 3.14) — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 58 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
