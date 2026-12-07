@@ -188,3 +188,29 @@ Not run here (left to CI on `main`): `test_run_script_tests.sh` and `test_triage
 - [x] (suggestion) An empty Python docstring is reported as "no header" (so a pending-listed one passes) rather than an empty summary, and the `if not summary` branch after it is unreachable (gemini) — `.agent/scripts/generate_script_reference.sh:122`
 - [x] (suggestion) The hand-written table has no row for `generate_script_reference.sh` while still saying "Add a row when you add a script"; the convention says "every file in lib/" where the code scans `lib/` non-recursively (adversarial, gemini) — `.agent/knowledge/script_reference.md:4`
 - [x] (suggestion) Tests to add with the fixes: duplicate `Sourced:`, non-UTF-8 file, empty docstring, empty pending list, empty `--root`, a grown pending list; and a write just before `rm` of the same file around line 220 (gemini) — `.agent/scripts/tests/test_generate_script_reference.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:03 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-711 at `d1d3897e`
+**Addressed**: Local Review (Pre-Push) at `481fb278` (2026-12-07 10:58 -05:00)
+**Commits**: 588154e9, b9526236, b2c9701c, 85e0a271, 49cb66a3, 7dec7f32, 449be302, fcfd2d76, 1367633d, 8591f037, d1d3897e
+
+### Actions
+- [x] (must-fix) Pending list could grow: `--check` now refuses an entry not in the list as committed at HEAD (`git show HEAD:<pending>`, GIT_* env dropped; a list re-created after HEAD dropped it may name nothing); skipped outside a git checkout (test trees). Docs (convention, pending-file comment, script header) now match — `.agent/scripts/generate_script_reference.sh`
+- [x] (must-fix) audit-workspace step 3 keeps the table-versus-scripts comparison while the pending list exists — `.claude/skills/audit-workspace/SKILL.md`
+- [x] (must-fix) `--root ""` refused with exit 2 — `.agent/scripts/generate_script_reference.sh`
+- [x] (must-fix) A pending list naming no file (empty or comments only) fails, saying to delete it — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Deletion-only claim corrected in plan step 3 and the suite header: neither hook runs on such a commit; the real-tree case catches it on the next suite run, CI's all-files run on main is the backstop. The earlier Implementation entry's claim is superseded by this one (timeline left append-only) — `.agent/work-plans/issue-711/plan.md`
+- [x] (suggestion) Scope intersected with `git ls-files` in a checkout; symlinks skipped — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Python detected by the shebang interpreter's name (after `env` and its options) — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Non-UTF-8 reference treated as drift; pending-list read errors reported; `--write` renders first and swaps in via `os.replace` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Empty docstring reported as "the module docstring is empty"; unreachable branch removed — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Row for `generate_script_reference.sh` added to the hand-written table; convention says `lib/` is scanned one level deep — `.agent/knowledge/script_reference.md`
+- [x] (suggestion) Tests added for each fix (grown/shrunk/re-created list, empty list, empty `--root`, untracked file and symlink, shebang cases, non-UTF-8 script/pending/reference, failed write, empty docstring, two `Sourced:` lines); dead write before `rm` dropped — `.agent/scripts/tests/test_generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 50 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
