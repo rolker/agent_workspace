@@ -221,7 +221,7 @@ Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates"
 **Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
 
 ### Findings
-- [ ] (must-fix) Workspace Redesign step 6 row, now `done`, still says "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" though step 4 is now done too; trim or mark as history (Claude adversarial, Gemini, Codex) — `docs/roadmap.md:311`
+- [x] (must-fix) Workspace Redesign step 6 row, now `done`, still says "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" though step 4 is now done too; trim or mark as history (Claude adversarial, Gemini, Codex) — `docs/roadmap.md:311`
 - [ ] (suggestion) Change-log row for #402: Sections column misses Sessions and roots (line 398 edited), and Registry and adapters is past ~60 lines with no word on whether its detail should move next to the code (convention at line 1384) — `docs/design.md:1555`
 - [ ] (suggestion) Row 56's deletion reason misdescribes `pr_template.md`: it was a reference copy for project repos' `.github/PULL_REQUEST_TEMPLATE.md`, not something `gh_create_pr.sh --template` would use; say no skill offered it — `docs/fork_parity.md:138`
 - [ ] (suggestion) Mark `orchestrator` as Claude Code only (it drives `/run-issue`; Codex/Gemini hosts follow it by hand) in the onboarding list and the skill index — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
