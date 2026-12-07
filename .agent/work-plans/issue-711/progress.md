@@ -503,3 +503,16 @@ Merged origin/main into feature/issue-711. One conflict, in docs/design.md's cha
 - tests/test_generate_script_reference.sh: 64 passed, 0 failed
 - tests/test_skill_paths.sh: 298 passed, 0 failed
 Committed with SKIP=validate-script-tests; not pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 12:45 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `6adc2749` (scope: merge commit `ba2a9326`, origin/main into the branch)
+**Depth**: Light (reason: merge-only re-review after a docs conflict; no cross-model per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. Checked: docs/design.md has both 2026-12-07 change-log rows (#402 at 1609, #711 at 1611) and `wc -l` is 1611 (main's side was 1609, plus the 2 rows #711 adds); the #711 Rules row and `script-header-check` text are kept; principles_review_guide.md holds both sides (main's two added rows and #711's script row); no conflict markers; `generate_script_reference.sh --check` and `check_design_anchors.sh` both exit 0 on the merged tree.
