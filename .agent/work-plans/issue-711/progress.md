@@ -65,3 +65,13 @@ issue: 711
 - [ ] Have the hook's failure message print the exact command that regenerates the file.
 - [ ] Check the generator output against the old table before replacing it: list every script path and every concept the old rows name, so the "nothing is lost" item is a diff, not a read-through.
 - [ ] Coordinate with #402 so only one issue edits `script_reference.md`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the actions are mechanism; none changes the scope the owner chose)
+**After**: issue-actions
+**Decision**: proceed
+
+The actions go to plan-task as directions. On "one line versus nothing lost": the detail lives in each script's header comment, and the generated reference carries one line per script. The host told the owner this on 2026-12-07 ("The long explanations would stay in the script headers, where most of them are already"), and he chose this route. Two pull requests are accepted: the first holds the convention, generator and hook; the second migrates the headers (the first says Part of #711, the last Closes #711). Issue 402 does not touch script_reference.md.
