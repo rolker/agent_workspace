@@ -57,10 +57,10 @@ failures. References existing templates rather than embedding them.
 |------|-----------|-------------|----------|
 | C++ unit tests | GTest | Testing functions, classes, algorithms in isolation | `$WS_ROOT/.agent/templates/testing/gtest_template.cpp` |
 | Python unit tests | PyTest | Testing Python logic, utilities, data processing | `$WS_ROOT/.agent/templates/testing/pytest_template.py` |
-| JavaScript/TypeScript | Jest / Vitest | Testing JS/TS modules and classes | `$WS_ROOT/.agent/templates/testing/jest_template.ts` |
-| Rust unit tests | cargo test | Testing Rust functions and modules | `$WS_ROOT/.agent/templates/testing/rust_test_template.rs` |
-| Go unit tests | go test | Testing Go functions and packages | `$WS_ROOT/.agent/templates/testing/go_test_template.go` |
-| Integration tests | language-appropriate | Testing multi-component interactions | `$WS_ROOT/.agent/templates/testing/integration_template.*` |
+| JavaScript/TypeScript | Jest / Vitest | Testing JS/TS modules and classes | none; write from the framework's own idiom |
+| Rust unit tests | cargo test | Testing Rust functions and modules | none; write from the framework's own idiom |
+| Go unit tests | go test | Testing Go functions and packages | none; write from the framework's own idiom |
+| Integration tests | language-appropriate | Testing multi-component interactions | ROS 2 launch tests: `$WS_ROOT/.agent/templates/testing/launch_test_template.py`; otherwise none, write from the framework's own idiom |
 
 ## Procedures
 
@@ -106,7 +106,9 @@ Recommendation:
 
 **Trigger**: "Create tests for X" or "Scaffold test file"
 
-Read the appropriate template from `$WS_ROOT/.agent/templates/testing/` and adapt it:
+Read the appropriate template from `$WS_ROOT/.agent/templates/testing/` and adapt it
+where one exists (GTest, PyTest, and `launch_test_template.py` for ROS 2 launch
+tests); for the other frameworks write from the framework's own idiom:
 
 #### C++ GTest
 
@@ -135,7 +137,7 @@ Read the appropriate template from `$WS_ROOT/.agent/templates/testing/` and adap
 
 #### JavaScript/TypeScript Jest
 
-1. Create `test/<module>.test.ts` using `jest_template.ts`
+1. Create `test/<module>.test.ts` in Jest's own `describe`/`it`/`expect` style (no template)
 2. Update `package.json`:
    ```json
    {
@@ -156,7 +158,8 @@ Read the appropriate template from `$WS_ROOT/.agent/templates/testing/` and adap
 
 #### Integration tests
 
-1. Create `test/test_<scenario>.*` using the appropriate integration template
+1. Create `test/test_<scenario>.*`: from `launch_test_template.py` for ROS 2 nodes,
+   otherwise in the project's test framework (no other integration template)
 2. Integration tests should test interactions between multiple components
    with real (or realistic stub) dependencies
 
@@ -240,7 +243,7 @@ language-native mocking libraries:
 
 - `$WS_ROOT/.agent/templates/testing/gtest_template.cpp` — C++ unit test skeleton
 - `$WS_ROOT/.agent/templates/testing/pytest_template.py` — Python unit test skeleton
-- `$WS_ROOT/.agent/templates/testing/jest_template.ts` — JavaScript/TypeScript test skeleton
+- `$WS_ROOT/.agent/templates/testing/launch_test_template.py` — ROS 2 launch (integration) test skeleton
 - `$WS_ROOT/.agent/knowledge/documentation_verification.md` — Command cookbook for
   finding public APIs and interfaces (useful for test planning)
 
