@@ -350,3 +350,17 @@ No open findings. The pre-push review round 3 at `7950844e` approved with none; 
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #713 at `f413392`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) triage-reviews "When to use" reads as if CI must be finished; the skill handles pending or no CI. Say it triages what is in and records CI status — `.agent/knowledge/skill_workflows.md:66`
+- [ ] (suggestion) Integration-test procedure says launch_test_template.py "for ROS 2 nodes" while the table limits it to ROS 2 launch tests; align to launch tests — `.claude/skills/test-engineering/SKILL.md:161`
