@@ -534,3 +534,13 @@ The PR still has no GitHub reviews, conversation comments or check-runs (fetch_p
 - [x] (suggestion, deferred to part 2, carried from the earlier Integrated Review) F4-F7 stay deferred by the owner, 2026-12-07; no new finding at this head — `.agent/scripts/generate_script_reference.sh`, `.agent/scripts/tests/test_generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" after the conflict with main was fixed (PR #713 had merged first). F4 to F7 stay deferred to Part 2.
