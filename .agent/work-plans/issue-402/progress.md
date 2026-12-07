@@ -493,9 +493,31 @@ Not done here (plan step 11, host's): the closing note on #402 (script table to 
 **Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
 
 ### Findings
-- [ ] (must-fix) 0001 wording: the cell's "accepted ADRs are history, superseded, not edited beyond ADR-0008's addenda" reads as if every accepted ADR is superseded, and the change-log row restates it as "superseded ADRs are not edited"; ADR-0001 says accepted ADRs are superseded rather than edited, and ADR-0008 also allows typo fixes, which are not addenda. Say "superseded rather than edited, beyond what ADR-0008 permits" in both (gemini, adversarial) — `docs/design.md:1324`, `docs/design.md:1556`
-- [ ] (must-fix) 0011 Standing: "the cwd inside a registered directory, and nothing else" leaves out the root's `worktrees=` folder, wherever it lies, which the dispatcher also resolves (`.agent/scripts/adapter` 233-241); add "or its `worktrees=` folder" (codex) — `docs/design.md:1334`
-- [ ] (suggestion) Change-log row: say "no Standing value changed" (0011's Standing wording did change) and give 0011's order as `--project`, then `--from <dir>`, else the cwd (gemini, adversarial) — `docs/design.md:1556`
-- [ ] (suggestion) 0009: the Makefile calls the make-target install a deliberate exception to ADR-0009 tier 1 (Makefile 209-211; no line in requirements.txt). Name it as that exception, preferably in the Standing note the way 0007 does, and say the pin is the default (`REPOS_MANIFEST_SRC` installs an editable checkout) (adversarial, codex) — `docs/design.md:1332`
-- [ ] (suggestion) 0006 Section: Identity (design.md:1136-1141) is where the file says which CLIs have adapter files and which read AGENTS.md directly, and the #661 change-log rows were filed under it; it fits better than Instruction layers (adversarial) — `docs/design.md:1329`
-- [ ] (suggestion) 0011: the register_project.sh type-detection gap against ADR-0011, recorded in Part 1, could be noted in the cell so the register agrees with Registry and adapters (gemini) — `docs/design.md:1334`
+- [x] (must-fix) 0001 wording: the cell's "accepted ADRs are history, superseded, not edited beyond ADR-0008's addenda" reads as if every accepted ADR is superseded, and the change-log row restates it as "superseded ADRs are not edited"; ADR-0001 says accepted ADRs are superseded rather than edited, and ADR-0008 also allows typo fixes, which are not addenda. Say "superseded rather than edited, beyond what ADR-0008 permits" in both (gemini, adversarial) — `docs/design.md:1324`, `docs/design.md:1556`
+- [x] (must-fix) 0011 Standing: "the cwd inside a registered directory, and nothing else" leaves out the root's `worktrees=` folder, wherever it lies, which the dispatcher also resolves (`.agent/scripts/adapter` 233-241); add "or its `worktrees=` folder" (codex) — `docs/design.md:1334`
+- [x] (suggestion) Change-log row: say "no Standing value changed" (0011's Standing wording did change) and give 0011's order as `--project`, then `--from <dir>`, else the cwd (gemini, adversarial) — `docs/design.md:1556`
+- [x] (suggestion) 0009: the Makefile calls the make-target install a deliberate exception to ADR-0009 tier 1 (Makefile 209-211; no line in requirements.txt). Name it as that exception, preferably in the Standing note the way 0007 does, and say the pin is the default (`REPOS_MANIFEST_SRC` installs an editable checkout) (adversarial, codex) — `docs/design.md:1332`
+- [x] (suggestion) 0006 Section: Identity (design.md:1136-1141) is where the file says which CLIs have adapter files and which read AGENTS.md directly, and the #661 change-log rows were filed under it; it fits better than Instruction layers (adversarial) — `docs/design.md:1329`
+- [x] (suggestion) 0011: the register_project.sh type-detection gap against ADR-0011, recorded in Part 1, could be noted in the cell so the register agrees with Registry and adapters (gemini) — `docs/design.md:1334`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6f228ce650bbca9a, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `3cf61970`
+**Addressed**: Local Review (Pre-Push) at `83c0a8c7` (2026-12-07 11:43 -05:00)
+**Commits**: 3cf61970
+
+### Actions
+- [x] (must-fix) 0001: cell and change-log row now say accepted ADRs are "superseded rather than edited, beyond what ADR-0008 permits" (ADR-0001 line 30; ADR-0008 permits typo fixes too, line 52) — `docs/design.md:1324`, `docs/design.md:1556`
+- [x] (must-fix) 0011 Standing: the cwd resolves "inside a registered root or its `worktrees=` folder" (`.agent/scripts/adapter` 233-241) — `docs/design.md:1334`
+- [x] (suggestion) Change-log row says "no Standing value changed, only wording" and gives 0011's order, `--project`, then `--from <dir>`, else the cwd — `docs/design.md:1556`
+- [x] (suggestion) 0009 names repos-manifest as the Makefile's deliberate exception to tier 1 (Makefile 209-211), by default at the pinned tag, `REPOS_MANIFEST_SRC=<path>` installing an editable checkout instead (Makefile 71, 232). It went in the Decision cell, not a Standing note: the register's rule admits a note on an `in force` cell only when the owner decided it, and the owner did not decide this one — `docs/design.md:1332`
+- [x] (suggestion) 0006 Section is now `[Identity](#identity)`, where design.md 1136-1141 says which CLIs have adapter files — `docs/design.md:1329`
+- [x] (suggestion) 0011 Standing notes that `register_project.sh` still chooses a type by detection, a known gap recorded in Registry and adapters (design.md 560-565) — `docs/design.md:1334`
+
+### Checks
+- `check_design_anchors.sh`: exit 0, no findings (Identity anchor resolves); the design-anchors hook passed on 3cf61970. File stays 1610 lines.
+- All six fixes are in one commit because they all edit the same register table and change-log row. Commits were made with SKIP=validate-script-tests; every other hook ran. No full pass, no suites. No push.
