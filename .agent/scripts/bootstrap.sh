@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .agent/scripts/bootstrap.sh
-# Install system-level prerequisites for the agent workspace.
+# Summary: Install the system-level prerequisites of the agent workspace on a fresh machine (needs sudo)
 #
 # Run this once on a fresh machine before running 'make setup'.
 # Requires sudo.
