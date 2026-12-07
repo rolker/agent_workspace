@@ -13,7 +13,6 @@
 .agent/scripts/_issue_helpers.sh
 .agent/scripts/_pr_base.sh
 .agent/scripts/_progress_entry.sh
-.agent/scripts/_project_registry.sh
 .agent/scripts/_real_case_path.sh
 .agent/scripts/_resolve_default_branch.sh
 .agent/scripts/_resolve_work_plans_dir.sh
@@ -51,21 +50,14 @@
 .agent/scripts/merge_pr.sh
 .agent/scripts/pr_status.sh
 .agent/scripts/progress_append.sh
-.agent/scripts/project_integration_audit.sh
-.agent/scripts/project_setting.sh
-.agent/scripts/register_project.sh
-.agent/scripts/register_session_root.sh
-.agent/scripts/registration_verify.sh
 .agent/scripts/revert_feature.sh
 .agent/scripts/review_progress.sh
-.agent/scripts/session_root.sh
 .agent/scripts/set_git_identity_env.sh
 .agent/scripts/sitrep_background.sh
 .agent/scripts/sitrep_carried.sh
 .agent/scripts/sitrep_checks.sh
 .agent/scripts/sitrep_ci_main.sh
 .agent/scripts/sitrep_root.sh
-.agent/scripts/skill_prefix.sh
 .agent/scripts/status_line_command.sh
 .agent/scripts/status_line_lines.sh
 .agent/scripts/test.sh
@@ -73,5 +65,4 @@
 .agent/scripts/tests/suites_for_files.sh
 .agent/scripts/unlock.sh
 .agent/scripts/update_roadmap.sh
-.agent/scripts/user_tier_install.sh
 .agent/scripts/validate_adapter.sh

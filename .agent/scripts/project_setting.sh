@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/project_setting.sh
+# Summary: Read and write a registered project's settings file .agent/projects.d/<name> (get, set, unset, list, check, doc)
+#
 # Read and write a registered project's settings file,
 # .agent/projects.d/<name> (issue #332). The grammar and the keys are in the
 # header of _project_registry.sh and in .agent/projects.local.example.
@@ -90,6 +92,12 @@
 # outside the project root (a settings file invalid only in other lines
 # gives a warning and the key as written, or the candidates when unset);
 # 3 a usage error or an unknown project.
+#
+# A key the project's type never reads (the type's
+# .agent/project_types/<type>/unused_settings) is refused at set and fails
+# check. The other keys (build, test, install, bootstrap_url, the source
+# keys source, source_ref and source_path, instructions) and their rules are
+# in the header of _project_registry.sh.
 
 set -euo pipefail
 

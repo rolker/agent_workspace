@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_project_registry.sh
+# Summary: Per-machine project registry and settings-file helpers: registry parsing, settings keys and their grammar, the root guard
+# Sourced: yes
+#
 # Per-machine project registry helpers (issue #227 — #172 step 2; parent
 # roots, trailing fields, worktree dirs and the root guard: issue #265).
 #
