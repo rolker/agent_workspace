@@ -26,7 +26,9 @@
 #   (f) the pending list: a listed file without a header passes (and no
 #       drift is checked); a listed file with a header, a listed missing
 #       file, a listed out-of-scope file and a duplicate fail; --write is
-#       refused while the list exists
+#       refused while the list exists; in a git checkout an entry not in the
+#       list at HEAD fails (the list only shrinks), a removed one passes, and
+#       a list re-created after HEAD dropped it may name nothing
 #   (g) usage: no mode, two modes and an unknown flag exit 2
 #   (h) --check on this checkout passes
 #
@@ -238,6 +240,43 @@ printf '#!/bin/bash\necho unlisted\n' > "$S/unlisted.sh"
 run_gen "$T" --check
 expect "(f) an unlisted file without a header still fails" 1 \
     ".agent/scripts/unlisted.sh: no header"
+
+# A git checkout: the list may only shrink against HEAD. The GIT_* variables
+# a hook sets are dropped so git finds the sandbox repo.
+T="$(new_tree pending_git)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
+printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' > "$S/script_header_pending.txt"
+sgit() {
+    (
+        while read -r var; do unset "$var"; done < <(compgen -e | grep '^GIT_' || true)
+        git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
+    )
+}
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+run_gen "$T" --check
+expect "(f) git: the committed list passes" 0
+printf '#!/bin/bash\necho new\n' > "$S/new.sh"
+printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n.agent/scripts/new.sh\n' \
+    > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) git: a grown list fails" 1 \
+    ".agent/scripts/new.sh is not in the committed list (HEAD)"
+rm "$S/new.sh"
+printf '#!/bin/bash\n# Summary: Now has one\n' > "$S/old2.sh"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) git: a shrunk list passes" 0
+rm "$S/script_header_pending.txt"
+sgit add -A
+sgit commit -q -m "drop the list"
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
+    ".agent/scripts/old.sh is not in the committed list (HEAD)"
 
 # --- (g): usage ------------------------------------------------------------------
 T="$(new_tree usage)"

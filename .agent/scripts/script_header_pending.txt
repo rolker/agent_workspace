@@ -1,8 +1,8 @@
 # Files in the scope of .agent/knowledge/script_header_convention.md that have
 # no header yet (issue 711 part 1). The script-header-check hook accepts a
 # listed file without a header and refuses a listed file that has one, is
-# missing or is listed twice, so the list only shrinks. Issue 711 part 2 adds
-# the headers and deletes this file.
+# missing, is listed twice or is not in this list at HEAD, so the list only
+# shrinks. Issue 711 part 2 adds the headers and deletes this file.
 #
 .agent/scripts/_agy_review.sh
 .agent/scripts/_bookkeeping.sh

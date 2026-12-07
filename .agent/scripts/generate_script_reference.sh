@@ -27,8 +27,9 @@
 # Pending list (issue 711 part 1 only): .agent/scripts/script_header_pending.txt
 # names, one path per line, the files that do not have a header yet. A listed
 # file with no header passes; a listed file that has one, is missing, is out
-# of scope or is listed twice fails, so the list can only shrink. While the
-# list exists the reference is still hand-written and its drift is not checked.
+# of scope, is listed twice or, in a git checkout, is not in the list as
+# committed at HEAD fails, so the list can only shrink. While the list exists
+# the reference is still hand-written and its drift is not checked.
 #
 # Exit: 0 clean (or written), 1 a header, pending-list or drift failure,
 # 2 a usage error.
@@ -75,6 +76,7 @@ exec python3 -I - "$MODE" "$ROOT" <<'PY'
 import ast
 import os
 import re
+import subprocess
 import sys
 
 MODE, ROOT = sys.argv[1], sys.argv[2]
@@ -186,12 +188,46 @@ def read_header(rel):
     return read_shell(text)
 
 
+def committed_pending():
+    """The pending list's entries at HEAD, or None when ROOT is not the top of
+    a git checkout with a commit (a test tree). A list absent at HEAD is empty:
+    a re-created list may not name anything."""
+    # A hook runs with GIT_DIR or GIT_INDEX_FILE set; find the repo from ROOT.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", ROOT] + list(args), env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+    try:
+        top = git("rev-parse", "--show-toplevel")
+    except OSError:
+        return None
+    if top.returncode != 0:
+        return None
+    if os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) != os.path.realpath(ROOT):
+        return None
+    if git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+        return None
+    shown = git("show", "HEAD:" + PENDING)
+    if shown.returncode != 0:
+        return set()
+    entries = set()
+    for raw in shown.stdout.decode("utf-8", "replace").split("\n"):
+        entry = raw.strip()
+        if entry and not entry.startswith("#"):
+            entries.add(entry)
+    return entries
+
+
 def read_pending(scope, errors):
     """The pending list's paths, or None when the file does not exist."""
     path = os.path.join(ROOT, PENDING)
     if not os.path.exists(path):
         return None
     listed = []
+    committed = committed_pending()
     with open(path, encoding="utf-8") as handle:
         for number, raw in enumerate(handle, 1):
             entry = raw.strip()
@@ -204,6 +240,11 @@ def read_pending(scope, errors):
                 errors.append("%s does not exist; remove the line" % where)
             elif entry not in scope:
                 errors.append("%s is not a file the convention covers; remove the line" % where)
+            elif committed is not None and entry not in committed:
+                errors.append(
+                    "%s is not in the committed list (HEAD); the list only shrinks, "
+                    "so give the file a header instead" % where
+                )
             listed.append(entry)
     return set(listed)
 
