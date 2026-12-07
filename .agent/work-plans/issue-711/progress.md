@@ -623,3 +623,12 @@ Revise the plan for all 3 must-fix findings and the 4 suggestions:
 - F4 applies to the test's sgit only, as the owner deferred it, with a test that fails without the fix.
 - List the 13 self-printing --help scripts and keep their end lines intact.
 - Before the merge question, the host triggers `gh workflow run validate.yml --ref feature/issue-711` (once the branch is pushed) and reports its result. This is a host decision, listed for the owner's veto.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 14:05 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent ad4c1f0c0d0b144c3, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `7033e71f`
+
+Revised for the plan review: F4 only on the test's sgit (test sets hooksPath and gpgsign in a global config and fails without the fix); the 13 scripts whose --help prints their header are listed with end lines kept and checked per batch, plus the generator's line-number help; the pending list has 75 entries; each area batch is committed with the scratch diff in .agent/scratchpad/; the pending list's deletion, code removal and regeneration are one commit; no-op files: edit replaced by the hook comment, design.md line 211 and generator header text; step 6 says only the generator and skill-paths suites run in the implement pass and the host runs validate.yml on the branch after pushing.
