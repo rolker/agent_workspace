@@ -622,4 +622,4 @@ The plan is close. F4 should stay on the test sandbox as the owner deferred it; 
 Revise the plan for all 3 must-fix findings and the 4 suggestions:
 - F4 applies to the test's sgit only, as the owner deferred it, with a test that fails without the fix.
 - List the 13 self-printing --help scripts and keep their end lines intact.
-- Before the merge question, the host triggers  and reports its result. This is a host decision, listed for the owner's veto.
+- Before the merge question, the host triggers `gh workflow run validate.yml --ref feature/issue-711` (once the branch is pushed) and reports its result. This is a host decision, listed for the owner's veto.
