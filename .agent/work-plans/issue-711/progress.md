@@ -1017,3 +1017,19 @@ All four Integrated Review findings are fixed correctly. Checks: test_generate_s
 
 ### Findings
 - [ ] (suggestion) The drift message's "Not staged yet (--write counts them)" list includes an untracked symlink, which --write does not count and --check never needs; filter unstaged_new() with on_disk() — `.agent/scripts/generate_script_reference.sh:250`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #715 at `95ed604b`
+**Sources**: 1 (Local Review @ `95ed604b`; no GitHub reviews or comments exist on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+- [ ] (suggestion, Local Review @ `95ed604b`) The drift message's "Not staged yet" list names an untracked symlink, which `--write` does not count (`write_scope` gates untracked and intent-to-add paths with `on_disk()`, `unstaged_new()` does not). Valid: filter `unstaged_new()` with `on_disk()` — `.agent/scripts/generate_script_reference.sh` (line 250), with a test for an untracked symlink
+
+### False positives
