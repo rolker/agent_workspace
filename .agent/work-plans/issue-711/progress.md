@@ -1144,3 +1144,13 @@ The ROOT_READERS entry matches what test_generate_script_reference.sh reads outs
 No open findings. The CI failure of run 47911009183 on `95ed604b` (`test_script_tests_hook_scope.sh`) was answered in b398e4dc, which gives `test_generate_script_reference.sh` its ROOT_READERS entry; the suite reports 489 passed, 0 failed. Run 47914777753 on `f4b29d55` was still in progress when triaged, so CI stays pending.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 16:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" for PR #715. Full CI passed on f4b29d55: validate.yml run 47914777753 (Lint with all suites, Adapter Contract, Documentation). The only commits after it are records.
