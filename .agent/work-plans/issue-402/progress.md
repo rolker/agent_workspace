@@ -564,3 +564,21 @@ Not done here (plan step 11, host's): the closing note on #402 (script table to 
 ### Checks
 - `check_design_anchors.sh`: exit 0, no findings. The design-anchors hook passed on 7ae48189. File stays 1610 lines. The change-log row was rewritten to match every cell.
 - Every commit was made with SKIP=validate-script-tests, this entry's included; every other hook ran. No full pass, no suites. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 12:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-402 at `d09e59af`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked the fix diff 3c76e8f6..7ae48189 against the round-2 findings. 0009 now states only facts, Standing in force, the host's option (c), open to the owner's veto; Makefile 70-71 and 245 and requirements.txt agree. 0006's Section is Instruction layers. 0011 splits `--project` (by name, `adapter` 209-212) from discovery (228-241). The notes in 0006, 0009 and 0021 are marked "(note, 2026-12)". 0009's Section is Registry and adapters (design.md 630). 0021 cites #503 and #615. The change-log row matches every cell. `check_design_anchors.sh` exits 0, and the file has 1610 lines.
+
+### Findings
+- [ ] No issues found. LGTM.
