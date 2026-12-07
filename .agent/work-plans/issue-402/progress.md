@@ -648,7 +648,27 @@ The merge is 88569b93. I checked its resolution:
 Cold read: codex only, the final diff against main; earlier review entries not read. Lead checked the six reworded cells (0001, 0006, 0009, 0011, 0017, 0021) against their ADR files and the code: 0001 (ADR-0001 Status, ADR-0008), 0006 (#661, no `.agent/instructions/`), 0009 (`Makefile` install-repos-manifest, `.agent/repos-manifest.version`, `REPOS_MANIFEST_SRC`, not in requirements.txt), 0011 dispatcher order (`.agent/scripts/adapter` lines 41-43), 0017/0022, 0021 (`register_session_root.sh` header) hold, apart from the items below. Codex's must-fix on 0010 ("installed by default") was judged a false positive: the cell matches ADR-0010, `bootstrap.sh` installs git-bug and `git_bug_setup.sh` skips when it is missing, as the ADR says.
 
 ### Findings
-- [ ] (must-fix) 0011 Standing still says "a project's commands come from its settings file alone"; a `ros2_colcon` project's build and test come from colcon, and `.agent/project_types/ros2_colcon/unused_settings` refuses `build`/`test` (codex) — `docs/design.md:1335`
-- [ ] (suggestion) 0021 note cites #503 and #615 but `--distro-dirs` came with issue 625 (script header line 27, design.md line 584); cite it here and in the change-log row (codex) — `docs/design.md:1345`
-- [ ] (suggestion) The `in force` definition admits only an owner-decided note; the new (note, 2026-12) on 0009 records a differing detail the PR leaves to the owner, and 0006's note (Codex and `agy` have no adapter file) differs from "each framework gets a thin adapter file"; get the owner's word or mark them otherwise — `docs/design.md:1330,1333`
-- [ ] (suggestion) 0006's Section is Instruction layers, but the adapter retirement it notes is described in Identity (lines 1140-1142); consider Identity — `docs/design.md:1330`
+- [x] (must-fix) 0011 Standing still says "a project's commands come from its settings file alone"; a `ros2_colcon` project's build and test come from colcon, and `.agent/project_types/ros2_colcon/unused_settings` refuses `build`/`test` (codex) — `docs/design.md:1335`
+- [x] (suggestion) 0021 note cites #503 and #615 but `--distro-dirs` came with issue 625 (script header line 27, design.md line 584); cite it here and in the change-log row (codex) — `docs/design.md:1345`
+- [x] (suggestion) The `in force` definition admits only an owner-decided note; the new (note, 2026-12) on 0009 records a differing detail the PR leaves to the owner, and 0006's note (Codex and `agy` have no adapter file) differs from "each framework gets a thin adapter file"; get the owner's word or mark them otherwise — `docs/design.md:1330,1333` (deferred: host decision: 0006 is listed beside 0009 in the PR body's Left for the owner; the host edits the body)
+- [x] (suggestion) 0006's Section is Instruction layers, but the adapter retirement it notes is described in Identity (lines 1140-1142); consider Identity — `docs/design.md:1330` (deferred: host decision: Section stays Instruction layers, as the plan names it and round 2 settled)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6f228ce650bbca9a, resume 3 of 3)
+
+**PR**: #714 at `0467a6dc`
+**Addressed**: Local Review at `822b7c0` (2026-12-07 13:05 -05:00)
+**Commits**: 0467a6dc
+
+### Actions
+- [x] (must-fix) 0011 Standing: a project's commands come from its settings file alone, except a `ros2_colcon` project's build and test, which come from colcon. Verified: `.agent/project_types/ros2_colcon/unused_settings` refuses `build` and `test` ("colcon owns the build/tests"). The change-log row says so too — `docs/design.md:1335`
+- [x] (suggestion) 0021 cites "(#503, #615, #625)" in the cell and the change-log row. Verified: the `register_session_root.sh` header lines 26-27 cite `--distro-dirs` as issue 625 — `docs/design.md:1345`
+- [x] (suggestion) Owner-decided note on 0006 and 0009 — `docs/design.md:1330,1333` (deferred: host decision, 0006 is listed beside 0009 in the PR body's "Left for the owner"; the host edits the body)
+- [x] (suggestion) 0006 Section — `docs/design.md:1330` (deferred: host decision, the Section stays Instruction layers, as the plan names it and round 2 settled)
+
+### Checks
+- `check_design_anchors.sh`: exit 0, no findings. The design-anchors hook passed on 0467a6dc. The change-log row's line count is 1612, matching `wc -l`.
+- Every commit was made with SKIP=validate-script-tests, this entry's included; every other hook ran. No full pass, no suites. No push.
