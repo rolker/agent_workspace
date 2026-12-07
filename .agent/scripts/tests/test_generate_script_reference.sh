@@ -24,12 +24,13 @@
 #       Python syntax error; each failure names the file and the convention
 #   (e) --check on drift: an edited reference, a missing reference and a
 #       new script without a regenerated reference fail, naming the
-#       regenerate command
+#       regenerate command; a non-UTF-8 reference is drift, and --write
+#       replaces it; a --write that cannot write leaves the file whole
 #   (f) the pending list: a listed file without a header passes (and no
 #       drift is checked); a listed file with a header, a listed missing
 #       file, a listed out-of-scope file and a duplicate fail; --write is
-#       refused while the list exists; an empty or comment-only list
-#       fails; in a git checkout an entry not in the
+#       refused while the list exists; an empty, comment-only or
+#       non-UTF-8 list fails; in a git checkout an entry not in the
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
 #       a list re-created after HEAD dropped it may name nothing; untracked
 #       files and symlinks are out of scope in a checkout
@@ -208,6 +209,25 @@ run_gen "$T" --check
 expect "(e) a new script without regenerating fails --check" 1 "--write"
 run_gen "$T" --lint
 expect "(e) --lint does not check drift" 0
+run_gen "$T" --write
+printf '\xff\xfe not utf-8\n' > "$T/$REF"
+run_gen "$T" --check
+expect "(e) a reference that is not UTF-8 fails as drift" 1 "is not what the script headers generate"
+run_gen "$T" --write
+expect "(e) --write replaces a reference that is not UTF-8" 0
+if [[ "$(id -u)" -ne 0 ]]; then
+    cp "$T/$REF" "$SANDBOX/before.md"
+    printf '#!/bin/bash\n# Summary: Another\n' > "$T/.agent/scripts/another.sh"
+    chmod a-w "$T/.agent/knowledge"
+    run_gen "$T" --write
+    chmod u+w "$T/.agent/knowledge"
+    expect "(e) a --write that cannot write fails with a message" 1 "cannot write"
+    if cmp -s "$T/$REF" "$SANDBOX/before.md" && [[ ! -e "$T/$REF.tmp" ]]; then
+        pass "(e) the failed --write leaves the reference whole and no temp file"
+    else
+        fail "(e) the failed --write changed the reference or left a temp file"
+    fi
+fi
 
 # --- (f): the pending list -----------------------------------------------------
 T="$(new_tree pending)"
@@ -260,6 +280,10 @@ expect "(f) a list that names no file fails" 1 "names no file; delete it"
 : > "$S/script_header_pending.txt"
 run_gen "$T" --check
 expect "(f) an empty list file fails" 1 "names no file; delete it"
+
+printf '\xff\xfe\n' > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) a pending list that is not UTF-8 fails" 1 "script_header_pending.txt is not UTF-8 text"
 
 # A git checkout: the list may only shrink against HEAD. The GIT_* variables
 # a hook sets are dropped so git finds the sandbox repo.

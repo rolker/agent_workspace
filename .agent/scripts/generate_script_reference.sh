@@ -275,24 +275,34 @@ def read_pending(scope, errors):
         return None
     listed = []
     committed = committed_pending()
-    with open(path, encoding="utf-8") as handle:
-        for number, raw in enumerate(handle, 1):
-            entry = raw.strip()
-            if not entry or entry.startswith("#"):
-                continue
-            where = "%s line %d: %s" % (PENDING, number, entry)
-            if entry in listed:
-                errors.append("%s is listed twice; remove the second line" % where)
-            elif not os.path.exists(os.path.join(ROOT, entry)):
-                errors.append("%s does not exist; remove the line" % where)
-            elif entry not in scope:
-                errors.append("%s is not a file the convention covers; remove the line" % where)
-            elif committed is not None and entry not in committed:
-                errors.append(
-                    "%s is not in the committed list (HEAD); the list only shrinks, "
-                    "so give the file a header instead" % where
-                )
-            listed.append(entry)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().split("\n")
+    except UnicodeDecodeError:
+        errors.append("%s is not UTF-8 text" % PENDING)
+        return set()
+    except OSError as exc:
+        errors.append("%s cannot be read (%s)" % (PENDING, exc.strerror))
+        return set()
+    if lines and lines[-1] == "":
+        lines.pop()
+    for number, raw in enumerate(lines, 1):
+        entry = raw.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        where = "%s line %d: %s" % (PENDING, number, entry)
+        if entry in listed:
+            errors.append("%s is listed twice; remove the second line" % where)
+        elif not os.path.exists(os.path.join(ROOT, entry)):
+            errors.append("%s does not exist; remove the line" % where)
+        elif entry not in scope:
+            errors.append("%s is not a file the convention covers; remove the line" % where)
+        elif committed is not None and entry not in committed:
+            errors.append(
+                "%s is not in the committed list (HEAD); the list only shrinks, "
+                "so give the file a header instead" % where
+            )
+        listed.append(entry)
     if not listed:
         # An empty list would keep the drift check off with nothing pending.
         errors.append(
@@ -369,8 +379,21 @@ def main():
                 file=sys.stderr,
             )
             return 1
-        with open(os.path.join(ROOT, REFERENCE), "w", encoding="utf-8") as handle:
-            handle.write(render(rows))
+        # Render first and swap the file in whole, so a failure never leaves
+        # a truncated reference.
+        text = render(rows)
+        target = os.path.join(ROOT, REFERENCE)
+        temp = target + ".tmp"
+        try:
+            with open(temp, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            os.replace(temp, target)
+        except OSError as exc:
+            if os.path.exists(temp):
+                os.remove(temp)
+            print("generate_script_reference: cannot write %s (%s)" % (REFERENCE, exc.strerror),
+                  file=sys.stderr)
+            return 1
         return 0
 
     # check: the drift check turns on once the pending list is gone.
@@ -380,7 +403,7 @@ def main():
     try:
         with open(os.path.join(ROOT, REFERENCE), encoding="utf-8") as handle:
             have = handle.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         have = None
     if have != want:
         print(
