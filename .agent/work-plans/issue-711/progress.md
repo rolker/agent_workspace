@@ -610,3 +610,16 @@ The plan is close. F4 should stay on the test sandbox as the owner deferred it; 
 - [ ] List the header-printing scripts and keep their `--help` working (finding 2)
 - [ ] State the pre-merge test run: branch `workflow_dispatch` or an explicit post-merge note (finding 3)
 - [ ] Fix the count to 75; add batch checkpoints; correct the `files:`/comment and design-row edits (findings 4-6)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: 3 must-fix findings, all mechanism)
+**After**: plan
+**Decision**: revise
+
+Revise the plan for all 3 must-fix findings and the 4 suggestions:
+- F4 applies to the test's sgit only, as the owner deferred it, with a test that fails without the fix.
+- List the 13 self-printing --help scripts and keep their end lines intact.
+- Before the merge question, the host triggers  and reports its result. This is a host decision, listed for the owner's veto.
