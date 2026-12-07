@@ -1,7 +1,7 @@
 #!/bin/bash
 # .agent/scripts/set_git_identity_env.sh
-# Sets ephemeral git identity using environment variables (session-only, doesn't modify .git/config)
-# Also exports agent model identity for signatures
+# Summary: Set an ephemeral, session-only agent git identity and model through environment variables
+# Sourced: yes
 #
 # USAGE FOR HOST-BASED AGENTS (Codex CLI, Copilot CLI, Gemini CLI):
 #   source .agent/scripts/set_git_identity_env.sh --agent <framework> ["<model>"]

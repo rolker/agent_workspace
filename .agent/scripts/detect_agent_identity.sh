@@ -1,7 +1,6 @@
 #!/bin/bash
 # .agent/scripts/detect_agent_identity.sh
-# Detects full agent identity (framework, name, email, and model)
-# and writes to .agent/.identity file (runtime, not template)
+# Summary: Detect the agent's framework, name, email and model; --write records them in .agent/.identity
 #
 # Usage:
 #   .agent/scripts/detect_agent_identity.sh [--write] [--export]

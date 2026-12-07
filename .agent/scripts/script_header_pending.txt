@@ -5,12 +5,4 @@
 # merge), so the list only shrinks. Issue 711 part 2 adds the headers and
 # deletes this file.
 #
-.agent/scripts/adapter
-.agent/scripts/agent
-.agent/scripts/configure_git_identity.sh
-.agent/scripts/detect_agent_identity.sh
-.agent/scripts/detect_cli_env.sh
 .agent/scripts/framework_config.sh
-.agent/scripts/git_bug_setup.sh
-.agent/scripts/set_git_identity_env.sh
-.agent/scripts/validate_adapter.sh

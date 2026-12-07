@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .agent/scripts/adapter
-# Project-type adapter dispatcher (ADR-0011).
+# Summary: Project-type adapter dispatcher: resolves the project type and runs a verb of its adapter (ADR-0011)
 #
 # Resolves the active project type and dispatches a verb to that type's
 # adapter implementation in .agent/project_types/<type>/adapter.sh.
@@ -28,7 +28,7 @@
 #                   branch, tag, commit or unknown (ADR-0019)
 #   session_distro  Print the distro the calling directory chooses, or
 #                   nothing when the type has no such choice (issue 503
-#                   part 3); worktree_create.sh records it in a package
+#                   part 3, ADR-0024); worktree_create.sh records it in a package
 #                   worktree's .worktree-repos header as distro=
 #
 # `adapter env` output protocol: each stdout line is a complete shell
