@@ -685,3 +685,24 @@ Cold read: codex only, the final diff against main; earlier review entries not r
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 12:59 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #714 at `90f36e5`
+**Sources**: 2 (Local Review @ `822b7c0` cold read, closed by 0467a6dc; Local Review @ `1f670690` Light re-review, approved, covers head via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The cold read's must-fix (0011 Standing) and the 0021 citation suggestion were fixed in 0467a6dc and confirmed by the Light re-review.
+
+### Deferred (host decisions, not open)
+- (suggestion, Local Review @ `822b7c0`) 0006/0009 notes differ from the in-force definition: listed for the owner in the PR body's "Left for the owner"; the host edits the body.
+- (suggestion, Local Review @ `822b7c0`) 0006 Section: stays Instruction layers, as the plan names it and round 2 settled.
+
+### False positives
+- (Local Review @ `822b7c0`, codex) 0010 "installed by default" is wrong: the cell matches ADR-0010; `bootstrap.sh` installs git-bug and `git_bug_setup.sh` skips when it is missing.
