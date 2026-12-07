@@ -269,3 +269,19 @@ Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates"
 - [ ] (suggestion) New Decision-register row reads as if `check_design_anchors.sh` enforces one row per ADR; it checks that links resolve and that the row count is at least the ADR count, so name the per-ADR identity check as the reviewer's (Codex) — `.agent/knowledge/principles_review_guide.md:82`
 - [ ] (suggestion) "reads those from the type rather than naming them": "them" is ambiguous; say "rather than naming a type" — `docs/design.md:560`
 - [ ] (suggestion) Older than this branch: the `merge_pr.sh` row cites no lines for PR-owner auto-detect (527-573) or the workspace-only gate (1733) (Claude adversarial) — `docs/design.md:664`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved; its five suggestions are small wording fixes, cheaper to fix now than to carry to the merge question)
+**After**: publish
+**Decision**: address
+
+Fix suggestions 1 to 4 of the round-2 review:
+- The orchestrator wording: its dispatching needs Claude Code.
+- The "Each step is optional" scope.
+- The register row's description of check_design_anchors.sh.
+- "rather than naming a type".
+
+Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, which predates this branch) is fixed too if it is a re-derivation like the others.
