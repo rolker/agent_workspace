@@ -135,3 +135,11 @@ Apply the review's five items:
 - Part 2 says Closes #402 and opens only after Part 1 merges. This differs from the host's scope comment, not from the owner's words, so no owner question is needed; note it in the plan.
 - The Serves line names the README goal "Quality of the work".
 - The Ask-First "Issue and PR templates" wording in AGENTS.md and CLAUDE.md goes on the closing note's list of items left for the owner.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 10:52 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `b5d935b4`
+
+Revised after the plan review: fork_parity row 4 added to step 3, Part 2 gets a change-log row and an anchor check, Part 2 `Closes #402` is a labelled deviation from the scope comment and opens after Part 1 merges, Serves names "Quality of the work", and the AGENTS.md/CLAUDE.md "Issue and PR templates" wording goes on the closing note for the owner.
