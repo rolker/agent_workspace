@@ -1041,3 +1041,22 @@ All four Integrated Review findings are fixed correctly. Checks: test_generate_s
 **Decided-by**: host (1 valid suggestion: a one-line filter plus a test)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent afdda85f63d71ebdf, resume 1 of 3)
+
+**PR**: #715 at `1a6b8d70`
+**Addressed**: Integrated Review at `95ed604b` (2026-12-07 15:25 -05:00)
+**Commits**: 1a6b8d70
+
+### Actions
+- [x] `unstaged_new()` filters with `on_disk()`, so the drift message's "Not staged yet" list no longer names an untracked symlink `--write` gives no row — `.agent/scripts/generate_script_reference.sh:250` (1a6b8d70)
+
+### Checks
+- The new untracked-symlink case failed against the code before the fix (Results: 71 passed, 1 failed) and passes now.
+- `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
+- `generate_script_reference.sh --check`: exit 0
+- `pre-commit run script-header-check --all-files`: Passed
