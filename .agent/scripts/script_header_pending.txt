@@ -5,11 +5,6 @@
 # merge), so the list only shrinks. Issue 711 part 2 adds the headers and
 # deletes this file.
 #
-.agent/scripts/_real_case_path.sh
-.agent/scripts/_resolve_default_branch.sh
-.agent/scripts/_resolve_work_plans_dir.sh
-.agent/scripts/_roadmap_issue_rows.sh
-.agent/scripts/_settings.sh
 .agent/scripts/adapter
 .agent/scripts/agent
 .agent/scripts/bootstrap.sh
@@ -19,11 +14,8 @@
 .agent/scripts/detect_cli_env.sh
 .agent/scripts/framework_config.sh
 .agent/scripts/git_bug_setup.sh
-.agent/scripts/lib/git_helpers.sh
-.agent/scripts/lock.sh
 .agent/scripts/set_git_identity_env.sh
 .agent/scripts/test.sh
 .agent/scripts/tests/run_script_tests.sh
 .agent/scripts/tests/suites_for_files.sh
-.agent/scripts/unlock.sh
 .agent/scripts/validate_adapter.sh

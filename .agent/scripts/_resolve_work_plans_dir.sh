@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/_resolve_work_plans_dir.sh
-# Shared helper for resolving the per-issue work-plans directory.
+# Summary: Resolve an issue's work-plans directory, and the records gate (records_path, records_dir) every records read and write passes
+# Sourced: yes
 #
 # Source this file from other scripts:
 #   source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"

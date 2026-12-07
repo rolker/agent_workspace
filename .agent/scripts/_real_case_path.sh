@@ -1,5 +1,6 @@
 #!/bin/bash
-# _real_case_path.sh — resolve the on-disk spelling of an existing path.
+# Summary: real_case_relpath: an existing path's stored on-disk spelling, for case-insensitive filesystems
+# Sourced: yes
 #
 # Source this file; it defines one function:
 #
@@ -19,6 +20,8 @@
 #
 # Bash 3.2 compatible (macOS /bin/bash): nocasematch, not ${x,,}. Runs in a
 # subshell so the caller's shopt state is untouched.
+#
+# Used by discover_governance.sh and update_roadmap.sh.
 
 real_case_relpath() {
     local base="$1" rel="$2"

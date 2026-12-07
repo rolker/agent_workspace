@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_settings.sh
+# Summary: Machine-local settings reader for .agent/settings.local (settings_get, settings_file, settings_path)
+# Sourced: yes
+#
 # Machine-local settings reader (issue #386).
 #
 # The settings file is .agent/settings.local (git-ignored; template at

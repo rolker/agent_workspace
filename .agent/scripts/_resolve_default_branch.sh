@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/_resolve_default_branch.sh
-# Shared helper for resolving a repository's default branch.
+# Summary: resolve_default_branch: a repository's default branch as a ref usable for git diff <ref>...HEAD
+# Sourced: yes
 #
 # Source this file from other scripts:
 #   source "$SCRIPT_DIR/_resolve_default_branch.sh"

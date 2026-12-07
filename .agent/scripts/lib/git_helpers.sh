@@ -1,6 +1,9 @@
 #!/bin/bash
-# Git helper functions for CLI agents
-# Prevents agents from getting stuck in interactive editors
+# Summary: Git wrappers for CLI agents that never open an interactive editor
+# Sourced: yes
+#
+# Functions: safe_git_rebase, safe_git_amend, safe_git_merge,
+# safe_git_rebase_continue, safe_git_cherry_pick.
 
 # Safe git rebase - skips interactive editor
 safe_git_rebase() {
