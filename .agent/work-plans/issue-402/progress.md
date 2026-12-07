@@ -626,3 +626,11 @@ The merge is 88569b93. I checked its resolution:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review of the merge with main approved it with 0 findings; this repeats the earlier publish decision, now at the merged head)
+**After**: publish
+**Decision**: publish
