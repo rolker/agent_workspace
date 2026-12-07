@@ -83,3 +83,45 @@ The actions go to plan-task as directions. On "one line versus nothing lost": th
 **Plan**: `.agent/work-plans/issue-711/plan.md` at `0e228320`
 
 Two PRs. PR 1: a header convention (`# Summary:` and `# Sourced: yes` tags for shell, first docstring line for Python), a generator with `--write`/`--check`/`--lint`, a scoped `script-header-check` hook with a shrink-only pending list, tests, and the follow-on edits. PR 2: diff the old table against the headers, migrate about 80 headers, switch to the generated file.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `0e228320`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two PRs as the issue review and checkpoint asked: PR 1 about 10 files (convention, generator, hook, tests, follow-on edits), PR 2 the header migration and switch. |
+| Issue alignment | Needs work | All eight issue-review actions are addressed (detail stays in headers, all file shapes covered, explicit `Sourced: yes`, split, convention in one place, regenerate command in the failure message, old table diffed, #402 kept to the script row). Serves line as written: "Goal 'Only what's needed' / keep one current design, `docs/design.md#rules`". "Only what's needed" is a principle, not a section under `README.md#workspace-goals` (finding 2). `docs/design.md#rules` resolves. |
+| File targeting | Good | Cited lines verified: `principles_review_guide.md` 69, `audit-workspace/SKILL.md` 75 and 158, `knowledge/README.md` 20, `test_skill_paths.sh` 937-939, design.md Rules rows 207-210. The text the moved assertion greps is already in `run_script_tests.sh` line 156. New suite is auto-discovered by `run_script_tests.sh` (glob `test_*.sh`). |
+| Consequences | Needs work | The deletion-only commit case is not covered (finding 1). Otherwise complete. |
+| Principle alignment | Good | Hook scoped by `files:`; one explicit marker each for summary and sourced; shrink-only pending list; tests planned for every header shape; prior art named (`check_agents_md_budget.sh`, `generate_make_skills.sh`, PEP 257) with rejections stated. Design picture: no change beyond one Rules row and a change-log line, stated. |
+| ADR compliance | Good | ADR-0004/0005 (layer-2 hook) and ADR-0017 (Rules row and change log in PR 1) addressed; ADR-0013 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** A commit that only deletes (or renames away) a script never runs `script-header-check`: pre-commit passes no deleted paths, and with `pass_filenames: false` the hook only runs when a matching file is staged. The generated table then keeps a row for a script that no longer exists until some later in-scope commit or the daily `make lint`, and the pending list can keep a stale entry for a deleted file. Fix in PR 1: have `--check` refuse a pending entry naming a missing file, and add a case to the new suite that runs `generate_script_reference.sh --check` on the real tree, so `validate-script-tests` (which does see deleted in-scope paths and then runs every suite) catches it. (Drift checking of the real tree turns on in PR 2, so that case belongs with step 9.)
+2. **[Issue alignment]** Serves names a principle as the goal. Name a section of `README.md#workspace-goals`, for example "Quality of the work" (concise documentation; a safeguard has to earn its cost) or "The long view" (no extra baggage), keeping `docs/design.md#rules` as the design section.
+3. **[File targeting]** Step 4's `files:` filter says "`.agent/scripts/` non-test files", but the scope includes `tests/run_script_tests.sh` and `tests/suites_for_files.sh`; the regex has to match those two as well, or a header edit there skips the hook. Also include `script_header_pending.txt` in `files:`.
+4. **[Scope]** Small accuracy points for the convention: "every executable or sourced file" does not match `pr_start.py` (mode 644, not executable) or `lib/__init__.py`; define scope as every file directly in `.agent/scripts/` and `lib/` except named non-scripts (the pending list itself, `__pycache__`). `lib/git_helpers.sh` does have a `#!/bin/bash` shebang (the plan says it has none). For Python, take the first line of `ast.get_docstring()` (cleaned): `lib/__init__.py`'s docstring opens with a blank line.
+5. **[Consequences]** Minor: the plan says CI runs the hook through `make lint`; per `.pre-commit-config.yaml` that runs on main after merge and daily, not on pull requests (issue 550). Word the design.md Rules row the same way as the neighbouring rows ("`make lint` and CI run it again").
+
+### Summary
+
+A sound plan that answers every issue-review action and the host decisions (the `# Summary:` tag, the test-scope boundary). Finding 1 is a real gap in "keeps it current" and should be closed in PR 1/PR 2 as described; the rest are wording and regex details to fold in during implementation. Ready for implementation.
+
+### Recommended Actions
+
+- [ ] Cover deletion-only commits: `--check` refuses pending entries for missing files, and the new suite runs `--check` on the real tree once drift checking is on (PR 2)
+- [ ] Change the Serves line to name a `README.md#workspace-goals` section
+- [ ] Make the hook's `files:` regex include `tests/run_script_tests.sh`, `tests/suites_for_files.sh` and `script_header_pending.txt`
+- [ ] Define scope as files, not "executable or sourced"; fix the `git_helpers.sh` shebang note; use cleaned docstrings for Python summaries
+- [ ] Word the design.md Rules row like its neighbours on when CI runs it
