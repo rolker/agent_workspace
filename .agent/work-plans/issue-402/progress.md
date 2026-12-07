@@ -706,3 +706,13 @@ No open findings. The cold read's must-fix (0011 Standing) and the 0021 citation
 
 ### False positives
 - (Local Review @ `822b7c0`, codex) 0010 "installed by default" is wrong: the cell matches ADR-0010; `bootstrap.sh` installs git-bug and `git_bug_setup.sh` skips when it is missing.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" for PR #714.
