@@ -66,8 +66,8 @@ Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 `audit-workspace`, `audit-project`, `gather-project-knowledge`,
 `onboard-project`, `brand-guidelines`,
 `triage-reviews`, `address-findings`, `run-issue`, `orchestrator`
-(Claude Code only: it drives `/run-issue`; a Codex or Gemini host
-follows it by hand),
+(its dispatching needs Claude Code; a Codex or Gemini host follows it
+by hand),
 `skill-importer`, `document-project`, `issue-triage`, `test-engineering`,
 `inspiration-tracker`, `sitrep`, `analyze-permissions`, and `start-task`
 (Claude Code only: other agents use `worktree_create.sh` and
