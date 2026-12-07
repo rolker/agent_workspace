@@ -416,3 +416,22 @@ The owner answered the merge question for PR #712: "Fix F1-F3 first".
 - F1: GIT_INDEX_FILE is dropped at generate_script_reference.sh:104.
 - F2: the pending list is read from disk at :302.
 - F3: control characters in names and summaries at :380.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:35 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 3 of 3)
+
+**PR**: #712 at `23fa423f`
+**Addressed**: Integrated Review at `e956e5f` (2026-12-07 11:21 -05:00)
+**Commits**: 3956bae3, d9595bb1, 23fa423f
+
+### Actions
+- [x] F1: `GIT_INDEX_FILE` is kept (made absolute) when ROOT is the hook's own checkout (cwd is ROOT), so a `git commit --only <path>` hook checks the temporary index; test with a real pre-commit hook in a sandbox repo: a `--only` commit leaving a staged headerless script out passes, a plain commit with it is refused (the `--only` case fails with the fix disabled) — `.agent/scripts/generate_script_reference.sh`
+- [x] F2: in a checkout the pending list counts only while it is in the index; test: `git rm --cached` with the copy left on disk no longer exempts headers. The "re-created list" test now stages the list. Convention updated — `.agent/scripts/generate_script_reference.sh`
+- [x] F3: control characters (below 0x20 and 0x7f) refused in file names and summaries; tests: a newline in a file name, a tab in a Summary, a `\x0c` escape in a docstring summary. Convention updated — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 64 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
