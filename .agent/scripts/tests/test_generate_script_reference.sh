@@ -19,9 +19,11 @@
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
-#       two Summary lines, `Sourced: maybe`, a Sourced line without Summary,
-#       a Python file without a docstring, an empty docstring, a wrapped
-#       docstring summary, a Python syntax error; each failure names the file and the convention
+#       two Summary lines, two Sourced lines, a non-UTF-8 file,
+#       `Sourced: maybe`, a Sourced line without Summary, a Python file
+#       without a docstring, an empty docstring, a wrapped docstring
+#       summary, a Python syntax error; each failure names the file and the
+#       convention
 #   (e) --check on drift: an edited reference, a missing reference and a
 #       new script without a regenerated reference fail, naming the
 #       regenerate command; a non-UTF-8 reference is drift, and --write
@@ -191,6 +193,9 @@ refused "a Python file without a docstring" nodoc.py 'x = 1\n' "no header"
 refused "a wrapped docstring summary" wrapdoc.py \
     '"""First half\nsecond half.\n"""\n' "wraps"
 refused "a Python syntax error" broken.py 'def (:\n' "cannot be parsed"
+refused "two Sourced lines" twosrc.sh \
+    '#!/bin/bash\n# Summary: a\n# Sourced: yes\n# Sourced: yes\n' "more than one \`Sourced:\`"
+refused "a file that is not UTF-8" latin.sh '#!/bin/bash\n# Summary: caf\xe9\n' "is not UTF-8 text"
 refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------
@@ -253,7 +258,6 @@ run_gen "$T" --check
 expect "(f) a listed file with a header fails" 1 \
     ".agent/scripts/old2.sh has a header; remove it from"
 
-printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
 rm "$S/old2.sh"
 run_gen "$T" --check
 expect "(f) a listed missing file fails" 1 ".agent/scripts/old2.sh does not exist"
