@@ -3,9 +3,10 @@
 #
 # Every case but the last builds a small tree under a private temp dir and
 # points the generator at it with --root; the last runs --check on this
-# checkout, so a commit that deletes a script still listed in the pending
-# list fails here (the validate-script-tests hook sees deleted paths; the
-# script-header-check hook does not).
+# checkout, so a script deleted while still in the pending list fails here.
+# A commit that only deletes runs neither hook (pre-commit passes no deleted
+# paths), so this case catches it on the next run of the suites, and CI's
+# all-files run on main is the backstop.
 #
 # Cases:
 #   (a) a good tree: --lint passes, --write writes one sorted row per file,
