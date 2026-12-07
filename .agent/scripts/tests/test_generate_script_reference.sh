@@ -12,8 +12,8 @@
 #   (a) a good tree: --lint passes, --write writes one sorted row per file,
 #       a second --write is byte-identical, --check passes
 #   (b) the row shapes: `#!/bin/bash` and `#!/usr/bin/env bash` headers, an
-#       extensionless script, a Python docstring (leading blank line
-#       skipped), an extensionless Python script (`env -S python3 -u`,
+#       extensionless script, a Python docstring (leading blank and
+#       whitespace-only lines skipped), an extensionless Python script (`env -S python3 -u`,
 #       `env -S -u FOO python3` and `python3.12` too; `env -u X bash` and a
 #       bash under /opt/python-tools/ stay shell), a lib/ shell and a lib/
 #       Python file, `Sourced: yes` marked **(source)**, a `|` escaped and
@@ -109,6 +109,7 @@ printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
+printf '"""\n  \n\nAfter blank-ish lines.\n"""\n' > "$S/spaced.py"
 printf '#!/opt/python-tools/bin/bash\n# Summary: Bash under a python path\n' > "$S/pathy"
 printf '#!/usr/bin/env -S python3 -u\n"""Env with options."""\n' > "$S/envopt"
 printf '#!/usr/bin/python3.12\n"""Versioned python."""\n' > "$S/pyver"
@@ -154,6 +155,7 @@ WANT_ROWS=".agent/scripts/agent
 .agent/scripts/plain.py
 .agent/scripts/pyexec
 .agent/scripts/pyver
+.agent/scripts/spaced.py
 .agent/scripts/tests/run_script_tests.sh
 .agent/scripts/tests/suites_for_files.sh
 .agent/scripts/tool.py"
@@ -174,6 +176,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
+    '| `.agent/scripts/spaced.py` | After blank-ish lines. |' \
     '| `.agent/scripts/pathy` | Bash under a python path |' \
     '| `.agent/scripts/envopt` | Env with options. |' \
     '| `.agent/scripts/pyver` | Versioned python. |' \

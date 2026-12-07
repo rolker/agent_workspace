@@ -202,8 +202,10 @@ def read_python(text):
         return None, False, NO_HEADER
     if not doc.strip():
         return None, False, "the module docstring is empty"
-    # clean=True drops leading blank lines, so the first line has text.
+    # clean=True can keep a leading line of only spaces; skip those.
     lines = doc.split("\n")
+    while not lines[0].strip():
+        lines.pop(0)
     summary = lines[0].strip()
     if len(lines) > 1 and lines[1].strip():
         return None, False, "the docstring's summary wraps onto a second line"
