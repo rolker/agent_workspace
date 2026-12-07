@@ -854,3 +854,26 @@ Checks, run one at a time:
 - `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 - `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
 - `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:11 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a563ab63bd25eb67f, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `de96687e`
+**Base**: origin/main
+**Depth**: Deep (reason: whole-branch classification, 87+ files incl. .pre-commit-config.yaml, a skill and docs/design.md; fix-round re-review)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+All 7 round-1 actions verified in f7599be7: `always_run: true` with no `files:` (yamllint clean); design.md Table 1, :565, :673 and :786 citations spot-checked against the code at the new lines (shifts match the added header lines; change-log row 1613 = `wc -l`); headers read from the index in `--check`/`--lint`; `&lt;` escaping (sandbox: `a <x> \`<y>\` b` renders `a &lt;x> \`<y>\` b`); project_setting, session_root and dashboard headers. The adversarial pass found no wrong pass: `git commit --only`, `commit -a`, a linked worktree, partial staging, unmerged paths, symlinks/submodules, CRLF and the 0.07 s cost all behave. Tests, one at a time: test_generate_script_reference 59/0, test_skill_paths 298/0, test_checkpoint_269 43/0, test_records_write_gate 68/0; `--check` exit 0; `--write` leaves no diff; shellcheck clean. Cross-model: codex complete; gemini failed (empty response, a headless Bash tool call auto-denied).
+
+### Findings
+- [ ] (must-fix) The convention says "`--write` reads the working copies, so it runs before staging", but `--write` takes its file list from the index, so a new (or renamed) script not yet `git add`ed gets no row and the documented order fails the hook. Say to `git add` a new or renamed script before `--write` (or have `--write` include untracked in-scope files), and add a test for the new-script flow — `.agent/knowledge/script_header_convention.md:82-83`, `.agent/scripts/generate_script_reference.sh:356-368` (Claude adversarial, codex)
+- [ ] (suggestion) In a checkout, a failed `git ls-files` falls back to the disk scan, so `--lint` can pass and `--write` can include untracked files; report an index error instead — `.agent/scripts/generate_script_reference.sh:357` (codex)
+- [ ] (suggestion) The `&lt;` split treats ``` `` ``` as an empty span, so a double-backtick span (RST docstrings use them; `_plan_approach.py`, `progress_read.py`) gets `&lt;` inside the code; match equal-length backtick runs and test it — `.agent/scripts/generate_script_reference.sh:344-347` (codex, Claude adversarial)
+- [ ] (suggestion) A missing blob makes `read_blobs` end in a `ValueError` traceback (fails closed, no message); handle `<sha> missing` and short output as a named error — `.agent/scripts/generate_script_reference.sh:176-187` (Claude adversarial)
+- [ ] (suggestion) An intent-to-add entry (`git add -N`) reads as the empty blob, so `--check` reports "no header" for a file with one, though the file is not in the commit; skip such entries or name them — `.agent/scripts/generate_script_reference.sh:149-165` (Claude adversarial, lead reproduced)
+- [ ] (suggestion) The plan's step 3 still says the hook's `files:` needs no edit; record the `always_run` deviation and why — `.agent/work-plans/issue-711/plan.md:32` (codex)
