@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run one headless codex / claude review turn and validate it.
+# Summary: Run one headless codex or claude review turn for cross_model_review.sh and validate its result
 #
 # Usage:
 #   _cli_review.sh <agent> <bin> <prompt-file> <findings-file> [<timeout-label>]

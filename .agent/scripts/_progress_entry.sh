@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_progress_entry.sh
+# Summary: Shared ADR-0013 validation and idempotency check for one progress.md entry, used by every progress.md writer
+# Sourced: yes
+#
 # Shared validation for ONE progress.md entry (ADR-0013). Sourced by every
 # writer — progress_append.sh and review_progress.sh's compatibility path —
 # so the guards live in exactly one place (issue #269 PR B review: the

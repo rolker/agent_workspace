@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-model adversarial review via external CLI agents
+# Summary: Cross-model adversarial review of a PR or local branch by external CLI agents (codex, claude, gemini)
 #
 # Runs one or more external CLI agents to provide independent adversarial
 # reviews of a PR or local branch. Writes prompt and findings to
@@ -27,7 +27,10 @@
 #
 # The embedded diff excludes .agent/work-plans/** (plan.md, progress.md,
 # review artifacts): review bookkeeping, not code under review, and the
-# main source of oversized prompts (#312).
+# main source of oversized prompts (#312). The plan's `## Approach` section
+# alone is admitted after the diff as a labelled `## Plan Context` block, at
+# most 200 lines (#320); it is omitted when the plan or the section is
+# absent or blank, and under --no-progress.
 #
 # Execution model (ADR-0015, issue #206): every agent runs synchronously in
 # its own background job, all selected agents in parallel, and the script

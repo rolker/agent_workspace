@@ -1,5 +1,6 @@
 #!/bin/bash
-# Fetch PR Reviews, Conversation Comments, and CI Status
+# Summary: Fetch a PR's reviews, conversation comments and CI check status as JSON
+#
 # Retrieves all reviews, conversation comments, and CI check status for a PR.
 # Outputs structured JSON to stdout.
 #

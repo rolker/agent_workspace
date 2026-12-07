@@ -1,5 +1,7 @@
 #!/bin/bash
 # .agent/scripts/dispatch_phase.sh
+# Summary: In-process phase handoff for /run-issue: handoff blocks, exit-contract checks, next action, where, base
+#
 # In-process phase handoff for the run-issue loop (issue #276 PR 2). Replaces
 # the fork's dispatch_subagent.sh minus every container clause (issue #276
 # decision, 2026-09-17: auto mode replaced containers; in-process only).
@@ -75,7 +77,9 @@
 #     AGENT_EMAIL the host exported when it sourced set_git_identity_env.sh
 #     (with --agent / --detect, derived from the checkout's git user.email,
 #     issue #455); no address is held here. conventions tells
-#     the phase to start every command chain with `cd <worktree> &&`.
+#     the phase to start every command chain with `cd <worktree> &&`, and,
+#     for every phase and issue type, that a parallel build or test command
+#     names its job count (`-j 4`, `--parallel 4`), never the flag alone.
 #     For `implement` and `address-findings` in a workspace handoff,
 #     conventions also carries the hook rule (owner-decided 2026-11-13,
 #     issue #465, and 2026-12-04, issue 696, "Drop it now"): SKIP=validate-script-tests on every commit, the entry's

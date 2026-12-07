@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/progress_append.sh
-# Prompt-free progress.md entry appender + committer.
+# Summary: Append one ADR-0013 entry to an issue's progress.md and commit only that file (entry on stdin)
+#
 # Ported from ros2_agent_workspace's .agent/scripts/progress_append.sh
 # (issue #269 PR A) — see docs/decisions/0013-progress-md-entry-type-vocabulary.md.
 #

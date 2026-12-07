@@ -1,5 +1,7 @@
 #!/bin/bash
 # .agent/scripts/review_progress.sh
+# Summary: Review-loop helpers for the review skills: round, verdict, persist, sources, findings, check, plan-sha, cold-read
+#
 # Mechanical helpers for the review-code skill's convergence assessment and
 # progress.md persistence (issue #269 PR B). The skill body is prose; these
 # subcommands hold the parts that must behave identically every run and
@@ -61,7 +63,9 @@
 # sources  Integrator input for triage-reviews: local review findings that
 #          cover the PR head (recorded at it, or at an ancestor with only
 #          bookkeeping changes since -- _bookkeeping.sh, #309), the entries
-#          dropped and why, GitHub inline comments, and candidate cross-source
+#          dropped and why (`stale`, `unverifiable` with a stderr warning,
+#          or `superseded` by a newer covering complete Integrated Review:
+#          only triage supersedes), GitHub inline comments, and candidate cross-source
 #          confirmations (same file, comment at the head) as JSON. Only the
 #          review entries of the current pull request count (pr_start.py
 #          pr_start, issue 459; a restart does not cut them). Run it from
