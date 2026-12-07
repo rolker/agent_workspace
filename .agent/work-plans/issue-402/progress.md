@@ -249,3 +249,23 @@ Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates"
 - `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 - Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae4ad584a8fc1d200, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `51b94342`
+**Base**: main
+**Depth**: Standard (reason: governance files touched: ADR-0001, principles_review_guide.md consequences map, two skills; whole-diff classification, round 2)
+**Must-fix**: 0 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) "Claude Code only" for `orchestrator` goes further than the skill does (`session_scope: both`; SKILL.md 41-42 says a Codex or Gemini host follows it by hand, only the dispatching needs Claude Code's Agent tool) and reads as self-contradictory; say "its dispatching needs Claude Code; other hosts follow it by hand" (Claude adversarial, Gemini) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [ ] (suggestion) "Each step is optional" now also covers triage-reviews and merge after the lifecycle line was extended; limit it to the steps the workflow lets an issue skip (Codex) — `.agent/knowledge/skill_workflows.md:17`
+- [ ] (suggestion) New Decision-register row reads as if `check_design_anchors.sh` enforces one row per ADR; it checks that links resolve and that the row count is at least the ADR count, so name the per-ADR identity check as the reviewer's (Codex) — `.agent/knowledge/principles_review_guide.md:82`
+- [ ] (suggestion) "reads those from the type rather than naming them": "them" is ambiguous; say "rather than naming a type" — `docs/design.md:560`
+- [ ] (suggestion) Older than this branch: the `merge_pr.sh` row cites no lines for PR-owner auto-detect (527-573) or the workspace-only gate (1733) (Claude adversarial) — `docs/design.md:664`
