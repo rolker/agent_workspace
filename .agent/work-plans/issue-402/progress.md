@@ -582,3 +582,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Checked the fix d
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push review approved in round 3, 0 findings)
+**After**: publish
+**Decision**: publish
+
+Publish after PR #712 merges. Both change the end of docs/design.md's change log, so main is merged in first. The 0009 cell was settled by the host as facts only (option c); it is listed for the owner's veto.
