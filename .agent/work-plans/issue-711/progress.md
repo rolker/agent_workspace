@@ -279,3 +279,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round 
 
 ### Findings
 - [ ] (suggestion) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header" (reproduced); add them to the tuple (adversarial) — `.agent/scripts/generate_script_reference.sh:171`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push review approved at round 3, 0 must-fix)
+**After**: publish
+**Decision**: publish
+
+Round 3 approved with one suggestion: the env options -a/--argv0 and -f/--file are not skipped. It fails loudly and no current script uses them. It is left for Part 2, which edits the generator's inputs anyway.
