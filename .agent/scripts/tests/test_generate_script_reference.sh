@@ -22,11 +22,11 @@
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
 #       two Summary lines, two Sourced lines, a non-UTF-8 file, a file name
-#       with `|` or a backtick,
-#       `Sourced: maybe`, a Sourced line without Summary, a Python file
-#       without a docstring, an empty docstring, a wrapped docstring
-#       summary, a Python syntax error; each failure names the file and the
-#       convention
+#       with `|` or a backtick, `Sourced: maybe`, a Sourced line without
+#       Summary, a Python file without a docstring, an empty docstring, a
+#       wrapped docstring summary, a Python syntax error, a NUL byte in a
+#       Python file (ValueError before Python 3.12); each failure names the
+#       file and the convention
 #   (e) --check on drift: an edited reference, a missing reference and a
 #       new script without a regenerated reference fail, naming the
 #       regenerate command; a non-UTF-8 reference is drift, and --write
@@ -212,6 +212,7 @@ refused "a Python file without a docstring" nodoc.py 'x = 1\n' "no header"
 refused "a wrapped docstring summary" wrapdoc.py \
     '"""First half\nsecond half.\n"""\n' "wraps"
 refused "a Python syntax error" broken.py 'def (:\n' "cannot be parsed"
+refused "a NUL byte in Python" nul.py '"""Doc."""\nx = 1\0\n' "cannot be parsed"
 refused "two Sourced lines" twosrc.sh \
     '#!/bin/bash\n# Summary: a\n# Sourced: yes\n# Sourced: yes\n' "more than one \`Sourced:\`"
 refused "a file that is not UTF-8" latin.sh '#!/bin/bash\n# Summary: caf\xe9\n' "is not UTF-8 text"

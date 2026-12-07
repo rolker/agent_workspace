@@ -197,6 +197,9 @@ def read_python(text):
         tree = ast.parse(text)
     except SyntaxError as exc:
         return None, False, "cannot be parsed as Python (line %s)" % exc.lineno
+    except ValueError:
+        # Python before 3.12 raises ValueError, not SyntaxError, on a NUL byte.
+        return None, False, "cannot be parsed as Python (it has a NUL byte)"
     doc = ast.get_docstring(tree, clean=True)
     if doc is None:
         return None, False, NO_HEADER
