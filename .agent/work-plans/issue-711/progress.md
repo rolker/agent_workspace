@@ -953,3 +953,22 @@ Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions b
 - [ ] (suggestion) In a sparse checkout, --write drops rows for tracked scripts not on disk while --check still expects them from the index (codex) — `.agent/scripts/generate_script_reference.sh:462`
 - [ ] (suggestion) The backtick scanner does not treat a backslash-escaped backtick as escaped, so a `<name>` after it can be left unescaped (codex) — `.agent/scripts/generate_script_reference.sh:380`
 - [ ] (suggestion) The convention says untracked files are out of scope, but --write includes untracked files git does not ignore. Because of this, an unstaged new or scratch script causes a drift failure, and the hook's message ("run --write and stage the result") does not fix it. State the scope per mode, and name the untracked file in the drift message (codex plus lead) — `.agent/knowledge/script_header_convention.md:15`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:18 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #715 at `7984f72`
+**Sources**: 2 (Local Review (Pre-Push) @ `0c1da7b` covers head via bookkeeping, Local Review @ `be3cead` covers head via bookkeeping; no PR reviews, no comments; CI run 47909366116 in progress)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 0c1da7b + Local Review @ be3cead, same defect from two local reads) The drift message says only "stage the result"; after --write picks up an untracked or intent-to-add script, staging only the reference keeps failing. Say "and any new script", and name the untracked file; state the scope per mode in the convention (it says untracked files are out of scope, but --write includes them) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [ ] (suggestion, Local Review @ be3cead) --write drops a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script; --check then rejects until it is staged — `.agent/scripts/generate_script_reference.sh`
+- [ ] (suggestion, Local Review @ be3cead) Sparse checkout: --write drops rows for skip-worktree tracked scripts missing on disk while --check expects them from the index; read those from the index — `.agent/scripts/generate_script_reference.sh`
+- [ ] (suggestion, Local Review @ be3cead) escape_outside_code does not treat a backslash-escaped backtick as escaped, so a following `<name>` can be left unescaped — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
