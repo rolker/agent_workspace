@@ -2,11 +2,17 @@
 
 ## Per-Issue Lifecycle
 
-The governance skills follow a sequence from idea exploration through pre-merge code review:
+The governance skills follow a sequence from idea exploration through merge:
 
 ```
-brainstorm → review-issue → plan-task → review-plan → implement → review-code
+brainstorm → review-issue → plan-task → review-plan → implement
+  → review-code → triage-reviews → merge
 ```
+
+`address-findings` works a review's open action items and loops back to
+`review-code`. `run-issue` (Claude Code only) drives the whole sequence; the
+full loop, with its pre-push and post-push reviews, is in
+[`review_loop_lifecycle.md`](review_loop_lifecycle.md).
 
 Each step is optional — simple issues can skip straight to `plan-task` or implementation.
 
@@ -21,11 +27,16 @@ Each step is optional — simple issues can skip straight to `plan-task` or impl
 | `plan-task` | Before implementation | Generate a principles-aware work plan, commit to branch |
 | `review-plan` | After plan-task, before implementation | Independent evaluation of a committed work plan |
 | `review-code` | After implementation | Lead reviewer orchestrating specialist sub-reviews (static analysis, governance, plan drift) |
+| `address-findings` | After a review with open action items | Work the latest review entry's open items, one atomic commit per fix, and record `## Implementation` |
+| `triage-reviews` | After the PR's reviews and CI are in | Integrate PR review comments, CI status and the progress timeline into one `## Integrated Review` with a fix plan |
+| `run-issue` | Instead of driving the steps by hand (Claude Code only) | Drive one issue through the whole loop, each phase in a fresh sub-agent, pausing at checkpoints |
 
 ### Utility skills (on-demand / periodic)
 
 | Skill | When to use | Purpose |
 |-------|-------------|---------|
+| `sitrep` | When asked "what's next?" or "where are we?" | Situation report for the session's root from checked facts: next step of each roadmap path, work in flight, problems to know about |
+| `start-task` | Before work on an issue (Claude Code only) | Create or enter the issue's or skill's worktree and `cd` the session into it, under the worktree scripts' policy |
 | `research` | Any time | Survey external sources, maintain living research digests |
 | `gather-project-knowledge` | After repo changes | Scan repos and generate project knowledge summaries |
 | `audit-workspace` | Periodically | Check workspace governance health: enforcement, drift, staleness |
@@ -33,6 +44,8 @@ Each step is optional — simple issues can skip straight to `plan-task` or impl
 | `onboard-project` | After `register_project.sh`, in a session at the project's root; again whenever the project moves or changes | The project side of onboarding: footprint questions, the integration audit (`project_integration_audit.sh`), offers only when `instructions=tracked`; each finding answered fix now, open issue, queue in the roadmap, or skip; every write waits for a yes; ends by offering `audit-project` |
 | `design-discussion` | When the goals, design or roadmap of the workspace, a project or a part need working out or challenging, before the first implementation issue of a new design; trial (Revise and Carve; Create comes later) | A two-way conversation (purpose first, attack, defend, rounds, landing) that revises a level's goals, design and roadmap or carves a part out as a sub-design (ADR-0022); every decision, open question and reason goes to the level's tracked documents or the discussion's issue on the user's yes, so later sessions resume from them; never implements |
 | `skill-importer` | When importing external skills | Evaluate, adapt, and import skills from external sources |
+| `analyze-permissions` | Periodically | Analyze tool-use logs and propose permission allowlist additions grouped by safety tier |
+| `brand-guidelines` | When writing documents or artifacts for the Center | Apply the UNH CCOM/JHC brand colors, typography, naming and editorial style |
 | `document-project` | After audit-project flags doc gaps | Generate or update project README and API docs from source |
 | `issue-triage` | Periodically | Cross-repo issue scanning, categorization, and stale issue detection |
 | `test-engineering` | After audit-project flags test gaps | Test scaffolding, debugging, and coverage analysis |
