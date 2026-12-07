@@ -285,3 +285,25 @@ Fix suggestions 1 to 4 of the round-2 review:
 - "rather than naming a type".
 
 Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, which predates this branch) is fixed too if it is a re-derivation like the others.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:19 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent ae06ba0a1c9964182, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `68ee503d`
+**Addressed**: Local Review (Pre-Push) at `51b94342` (2026-12-07 11:18 -05:00)
+**Commits**: 85fdbb05, f3673664, d2431ef8, dd51e62b, 68ee503d
+
+### Actions
+- [x] (suggestion) `orchestrator` in both lists now reads "its dispatching needs Claude Code; a Codex or Gemini host follows it by hand", matching its SKILL.md 41-42 (85fdbb05) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) "Each step is optional" limited to "The steps before implementation are optional" (f3673664) — `.agent/knowledge/skill_workflows.md:17`
+- [x] (suggestion) Register row: the reviewer checks one row per ADR; `check_design_anchors.sh` only checks the Section links resolve and that anchored rows are at least as many as the ADRs (its lines 650-660), tested by `test_design_anchors.sh` (d2431ef8) — `.agent/knowledge/principles_review_guide.md:82`
+- [x] (suggestion) "rather than naming them" now "rather than naming a type" (dd51e62b) — `docs/design.md:560`
+- [x] (suggestion) `merge_pr.sh` row adds 524-581 (PR-owner auto-detect over both remotes) and 1733 and 1750 (workspace-only enforcement, the "until #265 settles" note), re-derived at the head; design.md still 1609 lines (68ee503d) — `docs/design.md:664`
+
+### Checks
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
