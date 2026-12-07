@@ -1076,3 +1076,20 @@ unstaged_new() now applies the same on_disk() filter as write_scope, so the drif
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:40 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5fce231f94ac4c26, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #715 at `b88f138d`
+**Sources**: 1 (Local Review @ `64150091`, Light, approved, 0 findings; no GitHub reviews or comments on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+No open findings. The earlier suggestion (the "Not staged yet" list named an untracked symlink) was fixed in 1a6b8d70: `unstaged_new()` now filters with `on_disk()` (generate_script_reference.sh:257), and a test covers the case.
+
+### False positives
