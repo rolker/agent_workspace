@@ -935,3 +935,21 @@ All six round-2 findings are fixed. (1) `--write` adds untracked, non-ignored in
 **Decision**: publish
 
 The suggestion is the stale-reference message: it should add "and any new script". It is carried into the PR-mode pass together with the cold read's findings, so one more fix and review cycle covers both.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:17 -05:00
+**By**: claude-code (claude-opus-5-5), cold read
+**Verdict**: approved
+
+**PR**: #715 at `be3ceadb`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions by the lead: no tracked symlink exists in scope, and sparse checkouts are not used here. Lead checks: test_generate_script_reference.sh 65 passed, 0 failed; --check passes on this checkout; script diffs change only comments, apart from dashboard.sh's help awk, which still prints the right help; no script prints help by fixed line numbers except generate_script_reference.sh, whose range 12-23 matches its usage block; 8 sampled summaries match the code.
+
+### Findings
+- [ ] (suggestion) --write leaves out a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script, so the hook rejects the commit until the script is staged and --write is run again (codex) — `.agent/scripts/generate_script_reference.sh:459`
+- [ ] (suggestion) In a sparse checkout, --write drops rows for tracked scripts not on disk while --check still expects them from the index (codex) — `.agent/scripts/generate_script_reference.sh:462`
+- [ ] (suggestion) The backtick scanner does not treat a backslash-escaped backtick as escaped, so a `<name>` after it can be left unescaped (codex) — `.agent/scripts/generate_script_reference.sh:380`
+- [ ] (suggestion) The convention says untracked files are out of scope, but --write includes untracked files git does not ignore. Because of this, an unstaged new or scratch script causes a drift failure, and the hook's message ("run --write and stage the result") does not fix it. State the scope per mode, and name the untracked file in the drift message (codex plus lead) — `.agent/knowledge/script_header_convention.md:15`
