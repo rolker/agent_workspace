@@ -52,6 +52,12 @@ while [[ $# -gt 0 ]]; do
             ;;
         --root)
             [[ $# -ge 2 ]] || usage
+            # An empty value (an unset variable) must not fall back to this
+            # checkout, which --write would overwrite.
+            if [[ -z "$2" ]]; then
+                echo "generate_script_reference: --root needs a directory, got an empty value" >&2
+                exit 2
+            fi
             ROOT="$2"
             shift 2
             ;;

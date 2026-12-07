@@ -29,7 +29,7 @@
 #       refused while the list exists; in a git checkout an entry not in the
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
 #       a list re-created after HEAD dropped it may name nothing
-#   (g) usage: no mode, two modes and an unknown flag exit 2
+#   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
 # Run: bash .agent/scripts/tests/test_generate_script_reference.sh
@@ -286,6 +286,9 @@ run_gen "$T" --check --lint
 expect "(g) two modes is a usage error" 2 "Usage:"
 run_gen "$T" --bogus
 expect "(g) an unknown flag is a usage error" 2 "Usage:"
+RC=0
+OUT="$(bash "$GEN" --root "" --check 2>&1)" || RC=$?
+expect "(g) an empty --root is refused" 2 "--root needs a directory"
 
 # --- (h): this checkout ------------------------------------------------------------
 RC=0
