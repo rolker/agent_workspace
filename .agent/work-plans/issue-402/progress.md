@@ -383,3 +383,14 @@ None.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two one-line wording fixes. The owner chose to fix a sibling PR's cold-read suggestions before merging, on 2026-12-07, and this follows the same course.)
+**After**: findings
+**Decision**: address
+
+- skill_workflows.md:31: the triage-reviews row reads "After the PR's reviews are in; records CI status as it stands".
+- test-engineering SKILL.md:161: "for ROS 2 launch tests".
