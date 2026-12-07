@@ -307,3 +307,19 @@ Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, whic
 - `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 - Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae4ad584a8fc1d200, resume 2 of 3)
+
+**Branch**: feature/issue-402 at `7950844e`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; all five round-2 suggestions fixed and verified
+
+### Findings
+- [ ] No issues found. LGTM.
