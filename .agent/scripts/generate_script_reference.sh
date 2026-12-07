@@ -184,12 +184,13 @@ def read_python(text):
     except SyntaxError as exc:
         return None, False, "cannot be parsed as Python (line %s)" % exc.lineno
     doc = ast.get_docstring(tree, clean=True)
-    if doc is None or not doc.strip():
+    if doc is None:
         return None, False, NO_HEADER
+    if not doc.strip():
+        return None, False, "the module docstring is empty"
+    # clean=True drops leading blank lines, so the first line has text.
     lines = doc.split("\n")
     summary = lines[0].strip()
-    if not summary:
-        return None, False, "the docstring's first line is empty"
     if len(lines) > 1 and lines[1].strip():
         return None, False, "the docstring's summary wraps onto a second line"
     return summary, False, None

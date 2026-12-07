@@ -20,8 +20,8 @@
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
 #       two Summary lines, `Sourced: maybe`, a Sourced line without Summary,
-#       a Python file without a docstring, a wrapped docstring summary, a
-#       Python syntax error; each failure names the file and the convention
+#       a Python file without a docstring, an empty docstring, a wrapped
+#       docstring summary, a Python syntax error; each failure names the file and the convention
 #   (e) --check on drift: an edited reference, a missing reference and a
 #       new script without a regenerated reference fail, naming the
 #       regenerate command; a non-UTF-8 reference is drift, and --write
@@ -191,6 +191,7 @@ refused "a Python file without a docstring" nodoc.py 'x = 1\n' "no header"
 refused "a wrapped docstring summary" wrapdoc.py \
     '"""First half\nsecond half.\n"""\n' "wraps"
 refused "a Python syntax error" broken.py 'def (:\n' "cannot be parsed"
+refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------
 T="$(new_tree drift)"
