@@ -165,6 +165,9 @@ def in_scope():
 
 
 PYTHON = re.compile(r"^python[0-9.]*$")
+# env options whose argument is the next word (-S takes the rest of the line,
+# which is the command itself, so it is not here).
+ENV_TAKES_ARG = ("-u", "--unset", "-C", "--chdir", "-P")
 
 
 def is_python(rel, first_line):
@@ -176,7 +179,14 @@ def is_python(rel, first_line):
         return False
     words = first_line[2:].split()
     if words and os.path.basename(words[0]) == "env":
-        words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]
+        rest, words = words[1:], []
+        while rest:
+            word = rest.pop(0)
+            if word in ENV_TAKES_ARG:
+                rest = rest[1:]
+            elif not word.startswith("-") and "=" not in word:
+                words = [word]
+                break
     return bool(words) and bool(PYTHON.match(os.path.basename(words[0])))
 
 
