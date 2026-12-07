@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_bookkeeping.sh
+# Summary: The one "same reviewed state" rule (covered, stale, unverifiable) shared by merge_pr.sh and review_progress.sh
+# Sourced: yes
+#
 # The one "same reviewed state" rule, shared by merge_pr.sh (gate condition
 # (a) #286, the Step 2 CI target #284, the CI walk-back #300) and
 # review_progress.sh sources (#309).

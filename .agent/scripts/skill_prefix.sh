@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/skill_prefix.sh
+# Summary: Print how workspace skills are named in a session started in a directory (bare or agent-workspace:)
+#
 # How workspace skills are named in a Claude Code session started in <dir>
 # (ADR-0018 decision 6). A location rule, decided from the filesystem
 # alone -- never from a placeholder the model has to copy.
@@ -44,6 +46,8 @@
 # It answers for every directory, inside a registered root or not, so a
 # registry_require_root guard would only refuse what it can answer
 # (test_user_tier_guard.sh checks it).
+#
+# Used by /run-issue and the SessionStart hook.
 
 set -uo pipefail
 

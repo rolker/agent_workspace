@@ -80,15 +80,16 @@ repos:
 
       # Script headers (issue 711): every script in .agent/scripts/ carries the
       # header .agent/knowledge/script_header_convention.md describes, and the
-      # script reference is generated from them. Runs only when a script, the
-      # pending list, the reference, the convention or this config is staged.
+      # script reference is generated from them. Runs on every commit
+      # (always_run, about 0.1 s): pre-commit passes no deleted paths, so a
+      # files: filter would let a commit that only deletes a script leave its
+      # row in the reference.
       - id: script-header-check
         name: "Check script headers and the generated script reference (issue 711)"
         entry: bash .agent/scripts/generate_script_reference.sh --check
         language: system
         pass_filenames: false
-        # yamllint disable-line rule:line-length
-        files: ^(\.agent/scripts/[^/]+|\.agent/scripts/lib/[^/]+|\.agent/scripts/tests/(run_script_tests|suites_for_files)\.sh|\.agent/knowledge/(script_reference|script_header_convention)\.md|\.pre-commit-config\.yaml)$
+        always_run: true
 
       # This hook runs on every commit that matches files: below; it is not
       # skipped by design. It receives the commit's in-scope files and runs

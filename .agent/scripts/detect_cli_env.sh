@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/detect_cli_env.sh
-# Detects which AI CLI framework is currently running
+# Summary: Detect which AI CLI framework is running and export AGENT_FRAMEWORK and AGENT_FRAMEWORK_VERSION
+# Sourced: yes
 #
 # Exports:
 #   AGENT_FRAMEWORK - Framework identifier (copilot-cli, codex, gemini-cli, antigravity, unknown)

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/sitrep_background.sh
+# Summary: Print the nightly background checks' results for one root, for the sit-rep (read-only)
+#
 # The nightly background checks' results for one root, for the sit-rep
 # (issue #644 part (c)). Read-only: it reads the root's result file,
 # <background_results>/<root>/results.json, written by

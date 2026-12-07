@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/lock.sh
+# Summary: Set the advisory workspace lock (make lock): a note shown by dashboard.sh, not a lock any script obeys
 #
 # Advisory workspace lock (`make lock` / `make unlock`). Locking writes
 # .agent/scratchpad/workspace.lock (who, why, when); unlock.sh removes it.

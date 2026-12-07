@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .agent/scripts/validate_adapter.sh
-# Verify every project-type adapter implements the full adapter contract.
+# Summary: Verify every project type implements the adapter contract and has valid unused_settings, registration_refused and registration.conf
 #
 # Iterates .agent/project_types/*/adapter.sh, sources each in a subshell,
 # and asserts every verb in REQUIRED_VERBS (imported from the dispatcher —

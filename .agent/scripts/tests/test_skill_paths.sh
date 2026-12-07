@@ -934,12 +934,15 @@ if grep -qF -- '--add-reviewer "@copilot"' "$RI"; then
 else
     pass "run-issue makes no Copilot request of its own"
 fi
-has "$WS_ROOT/.agent/knowledge/script_reference.md" "script reference: the run_script_tests.sh row says the host runs no full pass (issue 696)" \
+# The script reference is generated from one-line summaries (issue 711), so
+# this rule lives in the runner's own header.
+RST="$WS_ROOT/.agent/scripts/tests/run_script_tests.sh"
+has "$RST" "run_script_tests.sh header: the host runs no full pass (issue 696)" \
     'the host runs no full pass of its own (owner, 2026-12-04, issue #696)'
-if grep -qF "the host runs the main checkout's" "$WS_ROOT/.agent/knowledge/script_reference.md"; then
-    fail "script reference: the run_script_tests.sh row still has the host run the main checkout's pre-commit over the branch"
+if grep -qF "the host runs the main checkout's" "$RST"; then
+    fail "run_script_tests.sh header still has the host run the main checkout's pre-commit over the branch"
 else
-    pass "script reference: the run_script_tests.sh row no longer has the host run pre-commit over the branch"
+    pass "run_script_tests.sh header no longer has the host run pre-commit over the branch"
 fi
 TR="$SKILLS/triage-reviews/SKILL.md"
 has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is never a pass" \

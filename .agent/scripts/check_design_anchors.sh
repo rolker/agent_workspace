@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Summary: Check that every cited design section anchor resolves to a heading in that design (the check-design-anchors hook)
+#
 # check_design_anchors.sh -- every cited docs/design.md section anchor must
 # resolve to a heading in docs/design.md (issue #335, plan Wire-in 6), and
 # every cited section of a part's design to a heading in that design
@@ -157,6 +159,9 @@
 #      warning; a registry or settings file unreadable for another reason
 #      gives a warning and the fallback (or "cannot be told" when that
 #      fallback is missing too), not an exit.
+#
+# The check-design-anchors hook, `make lint`, CI and the sit-rep's
+# Problems step run it.
 
 set -uo pipefail
 LC_ALL=C

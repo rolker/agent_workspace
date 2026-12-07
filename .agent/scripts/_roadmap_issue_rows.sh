@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # .agent/scripts/_roadmap_issue_rows.sh
+# Summary: roadmap_issue_rows and roadmap_unread_table_lines: the one grammar for a roadmap's status-table rows
+# Sourced: yes
+#
 # Sourced helper: the status-table rows of a roadmap that have an Issue
 # column (issue #632). Shared by update_roadmap.sh (which marks a row done
 # when its issue merges) and sitrep_carried.sh (which reports rows whose

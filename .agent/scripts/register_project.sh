@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/register_project.sh
+# Summary: Register a project with this workspace (registry line, settings file, checks, build and test), or remove one
+#
 # Register a project with this workspace, or remove one (issue #332, D1
 # step 1). The workspace side of onboarding: it writes the registry line
 # and the project's settings file, checks them, runs the project's build

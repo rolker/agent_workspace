@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/issue_repo.sh
+# Summary: Print the GitHub repository (owner/repo) of an issue of this checkout, refusing an issue that is not this checkout's
+#
 # The GitHub repository of an issue of this checkout, for skills that call
 # `gh issue` / `gh pr` (issue 581). They pass it on every call as
 # `-R "github.com/<owner/repo>"`, so the repository never depends on the
@@ -82,6 +84,10 @@
 #
 # user-tier: inert -- read-only: prints a repository on stdout (or the
 # reason on stderr) and writes nothing; its one gh call is `gh repo view`.
+#
+# Run at the head of every gh-calling block of /review-issue, /plan-task and
+# /review-plan, which pass -R "github.com/$_REPO", and at the head of each
+# block that reads or writes the issue's records (exit 0, 4 or 5 proceed).
 
 set -uo pipefail
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/worktree_create.sh
-# Create a git worktree for isolated task development
+# Summary: Create an isolated worktree for an issue or an allowlisted skill (workspace, project or package worktree)
 #
 # Usage:
 #   ./worktree_create.sh --issue <number> --type workspace|project [--branch <name>] [--plan-file <path>]
@@ -28,6 +28,47 @@
 # alone: the adapter's worktree_repos manifest is keyed to an issue, so it
 # is not asked, and a root that is not the top of a git repository is
 # refused.
+#
+# Checks before anything is made: a project root need only be a directory,
+# but each repo the worktree is made of must be the top of a git repository
+# (not a directory inside an enclosing one); a single-repository project's
+# one repo is its root, refused as "project checkout is not a git
+# repository", checked before the issue lookup and any `gh` call, and a bare
+# --issue from such a root is not looked up (issue 503). A bare --issue for
+# a project whose origin is not on GitHub, or which has no origin, is not
+# looked up either (no `gh issue view`, no `gh pr view`); the worktree is
+# made and a note says why (issue 428).
+#
+# Base branch (issue 429): a package worktree's new owning branch starts
+# from --base <branch> (with --layer), else the project's pin of the owning
+# repository (_pr_base.sh); neither giving a branch refuses before anything
+# is made. It starts from origin/<base>, fetched now, untracked, or creation
+# stops (also with --allow-unverified-branch). With --parent-issue the pin
+# is not read: the branch starts from the parent's branch, recorded as the
+# base when found. An owning branch that already exists needs --base naming
+# where it started (wt_check_named_base: origin has it and the branch shares
+# history with it), else creation refuses and rolls back; with
+# --parent-issue it is accepted with no base= recorded and a note, and
+# `dispatch_phase.sh base --base <branch>` records one later. The
+# .worktree-repos header records base=, and distro= from the adapter's
+# session_distro, asked first from the calling directory so a refusal comes
+# before anything is made (issue 503 part 3). Refused combinations: --base
+# with --parent-issue, --branch with --layer, and an empty or invalid --base
+# (wt_valid_branch_name).
+#
+# Root (issue 585): the workspace root is the main checkout git names for
+# the script's location (wt_main_root in _worktree_helpers.sh), also when it
+# runs as the copy inside a linked worktree, so the new worktree goes where
+# the main checkout keeps them and the main checkout's registry is read.
+# Where there is no such checkout (not the top of a git checkout; a linked
+# worktree whose main checkout git does not name; a folder git cannot
+# confirm is its own main checkout; a main checkout without the workspace
+# scripts) it refuses, exit 1, with git's own error line where git failed,
+# before any git write or `gh` call. The four worktree scripts share this
+# root and then run the user-tier guard registry_require_root. Run as a
+# worktree's copy it reads --workflow files from the main checkout and calls
+# the main checkout's project-type adapter (also through _pr_base.sh), so a
+# branch's own changes to those are not used through its copy.
 
 set -e
 

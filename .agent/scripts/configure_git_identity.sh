@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/configure_git_identity.sh
-# Configures git identity for AI agents across workspace and all cloned repositories
+# Summary: Write a persistent agent git identity to the workspace's and every registered project repository's .git/config
 #
 # Usage:
 #   ./configure_git_identity.sh "<Agent Name>" "<email>"

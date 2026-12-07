@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # check_agents_md_budget.sh -- AGENTS.md stays at most 200 lines (issue #259).
+# Summary: Fail when AGENTS.md is over 200 lines (the agents-md-line-budget pre-commit hook)
 #
 # AGENTS.md is loaded into every session of every framework, so it holds
 # rules and pointers; reference material goes to .agent/knowledge/. Run by

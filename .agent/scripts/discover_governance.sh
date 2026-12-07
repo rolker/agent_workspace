@@ -1,5 +1,5 @@
 #!/bin/bash
-# discover_governance.sh — Scan the workspace and every registered project root for governance documents.
+# Summary: Inventory the governance documents of the workspace and every registered project root as TSV
 #
 # Outputs a TSV inventory: path<tab>type<tab>size<tab>scope
 #   scope: "workspace" or "project" (a registered root)

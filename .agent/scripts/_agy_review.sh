@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run one headless agy (Gemini CLI successor) review turn and validate it.
+# Summary: Run one headless agy (Gemini) review turn for cross_model_review.sh and validate its result
 #
 # Usage:
 #   _agy_review.sh <agy-bin> <prompt-file> <findings-file> [<print-timeout>]

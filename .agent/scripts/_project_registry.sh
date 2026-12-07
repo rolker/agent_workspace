@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_project_registry.sh
+# Summary: Per-machine project registry and settings-file helpers: registry parsing, settings keys and their grammar, the root guard
+# Sourced: yes
+#
 # Per-machine project registry helpers (issue #227 — #172 step 2; parent
 # roots, trailing fields, worktree dirs and the root guard: issue #265).
 #
@@ -97,8 +100,8 @@
 #   type lists such keys with the reason in
 #   .agent/project_types/<type>/unused_settings (_project_type_unused_setting).
 #   Today ros2_colcon lists build and test (colcon owns them; it reads
-#   install), and single_project lists bootstrap_url, source, source_ref
-#   and source_path.
+#   install), and single_project lists bootstrap_url, source, source_ref,
+#   source_path, pytest_timeout and test_layer_timeout.
 # - a key a project of the type can never be registered with (the type
 #   reads it, but its adapter refuses it) is refused by register_project.sh
 #   --set before anything is written: each type lists such keys with the

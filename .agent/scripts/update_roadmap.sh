@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/update_roadmap.sh
-# Update roadmap files when an issue is completed.
+# Summary: Update the roadmap status rows of a completed issue in the root's roadmap file(s)
 #
 # Usage:
 #   update_roadmap.sh --issue <N> [--root <dir>] [--dry-run]

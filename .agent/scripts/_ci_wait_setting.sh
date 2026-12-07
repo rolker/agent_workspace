@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_ci_wait_setting.sh
+# Summary: The one reader of each root's ci_wait setting (ci_wait_for, ci_wait_project_of_root)
+# Sourced: yes
+#
 # Whether a root's pull-request merges wait for CI (issue 550): the
 # setting `ci_wait`, value `wait` (the default) or `never`. One reader for
 # both stores, so merge_pr.sh and ci_wait.sh (the loop's command) resolve

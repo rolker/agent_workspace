@@ -1,9 +1,19 @@
 #!/bin/bash
 # .agent/scripts/_worktree_helpers.sh
-# Shared helper functions for worktree scripts
+# Summary: Shared helpers for the worktree scripts: main-checkout root, worktree lookup, manifests, branch bases
+# Sourced: yes
 #
 # Source this file from other worktree scripts:
 #   source "$SCRIPT_DIR/_worktree_helpers.sh"
+#
+# Sources _project_registry.sh. Holds the skill worktree allowlist
+# (is_allowed_skill, skill_worktree_type), wt_main_root (the main checkout
+# git names for a script's location, issue 585), worktree lookup
+# (find_worktree, find_worktree_by_issue, find_worktree_by_skill), the
+# .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
+# wt_set_manifest_base, wt_is_package_worktree), branch checks and bounded
+# fetches (wt_valid_branch_name, wt_check_named_base, wt_fetch_named_branch,
+# wt_add_new_branch).
 
 # Registry helpers (registry_worktree_dir, registry_entries_full,
 # REGISTRY_PARENT_TYPE, ...) are used throughout this file, so pull them

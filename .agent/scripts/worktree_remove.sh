@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/worktree_remove.sh
-# Remove a git worktree and clean up
+# Summary: Remove a worktree found by --issue or --skill (the newest of that name), or named by --path
 #
 # Usage:
 #   ./worktree_remove.sh --issue <number> --type workspace|project [--project <name>] [--repo-slug <slug>] [--force]
@@ -43,6 +43,17 @@
 #      which is walked from its own top folder; issue 428)
 #   3. Prune the git worktree reference
 #   4. Show branch deletion instructions
+#
+# Step 2's permission repair runs `find -P -- <tree> -xdev -type d`, so
+# nothing outside the tree changes. A dirty tree, or one with a folder `git
+# status` cannot open, is refused without --force (issue 428).
+#
+# Its root is the main checkout, as for worktree_create.sh, also as a
+# worktree's copy, which can therefore remove the very worktree it runs from
+# when the cwd is outside that worktree (as merge_pr.sh run as that copy
+# does after its `cd` to the main checkout: intended, issue 585). A root
+# refusal exits 1 before the registry is read, before any `cd` and before
+# any delete, and no flag, --force included, overrides it.
 
 set -eo pipefail
 

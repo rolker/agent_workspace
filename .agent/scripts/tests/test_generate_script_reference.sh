@@ -3,10 +3,9 @@
 #
 # Every case but the last builds a small tree under a private temp dir and
 # points the generator at it with --root; the last runs --check on this
-# checkout, so a script deleted while still in the pending list fails here.
-# A commit that only deletes runs neither hook (pre-commit passes no deleted
-# paths), so this case catches it on the next run of the suites, and CI's
-# all-files run on main is the backstop.
+# checkout. The script-header-check hook runs on every commit (always_run),
+# so a commit that only deletes a script is checked there too; (f) tests
+# that with a sandbox hook and pins always_run in the real config.
 #
 # Cases:
 #   (a) a good tree: --lint passes, --write writes one sorted row per file,
@@ -18,13 +17,17 @@
 #       python3` and `python3.12` too; `env -u X bash` and a bash under
 #       /opt/python-tools/ stay shell), a lib/ shell and a lib/ Python file,
 #       `Sourced: yes` marked **(source)**, a `|` escaped and an already
-#       escaped `\|` left alone
+#       escaped `\|` left alone, a `<` outside a code span written `&lt;`
+#       (a ``double`` span holding a backtick is one span; an unclosed
+#       backtick is text; a backslash-escaped backtick opens no span, an
+#       escaped backslash before one does)
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
 #       two Summary lines, two Sourced lines, a non-UTF-8 file, a file name
 #       with `|`, a backtick or a newline, a tab in a Summary, a control
-#       escape in a docstring summary, `Sourced: maybe`, a Sourced line without
+#       escape or a lone surrogate in a docstring summary (--write refuses
+#       it without a traceback), `Sourced: maybe`, a Sourced line without
 #       Summary, a Python file without a docstring, an empty docstring, a
 #       wrapped docstring summary, a Python syntax error, a NUL byte in a
 #       Python file (ValueError before Python 3.12); each failure names the
@@ -34,19 +37,24 @@
 #       regenerate command; a non-UTF-8 reference is drift, and --write
 #       replaces it through its own temp file (a symlink at <ref>.tmp is not
 #       followed; the mode is kept); a --write that cannot write leaves the
-#       file whole
-#   (f) the pending list: a listed file without a header passes (and no
-#       drift is checked); a listed file with a header, a listed missing
-#       file, a listed out-of-scope file and a duplicate fail; --write is
-#       refused while the list exists; an empty, comment-only or
-#       non-UTF-8 list fails; in a git checkout an entry not in the
-#       list at HEAD fails (the list only shrinks), a removed one passes, and
-#       a list re-created after HEAD dropped it may name nothing; while a
-#       merge is concluded the list at MERGE_HEAD counts too; untracked
-#       files and symlinks are out of scope in a checkout; a non-UTF-8 file
-#       name fails; a checkout path ending in a space is a checkout; a hook
-#       on `git commit --only` reads the temporary index it is given; a list
-#       removed from the index but left on disk does not count
+#       file whole; in a git checkout --check reads the staged reference,
+#       not the working copy
+#   (f) a file named like the deleted pending list is in scope and fails
+#       without a header; in a git checkout untracked files and symlinks
+#       are out of scope, a non-UTF-8 file name fails, a checkout path
+#       ending in a space is a checkout, a hook on `git commit --only` reads
+#       the temporary index it is given, the sandbox git ignores a global
+#       hooksPath and commit signing, the headers are read from the index
+#       (not the working copy), a commit that only deletes a script is
+#       refused while its row is stale, the real hook is always_run, --write
+#       gives an untracked new script its row (an ignored file none), an
+#       intent-to-add entry is left out of --check, a missing staged blob is
+#       named, an unreadable index stops the run, --write reads a regular
+#       working copy staged as a symlink or submodule and a skip-worktree
+#       entry's header from the index, and --check agrees with both
+#   (e) drift after --write picked up a new script says to stage it too and
+#       names each untracked or intent-to-add script (an untracked symlink,
+#       which --write gives no row, is not named)
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -110,6 +118,12 @@ printf '#!/usr/bin/env bash\n# .agent/scripts/env.sh\n# Summary: Env-style heade
     > "$S/env.sh"
 printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
 printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
+printf '#!/bin/bash\n# Summary: Takes <name>, or `run <name>`\n' > "$S/angle.sh"
+printf '#!/bin/bash\n# Summary: Doubled ``a ` <b>`` and <c>, `unclosed <d>\n' > "$S/doubled.sh"
+cat > "$S/backtick.sh" <<'EOF'
+#!/bin/bash
+# Summary: Escaped \` <e> then `<f>`, and \\`<g>` end
+EOF
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
@@ -148,7 +162,10 @@ expect "(a) --check passes after --write" 0
 
 ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
+.agent/scripts/angle.sh
+.agent/scripts/backtick.sh
 .agent/scripts/base.sh
+.agent/scripts/doubled.sh
 .agent/scripts/env.sh
 .agent/scripts/envargv0
 .agent/scripts/envbash
@@ -179,6 +196,9 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/env.sh` | Env-style header **(source)** |' \
     '| `.agent/scripts/agent` | Extensionless \| with a pipe |' \
     '| `.agent/scripts/escaped.sh` | Already \| escaped |' \
+    '| `.agent/scripts/angle.sh` | Takes &lt;name>, or `run <name>` |' \
+    '| `.agent/scripts/doubled.sh` | Doubled ``a ` <b>`` and &lt;c>, `unclosed &lt;d> |' \
+    '| `.agent/scripts/backtick.sh` | Escaped \` &lt;e> then `<f>`, and \\`<g>` end |' \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
@@ -229,9 +249,22 @@ T="$(new_tree bad_newline_name)"
 printf '#!/bin/bash\n# Summary: a\n' > "$T/.agent/scripts/new
 line.sh"
 run_gen "$T" --lint
-expect "(d) a file name with a newline" 1 "control character" "script_header_convention.md"
-refused "a tab in a Summary" tab.sh '#!/bin/bash\n# Summary: a\tb\n' "control character"
-refused "a control escape in a docstring summary" ctl.py '"""a\\x0cb"""\n' "control character"
+expect "(d) a file name with a newline" 1 "control character (below 0x20, or 0x7f)" \
+    "script_header_convention.md"
+refused "a tab in a Summary" tab.sh '#!/bin/bash\n# Summary: a\tb\n' \
+    "control character (below 0x20, or 0x7f)"
+refused "a control escape in a docstring summary" ctl.py '"""a\\x0cb"""\n' \
+    "control character (below 0x20, or 0x7f)"
+refused "a lone surrogate in a docstring summary" sur.py '"""a\\ud800b"""\n' \
+    "the summary is not valid UTF-8"
+T="$(new_tree surrogate_write)"
+printf '"""a\\ud800b"""\n' > "$T/.agent/scripts/sur.py"
+run_gen "$T" --write
+if [[ "$RC" == 1 ]] && ! grep -q Traceback <<<"$OUT" && [[ ! -e "$T/$REF" ]]; then
+    pass "(d) --write refuses a lone-surrogate summary without crashing"
+else
+    fail "(d) --write on a lone-surrogate summary: exit $RC; output: $OUT"
+fi
 refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------
@@ -284,93 +317,32 @@ if [[ "$(id -u)" -ne 0 ]]; then
     fi
 fi
 
-# --- (f): the pending list -----------------------------------------------------
-T="$(new_tree pending)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
-printf '# comment\n\n.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' \
-    > "$S/script_header_pending.txt"
-echo "hand-written" > "$T/$REF"
-run_gen "$T" --check
-expect "(f) listed files without headers pass; no drift check while the list exists" 0
-run_gen "$T" --write
-expect "(f) --write is refused while the list exists" 1 "script_header_pending.txt"
-if [[ "$(cat "$T/$REF")" == "hand-written" ]]; then
-    pass "(f) the refused --write leaves the reference alone"
-else
-    fail "(f) the refused --write changed the reference"
-fi
+# --- (f): a git checkout ----------------------------------------------------------
+# A file named like the old pending list is an ordinary file in scope: once
+# that list was deleted (issue 711 part 2), re-creating it fails loudly.
+T="$(new_tree old_list)"
+printf '.agent/scripts/base.sh\n' > "$T/.agent/scripts/script_header_pending.txt"
+run_gen "$T" --lint
+expect "(f) a re-created script_header_pending.txt is a file without a header" 1 \
+    ".agent/scripts/script_header_pending.txt: no header"
 
-printf '#!/bin/bash\n# Summary: Now has one\necho old\n' > "$S/old2.sh"
-run_gen "$T" --check
-expect "(f) a listed file with a header fails" 1 \
-    ".agent/scripts/old2.sh has a header; remove it from"
-
-rm "$S/old2.sh"
-run_gen "$T" --check
-expect "(f) a listed missing file fails" 1 ".agent/scripts/old2.sh does not exist"
-
-printf '.agent/scripts/old.sh\n.agent/scripts/tests/fixtures/f.sh\n' \
-    > "$S/script_header_pending.txt"
-mkdir -p "$S/tests/fixtures"
-printf '#!/bin/bash\n' > "$S/tests/fixtures/f.sh"
-run_gen "$T" --check
-expect "(f) a listed out-of-scope file fails" 1 "is not a file the convention covers"
-
-printf '.agent/scripts/old.sh\n.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a duplicate entry fails" 1 "listed twice"
-
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-printf '#!/bin/bash\necho unlisted\n' > "$S/unlisted.sh"
-run_gen "$T" --check
-expect "(f) an unlisted file without a header still fails" 1 \
-    ".agent/scripts/unlisted.sh: no header"
-
-printf '# only a comment\n\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a list that names no file fails" 1 "names no file; delete it"
-: > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) an empty list file fails" 1 "names no file; delete it"
-
-printf '\xff\xfe\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) a pending list that is not UTF-8 fails" 1 "script_header_pending.txt is not UTF-8 text"
-
-# A git checkout: the list may only shrink against HEAD. The GIT_* variables
-# a hook sets are dropped so git finds the sandbox repo.
-T="$(new_tree pending_git)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
-printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' > "$S/script_header_pending.txt"
+# The GIT_* variables a hook sets are dropped so git finds the sandbox repo,
+# and the host's global and system config (a hooksPath, commit signing)
+# must not reach it.
 sgit() {
     (
         while read -r var; do unset "$var"; done < <(compgen -e | grep '^GIT_' || true)
-        git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+            git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
     )
 }
+
+# Scope in a git checkout: untracked files and symlinks are left out.
+T="$(new_tree git_scope)"
+S="$T/.agent/scripts"
 sgit init -q
 sgit add -A
 sgit commit -q -m base
-run_gen "$T" --check
-expect "(f) git: the committed list passes" 0
-printf '#!/bin/bash\necho new\n' > "$S/new.sh"
-printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n.agent/scripts/new.sh\n' \
-    > "$S/script_header_pending.txt"
-sgit add .agent/scripts/new.sh
-run_gen "$T" --check
-expect "(f) git: a grown list fails" 1 \
-    ".agent/scripts/new.sh is not in the committed list"
-sgit rm -q --cached .agent/scripts/new.sh
-rm "$S/new.sh"
-printf '#!/bin/bash\n# Summary: Now has one\n' > "$S/old2.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-run_gen "$T" --check
-expect "(f) git: a shrunk list passes" 0
-# Scope in a git checkout: untracked files and symlinks are left out.
 printf '#!/bin/bash\necho scratch\n' > "$S/scratch.sh.orig"
 ln -s /etc/hostname "$S/outside"
 run_gen "$T" --lint
@@ -385,51 +357,39 @@ else
     pass "(f) git: a tracked symlink stays out of scope"
 fi
 sgit rm -q --cached .agent/scripts/scratch.sh.orig .agent/scripts/outside
+rm "$S/scratch.sh.orig" "$S/outside"
 name="$(printf 'caf\xe9.sh')"
 printf '#!/bin/bash\n# Summary: Latin-1 name\n' > "$S/$name"
 sgit add -- ".agent/scripts/$name"
 run_gen "$T" --lint
 expect "(f) git: a tracked file with a non-UTF-8 name is refused" 1 "the file name is not UTF-8"
-sgit rm -q --cached -- ".agent/scripts/$name"
-rm -- "$S/$name"
-rm "$S/scratch.sh.orig" "$S/outside"
-rm "$S/script_header_pending.txt"
-sgit add -A
-sgit commit -q -m "drop the list"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add .agent/scripts/script_header_pending.txt
-run_gen "$T" --check
-expect "(f) git: a list re-created after HEAD dropped it fails" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
-
-# A list removed from the index but left on disk no longer exempts anything.
-T="$(new_tree untracked_list)"
-S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit init -q
-sgit add -A
-sgit commit -q -m base
-sgit rm -q --cached .agent/scripts/script_header_pending.txt
-run_gen "$T" --lint
-expect "(f) git: a list removed from the index but left on disk does not count" 1 \
-    ".agent/scripts/old.sh: no header"
 
 # A hook on `git commit --only <path>` reads the temporary index it is given:
-# a headerless script staged but left out of the commit does not count.
+# a headerless script staged but left out of the commit does not count. This
+# case runs under a HOME whose global git config sets a hooksPath and commit
+# signing; sgit must ignore both, or the commits fail or skip the hook.
+HOSTILE="$SANDBOX/hostile_home"
+mkdir -p "$HOSTILE/.config/git"
+printf '[core]\n\thooksPath = /nonexistent\n[commit]\n\tgpgsign = true\n' > "$HOSTILE/.gitconfig"
+cp "$HOSTILE/.gitconfig" "$HOSTILE/.config/git/config"
+SAVED_HOME="$HOME"
+SAVED_XDG="${XDG_CONFIG_HOME-}"
+export HOME="$HOSTILE" XDG_CONFIG_HOME="$HOSTILE/.config"
 T="$(new_tree only)"
 S="$T/.agent/scripts"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 sgit init -q
 sgit add -A
-sgit commit -q -m base
+if sgit commit -q -m base 2>/dev/null; then
+    pass "(f) git: the sandbox commit ignores a global hooksPath and gpgsign"
+else
+    fail "(f) git: the sandbox commit read the global git config"
+fi
 mkdir -p "$T/.git/hooks"
-printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
+printf '#!/bin/bash\nexec bash "%s" --lint --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
 chmod +x "$T/.git/hooks/pre-commit"
 printf '#!/bin/bash\necho staged, no header\n' > "$S/staged.sh"
 sgit add .agent/scripts/staged.sh
-printf '#!/bin/bash\n# Summary: Base script, edited\n' > "$S/base.sh"
+printf '#!/bin/bash\n# Summary: Base script\n#\n# Detail, edited.\n' > "$S/base.sh"
 RC=0
 OUT="$(sgit commit -q --only -m edit .agent/scripts/base.sh 2>&1)" || RC=$?
 expect "(f) git: a --only commit is checked against the index being committed" 0
@@ -437,47 +397,237 @@ RC=0
 OUT="$(sgit commit -q -m all 2>&1)" || RC=$?
 expect "(f) git: a plain commit with the headerless script is refused" 1 \
     ".agent/scripts/staged.sh: no header"
+export HOME="$SAVED_HOME"
+if [[ -n "$SAVED_XDG" ]]; then export XDG_CONFIG_HOME="$SAVED_XDG"; else unset XDG_CONFIG_HOME; fi
 
-# A checkout whose path ends in a space is still a checkout.
+# In a checkout --check compares the staged reference, which is what the
+# hook commits, not the working copy.
+T="$(new_tree staged_ref)"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+echo "stale" >> "$T/$REF"
+sgit add .agent/knowledge/script_reference.md
+run_gen "$T" --write
+run_gen "$T" --check
+expect "(e) git: a stale staged reference fails though the working copy matches" 1 \
+    "is not what the script headers generate"
+sgit add .agent/knowledge/script_reference.md
+echo "edit" >> "$T/$REF"
+run_gen "$T" --check
+expect "(e) git: a matching staged reference passes though the working copy differs" 0
+
+# In a checkout --check reads the script headers from the index too, so a
+# direct run judges the same snapshot as the hook.
+T="$(new_tree staged_headers)"
+S="$T/.agent/scripts"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\necho no header now\n' > "$S/base.sh"
+run_gen "$T" --check
+expect "(f) git: a working copy that lost its header passes while the staged one has it" 0
+sgit add .agent/scripts/base.sh
+printf '#!/bin/bash\n# Summary: Base script\n#\n# Detail.\necho hi\n' > "$S/base.sh"
+run_gen "$T" --check
+expect "(f) git: a staged copy without a header fails though the working copy has one" 1 \
+    ".agent/scripts/base.sh: no header"
+# --write runs before staging, so it reads the working copy.
+sgit add .agent/scripts/base.sh
+printf '#!/bin/bash\n# Summary: Base script, renamed\n' > "$S/base.sh"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/base.sh` | Base script, renamed |' "$T/$REF"; then
+    pass "(f) git: --write reads the working copy of a tracked file"
+else
+    fail "(f) git: --write did not read the working copy; reference: $(cat "$T/$REF")"
+fi
+sgit add -A
+run_gen "$T" --check
+expect "(f) git: staging the script and the reference together passes" 0
+
+# A commit that only deletes a script: the hook runs on every commit, and
+# --check refuses the reference's stale row until it is regenerated.
+T="$(new_tree delete_only)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\n# Summary: Goes away\n' > "$S/gone.sh"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+mkdir -p "$T/.git/hooks"
+printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
+chmod +x "$T/.git/hooks/pre-commit"
+sgit rm -q .agent/scripts/gone.sh
+RC=0
+OUT="$(sgit commit -q -m delete 2>&1)" || RC=$?
+expect "(f) git: a commit that only deletes a script is refused while its row is stale" 1 \
+    "is not what the script headers generate"
+run_gen "$T" --write
+sgit add .agent/knowledge/script_reference.md
+RC=0
+OUT="$(sgit commit -q -m delete 2>&1)" || RC=$?
+expect "(f) git: the deletion passes once the reference is regenerated" 0
+# What makes the hook run on such a commit: pre-commit passes no deleted
+# paths, so the stanza must not depend on files: matching.
+CONFIG="$SCRIPT_DIR/../../../.pre-commit-config.yaml"
+STANZA="$(awk '/- id: script-header-check/{f=1; print; next} f && /- id:/{exit} f' "$CONFIG")"
+if grep -q '^ *always_run: true' <<<"$STANZA" && ! grep -q '^ *files:' <<<"$STANZA"; then
+    pass "(f) the script-header-check hook runs on every commit (always_run, no files:)"
+else
+    fail "(f) the script-header-check hook is not always_run; stanza: $STANZA"
+fi
+
+# A new script: --write reads untracked files git does not ignore, so the
+# documented order (write, then stage both) holds. An ignored file is left
+# out.
+T="$(new_tree new_script)"
+S="$T/.agent/scripts"
+printf '.agent/scripts/*.orig\n' > "$T/.gitignore"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\n# Summary: Brand new\n' > "$S/brand_new.sh"
+printf '#!/bin/bash\necho scratch\n' > "$S/scratch.sh.orig"
+run_gen "$T" --write
+expect "(f) git: --write passes with an untracked new script and an ignored scratch file" 0
+if grep -qF '| `.agent/scripts/brand_new.sh` | Brand new |' "$T/$REF" \
+    && ! grep -qF 'scratch.sh.orig' "$T/$REF"; then
+    pass "(f) git: --write gives an untracked new script its row, an ignored file none"
+else
+    fail "(f) git: --write rows for new/ignored files are wrong; reference: $(cat "$T/$REF")"
+fi
+sgit add .agent/scripts/brand_new.sh .agent/knowledge/script_reference.md
+run_gen "$T" --check
+expect "(f) git: the new script and the reference staged together pass --check" 0
+
+# An intent-to-add entry (git add -N) is a placeholder, the empty blob: it
+# is not content a commit holds, so --check leaves it out rather than
+# report a header it cannot see.
+printf '#!/bin/bash\n# Summary: Only intended\n' > "$S/intended.sh"
+sgit add -N .agent/scripts/intended.sh
+run_gen "$T" --check
+expect "(f) git: an intent-to-add script is not reported as having no header" 0
+
+# A staged blob missing from the object store is named, not a traceback.
+sgit rm -q --cached .agent/scripts/intended.sh
+printf '#!/bin/bash\n# Summary: Blob goes missing\n' > "$S/lost.sh"
+sgit add .agent/scripts/lost.sh
+LOST_SHA="$(git -C "$T" ls-files -s .agent/scripts/lost.sh | cut -d' ' -f2)"
+rm -f "$T/.git/objects/${LOST_SHA:0:2}/${LOST_SHA:2}"
+run_gen "$T" --check
+if [[ "$RC" == 1 ]] && grep -qF "lost.sh: git cannot read its staged content" <<<"$OUT" \
+    && ! grep -q Traceback <<<"$OUT"; then
+    pass "(f) git: a staged blob missing from the object store is named, no traceback"
+else
+    fail "(f) git: a missing staged blob: exit $RC; output: $OUT"
+fi
+
+# An index git cannot read stops the run; it never falls back to the disk.
+T="$(new_tree bad_index)"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+printf 'not an index' > "$T/.git/index"
+run_gen "$T" --lint
+expect "(f) git: an unreadable index is an error, not a disk scan" 1 "cannot read git's index"
+
+# A checkout whose path ends in a space is still a checkout: an untracked
+# file without a header is out of scope there.
 T="$(new_tree "trailing ")"
 S="$T/.agent/scripts"
 sgit init -q
 sgit add -A
 sgit commit -q -m base
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add -A
-run_gen "$T" --check
-expect "(f) git: a checkout path ending in a space is still checked as one" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
+printf '#!/bin/bash\necho untracked\n' > "$S/untracked.sh"
+run_gen "$T" --lint
+expect "(f) git: a checkout path ending in a space is still checked as one" 0
 
-# A merge: a branch cut before the list merges a side that has it. While the
-# merge is being concluded the list at MERGE_HEAD counts too.
-T="$(new_tree pending_merge)"
+# Drift after --write picked up a new script: staging only the reference
+# keeps failing, so the message says to stage any new script and names the
+# untracked or intent-to-add file it found.
+T="$(new_tree drift_new)"
 S="$T/.agent/scripts"
-sgit init -q -b main
+sgit init -q
+sgit add -A
+run_gen "$T" --write
 sgit add -A
 sgit commit -q -m base
-sgit checkout -q -b old-branch
-printf '#!/bin/bash\n# Summary: Branch work\n' > "$S/branch.sh"
-sgit add -A
-sgit commit -q -m "branch work"
-sgit checkout -q main
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-sgit add -A
-sgit commit -q -m "add the list"
-sgit checkout -q old-branch
-sgit merge -q --no-commit --no-ff main 2>/dev/null
+printf '#!/bin/bash\n# Summary: Not staged yet\n' > "$S/fresh.sh"
+printf '#!/bin/bash\n# Summary: Only intended\n' > "$S/intended.sh"
+sgit add -N .agent/scripts/intended.sh
+run_gen "$T" --write
+sgit add .agent/knowledge/script_reference.md
+# An untracked symlink gets no row from --write, so it is not named either.
+ln -s base.sh "$S/untracked_link"
 run_gen "$T" --check
-expect "(f) git: concluding a merge accepts entries in the list at MERGE_HEAD" 0
-sgit merge --abort
-printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
-printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+expect "(e) git: drift names the untracked and intent-to-add scripts to stage" 1 \
+    "and stage the result, with any new script" \
+    "  .agent/scripts/fresh.sh" "  .agent/scripts/intended.sh"
+if grep -qF "untracked_link" <<<"$OUT"; then
+    fail "(e) git: drift named an untracked symlink --write gives no row; output: $OUT"
+else
+    pass "(e) git: drift does not name an untracked symlink"
+fi
+rm "$S/untracked_link"
+sgit add .agent/scripts/fresh.sh .agent/scripts/intended.sh
+run_gen "$T" --check
+expect "(e) git: staging the new scripts too passes" 0
+
+# A tracked path staged as a symlink or a submodule whose working copy is
+# now a regular script: --write gives it a row, and once it is staged
+# --check agrees.
+T="$(new_tree typechange)"
+S="$T/.agent/scripts"
+ln -s base.sh "$S/linked.sh"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+SUB_SHA="$(git -C "$T" rev-parse HEAD)"
+sgit update-index --add --cacheinfo "160000,$SUB_SHA,.agent/scripts/subthing"
+sgit commit -q -m gitlink
+rm "$S/linked.sh"
+printf '#!/bin/bash\n# Summary: Was a symlink\n' > "$S/linked.sh"
+printf '#!/bin/bash\n# Summary: Was a submodule\n' > "$S/subthing"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/linked.sh` | Was a symlink |' "$T/$REF" \
+    && grep -qF '| `.agent/scripts/subthing` | Was a submodule |' "$T/$REF"; then
+    pass "(f) git: --write reads a regular working copy staged as a symlink or submodule"
+else
+    fail "(f) git: --write dropped a symlink or submodule entry now a script; reference: $(cat "$T/$REF")"
+fi
+sgit rm -q --cached .agent/scripts/subthing
 sgit add -A
 run_gen "$T" --check
-expect "(f) git: without a merge the same entries are refused" 1 \
-    ".agent/scripts/old.sh is not in the committed list"
+expect "(f) git: once staged, --check agrees with that --write" 0
+
+# Sparse checkout: a skip-worktree entry is not on disk; --write reads its
+# header from the index instead of dropping its row.
+T="$(new_tree sparse)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\n# Summary: Outside the sparse cone\n' > "$S/faraway.sh"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+sgit update-index --skip-worktree .agent/scripts/faraway.sh
+rm "$S/faraway.sh"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/faraway.sh` | Outside the sparse cone |' "$T/$REF"; then
+    pass "(f) git: --write keeps the row of a skip-worktree script missing on disk"
+else
+    fail "(f) git: --write dropped a skip-worktree script; reference: $(cat "$T/$REF")"
+fi
+sgit add .agent/knowledge/script_reference.md
+run_gen "$T" --check
+expect "(f) git: --check agrees with --write on a sparse checkout" 0
 
 # --- (g): usage ------------------------------------------------------------------
 T="$(new_tree usage)"

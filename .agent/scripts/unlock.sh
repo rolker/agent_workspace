@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/unlock.sh
+# Summary: Remove the advisory workspace lock that lock.sh set (make unlock); a no-op when there is none
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"

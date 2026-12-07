@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/project_integration_audit.sh
+# Summary: Read-only integration audit of a registered project: one finding per line, or --facts for /audit-project
+#
 # How a registered project and the workspace fit together (issue #332, PR
 # 3): the mechanical half of /onboard-project's integration audit, also
 # run by /audit-project. It reports; the skill judges and asks. Read-only.

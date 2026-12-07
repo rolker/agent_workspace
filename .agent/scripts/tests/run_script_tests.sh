@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/tests/run_script_tests.sh
+# Summary: Run the .agent/scripts/tests/test_*.sh suites (the validate-script-tests hook), or with --files only those the files reach
+#
 # Runner for the .agent/scripts/tests/test_*.sh suites (issue #269 PR A):
 # every suite, or, in `--files` mode (issue #410), only the suites the
 # changed files can affect.
@@ -174,6 +176,11 @@
 # has one). Unset the whole GIT_* hook-context family before running any
 # suite so every suite's own `-C`/`cd` based git usage resolves the repo it
 # actually names.
+#
+# To check that suites do not depend on each other, run `run_script_tests.sh
+# -j 4 --shuffle` and repeat a failing order with `--shuffle=<seed>` (issue
+# #444). CI runs it through `make lint` (every hook on all files).
+# --no-verify is never allowed.
 
 set -uo pipefail
 

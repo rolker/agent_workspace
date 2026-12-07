@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/session_root.sh
+# Summary: Print the root of a session started in a directory, and whether an issue of a --type belongs to it
+#
 # The root of a session started in <dir>, and whether an issue belongs to
 # it (ADR-0018 decision 6; docs/design.md, "Sessions and roots").
 #
@@ -64,6 +66,10 @@
 # None of this is about the workspace plugin, which is enabled once, at
 # user scope, and reaches every directory (skill_prefix.sh answers
 # agent-workspace: there).
+#
+# Run by the skills /run-issue, /start-task, /onboard-project,
+# /audit-project, /research and /design-discussion, and by the scripts
+# sitrep_root.sh, registration_verify.sh and project_integration_audit.sh.
 
 # The issue's root, for --type project: --project <name> (a parent root
 # becomes its default or only instance). Without --project, in a project

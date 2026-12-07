@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_pr_base.sh
+# Summary: pr_base_for: the base branch of a package repository's pull request, from the recorded base, --base or the pin
+# Sourced: yes
+#
 # The base branch of a package repository's pull request (issue 429): the
 # branch the owning repository's feature/issue-<N> branch starts from and
 # its pull request targets. The owner's rule (issue 429, 2026-11-10): it
@@ -50,6 +53,10 @@
 #
 # user-tier: inert -- this file only defines a function; the one command
 # it runs is the adapter's read-only repo_pin verb.
+#
+# A --base given is never ignored: empty, HEAD, a leading - or the @{-N}
+# shorthand is refused (git check-ref-format --branch, and as
+# refs/heads/<name>), return 2.
 
 _PR_BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

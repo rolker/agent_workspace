@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Summary: Framework names, agent email suffixes and default models, plus `framework_email <key>` (via `identity_base.py`)
+# Sourced: yes
+#
 # Framework Identity Configuration
 # Shared lookup tables for framework names, agent email suffixes, and default models
 # Sourced by: set_git_identity_env.sh, configure_git_identity.sh, detect_agent_identity.sh

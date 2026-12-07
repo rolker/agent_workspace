@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/worktree_list.sh
-# List all git worktrees for this workspace
+# Summary: List the active worktrees of the workspace and the registered projects (--json for structured output)
 #
 # Usage:
 #   ./worktree_list.sh [--verbose] [--json]
@@ -14,6 +14,10 @@
 #
 # Options:
 #   --json    Output structured JSON to stdout (diagnostics to stderr)
+#
+# Its root is the main checkout, as for worktree_create.sh, also as a
+# worktree's copy, so the registered projects' worktrees are listed from
+# there too; it refuses as that script does.
 
 set -e
 

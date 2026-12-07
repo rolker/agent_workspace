@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/user_tier_install.sh
+# Summary: Install, check or remove the agent_workspace user tier in ~/.claude (hooks, allow-rules, plugin, status line)
+#
 # Install (or check, or remove) the agent_workspace user tier in ~/.claude,
 # so a Claude Code session started anywhere under a registered project root
 # gets the workspace layer (#317, #265 PR 3).
@@ -226,6 +228,8 @@
 # Test seam: AGENT_WORKSPACE_CLAUDE_BIN names the claude binary (default
 # `claude`), so the test suite can point it at a stub that records argv and
 # never runs the real CLI.
+#
+# The plugin is enabled once, at user scope (ADR-0020).
 
 set -uo pipefail
 

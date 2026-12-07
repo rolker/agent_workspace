@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/background_checks.sh
+# Summary: The background-check runner: runs each root's switched-on checks unattended and writes one result file per root
+#
 # The background-check runner (issue #644, part (a)): runs every background
 # check switched on for each root, unattended, and writes one result file
 # per root for the sit-rep to read. The design is docs/design.md

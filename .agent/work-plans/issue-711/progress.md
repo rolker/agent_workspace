@@ -544,3 +544,613 @@ The PR still has no GitHub reviews, conversation comments or check-runs (fetch_p
 **Decision**: merge
 
 The owner answered "Merge (Recommended)" after the conflict with main was fixed (PR #713 had merged first). F4 to F7 stay deferred to Part 2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (run-issue step 13: plan.md changed since its last review, 0e228320 to 49cb66a3, and Part 2 must take in the deferred F4-F7)
+**After**: plan
+**Decision**: revise
+
+Part 1 merged as PR #712. The owner said "Yes" to starting Part 2. Refresh the plan for Part 2: the header migration, deleting the pending list, regenerating the reference, and moving the test_skill_paths.sh assertion. It must also take in F4-F7, which the owner deferred to Part 2:
+- F4: the sandbox git reads the host's global config.
+- F5: the control-character wording.
+- F6: a lone-surrogate summary.
+- F7: the reference is read from disk.
+The plan must also keep closing keywords out of every commit message.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 13:52 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `c58ecae5`
+
+Part 2 is one PR: F4-F7 fixes with tests first, then verified header migration of the 74 pending scripts in area batches (removing each from the pending list), then deleting the list, regenerating the reference with the unconditional drift check, moving the test_skill_paths.sh assertion, and dropping the "until part 2" text in design.md, audit-workspace and the knowledge README.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 13:53 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `c58ecae5`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | One PR is right, but 75 header migrations plus F4-F7 plus the switch in one implement pass needs resumable stop points (finding 5) |
+| Issue alignment | Good | Covers the migration, deletion of the list, regeneration and F4-F7. Serves: README goal "Quality of the work" (`README.md#quality-of-the-work`); design section `docs/design.md#rules` (both anchors resolve) |
+| File targeting | Needs work | Misses the 13 pending scripts that print their own header as `--help` (finding 2), the `.pre-commit-config.yaml` comment and the design.md row's "its pending list" clause (finding 6) |
+| Consequences | Needs work | `--help` output of 13 scripts; pre-merge test coverage given no PR CI (finding 3) |
+| Principle alignment | Needs work | "Test what breaks": the F4 generator test cannot fail without the fix (finding 1) |
+| ADR compliance | Good | ADR-0017 change-log line planned; ADR-0004/0005 hook unchanged in kind |
+| ROS conventions | N/A | Workspace plan |
+
+### Findings
+
+1. **[Principle alignment / must-fix]** F4 widens the owner's deferral (test sandbox `sgit` only) to the generator's own git calls. That buys nothing and adds a silent failure. The generator runs only `rev-parse`, `ls-files -z` and `show` of a blob; with `-z` no global setting (`core.quotepath` included) changes their output, and `core.hooksPath`/signing never apply to read commands. But `safe.directory` is honoured only from global, system or `-c` config: in a checkout owned by another uid (a container, a shared mount, the `safe.directory` that actions/checkout writes to global config), `rev-parse` fails, `is_git_root()` returns False, and the generator silently drops into test-tree mode (untracked files in scope, pending HEAD check off, F7's index read off). The planned test also cannot fail without the fix: `GIT_ENV` already strips every `GIT_*` variable (generate_script_reference.sh:107), so a hostile `GIT_CONFIG_GLOBAL` never reaches the generator. Fix: keep F4 to `sgit` in the test, as deferred; its test sets a `GIT_CONFIG_GLOBAL` file with `core.hooksPath=/nonexistent` and `commit.gpgsign=true` around one sandbox-commit case, which fails without the fix.
+2. **[Consequences / must-fix]** 13 pending scripts print their own header as `--help`: `skill_prefix`, `register_session_root`, `sitrep_root`, `session_root`, `user_tier_install` and `agent_status` with `sed -n '2,/^set -u.../p'` (the new `# Summary:`/`# Sourced:` lines will appear in help); `register_project`, `background_checks_timer`, `project_setting`, `registration_verify`, `background_checks` and `project_integration_audit` between `# Usage:` and a named end line (`# Registering, in order`, `# The units:`, `# Records keys`, `# Checks,`, `# run:`, `# Severity:`); `dashboard.sh` until `# Note: do not use`. Moving detail into the prose can break or move those end markers. The generator's own `--help` prints lines 12-21 by number (line 43), and step 3 edits that header's pending text. Fix: name these 14 files in the plan, keep each end marker, place moved detail outside the printed range (or accept the Summary line in help deliberately), and check `--help` of each after its batch.
+3. **[Consequences / must-fix]** "The full suite pass is left to CI" means after the merge here: `validate.yml` runs on push to main, nightly and `workflow_dispatch`, never on pull requests, and `ci_wait` is `never`. `suites_for_files.sh` over the 75 pending files returns `ALL` (`_*.sh` are shared helpers), so "run the suites the change reaches" is the full pass, and nothing but the generator and skill-paths suites would run before the merge question. Fix: step 6 states the choice: trigger `validate.yml` on the branch (`gh workflow run validate.yml --ref feature/issue-711`, no local wait) and report its result, or say plainly in the hand-back that 73 suites run only after the merge.
+4. **[File targeting / suggestion]** The pending list holds 75 entries, not 74 (counted from `script_header_pending.txt`, comment lines excluded). Take the count from the file.
+5. **[Scope / suggestion]** 75 headers with a per-row diff is realistic only if the pass can stop and resume: commit each area batch as it is verified, keep the scratch diff script and its per-batch output in `.agent/scratchpad/` (not the session scratchpad) so a fresh agent can continue, and record a checkpoint after each batch. Running the switch commit only after all batches land is already implied; say it.
+6. **[File targeting / suggestion]** The hook's `files:` pattern names no pending list (`\.agent/scripts/[^/]+` covers it), so step 3's "drop the pending list from the `files:` pattern" is a no-op; the edit belongs in the hook comment (`.pre-commit-config.yaml` lines 83-84). The `docs/design.md` row (line 211) also says "a script, its pending list, the reference ..."; drop that clause with the "Until issue 711 part 2" sentence. The generator's own header (lines 25-31, 10-21) and usage text name the list too.
+7. **[Coherence / note]** Deleting the list leaves the hook and generator coherent if the deletion, code removal and regenerated reference are one commit (step 3 implies this; the drift check turns on the moment the list is gone). Once the exclusion for the list is removed, a re-created `script_header_pending.txt` is an in-scope file without a header and fails loudly, which is the right outcome; no extra guard needed.
+
+### Summary
+
+The plan is close. F4 should stay on the test sandbox as the owner deferred it; the migration must account for the 13 scripts whose `--help` prints their header; and step 6 must say what runs before the merge, since CI here never runs on pull requests.
+
+### Recommended Actions
+
+- [ ] Scope F4 to `sgit` only, with a test that fails without the fix (finding 1)
+- [ ] List the header-printing scripts and keep their `--help` working (finding 2)
+- [ ] State the pre-merge test run: branch `workflow_dispatch` or an explicit post-merge note (finding 3)
+- [ ] Fix the count to 75; add batch checkpoints; correct the `files:`/comment and design-row edits (findings 4-6)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review needs-work: 3 must-fix findings, all mechanism)
+**After**: plan
+**Decision**: revise
+
+Revise the plan for all 3 must-fix findings and the 4 suggestions:
+- F4 applies to the test's sgit only, as the owner deferred it, with a test that fails without the fix.
+- List the 13 self-printing --help scripts and keep their end lines intact.
+- Before the merge question, the host triggers `gh workflow run validate.yml --ref feature/issue-711` (once the branch is pushed) and reports its result. This is a host decision, listed for the owner's veto.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 14:05 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent ad4c1f0c0d0b144c3, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `7033e71f`
+
+Revised for the plan review: F4 only on the test's sgit (test sets hooksPath and gpgsign in a global config and fails without the fix); the 13 scripts whose --help prints their header are listed with end lines kept and checked per batch, plus the generator's line-number help; the pending list has 75 entries; each area batch is committed with the scratch diff in .agent/scratchpad/; the pending list's deletion, code removal and regeneration are one commit; no-op files: edit replaced by the hook comment, design.md line 211 and generator header text; step 6 says only the generator and skill-paths suites run in the implement pass and the host runs validate.yml on the branch after pushing.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 13:55 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent aec549b1f42b594dc, resume 1 of 3)
+**Verdict**: needs-work
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `7033e71f`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Batch stop points now planned, but step 2 names the wrong record for them (finding 1) |
+| Issue alignment | Good | Unchanged from the last review. Serves: README goal "Quality of the work" (`README.md#quality-of-the-work`); design section `docs/design.md#rules` |
+| File targeting | Needs work | Step 2 plans to commit files under `.agent/scratchpad/`, which `.gitignore` line 45 ignores (finding 2) |
+| Consequences | Good | All 13 `--help` scripts are listed with their end lines, plus the generator's line-number help; step 6 names the pre-merge `validate.yml` dispatch |
+| Principle alignment | Good | F4's test now fails without the fix |
+| ADR compliance | Good | ADR-0013: an implement pass writes its own `## Implementation` entry, not `## Checkpoint` (finding 1) |
+| ROS conventions | N/A | Workspace plan |
+
+### Earlier findings (Plan Review at c58ecae5)
+
+- F4 scoped to the generator: answered. Step 1 limits F4 to `sgit`, keeps the generator's git calls as they are (with the `safe.directory` reason), and the test uses a `GIT_CONFIG_GLOBAL` file with `core.hooksPath` and `commit.gpgsign=true`.
+- 13 self-printing `--help` scripts: answered. The plan names them with their end lines, checks `--help` after each batch, finds any missed ones with a grep, and points the generator's lines-12-21 range at its new header in the switch commit.
+- Pre-merge suites: answered. Step 6 says only the generator and skill-paths suites run in the implement pass, and the host runs `validate.yml` on the branch through `workflow_dispatch` before the merge question (a host decision, open to the owner's veto).
+- Count 75: answered.
+- Resumable batches: answered in intent, but the two mechanisms named are wrong (findings 1 and 2).
+- `files:` no-op, hook comment, design.md "its pending list", generator header text: answered (steps 3 and 5).
+- Switch as one commit: answered (step 3).
+
+### Findings
+
+1. **[ADR compliance / must-fix]** Step 2 says "Commit each area batch once verified, then record a checkpoint". `## Checkpoint` entries belong to the host (they carry `**Decided-by**`, `**After**`, `**Decision**`, and the loop routes on them), so an implement pass writing them would confuse routing. Fix: the batch commits are the resume points; the implement pass writes one `## Implementation` entry at the end, or with **Status**: partial if it stops early. That entry lists the batches done, by area and commit, and the ones still to do. A fresh agent reads what is left from that entry and from the pending list, which only shrinks.
+2. **[File targeting / must-fix]** Step 2 says the scratch diff script is "committed with each batch together with its per-batch output", but `.agent/scratchpad/*` is gitignored (`.gitignore:45`, confirmed with `git check-ignore`). Committing it would need `git add -f` and would put scratch files in the PR. Fix: keep the script and its output in `.agent/scratchpad/`, uncommitted. That folder survives on this machine for a resumed or fresh agent in the same worktree. Name the script's path in the `## Implementation` entry so the next agent can find it, and rely on the pending list for what is left, since the script can be rerun.
+
+Both are one-sentence edits to step 2. The host can carry them as implement-handoff directions instead of re-planning.
+
+### Summary
+
+All three earlier must-fix findings and all four suggestions are answered. What remains is step 2's resume mechanics: use batch commits plus one `## Implementation` entry, not `## Checkpoint`, and keep the scratch files uncommitted in the gitignored `.agent/scratchpad/`.
+
+### Recommended Actions
+
+- [ ] Step 2: replace "record a checkpoint" with "the batch commit; the `## Implementation` entry lists batches done and left" (finding 1)
+- [ ] Step 2: the scratch diff script and its output stay uncommitted in `.agent/scratchpad/`; the entry names their path (finding 2)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan re-review: every earlier finding answered; the two remaining fixes are wording in step 2, passed on as directions)
+**After**: plan
+**Decision**: proceed
+
+Implement the plan at 7033e71f, with two directions that override step 2:
+1. Record no `## Checkpoint` entries. The batch commits are the resume points, and one `## Implementation` entry at the end lists the batches done and those left. If the pass stops early, that entry says Status: partial.
+2. The scratch diff script and its output stay uncommitted in `.agent/scratchpad/`, and the entry names the script's path.
+
+## Implementation
+**Status**: partial
+**When**: 2026-12-07 14:07 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Branch**: feature/issue-711 at `f201ece6`
+
+Stopped before the switch (step 3) and the docs (step 5): one pending file is `.agent/scripts/framework_config.sh`, and CLAUDE.md says "Do NOT edit `framework_config.sh`". Adding its `# Summary:` / `# Sourced: yes` lines is an edit, so it waits for the owner's word. Until it has a header the pending list cannot be deleted (the hook would refuse the file). Proposed lines, after `#!/usr/bin/env bash`: `# Summary: Framework names, agent email suffixes and default models, plus framework_email <key> (via identity_base.py)`, then `# Sourced: yes` and `#`. They were checked against the file: it is sourced by set_git_identity_env.sh, configure_git_identity.sh, detect_agent_identity.sh and worktree_create.sh.
+
+Done:
+- Step 1, F4-F7 with tests, `e917aa13`. F4 is the test's `sgit` only (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1). Its test puts the hostile config (hooksPath=/nonexistent, gpgsign=true) in a fake HOME and XDG_CONFIG_HOME, not in GIT_CONFIG_GLOBAL, because `sgit` unsets every GIT_* variable; the plan notes this. F5: one wording in both errors and the convention. F6: a summary with a lone surrogate is refused, and `--write` no longer crashes on it. F7: in a checkout `--check` reads the staged reference. All 11 new or changed cases fail against the old generator and the old `sgit` (checked on a scratch copy).
+- Step 2, headers, 74 of 75, one commit per area: worktree `ec36a649`; project registration `003c677a`, plus `8acde84f`, which fixes the `_project_registry.sh` header's single_project unused-key list (it lacked pytest_timeout and test_layer_timeout); review/progress `a59d21b4`; PR/issue `8184bb70`; status/sit-rep `7ad772d2`; background checks and repo checks `88bf80e4`; helpers, lib and lock `935ca4d1`; build/test/runner `02388b6d`; adapter/agent/identity `f40a6428`. The old row "agent start-task <N>" went into the `agent` header. Every summary was written from the script itself. Where the old row had detail the header lacked, it was moved into the header prose after checking it against the code.
+- Step 4, `f201ece6`: test_skill_paths.sh reads the issue 696 sentence from the header of tests/run_script_tests.sh.
+
+Left:
+- After the owner answers, framework_config.sh gets its header.
+- Step 3, the switch: delete the pending list and its code, tests and convention text; make the drift check unconditional; re-aim the generator's `--help` line range; fix the hook comment; `--write`; check the old rows and the 11 missing scripts.
+- Step 5, docs: audit-workspace step 3, docs/design.md row and change log, knowledge/README.md line 20.
+
+`--help` before and after each batch (34 scripts, with exit codes) was identical except:
+- skill_prefix, register_session_root, session_root, user_tier_install, agent_status and sitrep_root print their whole header, so they now show the Summary line. The plan accepts this. The first four also show the one sentence added at the end of their header.
+- dashboard.sh's help opens with the Summary line in place of its old title.
+- All six named end lines are untouched, and those scripts' help is byte-identical.
+
+Scratch files, uncommitted, in `.agent/scratchpad/`:
+- `issue711_header_diff.py`: diffs the old rows at 32b5ee6a against the headers.
+- `issue711_apply.py` and `issue711_batch_*.py`: the per-batch header specs.
+- `issue711_help_capture.sh` and `issue711_batch_check.sh`: the `--help` comparison.
+- `issue711_help_before/` and `issue711_help_after/`, plus `issue711_diff_<batch>.txt` for each batch.
+
+Checks:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0. The drift check is still off while the pending list exists.
+- `tests/test_generate_script_reference.sh`: `Results: 69 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+
+Not run here: the other suites, which validate.yml runs on the branch.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: phase-failed
+**Phase**: implement
+**Decision**: retry
+
+The implement pass stopped partway because CLAUDE.md says "Do NOT edit framework_config.sh". The owner answered "Yes, add the comment". Part 2 may add the two header comment lines to framework_config.sh, after the shebang, and no code may change. The retry finishes the remaining steps: that header, then step 3 (the switch, as one commit) and step 5 (the docs).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 14:56 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 1 of 3)
+**Branch**: feature/issue-711 at `5c2b7169`
+
+Part 2 is complete: steps 1 to 5 of the plan, the earlier partial pass included.
+
+Batches done:
+- Step 1, F4-F7 with tests: `e917aa13`.
+  - F4 changes only the test's `sgit`. Its test uses a fake HOME and XDG_CONFIG_HOME, because `sgit` unsets GIT_*; the plan records this.
+  - The new cases fail against the old code.
+- Step 2, headers, one commit per area:
+  - worktree: `ec36a649`
+  - project registration: `003c677a`, plus the `_project_registry.sh` key-list fix `8acde84f`
+  - review/progress: `a59d21b4`
+  - PR/issue: `8184bb70`
+  - status/sit-rep: `7ad772d2`
+  - background checks and repo checks: `88bf80e4`
+  - helpers, lib and lock: `935ca4d1`
+  - build/test/runner: `02388b6d`
+  - adapter/agent/identity: `f40a6428`
+  - Every summary was written from the script. Detail the old rows had and the headers lacked was checked against the code and moved into the header prose.
+- `framework_config.sh`'s header and step 3 (the switch) are one commit, `6f93a57a`.
+  - The header is two lines plus `#`, after the shebang, with the owner's "Yes, add the comment"; no code changed.
+  - Deviation, noted in the plan: they share the commit because the generator refuses a pending list that names no file, so the last entry and the list could only leave together.
+  - The pending list and its code are gone, and the drift check is unconditional.
+  - The generator's header, usage and `--help` range are fixed (lines 12-20, checked by running `--help`).
+  - The tests' pending cases are gone; the git-checkout, F4 and F7 cases are kept without the list, and a re-created `script_header_pending.txt` fails as a file without a header.
+  - The convention and the hook comment are updated.
+  - `--write` regenerated `script_reference.md`: 85 rows. Every old row's path is present, and the `agent start-task <N>` row is now the `agent` row. The 17 files the old table lacked are listed, lib/ included.
+- Step 4, the test_skill_paths.sh assertion reads the run_script_tests.sh header: `f201ece6`.
+- Step 5, docs: `5c2b7169`.
+  - docs/design.md: the Rules row loses "its pending list" and the "Until issue 711 part 2" sentence, and a change-log row is added (1613 lines).
+  - audit-workspace step 3 and knowledge/README.md are updated.
+- Left: none.
+
+`--help` before and after each batch, for 34 scripts with their exit codes, was identical except:
+- The six scripts that print their whole header (skill_prefix, register_session_root, session_root, user_tier_install, agent_status, sitrep_root) now show the Summary line, as the plan accepts.
+- dashboard.sh opens with the Summary line in place of its old title.
+- The six scripts with a named end line print byte-identical help.
+
+Scratch files, uncommitted, in `.agent/scratchpad/`:
+- `issue711_header_diff.py`: the row diff.
+- `issue711_apply.py` and `issue711_batch_*.py`: the per-batch header specs.
+- `issue711_help_capture.sh` and `issue711_batch_check.sh`: the `--help` comparison.
+- Outputs: the `issue711_help_before/` and `issue711_help_after/` folders and `issue711_diff_<batch>.txt`.
+
+Checks:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0, with the drift check now on.
+- `tests/test_generate_script_reference.sh`: `Results: 52 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+
+Not run here: the other suites, which validate.yml runs on the branch.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:03 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `9564d88e`
+**Base**: origin/main
+**Depth**: Deep (reason: 87 files, +824 -557; touches .pre-commit-config.yaml, a skill and docs/design.md)
+**Must-fix**: 2 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Verified: comment-only edits outside the generator and its tests (no non-`#` +/- line in any other script; line 1 unchanged everywhere; `bash -n` clean); `framework_config.sh` gains 3 comment lines only; `--help` of the 13 self-printing scripts compared with origin/main: the 6 named-end-line scripts are byte-identical, the 6 whole-header scripts add the Summary line and moved prose, dashboard.sh's title is replaced by the Summary line; the generator's `--help` prints exactly its Usage block. `test_generate_script_reference.sh` 52/0, `test_skill_paths.sh` 298/0, `test_checkpoint_269.sh` 43/0, `test_records_write_gate.sh` 68/0 (the suites `suites_for_files.sh` names for the generator, run one at a time); `--check` exit 0; `--write` leaves no diff; shellcheck clean on the changed code. Old-table rows token-diffed against headers: no lost detail found (remaining tokens are usage-string formatting or live in background_checks.md). design.md change-log row 1613 matches `wc -l`. Cross-model: gemini and codex complete (EXIT=0).
+
+### Findings
+- [ ] (must-fix) A commit that only deletes a script skips `script-header-check` (pre-commit passes no deleted paths) and leaves a stale row; validate.yml does not run on PRs. Add `always_run: true` (the check takes ~0.06 s), update the hook comment and the design.md Rules row's "run only when ..." text, and the test-file note at lines 6-8 — `.pre-commit-config.yaml:85-91` (codex, Claude adversarial)
+- [ ] (must-fix) docs/design.md line citations now off by the inserted header lines: `register_project.sh` lines 825-829 (now 827-831) at :565; `progress_append.sh` lines 78, 93-94, 107-108 (+1) at :673 and :786; `review_progress.sh` 163-165, 366-376 (+4) at :673; Table 1's Lines column (worktree_create +41, merge_pr +28, worktree_enter +12, worktree_remove +11, dispatch_phase +4, worktree_list +4, _project_registry +3, gh_create_pr +2, agent +3) at :662-671. Re-derive them — `docs/design.md:565,662-673,786` (gemini, lead)
+- [ ] (suggestion) `--check` reads the reference from the index but script headers from the working tree; inside the hook pre-commit's stash makes them agree, but a direct `--check` (and the audit-workspace step that relies on it) can judge a mixed snapshot. Read the script blobs from the same index in git mode, or say so in the convention — `.agent/scripts/generate_script_reference.sh:315,383` (gemini, codex)
+- [ ] (suggestion) Bare `<placeholder>` tokens in summaries render as HTML and vanish on GitHub: `<ref>`, `<issue>`, `<base>`, `<key>`, `<target>`, `<name>`; wrap them in backticks in the headers and regenerate (or escape `<` in `render()`) — `.agent/knowledge/script_reference.md:26,33,41,52,53,70` (gemini, codex)
+- [ ] (suggestion) "The other keys (build, test, ...)" reads as the full list but `_project_registry.sh:901` has more; say "for example" — `.agent/scripts/project_setting.sh:98-100` (Claude adversarial)
+- [ ] (suggestion) "Used by /run-issue and /start-task" copied from the old row; seven skills use it — `.agent/scripts/session_root.sh` header end (Claude adversarial)
+- [ ] (suggestion) dashboard.sh `--help` now opens with "Summary: ..." in place of its "Agent Workspace Dashboard" title; restore a title line inside the printed range if wanted — `.agent/scripts/dashboard.sh:42` (lead)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:08 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 2 of 3)
+
+**Branch**: feature/issue-711 at `f7599be7`
+**Addressed**: Local Review (Pre-Push) at `9564d88e` (2026-12-07 15:03 -05:00)
+**Commits**: f7599be7
+
+### Actions
+- [x] (must-fix) script-header-check is `always_run: true`, and its `files:` filter is removed. The hook comment, the design.md Rules row ("run on every commit") and the test-file notes match. New tests: a sandbox commit that only deletes a script is refused while its row is stale and passes once the reference is regenerated, and the real config's stanza is pinned as always_run with no files: — `.pre-commit-config.yaml:80-89`
+- [x] (must-fix) The design.md citations the added header lines moved are re-derived. I mapped each cited line from main (0ccc94ab) to the branch with a diff and checked that the code at the new line is the code the text describes. `register_project.sh` 825-829 is now 827-831. Table 1 is updated: worktree_create, enter/remove, merge_pr, dispatch_phase, gh_create_pr, worktree_list, _project_registry and `agent`; the run-issue SKILL.md lines are unchanged. The no-branch list is now review_progress 167-169 and 370-380, progress_append 79, 94-95 and 108-109. The records passage's progress_append lines are 108-109. `adapter` line 90 is unchanged (`_WORKSPACE_ONLY_SYNC_TYPE`). The change-log row says so. — `docs/design.md:565,662-673,786`
+- [x] (suggestion) In a checkout, `--check` and `--lint` now read the script headers from the index, as the reference already was, through one `git cat-file --batch`. An unmerged path is an error. `--write` still reads the working copies of tracked files, since it runs before staging. Tests: a working copy that lost its header passes while the staged copy has one, the reverse fails, `--write` reads the working copy, and staging both passes. The usage text (help range now lines 12-22, checked with `--help`), the convention and audit-workspace step 3 say so — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The six summaries with placeholders now put them in backticks. `render()` also writes a `<` outside a code span as `&lt;`, with a test and a line in the convention. The reference has no bare `<` left — `.agent/knowledge/script_reference.md`
+- [x] (suggestion) project_setting.sh now says every key and its rules are in `_project_registry.sh`'s header, and names the keys its own header does not describe. I checked that the registry header names all 23 keys in `_PROJECT_FILE_KEYS` — `.agent/scripts/project_setting.sh:98-100`
+- [x] (suggestion) session_root.sh now names its real callers, found by grep: the skills run-issue, start-task, onboard-project, audit-project, research and design-discussion, and the scripts sitrep_root.sh, registration_verify.sh and project_integration_audit.sh — `.agent/scripts/session_root.sh`
+- [x] (suggestion) dashboard.sh's header keeps the Summary line and has its old title and description back. Its `--help` awk skips the Summary line and the bare `#` after it, so the help is byte-identical to before the branch — `.agent/scripts/dashboard.sh:42`
+
+Found, not fixed: the records passage's `merge_pr.sh` line citations (design.md lines 776-792: PKG_OWN_REL 649-672, 848-872, 313-358, 1611/1628 and others) were already off on main at 0ccc94ab, before this branch. Re-deriving them means re-reading each claim against merge_pr.sh, so they are left for a docs-drift pass; the change-log row names them.
+
+One fix commit, not one per finding: the generator test file, the convention and design.md each carry changes from several findings.
+
+`--help` re-checked for agent, check_branch_updates, project_setting and dashboard: identical to before the branch. session_root prints its whole header, so it shows the Summary line and the new caller list.
+
+Checks, run one at a time:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: `exit 0`
+- `tests/test_generate_script_reference.sh`: `Results: 59 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
+- `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:11 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a563ab63bd25eb67f, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `de96687e`
+**Base**: origin/main
+**Depth**: Deep (reason: whole-branch classification, 87+ files incl. .pre-commit-config.yaml, a skill and docs/design.md; fix-round re-review)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 2), not rising — fix and ship rather than another full round
+
+All 7 round-1 actions verified in f7599be7: `always_run: true` with no `files:` (yamllint clean); design.md Table 1, :565, :673 and :786 citations spot-checked against the code at the new lines (shifts match the added header lines; change-log row 1613 = `wc -l`); headers read from the index in `--check`/`--lint`; `&lt;` escaping (sandbox: `a <x> \`<y>\` b` renders `a &lt;x> \`<y>\` b`); project_setting, session_root and dashboard headers. The adversarial pass found no wrong pass: `git commit --only`, `commit -a`, a linked worktree, partial staging, unmerged paths, symlinks/submodules, CRLF and the 0.07 s cost all behave. Tests, one at a time: test_generate_script_reference 59/0, test_skill_paths 298/0, test_checkpoint_269 43/0, test_records_write_gate 68/0; `--check` exit 0; `--write` leaves no diff; shellcheck clean. Cross-model: codex complete; gemini failed (empty response, a headless Bash tool call auto-denied).
+
+### Findings
+- [ ] (must-fix) The convention says "`--write` reads the working copies, so it runs before staging", but `--write` takes its file list from the index, so a new (or renamed) script not yet `git add`ed gets no row and the documented order fails the hook. Say to `git add` a new or renamed script before `--write` (or have `--write` include untracked in-scope files), and add a test for the new-script flow — `.agent/knowledge/script_header_convention.md:82-83`, `.agent/scripts/generate_script_reference.sh:356-368` (Claude adversarial, codex)
+- [ ] (suggestion) In a checkout, a failed `git ls-files` falls back to the disk scan, so `--lint` can pass and `--write` can include untracked files; report an index error instead — `.agent/scripts/generate_script_reference.sh:357` (codex)
+- [ ] (suggestion) The `&lt;` split treats ``` `` ``` as an empty span, so a double-backtick span (RST docstrings use them; `_plan_approach.py`, `progress_read.py`) gets `&lt;` inside the code; match equal-length backtick runs and test it — `.agent/scripts/generate_script_reference.sh:344-347` (codex, Claude adversarial)
+- [ ] (suggestion) A missing blob makes `read_blobs` end in a `ValueError` traceback (fails closed, no message); handle `<sha> missing` and short output as a named error — `.agent/scripts/generate_script_reference.sh:176-187` (Claude adversarial)
+- [ ] (suggestion) An intent-to-add entry (`git add -N`) reads as the empty blob, so `--check` reports "no header" for a file with one, though the file is not in the commit; skip such entries or name them — `.agent/scripts/generate_script_reference.sh:149-165` (Claude adversarial, lead reproduced)
+- [ ] (suggestion) The plan's step 3 still says the hook's `files:` needs no edit; record the `always_run` deviation and why — `.agent/work-plans/issue-711/plan.md:32` (codex)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:14 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 3 of 3)
+
+**Branch**: feature/issue-711 at `038fb510`
+**Addressed**: Local Review (Pre-Push) at `de96687e` (2026-12-07 15:11 -05:00)
+**Commits**: 741ccea3, 038fb510
+
+### Actions
+- [x] (must-fix) `--write` now also reads untracked in-scope files git does not ignore (`git ls-files --others --exclude-standard`) and intent-to-add files, so a new script gets its row before its first `git add`. The documented order (write, then stage both) is now true. An ignored scratch file is left out. The test covers a new script end to end: write, stage both, `--check` passes, and an ignored `*.orig` gets no row. The convention and the usage text describe the flow (help range now lines 12-23, checked with `--help`) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [x] (suggestion) In a checkout, a failed git listing stops the run with "cannot read git's index" instead of scanning the disk. Tested with a corrupt `.git/index` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The `&lt;` escaping follows CommonMark code spans: a span closes at the next backtick run of the same length, so a ``double`` span holding a single backtick stays code, and an unclosed backtick is text. Tested in the row-shape case — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `read_blobs` handles a "missing" answer and output that is cut short. The file is named with the fix (`git fsck`, or stage it again) and there is no traceback. Tested by deleting a staged loose object — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `--check` and `--lint` leave out intent-to-add entries; `--write` reads their working copy. Why skip rather than read the working copy: the entry is the empty-blob placeholder and a commit does not hold its content, so the index-based checks judge only what a commit holds, the same rule as everywhere else. They are found through `git --no-optional-locks status --porcelain=v2` (`.A`). Tested — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) The plan's step 3 now records the switch from the `files:` filter to `always_run`, and why — `.agent/work-plans/issue-711/plan.md`
+
+All seven new cases fail against the previous generator (`f7599be7`), checked on a scratch copy.
+
+Checks, run one at a time:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: `exit 0`
+- `tests/test_generate_script_reference.sh`: `Results: 65 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `tests/test_checkpoint_269.sh`: `test_checkpoint_269: 43 passed, 0 failed`
+- `tests/test_records_write_gate.sh`: `test_records_write_gate: 68 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 15:15 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a563ab63bd25eb67f, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-711 at `0c1da7b1`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's six findings and the fix diff 741ccea3, 038fb510.
+
+All six round-2 findings are fixed. (1) `--write` adds untracked, non-ignored in-scope files and the convention says so; sandbox: new script, `--write`, `git add -A`, `--check` exits 0. (2) A failed index listing is a hard "cannot read git's index" error, no disk fallback. (3) `escape_outside_code` follows CommonMark backtick runs; checked ``` ``<n> ` x`` ```, an unclosed run, a longer-run skip and the existing rows. (4) A missing blob is a named error. (5) Intent-to-add entries are left out of `--check`/`--lint` (sandbox exit 0). (6) The plan records the `always_run` deviation. Checks: test_generate_script_reference 65/0; `--check` exit 0; `--write` leaves no diff; `--help` prints the full Usage block (lines 12-23); shellcheck clean.
+
+### Findings
+- [ ] (suggestion) The drift message says only "Run --write and stage the result". After `--write` picks up an untracked or intent-to-add script, staging only the reference keeps failing with the same message (sandbox: `git add -N i.sh`, `--write`, stage the reference, `--check` exits 1). Add "and any new script" to the message — `.agent/scripts/generate_script_reference.sh` (drift message)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, with 0 must-fix and 1 suggestion)
+**After**: publish
+**Decision**: publish
+
+The suggestion is the stale-reference message: it should add "and any new script". It is carried into the PR-mode pass together with the cold read's findings, so one more fix and review cycle covers both.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:17 -05:00
+**By**: claude-code (claude-opus-5-5), cold read
+**Verdict**: approved
+
+**PR**: #715 at `be3ceadb`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions by the lead: no tracked symlink exists in scope, and sparse checkouts are not used here. Lead checks: test_generate_script_reference.sh 65 passed, 0 failed; --check passes on this checkout; script diffs change only comments, apart from dashboard.sh's help awk, which still prints the right help; no script prints help by fixed line numbers except generate_script_reference.sh, whose range 12-23 matches its usage block; 8 sampled summaries match the code.
+
+### Findings
+- [ ] (suggestion) --write leaves out a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script, so the hook rejects the commit until the script is staged and --write is run again (codex) — `.agent/scripts/generate_script_reference.sh:459`
+- [ ] (suggestion) In a sparse checkout, --write drops rows for tracked scripts not on disk while --check still expects them from the index (codex) — `.agent/scripts/generate_script_reference.sh:462`
+- [ ] (suggestion) The backtick scanner does not treat a backslash-escaped backtick as escaped, so a `<name>` after it can be left unescaped (codex) — `.agent/scripts/generate_script_reference.sh:380`
+- [ ] (suggestion) The convention says untracked files are out of scope, but --write includes untracked files git does not ignore. Because of this, an unstaged new or scratch script causes a drift failure, and the hook's message ("run --write and stage the result") does not fix it. State the scope per mode, and name the untracked file in the drift message (codex plus lead) — `.agent/knowledge/script_header_convention.md:15`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:18 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #715 at `7984f72`
+**Sources**: 2 (Local Review (Pre-Push) @ `0c1da7b` covers head via bookkeeping, Local Review @ `be3cead` covers head via bookkeeping; no PR reviews, no comments; CI run 47909366116 in progress)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ 0c1da7b + Local Review @ be3cead, same defect from two local reads) The drift message says only "stage the result"; after --write picks up an untracked or intent-to-add script, staging only the reference keeps failing. Say "and any new script", and name the untracked file; state the scope per mode in the convention (it says untracked files are out of scope, but --write includes them) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [x] (suggestion, Local Review @ be3cead) --write drops a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script; --check then rejects until it is staged — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ be3cead) Sparse checkout: --write drops rows for skip-worktree tracked scripts missing on disk while --check expects them from the index; read those from the index — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ be3cead) escape_outside_code does not treat a backslash-escaped backtick as escaped, so a following `<name>` can be left unescaped — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (4 valid suggestions, all mechanism, each cheap to fix)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:22 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**PR**: #715 at `78b49f1e`
+**Addressed**: Integrated Review at `7984f72` (2026-12-07 15:18 -05:00)
+**Commits**: 75aa5053, 57562720, 78b49f1e
+
+### Actions
+- [x] Drift message says to stage any new script and lists each untracked or intent-to-add script in scope; the convention states each mode's files (`--write` versus `--check`/`--lint`) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md` (78b49f1e)
+- [x] `--write` takes every tracked path whose working copy is a regular file, whatever its staged mode, so a symlink or submodule entry now a script keeps its row and `--check` agrees once staged — `.agent/scripts/generate_script_reference.sh` (57562720)
+- [x] `--write` reads a skip-worktree entry's header from the index (sparse checkout) — `.agent/scripts/generate_script_reference.sh` (57562720)
+- [x] A backslash-escaped backtick opens no code span in `escape_outside_code` — `.agent/scripts/generate_script_reference.sh` (75aa5053)
+
+### Checks
+- Each new test failed against the code before this pass (7 failures there, 6 new cases plus (h) from running outside the checkout) and passes now.
+- `pre-commit run script-header-check --all-files`: Passed
+- `generate_script_reference.sh --check`: exit 0
+- `tests/test_generate_script_reference.sh`: Results: 71 passed, 0 failed
+- `tests/test_skill_paths.sh`: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:23 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #715 at `ac37b663`
+**Depth**: Standard (reason: fix-round re-review of 75aa5053, 57562720, 78b49f1e; no cross-model reviewers, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+All four Integrated Review findings are fixed correctly. Checks: test_generate_script_reference.sh 71 passed, 0 failed; --check exit 0 on this checkout. In a scratch clone's linked worktree: a header edit then --write, stage and commit passes --check at each step; a new untracked script fails --check with the reference alone staged and passes once the script is staged; a skip-worktree script removed from disk keeps its row (--write changes nothing, --check passes); a path staged as a symlink and now a regular script gets its row and --check agrees once staged; `\`a <name>` renders `&lt;name>` while `\\` before a real span still opens it. Usage range 12-24 matches the header. Cross-model: skipped, per handoff.
+
+### Findings
+- [ ] (suggestion) The drift message's "Not staged yet (--write counts them)" list includes an untracked symlink, which --write does not count and --check never needs; filter unstaged_new() with on_disk() — `.agent/scripts/generate_script_reference.sh:250`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #715 at `95ed604b`
+**Sources**: 1 (Local Review @ `95ed604b`; no GitHub reviews or comments exist on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+- [x] (suggestion, Local Review @ `95ed604b`) The drift message's "Not staged yet" list names an untracked symlink, which `--write` does not count (`write_scope` gates untracked and intent-to-add paths with `on_disk()`, `unstaged_new()` does not). Valid: filter `unstaged_new()` with `on_disk()` — `.agent/scripts/generate_script_reference.sh` (line 250), with a test for an untracked symlink
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (1 valid suggestion: a one-line filter plus a test)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:25 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent afdda85f63d71ebdf, resume 1 of 3)
+
+**PR**: #715 at `1a6b8d70`
+**Addressed**: Integrated Review at `95ed604b` (2026-12-07 15:25 -05:00)
+**Commits**: 1a6b8d70
+
+### Actions
+- [x] `unstaged_new()` filters with `on_disk()`, so the drift message's "Not staged yet" list no longer names an untracked symlink `--write` gives no row — `.agent/scripts/generate_script_reference.sh:250` (1a6b8d70)
+
+### Checks
+- The new untracked-symlink case failed against the code before the fix (Results: 71 passed, 1 failed) and passes now.
+- `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
+- `generate_script_reference.sh --check`: exit 0
+- `pre-commit run script-header-check --all-files`: Passed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:26 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a48cbcf6b69f98221, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #715 at `64150091`
+**Depth**: Light (reason: the fix commit 1a6b8d70 only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+unstaged_new() now applies the same on_disk() filter as write_scope, so the drift list names only what --write gives a row. The (e) case adds an untracked symlink and asserts it is not named. Checks: test_generate_script_reference.sh 72 passed, 0 failed; --check exit 0. Static analysis: shellcheck not installed here, so not run (pre-commit's shellcheck hook covers the test file).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:40 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5fce231f94ac4c26, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #715 at `b88f138d`
+**Sources**: 1 (Local Review @ `64150091`, Light, approved, 0 findings; no GitHub reviews or comments on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+No open findings. The earlier suggestion (the "Not staged yet" list named an untracked symlink) was fixed in 1a6b8d70: `unstaged_new()` now filters with `on_disk()` (generate_script_reference.sh:257), and a test covers the case.
+
+### False positives
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:43 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent afdda85f63d71ebdf, resume 2 of 3)
+
+**PR**: #715 at `b398e4dc`
+**Addressed**: CI failure at `95ed604b` (run 47911009183: `test_script_tests_hook_scope.sh`, 480 passed, 1 failed)
+**Commits**: b398e4dc
+
+### Actions
+- [x] `test_generate_script_reference.sh` derives the real repo root without a ROOT_READERS entry. It now declares `.pre-commit-config.yaml` (the always_run stanza pin, which it needs to read from the real file), `.agent/scripts` and `.agent/knowledge` (case (h)'s `--check` on this checkout). `.pre-commit-config.yaml` was added to LITERAL_FILE_PREFIXES so it is checked as a file — `.agent/scripts/tests/test_script_tests_hook_scope.sh` (b398e4dc)
+
+### Checks
+- `tests/test_script_tests_hook_scope.sh`: test_script_tests_hook_scope: 489 passed, 0 failed
+- `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
+- `tests/test_skill_paths.sh`: test_skill_paths: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:44 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a48cbcf6b69f98221, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #715 at `f4b29d55`
+**Depth**: Light (reason: the fix commit b398e4dc only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+The ROOT_READERS entry matches what test_generate_script_reference.sh reads outside its sandbox: `.pre-commit-config.yaml` (line 477, the always_run pin) and, through case (h)'s `--check` on this checkout, the `.agent/scripts` headers (EXTRA lies under it too) and `.agent/knowledge/script_reference.md` (the convention path there is only printed, not read). Every other generator run uses `--root` on a temp tree. LITERAL_FILE_PREFIXES is matched by exact string equality, so adding `.pre-commit-config.yaml` affects only a prefix that is exactly that file: the file is checked as-is instead of as a `<prefix>/coverage-probe.txt` directory, and no other suite's directory prefixes change. Checks: test_script_tests_hook_scope.sh 489 passed, 0 failed (including the new suite's entry, coverage and derived-map lines).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:50 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5fce231f94ac4c26, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #715 at `7885f417`
+**Sources**: 1 (Local Review @ `f4b29d55`, Light, approved, 0 findings; no GitHub reviews or comments on the PR)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+### Findings
+No open findings. The CI failure of run 47911009183 on `95ed604b` (`test_script_tests_hook_scope.sh`) was answered in b398e4dc, which gives `test_generate_script_reference.sh` its ROOT_READERS entry; the suite reports 489 passed, 0 failed. Run 47914777753 on `f4b29d55` was still in progress when triaged, so CI stays pending.
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 16:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" for PR #715. Full CI passed on f4b29d55: validate.yml run 47914777753 (Lint with all suites, Adapter Contract, Documentation). The only commits after it are records.

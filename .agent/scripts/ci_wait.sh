@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/ci_wait.sh
+# Summary: Print whether a root's pull-request merges wait for CI: its resolved ci_wait, wait or never
+#
 # Print whether a root's pull-request merges wait for CI (issue 550): its
 # resolved `ci_wait`, `wait` (the default) or `never`. Read-only. The issue
 # loop runs it to decide whether its own CI holds apply (run-issue steps 4

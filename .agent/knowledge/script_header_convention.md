@@ -12,16 +12,19 @@ Every file directly in `.agent/scripts/` and every file directly in
 `.agent/scripts/lib/` (not its subfolders), executable or not (`pr_start.py`
 and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` and
 `.agent/scripts/tests/suites_for_files.sh`. Left out: dot files, `*.pyc`,
-`__pycache__`, symlinks, files git does not track (a scratch copy or a
-`*.orig`), the pending list `script_header_pending.txt`, and everything
-else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
-lists the suites).
+`__pycache__`, symlinks, files git ignores (a `*.orig`), and everything else
+under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner lists
+the suites). In a git checkout a file git does not track counts for
+`--write` but not for `--check` or `--lint` until it is staged; [Keeping the
+reference current](#keeping-the-reference-current) gives each mode's files.
 
 A file name in scope is UTF-8 and has no `|`, backtick or control character
 (below 0x20, or 0x7f), which the table cannot show; a summary has no control
-character either (a tab, or an escape such as `\n` in a docstring). A `|` in
-a summary is escaped in the table; one already written as `\|` is left as it
-is.
+character (below 0x20, or 0x7f) either, and is valid UTF-8 (a docstring escape
+such as `\ud800` is not). A `|` in a summary is escaped in the table; one
+already written as `\|` is left as it is. A `<` outside a code span is written
+`&lt;`, so a placeholder still shows; put command lines and paths with
+placeholders in backticks.
 
 ## Shell and extensionless scripts
 
@@ -77,20 +80,26 @@ After changing a header, run:
 bash .agent/scripts/generate_script_reference.sh --write
 ```
 
-and stage `.agent/knowledge/script_reference.md` with the script. A merge
-conflict in the reference is resolved the same way: take either side and
-re-run the generator. `--check` (what the hook runs) checks the headers and
-that the reference matches them; `--lint` checks the headers only.
+and stage `.agent/knowledge/script_reference.md` with the script, and any
+new script too. A merge conflict in the reference is resolved the same way:
+take either side and re-run the generator.
 
-## The pending list (until issue 711 part 2)
+The two kinds of run take different files in a git checkout:
 
-`.agent/scripts/script_header_pending.txt` names the files that have no header
-yet. A listed file without a header passes; a listed file that has a header,
-does not exist, is outside the scope above, is listed twice or is not in the
-list as committed at HEAD (or at MERGE_HEAD while a merge is concluded) fails,
-so the list only shrinks. A new script is never added to it, and a list that
-names no file fails (delete the file instead). In a checkout the list counts
-only while it is in the index, so a copy left on disk after `git rm --cached`
-does not. While the list exists the reference is still the hand-written table
-and `--write` refuses; part 2 adds the headers, deletes the list and generates
-the reference.
+- `--write` runs before staging, so it reads the working copies: of every
+  file git tracks whose working copy is a regular file (one staged as a
+  symlink or submodule counts once it is a regular script), of a file added
+  with `git add -N`, and of a new script git does not track yet (an untracked
+  file git ignores, such as a `*.orig`, is left out). A new script gets its
+  row before its first `git add`. A file a sparse checkout leaves off the
+  disk (skip-worktree) is read from the index.
+- `--check` (what the hook runs, on every commit) checks the headers and
+  that the reference matches them; `--lint` checks the headers only. Both
+  read the index, what is staged, so a header edit, a new script or a
+  regenerated reference counts once it is staged. Untracked files and files
+  added with `git add -N` are left out until they are added, and an index git
+  cannot read stops the run. When the reference does not match, `--check`
+  names each untracked or `git add -N` script it finds, since `--write` gave
+  it a row that only staging it makes true.
+
+Outside a checkout all three read the files on disk.

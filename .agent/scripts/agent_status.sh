@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/agent_status.sh
+# Summary: Set, show or clear this terminal's two status lines (the work, and its state) for the optional status line
+#
 # Set, show or clear this terminal's two status lines (issue 649): line 1
 # the work in plain words, line 2 the state. Part of the optional status
 # line of the user tier (user_tier_install.sh --status-line); the

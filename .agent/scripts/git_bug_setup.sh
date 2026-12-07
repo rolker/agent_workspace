@@ -1,5 +1,5 @@
 #!/bin/bash
-# Configure git-bug identity and GitHub bridge for the workspace repo.
+# Summary: Configure the git-bug identity and GitHub bridge for the workspace repo (idempotent, optional)
 #
 # Idempotent: safe to re-run. Failures warn but don't exit non-zero
 # (git-bug is optional infrastructure).

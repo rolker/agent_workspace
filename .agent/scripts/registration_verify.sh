@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/registration_verify.sh
+# Summary: Read-only static gate for a registered project: entry, type, settings file, adapter validate, and the user tier
+#
 # The static gate for a registered project (issue #332): is its
 # registration complete and usable? register_project.sh runs it after
 # writing the registry line and the settings file, before it runs the

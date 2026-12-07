@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/tests/suites_for_files.sh
+# Summary: Print which test_*.sh suites a set of changed files can affect (ALL when in doubt), for run_script_tests.sh --files
+#
 # Which .agent/scripts/tests/test_*.sh suites a set of changed files can
 # affect (issue #410). run_script_tests.sh calls it in `--files` mode, the
 # mode the validate-script-tests pre-commit hook uses, so a commit runs

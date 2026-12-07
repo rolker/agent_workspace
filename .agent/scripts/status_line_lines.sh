@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/status_line_lines.sh
+# Summary: Draw this terminal's two status lines from Claude Code's status line JSON on stdin, a colour per state
+#
 # Draw this terminal's two status lines (issue 649), the ones
 # agent_status.sh writes, with a colour per state. Part of the optional
 # status line of the user tier (user_tier_install.sh --status-line).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generate_make_skills.sh — Generate Claude Code slash commands from Makefile targets
+# Summary: Generate the `/make_<target>` Claude Code slash commands from the Makefile's .PHONY targets
 #
 # Parses the Makefile's .PHONY line and help text to create a /make_<target> skill
 # for each target. Generated skills live in .claude/skills/make_<target>/SKILL.md

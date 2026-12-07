@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # .agent/scripts/register_session_root.sh
+# Summary: Register the folder this session was started in, from that session, through register_project.sh --skip-run
+#
 # Register the folder this session was started in, from that session
 # (#466, ADR-0021). `/agent-workspace:onboard-project`, run in a session
 # started in a folder that is not registered, uses it to register the
@@ -83,6 +85,8 @@
 # so make its own build command runnable by the promoted build.sh, without
 # him seeing the full command. The prompt is a gate, not the yes:
 # onboard-project asks his yes in text before the real call.
+#
+# Run by /onboard-project step 1.
 
 set -uo pipefail
 
