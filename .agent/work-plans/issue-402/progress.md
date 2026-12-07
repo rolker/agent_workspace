@@ -521,3 +521,24 @@ Not done here (plan step 11, host's): the closing note on #402 (script table to 
 ### Checks
 - `check_design_anchors.sh`: exit 0, no findings (Identity anchor resolves); the design-anchors hook passed on 3cf61970. File stays 1610 lines.
 - All six fixes are in one commit because they all edit the same register table and change-log row. Commits were made with SKIP=validate-script-tests; every other hook ran. No full pass, no suites. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `881c942c`
+**Base**: origin/main
+**Depth**: Standard (reason: 74 changed lines, Decision register cells; round 2 re-review of the whole diff)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: continue — round 2: 1 must-fix include a design/correctness concern (not mechanical)
+
+### Findings
+- [ ] (must-fix) 0009 stays `in force` while its cell now calls repos-manifest "the Makefile's deliberate exception to tier 1". The register (design.md 1311-1313) allows `in force` only when nothing contradicts the ADR, or with an owner-decided note. ADR-0009 tier 1 says a persistent tool goes in requirements.txt. The only source for "deliberate" is the agent-written Makefile comment (209-211, from #675), and #675's review recorded ADR-0009 only as ".venv, no bare pip". Needs the owner's call: (a) he confirms the make-target install as his decision, cited in the note; (b) the Standing becomes `superseded in practice` (a Standing change, against this PR's "no Standing value changed"); or (c) the cell drops the "exception" claim and keeps only the fact. Also, "tier 1" is undefined in the register (adversarial, gemini) — `docs/design.md:1332`, `docs/design.md:1556`
+- [ ] (suggestion) 0006 Section: three reviewers prefer Instruction layers (AGENTS.md as the shared, always-loaded file is ADR-0006's core; the plan named it). Identity resolves and covers the adapter files, so this is not untrue. Pick one, or name both, and state the plan deviation in the PR body (gemini, codex, adversarial) — `docs/design.md:1329`
+- [ ] (suggestion) 0011 Standing reads as one fallback chain. In the adapter, `--project` selects by registered name and errors on an unknown name. Discovery from `--from <dir>` or else the cwd, inside a registered root or its `worktrees=` folder, runs only without `--project`. Split the two paths (codex, gemini) — `docs/design.md:1334`
+- [ ] (suggestion) Notes on today's state sit unmarked in the Decision column (0006, 0009, 0021). 0004 and 0005 mark theirs "(note, 2026-12)". 0006 now half-contradicts its own first clause. Mark them the same way (adversarial) — `docs/design.md:1329`
+- [ ] (suggestion) 0009 Section still says `#decision-register` ("no section carries this ADR"), but Registry and adapters (design.md 620-631) now describes the pinned `.venv` install (adversarial) — `docs/design.md:1332`
+- [ ] (suggestion) 0021: `--manifest-path` and `--manifest-ref` came in #615 (`register_session_root.sh` 24-26; ADR-0021's note cites "#503 part 2 and #615"), so "(#503)" should read "(#503, #615)" (adversarial) — `docs/design.md:1342`
