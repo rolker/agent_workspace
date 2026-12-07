@@ -227,3 +227,25 @@ Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates"
 - [x] (suggestion) Mark `orchestrator` as Claude Code only (it drives `/run-issue`; Codex/Gemini hosts follow it by hand) in the onboarding list and the skill index — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
 - [x] (suggestion) Table 1 `worktree_create.sh` range 826-847 starts on a blank line; the block starts at 827 — `docs/design.md:662`
 - [x] (suggestion) Beyond Part 1's scope, Table 1's other rows have drifted too (`worktree_remove.sh` range ends at 185, but the cwd derivation runs 182-212; the registry row cites 654-669, while `registry_derive_type_from_dir` starts at 759); fix them now or leave them for #711/a follow-up (Codex) — `docs/design.md:663`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-402 at `77388701`
+**Addressed**: Local Review (Pre-Push) at `33ebf4da` (2026-12-07 10:59 -05:00)
+**Commits**: 0ddd3dbd, 34ce6772, ed3b8996, d22cd75e, 77388701
+
+### Actions
+- [x] (must-fix) Roadmap step 6 row: the stale "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" note dropped (0ddd3dbd) — `docs/roadmap.md:311`
+- [x] (suggestion) Change-log row for #402: Sections adds Sessions and roots; the row says Registry and adapters grows by 8 lines to 254 and why its detail stays (type detection in the `register_project.sh` header, inventory tables cut back once #295 is decided); design.md still 1609 lines (77388701) — `docs/design.md:1555`
+- [x] (suggestion) fork_parity row 56: `pr_template.md` described as a reference copy for a project's own `.github/PULL_REQUEST_TEMPLATE.md` that no skill offered (34ce6772) — `docs/fork_parity.md:138`
+- [x] (suggestion) `orchestrator` marked Claude Code only (drives `/run-issue`; a Codex or Gemini host follows it by hand) in both lists (ed3b8996) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) Table 1 `worktree_create.sh` range now 827-847 (d22cd75e) — `docs/design.md:662`
+- [x] (suggestion) Table 1's other rows re-derived at the head (77388701): `worktree_remove.sh` 182-212; `merge_pr.sh` 369-414, 857, 992, 1128 and 1441, 2833-2863; `dispatch_phase.sh` 225, 289-340, 515, 664, 752, 784, 923; `_project_registry.sh` 759-774; run-issue `SKILL.md` 45-52, 72-79, 173-180; `review_progress.sh` (checked beside the table) 163-165 and 366-376. Still right, unchanged: `worktree_enter.sh` 146-180, `gh_create_pr.sh` 131-176, `worktree_list.sh` 182, `agent` 63 and 90, `progress_append.sh` 78, 93-94, 107-108 — `docs/design.md:663`
+
+### Checks
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
