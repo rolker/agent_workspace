@@ -479,3 +479,23 @@ Part 2 of the plan (the PR body says Closes #402), one commit, `docs/design.md` 
 Checks: `check_design_anchors.sh` (workspace root): exit 0, no findings; the pre-commit `design-anchors` hook also passed on the commit. Commit made with SKIP=validate-script-tests; every other hook ran. No full pre-commit pass, no suites (none touched). No push.
 
 Not done here (plan step 11, host's): the closing note on #402 (script table to #711, thin adapters done in #661, the Ask First items for the owner).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `83c0a8c7`
+**Base**: origin/main
+**Depth**: Standard (reason: 74 changed lines, Decision register cells)
+**Must-fix**: 2 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) 0001 wording: the cell's "accepted ADRs are history, superseded, not edited beyond ADR-0008's addenda" reads as if every accepted ADR is superseded, and the change-log row restates it as "superseded ADRs are not edited"; ADR-0001 says accepted ADRs are superseded rather than edited, and ADR-0008 also allows typo fixes, which are not addenda. Say "superseded rather than edited, beyond what ADR-0008 permits" in both (gemini, adversarial) — `docs/design.md:1324`, `docs/design.md:1556`
+- [ ] (must-fix) 0011 Standing: "the cwd inside a registered directory, and nothing else" leaves out the root's `worktrees=` folder, wherever it lies, which the dispatcher also resolves (`.agent/scripts/adapter` 233-241); add "or its `worktrees=` folder" (codex) — `docs/design.md:1334`
+- [ ] (suggestion) Change-log row: say "no Standing value changed" (0011's Standing wording did change) and give 0011's order as `--project`, then `--from <dir>`, else the cwd (gemini, adversarial) — `docs/design.md:1556`
+- [ ] (suggestion) 0009: the Makefile calls the make-target install a deliberate exception to ADR-0009 tier 1 (Makefile 209-211; no line in requirements.txt). Name it as that exception, preferably in the Standing note the way 0007 does, and say the pin is the default (`REPOS_MANIFEST_SRC` installs an editable checkout) (adversarial, codex) — `docs/design.md:1332`
+- [ ] (suggestion) 0006 Section: Identity (design.md:1136-1141) is where the file says which CLIs have adapter files and which read AGENTS.md directly, and the #661 change-log rows were filed under it; it fits better than Instruction layers (adversarial) — `docs/design.md:1329`
+- [ ] (suggestion) 0011: the register_project.sh type-detection gap against ADR-0011, recorded in Part 1, could be noted in the cell so the register agrees with Registry and adapters (gemini) — `docs/design.md:1334`
