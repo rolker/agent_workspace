@@ -559,3 +559,11 @@ Part 1 merged as PR #712. The owner said "Yes" to starting Part 2. Refresh the p
 - F6: a lone-surrogate summary.
 - F7: the reference is read from disk.
 The plan must also keep closing keywords out of every commit message.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 13:52 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `c58ecae5`
+
+Part 2 is one PR: F4-F7 fixes with tests first, then verified header migration of the 74 pending scripts in area batches (removing each from the pending list), then deleting the list, regenerating the reference with the unconditional drift check, moving the test_skill_paths.sh assertion, and dropping the "until part 2" text in design.md, audit-workspace and the knowledge README.
