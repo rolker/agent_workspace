@@ -962,3 +962,10 @@ CI: run 47598734645 on 32412f6 (the head's code; dee2860 adds only progress.md),
 
 ### False positives
 - none
+
+## Checkpoint
+**When**: 2026-12-07 04:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**After**: merge
+**Decision**: merge
+**Decided-by**: owner ("Merge (Recommended)": merge, run make setup in the main checkout, close #674, post the #398 logs)
