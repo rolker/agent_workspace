@@ -67,7 +67,9 @@
 # user scope, and reaches every directory (skill_prefix.sh answers
 # agent-workspace: there).
 #
-# Used by /run-issue and /start-task.
+# Run by the skills /run-issue, /start-task, /onboard-project,
+# /audit-project, /research and /design-discussion, and by the scripts
+# sitrep_root.sh, registration_verify.sh and project_integration_audit.sh.
 
 # The issue's root, for --type project: --project <name> (a parent root
 # becomes its default or only instance). Without --project, in a project

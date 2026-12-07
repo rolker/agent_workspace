@@ -2,6 +2,10 @@
 
 # Summary: Unified workspace status: health checks, repository sync, git status, worktrees, GitHub PRs and issues
 #
+# Agent Workspace Dashboard
+# Unified workspace status: health checks, repository sync, git status,
+# worktree status, and GitHub PRs/issues.
+#
 # Usage:
 #   dashboard.sh [OPTIONS]
 #
@@ -39,7 +43,9 @@ while [[ $# -gt 0 ]]; do
         --skip-sync) SKIP_SYNC=true; shift ;;
         --skip-github) SKIP_GITHUB=true; shift ;;
         --help)
-            awk 'NR>1 && /^# Note: do not use/ {exit} NR>1 {sub(/^# ?/, ""); print}' "$0"
+            # The Summary line and the bare # after it are the reference's
+            # line, not help text (issue 711).
+            awk 'NR>1 && /^# Note: do not use/ {exit} /^# Summary:/ {skip=1; next} skip && /^#$/ {skip=0; next} NR>1 {skip=0; sub(/^# ?/, ""); print}' "$0"
             exit 0
             ;;
         *)

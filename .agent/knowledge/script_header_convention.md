@@ -20,7 +20,9 @@ A file name in scope is UTF-8 and has no `|`, backtick or control character
 (below 0x20, or 0x7f), which the table cannot show; a summary has no control
 character (below 0x20, or 0x7f) either, and is valid UTF-8 (a docstring escape
 such as `\ud800` is not). A `|` in a summary is escaped in the table; one
-already written as `\|` is left as it is.
+already written as `\|` is left as it is. A `<` outside a code span is written
+`&lt;`, so a placeholder still shows; put command lines and paths with
+placeholders in backticks.
 
 ## Shell and extensionless scripts
 
@@ -78,6 +80,9 @@ bash .agent/scripts/generate_script_reference.sh --write
 
 and stage `.agent/knowledge/script_reference.md` with the script. A merge
 conflict in the reference is resolved the same way: take either side and
-re-run the generator. `--check` (what the hook runs) checks the headers and
-that the reference as staged matches them (the file on disk outside a git
-checkout); `--lint` checks the headers only.
+re-run the generator. `--write` reads the working copies, so it runs before
+staging. `--check` (what the hook runs, on every commit) checks the headers
+and that the reference matches them; `--lint` checks the headers only. In a
+git checkout both read the index, what is staged, so a header edit or a
+regenerated reference counts once it is staged; outside a checkout they read
+the files on disk.

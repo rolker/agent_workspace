@@ -10,26 +10,29 @@
 # module docstring.
 #
 # Usage: generate_script_reference.sh (--write | --check | --lint) [--root <dir>]
-#   --write  rewrite the reference. Refused while any header is invalid.
+#   --write  rewrite the reference from the working copies (run it before
+#            staging). Refused while any header is invalid.
 #   --check  what the `script-header-check` pre-commit hook runs: every
-#            header valid, and the reference identical to what --write
-#            would write (in a git checkout, the staged reference). Prints
-#            the regenerate command on drift.
-#   --lint   the header checks only, no drift check.
+#            header valid, and the reference identical to what the headers
+#            generate. In a git checkout both are read from the index (what
+#            is staged), so a direct run judges what a commit would hold.
+#            Prints the regenerate command on drift.
+#   --lint   the header checks only (from the index too), no drift check.
 #   --root   the repository root; defaults to the checkout this script is in.
 #            The test suite points it at a temporary tree.
 #
 # Scope: every file directly in .agent/scripts/ and in .agent/scripts/lib/,
 # plus tests/run_script_tests.sh and tests/suites_for_files.sh, except
 # dot files, *.pyc, __pycache__ and symlinks; in a git checkout, only files
-# git tracks (an untracked scratch file is ignored).
+# git tracks (an untracked scratch file is ignored), and an unmerged path is
+# an error.
 #
 # Exit: 0 clean (or written), 1 a header or drift failure, 2 a usage error.
 
 set -euo pipefail
 
 usage() {
-    sed -n '12,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '12,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -127,41 +130,82 @@ if (
     GIT_ENV["GIT_INDEX_FILE"] = os.path.abspath(os.environ["GIT_INDEX_FILE"])
 
 
-def tracked():
-    """The paths git tracks under SCRIPTS, or None outside a git checkout."""
-    if not IN_GIT:
-        return None
-    listed = git("ls-files", "-z", "--", SCRIPTS)
+def wanted(rel):
+    """True for a path the convention covers, judged by its name alone."""
+    if rel in EXTRA:
+        return True
+    sub, _, name = rel.rpartition("/")
+    if sub not in (SCRIPTS, SCRIPTS + "/lib"):
+        return False
+    return not (name.startswith(".") or name.endswith(".pyc") or name == "__pycache__")
+
+
+def index_scope(errors):
+    """{rel: blob sha} for the regular files in scope in git's index, or
+    None when the index cannot be read. In a checkout the index is what a
+    commit holds, so the headers are read from it, as the reference is: a
+    direct run and the hook judge the same snapshot. A symlink (mode
+    120000) or a submodule is left out; an unmerged path is an error."""
+    listed = git("ls-files", "-s", "-z", "--", SCRIPTS)
     if listed.returncode != 0:
         return None
-    # fsdecode, as os.listdir does, so a non-UTF-8 name still matches.
-    return set(p for p in os.fsdecode(listed.stdout).split("\0") if p)
+    blobs = {}
+    unmerged = set()
+    for entry in os.fsdecode(listed.stdout).split("\0"):
+        if not entry:
+            continue
+        meta, _, rel = entry.partition("\t")
+        mode, sha, stage = meta.split()
+        if not wanted(rel):
+            continue
+        if stage != "0":
+            unmerged.add(rel)
+            continue
+        if mode in ("100644", "100755"):
+            blobs[rel] = sha
+    for rel in sorted(unmerged):
+        errors.append("%s is unmerged in the index; resolve the conflict first" % rel)
+    return blobs
 
 
-def in_scope():
+def read_blobs(blobs):
+    """{sha: bytes} for the given blob shas, in one `git cat-file --batch`."""
+    shas = sorted(set(blobs.values()))
+    if not shas:
+        return {}
+    out = subprocess.run(
+        ["git", "-C", ROOT, "cat-file", "--batch"], env=GIT_ENV,
+        input=("\n".join(shas) + "\n").encode(),
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+    ).stdout
+    data, pos = {}, 0
+    for _ in shas:
+        nl = out.index(b"\n", pos)
+        sha, kind, size = out[pos:nl].decode().split()
+        size = int(size)
+        data[sha] = out[nl + 1:nl + 1 + size]
+        pos = nl + 1 + size + 1
+    return data
+
+
+def disk_scope():
+    """{rel: None} for the regular files in scope on disk (not a checkout)."""
     paths = []
     for sub in (SCRIPTS, SCRIPTS + "/lib"):
         full = os.path.join(ROOT, sub)
         if not os.path.isdir(full):
             continue
         for name in os.listdir(full):
-            rel = sub + "/" + name
-            if name.startswith(".") or name.endswith(".pyc") or name == "__pycache__":
-                continue
-            paths.append(rel)
+            paths.append(sub + "/" + name)
     paths.extend(EXTRA)
-    known = tracked()
-    keep = []
+    keep = {}
     for rel in paths:
         full = os.path.join(ROOT, rel)
-        # A symlink could pull in a file from outside the tree; in a checkout,
-        # an untracked file (a *.orig, a scratch copy) is not part of a commit.
-        if os.path.islink(full) or not os.path.isfile(full):
+        # A symlink could pull in a file from outside the tree.
+        if not wanted(rel) or os.path.islink(full) or not os.path.isfile(full):
             continue
-        if known is not None and rel not in known:
-            continue
-        keep.append(rel)
-    return sorted(keep)
+        keep[rel] = None
+    return keep
 
 
 PYTHON = re.compile(r"^python[0-9.]*$")
@@ -258,10 +302,13 @@ def read_shell(text):
     return summary, sourced, None
 
 
-def read_header(rel):
+def read_header(rel, raw):
+    """raw: the file's bytes from the index, or None to read it from disk."""
     try:
-        with open(os.path.join(ROOT, rel), encoding="utf-8") as handle:
-            text = handle.read()
+        if raw is None:
+            with open(os.path.join(ROOT, rel), "rb") as handle:
+                raw = handle.read()
+        text = raw.decode("utf-8")
     except UnicodeDecodeError:
         return None, False, "is not UTF-8 text"
     except OSError as exc:
@@ -292,6 +339,12 @@ def render(rows):
     for rel, summary, sourced in rows:
         # Escape each bare `|`; one already written `\|` stays as it is.
         cell = re.sub(r"(?<!\\)\|", r"\\|", summary)
+        # A bare `<word>` outside a code span is an HTML tag to a Markdown
+        # renderer and vanishes; write the `<` as an entity there.
+        cell = "".join(
+            part if part.startswith("`") else part.replace("<", "&lt;")
+            for part in re.split(r"(`[^`]*`)", cell)
+        )
         if sourced:
             cell += " **(source)**"
         out.append("| `%s` | %s |" % (rel, cell))
@@ -299,10 +352,25 @@ def render(rows):
 
 
 def main():
-    scope = in_scope()
     errors = []
+    scope = index_scope(errors) if IN_GIT else None
+    if scope is None:
+        scope = disk_scope()
+        blobs = {}
+    elif MODE == "write":
+        # --write runs before staging (edit a header, --write, stage both),
+        # so it reads the working copy of each file git tracks; --check and
+        # --lint read the index, what a commit holds.
+        scope = dict(
+            (rel, None) for rel in scope
+            if os.path.isfile(os.path.join(ROOT, rel))
+            and not os.path.islink(os.path.join(ROOT, rel))
+        )
+        blobs = {}
+    else:
+        blobs = read_blobs(scope)
     rows = []
-    for rel in scope:
+    for rel in sorted(scope):
         try:
             rel.encode("utf-8")
         except UnicodeEncodeError:
@@ -312,7 +380,8 @@ def main():
             errors.append("%r: the file name has a `|`, a backtick or a control character "
                           "(below 0x20, or 0x7f), which the table cannot show; rename the file" % rel)
             continue
-        summary, sourced, error = read_header(rel)
+        sha = scope[rel]
+        summary, sourced, error = read_header(rel, blobs[sha] if sha else None)
         if error == NO_HEADER:
             errors.append(
                 "%s: no header (no `# Summary:` line, or no Python docstring)" % rel

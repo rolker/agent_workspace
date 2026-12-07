@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/agent
-# Summary: Unified entry point for agent task operations: agent start-task <issue> creates the issue's worktree
+# Summary: Unified entry point for agent task operations: `agent start-task <issue>` creates the issue's worktree
 #
 # This wrapper enforces the worktree-based workflow to prevent agents from
 # accidentally working in the main source tree and risking workspace pollution.

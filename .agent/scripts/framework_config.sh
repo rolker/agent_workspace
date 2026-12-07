@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Summary: Framework names, agent email suffixes and default models, plus framework_email <key> (via identity_base.py)
+# Summary: Framework names, agent email suffixes and default models, plus `framework_email <key>` (via `identity_base.py`)
 # Sourced: yes
 #
 # Framework Identity Configuration

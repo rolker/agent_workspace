@@ -1,5 +1,5 @@
 #!/bin/bash
-# Summary: Check whether the branch is behind the default branch (or origin/<base> with --base) and recommend the merge
+# Summary: Check whether the branch is behind the default branch (or `origin/<base>` with `--base`) and recommend the merge
 #
 # Script: .agent/scripts/check_branch_updates.sh
 # Purpose: Check if the default branch (or a named base branch) has new commits

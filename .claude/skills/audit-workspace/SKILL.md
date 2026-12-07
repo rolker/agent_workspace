@@ -75,7 +75,9 @@ is expected after a design change and is not an error. For each ADR in
 Scripts carry a header (`.agent/knowledge/script_header_convention.md`),
 and the `script-header-check` hook checks the headers (issue 711). Run
 `bash .agent/scripts/generate_script_reference.sh --check` and report
-anything it prints, then compare headers with the scripts:
+anything it prints (it reads the headers and the reference from git's index,
+so uncommitted edits it reports are staged ones), then compare headers with
+the scripts:
 
 - A summary or header prose that doesn't match the script's actual behavior → **inaccurate**
 - A `# Sourced: yes` on a script meant to be run, or none on one that must be sourced → **inaccurate**

@@ -23,14 +23,14 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/_progress_entry.sh` | Shared ADR-0013 validation and idempotency check for one progress.md entry, used by every progress.md writer **(source)** |
 | `.agent/scripts/_project_registry.sh` | Per-machine project registry and settings-file helpers: registry parsing, settings keys and their grammar, the root guard **(source)** |
 | `.agent/scripts/_real_case_path.sh` | real_case_relpath: an existing path's stored on-disk spelling, for case-insensitive filesystems **(source)** |
-| `.agent/scripts/_resolve_default_branch.sh` | resolve_default_branch: a repository's default branch as a ref usable for git diff <ref>...HEAD **(source)** |
+| `.agent/scripts/_resolve_default_branch.sh` | resolve_default_branch: a repository's default branch as a ref usable for `git diff <ref>...HEAD` **(source)** |
 | `.agent/scripts/_resolve_work_plans_dir.sh` | Resolve an issue's work-plans directory, and the records gate (records_path, records_dir) every records read and write passes **(source)** |
 | `.agent/scripts/_roadmap_issue_rows.sh` | roadmap_issue_rows and roadmap_unread_table_lines: the one grammar for a roadmap's status-table rows **(source)** |
 | `.agent/scripts/_settings.sh` | Machine-local settings reader for .agent/settings.local (settings_get, settings_file, settings_path) **(source)** |
 | `.agent/scripts/_status_line_scope.sh` | The optional status line's one scope rule (status_line_in_scope) and its opt-in file **(source)** |
 | `.agent/scripts/_worktree_helpers.sh` | Shared helpers for the worktree scripts: main-checkout root, worktree lookup, manifests, branch bases **(source)** |
 | `.agent/scripts/adapter` | Project-type adapter dispatcher: resolves the project type and runs a verb of its adapter (ADR-0011) |
-| `.agent/scripts/agent` | Unified entry point for agent task operations: agent start-task <issue> creates the issue's worktree |
+| `.agent/scripts/agent` | Unified entry point for agent task operations: `agent start-task <issue>` creates the issue's worktree |
 | `.agent/scripts/agent_status.sh` | Set, show or clear this terminal's two status lines (the work, and its state) for the optional status line |
 | `.agent/scripts/background_checks.sh` | The background-check runner: runs each root's switched-on checks unattended and writes one result file per root |
 | `.agent/scripts/background_checks_timer.sh` | Install, check or remove the systemd user timer that runs background_checks.sh run once a night |
@@ -38,7 +38,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/build.sh` | Build the project through the project-type adapter's build verb (a dispatch shim) |
 | `.agent/scripts/capture.sh` | Append one thought to this machine's inbox as a single line (issue 386) |
 | `.agent/scripts/check_agents_md_budget.sh` | Fail when AGENTS.md is over 200 lines (the agents-md-line-budget pre-commit hook) |
-| `.agent/scripts/check_branch_updates.sh` | Check whether the branch is behind the default branch (or origin/<base> with --base) and recommend the merge |
+| `.agent/scripts/check_branch_updates.sh` | Check whether the branch is behind the default branch (or `origin/<base>` with `--base`) and recommend the merge |
 | `.agent/scripts/check_design_anchors.sh` | Check that every cited design section anchor resolves to a heading in that design (the check-design-anchors hook) |
 | `.agent/scripts/ci_wait.sh` | Print whether a root's pull-request merges wait for CI: its resolved ci_wait, wait or never |
 | `.agent/scripts/configure_git_identity.sh` | Write a persistent agent git identity to the workspace's and every registered project repository's .git/config |
@@ -49,8 +49,8 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/discover_governance.sh` | Inventory the governance documents of the workspace and every registered project root as TSV |
 | `.agent/scripts/dispatch_phase.sh` | In-process phase handoff for /run-issue: handoff blocks, exit-contract checks, next action, where, base |
 | `.agent/scripts/fetch_pr_reviews.sh` | Fetch a PR's reviews, conversation comments and CI check status as JSON |
-| `.agent/scripts/framework_config.sh` | Framework names, agent email suffixes and default models, plus framework_email <key> (via identity_base.py) **(source)** |
-| `.agent/scripts/generate_make_skills.sh` | Generate the /make_<target> Claude Code slash commands from the Makefile's .PHONY targets |
+| `.agent/scripts/framework_config.sh` | Framework names, agent email suffixes and default models, plus `framework_email <key>` (via `identity_base.py`) **(source)** |
+| `.agent/scripts/generate_make_skills.sh` | Generate the `/make_<target>` Claude Code slash commands from the Makefile's .PHONY targets |
 | `.agent/scripts/generate_script_reference.sh` | Generate the script reference from script headers, or check headers and the file (issue 711) |
 | `.agent/scripts/gh_create_issue.sh` | Create a GitHub issue with label validation and AI signature injection (wraps gh issue create) |
 | `.agent/scripts/gh_create_pr.sh` | Create a pull request with AI signature injection and repo-safety checks (wraps gh pr create) |
@@ -67,7 +67,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/progress_append.sh` | Append one ADR-0013 entry to an issue's progress.md and commit only that file (entry on stdin) |
 | `.agent/scripts/progress_read.py` | Extract entries from a work-plan ``progress.md`` as JSON. |
 | `.agent/scripts/project_integration_audit.sh` | Read-only integration audit of a registered project: one finding per line, or --facts for /audit-project |
-| `.agent/scripts/project_setting.sh` | Read and write a registered project's settings file .agent/projects.d/<name> (get, set, unset, list, check, doc) |
+| `.agent/scripts/project_setting.sh` | Read and write a registered project's settings file `.agent/projects.d/<name>` (get, set, unset, list, check, doc) |
 | `.agent/scripts/register_project.sh` | Register a project with this workspace (registry line, settings file, checks, build and test), or remove one |
 | `.agent/scripts/register_session_root.sh` | Register the folder this session was started in, from that session, through register_project.sh --skip-run |
 | `.agent/scripts/registration_verify.sh` | Read-only static gate for a registered project: entry, type, settings file, adapter validate, and the user tier |

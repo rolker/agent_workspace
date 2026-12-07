@@ -3,10 +3,9 @@
 #
 # Every case but the last builds a small tree under a private temp dir and
 # points the generator at it with --root; the last runs --check on this
-# checkout, so a script deleted without regenerating the reference fails
-# here. A commit that only deletes runs neither hook (pre-commit passes no
-# deleted paths), so this case catches it on the next run of the suites,
-# and CI's all-files run on main is the backstop.
+# checkout. The script-header-check hook runs on every commit (always_run),
+# so a commit that only deletes a script is checked there too; (f) tests
+# that with a sandbox hook and pins always_run in the real config.
 #
 # Cases:
 #   (a) a good tree: --lint passes, --write writes one sorted row per file,
@@ -18,7 +17,7 @@
 #       python3` and `python3.12` too; `env -u X bash` and a bash under
 #       /opt/python-tools/ stay shell), a lib/ shell and a lib/ Python file,
 #       `Sourced: yes` marked **(source)**, a `|` escaped and an already
-#       escaped `\|` left alone
+#       escaped `\|` left alone, a `<` outside a code span written `&lt;`
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
@@ -41,8 +40,10 @@
 #       without a header; in a git checkout untracked files and symlinks
 #       are out of scope, a non-UTF-8 file name fails, a checkout path
 #       ending in a space is a checkout, a hook on `git commit --only` reads
-#       the temporary index it is given, and the sandbox git ignores a
-#       global hooksPath and commit signing
+#       the temporary index it is given, the sandbox git ignores a global
+#       hooksPath and commit signing, the headers are read from the index
+#       (not the working copy), a commit that only deletes a script is
+#       refused while its row is stale, and the real hook is always_run
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -106,6 +107,7 @@ printf '#!/usr/bin/env bash\n# .agent/scripts/env.sh\n# Summary: Env-style heade
     > "$S/env.sh"
 printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
 printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
+printf '#!/bin/bash\n# Summary: Takes <name>, or `run <name>`\n' > "$S/angle.sh"
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
@@ -144,6 +146,7 @@ expect "(a) --check passes after --write" 0
 
 ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
+.agent/scripts/angle.sh
 .agent/scripts/base.sh
 .agent/scripts/env.sh
 .agent/scripts/envargv0
@@ -175,6 +178,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/env.sh` | Env-style header **(source)** |' \
     '| `.agent/scripts/agent` | Extensionless \| with a pipe |' \
     '| `.agent/scripts/escaped.sh` | Already \| escaped |' \
+    '| `.agent/scripts/angle.sh` | Takes &lt;name>, or `run <name>` |' \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
@@ -380,6 +384,7 @@ if [[ -n "$SAVED_XDG" ]]; then export XDG_CONFIG_HOME="$SAVED_XDG"; else unset X
 # hook commits, not the working copy.
 T="$(new_tree staged_ref)"
 sgit init -q
+sgit add -A
 run_gen "$T" --write
 sgit add -A
 sgit commit -q -m base
@@ -393,6 +398,69 @@ sgit add .agent/knowledge/script_reference.md
 echo "edit" >> "$T/$REF"
 run_gen "$T" --check
 expect "(e) git: a matching staged reference passes though the working copy differs" 0
+
+# In a checkout --check reads the script headers from the index too, so a
+# direct run judges the same snapshot as the hook.
+T="$(new_tree staged_headers)"
+S="$T/.agent/scripts"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\necho no header now\n' > "$S/base.sh"
+run_gen "$T" --check
+expect "(f) git: a working copy that lost its header passes while the staged one has it" 0
+sgit add .agent/scripts/base.sh
+printf '#!/bin/bash\n# Summary: Base script\n#\n# Detail.\necho hi\n' > "$S/base.sh"
+run_gen "$T" --check
+expect "(f) git: a staged copy without a header fails though the working copy has one" 1 \
+    ".agent/scripts/base.sh: no header"
+# --write runs before staging, so it reads the working copy.
+sgit add .agent/scripts/base.sh
+printf '#!/bin/bash\n# Summary: Base script, renamed\n' > "$S/base.sh"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/base.sh` | Base script, renamed |' "$T/$REF"; then
+    pass "(f) git: --write reads the working copy of a tracked file"
+else
+    fail "(f) git: --write did not read the working copy; reference: $(cat "$T/$REF")"
+fi
+sgit add -A
+run_gen "$T" --check
+expect "(f) git: staging the script and the reference together passes" 0
+
+# A commit that only deletes a script: the hook runs on every commit, and
+# --check refuses the reference's stale row until it is regenerated.
+T="$(new_tree delete_only)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\n# Summary: Goes away\n' > "$S/gone.sh"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+mkdir -p "$T/.git/hooks"
+printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
+chmod +x "$T/.git/hooks/pre-commit"
+sgit rm -q .agent/scripts/gone.sh
+RC=0
+OUT="$(sgit commit -q -m delete 2>&1)" || RC=$?
+expect "(f) git: a commit that only deletes a script is refused while its row is stale" 1 \
+    "is not what the script headers generate"
+run_gen "$T" --write
+sgit add .agent/knowledge/script_reference.md
+RC=0
+OUT="$(sgit commit -q -m delete 2>&1)" || RC=$?
+expect "(f) git: the deletion passes once the reference is regenerated" 0
+# What makes the hook run on such a commit: pre-commit passes no deleted
+# paths, so the stanza must not depend on files: matching.
+CONFIG="$SCRIPT_DIR/../../../.pre-commit-config.yaml"
+STANZA="$(awk '/- id: script-header-check/{f=1; print; next} f && /- id:/{exit} f' "$CONFIG")"
+if grep -q '^ *always_run: true' <<<"$STANZA" && ! grep -q '^ *files:' <<<"$STANZA"; then
+    pass "(f) the script-header-check hook runs on every commit (always_run, no files:)"
+else
+    fail "(f) the script-header-check hook is not always_run; stanza: $STANZA"
+fi
 
 # A checkout whose path ends in a space is still a checkout: an untracked
 # file without a header is out of scope there.
