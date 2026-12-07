@@ -317,3 +317,19 @@ No GitHub reviews or conversation comments on the PR; no check-runs on the head 
 **Decision**: address
 
 Fix the one open suggestion: add -a/--argv0 and -f/--file to ENV_TAKES_ARG in generate_script_reference.sh, with a test case.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:17 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 2 of 3)
+
+**PR**: #712 at `77a589a1`
+**Addressed**: Integrated Review at `f6070fa` (2026-12-07 11:16 -05:00)
+**Commits**: 77a589a1
+
+### Actions
+- [x] (suggestion) `ENV_TAKES_ARG` now includes `-a`/`--argv0` and `-f`/`--file`; row-shape test adds `#!/usr/bin/env -S -a name python3` (read as Python) — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 58 passed, 0 failed
