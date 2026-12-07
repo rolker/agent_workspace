@@ -632,3 +632,52 @@ Revise the plan for all 3 must-fix findings and the 4 suggestions:
 **Plan**: `.agent/work-plans/issue-711/plan.md` at `7033e71f`
 
 Revised for the plan review: F4 only on the test's sgit (test sets hooksPath and gpgsign in a global config and fails without the fix); the 13 scripts whose --help prints their header are listed with end lines kept and checked per batch, plus the generator's line-number help; the pending list has 75 entries; each area batch is committed with the scratch diff in .agent/scratchpad/; the pending list's deletion, code removal and regeneration are one commit; no-op files: edit replaced by the hook comment, design.md line 211 and generator header text; step 6 says only the generator and skill-paths suites run in the implement pass and the host runs validate.yml on the branch after pushing.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 13:55 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent aec549b1f42b594dc, resume 1 of 3)
+**Verdict**: needs-work
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `7033e71f`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Batch stop points now planned, but step 2 names the wrong record for them (finding 1) |
+| Issue alignment | Good | Unchanged from the last review. Serves: README goal "Quality of the work" (`README.md#quality-of-the-work`); design section `docs/design.md#rules` |
+| File targeting | Needs work | Step 2 plans to commit files under `.agent/scratchpad/`, which `.gitignore` line 45 ignores (finding 2) |
+| Consequences | Good | All 13 `--help` scripts are listed with their end lines, plus the generator's line-number help; step 6 names the pre-merge `validate.yml` dispatch |
+| Principle alignment | Good | F4's test now fails without the fix |
+| ADR compliance | Good | ADR-0013: an implement pass writes its own `## Implementation` entry, not `## Checkpoint` (finding 1) |
+| ROS conventions | N/A | Workspace plan |
+
+### Earlier findings (Plan Review at c58ecae5)
+
+- F4 scoped to the generator: answered. Step 1 limits F4 to `sgit`, keeps the generator's git calls as they are (with the `safe.directory` reason), and the test uses a `GIT_CONFIG_GLOBAL` file with `core.hooksPath` and `commit.gpgsign=true`.
+- 13 self-printing `--help` scripts: answered. The plan names them with their end lines, checks `--help` after each batch, finds any missed ones with a grep, and points the generator's lines-12-21 range at its new header in the switch commit.
+- Pre-merge suites: answered. Step 6 says only the generator and skill-paths suites run in the implement pass, and the host runs `validate.yml` on the branch through `workflow_dispatch` before the merge question (a host decision, open to the owner's veto).
+- Count 75: answered.
+- Resumable batches: answered in intent, but the two mechanisms named are wrong (findings 1 and 2).
+- `files:` no-op, hook comment, design.md "its pending list", generator header text: answered (steps 3 and 5).
+- Switch as one commit: answered (step 3).
+
+### Findings
+
+1. **[ADR compliance / must-fix]** Step 2 says "Commit each area batch once verified, then record a checkpoint". `## Checkpoint` entries belong to the host (they carry `**Decided-by**`, `**After**`, `**Decision**`, and the loop routes on them), so an implement pass writing them would confuse routing. Fix: the batch commits are the resume points; the implement pass writes one `## Implementation` entry at the end, or with **Status**: partial if it stops early. That entry lists the batches done, by area and commit, and the ones still to do. A fresh agent reads what is left from that entry and from the pending list, which only shrinks.
+2. **[File targeting / must-fix]** Step 2 says the scratch diff script is "committed with each batch together with its per-batch output", but `.agent/scratchpad/*` is gitignored (`.gitignore:45`, confirmed with `git check-ignore`). Committing it would need `git add -f` and would put scratch files in the PR. Fix: keep the script and its output in `.agent/scratchpad/`, uncommitted. That folder survives on this machine for a resumed or fresh agent in the same worktree. Name the script's path in the `## Implementation` entry so the next agent can find it, and rely on the pending list for what is left, since the script can be rerun.
+
+Both are one-sentence edits to step 2. The host can carry them as implement-handoff directions instead of re-planning.
+
+### Summary
+
+All three earlier must-fix findings and all four suggestions are answered. What remains is step 2's resume mechanics: use batch commits plus one `## Implementation` entry, not `## Checkpoint`, and keep the scratch files uncommitted in the gitignored `.agent/scratchpad/`.
+
+### Recommended Actions
+
+- [ ] Step 2: replace "record a checkpoint" with "the batch commit; the `## Implementation` entry lists batches done and left" (finding 1)
+- [ ] Step 2: the scratch diff script and its output stay uncommitted in `.agent/scratchpad/`; the entry names their path (finding 2)
