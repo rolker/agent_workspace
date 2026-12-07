@@ -333,3 +333,20 @@ Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, whic
 **Decision**: publish
 
 Publish Part 1 with a body that says Part of #402.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #713 at `f4133924`
+**Sources**: 1 (Local Review (Pre-Push) @ `7950844e`, covers `f4133924` via bookkeeping; no GitHub reviews or conversation comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The pre-push review round 3 at `7950844e` approved with none; the five round-2 suggestions were fixed in 85fdbb05, f3673664, d2431ef8, dd51e62b and 68ee503d. No CI checks ran (the workspace's ci_wait is never).
+
+### False positives
+None.
