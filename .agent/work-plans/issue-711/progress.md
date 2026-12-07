@@ -1002,3 +1002,18 @@ Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions b
 - `generate_script_reference.sh --check`: exit 0
 - `tests/test_generate_script_reference.sh`: Results: 71 passed, 0 failed
 - `tests/test_skill_paths.sh`: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:23 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #715 at `ac37b663`
+**Depth**: Standard (reason: fix-round re-review of 75aa5053, 57562720, 78b49f1e; no cross-model reviewers, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+All four Integrated Review findings are fixed correctly. Checks: test_generate_script_reference.sh 71 passed, 0 failed; --check exit 0 on this checkout. In a scratch clone's linked worktree: a header edit then --write, stage and commit passes --check at each step; a new untracked script fails --check with the reference alone staged and passes once the script is staged; a skip-worktree script removed from disk keeps its row (--write changes nothing, --check passes); a path staged as a symlink and now a regular script gets its row and --check agrees once staged; `\`a <name>` renders `&lt;name>` while `\\` before a real span still opens it. Usage range 12-24 matches the header. Cross-model: skipped, per handoff.
+
+### Findings
+- [ ] (suggestion) The drift message's "Not staged yet (--write counts them)" list includes an untracked symlink, which --write does not count and --check never needs; filter unstaged_new() with on_disk() — `.agent/scripts/generate_script_reference.sh:250`
