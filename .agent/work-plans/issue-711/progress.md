@@ -367,3 +367,18 @@ The PR still has no GitHub reviews, conversation comments or check-runs. The ear
 ### Findings
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `e956e5f2`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+### Findings
+- [ ] (suggestion) The hook drops GIT_INDEX_FILE, so under `git commit --only <path>` it judges the default index's tracked set, not the commit's; an unrelated staged new script can cause a false failure, or after part 2 a false drift pass that CI on main then catches. Keep the active index when ROOT is this checkout — `.agent/scripts/generate_script_reference.sh:104`
+- [ ] (suggestion) The pending list is read from disk even when `git rm --cached` has removed it from the commit, so an untracked leftover copy still exempts headers and skips drift; check its presence in the index, or note it for part 2's deletion commit — `.agent/scripts/generate_script_reference.sh:302`
+- [ ] (suggestion) A file name with a newline, or a docstring summary with a \\r escape, passes the checks and splits the rendered table row; refuse control characters in names and summaries, as `|` and backtick already are — `.agent/scripts/generate_script_reference.sh:380`
