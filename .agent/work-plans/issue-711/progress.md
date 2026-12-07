@@ -261,3 +261,21 @@ All four round-1 must-fix items and the seven suggestions are addressed (checked
 ### Suites run
 - `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 58 passed, 0 failed
 - `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent adf7ba5a14919dfe0, resume 2 of 3)
+
+**Branch**: feature/issue-711 at `44e7c12d`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round 2 findings and the fix diff 15525936..fcc3fe29. The round 2 must-fix (MERGE_HEAD baseline) and all six suggestions are addressed; a fresh Claude adversarial pass on the fix diff found no regression. `test_generate_script_reference.sh` 58 passed, 0 failed; `--check` on the real tree exits 0; shellcheck clean on the generator and its suite.
+
+### Findings
+- [ ] (suggestion) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header" (reproduced); add them to the tuple (adversarial) — `.agent/scripts/generate_script_reference.sh:171`
