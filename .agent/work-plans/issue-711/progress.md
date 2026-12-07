@@ -741,3 +741,60 @@ Not run here: the other suites, which validate.yml runs on the branch.
 **Decision**: retry
 
 The implement pass stopped partway because CLAUDE.md says "Do NOT edit framework_config.sh". The owner answered "Yes, add the comment". Part 2 may add the two header comment lines to framework_config.sh, after the shebang, and no code may change. The retry finishes the remaining steps: that header, then step 3 (the switch, as one commit) and step 5 (the docs).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 14:56 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a8c737e8c556844f4, resume 1 of 3)
+**Branch**: feature/issue-711 at `5c2b7169`
+
+Part 2 is complete: steps 1 to 5 of the plan, the earlier partial pass included.
+
+Batches done:
+- Step 1, F4-F7 with tests: `e917aa13`.
+  - F4 changes only the test's `sgit`. Its test uses a fake HOME and XDG_CONFIG_HOME, because `sgit` unsets GIT_*; the plan records this.
+  - The new cases fail against the old code.
+- Step 2, headers, one commit per area:
+  - worktree: `ec36a649`
+  - project registration: `003c677a`, plus the `_project_registry.sh` key-list fix `8acde84f`
+  - review/progress: `a59d21b4`
+  - PR/issue: `8184bb70`
+  - status/sit-rep: `7ad772d2`
+  - background checks and repo checks: `88bf80e4`
+  - helpers, lib and lock: `935ca4d1`
+  - build/test/runner: `02388b6d`
+  - adapter/agent/identity: `f40a6428`
+  - Every summary was written from the script. Detail the old rows had and the headers lacked was checked against the code and moved into the header prose.
+- `framework_config.sh`'s header and step 3 (the switch) are one commit, `6f93a57a`.
+  - The header is two lines plus `#`, after the shebang, with the owner's "Yes, add the comment"; no code changed.
+  - Deviation, noted in the plan: they share the commit because the generator refuses a pending list that names no file, so the last entry and the list could only leave together.
+  - The pending list and its code are gone, and the drift check is unconditional.
+  - The generator's header, usage and `--help` range are fixed (lines 12-20, checked by running `--help`).
+  - The tests' pending cases are gone; the git-checkout, F4 and F7 cases are kept without the list, and a re-created `script_header_pending.txt` fails as a file without a header.
+  - The convention and the hook comment are updated.
+  - `--write` regenerated `script_reference.md`: 85 rows. Every old row's path is present, and the `agent start-task <N>` row is now the `agent` row. The 17 files the old table lacked are listed, lib/ included.
+- Step 4, the test_skill_paths.sh assertion reads the run_script_tests.sh header: `f201ece6`.
+- Step 5, docs: `5c2b7169`.
+  - docs/design.md: the Rules row loses "its pending list" and the "Until issue 711 part 2" sentence, and a change-log row is added (1613 lines).
+  - audit-workspace step 3 and knowledge/README.md are updated.
+- Left: none.
+
+`--help` before and after each batch, for 34 scripts with their exit codes, was identical except:
+- The six scripts that print their whole header (skill_prefix, register_session_root, session_root, user_tier_install, agent_status, sitrep_root) now show the Summary line, as the plan accepts.
+- dashboard.sh opens with the Summary line in place of its old title.
+- The six scripts with a named end line print byte-identical help.
+
+Scratch files, uncommitted, in `.agent/scratchpad/`:
+- `issue711_header_diff.py`: the row diff.
+- `issue711_apply.py` and `issue711_batch_*.py`: the per-batch header specs.
+- `issue711_help_capture.sh` and `issue711_batch_check.sh`: the `--help` comparison.
+- Outputs: the `issue711_help_before/` and `issue711_help_after/` folders and `issue711_diff_<batch>.txt`.
+
+Checks:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0, with the drift check now on.
+- `tests/test_generate_script_reference.sh`: `Results: 52 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+
+Not run here: the other suites, which validate.yml runs on the branch.
