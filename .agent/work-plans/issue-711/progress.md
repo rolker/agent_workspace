@@ -125,3 +125,18 @@ A sound plan that answers every issue-review action and the host decisions (the 
 - [ ] Make the hook's `files:` regex include `tests/run_script_tests.sh`, `tests/suites_for_files.sh` and `script_header_pending.txt`
 - [ ] Define scope as files, not "executable or sourced"; fix the `git_helpers.sh` shebang note; use cleaned docstrings for Python summaries
 - [ ] Word the design.md Rules row like its neighbours on when CI runs it
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review's verdict is ready; its findings are directions that need no new plan)
+**After**: plan
+**Decision**: proceed
+
+The plan review's five findings go into the implement handoff as directions:
+- The deletion-only gap. In PR 1, --check refuses a pending entry whose file is missing. In PR 2, the suite runs --check on the real tree.
+- The Serves line names the README goal "Quality of the work".
+- The hook's file filter also matches the two tests/ runners and the pending list.
+- Scope wording covers non-executable .py files and lib/__init__.py, and Python summaries take the first line of the cleaned docstring.
+- The design.md Rules row says "make lint and CI run it again".
