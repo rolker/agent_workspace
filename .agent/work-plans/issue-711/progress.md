@@ -304,7 +304,7 @@ Round 3 approved with one suggestion: the env options -a/--argv0 and -f/--file a
 No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace runs no pull-request CI). The one open item from round 3 was checked against the code: `ENV_TAKES_ARG` at line 171 is still `("-u", "--unset", "-C", "--chdir", "-P")`, so the finding stands. It fails loudly (a "no header" error, not a wrong entry) and no current script uses those env options; it stays open as a suggestion for part 2, which edits the generator's inputs.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ 44e7c12) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header"; add them to the tuple (deferred to part 2) — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review (Pre-Push) @ 44e7c12) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header"; add them to the tuple (deferred to part 2) — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
 

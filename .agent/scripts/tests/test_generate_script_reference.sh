@@ -13,11 +13,12 @@
 #       a second --write is byte-identical, --check passes
 #   (b) the row shapes: `#!/bin/bash` and `#!/usr/bin/env bash` headers, an
 #       extensionless script, a Python docstring (leading blank and
-#       whitespace-only lines skipped), an extensionless Python script (`env -S python3 -u`,
-#       `env -S -u FOO python3` and `python3.12` too; `env -u X bash` and a
-#       bash under /opt/python-tools/ stay shell), a lib/ shell and a lib/
-#       Python file, `Sourced: yes` marked **(source)**, a `|` escaped and
-#       an already escaped `\|` left alone
+#       whitespace-only lines skipped), an extensionless Python script
+#       (`env -S python3 -u`, `env -S -u FOO python3`, `env -S -a name
+#       python3` and `python3.12` too; `env -u X bash` and a bash under
+#       /opt/python-tools/ stay shell), a lib/ shell and a lib/ Python file,
+#       `Sourced: yes` marked **(source)**, a `|` escaped and an already
+#       escaped `\|` left alone
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
@@ -115,6 +116,7 @@ printf '#!/usr/bin/env -S python3 -u\n"""Env with options."""\n' > "$S/envopt"
 printf '#!/usr/bin/python3.12\n"""Versioned python."""\n' > "$S/pyver"
 printf '#!/usr/bin/env -S -u FOO python3\n"""Env unsetting a variable."""\n' > "$S/envunset"
 printf '#!/usr/bin/env -u PYTHONPATH bash\n# Summary: Env unset then bash\n' > "$S/envbash"
+printf '#!/usr/bin/env -S -a name python3\n"""Env with argv0."""\n' > "$S/envargv0"
 printf '#!/bin/bash\n# Sourced: yes\n# Summary: Lib helpers\n' > "$S/lib/helpers.sh"
 printf '"""\nLibrary package.\n"""\n' > "$S/lib/__init__.py"
 printf '#!/bin/bash\n# Summary: Suite runner\n' > "$S/tests/run_script_tests.sh"
@@ -145,6 +147,7 @@ ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
 .agent/scripts/base.sh
 .agent/scripts/env.sh
+.agent/scripts/envargv0
 .agent/scripts/envbash
 .agent/scripts/envopt
 .agent/scripts/envunset
@@ -182,6 +185,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/pyver` | Versioned python. |' \
     '| `.agent/scripts/envunset` | Env unsetting a variable. |' \
     '| `.agent/scripts/envbash` | Env unset then bash |' \
+    '| `.agent/scripts/envargv0` | Env with argv0. |' \
     '| `.agent/scripts/lib/helpers.sh` | Lib helpers **(source)** |' \
     '| `.agent/scripts/lib/__init__.py` | Library package. |' \
     'script_header_convention.md' \

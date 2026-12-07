@@ -168,7 +168,9 @@ def in_scope():
 PYTHON = re.compile(r"^python[0-9.]*$")
 # env options whose argument is the next word (-S takes the rest of the line,
 # which is the command itself, so it is not here).
-ENV_TAKES_ARG = ("-u", "--unset", "-C", "--chdir", "-P")
+ENV_TAKES_ARG = (
+    "-u", "--unset", "-C", "--chdir", "-P", "-a", "--argv0", "-f", "--file",
+)
 
 
 def is_python(rel, first_line):
