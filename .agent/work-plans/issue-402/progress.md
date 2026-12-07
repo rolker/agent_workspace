@@ -207,3 +207,23 @@ Deviation from the plan: the JSONL review tracking row (#51) is not marked done.
 Checks: `sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md`: stale_rows=0. `sitrep_checks.sh --summary`: lines 8/20, P3 3/5 (the new check reads true). `check_design_anchors.sh`: rc=0, no findings. Suites: `test_skill_paths.sh`: "test_skill_paths: 298 passed, 0 failed". No suite names a deleted template (grep). No script changed. Pre-commit hooks ran on each commit with SKIP=validate-script-tests; no full pass.
 
 Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates" wording at AGENTS.md and CLAUDE.md is stale now that pr_template.md is gone.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 10:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `33ebf4da`
+**Base**: main
+**Depth**: Standard (reason: governance files touched: ADR-0001, principles_review_guide.md consequences map, two skills)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) Workspace Redesign step 6 row, now `done`, still says "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" though step 4 is now done too; trim or mark as history (Claude adversarial, Gemini, Codex) — `docs/roadmap.md:311`
+- [ ] (suggestion) Change-log row for #402: Sections column misses Sessions and roots (line 398 edited), and Registry and adapters is past ~60 lines with no word on whether its detail should move next to the code (convention at line 1384) — `docs/design.md:1555`
+- [ ] (suggestion) Row 56's deletion reason misdescribes `pr_template.md`: it was a reference copy for project repos' `.github/PULL_REQUEST_TEMPLATE.md`, not something `gh_create_pr.sh --template` would use; say no skill offered it — `docs/fork_parity.md:138`
+- [ ] (suggestion) Mark `orchestrator` as Claude Code only (it drives `/run-issue`; Codex/Gemini hosts follow it by hand) in the onboarding list and the skill index — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [ ] (suggestion) Table 1 `worktree_create.sh` range 826-847 starts on a blank line; the block starts at 827 — `docs/design.md:662`
+- [ ] (suggestion) Beyond Part 1's scope, Table 1's other rows have drifted too (`worktree_remove.sh` range ends at 185, but the cwd derivation runs 182-212; the registry row cites 654-669, while `registry_derive_type_from_dir` starts at 759); fix them now or leave them for #711/a follow-up (Codex) — `docs/design.md:663`
