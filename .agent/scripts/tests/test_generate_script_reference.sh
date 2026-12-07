@@ -49,7 +49,9 @@
 #       refused while its row is stale, the real hook is always_run, --write
 #       gives an untracked new script its row (an ignored file none), an
 #       intent-to-add entry is left out of --check, a missing staged blob is
-#       named, and an unreadable index stops the run
+#       named, an unreadable index stops the run, --write reads a regular
+#       working copy staged as a symlink or submodule and a skip-worktree
+#       entry's header from the index, and --check agrees with both
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -543,6 +545,55 @@ sgit commit -q -m base
 printf '#!/bin/bash\necho untracked\n' > "$S/untracked.sh"
 run_gen "$T" --lint
 expect "(f) git: a checkout path ending in a space is still checked as one" 0
+
+# A tracked path staged as a symlink or a submodule whose working copy is
+# now a regular script: --write gives it a row, and once it is staged
+# --check agrees.
+T="$(new_tree typechange)"
+S="$T/.agent/scripts"
+ln -s base.sh "$S/linked.sh"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+SUB_SHA="$(git -C "$T" rev-parse HEAD)"
+sgit update-index --add --cacheinfo "160000,$SUB_SHA,.agent/scripts/subthing"
+sgit commit -q -m gitlink
+rm "$S/linked.sh"
+printf '#!/bin/bash\n# Summary: Was a symlink\n' > "$S/linked.sh"
+printf '#!/bin/bash\n# Summary: Was a submodule\n' > "$S/subthing"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/linked.sh` | Was a symlink |' "$T/$REF" \
+    && grep -qF '| `.agent/scripts/subthing` | Was a submodule |' "$T/$REF"; then
+    pass "(f) git: --write reads a regular working copy staged as a symlink or submodule"
+else
+    fail "(f) git: --write dropped a symlink or submodule entry now a script; reference: $(cat "$T/$REF")"
+fi
+sgit rm -q --cached .agent/scripts/subthing
+sgit add -A
+run_gen "$T" --check
+expect "(f) git: once staged, --check agrees with that --write" 0
+
+# Sparse checkout: a skip-worktree entry is not on disk; --write reads its
+# header from the index instead of dropping its row.
+T="$(new_tree sparse)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\n# Summary: Outside the sparse cone\n' > "$S/faraway.sh"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+sgit update-index --skip-worktree .agent/scripts/faraway.sh
+rm "$S/faraway.sh"
+run_gen "$T" --write
+if grep -qF '| `.agent/scripts/faraway.sh` | Outside the sparse cone |' "$T/$REF"; then
+    pass "(f) git: --write keeps the row of a skip-worktree script missing on disk"
+else
+    fail "(f) git: --write dropped a skip-worktree script; reference: $(cat "$T/$REF")"
+fi
+sgit add .agent/knowledge/script_reference.md
+run_gen "$T" --check
+expect "(f) git: --check agrees with --write on a sparse checkout" 0
 
 # --- (g): usage ------------------------------------------------------------------
 T="$(new_tree usage)"

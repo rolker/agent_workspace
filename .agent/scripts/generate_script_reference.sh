@@ -11,8 +11,8 @@
 #
 # Usage: generate_script_reference.sh (--write | --check | --lint) [--root <dir>]
 #   --write  rewrite the reference from the working copies, new untracked
-#            scripts included (run it before staging). Refused while any
-#            header is invalid.
+#            and intent-to-add scripts included (run it before staging).
+#            Refused while any header is invalid.
 #   --check  what the `script-header-check` pre-commit hook runs: every
 #            header valid, and the reference identical to what the headers
 #            generate. In a git checkout both are read from the index (what
@@ -25,9 +25,12 @@
 # Scope: every file directly in .agent/scripts/ and in .agent/scripts/lib/,
 # plus tests/run_script_tests.sh and tests/suites_for_files.sh, except
 # dot files, *.pyc, __pycache__ and symlinks. In a git checkout --check and
-# --lint take the files git's index holds (an intent-to-add entry left out,
-# an unmerged path an error); --write adds the untracked files git does not
-# ignore, so a new script gets its row before it is staged.
+# --lint take the regular files git's index holds (an intent-to-add entry
+# left out, an unmerged path an error). --write takes every tracked path
+# whose working copy is a regular file (whatever its staged mode), plus
+# intent-to-add entries and the untracked files git does not ignore, so a
+# new script gets its row before it is staged; a skip-worktree entry
+# (sparse checkout) is read from the index.
 #
 # Exit: 0 clean (or written), 1 a header or drift failure, 2 a usage error.
 
@@ -165,42 +168,97 @@ def intent_to_add():
     return found
 
 
-def index_scope(errors):
-    """{rel: blob sha} for the regular files in scope in git's index, or
-    None when the index cannot be read. In a checkout the index is what a
-    commit holds, so the headers are read from it, as the reference is: a
-    direct run and the hook judge the same snapshot. A symlink (mode
-    120000) or a submodule is left out; an unmerged path is an error; an
-    intent-to-add entry (`git add -N`) is left out, since a commit does not
-    hold its content until it is added."""
-    listed = git("ls-files", "-s", "-z", "--", SCRIPTS)
+def index_entries(errors):
+    """[(tag, mode, sha, rel)] for the stage-0 entries in scope in git's
+    index, or None when the index cannot be read. The tag is `git ls-files
+    -t`'s (`S` for a skip-worktree entry, one a sparse checkout leaves off
+    the disk). An unmerged path is an error; an intent-to-add entry (`git
+    add -N`) is left out, since a commit does not hold its content until it
+    is added."""
+    listed = git("ls-files", "-s", "-t", "-z", "--", SCRIPTS)
     placeholders = intent_to_add()
     if listed.returncode != 0 or placeholders is None:
         return None
-    blobs = {}
+    entries = []
     unmerged = set()
     for entry in os.fsdecode(listed.stdout).split("\0"):
         if not entry:
             continue
         meta, _, rel = entry.partition("\t")
-        mode, sha, stage = meta.split()
+        tag, mode, sha, stage = meta.split()
         if not wanted(rel):
             continue
         if stage != "0":
             unmerged.add(rel)
             continue
-        if mode in ("100644", "100755") and rel not in placeholders:
-            blobs[rel] = sha
+        if rel not in placeholders:
+            entries.append((tag, mode, sha, rel))
     for rel in sorted(unmerged):
         errors.append("%s is unmerged in the index; resolve the conflict first" % rel)
-    return blobs
+    return entries
+
+
+def is_regular(mode):
+    return mode in ("100644", "100755")
+
+
+def index_scope(errors):
+    """{rel: blob sha} for the regular files in scope in git's index, or
+    None when the index cannot be read. In a checkout the index is what a
+    commit holds, so the headers are read from it, as the reference is: a
+    direct run and the hook judge the same snapshot. A symlink (mode
+    120000) or a submodule is left out."""
+    entries = index_entries(errors)
+    if entries is None:
+        return None
+    return dict((rel, sha) for _, mode, sha, rel in entries if is_regular(mode))
+
+
+def on_disk(rel):
+    """True when the working copy of rel is a regular file, not a symlink."""
+    full = os.path.join(ROOT, rel)
+    return os.path.isfile(full) and not os.path.islink(full)
+
+
+def write_scope(errors):
+    """{rel: blob sha or None} for --write, or None when git cannot say.
+    --write runs before staging, so it reads the working copies (None): of
+    every tracked path in scope whatever its staged mode (a symlink or
+    submodule entry now a regular script counts, as it will for --check once
+    staged), of intent-to-add entries and of untracked files git does not
+    ignore. A skip-worktree entry (sparse checkout) is not on disk and git
+    ignores its working copy, so its header is read from the index."""
+    entries = index_entries(errors)
+    untracked = untracked_scope()
+    placeholders = intent_to_add()
+    if entries is None or untracked is None or placeholders is None:
+        return None
+    scope = {}
+    for tag, mode, sha, rel in entries:
+        if tag == "S":
+            if is_regular(mode):
+                scope[rel] = sha
+        elif on_disk(rel):
+            scope[rel] = None
+    for rel in list(untracked) + [p for p in placeholders if wanted(p)]:
+        if on_disk(rel):
+            scope[rel] = None
+    return scope
+
+
+def unstaged_new():
+    """In-scope files --write counts but --check does not yet: untracked
+    files git does not ignore and intent-to-add entries."""
+    found = set(untracked_scope() or ())
+    found.update(p for p in (intent_to_add() or ()) if wanted(p))
+    return sorted(found)
 
 
 def read_blobs(blobs):
     """{sha: bytes} for the given blob shas, in one `git cat-file --batch`.
     A blob git cannot give (missing from the object store, or output cut
     short) is absent from the result; the caller names the file."""
-    shas = sorted(set(blobs.values()))
+    shas = sorted(set(sha for sha in blobs.values() if sha))
     if not shas:
         return {}
     try:
@@ -450,30 +508,16 @@ def main():
         scope = disk_scope()
         blobs = {}
     else:
-        scope = index_scope(errors)
-        extra = untracked_scope() if MODE == "write" else {}
-        if scope is None or extra is None:
+        scope = write_scope(errors) if MODE == "write" else index_scope(errors)
+        if scope is None:
             # Never fall back to the disk: that would judge files no commit
             # holds (an untracked scratch copy) and pass what the hook refuses.
             print("generate_script_reference: cannot read git's index in %s" % ROOT,
                   file=sys.stderr)
             return 1
-        if MODE == "write":
-            # --write runs before staging (edit a header or add a script,
-            # --write, stage both), so it reads the working copies: of the
-            # files git tracks, of intent-to-add ones and of untracked files
-            # git does not ignore. --check and --lint read the index, what a
-            # commit holds.
-            extra.update(dict((rel, None) for rel in intent_to_add() or ()))
-            scope.update(extra)
-            scope = dict(
-                (rel, None) for rel in scope
-                if os.path.isfile(os.path.join(ROOT, rel))
-                and not os.path.islink(os.path.join(ROOT, rel))
-            )
-            blobs = {}
-        else:
-            blobs = read_blobs(scope)
+        # --write reads the working copies (and the index for skip-worktree
+        # entries); --check and --lint read the index, what a commit holds.
+        blobs = read_blobs(scope)
     rows = []
     for rel in sorted(scope):
         try:
