@@ -17,7 +17,8 @@ version-controlled and apply whichever projects are registered
 - **[GitHub CLI Patterns](github_cli_patterns.md)**: The PR wrapper, `--body-file`, looking up URLs, `-R` in scratchpad clones, merging from worktrees; moved from `AGENTS.md`.
 - **[git-bug-first Pattern](git_bug_usage.md)**: The issue-read and issue-write helpers, sync behaviour and git-bug CLI notes; moved from `AGENTS.md`. ADR-0010 is the decision record.
 - **[Background Checks](background_checks.md)**: How to write a check for the nightly background-check runner (`background_checks.sh`): switching checks on per root, the contract, the skip reasons, the read-only rule and the result file.
-- **[Script Reference](script_reference.md)**: Every script in `.agent/scripts/` with its purpose; moved from `AGENTS.md`. Add a row when you add a script.
+- **[Script Reference](script_reference.md)**: Every script in `.agent/scripts/` with its purpose; moved from `AGENTS.md`. Being moved to generation from script headers (issue 711); once generated, do not edit it.
+- **[Script Header Convention](script_header_convention.md)**: The header every script in `.agent/scripts/` carries (`# Summary:`, `# Sourced: yes`, a Python docstring's first line), which the script reference is generated from and the `script-header-check` hook enforces.
 - **[Inspiration Registry](inspiration_registry.yml)**: Tracked external projects for the `/inspiration-tracker` skill. Per-project digests are created alongside this file on first run.
 
 ## Project-Specific Knowledge

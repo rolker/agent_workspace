@@ -3,6 +3,8 @@
 The workspace scripts in `.agent/scripts/`, moved here from `AGENTS.md` (issue #259).
 Add a row when you add a script.
 
+A new script also needs a header as [the script header convention](script_header_convention.md) says (the `script-header-check` hook refuses it otherwise); issue 711 part 2 replaces this table with one generated from those headers.
+
 `scripts/` at the repo root is a symlink to `.agent/scripts/` for convenience.
 
 Scripts marked **(source)** must be sourced; all others should be executed.
