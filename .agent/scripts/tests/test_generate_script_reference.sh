@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# Tests for .agent/scripts/generate_script_reference.sh (issue 711).
+#
+# Every case but the last builds a small tree under a private temp dir and
+# points the generator at it with --root; the last runs --check on this
+# checkout, so a commit that deletes a script still listed in the pending
+# list fails here (the validate-script-tests hook sees deleted paths; the
+# script-header-check hook does not).
+#
+# Cases:
+#   (a) a good tree: --lint passes, --write writes one sorted row per file,
+#       a second --write is byte-identical, --check passes
+#   (b) the row shapes: `#!/bin/bash` and `#!/usr/bin/env bash` headers, an
+#       extensionless script, a Python docstring (leading blank line
+#       skipped), an extensionless Python script, a lib/ shell and a lib/
+#       Python file, `Sourced: yes` marked **(source)**, a `|` escaped
+#   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
+#       __pycache__, *.pyc, dot files; the two named tests/ runners do
+#   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
+#       two Summary lines, `Sourced: maybe`, a Sourced line without Summary,
+#       a Python file without a docstring, a wrapped docstring summary, a
+#       Python syntax error; each failure names the file and the convention
+#   (e) --check on drift: an edited reference, a missing reference and a
+#       new script without a regenerated reference fail, naming the
+#       regenerate command
+#   (f) the pending list: a listed file without a header passes (and no
+#       drift is checked); a listed file with a header, a listed missing
+#       file, a listed out-of-scope file and a duplicate fail; --write is
+#       refused while the list exists
+#   (g) usage: no mode, two modes and an unknown flag exit 2
+#   (h) --check on this checkout passes
+#
+# Run: bash .agent/scripts/tests/test_generate_script_reference.sh
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GEN="${SCRIPT_DIR}/../generate_script_reference.sh"
+
+PASS=0
+FAIL=0
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+# run_gen <root> <args>... -- sets RC and OUT (stdout and stderr together).
+run_gen() {
+    local root="$1"
+    shift
+    RC=0
+    OUT="$(bash "$GEN" --root "$root" "$@" 2>&1)" || RC=$?
+}
+
+expect() {  # <label> <want-rc> [<grep -F text that must appear in OUT>...]
+    local label="$1" want="$2" text
+    shift 2
+    if [[ "$RC" != "$want" ]]; then
+        fail "$label: exit $RC, want $want; output: $OUT"
+        return
+    fi
+    for text in "$@"; do
+        if ! grep -qF -- "$text" <<<"$OUT"; then
+            fail "$label: output lacks '$text'; output: $OUT"
+            return
+        fi
+    done
+    pass "$label"
+}
+
+# new_tree <name> -- a tree with one good script; prints its path.
+new_tree() {
+    local t="$SANDBOX/$1"
+    mkdir -p "$t/.agent/scripts/lib" "$t/.agent/scripts/tests" "$t/.agent/knowledge"
+    printf '#!/bin/bash\n# Summary: Base script\n#\n# Detail.\necho hi\n' \
+        > "$t/.agent/scripts/base.sh"
+    echo "$t"
+}
+
+REF=.agent/knowledge/script_reference.md
+
+echo "generate_script_reference.sh"
+
+# --- (a), (b), (c): a good tree -------------------------------------------
+T="$(new_tree good)"
+S="$T/.agent/scripts"
+printf '#!/usr/bin/env bash\n# .agent/scripts/env.sh\n# Summary: Env-style header\n# Sourced: yes\n#\n# Long prose.\n' \
+    > "$S/env.sh"
+printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
+printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
+printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
+printf '"""Not executable."""\n' > "$S/plain.py"
+printf '#!/bin/bash\n# Sourced: yes\n# Summary: Lib helpers\n' > "$S/lib/helpers.sh"
+printf '"""\nLibrary package.\n"""\n' > "$S/lib/__init__.py"
+printf '#!/bin/bash\n# Summary: Suite runner\n' > "$S/tests/run_script_tests.sh"
+printf '#!/bin/bash\n# Summary: Suite chooser\n' > "$S/tests/suites_for_files.sh"
+printf '#!/bin/bash\necho no header\n' > "$S/tests/test_x.sh"
+mkdir -p "$S/tests/fixtures" "$S/__pycache__" "$S/lib/__pycache__"
+printf '#!/bin/bash\n' > "$S/tests/fixtures/f.sh"
+printf 'x' > "$S/__pycache__/x.pyc"
+printf 'x' > "$S/lib/__pycache__/y.pyc"
+printf 'x' > "$S/stray.pyc"
+printf 'x' > "$S/.hidden.swp"
+
+run_gen "$T" --lint
+expect "(a) a good tree passes --lint" 0
+run_gen "$T" --write
+expect "(a) --write succeeds" 0
+cp "$T/$REF" "$SANDBOX/first.md"
+run_gen "$T" --write
+if cmp -s "$T/$REF" "$SANDBOX/first.md"; then
+    pass "(a) a second --write is byte-identical"
+else
+    fail "(a) a second --write differs"
+fi
+run_gen "$T" --check
+expect "(a) --check passes after --write" 0
+
+ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
+WANT_ROWS=".agent/scripts/agent
+.agent/scripts/base.sh
+.agent/scripts/env.sh
+.agent/scripts/lib/__init__.py
+.agent/scripts/lib/helpers.sh
+.agent/scripts/plain.py
+.agent/scripts/pyexec
+.agent/scripts/tests/run_script_tests.sh
+.agent/scripts/tests/suites_for_files.sh
+.agent/scripts/tool.py"
+if [[ "$ROWS" == "$WANT_ROWS" ]]; then
+    pass "(a)/(c) one row per file in scope, sorted; excluded paths absent"
+else
+    fail "(a)/(c) rows differ; got:
+$ROWS"
+fi
+
+OUT="$(cat "$T/$REF")"
+RC=0
+expect "(b) row shapes" 0 \
+    '| `.agent/scripts/base.sh` | Base script |' \
+    '| `.agent/scripts/env.sh` | Env-style header **(source)** |' \
+    '| `.agent/scripts/agent` | Extensionless \| with a pipe |' \
+    '| `.agent/scripts/tool.py` | Python summary line. |' \
+    '| `.agent/scripts/pyexec` | Extensionless Python. |' \
+    '| `.agent/scripts/plain.py` | Not executable. |' \
+    '| `.agent/scripts/lib/helpers.sh` | Lib helpers **(source)** |' \
+    '| `.agent/scripts/lib/__init__.py` | Library package. |' \
+    'script_header_convention.md' \
+    'bash .agent/scripts/generate_script_reference.sh --write'
+
+# --- (d): refused headers ---------------------------------------------------
+# refused <label> <file name> <content> <text>
+refused() {
+    local label="$1" name="$2" content="$3" text="$4" t
+    t="$(new_tree "bad_$name")"
+    printf '%b' "$content" > "$t/.agent/scripts/$name"
+    run_gen "$t" --lint
+    expect "(d) $label" 1 ".agent/scripts/$name" "$text" "script_header_convention.md"
+}
+refused "no Summary" nosum.sh '#!/bin/bash\n# Just prose.\n' "no header"
+refused "a Summary outside the first block" late.sh \
+    '#!/bin/bash\n# Prose.\n\n# Summary: too late\n' "no header"
+refused "an empty Summary" empty.sh '#!/bin/bash\n# Summary:   \n' "is empty"
+refused "a wrapped Summary" wrap.sh \
+    '#!/bin/bash\n# Summary: first half\n#   second half\n' "keep the summary on one line"
+refused "two Summary lines" two.sh \
+    '#!/bin/bash\n# Summary: a\n#\n# Summary: b\n' "more than one"
+refused "Sourced: maybe" maybe.sh \
+    '#!/bin/bash\n# Summary: a\n# Sourced: maybe\n' "the only value is"
+refused "Sourced without Summary" srconly.sh \
+    '#!/bin/bash\n# Sourced: yes\n' "no \`Summary:\` line"
+refused "a Python file without a docstring" nodoc.py 'x = 1\n' "no header"
+refused "a wrapped docstring summary" wrapdoc.py \
+    '"""First half\nsecond half.\n"""\n' "wraps"
+refused "a Python syntax error" broken.py 'def (:\n' "cannot be parsed"
+
+# --- (e): drift --------------------------------------------------------------
+T="$(new_tree drift)"
+run_gen "$T" --write
+echo "edit" >> "$T/$REF"
+run_gen "$T" --check
+expect "(e) an edited reference fails --check" 1 \
+    "is not what the script headers generate" \
+    "bash .agent/scripts/generate_script_reference.sh --write"
+rm "$T/$REF"
+run_gen "$T" --check
+expect "(e) a missing reference fails --check" 1 "generate_script_reference.sh --write"
+run_gen "$T" --write
+printf '#!/bin/bash\n# Summary: New one\n' > "$T/.agent/scripts/new.sh"
+run_gen "$T" --check
+expect "(e) a new script without regenerating fails --check" 1 "--write"
+run_gen "$T" --lint
+expect "(e) --lint does not check drift" 0
+
+# --- (f): the pending list -----------------------------------------------------
+T="$(new_tree pending)"
+S="$T/.agent/scripts"
+printf '#!/bin/bash\necho old\n' > "$S/old.sh"
+printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
+printf '# comment\n\n.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' \
+    > "$S/script_header_pending.txt"
+echo "hand-written" > "$T/$REF"
+run_gen "$T" --check
+expect "(f) listed files without headers pass; no drift check while the list exists" 0
+run_gen "$T" --write
+expect "(f) --write is refused while the list exists" 1 "script_header_pending.txt"
+if [[ "$(cat "$T/$REF")" == "hand-written" ]]; then
+    pass "(f) the refused --write leaves the reference alone"
+else
+    fail "(f) the refused --write changed the reference"
+fi
+
+printf '#!/bin/bash\n# Summary: Now has one\necho old\n' > "$S/old2.sh"
+run_gen "$T" --check
+expect "(f) a listed file with a header fails" 1 \
+    ".agent/scripts/old2.sh has a header; remove it from"
+
+printf '#!/bin/bash\necho old\n' > "$S/old2.sh"
+rm "$S/old2.sh"
+run_gen "$T" --check
+expect "(f) a listed missing file fails" 1 ".agent/scripts/old2.sh does not exist"
+
+printf '.agent/scripts/old.sh\n.agent/scripts/tests/fixtures/f.sh\n' \
+    > "$S/script_header_pending.txt"
+mkdir -p "$S/tests/fixtures"
+printf '#!/bin/bash\n' > "$S/tests/fixtures/f.sh"
+run_gen "$T" --check
+expect "(f) a listed out-of-scope file fails" 1 "is not a file the convention covers"
+
+printf '.agent/scripts/old.sh\n.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) a duplicate entry fails" 1 "listed twice"
+
+printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
+printf '#!/bin/bash\necho unlisted\n' > "$S/unlisted.sh"
+run_gen "$T" --check
+expect "(f) an unlisted file without a header still fails" 1 \
+    ".agent/scripts/unlisted.sh: no header"
+
+# --- (g): usage ------------------------------------------------------------------
+T="$(new_tree usage)"
+run_gen "$T"
+expect "(g) no mode is a usage error" 2 "Usage:"
+run_gen "$T" --check --lint
+expect "(g) two modes is a usage error" 2 "Usage:"
+run_gen "$T" --bogus
+expect "(g) an unknown flag is a usage error" 2 "Usage:"
+
+# --- (h): this checkout ------------------------------------------------------------
+RC=0
+OUT="$(bash "$GEN" --check 2>&1)" || RC=$?
+expect "(h) --check on this checkout passes" 0
+
+echo
+echo "Results: $PASS passed, $FAIL failed"
+[[ "$FAIL" -eq 0 ]]
