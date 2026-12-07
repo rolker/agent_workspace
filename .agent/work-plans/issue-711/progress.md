@@ -453,3 +453,25 @@ F1-F3 are fixed as the Integrated Review asked, each with tests. `test_generate_
 - [ ] (suggestion) The control-character message and the convention name a tab and a `\n` escape in a docstring, but `get_docstring(clean=True)` turns tabs into spaces and a `\n` escape hits the wrap error; only escapes like `\x0c` reach the check; reword both (adversarial + gemini) — `.agent/scripts/generate_script_reference.sh:416`, `.agent/knowledge/script_header_convention.md:20`
 - [ ] (suggestion) A docstring summary with an escaped lone surrogate (`\ud800`) passes `--check`; once the list is gone `--write` raises `UnicodeEncodeError` (not caught by `except OSError`) and leaves its temp file; refuse a summary that does not encode as UTF-8 next to the control-character check (codex) — `.agent/scripts/generate_script_reference.sh:415`
 - [ ] (suggestion) Same class as F2, for part 2: `--check` reads the reference from disk, so after `git rm --cached .agent/knowledge/script_reference.md` the untracked copy still passes the drift check while the commit deletes the reference; check the reference is in the index when ROOT is a checkout (codex) — `.agent/scripts/generate_script_reference.sh:479`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:46 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 3 of 3)
+
+**PR**: #712 at `4bffc75`
+**Sources**: 1 (Local Review @ `4bffc75` (covers 41f92aa via bookkeeping), approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. F1-F3 are fixed and tested, which the re-review confirmed. I checked its four suggestions against the code. In part 1, `--write` refuses while the pending list exists (lines 433-441), and the drift check returns early while it exists (line 475). Findings 3 and 4 can therefore only bite once part 2 removes the list. Findings 1 and 2 apply now: the test and the documentation ship in this PR.
+
+### Findings
+- [ ] (suggestion, part 1, Local Review @ 4bffc75) `sgit` in the test inherits the host's global git config. A global `core.hooksPath` bypasses the sandbox pre-commit hook (the `--only` test's plain-commit case then fails, reproduced 63/64 by the reviewer), and `commit.gpgsign=true` breaks every sandbox commit. Neither is set on this machine, so the suite passes here, but it would fail on another host or in CI. Fix: set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` in `sgit`, or pass `-c core.hooksPath=.git/hooks -c commit.gpgsign=false` — `.agent/scripts/tests/test_generate_script_reference.sh`
+- [ ] (suggestion, part 1, Local Review @ 4bffc75) The control-character error at line 416 and the convention name "a tab, a newline escape" / "an escape such as `\n` in a docstring". A tab does apply to a shell `# Summary:` line, but in a docstring `get_docstring(clean=True)` expands tabs and a `\n` escape hits the wrap error first, so only escapes like `\x0c` reach this check. The documentation overstates it. Fix: reword both, for example "a tab in a `# Summary:` line, or an escape such as `\x0c` in a docstring" — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [ ] (suggestion, part 2, Local Review @ 4bffc75) A docstring summary with an escaped lone surrogate (`\ud800`) passes `--check`. Once the list is gone, `--write` raises an uncaught `UnicodeEncodeError` and leaves its temp file behind. It cannot fire in part 1 (`--write` refuses), but the fix is one line next to the CONTROL check: refuse a summary that does not encode as UTF-8, with a test — `.agent/scripts/generate_script_reference.sh`
+- [ ] (suggestion, part 2, Local Review @ 4bffc75) The drift check reads the reference from disk (line 479), so after `git rm --cached` of the reference an untracked copy passes while the commit deletes the file. This is the same class as F2. The check is off in part 1 (it returns at line 475), so it only matters in part 2. Fix: in a checkout, read the reference from the index (`git show :<path>`) or require it to be tracked, with a test — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
