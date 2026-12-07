@@ -730,3 +730,14 @@ Checks:
 - `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
 
 Not run here: the other suites, which validate.yml runs on the branch.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: phase-failed
+**Phase**: implement
+**Decision**: retry
+
+The implement pass stopped partway because CLAUDE.md says "Do NOT edit framework_config.sh". The owner answered "Yes, add the comment". Part 2 may add the two header comment lines to framework_config.sh, after the shebang, and no code may change. The retry finishes the remaining steps: that header, then step 3 (the switch, as one commit) and step 5 (the docs).
