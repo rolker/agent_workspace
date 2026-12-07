@@ -454,3 +454,265 @@ None.
 **Decision**: merge
 
 The owner answered the merge question for PR #713: "Merge (Recommended)".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (run-issue step 13: plan.md is unchanged since its last review (b5d935b4) and names a part not yet delivered)
+**After**: plan
+**Decision**: proceed
+
+Part 1 merged as PR #713. The issue was closed by accident: the plan commit's message contained a closing keyword. It was reopened on the owner's word, "Reopen and run part 2". Implement Part 2, the Decision register's Re-examined cells and wording fixes, with its change-log row and check_design_anchors.sh, in a PR whose body says Closes #402.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-402 at `fa960117`
+
+Part 2 of the plan (the PR body says Closes #402), one commit, `docs/design.md` only:
+- Decision register: all 24 Re-examined cells set to `yes 2026-12-07`. The code claims in the four `superseded in practice` rows were spot-checked and still hold (0002: `worktree_create.sh` 392-404 derives `--type`, the `worktrees/project/` fallback is retired; 0011: `adapter` header lines 39-47; 0013: its writer table line 64; 0014: inline only on `takeover`).
+- Wording fixes, no Standing changed, each checked against the ADR file or code: 0001 "superseded, not edited beyond ADR-0008's addenda" (its Status line); 0006 Gemini CLI adapter retired in #661 (no `.agent/instructions/`, no GEMINI.md), Codex and `agy` read AGENTS.md directly, Section now `#instruction-layers`; 0009 repos-manifest installed into the `.venv` by a make target, pinned by `.agent/repos-manifest.version` (Makefile 202-211); 0011 Standing "`--project`, then `--from <dir>`, else the cwd" (`adapter` header); 0017 "scoped by ADR-0022"; 0021 the script also takes the manifest setup options (#503) (`register_session_root.sh` usage lines 12-19).
+- Change-log row for the register PR (file is 1610 lines).
+
+Checks: `check_design_anchors.sh` (workspace root): exit 0, no findings; the pre-commit `design-anchors` hook also passed on the commit. Commit made with SKIP=validate-script-tests; every other hook ran. No full pre-commit pass, no suites (none touched). No push.
+
+Not done here (plan step 11, host's): the closing note on #402 (script table to #711, thin adapters done in #661, the Ask First items for the owner).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `83c0a8c7`
+**Base**: origin/main
+**Depth**: Standard (reason: 74 changed lines, Decision register cells)
+**Must-fix**: 2 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [x] (must-fix) 0001 wording: the cell's "accepted ADRs are history, superseded, not edited beyond ADR-0008's addenda" reads as if every accepted ADR is superseded, and the change-log row restates it as "superseded ADRs are not edited"; ADR-0001 says accepted ADRs are superseded rather than edited, and ADR-0008 also allows typo fixes, which are not addenda. Say "superseded rather than edited, beyond what ADR-0008 permits" in both (gemini, adversarial) — `docs/design.md:1324`, `docs/design.md:1556`
+- [x] (must-fix) 0011 Standing: "the cwd inside a registered directory, and nothing else" leaves out the root's `worktrees=` folder, wherever it lies, which the dispatcher also resolves (`.agent/scripts/adapter` 233-241); add "or its `worktrees=` folder" (codex) — `docs/design.md:1334`
+- [x] (suggestion) Change-log row: say "no Standing value changed" (0011's Standing wording did change) and give 0011's order as `--project`, then `--from <dir>`, else the cwd (gemini, adversarial) — `docs/design.md:1556`
+- [x] (suggestion) 0009: the Makefile calls the make-target install a deliberate exception to ADR-0009 tier 1 (Makefile 209-211; no line in requirements.txt). Name it as that exception, preferably in the Standing note the way 0007 does, and say the pin is the default (`REPOS_MANIFEST_SRC` installs an editable checkout) (adversarial, codex) — `docs/design.md:1332`
+- [x] (suggestion) 0006 Section: Identity (design.md:1136-1141) is where the file says which CLIs have adapter files and which read AGENTS.md directly, and the #661 change-log rows were filed under it; it fits better than Instruction layers (adversarial) — `docs/design.md:1329`
+- [x] (suggestion) 0011: the register_project.sh type-detection gap against ADR-0011, recorded in Part 1, could be noted in the cell so the register agrees with Registry and adapters (gemini) — `docs/design.md:1334`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6f228ce650bbca9a, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `3cf61970`
+**Addressed**: Local Review (Pre-Push) at `83c0a8c7` (2026-12-07 11:43 -05:00)
+**Commits**: 3cf61970
+
+### Actions
+- [x] (must-fix) 0001: cell and change-log row now say accepted ADRs are "superseded rather than edited, beyond what ADR-0008 permits" (ADR-0001 line 30; ADR-0008 permits typo fixes too, line 52) — `docs/design.md:1324`, `docs/design.md:1556`
+- [x] (must-fix) 0011 Standing: the cwd resolves "inside a registered root or its `worktrees=` folder" (`.agent/scripts/adapter` 233-241) — `docs/design.md:1334`
+- [x] (suggestion) Change-log row says "no Standing value changed, only wording" and gives 0011's order, `--project`, then `--from <dir>`, else the cwd — `docs/design.md:1556`
+- [x] (suggestion) 0009 names repos-manifest as the Makefile's deliberate exception to tier 1 (Makefile 209-211), by default at the pinned tag, `REPOS_MANIFEST_SRC=<path>` installing an editable checkout instead (Makefile 71, 232). It went in the Decision cell, not a Standing note: the register's rule admits a note on an `in force` cell only when the owner decided it, and the owner did not decide this one — `docs/design.md:1332`
+- [x] (suggestion) 0006 Section is now `[Identity](#identity)`, where design.md 1136-1141 says which CLIs have adapter files — `docs/design.md:1329`
+- [x] (suggestion) 0011 Standing notes that `register_project.sh` still chooses a type by detection, a known gap recorded in Registry and adapters (design.md 560-565) — `docs/design.md:1334`
+
+### Checks
+- `check_design_anchors.sh`: exit 0, no findings (Identity anchor resolves); the design-anchors hook passed on 3cf61970. File stays 1610 lines.
+- All six fixes are in one commit because they all edit the same register table and change-log row. Commits were made with SKIP=validate-script-tests; every other hook ran. No full pass, no suites. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `881c942c`
+**Base**: origin/main
+**Depth**: Standard (reason: 74 changed lines, Decision register cells; round 2 re-review of the whole diff)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: continue — round 2: 1 must-fix include a design/correctness concern (not mechanical)
+
+### Findings
+- [x] (must-fix) 0009 stays `in force` while its cell now calls repos-manifest "the Makefile's deliberate exception to tier 1". The register (design.md 1311-1313) allows `in force` only when nothing contradicts the ADR, or with an owner-decided note. ADR-0009 tier 1 says a persistent tool goes in requirements.txt. The only source for "deliberate" is the agent-written Makefile comment (209-211, from #675), and #675's review recorded ADR-0009 only as ".venv, no bare pip". Needs the owner's call: (a) he confirms the make-target install as his decision, cited in the note; (b) the Standing becomes `superseded in practice` (a Standing change, against this PR's "no Standing value changed"); or (c) the cell drops the "exception" claim and keeps only the fact. Also, "tier 1" is undefined in the register (adversarial, gemini) — `docs/design.md:1332`, `docs/design.md:1556`
+- [x] (suggestion) 0006 Section: three reviewers prefer Instruction layers (AGENTS.md as the shared, always-loaded file is ADR-0006's core; the plan named it). Identity resolves and covers the adapter files, so this is not untrue. Pick one, or name both, and state the plan deviation in the PR body (gemini, codex, adversarial) — `docs/design.md:1329`
+- [x] (suggestion) 0011 Standing reads as one fallback chain. In the adapter, `--project` selects by registered name and errors on an unknown name. Discovery from `--from <dir>` or else the cwd, inside a registered root or its `worktrees=` folder, runs only without `--project`. Split the two paths (codex, gemini) — `docs/design.md:1334`
+- [x] (suggestion) Notes on today's state sit unmarked in the Decision column (0006, 0009, 0021). 0004 and 0005 mark theirs "(note, 2026-12)". 0006 now half-contradicts its own first clause. Mark them the same way (adversarial) — `docs/design.md:1329`
+- [x] (suggestion) 0009 Section still says `#decision-register` ("no section carries this ADR"), but Registry and adapters (design.md 620-631) now describes the pinned `.venv` install (adversarial) — `docs/design.md:1332`
+- [x] (suggestion) 0021: `--manifest-path` and `--manifest-ref` came in #615 (`register_session_root.sh` 24-26; ADR-0021's note cites "#503 part 2 and #615"), so "(#503)" should read "(#503, #615)" (adversarial) — `docs/design.md:1342`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6f228ce650bbca9a, resume 2 of 3)
+
+**Branch**: feature/issue-402 at `7ae48189`
+**Addressed**: Local Review (Pre-Push) at `881c942c` (2026-12-07 11:47 -05:00)
+**Commits**: 7ae48189
+
+### Actions
+- [x] (must-fix) 0009: took option (c), the host's decision, which the owner may veto. The "deliberate exception to tier 1" claim is dropped and the cell states only facts: installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version` (Makefile 70, 245), not listed in `requirements.txt` (grep: no line), `REPOS_MANIFEST_SRC=<path>` installs an editable checkout instead (Makefile 71). Standing stays `in force`, with no "tier 1" wording — `docs/design.md:1332`, `docs/design.md:1556`
+- [x] (suggestion) 0006 Section is back to `[Instruction layers](#instruction-layers)`, as the plan named it — `docs/design.md:1329`
+- [x] (suggestion) 0011 Standing gives two separate paths: `--project` selects a registered project by name; without it, `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder (`adapter` 39-47, 228-241) — `docs/design.md:1334`
+- [x] (suggestion) The today's-state notes in 0006, 0009 and 0021 are marked "(note, 2026-12)", as 0004 and 0005 mark theirs — `docs/design.md:1329`, `docs/design.md:1332`, `docs/design.md:1344`
+- [x] (suggestion) 0009 Section is now `[Registry and adapters](#registry-and-adapters)`, which describes the pinned `.venv` install (design.md 618-632) — `docs/design.md:1332`
+- [x] (suggestion) 0021 cites "(#503, #615)" (`register_session_root.sh` 24-26) — `docs/design.md:1344`
+
+### Checks
+- `check_design_anchors.sh`: exit 0, no findings. The design-anchors hook passed on 7ae48189. File stays 1610 lines. The change-log row was rewritten to match every cell.
+- Every commit was made with SKIP=validate-script-tests, this entry's included; every other hook ran. No full pass, no suites. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 12:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-402 at `d09e59af`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked the fix diff 3c76e8f6..7ae48189 against the round-2 findings. 0009 now states only facts, Standing in force, the host's option (c), open to the owner's veto; Makefile 70-71 and 245 and requirements.txt agree. 0006's Section is Instruction layers. 0011 splits `--project` (by name, `adapter` 209-212) from discovery (228-241). The notes in 0006, 0009 and 0021 are marked "(note, 2026-12)". 0009's Section is Registry and adapters (design.md 630). 0021 cites #503 and #615. The change-log row matches every cell. `check_design_anchors.sh` exits 0, and the file has 1610 lines.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push review approved in round 3, 0 findings)
+**After**: publish
+**Decision**: publish
+
+Publish after PR #712 merges. Both change the end of docs/design.md's change log, so main is merged in first. The 0009 cell was settled by the host as facts only (option c); it is listed for the owner's veto.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:54 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Branch**: feature/issue-402 at 88569b93
+**Addressed**: merge of main (PR #712) before publish
+
+One conflict, in the docs/design.md change log: both sides appended a 2026-12-07 row. Kept both, main's #711 Rules row first and this branch's #402 part-2 Decision register row last, and set the part-2 row's line count to the merged file's `wc -l` (1612). Main's rows keep their values. All other files merged cleanly, including main's script-header files and this branch's Decision register edits.
+
+Checks: `check_design_anchors.sh` exit 0, no output; `generate_script_reference.sh --check` exit 0, no output. Merge committed with SKIP=validate-script-tests (other hooks ran or were skipped as not applicable); not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 12:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-402 at `da0dc5f6`
+**Base**: origin/main
+**Depth**: Light (reason: merge resolution of origin/main (PR #712, issue 711), per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 4 | **Ship**: recommended — no must-fix findings
+
+The merge is 88569b93. I checked its resolution:
+- There are no conflict markers.
+- The change log keeps both sides' rows: main's #711 Rules row (1611, line 1557) and then this branch's part-2 row last (1612). `wc -l docs/design.md` is 1612.
+- Main's #711 row in the Rules table is intact (line 211).
+- `git diff origin/main HEAD -- docs/design.md` shows only the 24 register rows and the part-2 change-log row.
+- `check_design_anchors.sh` exits 0, and `generate_script_reference.sh --check` exits 0.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review of the merge with main approved it with 0 findings; this repeats the earlier publish decision, now at the merged head)
+**After**: publish
+**Decision**: publish
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 13:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #714 at `822b7c0`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 3
+
+Cold read: codex only, the final diff against main; earlier review entries not read. Lead checked the six reworded cells (0001, 0006, 0009, 0011, 0017, 0021) against their ADR files and the code: 0001 (ADR-0001 Status, ADR-0008), 0006 (#661, no `.agent/instructions/`), 0009 (`Makefile` install-repos-manifest, `.agent/repos-manifest.version`, `REPOS_MANIFEST_SRC`, not in requirements.txt), 0011 dispatcher order (`.agent/scripts/adapter` lines 41-43), 0017/0022, 0021 (`register_session_root.sh` header) hold, apart from the items below. Codex's must-fix on 0010 ("installed by default") was judged a false positive: the cell matches ADR-0010, `bootstrap.sh` installs git-bug and `git_bug_setup.sh` skips when it is missing, as the ADR says.
+
+### Findings
+- [x] (must-fix) 0011 Standing still says "a project's commands come from its settings file alone"; a `ros2_colcon` project's build and test come from colcon, and `.agent/project_types/ros2_colcon/unused_settings` refuses `build`/`test` (codex) — `docs/design.md:1335`
+- [x] (suggestion) 0021 note cites #503 and #615 but `--distro-dirs` came with issue 625 (script header line 27, design.md line 584); cite it here and in the change-log row (codex) — `docs/design.md:1345`
+- [x] (suggestion) The `in force` definition admits only an owner-decided note; the new (note, 2026-12) on 0009 records a differing detail the PR leaves to the owner, and 0006's note (Codex and `agy` have no adapter file) differs from "each framework gets a thin adapter file"; get the owner's word or mark them otherwise — `docs/design.md:1330,1333` (deferred: host decision: 0006 is listed beside 0009 in the PR body's Left for the owner; the host edits the body)
+- [x] (suggestion) 0006's Section is Instruction layers, but the adapter retirement it notes is described in Identity (lines 1140-1142); consider Identity — `docs/design.md:1330` (deferred: host decision: Section stays Instruction layers, as the plan names it and round 2 settled)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a6f228ce650bbca9a, resume 3 of 3)
+
+**PR**: #714 at `0467a6dc`
+**Addressed**: Local Review at `822b7c0` (2026-12-07 13:05 -05:00)
+**Commits**: 0467a6dc
+
+### Actions
+- [x] (must-fix) 0011 Standing: a project's commands come from its settings file alone, except a `ros2_colcon` project's build and test, which come from colcon. Verified: `.agent/project_types/ros2_colcon/unused_settings` refuses `build` and `test` ("colcon owns the build/tests"). The change-log row says so too — `docs/design.md:1335`
+- [x] (suggestion) 0021 cites "(#503, #615, #625)" in the cell and the change-log row. Verified: the `register_session_root.sh` header lines 26-27 cite `--distro-dirs` as issue 625 — `docs/design.md:1345`
+- [x] (suggestion) Owner-decided note on 0006 and 0009 — `docs/design.md:1330,1333` (deferred: host decision, 0006 is listed beside 0009 in the PR body's "Left for the owner"; the host edits the body)
+- [x] (suggestion) 0006 Section — `docs/design.md:1330` (deferred: host decision, the Section stays Instruction layers, as the plan names it and round 2 settled)
+
+### Checks
+- `check_design_anchors.sh`: exit 0, no findings. The design-anchors hook passed on 0467a6dc. The change-log row's line count is 1612, matching `wc -l`.
+- Every commit was made with SKIP=validate-script-tests, this entry's included; every other hook ran. No full pass, no suites. No push.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 12:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #714 at `1f670690`
+**Depth**: Light (reason: re-review of cold-read fix commit 0467a6dc only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 12:59 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #714 at `90f36e5`
+**Sources**: 2 (Local Review @ `822b7c0` cold read, closed by 0467a6dc; Local Review @ `1f670690` Light re-review, approved, covers head via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The cold read's must-fix (0011 Standing) and the 0021 citation suggestion were fixed in 0467a6dc and confirmed by the Light re-review.
+
+### Deferred (host decisions, not open)
+- (suggestion, Local Review @ `822b7c0`) 0006/0009 notes differ from the in-force definition: listed for the owner in the PR body's "Left for the owner"; the host edits the body.
+- (suggestion, Local Review @ `822b7c0`) 0006 Section: stays Instruction layers, as the plan names it and round 2 settled.
+
+### False positives
+- (Local Review @ `822b7c0`, codex) 0010 "installed by default" is wrong: the cell matches ADR-0010; `bootstrap.sh` installs git-bug and `git_bug_setup.sh` skips when it is missing.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" for PR #714.
