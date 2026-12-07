@@ -72,15 +72,24 @@ is expected after a design change and is not an error. For each ADR in
 
 ### 3. Script headers
 
-Every script in `.agent/scripts/` carries a header
-(`.agent/knowledge/script_header_convention.md`), and the
-`script-header-check` hook checks the headers and the script reference
-generated from them (issue 711), so a missing or stale row is the hook's job,
-not this audit's. Run `bash .agent/scripts/generate_script_reference.sh --check`
-and report anything it prints, then compare headers with the scripts:
+Scripts carry a header (`.agent/knowledge/script_header_convention.md`),
+and the `script-header-check` hook checks the headers (issue 711). Run
+`bash .agent/scripts/generate_script_reference.sh --check` and report
+anything it prints, then compare headers with the scripts:
 
 - A summary or header prose that doesn't match the script's actual behavior → **inaccurate**
 - A `# Sourced: yes` on a script meant to be run, or none on one that must be sourced → **inaccurate**
+
+While `.agent/scripts/script_header_pending.txt` exists (until issue 711
+part 2), the table in `.agent/knowledge/script_reference.md` is still
+hand-written and nothing checks it against the scripts, so also compare it:
+
+- Scripts listed in the table that don't exist → **stale reference**
+- Scripts that exist but aren't in the table → **undocumented**
+- Descriptions that don't match the script's actual behavior → **inaccurate**
+
+Once the list is gone the hook checks that the generated reference matches
+the headers, and this comparison is the hook's job, not this audit's.
 
 ### 4. Template validity
 
