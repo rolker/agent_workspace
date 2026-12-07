@@ -1,4 +1,6 @@
 #!/bin/bash
+# Summary: Create a pull request with AI signature injection and repo-safety checks (wraps gh pr create)
+#
 # Helper script for creating GitHub pull requests with AI signature
 # injection and repo-safety. Mirrors gh_create_issue.sh.
 #

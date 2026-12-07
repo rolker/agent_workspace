@@ -1,5 +1,8 @@
 #!/bin/bash
 # .agent/scripts/_gh_create_args.sh
+# Summary: Argument parsing and body-file copying shared by gh_create_issue.sh and gh_create_pr.sh
+# Sourced: yes
+#
 # Argument parsing and body-file copying shared by gh_create_issue.sh and
 # gh_create_pr.sh (issue #323). Sourced, never executed.
 #

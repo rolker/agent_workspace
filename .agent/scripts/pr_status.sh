@@ -1,6 +1,5 @@
 #!/bin/bash
-# PR Status Dashboard
-# Shows PR pipeline status across workspace and project repos
+# Summary: PR pipeline status across the workspace and project repos (--json, --simple, --next-* for agents)
 #
 # NOTE: For principles-aware PR review, use the review-code skill instead.
 

@@ -1,6 +1,7 @@
 #!/bin/bash
 # .agent/scripts/_issue_helpers.sh
-# Shared helper functions for git-bug-first issue lookups with sync-on-miss.
+# Summary: Shared git-bug-first issue lookup with sync-on-miss, and extract_gh_slug for a github.com remote
+# Sourced: yes
 #
 # Source this file from other scripts:
 #   source "$SCRIPT_DIR/_issue_helpers.sh"
@@ -16,6 +17,11 @@
 # user-tier: inert -- this file only defines functions and environment
 # variables; it performs no repo-affecting action, so it needs no
 # registry_require_root guard (#265 PR 3, ADR-0016).
+#
+# Functions: issue_lookup, issue_list_open, issue_count_open, and
+# extract_gh_slug <remote-url>, which prints owner/repo only for a
+# github.com remote, in sitrep_root.sh's grammar, and nothing for any other
+# host, with no gh call (issue 428).
 
 # --- Utility: extract validated GitHub slug from remote URL ---
 # Prints owner/repo when the URL is a github.com remote, nothing otherwise

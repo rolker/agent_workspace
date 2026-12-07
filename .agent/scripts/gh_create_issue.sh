@@ -1,4 +1,6 @@
 #!/bin/bash
+# Summary: Create a GitHub issue with label validation and AI signature injection (wraps gh issue create)
+#
 # Helper script for creating GitHub issues with label validation and AI
 # signature injection. Mirrors gh_create_pr.sh's signature contract.
 # Usage: gh_create_issue.sh [gh issue create options] [--no-signature]
@@ -69,6 +71,10 @@
 #         - AGENT_NAME / AGENT_MODEL unset when a body is provided and
 #           --no-signature was not passed
 #   3 - Missing dependencies
+#
+# GITBUG_CREATE=1, with git-bug installed, creates the issue through git-bug
+# and pushes it instead (offline-capable, opt-in; that path applies no
+# labels, so add them by hand after the sync).
 
 if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
     echo "Error: This script should be executed, not sourced."

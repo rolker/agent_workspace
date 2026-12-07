@@ -1,5 +1,5 @@
 #!/bin/bash
-# Revert all commits associated with a GitHub issue/feature
+# Summary: Revert all commits that reference a GitHub issue, newest first (--dry-run to preview)
 #
 # This script finds all commits that reference a specific GitHub issue
 # and creates revert commits for them (in reverse chronological order).

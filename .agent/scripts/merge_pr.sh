@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/merge_pr.sh
-# Merge a PR, remove its worktree, delete the branch, and sync main.
+# Summary: Merge a PR on an issue or skill branch through the review-loop merge gate, then remove its worktree, delete the branch and sync
 #
 # Usage:
 #   .agent/scripts/merge_pr.sh --pr <N> [--type workspace|project] [--no-roadmap-update] [--no-wait] [--allow-pending-review]
@@ -136,6 +136,34 @@
 #   0 — success
 #   1 — merge failed or dependency missing
 #   2 — invalid arguments, or a `ci_wait` setting that cannot be read
+#
+# Package PRs (issue 429): an owning PR whose base differs from the
+# worktree's recorded base= is a report-only gate reason, and cleanup
+# fast-forwards the owning repository's own checkout from origin's base by
+# name (`pull --ff-only origin <base>`, never the configured upstream) only
+# when it is clean and on the PR's base, else fetches only and says so. The
+# gate reads and records the owning PR (feature/issue-<N>) in the owning
+# checkout; a sibling repository's PR reads no timeline and its record goes
+# on that PR. The owning checkout's timeline is read only when it is its
+# repository's top folder, on the PR's branch and its HEAD equals origin's
+# copy (a checkout ahead of origin is not read), and then from the committed
+# progress.md at that commit, never the working copy, so an uncommitted
+# approval never passes. The record is committed there only when the working
+# copy's progress.md is the committed one (no assume-unchanged or
+# skip-worktree flag) or absent from both, else it goes on the PR with the
+# reason; a refused commit or push puts progress.md back first, and a push
+# that times out is settled by a bounded fetch (kept when origin has the
+# record commit, else undone and posted as a PR comment). A record comment
+# counts only when its first line is exactly one of the two record headings;
+# the duplicate check compares with the newest record (by **When**; a tie or
+# an unreadable time records again).
+#
+# The gate's calls to origin (its fetch, the CI-target fetch, the record
+# push) are time-limited by WT_FETCH_TIMEOUT (wt_bounded_git) with no
+# terminal prompt, so an SSH passphrase prompt with no agent fails at the
+# limit. Run as the copy inside the PR's own worktree, it removes that
+# worktree, whose worktree_remove.sh is the one running (intended, issue
+# 585).
 
 set -eo pipefail
 

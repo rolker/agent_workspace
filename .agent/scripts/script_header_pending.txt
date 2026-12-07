@@ -5,10 +5,6 @@
 # merge), so the list only shrinks. Issue 711 part 2 adds the headers and
 # deletes this file.
 #
-.agent/scripts/_ci_wait_setting.sh
-.agent/scripts/_gh_create_args.sh
-.agent/scripts/_issue_helpers.sh
-.agent/scripts/_pr_base.sh
 .agent/scripts/_real_case_path.sh
 .agent/scripts/_resolve_default_branch.sh
 .agent/scripts/_resolve_work_plans_dir.sh
@@ -26,7 +22,6 @@
 .agent/scripts/check_agents_md_budget.sh
 .agent/scripts/check_branch_updates.sh
 .agent/scripts/check_design_anchors.sh
-.agent/scripts/ci_wait.sh
 .agent/scripts/configure_git_identity.sh
 .agent/scripts/dashboard.sh
 .agent/scripts/detect_agent_identity.sh
@@ -34,15 +29,9 @@
 .agent/scripts/discover_governance.sh
 .agent/scripts/framework_config.sh
 .agent/scripts/generate_make_skills.sh
-.agent/scripts/gh_create_issue.sh
-.agent/scripts/gh_create_pr.sh
 .agent/scripts/git_bug_setup.sh
-.agent/scripts/issue_repo.sh
 .agent/scripts/lib/git_helpers.sh
 .agent/scripts/lock.sh
-.agent/scripts/merge_pr.sh
-.agent/scripts/pr_status.sh
-.agent/scripts/revert_feature.sh
 .agent/scripts/set_git_identity_env.sh
 .agent/scripts/sitrep_background.sh
 .agent/scripts/sitrep_carried.sh
