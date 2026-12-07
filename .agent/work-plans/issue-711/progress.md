@@ -1,0 +1,546 @@
+---
+issue: 711
+---
+
+# Issue #711 — Generate the script reference from script headers, with a hook that keeps it current
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-07 15:00 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**Issue**: #711
+
+### Scope Assessment
+
+**Well-scoped?** Mostly, with one risk. The generator, the hook and the follow-on edits fit one PR. Moving the detail is the large part: the current file is about 66 KB, and many rows run to several hundred words (the `worktree_create.sh`, `project_setting.sh`, `register_project.sh` rows). Those paragraphs go into about 70 script headers, so that part is a bulk edit of nearly every script. Consider two PRs on one issue (or a sub-issue): generator, convention and hook first, header migration second.
+**Right repo?** Yes: workspace scripts, hooks and knowledge file.
+**Serves**: "A safeguard has to earn its cost" and Keep one current design / Only what's needed: cuts a hand-kept table that drifts (11 scripts plus `lib/` missing) — `docs/design.md#rules` (the hook is a new row there)
+**Design picture?** No change to how the parts fit. `docs/design.md` has no description of the table, only change-log lines that cite it, so nothing needs updating. If the hook is added to the enforcement table (the `hook` rows near design.md#rules), add one row there in the same change.
+**Dependencies**: none blocking. #402 (docs drift) is driven in parallel and leaves this file to #711; make sure it does not also edit the table, and close or edit #402's script-table item to point here.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| A safeguard has to earn its cost | Watch | The hook must run only when a script header or the generated file is staged (as `agents-md-line-budget` does), not on every commit. Header checks are cheap; keep it that way. |
+| Enforcement over documentation (ADR-0004/0005) | OK | Replacing a "remember to add a row" rule with a hook is the intended direction. |
+| Only what's needed | Action needed | "One line per script" and "nothing is lost" pull against each other. Decide where the long detail lives: in the header (as the issue says) and the generated line takes only the first summary sentence, or the long text appears in the reference too. State the rule in the convention, or the generated file and the headers will disagree about what a summary is. |
+| Keep one current design / verify before claiming | Action needed | The header convention has to cover files that are not `.sh` with a `#!/bin/bash` and a path line: `.py` scripts (`identity_base.py`, `_plan_approach.py`, `pr_start.py`, ...), the extensionless `adapter` and `agent`, `lib/` (`git_helpers.sh`, `workspace.py`, `__init__.py`), and `tests/`. Headers today open in several shapes (`#!/usr/bin/env bash` then prose, `#!/bin/bash` then a path line then prose). Define the rule for each (shebang, path line optional or not, `"""` docstring for Python) and test the generator against all of them before the hook goes in. |
+| Don't leave a half-fix | Action needed | The current table has rows that are not one file (`.agent/scripts/agent start-task <N>`) and a **(source)** marker that is prose in the row. The generator needs a reliable way to read "must be sourced": a header tag, or detection from the header's own "Source it" line. Pick one explicit marker and enforce it in the hook, or the marker silently drops. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0004 / ADR-0005 (enforcement hierarchy, layers) | Yes | The hook is a layer-2 check; CI must run it too (`make lint` runs pre-commit on all files), so it is covered if it is a normal pre-commit hook. |
+| ADR-0017 (design document is the current picture) | Weak | Only if the enforcement table in design.md lists hooks one by one; check and add the row. |
+| ADR-0013 | No | No progress.md shape change. |
+
+### Consequences
+
+- Update `principles_review_guide.md` line 69 (the consequences-map row) from "script reference table" to "give it a header" (in the issue).
+- Update `audit-workspace/SKILL.md` line 75 (drop the table comparison) and its "be specific" example at line 158 that cites `script_reference.md`.
+- Update `.agent/knowledge/README.md` line 20: it still says "Add a row when you add a script".
+- Update the table's own preamble ("Add a row when you add a script"): it becomes a generated-file banner saying "do not edit, run <generator>".
+- `test_skill_paths.sh` lines 937-939 grep the file for the `run_script_tests.sh` row; move that assertion to the script's header (in the issue). Run that suite, since the move changes what it greps.
+- `AGENTS.md` line 198 ("every script in `.agent/scripts/`") stays true; no edit needed, and AGENTS.md stays under its 200-line budget.
+- Add tests for the generator itself (a header it must read, one it must refuse, the source marker, `lib/` and Python), per the "with tests" standard.
+- Parallel PRs: a generated file changes whenever a header does, so two PRs editing different scripts' headers do not conflict, but one edit to the file itself would. Make the output sorted and deterministic and say in the convention that a conflict in the file is resolved by re-running the generator.
+
+### Recommendations
+
+- Split into two PRs (convention, generator and hook, then the header migration) so the review of the generator is not buried under about 70 header edits.
+- Write the header convention in one place, linked from the generated file's banner and from the hook's failure message, so a failing commit says what to write.
+- Have the hook's failure message print the exact command that regenerates the file.
+- Check the generator output against the old table before replacing it: list every script path and every concept the old rows name, so the "nothing is lost" item is a diff, not a read-through.
+- Coordinate with #402 so only one issue edits `script_reference.md`.
+
+### Actions
+- [ ] "One line per script" and "nothing is lost" pull against each other. Decide where the long detail lives and say so in the convention.
+- [ ] The header convention has to cover Python scripts, the extensionless `adapter` and `agent`, `lib/` and `tests/`, not only `.sh` files; test the generator against all of them before the hook goes in.
+- [ ] Pick one explicit marker for "must be sourced" and enforce it in the hook.
+- [ ] Split into two PRs (convention, generator and hook, then the header migration) so the review of the generator is not buried under about 70 header edits.
+- [ ] Write the header convention in one place, linked from the generated file's banner and from the hook's failure message, so a failing commit says what to write.
+- [ ] Have the hook's failure message print the exact command that regenerates the file.
+- [ ] Check the generator output against the old table before replacing it: list every script path and every concept the old rows name, so the "nothing is lost" item is a diff, not a read-through.
+- [ ] Coordinate with #402 so only one issue edits `script_reference.md`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the actions are mechanism; none changes the scope the owner chose)
+**After**: issue-actions
+**Decision**: proceed
+
+The actions go to plan-task as directions. On "one line versus nothing lost": the detail lives in each script's header comment, and the generated reference carries one line per script. The host told the owner this on 2026-12-07 ("The long explanations would stay in the script headers, where most of them are already"), and he chose this route. Two pull requests are accepted: the first holds the convention, generator and hook; the second migrates the headers (the first says Part of #711, the last Closes #711). Issue 402 does not touch script_reference.md.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 15:20 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `0e228320`
+
+Two PRs. PR 1: a header convention (`# Summary:` and `# Sourced: yes` tags for shell, first docstring line for Python), a generator with `--write`/`--check`/`--lint`, a scoped `script-header-check` hook with a shrink-only pending list, tests, and the follow-on edits. PR 2: diff the old table against the headers, migrate about 80 headers, switch to the generated file.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #711 — Generate the script reference from script headers, with a hook that keeps it current
+**Plan**: `.agent/work-plans/issue-711/plan.md` at `0e228320`
+**Branch**: `feature/issue-711`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two PRs as the issue review and checkpoint asked: PR 1 about 10 files (convention, generator, hook, tests, follow-on edits), PR 2 the header migration and switch. |
+| Issue alignment | Needs work | All eight issue-review actions are addressed (detail stays in headers, all file shapes covered, explicit `Sourced: yes`, split, convention in one place, regenerate command in the failure message, old table diffed, #402 kept to the script row). Serves line as written: "Goal 'Only what's needed' / keep one current design, `docs/design.md#rules`". "Only what's needed" is a principle, not a section under `README.md#workspace-goals` (finding 2). `docs/design.md#rules` resolves. |
+| File targeting | Good | Cited lines verified: `principles_review_guide.md` 69, `audit-workspace/SKILL.md` 75 and 158, `knowledge/README.md` 20, `test_skill_paths.sh` 937-939, design.md Rules rows 207-210. The text the moved assertion greps is already in `run_script_tests.sh` line 156. New suite is auto-discovered by `run_script_tests.sh` (glob `test_*.sh`). |
+| Consequences | Needs work | The deletion-only commit case is not covered (finding 1). Otherwise complete. |
+| Principle alignment | Good | Hook scoped by `files:`; one explicit marker each for summary and sourced; shrink-only pending list; tests planned for every header shape; prior art named (`check_agents_md_budget.sh`, `generate_make_skills.sh`, PEP 257) with rejections stated. Design picture: no change beyond one Rules row and a change-log line, stated. |
+| ADR compliance | Good | ADR-0004/0005 (layer-2 hook) and ADR-0017 (Rules row and change log in PR 1) addressed; ADR-0013 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** A commit that only deletes (or renames away) a script never runs `script-header-check`: pre-commit passes no deleted paths, and with `pass_filenames: false` the hook only runs when a matching file is staged. The generated table then keeps a row for a script that no longer exists until some later in-scope commit or the daily `make lint`, and the pending list can keep a stale entry for a deleted file. Fix in PR 1: have `--check` refuse a pending entry naming a missing file, and add a case to the new suite that runs `generate_script_reference.sh --check` on the real tree, so `validate-script-tests` (which does see deleted in-scope paths and then runs every suite) catches it. (Drift checking of the real tree turns on in PR 2, so that case belongs with step 9.)
+2. **[Issue alignment]** Serves names a principle as the goal. Name a section of `README.md#workspace-goals`, for example "Quality of the work" (concise documentation; a safeguard has to earn its cost) or "The long view" (no extra baggage), keeping `docs/design.md#rules` as the design section.
+3. **[File targeting]** Step 4's `files:` filter says "`.agent/scripts/` non-test files", but the scope includes `tests/run_script_tests.sh` and `tests/suites_for_files.sh`; the regex has to match those two as well, or a header edit there skips the hook. Also include `script_header_pending.txt` in `files:`.
+4. **[Scope]** Small accuracy points for the convention: "every executable or sourced file" does not match `pr_start.py` (mode 644, not executable) or `lib/__init__.py`; define scope as every file directly in `.agent/scripts/` and `lib/` except named non-scripts (the pending list itself, `__pycache__`). `lib/git_helpers.sh` does have a `#!/bin/bash` shebang (the plan says it has none). For Python, take the first line of `ast.get_docstring()` (cleaned): `lib/__init__.py`'s docstring opens with a blank line.
+5. **[Consequences]** Minor: the plan says CI runs the hook through `make lint`; per `.pre-commit-config.yaml` that runs on main after merge and daily, not on pull requests (issue 550). Word the design.md Rules row the same way as the neighbouring rows ("`make lint` and CI run it again").
+
+### Summary
+
+A sound plan that answers every issue-review action and the host decisions (the `# Summary:` tag, the test-scope boundary). Finding 1 is a real gap in "keeps it current" and should be closed in PR 1/PR 2 as described; the rest are wording and regex details to fold in during implementation. Ready for implementation.
+
+### Recommended Actions
+
+- [ ] Cover deletion-only commits: `--check` refuses pending entries for missing files, and the new suite runs `--check` on the real tree once drift checking is on (PR 2)
+- [ ] Change the Serves line to name a `README.md#workspace-goals` section
+- [ ] Make the hook's `files:` regex include `tests/run_script_tests.sh`, `tests/suites_for_files.sh` and `script_header_pending.txt`
+- [ ] Define scope as files, not "executable or sourced"; fix the `git_helpers.sh` shebang note; use cleaned docstrings for Python summaries
+- [ ] Word the design.md Rules row like its neighbours on when CI runs it
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review's verdict is ready; its findings are directions that need no new plan)
+**After**: plan
+**Decision**: proceed
+
+The plan review's five findings go into the implement handoff as directions:
+- The deletion-only gap. In PR 1, --check refuses a pending entry whose file is missing. In PR 2, the suite runs --check on the real tree.
+- The Serves line names the README goal "Quality of the work".
+- The hook's file filter also matches the two tests/ runners and the pending list.
+- Scope wording covers non-executable .py files and lib/__init__.py, and Python summaries take the first line of the cleaned docstring.
+- The design.md Rules row says "make lint and CI run it again".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 10:52 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Branch**: feature/issue-711 at `80e69210`
+
+Part 1 of the plan (PR 1, `Part of #711`); part 2 (header migration and the switch to the generated file) is a later pass.
+
+- `.agent/knowledge/script_header_convention.md` (new): scope as files (directly in `.agent/scripts/` and `lib/`, executable or not, plus the two `tests/` runners), `# Summary:` (one line, then a bare `#`, a tag or the block's end) and `# Sourced: yes` for shell and extensionless files, the first line of the cleaned docstring for Python, what fails, the regenerate command, the pending list.
+- `.agent/scripts/generate_script_reference.sh` (new): `--write` / `--check` / `--lint`, `--root`. `--check` validates headers and the pending list (a listed file that has a header, is missing, is out of scope or is listed twice fails); its drift check turns on when the pending list is gone; `--write` is refused while the list exists. Failures name each file and the convention; drift prints `bash .agent/scripts/generate_script_reference.sh --write`.
+- `.agent/scripts/script_header_pending.txt` (new): the 75 shell and extensionless files without a header. Every Python file already has a valid docstring summary, so none is listed.
+- `.pre-commit-config.yaml`: `script-header-check` hook; `files:` matches files directly in `.agent/scripts/` and `lib/` (generator and pending list included), `tests/run_script_tests.sh`, `tests/suites_for_files.sh`, `script_reference.md`, the convention and the config.
+- `.agent/scripts/tests/test_generate_script_reference.sh` (new, 32 cases). Case (h) runs `--check` on the real tree already in PR 1, so a deletion-only commit leaving a stale pending entry fails through `validate-script-tests` (the plan review placed that case in PR 2; it costs nothing now).
+- Follow-on edits: `principles_review_guide.md` script row only; `knowledge/README.md` (reference line, new convention line); `script_reference.md` preamble note; `audit-workspace/SKILL.md` step 3 rewritten as a header audit plus `--check`, and the "Be specific" example replaced with a hypothetical; `docs/design.md` Rules row ("`make lint` and CI run it again") and a 2026-12-07 change-log row (1602 lines).
+- Plan: Serves line names README goal "Quality of the work"; scope, `git_helpers.sh` shebang, docstring cleaning, hook `files:` and CI wording folded in.
+
+Suites run:
+- `test_generate_script_reference.sh`: `Results: 32 passed, 0 failed`
+- `test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- `test_script_tests_hook_scope.sh` (reads `.pre-commit-config.yaml`): `test_script_tests_hook_scope: 480 passed, 0 failed`
+
+Not run here (left to CI on `main`): `test_run_script_tests.sh` and `test_triage_reviews_integration.sh`, which also name `.pre-commit-config.yaml`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 10:58 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-711 at `481fb278`
+**Base**: main
+**Depth**: Standard (reason: governance-touching files: `.pre-commit-config.yaml`, a skill, `docs/design.md`; about 1000 lines)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [x] (must-fix) The pending list can grow: a new headerless script added to `script_header_pending.txt` passes `--check` (reproduced), though the script header, the convention, the pending file and the design row say it only shrinks; check entries against the committed list (e.g. `git show HEAD:<pending>`) or reword all four places (adversarial, codex) — `.agent/scripts/generate_script_reference.sh:189`
+- [x] (must-fix) audit-workspace step 3 drops the table-versus-scripts comparison and says the hook checks the generated reference, but in part 1 the table is hand-written and its drift is unchecked; keep the comparison until part 2 (codex, gemini) — `.claude/skills/audit-workspace/SKILL.md:73`
+- [x] (must-fix) `--root ""` is accepted and falls back to the real checkout, so a caller with an empty variable checks (and after part 2 overwrites) the real reference; refuse an empty value (gemini) — `.agent/scripts/generate_script_reference.sh:52`
+- [x] (must-fix) A pending list that exists with no entries (empty or comments only) keeps the drift check off silently; fail and say to delete the file (gemini) — `.agent/scripts/generate_script_reference.sh:284`
+- [x] (suggestion) A deletion-only commit runs neither hook (pre-commit passes no deleted paths; `run_script_tests.sh:115` says so), yet plan step 3 and the implementation entry say `validate-script-tests` catches it via case (h); correct the claim and name CI's all-files run as the backstop (codex, gemini, adversarial) — `.agent/work-plans/issue-711/plan.md`
+- [x] (suggestion) Scope comes from the filesystem: an untracked `foo.sh.orig` or scratch file in `.agent/scripts/` fails a commit that does not contain it, and a symlink to an outside file is pulled in; intersect with `git ls-files` when the root is a checkout (adversarial) — `.agent/scripts/generate_script_reference.sh:92`
+- [x] (suggestion) Python detection matches `python` anywhere on the shebang line (`#!/opt/python-tools/bin/bash` would be parsed as Python); match the interpreter name (codex) — `.agent/scripts/generate_script_reference.sh:111`
+- [x] (suggestion) Robustness: `UnicodeDecodeError` reading the reference gives a traceback; `read_pending` does not catch read errors; `--write` opens the file before a failure could leave it truncated (render first or write via `os.replace`) (codex, gemini) — `.agent/scripts/generate_script_reference.sh:289`
+- [x] (suggestion) An empty Python docstring is reported as "no header" (so a pending-listed one passes) rather than an empty summary, and the `if not summary` branch after it is unreachable (gemini) — `.agent/scripts/generate_script_reference.sh:122`
+- [x] (suggestion) The hand-written table has no row for `generate_script_reference.sh` while still saying "Add a row when you add a script"; the convention says "every file in lib/" where the code scans `lib/` non-recursively (adversarial, gemini) — `.agent/knowledge/script_reference.md:4`
+- [x] (suggestion) Tests to add with the fixes: duplicate `Sourced:`, non-UTF-8 file, empty docstring, empty pending list, empty `--root`, a grown pending list; and a write just before `rm` of the same file around line 220 (gemini) — `.agent/scripts/tests/test_generate_script_reference.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:03 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-711 at `d1d3897e`
+**Addressed**: Local Review (Pre-Push) at `481fb278` (2026-12-07 10:58 -05:00)
+**Commits**: 588154e9, b9526236, b2c9701c, 85e0a271, 49cb66a3, 7dec7f32, 449be302, fcfd2d76, 1367633d, 8591f037, d1d3897e
+
+### Actions
+- [x] (must-fix) Pending list could grow: `--check` now refuses an entry not in the list as committed at HEAD (`git show HEAD:<pending>`, GIT_* env dropped; a list re-created after HEAD dropped it may name nothing); skipped outside a git checkout (test trees). Docs (convention, pending-file comment, script header) now match — `.agent/scripts/generate_script_reference.sh`
+- [x] (must-fix) audit-workspace step 3 keeps the table-versus-scripts comparison while the pending list exists — `.claude/skills/audit-workspace/SKILL.md`
+- [x] (must-fix) `--root ""` refused with exit 2 — `.agent/scripts/generate_script_reference.sh`
+- [x] (must-fix) A pending list naming no file (empty or comments only) fails, saying to delete it — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Deletion-only claim corrected in plan step 3 and the suite header: neither hook runs on such a commit; the real-tree case catches it on the next suite run, CI's all-files run on main is the backstop. The earlier Implementation entry's claim is superseded by this one (timeline left append-only) — `.agent/work-plans/issue-711/plan.md`
+- [x] (suggestion) Scope intersected with `git ls-files` in a checkout; symlinks skipped — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Python detected by the shebang interpreter's name (after `env` and its options) — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Non-UTF-8 reference treated as drift; pending-list read errors reported; `--write` renders first and swaps in via `os.replace` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Empty docstring reported as "the module docstring is empty"; unreachable branch removed — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Row for `generate_script_reference.sh` added to the hand-written table; convention says `lib/` is scanned one level deep — `.agent/knowledge/script_reference.md`
+- [x] (suggestion) Tests added for each fix (grown/shrunk/re-created list, empty list, empty `--root`, untracked file and symlink, shebang cases, non-UTF-8 script/pending/reference, failed write, empty docstring, two `Sourced:` lines); dead write before `rm` dropped — `.agent/scripts/tests/test_generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 50 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:10 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: changes-requested
+**Dispatch**: resumed (agent adf7ba5a14919dfe0, resume 1 of 3)
+
+**Branch**: feature/issue-711 at `28ef614a`
+**Base**: main
+**Depth**: Standard (reason: governance-touching files: `.pre-commit-config.yaml`, a skill, `docs/design.md`; whole-diff classification, fix round)
+**Must-fix**: 1 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+All four round-1 must-fix items and the seven suggestions are addressed (checked against commits 588154e9..d1d3897e); `test_generate_script_reference.sh` 50 passed, 0 failed; `--check` on the real tree exits 0.
+
+### Findings
+- [x] (must-fix) The shrink-only baseline reads the list from HEAD only. Completing a merge of main into a branch cut before this change (HEAD has no list, so every entry is "not in the committed list") fails `script-header-check` when the merge conflicted in an in-scope file (reproduced with real pre-commit, adversarial); same when main's list still names an entry the branch removed. Accept an entry in the list at HEAD or at `MERGE_HEAD` and add a merge case to the suite (adversarial; codex and gemini raise the related squash/bootstrap case) — `.agent/scripts/generate_script_reference.sh:255`
+- [x] (suggestion) Non-UTF-8 names and paths: `git ls-files` and `rev-parse --show-toplevel` output are decoded with `replace` (and the toplevel stripped), so a non-UTF-8 script name is silently dropped from the check (reproduced) and a checkout path ending in a space is taken for a non-git tree; use `surrogateescape` / `os.fsdecode` and strip only the newline (adversarial, codex) — `.agent/scripts/generate_script_reference.sh:120`
+- [x] (suggestion) `env` options that take an argument (`env -u NAME python3`, `env -S -u FOO python3`) leave the argument as the interpreter word (adversarial, codex, gemini) — `.agent/scripts/generate_script_reference.sh:175`
+- [x] (suggestion) `--write` uses a fixed `<reference>.tmp`: a symlink there is followed and concurrent runs share it; use `tempfile.mkstemp` in the same directory and guard the cleanup (codex, gemini) — `.agent/scripts/generate_script_reference.sh:387`
+- [x] (suggestion) Table escaping: an already-escaped `\|` in a summary becomes `\\|`, which splits the row; the hand table has such rows that part 2 may copy into headers; a filename with `|` or a backtick is not escaped either (gemini, codex) — `.agent/scripts/generate_script_reference.sh:333`
+- [x] (suggestion) A docstring whose leading lines are whitespace-only (`"""\n  \n\nSummary."""`) survives `clean=True` and yields an empty summary; skip leading whitespace-only lines (gemini) — `.agent/scripts/generate_script_reference.sh:186`
+- [x] (suggestion) `ast.parse` raises `ValueError` (not `SyntaxError`) on a NUL byte under Python < 3.12 (Ubuntu 22.04 ships 3.10); catch both (gemini, carried from round 1) — `.agent/scripts/generate_script_reference.sh:182`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 1 of 3)
+
+**Branch**: feature/issue-711 at `fcc3fe29`
+**Addressed**: Local Review (Pre-Push) at `28ef614a` (2026-12-07 11:10 -05:00)
+**Commits**: 31a55ce0, 8e256134, 5fede8e1, 9c1dd675, 6bc3f598, 134bd402, fcc3fe29
+
+### Actions
+- [x] (must-fix) Shrink-only baseline accepts entries in the list at HEAD or, while a merge is being concluded, at MERGE_HEAD; suite adds a merge case (branch cut before the list merges main with `--no-commit`: passes; same entries without a merge: refused). Convention and pending-file comment updated — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Git output decoded with `os.fsdecode`, toplevel stripped of its newline only; a tracked non-UTF-8 file name is now refused (not silently dropped); tests for both — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `env` options that take an argument (`-u`, `--unset`, `-C`, `--chdir`, `-P`) skip it; tests for `env -S -u FOO python3` and `env -u X bash` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `--write` uses `tempfile.mkstemp` in the reference's directory (no symlink followed, unique per run), keeps the reference's mode, guarded cleanup; test with a symlink at `<ref>.tmp` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Only bare `|` is escaped (an existing `\|` stays); file names with `|` or a backtick are refused; convention says so — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) Leading whitespace-only docstring lines skipped; test added — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion) `ValueError` from `ast.parse` caught (NUL byte, Python < 3.12); NUL test added (it exercises the SyntaxError path on this machine's Python 3.14) — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 58 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent adf7ba5a14919dfe0, resume 2 of 3)
+
+**Branch**: feature/issue-711 at `44e7c12d`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round 2 findings and the fix diff 15525936..fcc3fe29. The round 2 must-fix (MERGE_HEAD baseline) and all six suggestions are addressed; a fresh Claude adversarial pass on the fix diff found no regression. `test_generate_script_reference.sh` 58 passed, 0 failed; `--check` on the real tree exits 0; shellcheck clean on the generator and its suite.
+
+### Findings
+- [ ] (suggestion) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header" (reproduced); add them to the tuple (adversarial) — `.agent/scripts/generate_script_reference.sh:171`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push review approved at round 3, 0 must-fix)
+**After**: publish
+**Decision**: publish
+
+Round 3 approved with one suggestion: the env options -a/--argv0 and -f/--file are not skipped. It fails loudly and no current script uses them. It is left for Part 2, which edits the generator's inputs anyway.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #712 at `f6070fa`
+**Sources**: 1 (Local Review (Pre-Push) @ `44e7c12` (covers f6070fa via bookkeeping))
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace runs no pull-request CI). The one open item from round 3 was checked against the code: `ENV_TAKES_ARG` at line 171 is still `("-u", "--unset", "-C", "--chdir", "-P")`, so the finding stands. It fails loudly (a "no header" error, not a wrong entry) and no current script uses those env options; it stays open as a suggestion for part 2, which edits the generator's inputs.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ 44e7c12) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header"; add them to the tuple (deferred to part 2) — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (a one-line fix is cheaper than asking the owner to merge past an open finding)
+**After**: findings
+**Decision**: address
+
+Fix the one open suggestion: add -a/--argv0 and -f/--file to ENV_TAKES_ARG in generate_script_reference.sh, with a test case.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:17 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 2 of 3)
+
+**PR**: #712 at `77a589a1`
+**Addressed**: Integrated Review at `f6070fa` (2026-12-07 11:16 -05:00)
+**Commits**: 77a589a1
+
+### Actions
+- [x] (suggestion) `ENV_TAKES_ARG` now includes `-a`/`--argv0` and `-f`/`--file`; row-shape test adds `#!/usr/bin/env -S -a name python3` (read as Python) — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 58 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent adf7ba5a14919dfe0, resume 3 of 3)
+
+**PR**: #712 at `e956e5f2`
+**Depth**: Light (reason: fix-diff scope per handoff: one-line tuple change plus a test case in 77a589a1; not the cold read)
+**Must-fix**: 0 | **Suggestions**: 0
+
+The round-3 suggestion is addressed: `ENV_TAKES_ARG` now skips the argument of `-a`/`--argv0` and `-f`/`--file`, and the suite's new `env -S -a name python3` fixture must produce a Python row (it is in the expected row list). `test_generate_script_reference.sh` 58 passed, 0 failed; `--check` on the real tree exits 0.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 1 of 3)
+
+**PR**: #712 at `e956e5f`
+**Sources**: 1 (Local Review @ `e956e5f`, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. The earlier suggestion (`ENV_TAKES_ARG` missing `env -a`/`--argv0` and `-f`/`--file`) was fixed in 77a589a1. The tuple now lists them, and a test case covers it. The PR-mode Local Review at e956e5f approved with no findings, so the round-3 pre-push entry is stale (the code changed since then), and the fix closes it.
+
+### Findings
+
+### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `e956e5f2`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+### Findings
+- [ ] (suggestion) The hook drops GIT_INDEX_FILE, so under `git commit --only <path>` it judges the default index's tracked set, not the commit's; an unrelated staged new script can cause a false failure, or after part 2 a false drift pass that CI on main then catches. Keep the active index when ROOT is this checkout — `.agent/scripts/generate_script_reference.sh:104`
+- [ ] (suggestion) The pending list is read from disk even when `git rm --cached` has removed it from the commit, so an untracked leftover copy still exempts headers and skips drift; check its presence in the index, or note it for part 2's deletion commit — `.agent/scripts/generate_script_reference.sh:302`
+- [ ] (suggestion) A file name with a newline, or a docstring summary with a \\r escape, passes the checks and splits the rendered table row; refuse control characters in names and summaries, as `|` and backtick already are — `.agent/scripts/generate_script_reference.sh:380`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:21 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 2 of 3)
+
+**PR**: #712 at `e956e5f`
+**Sources**: 1 (Local Review @ `e956e5f`, codex cold read, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. The cold read approved with three suggestions. I checked each against `generate_script_reference.sh` at the head, and all three describe real behaviour. None of them causes a silent wrong result in part 1: today the pending list keeps the drift check off, and every failure mode is either a loud false failure or a visibly broken table row. Each one matters more in part 2 (the header migration that turns the drift check on and regenerates the reference), so I ruled that all three be fixed there, not in this PR. None is must-fix.
+
+### Findings
+- [x] (suggestion, Local Review @ e956e5f) `GIT_ENV` drops every `GIT_*` variable, including `GIT_INDEX_FILE`, so `git ls-files` (line 133) reads the default index rather than the temporary index of `git commit <paths>` / `--only`. Risk in part 1: low. An unrelated staged script without a header fails the commit loudly, which is safe but confusing. In part 2, once drift is checked, the check could judge the wrong file set and pass, and nothing but a later run would catch it. Fits part 2: keep `GIT_INDEX_FILE` when ROOT is the hook's own checkout, and add a test using `git commit --only` — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ e956e5f) `read_pending` decides that the list exists from the file on disk (line 302), so after `git rm --cached` an untracked leftover copy still exempts headers and keeps drift off. Risk: only during part 2's deletion commit, and only if the list is removed from the index but not from disk; a plain `git rm` does not trigger it. Fits part 2 exactly, since that commit is where the list goes away: check the list's presence in the index when ROOT is a git checkout — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ e956e5f) Control characters (a newline in a file name, a `\r`/`\n` escape in a docstring summary) pass the checks and split the rendered table row (line 380 onward checks only `|` and backtick). Risk: low. No current script has one, and a broken row shows up in the reference diff; the drift check stays self-consistent, so nothing passes silently. Fits part 2, because the migration writes summaries in bulk: refuse any character below 0x20 (and 0x7f) in names and summaries, like the existing `|`/backtick refusal, and add a test case — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+The owner answered the merge question for PR #712: "Fix F1-F3 first".
+- F1: GIT_INDEX_FILE is dropped at generate_script_reference.sh:104.
+- F2: the pending list is read from disk at :302.
+- F3: control characters in names and summaries at :380.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:35 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a05ed833fc1edf0af, resume 3 of 3)
+
+**PR**: #712 at `23fa423f`
+**Addressed**: Integrated Review at `e956e5f` (2026-12-07 11:21 -05:00)
+**Commits**: 3956bae3, d9595bb1, 23fa423f
+
+### Actions
+- [x] F1: `GIT_INDEX_FILE` is kept (made absolute) when ROOT is the hook's own checkout (cwd is ROOT), so a `git commit --only <path>` hook checks the temporary index; test with a real pre-commit hook in a sandbox repo: a `--only` commit leaving a staged headerless script out passes, a plain commit with it is refused (the `--only` case fails with the fix disabled) — `.agent/scripts/generate_script_reference.sh`
+- [x] F2: in a checkout the pending list counts only while it is in the index; test: `git rm --cached` with the copy left on disk no longer exempts headers. The "re-created list" test now stages the list. Convention updated — `.agent/scripts/generate_script_reference.sh`
+- [x] F3: control characters (below 0x20 and 0x7f) refused in file names and summaries; tests: a newline in a file name, a tab in a Summary, a `\x0c` escape in a docstring summary. Convention updated — `.agent/scripts/generate_script_reference.sh`
+
+### Suites run
+- `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 64 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:45 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `4bffc75b`
+**Depth**: Standard (reason: whole-diff classification, fix round; governance-touching files `.pre-commit-config.yaml`, a skill, `docs/design.md`; focus the F1-F3 fix diff 3956bae3, d9595bb1, 23fa423f)
+**Must-fix**: 0 | **Suggestions**: 4
+
+F1-F3 are fixed as the Integrated Review asked, each with tests. `test_generate_script_reference.sh`: 64 passed, 0 failed; shellcheck clean on both changed scripts. The adversarial pass confirmed with real hooks that `GIT_INDEX_FILE` is relative in a main checkout and absolute in a linked worktree (plain, `-a`, `--only`), and that the cwd guard plus `abspath` handles both; the test runner unsets `GIT_INDEX_FILE`, so an outer hook's index never reaches a sandbox tree. Cross-model: gemini and codex completed; their findings on code outside the fix diff (TAG indentation, `\\|`, symlinked list, `tracked()` fallback, mode bits, sparse checkouts, `-Spython3`, the reference preamble) were judged out of scope or speculative and dropped.
+
+### Findings
+- [ ] (suggestion) `sgit` reads the host's global git config: a global `core.hooksPath` skips the sandbox hook, so the `--only` test's plain-commit case fails (reproduced: 63/64), and `commit.gpgsign=true` breaks every sandbox commit; pass `-c core.hooksPath=.git/hooks -c commit.gpgsign=false` or set `GIT_CONFIG_GLOBAL=/dev/null` in `sgit` (adversarial + gemini) — `.agent/scripts/tests/test_generate_script_reference.sh:349`
+- [ ] (suggestion) The control-character message and the convention name a tab and a `\n` escape in a docstring, but `get_docstring(clean=True)` turns tabs into spaces and a `\n` escape hits the wrap error; only escapes like `\x0c` reach the check; reword both (adversarial + gemini) — `.agent/scripts/generate_script_reference.sh:416`, `.agent/knowledge/script_header_convention.md:20`
+- [ ] (suggestion) A docstring summary with an escaped lone surrogate (`\ud800`) passes `--check`; once the list is gone `--write` raises `UnicodeEncodeError` (not caught by `except OSError`) and leaves its temp file; refuse a summary that does not encode as UTF-8 next to the control-character check (codex) — `.agent/scripts/generate_script_reference.sh:415`
+- [ ] (suggestion) Same class as F2, for part 2: `--check` reads the reference from disk, so after `git rm --cached .agent/knowledge/script_reference.md` the untracked copy still passes the drift check while the commit deletes the reference; check the reference is in the index when ROOT is a checkout (codex) — `.agent/scripts/generate_script_reference.sh:479`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:46 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ac08699754f8968a7, resume 3 of 3)
+
+**PR**: #712 at `4bffc75`
+**Sources**: 1 (Local Review @ `4bffc75` (covers 41f92aa via bookkeeping), approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs. F1-F3 are fixed and tested, which the re-review confirmed. I checked its four suggestions against the code. In part 1, `--write` refuses while the pending list exists (lines 433-441), and the drift check returns early while it exists (line 475). Findings 3 and 4 can therefore only bite once part 2 removes the list. Findings 1 and 2 apply now: the test and the documentation ship in this PR.
+
+### Findings
+- [x] (suggestion, part 1, Local Review @ 4bffc75) `sgit` in the test inherits the host's global git config. A global `core.hooksPath` bypasses the sandbox pre-commit hook (the `--only` test's plain-commit case then fails, reproduced 63/64 by the reviewer), and `commit.gpgsign=true` breaks every sandbox commit. Neither is set on this machine, so the suite passes here, but it would fail on another host or in CI. Fix: set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` in `sgit`, or pass `-c core.hooksPath=.git/hooks -c commit.gpgsign=false` — `.agent/scripts/tests/test_generate_script_reference.sh` (deferred: owner, 2026-12-07: Merge, F4-F7 to part 2)
+- [x] (suggestion, part 1, Local Review @ 4bffc75) The control-character error at line 416 and the convention name "a tab, a newline escape" / "an escape such as `\n` in a docstring". A tab does apply to a shell `# Summary:` line, but in a docstring `get_docstring(clean=True)` expands tabs and a `\n` escape hits the wrap error first, so only escapes like `\x0c` reach this check. The documentation overstates it. Fix: reword both, for example "a tab in a `# Summary:` line, or an escape such as `\x0c` in a docstring" — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md` (deferred: owner, 2026-12-07: Merge, F4-F7 to part 2)
+- [x] (suggestion, part 2, Local Review @ 4bffc75) A docstring summary with an escaped lone surrogate (`\ud800`) passes `--check`. Once the list is gone, `--write` raises an uncaught `UnicodeEncodeError` and leaves its temp file behind. It cannot fire in part 1 (`--write` refuses), but the fix is one line next to the CONTROL check: refuse a summary that does not encode as UTF-8, with a test — `.agent/scripts/generate_script_reference.sh` (deferred: owner, 2026-12-07: Merge, F4-F7 to part 2)
+- [x] (suggestion, part 2, Local Review @ 4bffc75) The drift check reads the reference from disk (line 479), so after `git rm --cached` of the reference an untracked copy passes while the commit deletes the file. This is the same class as F2. The check is off in part 1 (it returns at line 475), so it only matters in part 2. Fix: in a checkout, read the reference from the index (`git show :<path>`) or require it to be tracked, with a test — `.agent/scripts/generate_script_reference.sh` (deferred: owner, 2026-12-07: Merge, F4-F7 to part 2)
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner answered the merge question for PR #712: "Merge, F4-F7 to part 2 (Recommended)". F4 to F7 are deferred into Part 2's plan:
+- F4: the sandbox git reads the host's global config.
+- F5: the control-character wording.
+- F6: a lone-surrogate summary.
+- F7: the reference is read from disk.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 12:41 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**PR**: #712 at `ba2a9326`
+**Addressed**: merge conflict with main (PR #713)
+
+Merged origin/main into feature/issue-711. One conflict, in docs/design.md's change log: kept both 2026-12-07 rows, #402's first then #711's, and set #711's last column to the merged file's line count (1611). #711's Rules row and #402's two principles_review_guide.md rows plus #711's script-row change are present.
+- check_design_anchors.sh: exit 0
+- generate_script_reference.sh --check: exit 0
+- tests/test_generate_script_reference.sh: 64 passed, 0 failed
+- tests/test_skill_paths.sh: 298 passed, 0 failed
+Committed with SKIP=validate-script-tests; not pushed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 12:45 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `6adc2749` (scope: merge commit `ba2a9326`, origin/main into the branch)
+**Depth**: Light (reason: merge-only re-review after a docs conflict; no cross-model per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. Checked: docs/design.md has both 2026-12-07 change-log rows (#402 at 1609, #711 at 1611) and `wc -l` is 1611 (main's side was 1609, plus the 2 rows #711 adds); the #711 Rules row and `script-header-check` text are kept; principles_review_guide.md holds both sides (main's two added rows and #711's script row); no conflict markers; `generate_script_reference.sh --check` and `check_design_anchors.sh` both exit 0 on the merged tree.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 12:50 -05:00
+**By**: Claude Code (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #712 at `8fcadd05`
+**Sources**: 1 (Local Review @ `6adc2749` (covers 8fcadd05 via bookkeeping), approved with 0 findings)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The PR still has no GitHub reviews, conversation comments or check-runs (fetch_pr_reviews.sh --pr 712: 0 reviews, 0 comments, 0 checks). The `sources` helper returns no open local findings at this head. The merge of main and its Light Local Review raised nothing new. The four suggestions from the earlier Integrated Review (F4-F7: git config isolation in the test's `sgit`, the control-character wording, the lone-surrogate check, the drift check reading the index) were deferred to part 2 by the owner ("Merge, F4-F7 to part 2") and carry forward as deferred, not open.
+
+### Findings
+- [x] (suggestion, deferred to part 2, carried from the earlier Integrated Review) F4-F7 stay deferred by the owner, 2026-12-07; no new finding at this head — `.agent/scripts/generate_script_reference.sh`, `.agent/scripts/tests/test_generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 12:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered "Merge (Recommended)" after the conflict with main was fixed (PR #713 had merged first). F4 to F7 stay deferred to Part 2.

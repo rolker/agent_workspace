@@ -70,14 +70,26 @@ is expected after a design change and is not an error. For each ADR in
   listed cells through the normal issue and worktree flow; that PR adds the
   `docs/design.md` change-log row like any other change
 
-### 3. Script reference table
+### 3. Script headers
 
-Compare the script reference table in `.agent/knowledge/script_reference.md` against actual scripts
-in `.agent/scripts/`:
+Scripts carry a header (`.agent/knowledge/script_header_convention.md`),
+and the `script-header-check` hook checks the headers (issue 711). Run
+`bash .agent/scripts/generate_script_reference.sh --check` and report
+anything it prints, then compare headers with the scripts:
+
+- A summary or header prose that doesn't match the script's actual behavior → **inaccurate**
+- A `# Sourced: yes` on a script meant to be run, or none on one that must be sourced → **inaccurate**
+
+While `.agent/scripts/script_header_pending.txt` exists (until issue 711
+part 2), the table in `.agent/knowledge/script_reference.md` is still
+hand-written and nothing checks it against the scripts, so also compare it:
 
 - Scripts listed in the table that don't exist → **stale reference**
 - Scripts that exist but aren't in the table → **undocumented**
 - Descriptions that don't match the script's actual behavior → **inaccurate**
+
+Once the list is gone the hook checks that the generated reference matches
+the headers, and this comparison is the hook's job, not this audit's.
 
 ### 4. Template validity
 
@@ -155,8 +167,8 @@ List any worktrees that appear abandoned (no recent commits, merged PRs).
   be separate issues with their own worktrees. That includes the Decision
   register's `Re-examined` dates (step 2): the audit reports them, and a
   separate PR writes them.
-- **Be specific** — "`script_reference.md` lists `generate_knowledge.sh`
-  but it was removed in #274" is actionable. "Some references may be stale"
+- **Be specific** — "`example.sh`'s summary says it prints JSON, but it
+  prints a table unless given `--json`" is actionable. "Some references may be stale"
   is not.
 - **Don't nitpick** — focus on things that would confuse agents or humans.
   Minor formatting inconsistencies aren't worth flagging.
