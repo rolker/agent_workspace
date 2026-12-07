@@ -1,0 +1,456 @@
+---
+issue: 402
+---
+
+# Issue #402 — Docs drift found by the 2026-10-27 audit: script table, onboarding guide, orphan templates, consequences map, thin adapters
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-07 12:00 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**Issue**: #402
+
+### Scope Assessment
+
+**Well-scoped?** Mostly. Reviewed against the 2026-12-07 scope comment, which replaces the body's "Done when". It is a long list of small docs edits in one repo, and the scope comment already splits the Decision register Re-examined cells into their own PR (`Part of #402`). Keep that split. The remaining items fit one PR; two PRs (edits, then register) is right.
+**Right repo?** Yes. Every file is workspace-owned (`.agent/`, `.claude/skills/`, `docs/`).
+**Serves**: A safeguard has to earn its cost; Keep one current design - `docs/design.md#the-design` (docs match what exists).
+**Design picture?** No change to how the parts fit. The `docs/design.md` edits correct text to match the code (register_project.sh type detection recorded as a known gap against ADR-0011; moving it is out of scope). The scope comment records the owner's start of this batch, so no new question.
+**Dependencies**: Issue #711 (OPEN) owns `.agent/knowledge/script_reference.md`; this issue must not touch it. The title and body still mention the script table and thin adapters, which are now out or done; the scope comment is authoritative. Closing #402 needs a note that those two items were moved or done.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | OK | Design text corrections; no design-picture change. |
+| Verify before claiming | Watch | Spot checks pass: `document-package` is still at AGENT_ONBOARDING.md:69; `.claude/skills/` holds the 24 skills the scope names; `register_project.sh` ~820-829 does set `ros2_colcon` or `single_project`; issue 694 is closed as completed. Every line citation in design.md (script rows, `_WORKSPACE_ONLY_SYNC_TYPE`, AGENTS.md/CLAUDE.md line counts) must be re-derived at edit time, not copied from the comment. |
+| Only what's needed | Watch | Orphan templates: for each of the five, deleting is cheaper than wiring unless a skill really needs it. `ai-review.yml` (Copilot review action) conflicts with the no-Copilot stance; remove it. |
+| Enforcement over documentation | Watch | Skill lists and template references drift again; consider whether `check_design_anchors.sh` or a pre-commit check could cover skill-list or template-reference drift. Not required here. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0001 / ADR-0008 | Yes | Status-line note only, which ADR-0008 allows. |
+| ADR-0011 | Yes | Record the type-detection gap in design.md; no code move. |
+| ADR-0013 | Yes | progress.md entries. |
+| ADR-0017 | Yes | design.md edits are corrections; register Re-examined cells follow the register's own rule (separate PR). |
+| ADR-0004 / ADR-0005 | No | Owner's call, out of scope. |
+
+### Consequences
+
+- Editing `docs/design.md` and `docs/roadmap.md` rows: run `check_design_anchors.sh` and the sit-rep carried check (`sitrep_carried.sh`) after, to confirm the 7 rows clear.
+- Adding consequences-map rows (sitrep, Decision register): the map's own "If you change" list should name the files the new rows watch.
+- Skill edits (`document-project`, `test-engineering`): run `make generate-skills` only if the `.PHONY` set changes (it should not).
+- AGENTS.md is untouched (Ask First); the `--type` wording stays with the owner.
+
+### Recommendations
+
+- Do the `docs/roadmap.md` rows from the live `sitrep_carried.sh` output rather than the comment's partial list, and mark rows declined where the issue closed as not planned.
+- Delete `ai-review.yml` and any template with no real user; wire `pr_template.md` only if a script (`gh_create_pr.sh`) can deliver it.
+- Keep the Decision register cells in a separate PR with `Part of #402`, and leave this issue open until both land.
+- Fix the issue title or close with a note that the script table moved to #711 and the thin adapters were done in #661.
+
+### Actions
+- [ ] Every line citation in design.md (script rows, `_WORKSPACE_ONLY_SYNC_TYPE`, AGENTS.md/CLAUDE.md line counts) must be re-derived at edit time, not copied from the comment.
+- [ ] Do the `docs/roadmap.md` rows from the live `sitrep_carried.sh` output rather than the comment's partial list, and mark rows declined where the issue closed as not planned.
+- [ ] Delete `ai-review.yml` and any template with no real user; wire `pr_template.md` only if a script (`gh_create_pr.sh`) can deliver it.
+- [ ] Keep the Decision register cells in a separate PR with `Part of #402`, and leave this issue open until both land.
+- [ ] Fix the issue title or close with a note that the script table moved to #711 and the thin adapters were done in #661.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the actions refine how the work is done; none changes the scope the owner started)
+**After**: issue-actions
+**Decision**: proceed
+
+The review's five actions all go to plan-task as directions: re-derive the line citations, build the roadmap rows from live sitrep_carried.sh output, delete unused templates (wire pr_template.md only if gh_create_pr.sh can deliver it), put the Decision register in a separate pull request marked Part of #402, and note at closing that the script table moved to #711 and the thin adapters were done in #661. The title is left as is; editing the owner's issue text is outside the host's boundary.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 10:46 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `fd74439e`
+
+Two docs PRs: the edits from the scope comment (onboarding, skill index, missing-template references, five orphan templates deleted, consequences map, ADR-0001 note, design.md citations re-derived, 7 roadmap rows, Part of #402), then the Decision register cells (Closes #402). Does not touch script_reference.md.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #402 — Docs drift found by the 2026-10-27 audit: script table, onboarding guide, orphan templates, consequences map, thin adapters
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `fd74439e`
+**Branch**: `feature/issue-402`
+
+Repository: rolker/agent_workspace. Reviewed against the "Scope for the 2026-12-07 drive" comment, which replaces the body's Done-when.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Every in-scope item of the scope comment is covered; two PRs (edits, then register cells) as the scope and the issue review ask. `script_reference.md` and `AGENTS.md` are excluded. |
+| Issue alignment | Needs work | All five issue-review actions are carried. Serves as written: "Goals "A safeguard has to earn its cost" and "Keep one current design"; `docs/design.md#the-design`". The anchor `#the-design` exists. But "A safeguard has to earn its cost" is a bullet under README's goal section "Quality of the work", not a section name, and "Keep one current design" is a principle (docs/principles.md), not a goal (finding 4). Part 2 uses `Closes #402` where the scope comment says `Part of #402` (finding 3). |
+| File targeting | Needs work | Checked: the four orphan templates have no user outside `docs/fork_parity.md:138` (row 56) and a history mention in `inspiration_ros2_agent_workspace_digest.md:92`; `gh_create_pr.sh` refuses `--template`/`-T` (lines 57, 125); `.github/PULL_REQUEST_TEMPLATE.md` exists; `knowledge_update_issue.md` is used by gather-project-knowledge; `testing/` holds only the gtest, pytest and launch_test templates. Missing: `docs/fork_parity.md` row 4 (finding 1). |
+| Consequences | Needs work | Row 56 is covered; row 4's note goes stale (finding 1); Part 2 has no change-log row although the register's own rule requires one (finding 2). |
+| Principle alignment | Good | Verify before claiming (citations re-derived at edit time), Only what's needed (delete rather than wire), Test what breaks (docs-only, no test, said implicitly; the possible drift check is named as a follow-up, not built). Design picture: no change, stated. Prior art stated. |
+| ADR compliance | Good | ADR-0001/0008 (Status-line note only, which ADR-0008 lines 49 and 77 allow), ADR-0011 (gap recorded, no code move), ADR-0013, ADR-0017 (register in its own PR). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** — `docs/fork_parity.md` row 4 (line 86) ends "`document-project` names `package_documentation.md` "if available"; it is absent here". Step 3 removes that reference from document-project, so the note goes untrue. Add row 4's note to step 3 / the Files table, next to row 56.
+2. **[Consequences]** — Step 10 (Part 2) does not plan a change-log row. `docs/design.md` Decision register (line ~1310) says the register-cell PR comes "with its own change-log row", and the Change log rule (line ~1375) asks for one row per change with the file's line count. Add it to step 10, and run `check_design_anchors.sh` on Part 2 as well (the ADR-0006 Section cell changes to `#instruction-layers`).
+3. **[Issue alignment]** — The scope comment says the register PR is `Part of #402`; the plan makes it `Closes #402`. This is a conflict with the owner's wording, not a mistake: with both PRs `Part of`, nothing closes the issue, and the issue review's "leave this issue open until both land" is met if Part 2 merges after Part 1. Label it as a deviation in Part 2's PR body and only open Part 2 after Part 1 has merged (or say so in the plan). Also reword step "Part 2: ... `Part of #402` is wrong here", which reads as if the scope were wrong.
+4. **[Issue alignment]** — Serves line: name the goal section, e.g. "Quality of the work" (README#workspace-goals; its bullets "A safeguard has to earn its cost" and "Documentation ... concise and distilled"), not a bullet and a principle. The design section `docs/design.md#the-design` is fine.
+5. **[File targeting, minor]** — After the deletions, `.agent/templates/` holds no PR template, yet `AGENTS.md:197` and `CLAUDE.md:46` describe it as "Issue and PR templates". Both are Ask First files: do not edit; add this to the closing note's owner-kept items (step 11).
+
+### Summary
+
+The plan covers the scope comment fully and its file claims check out against the tree. Two consequences are missing (fork_parity row 4, the Part 2 change-log row), and the Closes/Part-of choice and Serves line need small corrections. All are one-line plan amendments; no structural change.
+
+### Recommended Actions
+
+- [ ] Add `docs/fork_parity.md` row 4's note (line 86) to step 3 and the Files table.
+- [ ] Add a change-log row and a `check_design_anchors.sh` run to step 10 (Part 2).
+- [ ] State Part 2's `Closes #402` as a labelled deviation from the scope comment's `Part of #402`, opened only after Part 1 merges.
+- [ ] Rewrite the Serves line to name the goal section "Quality of the work".
+- [ ] Add the stale "Issue and PR templates" wording in AGENTS.md/CLAUDE.md to step 11's owner-kept items.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review raised must-fix plan changes; all are mechanism)
+**After**: plan
+**Decision**: revise
+
+Apply the review's five items:
+- The fork_parity.md row 4 consequence.
+- Part 2's change-log row and an anchor check.
+- Part 2 says Closes #402 and opens only after Part 1 merges. This differs from the host's scope comment, not from the owner's words, so no owner question is needed; note it in the plan.
+- The Serves line names the README goal "Quality of the work".
+- The Ask-First "Issue and PR templates" wording in AGENTS.md and CLAUDE.md goes on the closing note's list of items left for the owner.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 10:52 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `b5d935b4`
+
+Revised after the plan review: fork_parity row 4 added to step 3, Part 2 gets a change-log row and an anchor check, Part 2 `Closes #402` is a labelled deviation from the scope comment and opens after Part 1 merges, Serves names "Quality of the work", and the AGENTS.md/CLAUDE.md "Issue and PR templates" wording goes on the closing note for the owner.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:49 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #402 — Docs drift found by the 2026-10-27 audit: script table, onboarding guide, orphan templates, consequences map, thin adapters
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `b5d935b4`
+**Branch**: `feature/issue-402`
+
+Repository: rolker/agent_workspace. Second plan review; checks the revision against the five items of the previous Plan Review and the Checkpoint (After: plan, revise). Scope settled by the "Scope for the 2026-12-07 drive" comment is not re-opened.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged from the first review: the scope comment's items, two PRs. `script_reference.md` (#711) and `AGENTS.md` are excluded. |
+| Issue alignment | Good | Serves: "Goal "Quality of the work" (README#workspace-goals; its bullet "A safeguard has to earn its cost"); `docs/design.md#the-design`". README.md:33 has the section; the anchor exists. Part 2 `Closes #402` is labelled a deviation from the host's scope comment and opens only after Part 1 merges. |
+| File targeting | Good | `docs/fork_parity.md` row 4 (line 86) added to step 3 and the Files table. Templates kept (`knowledge_update_issue.md` used by gather-project-knowledge; `project_agents_guide.md`, `project_governance.md` used by audit-project/onboard-project) match the tree. |
+| Consequences | Good | Part 2 gets its change-log row and a `check_design_anchors.sh` run (step 10). The stale "Issue and PR templates" wording at `AGENTS.md:197` and `CLAUDE.md:46` (verified) is on the closing note for the owner, recorded in the Consequences table as not included (Ask First). |
+| Principle alignment | Good | As before; docs-only change, no test, drift check named as a follow-up. |
+| ADR compliance | Good | ADR-0001/0008, 0011, 0013, 0017 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+None. All five items from the previous review are addressed, and the revision introduces no new gap (line counts 200/46 and the cited lines check out).
+
+### Summary
+
+Plan looks solid. Ready for implementation.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 10:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review: ready, no must-fix)
+**After**: plan
+**Decision**: proceed
+
+The revised plan at b5d935b4 is ready. Implement Part 1 only (Part of #402). Part 2, the Decision register (Closes #402), opens after Part 1 merges.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 10:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-402 at `a32d4ee3`
+
+Part 1 of the plan (Part of #402), one commit per item:
+- `.agent/AGENT_ONBOARDING.md`: skill list matches the 24 committed skills (document-package dropped; orchestrator, document-project, inspiration-tracker, sitrep, analyze-permissions added; start-task marked Claude Code only).
+- `.agent/knowledge/skill_workflows.md`: index covers all 24 skills (adds address-findings, triage-reviews, run-issue, sitrep, start-task, analyze-permissions, brand-guidelines); lifecycle line runs through triage-reviews to merge with address-findings' loop.
+- `document-project` and `test-engineering` SKILL.md no longer cite missing templates; test-engineering now cites the existing `launch_test_template.py` for ROS 2 integration tests. `docs/fork_parity.md` row 4 note updated.
+- Deleted `ISSUE_PLAN.md`, `adr_template.md`, `ai-review.yml`, `improvement_issue.md`, `pr_template.md` (no users; grep). `knowledge_update_issue.md`, `project_*.md` and `testing/` kept (each has a user). `docs/fork_parity.md` row 56 Covered-by and note updated (Fork paths column left as the fork's).
+- `principles_review_guide.md` consequences map: rows for the sit-rep's inputs and for the Decision register, appended at the table's end (the script row, #711's, untouched).
+- ADR-0001 Status line: "Immutability rule narrowed by ADR-0008".
+- `docs/design.md`: register_project.sh type detection (lines 825-829) stated as a known gap against ADR-0011; `_WORKSPACE_ONLY_SYNC_TYPE` cited as `adapter` line 90 (two places); register_session_root.sh manifest options listed; Table 1 `worktree_create.sh` lines re-derived (396-408, 448-452, 650-655, 705-710, 826-847, 898-904, 1456-1468); AGENTS.md 200 lines / 10,853 bytes, CLAUDE.md 46 lines; change-log row (1609 lines).
+- `docs/roadmap.md`: #267 (both rows), #235/#237/#248/#252 and #253 rows done; #74 and #30 declined (closed not planned 2026-09-28); Path 3 "project11 is the first" check `gh-issue 694 closed`.
+
+Deviation from the plan: the JSONL review tracking row (#51) is not marked done. #51 was closed 2026-03-23 with "Migrated to docs/ROADMAP.md", not because the work was done; the row stays deferred, its Issue cell becomes "—" and its note says why.
+
+Checks: `sitrep_carried.sh --repo rolker/agent_workspace --roadmap docs/roadmap.md`: stale_rows=0. `sitrep_checks.sh --summary`: lines 8/20, P3 3/5 (the new check reads true). `check_design_anchors.sh`: rc=0, no findings. Suites: `test_skill_paths.sh`: "test_skill_paths: 298 passed, 0 failed". No suite names a deleted template (grep). No script changed. Pre-commit hooks ran on each commit with SKIP=validate-script-tests; no full pass.
+
+Left for the owner (Ask First, closing note in Part 2): "Issue and PR templates" wording at AGENTS.md and CLAUDE.md is stale now that pr_template.md is gone.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 10:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-402 at `33ebf4da`
+**Base**: main
+**Depth**: Standard (reason: governance files touched: ADR-0001, principles_review_guide.md consequences map, two skills)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [x] (must-fix) Workspace Redesign step 6 row, now `done`, still says "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" though step 4 is now done too; trim or mark as history (Claude adversarial, Gemini, Codex) — `docs/roadmap.md:311`
+- [x] (suggestion) Change-log row for #402: Sections column misses Sessions and roots (line 398 edited), and Registry and adapters is past ~60 lines with no word on whether its detail should move next to the code (convention at line 1384) — `docs/design.md:1555`
+- [x] (suggestion) Row 56's deletion reason misdescribes `pr_template.md`: it was a reference copy for project repos' `.github/PULL_REQUEST_TEMPLATE.md`, not something `gh_create_pr.sh --template` would use; say no skill offered it — `docs/fork_parity.md:138`
+- [x] (suggestion) Mark `orchestrator` as Claude Code only (it drives `/run-issue`; Codex/Gemini hosts follow it by hand) in the onboarding list and the skill index — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) Table 1 `worktree_create.sh` range 826-847 starts on a blank line; the block starts at 827 — `docs/design.md:662`
+- [x] (suggestion) Beyond Part 1's scope, Table 1's other rows have drifted too (`worktree_remove.sh` range ends at 185, but the cwd derivation runs 182-212; the registry row cites 654-669, while `registry_derive_type_from_dir` starts at 759); fix them now or leave them for #711/a follow-up (Codex) — `docs/design.md:663`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:12 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**Branch**: feature/issue-402 at `77388701`
+**Addressed**: Local Review (Pre-Push) at `33ebf4da` (2026-12-07 10:59 -05:00)
+**Commits**: 0ddd3dbd, 34ce6772, ed3b8996, d22cd75e, 77388701
+
+### Actions
+- [x] (must-fix) Roadmap step 6 row: the stale "next up: steps 4 + 7 and retiring `ros2_agent_workspace`" note dropped (0ddd3dbd) — `docs/roadmap.md:311`
+- [x] (suggestion) Change-log row for #402: Sections adds Sessions and roots; the row says Registry and adapters grows by 8 lines to 254 and why its detail stays (type detection in the `register_project.sh` header, inventory tables cut back once #295 is decided); design.md still 1609 lines (77388701) — `docs/design.md:1555`
+- [x] (suggestion) fork_parity row 56: `pr_template.md` described as a reference copy for a project's own `.github/PULL_REQUEST_TEMPLATE.md` that no skill offered (34ce6772) — `docs/fork_parity.md:138`
+- [x] (suggestion) `orchestrator` marked Claude Code only (drives `/run-issue`; a Codex or Gemini host follows it by hand) in both lists (ed3b8996) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) Table 1 `worktree_create.sh` range now 827-847 (d22cd75e) — `docs/design.md:662`
+- [x] (suggestion) Table 1's other rows re-derived at the head (77388701): `worktree_remove.sh` 182-212; `merge_pr.sh` 369-414, 857, 992, 1128 and 1441, 2833-2863; `dispatch_phase.sh` 225, 289-340, 515, 664, 752, 784, 923; `_project_registry.sh` 759-774; run-issue `SKILL.md` 45-52, 72-79, 173-180; `review_progress.sh` (checked beside the table) 163-165 and 366-376. Still right, unchanged: `worktree_enter.sh` 146-180, `gh_create_pr.sh` 131-176, `worktree_list.sh` 182, `agent` 63 and 90, `progress_append.sh` 78, 93-94, 107-108 — `docs/design.md:663`
+
+### Checks
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae4ad584a8fc1d200, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `51b94342`
+**Base**: main
+**Depth**: Standard (reason: governance files touched: ADR-0001, principles_review_guide.md consequences map, two skills; whole-diff classification, round 2)
+**Must-fix**: 0 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [x] (suggestion) "Claude Code only" for `orchestrator` goes further than the skill does (`session_scope: both`; SKILL.md 41-42 says a Codex or Gemini host follows it by hand, only the dispatching needs Claude Code's Agent tool) and reads as self-contradictory; say "its dispatching needs Claude Code; other hosts follow it by hand" (Claude adversarial, Gemini) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) "Each step is optional" now also covers triage-reviews and merge after the lifecycle line was extended; limit it to the steps the workflow lets an issue skip (Codex) — `.agent/knowledge/skill_workflows.md:17`
+- [x] (suggestion) New Decision-register row reads as if `check_design_anchors.sh` enforces one row per ADR; it checks that links resolve and that the row count is at least the ADR count, so name the per-ADR identity check as the reviewer's (Codex) — `.agent/knowledge/principles_review_guide.md:82`
+- [x] (suggestion) "reads those from the type rather than naming them": "them" is ambiguous; say "rather than naming a type" — `docs/design.md:560`
+- [x] (suggestion) Older than this branch: the `merge_pr.sh` row cites no lines for PR-owner auto-detect (527-573) or the workspace-only gate (1733) (Claude adversarial) — `docs/design.md:664`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved; its five suggestions are small wording fixes, cheaper to fix now than to carry to the merge question)
+**After**: publish
+**Decision**: address
+
+Fix suggestions 1 to 4 of the round-2 review:
+- The orchestrator wording: its dispatching needs Claude Code.
+- The "Each step is optional" scope.
+- The register row's description of check_design_anchors.sh.
+- "rather than naming a type".
+
+Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, which predates this branch) is fixed too if it is a re-derivation like the others.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:19 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent ae06ba0a1c9964182, resume 1 of 3)
+
+**Branch**: feature/issue-402 at `68ee503d`
+**Addressed**: Local Review (Pre-Push) at `51b94342` (2026-12-07 11:18 -05:00)
+**Commits**: 85fdbb05, f3673664, d2431ef8, dd51e62b, 68ee503d
+
+### Actions
+- [x] (suggestion) `orchestrator` in both lists now reads "its dispatching needs Claude Code; a Codex or Gemini host follows it by hand", matching its SKILL.md 41-42 (85fdbb05) — `.agent/AGENT_ONBOARDING.md:68`, `.agent/knowledge/skill_workflows.md:53`
+- [x] (suggestion) "Each step is optional" limited to "The steps before implementation are optional" (f3673664) — `.agent/knowledge/skill_workflows.md:17`
+- [x] (suggestion) Register row: the reviewer checks one row per ADR; `check_design_anchors.sh` only checks the Section links resolve and that anchored rows are at least as many as the ADRs (its lines 650-660), tested by `test_design_anchors.sh` (d2431ef8) — `.agent/knowledge/principles_review_guide.md:82`
+- [x] (suggestion) "rather than naming them" now "rather than naming a type" (dd51e62b) — `docs/design.md:560`
+- [x] (suggestion) `merge_pr.sh` row adds 524-581 (PR-owner auto-detect over both remotes) and 1733 and 1750 (workspace-only enforcement, the "until #265 settles" note), re-derived at the head; design.md still 1609 lines (68ee503d) — `docs/design.md:664`
+
+### Checks
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0 (no unresolved anchors)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae4ad584a8fc1d200, resume 2 of 3)
+
+**Branch**: feature/issue-402 at `7950844e`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; all five round-2 suggestions fixed and verified
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix, 0 suggestions)
+**After**: publish
+**Decision**: publish
+
+Publish Part 1 with a body that says Part of #402.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #713 at `f4133924`
+**Sources**: 1 (Local Review (Pre-Push) @ `7950844e`, covers `f4133924` via bookkeeping; no GitHub reviews or conversation comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The pre-push review round 3 at `7950844e` approved with none; the five round-2 suggestions were fixed in 85fdbb05, f3673664, d2431ef8, dd51e62b and 68ee503d. No CI checks ran (the workspace's ci_wait is never).
+
+### False positives
+None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #713 at `f413392`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) triage-reviews "When to use" reads as if CI must be finished; the skill handles pending or no CI. Say it triages what is in and records CI status — `.agent/knowledge/skill_workflows.md:66`
+- [ ] (suggestion) Integration-test procedure says launch_test_template.py "for ROS 2 nodes" while the table limits it to ROS 2 launch tests; align to launch tests — `.claude/skills/test-engineering/SKILL.md:161`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a257a9514afbe5642, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #713 at `8d302a24`
+**Sources**: 1 (Local Review (codex cold read) @ `f413392`, covers `8d302a24` via bookkeeping; no GitHub reviews or conversation comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [x] (suggestion, Local Review @ `f413392` covers `8d302a24` via bookkeeping) The `triage-reviews` row this PR adds says "After the PR's reviews and CI are in", but the skill runs once the review sources are in without waiting for CI and records `pending` or `none` (its SKILL.md 453-456, issue 314). Reword to "After the PR's reviews are in; records CI status as it stands". The finding cited line 66; the row is at line 31 — `.agent/knowledge/skill_workflows.md:31`
+- [x] (suggestion, Local Review @ `f413392` covers `8d302a24` via bookkeeping) Integration-test procedure step 1 says `launch_test_template.py` "for ROS 2 nodes"; the table row at line 63 limits it to ROS 2 launch tests. Change to "for ROS 2 launch tests" — `.claude/skills/test-engineering/SKILL.md:161`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two one-line wording fixes. The owner chose to fix a sibling PR's cold-read suggestions before merging, on 2026-12-07, and this follows the same course.)
+**After**: findings
+**Decision**: address
+
+- skill_workflows.md:31: the triage-reviews row reads "After the PR's reviews are in; records CI status as it stands".
+- test-engineering SKILL.md:161: "for ROS 2 launch tests".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent ae06ba0a1c9964182, resume 2 of 3)
+
+**PR**: #713 at `ba58e286`
+**Addressed**: Integrated Review at `8d302a24` (2026-12-07 11:33 -05:00)
+**Commits**: d065ccde, ba58e286
+
+### Actions
+- [x] (suggestion) `triage-reviews` row now "After the PR's reviews are in; records CI status as it stands" (d065ccde) — `.agent/knowledge/skill_workflows.md:31`
+- [x] (suggestion) Integration-test step 1 now says `launch_test_template.py` "for ROS 2 launch tests", matching the table at line 63 (ba58e286) — `.claude/skills/test-engineering/SKILL.md:161`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae4ad584a8fc1d200, resume 3 of 3)
+
+**PR**: #713 at `87d7abd6`
+**Depth**: Standard (reason: fix-round re-review scoped to the fix diff d065ccde..ba58e286 per handoff; no cross-model dispatch, the codex cold read already ran on this PR)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a257a9514afbe5642, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #713 at `d63f9b16`
+**Sources**: 1 (Local Review @ `87d7abd6`, covers `d63f9b16` via bookkeeping; no GitHub reviews or conversation comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The fix-round Local Review at `87d7abd6` approved with none. The two cold-read suggestions from `f413392` (now stale, fixed in d065ccde and ba58e286) were checked in the code: `.agent/knowledge/skill_workflows.md:31` reads "After the PR's reviews are in; records CI status as it stands" and `.claude/skills/test-engineering/SKILL.md:161` reads "for ROS 2 launch tests".
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner answered the merge question for PR #713: "Merge (Recommended)".

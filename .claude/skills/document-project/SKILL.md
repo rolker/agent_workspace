@@ -125,8 +125,7 @@ For Rust crates:
 
 ### 5. Generate component README
 
-Use the template at `$WS_ROOT/.agent/templates/component_documentation.md` (or
-`$WS_ROOT/.agent/templates/package_documentation.md` if available):
+Lay the README out from the source read (no workspace template exists for it):
 
 - Fill in each section from the facts gathered in steps 1–3.
 - **Omit** sections that don't apply (no empty tables).
@@ -170,8 +169,6 @@ Run through the verification checklist:
 
 - `$WS_ROOT/.agent/knowledge/documentation_verification.md` — Verification workflow
   and command cookbook
-- `$WS_ROOT/.agent/templates/component_documentation.md` — README template with
-  verification checklist
 
 ## Guidelines
 
