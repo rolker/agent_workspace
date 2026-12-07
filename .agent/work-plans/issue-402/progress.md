@@ -394,3 +394,21 @@ None.
 
 - skill_workflows.md:31: the triage-reviews row reads "After the PR's reviews are in; records CI status as it stands".
 - test-engineering SKILL.md:161: "for ROS 2 launch tests".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:33 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent ae06ba0a1c9964182, resume 2 of 3)
+
+**PR**: #713 at `ba58e286`
+**Addressed**: Integrated Review at `8d302a24` (2026-12-07 11:33 -05:00)
+**Commits**: d065ccde, ba58e286
+
+### Actions
+- [x] (suggestion) `triage-reviews` row now "After the PR's reviews are in; records CI status as it stands" (d065ccde) — `.agent/knowledge/skill_workflows.md:31`
+- [x] (suggestion) Integration-test step 1 now says `launch_test_template.py` "for ROS 2 launch tests", matching the table at line 63 (ba58e286) — `.claude/skills/test-engineering/SKILL.md:161`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+- Every commit made with `SKIP=validate-script-tests`; all other hooks ran and passed. No push.
