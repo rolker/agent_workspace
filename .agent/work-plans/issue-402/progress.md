@@ -454,3 +454,13 @@ None.
 **Decision**: merge
 
 The owner answered the merge question for PR #713: "Merge (Recommended)".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (run-issue step 13: plan.md is unchanged since its last review (b5d935b4) and names a part not yet delivered)
+**After**: plan
+**Decision**: proceed
+
+Part 1 merged as PR #713. The issue was closed by accident: the plan commit's message contained a closing keyword. It was reopened on the owner's word, "Reopen and run part 2". Implement Part 2, the Decision register's Re-examined cells and wording fixes, with its change-log row and check_design_anchors.sh, in a PR whose body says Closes #402.
