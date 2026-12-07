@@ -28,7 +28,8 @@
 # names, one path per line, the files that do not have a header yet. A listed
 # file with no header passes; a listed file that has one, is missing, is out
 # of scope, is listed twice or, in a git checkout, is not in the list as
-# committed at HEAD fails, so the list can only shrink. While the list exists
+# committed at HEAD fails, so the list can only shrink; a list that names no
+# file fails too (delete it instead). While the list exists
 # the reference is still hand-written and its drift is not checked.
 #
 # Exit: 0 clean (or written), 1 a header, pending-list or drift failure,
@@ -252,6 +253,11 @@ def read_pending(scope, errors):
                     "so give the file a header instead" % where
                 )
             listed.append(entry)
+    if not listed:
+        # An empty list would keep the drift check off with nothing pending.
+        errors.append(
+            "%s names no file; delete it so the reference is generated and checked" % PENDING
+        )
     return set(listed)
 
 

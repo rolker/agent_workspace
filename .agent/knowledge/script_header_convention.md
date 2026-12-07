@@ -79,6 +79,7 @@ that the reference matches them; `--lint` checks the headers only.
 `.agent/scripts/script_header_pending.txt` names the files that have no header
 yet. A listed file without a header passes; a listed file that has a header,
 does not exist, is outside the scope above, is listed twice or is not in the
-list as committed at HEAD fails, so the list only shrinks. A new script is never added to it. While the list exists the
+list as committed at HEAD fails, so the list only shrinks. A new script is never added to it, and a list that names
+no file fails (delete the file instead). While the list exists the
 reference is still the hand-written table and `--write` refuses; part 2 adds
 the headers, deletes the list and generates the reference.

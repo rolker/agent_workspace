@@ -26,7 +26,8 @@
 #   (f) the pending list: a listed file without a header passes (and no
 #       drift is checked); a listed file with a header, a listed missing
 #       file, a listed out-of-scope file and a duplicate fail; --write is
-#       refused while the list exists; in a git checkout an entry not in the
+#       refused while the list exists; an empty or comment-only list
+#       fails; in a git checkout an entry not in the
 #       list at HEAD fails (the list only shrinks), a removed one passes, and
 #       a list re-created after HEAD dropped it may name nothing
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
@@ -240,6 +241,13 @@ printf '#!/bin/bash\necho unlisted\n' > "$S/unlisted.sh"
 run_gen "$T" --check
 expect "(f) an unlisted file without a header still fails" 1 \
     ".agent/scripts/unlisted.sh: no header"
+
+printf '# only a comment\n\n' > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) a list that names no file fails" 1 "names no file; delete it"
+: > "$S/script_header_pending.txt"
+run_gen "$T" --check
+expect "(f) an empty list file fails" 1 "names no file; delete it"
 
 # A git checkout: the list may only shrink against HEAD. The GIT_* variables
 # a hook sets are dropped so git finds the sandbox repo.
