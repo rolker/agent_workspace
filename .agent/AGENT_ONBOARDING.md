@@ -65,8 +65,11 @@ Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 `review-code`, `brainstorm`, `design-discussion`, `research`,
 `audit-workspace`, `audit-project`, `gather-project-knowledge`,
 `onboard-project`, `brand-guidelines`,
-`triage-reviews`, `address-findings`, `run-issue`, `skill-importer`,
-`document-package`, `issue-triage`, `test-engineering`.
+`triage-reviews`, `address-findings`, `run-issue`, `orchestrator`,
+`skill-importer`, `document-project`, `issue-triage`, `test-engineering`,
+`inspiration-tracker`, `sitrep`, `analyze-permissions`, and `start-task`
+(Claude Code only: other agents use `worktree_create.sh` and
+`worktree_enter.sh`, above).
 
 `run-issue` (Claude Code only) drives an issue through the whole loop
 above end to end, dispatching each phase via the Agent tool and pausing at
