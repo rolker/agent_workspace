@@ -76,3 +76,47 @@ The review's five actions all go to plan-task as directions: re-derive the line 
 **Plan**: `.agent/work-plans/issue-402/plan.md` at `fd74439e`
 
 Two docs PRs: the edits from the scope comment (onboarding, skill index, missing-template references, five orphan templates deleted, consequences map, ADR-0001 note, design.md citations re-derived, 7 roadmap rows, Part of #402), then the Decision register cells (Closes #402). Does not touch script_reference.md.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 10:47 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #402 — Docs drift found by the 2026-10-27 audit: script table, onboarding guide, orphan templates, consequences map, thin adapters
+**Plan**: `.agent/work-plans/issue-402/plan.md` at `fd74439e`
+**Branch**: `feature/issue-402`
+
+Repository: rolker/agent_workspace. Reviewed against the "Scope for the 2026-12-07 drive" comment, which replaces the body's Done-when.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Every in-scope item of the scope comment is covered; two PRs (edits, then register cells) as the scope and the issue review ask. `script_reference.md` and `AGENTS.md` are excluded. |
+| Issue alignment | Needs work | All five issue-review actions are carried. Serves as written: "Goals "A safeguard has to earn its cost" and "Keep one current design"; `docs/design.md#the-design`". The anchor `#the-design` exists. But "A safeguard has to earn its cost" is a bullet under README's goal section "Quality of the work", not a section name, and "Keep one current design" is a principle (docs/principles.md), not a goal (finding 4). Part 2 uses `Closes #402` where the scope comment says `Part of #402` (finding 3). |
+| File targeting | Needs work | Checked: the four orphan templates have no user outside `docs/fork_parity.md:138` (row 56) and a history mention in `inspiration_ros2_agent_workspace_digest.md:92`; `gh_create_pr.sh` refuses `--template`/`-T` (lines 57, 125); `.github/PULL_REQUEST_TEMPLATE.md` exists; `knowledge_update_issue.md` is used by gather-project-knowledge; `testing/` holds only the gtest, pytest and launch_test templates. Missing: `docs/fork_parity.md` row 4 (finding 1). |
+| Consequences | Needs work | Row 56 is covered; row 4's note goes stale (finding 1); Part 2 has no change-log row although the register's own rule requires one (finding 2). |
+| Principle alignment | Good | Verify before claiming (citations re-derived at edit time), Only what's needed (delete rather than wire), Test what breaks (docs-only, no test, said implicitly; the possible drift check is named as a follow-up, not built). Design picture: no change, stated. Prior art stated. |
+| ADR compliance | Good | ADR-0001/0008 (Status-line note only, which ADR-0008 lines 49 and 77 allow), ADR-0011 (gap recorded, no code move), ADR-0013, ADR-0017 (register in its own PR). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** — `docs/fork_parity.md` row 4 (line 86) ends "`document-project` names `package_documentation.md` "if available"; it is absent here". Step 3 removes that reference from document-project, so the note goes untrue. Add row 4's note to step 3 / the Files table, next to row 56.
+2. **[Consequences]** — Step 10 (Part 2) does not plan a change-log row. `docs/design.md` Decision register (line ~1310) says the register-cell PR comes "with its own change-log row", and the Change log rule (line ~1375) asks for one row per change with the file's line count. Add it to step 10, and run `check_design_anchors.sh` on Part 2 as well (the ADR-0006 Section cell changes to `#instruction-layers`).
+3. **[Issue alignment]** — The scope comment says the register PR is `Part of #402`; the plan makes it `Closes #402`. This is a conflict with the owner's wording, not a mistake: with both PRs `Part of`, nothing closes the issue, and the issue review's "leave this issue open until both land" is met if Part 2 merges after Part 1. Label it as a deviation in Part 2's PR body and only open Part 2 after Part 1 has merged (or say so in the plan). Also reword step "Part 2: ... `Part of #402` is wrong here", which reads as if the scope were wrong.
+4. **[Issue alignment]** — Serves line: name the goal section, e.g. "Quality of the work" (README#workspace-goals; its bullets "A safeguard has to earn its cost" and "Documentation ... concise and distilled"), not a bullet and a principle. The design section `docs/design.md#the-design` is fine.
+5. **[File targeting, minor]** — After the deletions, `.agent/templates/` holds no PR template, yet `AGENTS.md:197` and `CLAUDE.md:46` describe it as "Issue and PR templates". Both are Ask First files: do not edit; add this to the closing note's owner-kept items (step 11).
+
+### Summary
+
+The plan covers the scope comment fully and its file claims check out against the tree. Two consequences are missing (fork_parity row 4, the Part 2 change-log row), and the Closes/Part-of choice and Serves line need small corrections. All are one-line plan amendments; no structural change.
+
+### Recommended Actions
+
+- [ ] Add `docs/fork_parity.md` row 4's note (line 86) to step 3 and the Files table.
+- [ ] Add a change-log row and a `check_design_anchors.sh` run to step 10 (Part 2).
+- [ ] State Part 2's `Closes #402` as a labelled deviation from the scope comment's `Part of #402`, opened only after Part 1 merges.
+- [ ] Rewrite the Serves line to name the goal section "Quality of the work".
+- [ ] Add the stale "Issue and PR templates" wording in AGENTS.md/CLAUDE.md to step 11's owner-kept items.
