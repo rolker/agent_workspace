@@ -693,3 +693,40 @@ All three earlier must-fix findings and all four suggestions are answered. What 
 Implement the plan at 7033e71f, with two directions that override step 2:
 1. Record no `## Checkpoint` entries. The batch commits are the resume points, and one `## Implementation` entry at the end lists the batches done and those left. If the pass stops early, that entry says Status: partial.
 2. The scratch diff script and its output stay uncommitted in `.agent/scratchpad/`, and the entry names the script's path.
+
+## Implementation
+**Status**: partial
+**When**: 2026-12-07 14:07 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Branch**: feature/issue-711 at `f201ece6`
+
+Stopped before the switch (step 3) and the docs (step 5): one pending file is `.agent/scripts/framework_config.sh`, and CLAUDE.md says "Do NOT edit `framework_config.sh`". Adding its `# Summary:` / `# Sourced: yes` lines is an edit, so it waits for the owner's word. Until it has a header the pending list cannot be deleted (the hook would refuse the file). Proposed lines, after `#!/usr/bin/env bash`: `# Summary: Framework names, agent email suffixes and default models, plus framework_email <key> (via identity_base.py)`, then `# Sourced: yes` and `#`. They were checked against the file: it is sourced by set_git_identity_env.sh, configure_git_identity.sh, detect_agent_identity.sh and worktree_create.sh.
+
+Done:
+- Step 1, F4-F7 with tests, `e917aa13`. F4 is the test's `sgit` only (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1). Its test puts the hostile config (hooksPath=/nonexistent, gpgsign=true) in a fake HOME and XDG_CONFIG_HOME, not in GIT_CONFIG_GLOBAL, because `sgit` unsets every GIT_* variable; the plan notes this. F5: one wording in both errors and the convention. F6: a summary with a lone surrogate is refused, and `--write` no longer crashes on it. F7: in a checkout `--check` reads the staged reference. All 11 new or changed cases fail against the old generator and the old `sgit` (checked on a scratch copy).
+- Step 2, headers, 74 of 75, one commit per area: worktree `ec36a649`; project registration `003c677a`, plus `8acde84f`, which fixes the `_project_registry.sh` header's single_project unused-key list (it lacked pytest_timeout and test_layer_timeout); review/progress `a59d21b4`; PR/issue `8184bb70`; status/sit-rep `7ad772d2`; background checks and repo checks `88bf80e4`; helpers, lib and lock `935ca4d1`; build/test/runner `02388b6d`; adapter/agent/identity `f40a6428`. The old row "agent start-task <N>" went into the `agent` header. Every summary was written from the script itself. Where the old row had detail the header lacked, it was moved into the header prose after checking it against the code.
+- Step 4, `f201ece6`: test_skill_paths.sh reads the issue 696 sentence from the header of tests/run_script_tests.sh.
+
+Left:
+- After the owner answers, framework_config.sh gets its header.
+- Step 3, the switch: delete the pending list and its code, tests and convention text; make the drift check unconditional; re-aim the generator's `--help` line range; fix the hook comment; `--write`; check the old rows and the 11 missing scripts.
+- Step 5, docs: audit-workspace step 3, docs/design.md row and change log, knowledge/README.md line 20.
+
+`--help` before and after each batch (34 scripts, with exit codes) was identical except:
+- skill_prefix, register_session_root, session_root, user_tier_install, agent_status and sitrep_root print their whole header, so they now show the Summary line. The plan accepts this. The first four also show the one sentence added at the end of their header.
+- dashboard.sh's help opens with the Summary line in place of its old title.
+- All six named end lines are untouched, and those scripts' help is byte-identical.
+
+Scratch files, uncommitted, in `.agent/scratchpad/`:
+- `issue711_header_diff.py`: diffs the old rows at 32b5ee6a against the headers.
+- `issue711_apply.py` and `issue711_batch_*.py`: the per-batch header specs.
+- `issue711_help_capture.sh` and `issue711_batch_check.sh`: the `--help` comparison.
+- `issue711_help_before/` and `issue711_help_after/`, plus `issue711_diff_<batch>.txt` for each batch.
+
+Checks:
+- `pre-commit run script-header-check --all-files` (the workspace .venv's pre-commit): `Check script headers and the generated script reference (issue 711)....Passed`
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0. The drift check is still off while the pending list exists.
+- `tests/test_generate_script_reference.sh`: `Results: 69 passed, 0 failed`
+- `tests/test_skill_paths.sh`: `test_skill_paths: 298 passed, 0 failed`
+
+Not run here: the other suites, which validate.yml runs on the branch.
