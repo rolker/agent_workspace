@@ -681,3 +681,15 @@ All three earlier must-fix findings and all four suggestions are answered. What 
 
 - [ ] Step 2: replace "record a checkpoint" with "the batch commit; the `## Implementation` entry lists batches done and left" (finding 1)
 - [ ] Step 2: the scratch diff script and its output stay uncommitted in `.agent/scratchpad/`; the entry names their path (finding 2)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan re-review: every earlier finding answered; the two remaining fixes are wording in step 2, passed on as directions)
+**After**: plan
+**Decision**: proceed
+
+Implement the plan at 7033e71f, with two directions that override step 2:
+1. Record no `## Checkpoint` entries. The batch commits are the resume points, and one `## Implementation` entry at the end lists the batches done and those left. If the pass stops early, that entry says Status: partial.
+2. The scratch diff script and its output stay uncommitted in `.agent/scratchpad/`, and the entry names the script's path.
