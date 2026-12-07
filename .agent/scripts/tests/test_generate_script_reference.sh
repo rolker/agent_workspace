@@ -19,7 +19,8 @@
 #       `Sourced: yes` marked **(source)**, a `|` escaped and an already
 #       escaped `\|` left alone, a `<` outside a code span written `&lt;`
 #       (a ``double`` span holding a backtick is one span; an unclosed
-#       backtick is text)
+#       backtick is text; a backslash-escaped backtick opens no span, an
+#       escaped backslash before one does)
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
@@ -114,6 +115,10 @@ printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
 printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
 printf '#!/bin/bash\n# Summary: Takes <name>, or `run <name>`\n' > "$S/angle.sh"
 printf '#!/bin/bash\n# Summary: Doubled ``a ` <b>`` and <c>, `unclosed <d>\n' > "$S/doubled.sh"
+cat > "$S/backtick.sh" <<'EOF'
+#!/bin/bash
+# Summary: Escaped \` <e> then `<f>`, and \\`<g>` end
+EOF
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
@@ -153,6 +158,7 @@ expect "(a) --check passes after --write" 0
 ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
 .agent/scripts/angle.sh
+.agent/scripts/backtick.sh
 .agent/scripts/base.sh
 .agent/scripts/doubled.sh
 .agent/scripts/env.sh
@@ -187,6 +193,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/escaped.sh` | Already \| escaped |' \
     '| `.agent/scripts/angle.sh` | Takes &lt;name>, or `run <name>` |' \
     '| `.agent/scripts/doubled.sh` | Doubled ``a ` <b>`` and &lt;c>, `unclosed &lt;d> |' \
+    '| `.agent/scripts/backtick.sh` | Escaped \` &lt;e> then `<f>`, and \\`<g>` end |' \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \

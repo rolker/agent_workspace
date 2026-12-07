@@ -374,7 +374,8 @@ def escape_outside_code(text):
     """Write each `<` outside a code span as `&lt;`. A code span opens with a
     run of backticks and closes at the next run of exactly the same length
     (CommonMark), so a ``double`` span holding a single ` is one span; a run
-    that never closes is literal text."""
+    that never closes is literal text, and a backslash-escaped backtick
+    (\\`) opens no span."""
     out, pos = [], 0
     while pos < len(text):
         tick = text.find("`", pos)
@@ -382,6 +383,14 @@ def escape_outside_code(text):
             out.append(text[pos:].replace("<", "&lt;"))
             break
         out.append(text[pos:tick].replace("<", "&lt;"))
+        # A backslash escapes the next backtick outside a code span (an
+        # odd run of backslashes before it), so that backtick is text and
+        # any rest of its run starts the next backtick run.
+        slashes = (tick - pos) - len(text[pos:tick].rstrip("\\"))
+        if slashes % 2:
+            out.append("`")
+            pos = tick + 1
+            continue
         run = len(text[tick:]) - len(text[tick:].lstrip("`"))
         fence = "`" * run
         search = tick + run
