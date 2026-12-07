@@ -435,3 +435,21 @@ The owner answered the merge question for PR #712: "Fix F1-F3 first".
 ### Suites run
 - `bash .agent/scripts/tests/test_generate_script_reference.sh` — Results: 64 passed, 0 failed
 - `bash .agent/scripts/tests/test_skill_paths.sh` — test_skill_paths: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 11:45 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #712 at `4bffc75b`
+**Depth**: Standard (reason: whole-diff classification, fix round; governance-touching files `.pre-commit-config.yaml`, a skill, `docs/design.md`; focus the F1-F3 fix diff 3956bae3, d9595bb1, 23fa423f)
+**Must-fix**: 0 | **Suggestions**: 4
+
+F1-F3 are fixed as the Integrated Review asked, each with tests. `test_generate_script_reference.sh`: 64 passed, 0 failed; shellcheck clean on both changed scripts. The adversarial pass confirmed with real hooks that `GIT_INDEX_FILE` is relative in a main checkout and absolute in a linked worktree (plain, `-a`, `--only`), and that the cwd guard plus `abspath` handles both; the test runner unsets `GIT_INDEX_FILE`, so an outer hook's index never reaches a sandbox tree. Cross-model: gemini and codex completed; their findings on code outside the fix diff (TAG indentation, `\\|`, symlinked list, `tracked()` fallback, mode bits, sparse checkouts, `-Spython3`, the reference preamble) were judged out of scope or speculative and dropped.
+
+### Findings
+- [ ] (suggestion) `sgit` reads the host's global git config: a global `core.hooksPath` skips the sandbox hook, so the `--only` test's plain-commit case fails (reproduced: 63/64), and `commit.gpgsign=true` breaks every sandbox commit; pass `-c core.hooksPath=.git/hooks -c commit.gpgsign=false` or set `GIT_CONFIG_GLOBAL=/dev/null` in `sgit` (adversarial + gemini) — `.agent/scripts/tests/test_generate_script_reference.sh:349`
+- [ ] (suggestion) The control-character message and the convention name a tab and a `\n` escape in a docstring, but `get_docstring(clean=True)` turns tabs into spaces and a `\n` escape hits the wrap error; only escapes like `\x0c` reach the check; reword both (adversarial + gemini) — `.agent/scripts/generate_script_reference.sh:416`, `.agent/knowledge/script_header_convention.md:20`
+- [ ] (suggestion) A docstring summary with an escaped lone surrogate (`\ud800`) passes `--check`; once the list is gone `--write` raises `UnicodeEncodeError` (not caught by `except OSError`) and leaves its temp file; refuse a summary that does not encode as UTF-8 next to the control-character check (codex) — `.agent/scripts/generate_script_reference.sh:415`
+- [ ] (suggestion) Same class as F2, for part 2: `--check` reads the reference from disk, so after `git rm --cached .agent/knowledge/script_reference.md` the untracked copy still passes the drift check while the commit deletes the reference; check the reference is in the index when ROOT is a checkout (codex) — `.agent/scripts/generate_script_reference.sh:479`
