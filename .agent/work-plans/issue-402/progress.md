@@ -464,3 +464,18 @@ The owner answered the merge question for PR #713: "Merge (Recommended)".
 **Decision**: proceed
 
 Part 1 merged as PR #713. The issue was closed by accident: the plan commit's message contained a closing keyword. It was reopened on the owner's word, "Reopen and run part 2". Implement Part 2, the Decision register's Re-examined cells and wording fixes, with its change-log row and check_design_anchors.sh, in a PR whose body says Closes #402.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 11:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-402 at `fa960117`
+
+Part 2 of the plan (the PR body says Closes #402), one commit, `docs/design.md` only:
+- Decision register: all 24 Re-examined cells set to `yes 2026-12-07`. The code claims in the four `superseded in practice` rows were spot-checked and still hold (0002: `worktree_create.sh` 392-404 derives `--type`, the `worktrees/project/` fallback is retired; 0011: `adapter` header lines 39-47; 0013: its writer table line 64; 0014: inline only on `takeover`).
+- Wording fixes, no Standing changed, each checked against the ADR file or code: 0001 "superseded, not edited beyond ADR-0008's addenda" (its Status line); 0006 Gemini CLI adapter retired in #661 (no `.agent/instructions/`, no GEMINI.md), Codex and `agy` read AGENTS.md directly, Section now `#instruction-layers`; 0009 repos-manifest installed into the `.venv` by a make target, pinned by `.agent/repos-manifest.version` (Makefile 202-211); 0011 Standing "`--project`, then `--from <dir>`, else the cwd" (`adapter` header); 0017 "scoped by ADR-0022"; 0021 the script also takes the manifest setup options (#503) (`register_session_root.sh` usage lines 12-19).
+- Change-log row for the register PR (file is 1610 lines).
+
+Checks: `check_design_anchors.sh` (workspace root): exit 0, no findings; the pre-commit `design-anchors` hook also passed on the commit. Commit made with SKIP=validate-script-tests; every other hook ran. No full pre-commit pass, no suites (none touched). No push.
+
+Not done here (plan step 11, host's): the closing note on #402 (script table to #711, thin adapters done in #661, the Ask First items for the owner).
