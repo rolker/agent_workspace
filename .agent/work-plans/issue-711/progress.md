@@ -1111,3 +1111,19 @@ No open findings. The earlier suggestion (the "Not staged yet" list named an unt
 - `tests/test_script_tests_hook_scope.sh`: test_script_tests_hook_scope: 489 passed, 0 failed
 - `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
 - `tests/test_skill_paths.sh`: test_skill_paths: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 15:44 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent a48cbcf6b69f98221, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #715 at `f4b29d55`
+**Depth**: Light (reason: the fix commit b398e4dc only, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+The ROOT_READERS entry matches what test_generate_script_reference.sh reads outside its sandbox: `.pre-commit-config.yaml` (line 477, the always_run pin) and, through case (h)'s `--check` on this checkout, the `.agent/scripts` headers (EXTRA lies under it too) and `.agent/knowledge/script_reference.md` (the convention path there is only printed, not read). Every other generator run uses `--root` on a temp tree. LITERAL_FILE_PREFIXES is matched by exact string equality, so adding `.pre-commit-config.yaml` affects only a prefix that is exactly that file: the file is checked as-is instead of as a `<prefix>/coverage-probe.txt` directory, and no other suite's directory prefixes change. Checks: test_script_tests_hook_scope.sh 489 passed, 0 failed (including the new suite's entry, coverage and derived-map lines).
+
+### Findings
+- [ ] No issues found. LGTM.
