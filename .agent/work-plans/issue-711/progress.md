@@ -544,3 +544,18 @@ The PR still has no GitHub reviews, conversation comments or check-runs (fetch_p
 **Decision**: merge
 
 The owner answered "Merge (Recommended)" after the conflict with main was fixed (PR #713 had merged first). F4 to F7 stay deferred to Part 2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (run-issue step 13: plan.md changed since its last review, 0e228320 to 49cb66a3, and Part 2 must take in the deferred F4-F7)
+**After**: plan
+**Decision**: revise
+
+Part 1 merged as PR #712. The owner said "Yes" to starting Part 2. Refresh the plan for Part 2: the header migration, deleting the pending list, regenerating the reference, and moving the test_skill_paths.sh assertion. It must also take in F4-F7, which the owner deferred to Part 2:
+- F4: the sandbox git reads the host's global config.
+- F5: the control-character wording.
+- F6: a lone-surrogate summary.
+- F7: the reference is read from disk.
+The plan must also keep closing keywords out of every commit message.
