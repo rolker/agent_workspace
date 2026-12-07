@@ -158,7 +158,7 @@ tests); for the other frameworks write from the framework's own idiom:
 
 #### Integration tests
 
-1. Create `test/test_<scenario>.*`: from `launch_test_template.py` for ROS 2 nodes,
+1. Create `test/test_<scenario>.*`: from `launch_test_template.py` for ROS 2 launch tests,
    otherwise in the project's test framework (no other integration template)
 2. Integration tests should test interactions between multiple components
    with real (or realistic stub) dependencies
