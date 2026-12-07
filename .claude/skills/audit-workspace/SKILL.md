@@ -80,16 +80,9 @@ anything it prints, then compare headers with the scripts:
 - A summary or header prose that doesn't match the script's actual behavior → **inaccurate**
 - A `# Sourced: yes` on a script meant to be run, or none on one that must be sourced → **inaccurate**
 
-While `.agent/scripts/script_header_pending.txt` exists (until issue 711
-part 2), the table in `.agent/knowledge/script_reference.md` is still
-hand-written and nothing checks it against the scripts, so also compare it:
-
-- Scripts listed in the table that don't exist → **stale reference**
-- Scripts that exist but aren't in the table → **undocumented**
-- Descriptions that don't match the script's actual behavior → **inaccurate**
-
-Once the list is gone the hook checks that the generated reference matches
-the headers, and this comparison is the hook's job, not this audit's.
+`.agent/knowledge/script_reference.md` is generated from the headers, so
+`--check` already reports a stale or missing row; comparing the table with
+the scripts is the hook's job, not this audit's.
 
 ### 4. Template validity
 
