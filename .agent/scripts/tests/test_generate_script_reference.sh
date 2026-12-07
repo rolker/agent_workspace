@@ -18,6 +18,8 @@
 #       /opt/python-tools/ stay shell), a lib/ shell and a lib/ Python file,
 #       `Sourced: yes` marked **(source)**, a `|` escaped and an already
 #       escaped `\|` left alone, a `<` outside a code span written `&lt;`
+#       (a ``double`` span holding a backtick is one span; an unclosed
+#       backtick is text)
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
@@ -43,7 +45,10 @@
 #       the temporary index it is given, the sandbox git ignores a global
 #       hooksPath and commit signing, the headers are read from the index
 #       (not the working copy), a commit that only deletes a script is
-#       refused while its row is stale, and the real hook is always_run
+#       refused while its row is stale, the real hook is always_run, --write
+#       gives an untracked new script its row (an ignored file none), an
+#       intent-to-add entry is left out of --check, a missing staged blob is
+#       named, and an unreadable index stops the run
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -108,6 +113,7 @@ printf '#!/usr/bin/env bash\n# .agent/scripts/env.sh\n# Summary: Env-style heade
 printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
 printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
 printf '#!/bin/bash\n# Summary: Takes <name>, or `run <name>`\n' > "$S/angle.sh"
+printf '#!/bin/bash\n# Summary: Doubled ``a ` <b>`` and <c>, `unclosed <d>\n' > "$S/doubled.sh"
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
@@ -148,6 +154,7 @@ ROWS="$(grep '^| `' "$T/$REF" | sed 's/^| `\([^`]*\)`.*/\1/')"
 WANT_ROWS=".agent/scripts/agent
 .agent/scripts/angle.sh
 .agent/scripts/base.sh
+.agent/scripts/doubled.sh
 .agent/scripts/env.sh
 .agent/scripts/envargv0
 .agent/scripts/envbash
@@ -179,6 +186,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/agent` | Extensionless \| with a pipe |' \
     '| `.agent/scripts/escaped.sh` | Already \| escaped |' \
     '| `.agent/scripts/angle.sh` | Takes &lt;name>, or `run <name>` |' \
+    '| `.agent/scripts/doubled.sh` | Doubled ``a ` <b>`` and &lt;c>, `unclosed &lt;d> |' \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
@@ -461,6 +469,62 @@ if grep -q '^ *always_run: true' <<<"$STANZA" && ! grep -q '^ *files:' <<<"$STAN
 else
     fail "(f) the script-header-check hook is not always_run; stanza: $STANZA"
 fi
+
+# A new script: --write reads untracked files git does not ignore, so the
+# documented order (write, then stage both) holds. An ignored file is left
+# out.
+T="$(new_tree new_script)"
+S="$T/.agent/scripts"
+printf '.agent/scripts/*.orig\n' > "$T/.gitignore"
+sgit init -q
+sgit add -A
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+printf '#!/bin/bash\n# Summary: Brand new\n' > "$S/brand_new.sh"
+printf '#!/bin/bash\necho scratch\n' > "$S/scratch.sh.orig"
+run_gen "$T" --write
+expect "(f) git: --write passes with an untracked new script and an ignored scratch file" 0
+if grep -qF '| `.agent/scripts/brand_new.sh` | Brand new |' "$T/$REF" \
+    && ! grep -qF 'scratch.sh.orig' "$T/$REF"; then
+    pass "(f) git: --write gives an untracked new script its row, an ignored file none"
+else
+    fail "(f) git: --write rows for new/ignored files are wrong; reference: $(cat "$T/$REF")"
+fi
+sgit add .agent/scripts/brand_new.sh .agent/knowledge/script_reference.md
+run_gen "$T" --check
+expect "(f) git: the new script and the reference staged together pass --check" 0
+
+# An intent-to-add entry (git add -N) is a placeholder, the empty blob: it
+# is not content a commit holds, so --check leaves it out rather than
+# report a header it cannot see.
+printf '#!/bin/bash\n# Summary: Only intended\n' > "$S/intended.sh"
+sgit add -N .agent/scripts/intended.sh
+run_gen "$T" --check
+expect "(f) git: an intent-to-add script is not reported as having no header" 0
+
+# A staged blob missing from the object store is named, not a traceback.
+sgit rm -q --cached .agent/scripts/intended.sh
+printf '#!/bin/bash\n# Summary: Blob goes missing\n' > "$S/lost.sh"
+sgit add .agent/scripts/lost.sh
+LOST_SHA="$(git -C "$T" ls-files -s .agent/scripts/lost.sh | cut -d' ' -f2)"
+rm -f "$T/.git/objects/${LOST_SHA:0:2}/${LOST_SHA:2}"
+run_gen "$T" --check
+if [[ "$RC" == 1 ]] && grep -qF "lost.sh: git cannot read its staged content" <<<"$OUT" \
+    && ! grep -q Traceback <<<"$OUT"; then
+    pass "(f) git: a staged blob missing from the object store is named, no traceback"
+else
+    fail "(f) git: a missing staged blob: exit $RC; output: $OUT"
+fi
+
+# An index git cannot read stops the run; it never falls back to the disk.
+T="$(new_tree bad_index)"
+sgit init -q
+sgit add -A
+sgit commit -q -m base
+printf 'not an index' > "$T/.git/index"
+run_gen "$T" --lint
+expect "(f) git: an unreadable index is an error, not a disk scan" 1 "cannot read git's index"
 
 # A checkout whose path ends in a space is still a checkout: an untracked
 # file without a header is out of scope there.

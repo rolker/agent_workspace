@@ -10,8 +10,9 @@
 # module docstring.
 #
 # Usage: generate_script_reference.sh (--write | --check | --lint) [--root <dir>]
-#   --write  rewrite the reference from the working copies (run it before
-#            staging). Refused while any header is invalid.
+#   --write  rewrite the reference from the working copies, new untracked
+#            scripts included (run it before staging). Refused while any
+#            header is invalid.
 #   --check  what the `script-header-check` pre-commit hook runs: every
 #            header valid, and the reference identical to what the headers
 #            generate. In a git checkout both are read from the index (what
@@ -23,16 +24,17 @@
 #
 # Scope: every file directly in .agent/scripts/ and in .agent/scripts/lib/,
 # plus tests/run_script_tests.sh and tests/suites_for_files.sh, except
-# dot files, *.pyc, __pycache__ and symlinks; in a git checkout, only files
-# git tracks (an untracked scratch file is ignored), and an unmerged path is
-# an error.
+# dot files, *.pyc, __pycache__ and symlinks. In a git checkout --check and
+# --lint take the files git's index holds (an intent-to-add entry left out,
+# an unmerged path an error); --write adds the untracked files git does not
+# ignore, so a new script gets its row before it is staged.
 #
 # Exit: 0 clean (or written), 1 a header or drift failure, 2 a usage error.
 
 set -euo pipefail
 
 usage() {
-    sed -n '12,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '12,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -140,14 +142,40 @@ def wanted(rel):
     return not (name.startswith(".") or name.endswith(".pyc") or name == "__pycache__")
 
 
+def git_paths(*args):
+    """The NUL-separated paths a git listing prints, or None when it fails."""
+    listed = git(*args)
+    if listed.returncode != 0:
+        return None
+    return [p for p in os.fsdecode(listed.stdout).split("\0") if p]
+
+
+def intent_to_add():
+    """Paths added with `git add -N`, or None when git cannot say. Their
+    index entry is the empty blob, a placeholder, not content a commit holds."""
+    status = git("--no-optional-locks", "status", "--porcelain=v2", "-z",
+                 "--untracked-files=no", "--", SCRIPTS)
+    if status.returncode != 0:
+        return None
+    found = set()
+    for entry in os.fsdecode(status.stdout).split("\0"):
+        # "1 .A <sub> <mH> <mI> <mW> <hH> <hI> <path>": an intent-to-add entry.
+        if entry.startswith("1 .A "):
+            found.add(entry.split(" ", 8)[8])
+    return found
+
+
 def index_scope(errors):
     """{rel: blob sha} for the regular files in scope in git's index, or
     None when the index cannot be read. In a checkout the index is what a
     commit holds, so the headers are read from it, as the reference is: a
     direct run and the hook judge the same snapshot. A symlink (mode
-    120000) or a submodule is left out; an unmerged path is an error."""
+    120000) or a submodule is left out; an unmerged path is an error; an
+    intent-to-add entry (`git add -N`) is left out, since a commit does not
+    hold its content until it is added."""
     listed = git("ls-files", "-s", "-z", "--", SCRIPTS)
-    if listed.returncode != 0:
+    placeholders = intent_to_add()
+    if listed.returncode != 0 or placeholders is None:
         return None
     blobs = {}
     unmerged = set()
@@ -161,7 +189,7 @@ def index_scope(errors):
         if stage != "0":
             unmerged.add(rel)
             continue
-        if mode in ("100644", "100755"):
+        if mode in ("100644", "100755") and rel not in placeholders:
             blobs[rel] = sha
     for rel in sorted(unmerged):
         errors.append("%s is unmerged in the index; resolve the conflict first" % rel)
@@ -169,23 +197,46 @@ def index_scope(errors):
 
 
 def read_blobs(blobs):
-    """{sha: bytes} for the given blob shas, in one `git cat-file --batch`."""
+    """{sha: bytes} for the given blob shas, in one `git cat-file --batch`.
+    A blob git cannot give (missing from the object store, or output cut
+    short) is absent from the result; the caller names the file."""
     shas = sorted(set(blobs.values()))
     if not shas:
         return {}
-    out = subprocess.run(
-        ["git", "-C", ROOT, "cat-file", "--batch"], env=GIT_ENV,
-        input=("\n".join(shas) + "\n").encode(),
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
-    ).stdout
+    try:
+        out = subprocess.run(
+            ["git", "-C", ROOT, "cat-file", "--batch"], env=GIT_ENV,
+            input=("\n".join(shas) + "\n").encode(),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        ).stdout
+    except OSError:
+        return {}
     data, pos = {}, 0
     for _ in shas:
-        nl = out.index(b"\n", pos)
-        sha, kind, size = out[pos:nl].decode().split()
-        size = int(size)
-        data[sha] = out[nl + 1:nl + 1 + size]
-        pos = nl + 1 + size + 1
+        nl = out.find(b"\n", pos)
+        if nl < 0:
+            break
+        fields = out[pos:nl].decode("ascii", "replace").split()
+        pos = nl + 1
+        # "<sha> missing" (or another answer with no size): no content follows.
+        if len(fields) != 3 or fields[1] != "blob" or not fields[2].isdigit():
+            continue
+        size = int(fields[2])
+        if pos + size > len(out):
+            break
+        data[fields[0]] = out[pos:pos + size]
+        pos += size + 1
     return data
+
+
+def untracked_scope():
+    """{rel: None} for in-scope files git does not track and does not ignore,
+    or None when git cannot list them. --write includes them, so a new
+    script gets its row before it is staged."""
+    paths = git_paths("ls-files", "-z", "--others", "--exclude-standard", "--", SCRIPTS)
+    if paths is None:
+        return None
+    return dict((rel, None) for rel in paths if wanted(rel))
 
 
 def disk_scope():
@@ -319,6 +370,42 @@ def read_header(rel, raw):
     return read_shell(text)
 
 
+def escape_outside_code(text):
+    """Write each `<` outside a code span as `&lt;`. A code span opens with a
+    run of backticks and closes at the next run of exactly the same length
+    (CommonMark), so a ``double`` span holding a single ` is one span; a run
+    that never closes is literal text."""
+    out, pos = [], 0
+    while pos < len(text):
+        tick = text.find("`", pos)
+        if tick < 0:
+            out.append(text[pos:].replace("<", "&lt;"))
+            break
+        out.append(text[pos:tick].replace("<", "&lt;"))
+        run = len(text[tick:]) - len(text[tick:].lstrip("`"))
+        fence = "`" * run
+        search = tick + run
+        close = -1
+        while True:
+            found = text.find(fence, search)
+            if found < 0:
+                break
+            end = found + run
+            if (end < len(text) and text[end] == "`"):
+                # A longer run is not the closer; skip past it.
+                search = end + len(text[end:]) - len(text[end:].lstrip("`"))
+                continue
+            close = found
+            break
+        if close < 0:
+            out.append(fence)
+            pos = tick + run
+            continue
+        out.append(text[tick:close + run])
+        pos = close + run
+    return "".join(out)
+
+
 def render(rows):
     out = [
         "# Script Reference",
@@ -341,10 +428,7 @@ def render(rows):
         cell = re.sub(r"(?<!\\)\|", r"\\|", summary)
         # A bare `<word>` outside a code span is an HTML tag to a Markdown
         # renderer and vanishes; write the `<` as an entity there.
-        cell = "".join(
-            part if part.startswith("`") else part.replace("<", "&lt;")
-            for part in re.split(r"(`[^`]*`)", cell)
-        )
+        cell = escape_outside_code(cell)
         if sourced:
             cell += " **(source)**"
         out.append("| `%s` | %s |" % (rel, cell))
@@ -353,22 +437,34 @@ def render(rows):
 
 def main():
     errors = []
-    scope = index_scope(errors) if IN_GIT else None
-    if scope is None:
+    if not IN_GIT:
         scope = disk_scope()
         blobs = {}
-    elif MODE == "write":
-        # --write runs before staging (edit a header, --write, stage both),
-        # so it reads the working copy of each file git tracks; --check and
-        # --lint read the index, what a commit holds.
-        scope = dict(
-            (rel, None) for rel in scope
-            if os.path.isfile(os.path.join(ROOT, rel))
-            and not os.path.islink(os.path.join(ROOT, rel))
-        )
-        blobs = {}
     else:
-        blobs = read_blobs(scope)
+        scope = index_scope(errors)
+        extra = untracked_scope() if MODE == "write" else {}
+        if scope is None or extra is None:
+            # Never fall back to the disk: that would judge files no commit
+            # holds (an untracked scratch copy) and pass what the hook refuses.
+            print("generate_script_reference: cannot read git's index in %s" % ROOT,
+                  file=sys.stderr)
+            return 1
+        if MODE == "write":
+            # --write runs before staging (edit a header or add a script,
+            # --write, stage both), so it reads the working copies: of the
+            # files git tracks, of intent-to-add ones and of untracked files
+            # git does not ignore. --check and --lint read the index, what a
+            # commit holds.
+            extra.update(dict((rel, None) for rel in intent_to_add() or ()))
+            scope.update(extra)
+            scope = dict(
+                (rel, None) for rel in scope
+                if os.path.isfile(os.path.join(ROOT, rel))
+                and not os.path.islink(os.path.join(ROOT, rel))
+            )
+            blobs = {}
+        else:
+            blobs = read_blobs(scope)
     rows = []
     for rel in sorted(scope):
         try:
@@ -381,6 +477,10 @@ def main():
                           "(below 0x20, or 0x7f), which the table cannot show; rename the file" % rel)
             continue
         sha = scope[rel]
+        if sha and sha not in blobs:
+            errors.append("%s: git cannot read its staged content (blob %s); "
+                          "run `git fsck`, or stage the file again" % (rel, sha))
+            continue
         summary, sourced, error = read_header(rel, blobs[sha] if sha else None)
         if error == NO_HEADER:
             errors.append(

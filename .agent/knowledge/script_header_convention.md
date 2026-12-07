@@ -81,8 +81,12 @@ bash .agent/scripts/generate_script_reference.sh --write
 and stage `.agent/knowledge/script_reference.md` with the script. A merge
 conflict in the reference is resolved the same way: take either side and
 re-run the generator. `--write` reads the working copies, so it runs before
-staging. `--check` (what the hook runs, on every commit) checks the headers
-and that the reference matches them; `--lint` checks the headers only. In a
-git checkout both read the index, what is staged, so a header edit or a
-regenerated reference counts once it is staged; outside a checkout they read
-the files on disk.
+staging: of the files git tracks, and of a new script git does not track yet
+(an untracked file git ignores, such as a `*.orig`, is left out), so a new
+script gets its row before its first `git add`. `--check` (what the hook
+runs, on every commit) checks the headers and that the reference matches
+them; `--lint` checks the headers only. In a git checkout both read the
+index, what is staged, so a header edit, a new script or a regenerated
+reference counts once it is staged; a file added with `git add -N` is left
+out until it is added, and an index git cannot read stops the run. Outside a
+checkout they read the files on disk.
