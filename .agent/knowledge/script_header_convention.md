@@ -19,9 +19,9 @@ lists the suites).
 
 A file name in scope is UTF-8 and has no `|`, backtick or control character
 (below 0x20, or 0x7f), which the table cannot show; a summary has no control
-character either (a tab, or an escape such as `\n` in a docstring). A `|` in
-a summary is escaped in the table; one already written as `\|` is left as it
-is.
+character (below 0x20, or 0x7f) either, and is valid UTF-8 (a docstring escape
+such as `\ud800` is not). A `|` in a summary is escaped in the table; one
+already written as `\|` is left as it is.
 
 ## Shell and extensionless scripts
 
@@ -80,7 +80,8 @@ bash .agent/scripts/generate_script_reference.sh --write
 and stage `.agent/knowledge/script_reference.md` with the script. A merge
 conflict in the reference is resolved the same way: take either side and
 re-run the generator. `--check` (what the hook runs) checks the headers and
-that the reference matches them; `--lint` checks the headers only.
+that the reference as staged matches them (the file on disk outside a git
+checkout); `--lint` checks the headers only.
 
 ## The pending list (until issue 711 part 2)
 

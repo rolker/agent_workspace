@@ -24,7 +24,8 @@
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
 #       two Summary lines, two Sourced lines, a non-UTF-8 file, a file name
 #       with `|`, a backtick or a newline, a tab in a Summary, a control
-#       escape in a docstring summary, `Sourced: maybe`, a Sourced line without
+#       escape or a lone surrogate in a docstring summary (--write refuses
+#       it without a traceback), `Sourced: maybe`, a Sourced line without
 #       Summary, a Python file without a docstring, an empty docstring, a
 #       wrapped docstring summary, a Python syntax error, a NUL byte in a
 #       Python file (ValueError before Python 3.12); each failure names the
@@ -34,7 +35,8 @@
 #       regenerate command; a non-UTF-8 reference is drift, and --write
 #       replaces it through its own temp file (a symlink at <ref>.tmp is not
 #       followed; the mode is kept); a --write that cannot write leaves the
-#       file whole
+#       file whole; in a git checkout --check reads the staged reference,
+#       not the working copy
 #   (f) the pending list: a listed file without a header passes (and no
 #       drift is checked); a listed file with a header, a listed missing
 #       file, a listed out-of-scope file and a duplicate fail; --write is
@@ -46,7 +48,8 @@
 #       files and symlinks are out of scope in a checkout; a non-UTF-8 file
 #       name fails; a checkout path ending in a space is a checkout; a hook
 #       on `git commit --only` reads the temporary index it is given; a list
-#       removed from the index but left on disk does not count
+#       removed from the index but left on disk does not count; the sandbox
+#       git ignores a global hooksPath and commit signing
 #   (g) usage: no mode, two modes, an unknown flag and an empty --root exit 2
 #   (h) --check on this checkout passes
 #
@@ -229,9 +232,22 @@ T="$(new_tree bad_newline_name)"
 printf '#!/bin/bash\n# Summary: a\n' > "$T/.agent/scripts/new
 line.sh"
 run_gen "$T" --lint
-expect "(d) a file name with a newline" 1 "control character" "script_header_convention.md"
-refused "a tab in a Summary" tab.sh '#!/bin/bash\n# Summary: a\tb\n' "control character"
-refused "a control escape in a docstring summary" ctl.py '"""a\\x0cb"""\n' "control character"
+expect "(d) a file name with a newline" 1 "control character (below 0x20, or 0x7f)" \
+    "script_header_convention.md"
+refused "a tab in a Summary" tab.sh '#!/bin/bash\n# Summary: a\tb\n' \
+    "control character (below 0x20, or 0x7f)"
+refused "a control escape in a docstring summary" ctl.py '"""a\\x0cb"""\n' \
+    "control character (below 0x20, or 0x7f)"
+refused "a lone surrogate in a docstring summary" sur.py '"""a\\ud800b"""\n' \
+    "the summary is not valid UTF-8"
+T="$(new_tree surrogate_write)"
+printf '"""a\\ud800b"""\n' > "$T/.agent/scripts/sur.py"
+run_gen "$T" --write
+if [[ "$RC" == 1 ]] && ! grep -q Traceback <<<"$OUT" && [[ ! -e "$T/$REF" ]]; then
+    pass "(d) --write refuses a lone-surrogate summary without crashing"
+else
+    fail "(d) --write on a lone-surrogate summary: exit $RC; output: $OUT"
+fi
 refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------
@@ -349,7 +365,10 @@ printf '.agent/scripts/old.sh\n.agent/scripts/old2.sh\n' > "$S/script_header_pen
 sgit() {
     (
         while read -r var; do unset "$var"; done < <(compgen -e | grep '^GIT_' || true)
-        git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
+        # The host's global and system config (a hooksPath, commit signing)
+        # must not reach the sandbox repo.
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+            git -C "$T" -c user.name=t -c user.email=t@example.invalid "$@" >/dev/null
     )
 }
 sgit init -q
@@ -416,14 +435,27 @@ expect "(f) git: a list removed from the index but left on disk does not count" 
     ".agent/scripts/old.sh: no header"
 
 # A hook on `git commit --only <path>` reads the temporary index it is given:
-# a headerless script staged but left out of the commit does not count.
+# a headerless script staged but left out of the commit does not count. This
+# case runs under a HOME whose global git config sets a hooksPath and commit
+# signing; sgit must ignore both, or the commits fail or skip the hook.
+HOSTILE="$SANDBOX/hostile_home"
+mkdir -p "$HOSTILE/.config/git"
+printf '[core]\n\thooksPath = /nonexistent\n[commit]\n\tgpgsign = true\n' > "$HOSTILE/.gitconfig"
+cp "$HOSTILE/.gitconfig" "$HOSTILE/.config/git/config"
+SAVED_HOME="$HOME"
+SAVED_XDG="${XDG_CONFIG_HOME-}"
+export HOME="$HOSTILE" XDG_CONFIG_HOME="$HOSTILE/.config"
 T="$(new_tree only)"
 S="$T/.agent/scripts"
 printf '#!/bin/bash\necho old\n' > "$S/old.sh"
 printf '.agent/scripts/old.sh\n' > "$S/script_header_pending.txt"
 sgit init -q
 sgit add -A
-sgit commit -q -m base
+if sgit commit -q -m base 2>/dev/null; then
+    pass "(f) git: the sandbox commit ignores a global hooksPath and gpgsign"
+else
+    fail "(f) git: the sandbox commit read the global git config"
+fi
 mkdir -p "$T/.git/hooks"
 printf '#!/bin/bash\nexec bash "%s" --check --root "$PWD"\n' "$GEN" > "$T/.git/hooks/pre-commit"
 chmod +x "$T/.git/hooks/pre-commit"
@@ -437,6 +469,26 @@ RC=0
 OUT="$(sgit commit -q -m all 2>&1)" || RC=$?
 expect "(f) git: a plain commit with the headerless script is refused" 1 \
     ".agent/scripts/staged.sh: no header"
+export HOME="$SAVED_HOME"
+if [[ -n "$SAVED_XDG" ]]; then export XDG_CONFIG_HOME="$SAVED_XDG"; else unset XDG_CONFIG_HOME; fi
+
+# In a checkout --check compares the staged reference, which is what the
+# hook commits, not the working copy.
+T="$(new_tree staged_ref)"
+sgit init -q
+run_gen "$T" --write
+sgit add -A
+sgit commit -q -m base
+echo "stale" >> "$T/$REF"
+sgit add .agent/knowledge/script_reference.md
+run_gen "$T" --write
+run_gen "$T" --check
+expect "(e) git: a stale staged reference fails though the working copy matches" 1 \
+    "is not what the script headers generate"
+sgit add .agent/knowledge/script_reference.md
+echo "edit" >> "$T/$REF"
+run_gen "$T" --check
+expect "(e) git: a matching staged reference passes though the working copy differs" 0
 
 # A checkout whose path ends in a space is still a checkout.
 T="$(new_tree "trailing ")"

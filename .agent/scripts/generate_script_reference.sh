@@ -396,8 +396,8 @@ def main():
             errors.append("%r: the file name is not UTF-8; rename the file" % rel)
             continue
         if "|" in rel or "`" in rel or CONTROL.search(rel):
-            errors.append("%r: the file name has a `|`, a backtick or a control "
-                          "character, which the table cannot show; rename the file" % rel)
+            errors.append("%r: the file name has a `|`, a backtick or a control character "
+                          "(below 0x20, or 0x7f), which the table cannot show; rename the file" % rel)
             continue
         summary, sourced, error = read_header(rel)
         listed = pending is not None and rel in pending
@@ -413,8 +413,15 @@ def main():
             errors.append("%s: %s" % (rel, error))
             continue
         if CONTROL.search(summary):
-            errors.append("%s: the summary has a control character (a tab, a newline "
-                          "escape), which would split the table row" % rel)
+            errors.append("%s: the summary has a control character (below 0x20, or 0x7f), "
+                          "which would split the table row" % rel)
+            continue
+        try:
+            # A docstring escape such as "\ud800" gives a lone surrogate, which
+            # cannot be written to the reference.
+            summary.encode("utf-8")
+        except UnicodeEncodeError:
+            errors.append("%s: the summary is not valid UTF-8" % rel)
             continue
         if listed:
             errors.append("%s has a header; remove it from %s" % (rel, PENDING))
@@ -475,11 +482,22 @@ def main():
     if pending is not None:
         return 0
     want = render(rows)
-    try:
-        with open(os.path.join(ROOT, REFERENCE), encoding="utf-8") as handle:
-            have = handle.read()
-    except (OSError, UnicodeDecodeError):
-        have = None
+    have = None
+    if IN_GIT:
+        # The hook judges what is being committed: the staged reference, not
+        # the working copy.
+        shown = git("show", ":" + REFERENCE)
+        if shown.returncode == 0:
+            try:
+                have = shown.stdout.decode("utf-8")
+            except UnicodeDecodeError:
+                have = None
+    else:
+        try:
+            with open(os.path.join(ROOT, REFERENCE), encoding="utf-8") as handle:
+                have = handle.read()
+        except (OSError, UnicodeDecodeError):
+            have = None
     if have != want:
         print(
             "%s is not what the script headers generate. Run:\n  %s\nand stage the result."
