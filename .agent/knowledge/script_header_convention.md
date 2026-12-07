@@ -17,6 +17,10 @@ and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` an
 else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
 lists the suites).
 
+A file name in scope is UTF-8 and has no `|` or backtick, which the table
+cannot show. A `|` in a summary is escaped in the table; one already written
+as `\|` is left as it is.
+
 ## Shell and extensionless scripts
 
 A file is read as Python when its name ends in `.py` or its first line is a

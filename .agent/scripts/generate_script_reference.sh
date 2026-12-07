@@ -350,7 +350,8 @@ def render(rows):
         "|--------|---------|",
     ]
     for rel, summary, sourced in rows:
-        cell = summary.replace("|", "\\|")
+        # Escape each bare `|`; one already written `\|` stays as it is.
+        cell = re.sub(r"(?<!\\)\|", r"\\|", summary)
         if sourced:
             cell += " **(source)**"
         out.append("| `%s` | %s |" % (rel, cell))
@@ -368,6 +369,10 @@ def main():
             rel.encode("utf-8")
         except UnicodeEncodeError:
             errors.append("%r: the file name is not UTF-8; rename the file" % rel)
+            continue
+        if "|" in rel or "`" in rel:
+            errors.append("%s: the file name has a `|` or a backtick, which the table "
+                          "cannot show; rename the file" % rel)
             continue
         summary, sourced, error = read_header(rel)
         listed = pending is not None and rel in pending

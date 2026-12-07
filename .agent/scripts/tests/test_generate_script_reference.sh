@@ -16,11 +16,13 @@
 #       skipped), an extensionless Python script (`env -S python3 -u`,
 #       `env -S -u FOO python3` and `python3.12` too; `env -u X bash` and a
 #       bash under /opt/python-tools/ stay shell), a lib/ shell and a lib/
-#       Python file, `Sourced: yes` marked **(source)**, a `|` escaped
+#       Python file, `Sourced: yes` marked **(source)**, a `|` escaped and
+#       an already escaped `\|` left alone
 #   (c) excluded paths have no row: tests/test_*.sh, tests/fixtures/,
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
-#       two Summary lines, two Sourced lines, a non-UTF-8 file,
+#       two Summary lines, two Sourced lines, a non-UTF-8 file, a file name
+#       with `|` or a backtick,
 #       `Sourced: maybe`, a Sourced line without Summary, a Python file
 #       without a docstring, an empty docstring, a wrapped docstring
 #       summary, a Python syntax error; each failure names the file and the
@@ -103,6 +105,7 @@ S="$T/.agent/scripts"
 printf '#!/usr/bin/env bash\n# .agent/scripts/env.sh\n# Summary: Env-style header\n# Sourced: yes\n#\n# Long prose.\n' \
     > "$S/env.sh"
 printf '#!/bin/bash\n\n# Summary: Extensionless | with a pipe\n' > "$S/agent"
+printf '#!/bin/bash\n# Summary: Already \\| escaped\n' > "$S/escaped.sh"
 printf '#!/usr/bin/env python3\n"""\nPython summary line.\n\nMore text.\n"""\n' > "$S/tool.py"
 printf '#!/usr/bin/env python3\n"""Extensionless Python."""\n' > "$S/pyexec"
 printf '"""Not executable."""\n' > "$S/plain.py"
@@ -144,6 +147,7 @@ WANT_ROWS=".agent/scripts/agent
 .agent/scripts/envbash
 .agent/scripts/envopt
 .agent/scripts/envunset
+.agent/scripts/escaped.sh
 .agent/scripts/lib/__init__.py
 .agent/scripts/lib/helpers.sh
 .agent/scripts/pathy
@@ -166,6 +170,7 @@ expect "(b) row shapes" 0 \
     '| `.agent/scripts/base.sh` | Base script |' \
     '| `.agent/scripts/env.sh` | Env-style header **(source)** |' \
     '| `.agent/scripts/agent` | Extensionless \| with a pipe |' \
+    '| `.agent/scripts/escaped.sh` | Already \| escaped |' \
     '| `.agent/scripts/tool.py` | Python summary line. |' \
     '| `.agent/scripts/pyexec` | Extensionless Python. |' \
     '| `.agent/scripts/plain.py` | Not executable. |' \
@@ -207,6 +212,8 @@ refused "a Python syntax error" broken.py 'def (:\n' "cannot be parsed"
 refused "two Sourced lines" twosrc.sh \
     '#!/bin/bash\n# Summary: a\n# Sourced: yes\n# Sourced: yes\n' "more than one \`Sourced:\`"
 refused "a file that is not UTF-8" latin.sh '#!/bin/bash\n# Summary: caf\xe9\n' "is not UTF-8 text"
+refused "a file name with a pipe" 'pi|pe.sh' '#!/bin/bash\n# Summary: a\n' "cannot show"
+refused "a file name with a backtick" 'back`tick.sh' '#!/bin/bash\n# Summary: a\n' "cannot show"
 refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------
