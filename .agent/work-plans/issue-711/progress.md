@@ -1093,3 +1093,21 @@ unstaged_new() now applies the same on_disk() filter as write_scope, so the drif
 No open findings. The earlier suggestion (the "Not staged yet" list named an untracked symlink) was fixed in 1a6b8d70: `unstaged_new()` now filters with `on_disk()` (generate_script_reference.sh:257), and a test covers the case.
 
 ### False positives
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:43 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Dispatch**: resumed (agent afdda85f63d71ebdf, resume 2 of 3)
+
+**PR**: #715 at `b398e4dc`
+**Addressed**: CI failure at `95ed604b` (run 47911009183: `test_script_tests_hook_scope.sh`, 480 passed, 1 failed)
+**Commits**: b398e4dc
+
+### Actions
+- [x] `test_generate_script_reference.sh` derives the real repo root without a ROOT_READERS entry. It now declares `.pre-commit-config.yaml` (the always_run stanza pin, which it needs to read from the real file), `.agent/scripts` and `.agent/knowledge` (case (h)'s `--check` on this checkout). `.pre-commit-config.yaml` was added to LITERAL_FILE_PREFIXES so it is checked as a file — `.agent/scripts/tests/test_script_tests_hook_scope.sh` (b398e4dc)
+
+### Checks
+- `tests/test_script_tests_hook_scope.sh`: test_script_tests_hook_scope: 489 passed, 0 failed
+- `tests/test_generate_script_reference.sh`: Results: 72 passed, 0 failed
+- `tests/test_skill_paths.sh`: test_skill_paths: 298 passed, 0 failed
