@@ -966,10 +966,10 @@ Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions b
 **CI**: pending
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ 0c1da7b + Local Review @ be3cead, same defect from two local reads) The drift message says only "stage the result"; after --write picks up an untracked or intent-to-add script, staging only the reference keeps failing. Say "and any new script", and name the untracked file; state the scope per mode in the convention (it says untracked files are out of scope, but --write includes them) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
-- [ ] (suggestion, Local Review @ be3cead) --write drops a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script; --check then rejects until it is staged — `.agent/scripts/generate_script_reference.sh`
-- [ ] (suggestion, Local Review @ be3cead) Sparse checkout: --write drops rows for skip-worktree tracked scripts missing on disk while --check expects them from the index; read those from the index — `.agent/scripts/generate_script_reference.sh`
-- [ ] (suggestion, Local Review @ be3cead) escape_outside_code does not treat a backslash-escaped backtick as escaped, so a following `<name>` can be left unescaped — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review (Pre-Push) @ 0c1da7b + Local Review @ be3cead, same defect from two local reads) The drift message says only "stage the result"; after --write picks up an untracked or intent-to-add script, staging only the reference keeps failing. Say "and any new script", and name the untracked file; state the scope per mode in the convention (it says untracked files are out of scope, but --write includes them) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md`
+- [x] (suggestion, Local Review @ be3cead) --write drops a tracked path whose staged mode is a symlink or submodule even when the working copy is now a regular script; --check then rejects until it is staged — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ be3cead) Sparse checkout: --write drops rows for skip-worktree tracked scripts missing on disk while --check expects them from the index; read those from the index — `.agent/scripts/generate_script_reference.sh`
+- [x] (suggestion, Local Review @ be3cead) escape_outside_code does not treat a backslash-escaped backtick as escaped, so a following `<name>` can be left unescaped — `.agent/scripts/generate_script_reference.sh`
 
 ### False positives
 
@@ -980,3 +980,25 @@ Codex completed (EXIT=0). Codex's two must-fix findings are judged suggestions b
 **Decided-by**: host (4 valid suggestions, all mechanism, each cheap to fix)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 15:22 -05:00
+**By**: claude-code (claude-opus-5-5)
+
+**PR**: #715 at `78b49f1e`
+**Addressed**: Integrated Review at `7984f72` (2026-12-07 15:18 -05:00)
+**Commits**: 75aa5053, 57562720, 78b49f1e
+
+### Actions
+- [x] Drift message says to stage any new script and lists each untracked or intent-to-add script in scope; the convention states each mode's files (`--write` versus `--check`/`--lint`) — `.agent/scripts/generate_script_reference.sh`, `.agent/knowledge/script_header_convention.md` (78b49f1e)
+- [x] `--write` takes every tracked path whose working copy is a regular file, whatever its staged mode, so a symlink or submodule entry now a script keeps its row and `--check` agrees once staged — `.agent/scripts/generate_script_reference.sh` (57562720)
+- [x] `--write` reads a skip-worktree entry's header from the index (sparse checkout) — `.agent/scripts/generate_script_reference.sh` (57562720)
+- [x] A backslash-escaped backtick opens no code span in `escape_outside_code` — `.agent/scripts/generate_script_reference.sh` (75aa5053)
+
+### Checks
+- Each new test failed against the code before this pass (7 failures there, 6 new cases plus (h) from running outside the checkout) and passes now.
+- `pre-commit run script-header-check --all-files`: Passed
+- `generate_script_reference.sh --check`: exit 0
+- `tests/test_generate_script_reference.sh`: Results: 71 passed, 0 failed
+- `tests/test_skill_paths.sh`: 298 passed, 0 failed
