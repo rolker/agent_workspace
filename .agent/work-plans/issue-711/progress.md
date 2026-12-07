@@ -289,3 +289,21 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round 
 **Decision**: publish
 
 Round 3 approved with one suggestion: the env options -a/--argv0 and -f/--file are not skipped. It fails loudly and no current script uses them. It is left for Part 2, which edits the generator's inputs anyway.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 11:16 -05:00
+**By**: Claude Code (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #712 at `f6070fa`
+**Sources**: 1 (Local Review (Pre-Push) @ `44e7c12` (covers f6070fa via bookkeeping))
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR; no check-runs on the head (the workspace runs no pull-request CI). The one open item from round 3 was checked against the code: `ENV_TAKES_ARG` at line 171 is still `("-u", "--unset", "-C", "--chdir", "-P")`, so the finding stands. It fails loudly (a "no header" error, not a wrong entry) and no current script uses those env options; it stays open as a suggestion for part 2, which edits the generator's inputs.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 44e7c12) `ENV_TAKES_ARG` misses `env` options `-a`/`--argv0` and `-f`/`--file`, so `#!/usr/bin/env -S -a name python3` is read as shell and fails loudly as "no header"; add them to the tuple (deferred to part 2) — `.agent/scripts/generate_script_reference.sh`
+
+### False positives
