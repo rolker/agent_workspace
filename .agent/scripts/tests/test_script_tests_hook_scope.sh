@@ -233,6 +233,11 @@ declare -A ROOT_READERS=(
     # runs make validate/setup/dashboard/sync and the registration and PR
     # scripts there (issue #295): the Makefile and these two prefixes.
     [test_fresh_clone_no_project.sh]="Makefile .agent/scripts .agent/project_types"
+    # Reads the real .pre-commit-config.yaml (`$SCRIPT_DIR/../../../`) to pin
+    # the script-header-check stanza as always_run, and its case (h) runs
+    # --check on this checkout: the scripts' headers and the staged
+    # .agent/knowledge/script_reference.md (issue 711).
+    [test_generate_script_reference.sh]=".pre-commit-config.yaml .agent/scripts .agent/knowledge"
     # Runs the real wrapper against the real worktree (its remote and repo
     # root); copies the wrapper and the registry helper into a sandbox.
     [test_gh_create_issue.sh]=".agent/scripts"
@@ -356,6 +361,7 @@ done
 LITERAL_FILE_PREFIXES=(
     "AGENTS.md" "Makefile" ".agent/user_tier_scripts.txt"
     ".github/PULL_REQUEST_TEMPLATE.md" ".agent/workspace_settings" ".agent/repos-manifest.version"
+    ".pre-commit-config.yaml"
 )
 is_literal_file_prefix() {
     local p="$1" f
