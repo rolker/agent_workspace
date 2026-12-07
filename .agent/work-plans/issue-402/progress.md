@@ -323,3 +323,13 @@ Suggestion 5 (the merge_pr.sh row cites no lines for two of its behaviours, whic
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix, 0 suggestions)
+**After**: publish
+**Decision**: publish
+
+Publish Part 1 with a body that says Part of #402.
