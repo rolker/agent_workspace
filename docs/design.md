@@ -557,7 +557,7 @@ Status: `decided`
   `registration.conf` (#332): the commands a project of the type must have of its own, whether
   registration runs `setup` for a missing hosting directory, the verbs it runs, and whether the type
   is set up from a manifest (`manifest=` lists `local-file` and `git-repo`, or says `none`; issues 503, 615), so
-  `register_project.sh` reads those from the type rather than naming them; `validate_adapter.sh` checks
+  `register_project.sh` reads those from the type rather than naming a type; `validate_adapter.sh` checks
   it too. Choosing the type is the exception: given no type, no `--manifest` and no line to adopt,
   `register_project.sh` names both types by detection, `ros2_colcon` for a root holding
   `configs/manifest` or `.repos-manifest` or a set `bootstrap_url`, else `single_project`
