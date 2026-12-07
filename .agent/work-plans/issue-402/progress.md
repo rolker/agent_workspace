@@ -603,3 +603,26 @@ Publish after PR #712 merges. Both change the end of docs/design.md's change log
 One conflict, in the docs/design.md change log: both sides appended a 2026-12-07 row. Kept both, main's #711 Rules row first and this branch's #402 part-2 Decision register row last, and set the part-2 row's line count to the merged file's `wc -l` (1612). Main's rows keep their values. All other files merged cleanly, including main's script-header files and this branch's Decision register edits.
 
 Checks: `check_design_anchors.sh` exit 0, no output; `generate_script_reference.sh --check` exit 0, no output. Merge committed with SKIP=validate-script-tests (other hooks ran or were skipped as not applicable); not pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 12:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a9a50c13ebe33b755, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-402 at `da0dc5f6`
+**Base**: origin/main
+**Depth**: Light (reason: merge resolution of origin/main (PR #712, issue 711), per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 4 | **Ship**: recommended — no must-fix findings
+
+The merge is 88569b93. I checked its resolution:
+- There are no conflict markers.
+- The change log keeps both sides' rows: main's #711 Rules row (1611, line 1557) and then this branch's part-2 row last (1612). `wc -l docs/design.md` is 1612.
+- Main's #711 row in the Rules table is intact (line 211).
+- `git diff origin/main HEAD -- docs/design.md` shows only the 24 register rows and the part-2 change-log row.
+- `check_design_anchors.sh` exits 0, and `generate_script_reference.sh --check` exits 0.
+
+### Findings
+- [ ] No issues found. LGTM.
