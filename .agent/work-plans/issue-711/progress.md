@@ -925,3 +925,13 @@ All six round-2 findings are fixed. (1) `--write` adds untracked, non-ignored in
 
 ### Findings
 - [ ] (suggestion) The drift message says only "Run --write and stage the result". After `--write` picks up an untracked or intent-to-add script, staging only the reference keeps failing with the same message (sandbox: `git add -N i.sh`, `--write`, stage the reference, `--check` exits 1). Add "and any new script" to the message — `.agent/scripts/generate_script_reference.sh` (drift message)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, with 0 must-fix and 1 suggestion)
+**After**: publish
+**Decision**: publish
+
+The suggestion is the stale-reference message: it should add "and any new script". It is carried into the PR-mode pass together with the cold read's findings, so one more fix and review cycle covers both.
