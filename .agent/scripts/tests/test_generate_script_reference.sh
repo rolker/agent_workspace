@@ -23,7 +23,8 @@
 #       __pycache__, *.pyc, dot files; the two named tests/ runners do
 #   (d) refused headers: no Summary, an empty Summary, a wrapped Summary,
 #       two Summary lines, two Sourced lines, a non-UTF-8 file, a file name
-#       with `|` or a backtick, `Sourced: maybe`, a Sourced line without
+#       with `|`, a backtick or a newline, a tab in a Summary, a control
+#       escape in a docstring summary, `Sourced: maybe`, a Sourced line without
 #       Summary, a Python file without a docstring, an empty docstring, a
 #       wrapped docstring summary, a Python syntax error, a NUL byte in a
 #       Python file (ValueError before Python 3.12); each failure names the
@@ -224,6 +225,13 @@ refused "two Sourced lines" twosrc.sh \
 refused "a file that is not UTF-8" latin.sh '#!/bin/bash\n# Summary: caf\xe9\n' "is not UTF-8 text"
 refused "a file name with a pipe" 'pi|pe.sh' '#!/bin/bash\n# Summary: a\n' "cannot show"
 refused "a file name with a backtick" 'back`tick.sh' '#!/bin/bash\n# Summary: a\n' "cannot show"
+T="$(new_tree bad_newline_name)"
+printf '#!/bin/bash\n# Summary: a\n' > "$T/.agent/scripts/new
+line.sh"
+run_gen "$T" --lint
+expect "(d) a file name with a newline" 1 "control character" "script_header_convention.md"
+refused "a tab in a Summary" tab.sh '#!/bin/bash\n# Summary: a\tb\n' "control character"
+refused "a control escape in a docstring summary" ctl.py '"""a\\x0cb"""\n' "control character"
 refused "an empty docstring" emptydoc.py '"""   """\n' "docstring is empty"
 
 # --- (e): drift --------------------------------------------------------------

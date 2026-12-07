@@ -99,6 +99,9 @@ REGEN = "bash .agent/scripts/generate_script_reference.sh --write"
 TAG = re.compile(r"^#\s*(Summary|Sourced):(.*)$")
 
 NO_HEADER = "no header"
+# Below 0x20 and 0x7f: a newline or other control character in a name or a
+# summary would break the rendered table row.
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 # A hook runs with GIT_DIR or GIT_INDEX_FILE set; find the repo from ROOT.
 GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -392,9 +395,9 @@ def main():
         except UnicodeEncodeError:
             errors.append("%r: the file name is not UTF-8; rename the file" % rel)
             continue
-        if "|" in rel or "`" in rel:
-            errors.append("%s: the file name has a `|` or a backtick, which the table "
-                          "cannot show; rename the file" % rel)
+        if "|" in rel or "`" in rel or CONTROL.search(rel):
+            errors.append("%r: the file name has a `|`, a backtick or a control "
+                          "character, which the table cannot show; rename the file" % rel)
             continue
         summary, sourced, error = read_header(rel)
         listed = pending is not None and rel in pending
@@ -408,6 +411,10 @@ def main():
             continue
         if error:
             errors.append("%s: %s" % (rel, error))
+            continue
+        if CONTROL.search(summary):
+            errors.append("%s: the summary has a control character (a tab, a newline "
+                          "escape), which would split the table row" % rel)
             continue
         if listed:
             errors.append("%s has a header; remove it from %s" % (rel, PENDING))

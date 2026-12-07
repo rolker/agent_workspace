@@ -17,9 +17,11 @@ and `lib/__init__.py` count), plus `.agent/scripts/tests/run_script_tests.sh` an
 else under `tests/` (the `test_*` suites, `fixtures/`, `live/`; the runner
 lists the suites).
 
-A file name in scope is UTF-8 and has no `|` or backtick, which the table
-cannot show. A `|` in a summary is escaped in the table; one already written
-as `\|` is left as it is.
+A file name in scope is UTF-8 and has no `|`, backtick or control character
+(below 0x20, or 0x7f), which the table cannot show; a summary has no control
+character either (a tab, or an escape such as `\n` in a docstring). A `|` in
+a summary is escaped in the table; one already written as `\|` is left as it
+is.
 
 ## Shell and extensionless scripts
 
