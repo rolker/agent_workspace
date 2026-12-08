@@ -44,7 +44,10 @@
 # its stamp, which every machine held before #724, moves to the PyPI
 # release by make setup's stamp route, then a second run calls no pip.
 # Offline, those cases are skipped at once (a 5-second reachability
-# check), each source on its own; with CI set they fail instead. CI also
+# check with curl, an HTTP error counting as unreachable), each source on
+# its own, and with no curl all of them; with CI set they fail instead.
+# Each make, pip or git clone there has 180 seconds in all (timeout, where
+# it exists), and a failing pip or git clone shows its output. CI also
 # installs the pin (validate.yml) and checks its version. pip there reads
 # no pip config file and none of the caller's PIP_* settings or Python
 # path, and caches inside the case's sandbox, so a mirror, index, target
@@ -589,12 +592,29 @@ GH_URL="https://github.com/rolker/repos-manifest"
 real_skip() {  # <what>: SKIP, or FAIL with CI set
     if [[ -n "${CI:-}" ]]; then fail "$1 (CI is set, so the network is required)"; else echo "  SKIP: $1"; fi
 }
-real_reach() { curl -s -o /dev/null --max-time 5 "$1" 2>/dev/null; }
+# -f: an HTTP error page (a proxy's or a captive portal's) is not reachable.
+real_reach() { curl -fsS -o /dev/null --max-time 5 "$1" 2>/dev/null; }
+# Each real-pip command (make, pip, git clone) gets 180 seconds in all,
+# where timeout exists: pip's 15-second timeout is per request, and the
+# git clones pip and the editable case make have none of their own.
+REAL_DEADLINE=()
+if command -v timeout >/dev/null 2>&1; then REAL_DEADLINE=(timeout 180); fi
+real_shown() {  # <command...>: runs it quietly; on failure, shows its last 20 lines
+    local out rc=0
+    out="$("$@" 2>&1)" || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+        echo "    (exit $rc$([[ "$rc" -eq 124 && ${#REAL_DEADLINE[@]} -gt 0 ]] && echo ", out of time"); its last lines:)"
+        [[ -z "$out" ]] || printf '%s\n' "$out" | tail -n 20 | sed 's/^/    | /'
+    fi
+    return "$rc"
+}
 real_env() {  # <sb> <command...>: the command with pip cut off from the caller's pip
     # config, PIP_* settings, Python path and cache: no config file is read
     # (PIP_CONFIG_FILE=/dev/null), every PIP_* variable is unset but the ones
     # set here, and the cache is <sb>/pip-cache, so the install comes from
-    # PyPI whatever the caller's index, mirror, target or cache say.
+    # PyPI whatever the caller's index, mirror, target or cache say. git (the
+    # git+ installs, the editable case's clone) never prompts, and the whole
+    # command runs under REAL_DEADLINE.
     local sb="$1" v
     shift
     local -a drop=()
@@ -602,15 +622,16 @@ real_env() {  # <sb> <command...>: the command with pip cut off from the caller'
         case "$v" in PIP_* | PYTHONPATH | PYTHONHOME | PYTHONUSERBASE) drop+=(-u "$v") ;; esac
     done
     env "${drop[@]}" PIP_CONFIG_FILE=/dev/null PIP_CACHE_DIR="$sb/pip-cache" PYTHONNOUSERSITE=1 \
-        PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 "$@"
+        PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 GIT_TERMINAL_PROMPT=0 \
+        "${REAL_DEADLINE[@]}" "$@"
 }
 real_make() {  # <sb> [make args...]
     local sb="$1"; shift
     (cd "$sb" && real_env "$sb" make --no-print-directory -f "$sb/Makefile" "$@" 2>&1)
 }
-real_pip() {  # <sb> <pip install args...>: pip run directly, not logged
+real_pip() {  # <sb> <pip install args...>: pip run directly, not logged; its output shown on failure
     local sb="$1"; shift
-    real_env "$sb" "$sb/.venv/bin/python-real" -m pip install --quiet "$@" >/dev/null 2>&1
+    real_shown real_env "$sb" "$sb/.venv/bin/python-real" -m pip install --quiet "$@"
 }
 mk_real_ws() {  # <pin>: a workspace-shaped repo with a real venv; prints its path
     local sb bin
@@ -641,7 +662,9 @@ real_state() {  # <sb>: "<installed version> <direct_url.json: yes|no> <the comm
 }
 PIN_LINE="-m pip install --quiet repos-manifest==$REAL_PIN"
 FORCE_LINE="-m pip install --quiet --force-reinstall repos-manifest==$REAL_PIN"
-if ! real_reach "https://pypi.org/simple/repos-manifest/"; then
+if ! command -v curl >/dev/null 2>&1; then
+    real_skip "real pip cases: no curl to check that PyPI and GitHub can be reached"
+elif ! real_reach "https://pypi.org/simple/repos-manifest/"; then
     real_skip "real pip cases: PyPI (pypi.org) is unreachable"
 elif ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
     real_skip "real pip cases: python3 cannot make a venv with pip (ensurepip missing)"
@@ -741,7 +764,7 @@ else
         # "already satisfied" by repos-manifest==<pin>, so the probe must
         # answer force.
         re="$(mk_real_ws "$REAL_PIN")" || re=""
-        if [[ -n "$re" ]] && git clone --quiet --depth 1 --branch "v$REAL_PIN" "$GH_URL" "$re/checkout" >/dev/null 2>&1; then
+        if [[ -n "$re" ]] && real_shown real_env "$re" git clone --quiet --depth 1 --branch "v$REAL_PIN" "$GH_URL" "$re/checkout"; then
             rc=0; out="$(real_make "$re" install-repos-manifest REPOS_MANIFEST_SRC="$re/checkout")" || rc=$?
             if [[ "$rc" -eq 0 && "$(real_state "$re")" == "$REAL_PIN yes $REAL_PIN" ]]; then
                 : > "$re/pip.log"
