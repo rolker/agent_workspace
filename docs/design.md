@@ -1334,10 +1334,11 @@ later.
   root's on its line in `.agent/projects.local` (it has no settings file). Unset, the
   folder is `~/.local/share/agent_workspace/private/<root name>/`, outside the workspace's and every
   project's repositories, so no `git add` there can pick it up and a fresh clone keeps it. The private
-  folder may be a git repository of its own, a private one for example; the folder lookup refuses
-  only a folder inside the workspace's or a registered project's repository, and the setting then has
-  to name another place. Pointing the setting at a synced folder is the owner's choice; nothing here
-  depends on it. `private_folder.sh` holds the path and list logic
+  folder may be a git repository of its own, a private one for example. The folder lookup refuses a
+  folder inside the workspace's or a registered project's repository (a worktree of it included), a
+  folder another root uses, and a symbolic link in the folder that leads into such a checkout or to a
+  folder holding one; the setting or the link then has to change. Pointing the setting at a synced
+  folder is the owner's choice. `private_folder.sh` holds the path and list logic
   (`.agent/knowledge/private_research.md`).
   - The list of private sources and topics lives in the private folder itself, not in the public
     tracker list, so even who or what is tracked privately stays private. A source or topic on that
@@ -1642,7 +1643,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Registry and adapters, Decision register | The manifest tool is installed from PyPI, `repos-manifest==<version>` at the pin in `.agent/repos-manifest.version` (now 0.2.0), by `make install-repos-manifest` and by CI's Lint and adapter-contract jobs, in place of the git tag; the install paragraph loses "a git tag until the tool is on PyPI", and the ADR-0009 row says "the version pinned", from PyPI, its Re-examined cell unchanged. The row of 2026-12-05 stays as history. No section grows | #724 | 1616 |
 | 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
 | 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
-| 2026-12-08 | Research and inspiration | Issue 729 builds the private folder: the private-folder and private-stays-private bullets move from Target to Now, "Proposed:" dropped (the default path, the private list in the folder); the Now bullet that both skills have no private place is rewritten; Now names `private_folder.sh`, the `check-private-sources` hook and the `gh_create_pr.sh` and `gh_create_issue.sh` checks, and their limits (sources only, workspace commits only); a parent root's folder is the `private_folder=` field of its registry line, since it has no settings file. Section is 73 lines, past the 60-line prompt: the detail is in `.agent/knowledge/private_research.md` and the skills, and the rest of the Target is for #726, #728 and #730, so it stays | #729 | 1699 |
+| 2026-12-08 | Research and inspiration | Issue 729 builds the private folder: the private-folder and private-stays-private bullets move from Target to Now, "Proposed:" dropped (the default path, the private list in the folder); the Now bullet that both skills have no private place is rewritten; Now names `private_folder.sh`, the `check-private-sources` hook and the `gh_create_pr.sh` and `gh_create_issue.sh` checks, and their limits (sources only, workspace commits only); a parent root's folder is the `private_folder=` field of its registry line, since it has no settings file; the folder lookup's refusals are named (a folder in a root's repository, a folder another root uses, a link into a checkout or to a folder holding one). Section is 74 lines, past the 60-line prompt: the detail is in `.agent/knowledge/private_research.md` and the skills, and the rest of the Target is for #726, #728 and #730, so it stays | #729 | 1700 |
 
 ## Glossary
 
