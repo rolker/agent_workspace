@@ -376,6 +376,57 @@ check "a loop of links outside every checkout: ends, accepted" "$([[ $RC -eq 0 &
 rm -rf "$SANDBOX/hop1" "$SANDBOX/hop2"
 rm -f "$LF/clones"
 
+echo "TEST: links are checked against the roots read once per run"
+# The link check reads the registry and each root's repository once, and
+# looks up each folder links lead into once; every refusal of a folder
+# setting holds for a link too, and a refused link after many accepted
+# ones into the same folder is still refused.
+link_refused() {  # <label> <target> <text the refusal must hold>
+    ln -s "$2" "$LF/clones"
+    run "$WS" path
+    check "a link $1: refused" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link clones points to"* && "$OUT" == *"$3"* ]]; echo $?)" "rc=$RC out=$OUT"
+    rm "$LF/clones"
+}
+link_refused "into a registered root that is no repository" "$PLAIN/notes" "inside the registered root 'plain'"
+link_refused "into a workspace worktree outside the checkout" "$SANDBOX/ws-wt/notes" "repository of the workspace"
+mkdir -p "$SANDBOX/proj-wt/vendor/nested"
+gitq -C "$SANDBOX/proj-wt/vendor/nested" init --quiet
+link_refused "into a repository nested in a project worktree outside the root" "$SANDBOX/proj-wt/vendor/nested" "inside a work tree of the repository of the registered root 'demo'"
+rm -rf "$SANDBOX/proj-wt/vendor"
+cp "$WS/.agent/projects.local" "$SANDBOX/projects.local.saved"
+printf 'sub single_project %s\n' "$MONO/packages/sub" >> "$WS/.agent/projects.local"
+link_refused "into another worktree of the repository a subfolder root is registered in" "$SANDBOX/mono-wt/notes" "repository of the registered root 'sub'"
+mv "$SANDBOX/projects.local.saved" "$WS/.agent/projects.local"
+mkdir -p "$SANDBOX/many"
+for n in 1 2 3 4 5; do ln -s "$SANDBOX/many/f$n" "$LF/many$n"; done
+run "$WS" path
+check "five links into one outside folder: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+ln -s "$WS/.agent/scratchpad/x" "$LF/zz-into-ws"
+run "$WS" path
+check "then a link into the workspace beside them: refused" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link zz-into-ws points to"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$LF"/many* "$LF/zz-into-ws"
+rm -rf "$SANDBOX/many"
+# A link whose target lies in the private folder itself is passed over
+# (the folder passed the check, and its own links are all listed), and a
+# link to the folder itself ends.
+mkdir -p "$LF/inner"
+ln -s "$LF/inner" "$LF/to-inner"
+ln -s "$LF" "$LF/inner/to-self"
+ln -s "$WS/.agent" "$LF/inner/into-ws"
+run "$WS" path
+check "a link into the private folder holding a link into the workspace: the inner link refused" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link inner/into-ws points to"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/inner/into-ws"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" timeout 30 bash "$PF" path 2>&1)" || RC=$?
+check "links into the private folder and to itself: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+rm -rf "$LF/inner" "$LF/to-inner"
+# A refusal exits from inside the walk; its temporary folder is removed.
+mkdir -p "$SANDBOX/tmpdir"
+ln -s "$WS/.agent" "$LF/clones"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" TMPDIR="$SANDBOX/tmpdir" bash "$PF" path 2>&1)" || RC=$?
+check "a refused link: no temporary folder left" "$([[ $RC -eq 2 && -z "$(ls -A "$SANDBOX/tmpdir")" ]]; echo $?)" "rc=$RC left=$(ls -A "$SANDBOX/tmpdir")"
+rm "$LF/clones"
+rm -rf "$SANDBOX/tmpdir"
+
 echo "TEST: a linked folder outside every checkout with a subfolder that cannot be listed"
 if [[ "$(id -u)" -eq 0 ]]; then
     echo "  SKIP: running as root, every folder can be listed"

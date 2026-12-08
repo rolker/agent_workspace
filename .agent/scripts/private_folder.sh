@@ -230,12 +230,31 @@ session_of() {
     fi
 }
 
-# Every work tree of the roots' repositories, one per line:
-# "<label>\t<pwd -P path>": each root's own folder (labelled as the root),
-# then each worktree of its repository that lies elsewhere (git worktree
-# list; one that is missing is left out). Read once per run.
+# <path> equals <base> or lies beneath it; both already normalized (pwd -P,
+# readlink -m or _registry_normpath output), so no '..' is left to escape.
+under() { [[ "$1" == "$2" || "$1" == "${2%/}/"* ]]; }
+
+# The roots and every work tree of their repositories, read once per run
+# (load_trees), so a check of many link targets reads the registry and runs
+# git on each root once, not once per target.
+#
+# ROOT_LABEL, ROOT_RP, ROOT_COMMON: per root, the label used in refusals,
+# its folder (pwd -P, or normalized when missing) and the pwd -P form of
+# its git common dir (empty outside git or when missing).
+#
+# TREES, one per line: "<label>\t<pwd -P path>": each root's own folder
+# (labelled as the root), then each worktree of its repository that lies
+# elsewhere (git worktree list; one that is missing is left out).
+#
+# ANC_CACHE, COMMON_CACHE: per folder check_location looked up, its pwd -P
+# form and its common dir, so links into one folder run git there once.
 TREES=""
 TREES_LOADED=""
+ROOT_LABEL=()
+ROOT_RP=()
+ROOT_COMMON=()
+declare -A ANC_CACHE=()
+declare -A COMMON_CACHE=()
 load_trees() {
     local roots kind name path rp label wt
     [[ -z "$TREES_LOADED" ]] || return 0
@@ -245,6 +264,13 @@ load_trees() {
         rp="$(phys "$path")" || rp="$(_registry_normpath "$path")"
         label="the workspace ($rp)"
         [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
+        ROOT_LABEL+=("$label")
+        ROOT_RP+=("$rp")
+        if [[ -d "$rp" ]]; then
+            ROOT_COMMON+=("$(common_of "$rp")")
+        else
+            ROOT_COMMON+=("")
+        fi
         TREES+="$label"$'\t'"$rp"$'\n'
         [[ -d "$rp" ]] || continue
         while IFS= read -r wt; do
@@ -258,30 +284,40 @@ load_trees() {
 # Refuse a folder in the workspace's or a registered root's repository.
 # check_location <path> [<subject> <remedy>]: <subject> names what is
 # refused (default: the private folder <path, resolved>), <remedy> what to
-# do instead.
+# do instead. The roots come from load_trees's cache.
 check_location() {
-    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy label tree top note
+    local folder="$1" anc pa rest="" resolved acommon subject remedy label tree top note i
+    # The nearest existing ancestor (<folder> is absolute: a setting or a
+    # readlink -m target).
     anc="$folder"
     while [[ ! -d "$anc" ]]; do
-        rest="/$(basename "$anc")$rest"
-        anc="$(dirname "$anc")"
+        anc="${anc%/}"
+        rest="/${anc##*/}$rest"
+        anc="${anc%/*}"
+        [[ -n "$anc" ]] || anc=/
     done
     # A folder that cannot be searched has no pwd -P; readlink -m resolves
-    # it from its parents.
-    anc="$(phys "$anc" || readlink -m -- "$anc")" || die "cannot resolve $folder"
-    resolved="${anc%/}$rest"
+    # it from its parents. Both forms and the common dir are kept per
+    # ancestor, so many links into one folder look it up once.
+    if [[ -z "${ANC_CACHE[$anc]+set}" ]]; then
+        pa="$(phys "$anc" || readlink -m -- "$anc")" || die "cannot resolve $folder"
+        ANC_CACHE[$anc]="$pa"
+        COMMON_CACHE[$anc]="$(common_of "$pa")"
+    fi
+    pa="${ANC_CACHE[$anc]}"
+    acommon="${COMMON_CACHE[$anc]}"
+    resolved="${pa%/}$rest"
+    # A '.', '..' or empty part left in the missing part is resolved too.
+    if [[ "$rest" == */.* || "$rest" == *//* ]]; then
+        resolved="$(_registry_normpath "$resolved")"
+    fi
     [[ -n "$resolved" ]] || resolved=/
-    acommon="$(common_of "$anc")"
     subject="${2:-the private folder $resolved}"
     remedy="${3:-set $KEY to a folder outside every repository of the workspace and its projects}"
     load_trees
-    roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
-    while IFS=$'\t' read -r kind name path; do
-        [[ -n "$kind" ]] || continue
-        rp="$(phys "$path")" || rp="$(_registry_normpath "$path")"
-        label="the workspace ($rp)"
-        [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
-        if _registry_path_under "$resolved" "$rp"; then
+    for i in "${!ROOT_RP[@]}"; do
+        label="${ROOT_LABEL[$i]}"
+        if under "$resolved" "${ROOT_RP[$i]}"; then
             die "refusing $subject: it lies inside $label, where a 'git add' could pick it up; $remedy"
         fi
         # A root registered as a subfolder of a repository is compared
@@ -289,21 +325,21 @@ check_location() {
         # its worktrees. A root that is no repository of its own but lies
         # in one (a repository at the home folder, say) takes that whole
         # repository with it, so the refusal says so.
-        if [[ -n "$acommon" && -d "$rp" && "$(common_of "$rp")" == "$acommon" ]]; then
+        if [[ -n "$acommon" && "${ROOT_COMMON[$i]}" == "$acommon" ]]; then
             note=""
-            top="$(git -C "$rp" rev-parse --show-toplevel 2>/dev/null)" && top="$(phys "$top")" || top=""
-            if [[ -n "$top" && "$top" != "$rp" ]]; then
+            top="$(git -C "${ROOT_RP[$i]}" rev-parse --show-toplevel 2>/dev/null)" && top="$(phys "$top")" || top=""
+            if [[ -n "$top" && "$top" != "${ROOT_RP[$i]}" ]]; then
                 note=" ($label is not a repository of its own: it lies in the repository at $top, so every folder in that repository is refused, all of the home folder when that repository is at the home folder; choose a folder outside $top)"
             fi
             die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy$note"
         fi
-    done <<< "$roots"
+    done
     # A separate repository nested in a worktree of a root's repository
     # that lies outside the root has a common dir of its own, so the test
     # above misses it; a 'git add -A' in that worktree would record it.
     while IFS=$'\t' read -r label tree; do
         [[ -n "$tree" ]] || continue
-        if _registry_path_under "$resolved" "$tree"; then
+        if under "$resolved" "$tree"; then
             die "refusing $subject: it lies inside $label at $tree, where a 'git add' could pick it up; $remedy"
         fi
     done <<< "$TREES"
@@ -325,13 +361,23 @@ check_location() {
 # say), is skipped with a warning: a checkout in a folder the user cannot
 # read is not one the user can commit from. The private folder itself, and
 # every folder in it, must be listable. The folder itself may be a
-# symbolic link (-H follows it, and only it).
+# symbolic link (-H follows it, and only it). A link whose target lies in
+# the private folder itself is passed over: the private folder passed
+# check_location already, and the first find lists every link in it.
+# The roots and their repositories are read once (load_trees), so each
+# link costs a readlink and a few string compares, plus one git call per
+# folder outside the private folder that links lead into.
 check_links() {
-    local folder="$1" dir pdir link target rel work rc label tree i=0
+    local folder="$1" dir pdir pfolder link target rel work rc label tree i=0
     local -a queue=("$folder")
     local -A visited=()
     load_trees
+    pfolder="$(phys "$folder")" || die "cannot resolve $folder to check its symbolic links"
     work="$(umask 077 && mktemp -d)" || die "cannot create a temporary folder"
+    # A refusal exits from check_location (die); the trap removes the
+    # temporary folder then. It is cleared on return.
+    # shellcheck disable=SC2064  # $work is expanded now, on purpose
+    trap "rm -rf '$work'" EXIT
     while [[ "$i" -lt "${#queue[@]}" ]]; do
         dir="${queue[$i]}"
         i=$((i + 1))
@@ -354,20 +400,20 @@ check_links() {
         fi
         while IFS= read -r -d '' link; do
             target="$(readlink -m -- "$link")" || { rm -rf "$work"; die "cannot resolve the link $link"; }
+            under "$target" "$pfolder" && continue
             if [[ "$link" == "$folder"/* ]]; then
                 rel="${link#"$folder"/}"
             else
                 rel="$link (reached through a linked folder)"
             fi
-            ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
-                "remove the link, or point it outside every repository of the workspace and its projects" ) \
-                || { rm -rf "$work"; exit 2; }
+            check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
+                "remove the link, or point it outside every repository of the workspace and its projects"
             [[ -d "$target" ]] || continue
             # A folder that holds a checkout is refused outright, never
             # walked into: a write through the link could land in it.
             while IFS=$'\t' read -r label tree; do
                 [[ -n "$tree" ]] || continue
-                if _registry_path_under "$tree" "$target"; then
+                if under "$tree" "$target"; then
                     rm -rf "$work"
                     die "refusing the private folder $folder: its symbolic link $rel points to $target, which holds $label at $tree; remove the link, or point it at a folder that holds no checkout of the workspace or its projects"
                 fi
@@ -376,6 +422,7 @@ check_links() {
         done < "$work/links"
     done
     rm -rf "$work"
+    trap - EXIT
 }
 
 # Refuse a folder that is another root's private folder too: two roots

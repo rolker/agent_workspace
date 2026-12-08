@@ -595,7 +595,7 @@ Checked the eight fix commits (64898b8f..3c5edcbe, 3ebac13f) against the handoff
 **CI**: none
 
 ### Findings
-- [ ] (suggestion, Local Review @ `59d333e`) The link check costs about 30 ms per link: read the registry and each root's repository once per run (cache as TREES is) and do not queue a link target inside the private folder (compare by pwd -P); the per-link `check_location` subshell at the line is the cost — `.agent/scripts/private_folder.sh:362`
+- [x] (suggestion, Local Review @ `59d333e`) The link check costs about 30 ms per link: read the registry and each root's repository once per run (cache as TREES is) and do not queue a link target inside the private folder (compare by pwd -P); the per-link `check_location` subshell at the line is the cost — `.agent/scripts/private_folder.sh:362`
 - [ ] (suggestion, Local Review @ `59d333e`) `docs/design.md` says the folder lookup refuses "only" a folder inside a repository; it also refuses a folder another root uses and the link cases, so drop "only" or name them — `docs/design.md:1337`
 
 ### False positives
