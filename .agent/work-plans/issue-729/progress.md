@@ -452,3 +452,26 @@ Owner answered "Fix and review once more": fix round 4's three must-fixes (stage
 - test_triage_reviews_integration.sh: 70 passed, 0 failed
 - test_user_tier_guard.sh: 72 passed, 0 failed
 - test_worktree_create.sh: FAIL 0
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 16:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-729 at `e5f0a4d8`
+**Base**: main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff; security-relevant private-source check, 31 files +2971 -83)
+**Must-fix**: 2 | **Suggestions**: 5
+**Round**: 5 | **Ship**: recommended — 2 mechanical must-fix (prev 3), not rising; fix and ship rather than another full round
+
+Lead checks: the hook split leaves every other hook at the pre-commit stage only (no `--hook-stage manual` user in Makefile, CI or scripts); test_precommit_hook_path (30 passed, real pre-commit run: only check-private-sources-msg at commit-msg), test_check_private_sources (37 passed), test_private_folder (105 passed), test_gh_create_issue and test_gh_create_pr (0 failed).
+
+### Findings
+- [ ] (must-fix) PR text scan joins an unsigned --body-file with no final newline to the implicit branch name: a body ending in a private name followed by a branch starting with a letter (feature/...) loses the right boundary and the check passes; happens with --no-signature and a body file written without a trailing newline (common for editor/agent-written files). Write a newline between the body copy and the branch; test it — `.agent/scripts/_gh_create_args.sh:326-335`
+- [ ] (must-fix) The hook's writes to its scan buffer are unchecked (added lines and staged paths): a full TMPDIR (a full tmpfs /tmp) truncates the buffer and the scan passes on what was written; the same class round 4 fixed in gh_private_check. Check each write and exit 2 — `.agent/scripts/check_private_sources.sh:153,165`
+- [ ] (suggestion) The worktree comparison skips a registered root that is a subfolder of a checkout (is_repo_top false), so a private folder set inside another worktree of that repository passes; needs the user to pick such a folder — `.agent/scripts/private_folder.sh:256`
+- [ ] (suggestion) check_links does not follow a linked directory, so a two-level chain (a link to an outside folder holding a link into a checkout) passes; needs such a chain set up — `.agent/scripts/private_folder.sh:272`
+- [ ] (suggestion) Pass --ignore-submodules=none to the staged diffs so diff.ignoreSubmodules=all or a .gitmodules ignore=all cannot hide a gitlink path (not reproduced here) — `.agent/scripts/check_private_sources.sh:105`
+- [ ] (suggestion) The auto-added parent reference is printed before the scan; local output only — `.agent/scripts/gh_create_issue.sh:318`
+- [ ] (suggestion) private_folder.sh add has no lock across read, duplicate check and append; concurrent adds can duplicate an entry — `.agent/scripts/private_folder.sh:388`
