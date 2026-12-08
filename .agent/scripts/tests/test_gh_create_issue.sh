@@ -825,10 +825,11 @@ OUT729=$(cd "$ROOT503" && rm -f "$ARGV_LOG" && env TMPDIR="$R503" HOME="$H729" \
     WORKTREE_ISSUE="example-source/pkg#5" \
     bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg --title t --body b --no-signature 2>&1)
 RC729=$?
-# The wrapper's own "Auto-added parent reference" line shows the reference
-# it was given; the refusal itself still names no entry.
-if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" == *"line "* ]]; then
-    pass "a private source in the added parent reference: refused before gh"
+# The wrapper's "Auto-added parent reference" note quotes the reference,
+# so it is printed only after the check passes: a refusal prints neither.
+if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" == *"line "* \
+    && "$OUT729" != *"Auto-added parent"* && "$OUT729" != *xample-*ource* ]]; then
+    pass "a private source in the added parent reference: refused before gh, the note not printed"
 else
     fail "a private source in the added parent reference: rc=$RC729 out=${OUT729:0:300}"
 fi

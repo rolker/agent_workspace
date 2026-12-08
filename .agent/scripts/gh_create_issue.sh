@@ -248,7 +248,11 @@ if [ -z "$GH_REPO" ]; then
     fi
 fi
 
-# Auto-inject parent issue reference when $WORKTREE_ISSUE is set
+# Auto-inject parent issue reference when $WORKTREE_ISSUE is set. The
+# note saying what was done waits in PARENT_NOTE until the private-source
+# check below has passed: it quotes the reference, which goes out in the
+# body, so it is printed only once that body is cleared.
+PARENT_NOTE=""
 if [ -n "$REPO_ROOT" ] && [ -n "${WORKTREE_ISSUE:-}" ]; then
     # Determine the correct issue reference format (cross-repo vs same-repo)
     PARENT_REF="#${WORKTREE_ISSUE}"
@@ -280,13 +284,13 @@ if [ -n "$REPO_ROOT" ] && [ -n "${WORKTREE_ISSUE:-}" ]; then
             GH_ARGS[$GH_BODY_INDEX]="${GH_ARGS[$GH_BODY_INDEX]}
 
 Part of ${PARENT_REF}"
-            echo "ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
+            PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
         elif [ -n "$GH_BODY_COPY" ]; then
             # Append to the temp copy; the caller's file is never modified
             printf '\n\nPart of %s\n' "$PARENT_REF" >> "$GH_BODY_COPY"
-            echo "ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
+            PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
         else
-            echo "⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${PARENT_REF})"
+            PARENT_NOTE="⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${PARENT_REF})"
         fi
     fi
 elif [ -n "${WORKTREE_ISSUE:-}" ]; then
@@ -315,16 +319,16 @@ elif [ -n "${WORKTREE_ISSUE:-}" ]; then
                 GH_ARGS[GH_BODY_INDEX]="${GH_ARGS[$GH_BODY_INDEX]}
 
 Part of ${_OUT_REF}"
-                echo "ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
+                PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
             elif [ -n "$GH_BODY_COPY" ]; then
                 printf '\n\nPart of %s\n' "$_OUT_REF" >> "$GH_BODY_COPY"
-                echo "ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
+                PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
             else
-                echo "⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${_OUT_REF})"
+                PARENT_NOTE="⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${_OUT_REF})"
             fi
         fi
     elif [[ "$WORKTREE_ISSUE" =~ ^[0-9]+$ ]]; then
-        echo "⚠️  Parent issue #${WORKTREE_ISSUE}: no parent reference added, as its repository is not known outside a git repository; write \"Part of owner/repo#${WORKTREE_ISSUE}\" in the body to add one"
+        PARENT_NOTE="⚠️  Parent issue #${WORKTREE_ISSUE}: no parent reference added, as its repository is not known outside a git repository; write \"Part of owner/repo#${WORKTREE_ISSUE}\" in the body to add one"
     fi
 fi
 
@@ -352,6 +356,7 @@ if ! gh_private_check "the issue's title, body or arguments"; then
     echo "❌ Error: not creating the issue (above)" >&2
     exit 2
 fi
+[ -z "$PARENT_NOTE" ] || echo "$PARENT_NOTE"
 
 # Optional: create via git-bug + push (offline-capable, opt-in via GITBUG_CREATE=1)
 # Placed before label validation so it's reachable with or without labels.
