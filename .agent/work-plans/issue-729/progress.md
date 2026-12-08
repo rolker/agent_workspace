@@ -609,3 +609,25 @@ Checked the eight fix commits (64898b8f..3c5edcbe, 3ebac13f) against the handoff
 **Decision**: address
 
 Fix both: the link check reads the registry and each root's repository once per run and skips link targets inside the private folder (with a timing check in the entry); the design line no longer says "only" and names the other refusals.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 17:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #736 at `74ef90f`
+**Addressed**: Integrated Review at `e3ffd8e` (2026-12-08 17:01 -05:00)
+**Commits**: 0b75173, 74ef90f
+
+### Actions
+- [x] Link check speed: `load_trees` now caches each root's label, folder and common dir with the work trees; `check_location` reads that cache and resolves each folder links lead into once (pwd -P and common dir per ancestor), with no per-link subshell (an EXIT trap removes the walk's temporary folder on a refusal); a link whose target lies in the private folder itself (pwd -P) is passed over. Timing, `private_folder.sh path` on a sandbox with 4 roots: 300 links (150 to one outside folder, 150 inside the private folder) about 7.6 s before, 0.67 s after; 300 links to 300 outside folders about 8.2 s before, 1.95 s after; no links 0.16 s. Tests: the existing link tests already cover the workspace, a project worktree (dangling, nested), a folder holding a checkout or the workspace, two- and three-level chains and a private folder that is a link; 9 new checks in `test_private_folder.sh` add the cached path's other refusals for a link (a root that is no repository, a workspace worktree outside the checkout, a repository nested in a project worktree, another worktree of a subfolder root's repository), a refused link after five accepted ones into one folder, a link inside the private folder (its own inner link still refused; links to the inner folder and to itself accepted), and no temporary folder left after a refusal. A mutation (common dirs left empty) fails the existing home-repository refusal test — `.agent/scripts/private_folder.sh:362`
+- [x] Design text: "only" dropped; the lookup's refusals are named (a folder in a root's repository, a worktree included; a folder another root uses; a link into such a checkout or to a folder holding one). The section grows by one line, so the change-log row says 74 lines and counts 1700, equal to `wc -l docs/design.md` — `docs/design.md:1337`
+
+### Suites
+- test_private_folder.sh: 137 passed, 0 failed
+- test_check_private_sources.sh: 41 passed, 0 failed
+- test_gh_create_issue.sh: PASS: 98, FAIL: 0
+- test_gh_create_pr.sh: PASS: 128, FAIL: 0
+- test_precommit_hook_path.sh: 30 passed, 0 failed
+- test_user_tier_guard.sh: 72 passed, 0 failed
+- test_design_anchors.sh: 82 passed, 0 failed
