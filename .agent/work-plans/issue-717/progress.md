@@ -173,3 +173,15 @@ The revision addressed every earlier action, but the opt-out it was told to use 
 - [ ] Replace "set to an empty value" with a reachable opt-out (suggested `background_card_command=none`) in steps 1, 2, 5, Design Picture, Open Questions, and the settings example and knowledge doc wording.
 - [ ] Decide the fate of `probe_card`'s "is empty" branch (reuse for the opt-out word, or remove) and test it.
 - [ ] Return the opt-out word to the host for the owner's veto, since it replaces the host's "empty value" decision.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 09:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the second plan review found a must-fix; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+The host checked finding 1 against the code: settings_get (.agent/scripts/_settings.sh) returns 1 on an empty value, so background_checks.sh falls back to nvidia-smi exactly as for an unset key. It holds.
+
+The host's decision, listed for the owner's veto, replaces the "empty value" decision of the previous checkpoint: the opt-out is background_card_command=none (the same word background_checks=none uses). With none, no card probe runs, the card is taken as not busy, and model checks run. probe_card's currently unreachable "is empty" branch becomes the none branch (no dead branch left), with a test. Update plan steps 1, 2 and 5, the Design Picture section, Open Questions, settings.local.example and background_checks.md to match. Everything else from the previous checkpoint stands (an unset key's nvidia-smi probe failing, exit 127 included, skips model checks; card-only checks unchanged).
