@@ -26,7 +26,9 @@
 # either: it is given as `staged file <k>`, its place in
 # `git diff --cached --name-only`. Read-only: the lists are read through `private_folder.sh scan`,
 # which creates nothing and passes when there is no list (CI, a fresh
-# machine). Topics are not matched (the rule for them is prose), and only
+# machine). A binary file's content is not read (git diff shows no lines
+# for it; --no-ext-diff, and no textconv), only its path. Topics are not
+# matched (the rule for them is prose), and only
 # workspace commits run this hook, never a project repository's.
 #
 # Exit codes: 0 nothing private found; 1 a private source is named; 2 the

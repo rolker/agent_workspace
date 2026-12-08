@@ -73,6 +73,8 @@ given by its number in `git diff --cached --name-only`, never by its path. Its l
 
 - It matches sources only; topics are the prose rule above.
 - It reads the lists on this machine. Another machine, and CI, has none and passes.
+- It reads text only. A binary file's content (`git diff` reports "Binary files differ") is not
+  scanned, nor the content a textconv filter would show; its path still is.
 - It runs on workspace commits only. A commit in a project's repository is not checked; a pull
   request opened through `gh_create_pr.sh`, or an issue through `gh_create_issue.sh`, is, from any
   session. A comment, an issue or pull request made with `gh` directly, and a body gh writes itself

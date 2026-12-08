@@ -103,6 +103,14 @@ check "a clean path is still printed with its line" "$([[ "$OUT" == *"digests/pl
 gitq -C "$WS" reset --quiet --hard
 rm -rf "$WS/digests"
 
+echo "TEST: a binary file: its content is not read (the documented limit), its path is"
+printf 'a\0about example-source\n' > "$WS/blob.bin"
+gitq -C "$WS" add blob.bin
+run blob.bin
+check "binary content naming the source: not seen (git diff shows no lines)" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/blob.bin"
+
 echo "TEST: the commit message (commit-msg stage)"
 MSG="$WS/.git/COMMIT_EDITMSG"
 printf 'Add notes\n\nFrom the example-source survey\n# example-source in a comment line\n' > "$MSG"
