@@ -192,6 +192,47 @@ check "a submodule (gitlink) whose path names a private source: refused" \
     "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
 gitq -C "$WS" reset --quiet --hard
 
+echo "TEST: a write to the scan buffer that fails (a full TMPDIR) fails the hook, never passes"
+# A mktemp shim makes the hook's scan buffer a link to /dev/full, so each
+# write to it fails. A read of /dev/full never ends, so the run is timed:
+# a hook that wrote nothing and scanned anyway would never return.
+FULLBIN="$SANDBOX/fullbin"
+mkdir -p "$FULLBIN"
+REAL_MKTEMP="$(command -v mktemp)"
+cat > "$FULLBIN/mktemp" <<SHIM
+#!/usr/bin/env bash
+if [[ "\$*" == -d ]]; then
+    d="\$("$REAL_MKTEMP" -d)" || exit 1
+    ln -s /dev/full "\$d/text" && echo "\$d"
+else
+    exec "$REAL_MKTEMP" "\$@"
+fi
+SHIM
+chmod +x "$FULLBIN/mktemp"
+run_full() {  # sets OUT, RC
+    RC=0
+    OUT="$(cd "$WS" && HOME="$H" PATH="$FULLBIN:$PATH" timeout 30 bash "$CHK" 2>&1)" || RC=$?
+    ALL_OUT+="$OUT"$'\n'
+}
+if [[ -w /dev/full ]] && command -v timeout >/dev/null 2>&1; then
+    printf 'about example-source\n' > "$WS/full.md"
+    gitq -C "$WS" add full.md
+    run_full
+    check "an added line that cannot be written: exit 2 with the reason" \
+        "$([[ $RC -eq 2 && "$OUT" == *"could not write the text to check"* ]]; echo $?)" "rc=$RC out=${OUT:0:300}"
+    gitq -C "$WS" reset --quiet --hard
+    rm -f "$WS/full.md"
+    printf '\000\001' > "$WS/example-source.bin"
+    gitq -C "$WS" add example-source.bin
+    run_full
+    check "a staged path that cannot be written (a binary file, no added lines): exit 2" \
+        "$([[ $RC -eq 2 && "$OUT" == *"could not write the text to check"* ]]; echo $?)" "rc=$RC out=${OUT:0:300}"
+    gitq -C "$WS" reset --quiet --hard
+    rm -f "$WS/example-source.bin"
+else
+    echo "  SKIP: no writable /dev/full or no timeout here, so the full-TMPDIR check did not run"
+fi
+
 echo "TEST: the commit message (commit-msg stage)"
 MSG="$WS/.git/COMMIT_EDITMSG"
 printf 'Add notes\n\nFrom the example-source survey\n# example-source in a comment line\n' > "$MSG"

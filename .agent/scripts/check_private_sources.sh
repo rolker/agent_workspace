@@ -38,7 +38,8 @@
 #
 # Exit codes: 0 nothing private found; 1 a private source is named; 2 the
 # lists or the staged changes could not be read (a failed git read is never
-# taken for no changes), or a usage error (the reason on stderr).
+# taken for no changes), the text to check could not be written (a full
+# TMPDIR), or a usage error (the reason on stderr).
 
 set -uo pipefail
 
@@ -96,7 +97,13 @@ declare -a LOC_FILE=() LOC_LINE=()
 WORK="$(mktemp -d)" || { echo "check-private-sources: cannot create a temporary folder" >&2; exit 2; }
 trap 'rm -rf "$WORK"' EXIT
 TEXT_FILE="$WORK/text"
-: > "$TEXT_FILE"
+# Each write to the scan buffer is checked: a short write (a full TMPDIR)
+# would scan less than was staged, so it fails the hook, never passes.
+write_failed() {
+    echo "check-private-sources: could not write the text to check ($TEXT_FILE; is TMPDIR full?), so the staged changes were not checked" >&2
+    exit 2
+}
+: > "$TEXT_FILE" || write_failed
 git_failed() {
     echo "check-private-sources: git could not read $1, so the staged changes were not checked" >&2
     exit 2
@@ -150,7 +157,7 @@ for i in "${!ST_PATH[@]}"; do
                 lineno="${lineno%%[, ]*}"
                 ;;
             '+'*)
-                printf '%s\n' "${line#+}" >> "$TEXT_FILE"
+                printf '%s\n' "${line#+}" >> "$TEXT_FILE" || write_failed
                 LOC_FILE+=("$path"); LOC_LINE+=("$lineno")
                 lineno=$((lineno + 1))
                 ;;
@@ -162,7 +169,7 @@ done
 for i in "${!ST_PATH[@]}"; do
     [[ "${ST_KIND[$i]}" == [ACR] ]] || continue
     path="${ST_PATH[$i]}"
-    printf '%s\n' "${path//$'\n'/ }" >> "$TEXT_FILE"
+    printf '%s\n' "${path//$'\n'/ }" >> "$TEXT_FILE" || write_failed
     LOC_FILE+=("$path"); LOC_LINE+=("")
 done
 
