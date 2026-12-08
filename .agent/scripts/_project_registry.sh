@@ -1189,11 +1189,12 @@ _project_file_value_error() {
             ;;
         home_repo)
             # A repository's folder name inside the project, as `adapter
-            # repos` lists it: the registry's name grammar, so no '/', '..',
-            # leading '.', blank, owner/repo or URL. Checked for form only:
-            # the repositories may not be cloned yet (issue 726).
-            if ! _project_matches_in_c "$value" '^[A-Za-z0-9][A-Za-z0-9._-]*$'; then
-                echo "home_repo must be the repository's folder name inside the project, as \`adapter repos\` lists it ([A-Za-z0-9][A-Za-z0-9._-]*: no '/', no owner/repo, no URL), got '$value'"
+            # repos` lists it: the registry's name grammar, so no '/', no
+            # '..' anywhere (as parent= and default_instance=), no leading
+            # '.', blank, owner/repo or URL. Checked for form only: the
+            # repositories may not be cloned yet (issue 726).
+            if ! _project_matches_in_c "$value" '^[A-Za-z0-9][A-Za-z0-9._-]*$' || [[ "$value" == *..* ]]; then
+                echo "home_repo must be the repository's folder name inside the project, as \`adapter repos\` lists it ([A-Za-z0-9][A-Za-z0-9._-]*: no '/', no '..', no owner/repo, no URL), got '$value'"
                 return 1
             fi
             ;;

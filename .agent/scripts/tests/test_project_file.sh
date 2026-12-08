@@ -1818,7 +1818,7 @@ test_home_repo_key() {
     rc=0; out="$(ps_run "$sb" set beta home_repo=unh_marine_autonomy 2>&1)" || rc=$?
     assert_eq "a folder name is accepted" "0" "$rc"
     assert_eq "get prints it" "unh_marine_autonomy" "$(ps_run "$sb" get beta home_repo)"
-    for kv in "home_repo=a/b" "home_repo=.." "home_repo=.x" "home_repo=owner/repo" \
+    for kv in "home_repo=a/b" "home_repo=.." "home_repo=pkg..core" "home_repo=a.." "home_repo=.x" "home_repo=owner/repo" \
         "home_repo=https://example.invalid/o/r" "home_repo=a b" "home_repo=a"$'\t'"b" "home_repo=-x"; do
         rc=0; out="$(ps_run "$sb" set beta "$kv" 2>&1)" || rc=$?
         assert_eq "refused: '$kv'" "2" "$rc"
