@@ -77,3 +77,43 @@ The review's actions go to plan-task as they are. Its one question (also skip ca
 **Plan**: `.agent/work-plans/issue-717/plan.md` at `c9b47337`
 
 Model checks are skipped, with the probe's first output line as the reason, when the card probe fails (nonzero exit or no number). An empty card command stays "not busy", and card-only checks are left as they are (host decision). Tests, sit-rep reason, knowledge doc, settings example and design section change with it.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 09:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #717 — Nightly checks: a GPU with no driver reads as three model timeouts, not as its own problem
+**Plan**: `.agent/work-plans/issue-717/plan.md` at `c9b47337`
+**Branch**: `feature/issue-717`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One runner, two test files, three docs; one PR. |
+| Issue alignment | Needs work | Covers the skip, the "decide" bullet, tests and the sit-rep reason. Serves: "Trust, control and information (README workspace goals); `docs/design.md#background-checks`" — goal and anchor exist. But the opt-out for "no probe" is misdescribed (finding 1). |
+| File targeting | Good | Right files. `sitrep_background.sh` will not need a change (finding 2). |
+| Consequences | Needs work | Every place stating "not busy" is listed (script lines 453-454, knowledge doc 631 and skip-reason list ~95, design ~1217, settings example 49-54); the settings example must also gain how to run model checks with no card probe (finding 1). |
+| Principle alignment | Good | Simplest rule (exit/number, no text parsing); tests for failing, no-number and empty cases; design section named. |
+| ADR compliance | Good | ADR-0017: design section updated in the same PR. No other ADR triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment / Consequences]** — Step 1 says "only an unset command means not busy", but an unset `background_card_command` is not empty: line 269 falls back to `DEFAULT_CARD_COMMAND` (nvidia-smi). Only a key set to an empty value reaches the "is empty" note. So under the new rule a machine with no NVIDIA card (nvidia-smi not found, exit 127) and the key unset will have every model check skipped, where today they run. Correct the wording to "set to an empty value", state this behaviour change in the PR and the docs, and add to `.agent/settings.local.example` (and the knowledge doc) that `background_card_command=` with an empty value runs model checks with no card probe. Add a test for a probe command that does not exist (model check skipped, reason carries the exit).
+2. **[File targeting]** — Step 3's conditional is already answerable: `sitrep_background.sh` passes the reason in `background_check=` (cut at 300), and `.claude/skills/sitrep/SKILL.md` (~line 1193) renders it as "Nightly check <name>: skipped: <reason>". The nvidia-smi first line plus "card not usable: card probe failed (exit 9): " is well under 300. No change to `sitrep_background.sh` or the skill is needed; keep only the test that the full reason shows.
+3. **[Issue alignment]** — Overlap with #648 (runner suggestions deferred from PR 647) checked here: its body mentions the card probe only in an item about testing `$STOP` before the probes (`background_checks.sh:616`); no change to `probe_card`'s failure handling. Step 6 can be dropped.
+4. **[Scope]** — Minor: the reason "card not usable: card probe failed (exit 9): ..." repeats itself; "card not usable (exit 9): <first line>" or the note as is would read better in the sit-rep. Implementer's choice.
+
+### Summary
+
+The approach is the review's simplest rule and the tests and docs are well chosen. One must-fix before implementing: the plan confuses an unset card command (which runs nvidia-smi) with an empty one, which hides a behaviour change for machines without an NVIDIA card and leaves the opt-out undocumented.
+
+### Recommended Actions
+
+- [ ] Correct step 1: "not busy" only when `background_card_command` is set to an empty value; an unset key runs the default nvidia-smi and a failure there now skips model checks.
+- [ ] Document in `.agent/settings.local.example` and `.agent/knowledge/background_checks.md` that an empty `background_card_command` is how a machine with no card probe runs model checks; name the behaviour change in the PR.
+- [ ] Add a test: probe command not found (exit 127) skips a model check with the exit in the reason.
+- [ ] Drop the `sitrep_background.sh` change from step 3 and the #648 step 6; keep the full-reason sit-rep test.
