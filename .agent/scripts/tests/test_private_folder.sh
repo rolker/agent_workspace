@@ -427,6 +427,33 @@ check "a refused link: no temporary folder left" "$([[ $RC -eq 2 && -z "$(ls -A 
 rm "$LF/clones"
 rm -rf "$SANDBOX/tmpdir"
 
+echo "TEST: a private folder that holds a checkout is refused"
+# Links into the private folder are passed over, so a checkout inside it
+# would let a link reach that checkout unchecked: the folder is refused.
+gitq -C "$PROJ" worktree add --quiet "$LF/demo-wt" -b feature/held >/dev/null 2>&1
+ln -s "$LF/demo-wt/notes" "$LF/notes"
+run "$WS" path
+check "holding a project worktree, a link into it: path refused, the worktree named" \
+    "$([[ $RC -eq 2 && "$OUT" == *"refusing the private folder $LF: it holds a work tree of the repository of the registered root 'demo'"* && "$OUT" == *"$LF/demo-wt"* && "$OUT" == *"holds no checkout"* ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add topic example-topic
+check "holding a project worktree: add refused, nothing written" "$([[ $RC -eq 2 && ! -e "$LF/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/notes"
+gitq -C "$PROJ" worktree remove --force "$LF/demo-wt" >/dev/null 2>&1
+cp "$WS/.agent/projects.local" "$SANDBOX/projects.local.saved"
+mkdir -p "$LF/heldroot"
+printf 'held single_project %s\n' "$LF/heldroot" >> "$WS/.agent/projects.local"
+run "$WS" path
+check "holding a registered root: path refused, the root named" \
+    "$([[ $RC -eq 2 && "$OUT" == *"it holds the registered root 'held' ($LF/heldroot)"* ]]; echo $?)" "rc=$RC out=$OUT"
+mv "$SANDBOX/projects.local.saved" "$WS/.agent/projects.local"
+rm -rf "$LF/heldroot"
+# A private source's clone is no registered root: accepted.
+mkdir -p "$LF/clones/example-source"
+gitq -C "$LF/clones/example-source" init --quiet
+run "$WS" path
+check "a repository under clones/ that is no registered root: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+rm -rf "$LF/clones"
+
 echo "TEST: a linked folder outside every checkout with a subfolder that cannot be listed"
 if [[ "$(id -u)" -eq 0 ]]; then
     echo "  SKIP: running as root, every folder can be listed"

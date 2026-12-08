@@ -74,7 +74,11 @@
 # one refused, and a link to an outside folder followed, so
 # a chain of links into a checkout is refused too; a folder reached
 # through a link that cannot be listed is skipped with a warning, while
-# every folder in the private folder itself must be listable). A folder that is a git
+# every folder in the private folder itself must be listable). A folder that
+# holds the workspace, a registered root's folder or a worktree of their
+# repositories is refused as well (a write in it could land in that
+# checkout); a clone under clones/ that is no registered root is not one.
+# A folder that is a git
 # repository of its own, a private one for example, or that is inside an
 # unrelated repository, is accepted. A separate repository nested inside
 # the workspace's work tree is refused by the path rule (`git add -A` there
@@ -345,6 +349,27 @@ check_location() {
     done <<< "$TREES"
 }
 
+# Refuse a private folder that holds a checkout: the folder of the
+# workspace or a registered root, or a worktree of one of their
+# repositories. Notes written in it, or through a link in it, could land in
+# that checkout, where a 'git add' picks them up; it is the rule a link
+# target that holds a checkout meets in check_links, and it keeps that
+# walk's pass over links into the private folder safe. A repository that
+# is no registered root (a private source's clone under clones/, say) is
+# accepted. Run once per run, from load_trees's cache, after the folder
+# exists.
+check_holds() {
+    local folder="$1" pfolder label tree
+    load_trees
+    pfolder="$(phys "$folder")" || die "cannot resolve $folder to check what it holds"
+    while IFS=$'\t' read -r label tree; do
+        [[ -n "$tree" ]] || continue
+        if under "$tree" "$pfolder"; then
+            die "refusing the private folder $folder: it holds $label at $tree, where notes written in it could land and a 'git add' pick them up; set $KEY to a folder that holds no checkout of the workspace or its projects"
+        fi
+    done <<< "$TREES"
+}
+
 # Refuse a symbolic link inside <folder> that points into the workspace's
 # or a registered root's repository: material written through it (a digest,
 # a clone) would land in a checkout, past check_location, which checks the
@@ -363,7 +388,8 @@ check_location() {
 # every folder in it, must be listable. The folder itself may be a
 # symbolic link (-H follows it, and only it). A link whose target lies in
 # the private folder itself is passed over: the private folder passed
-# check_location already, and the first find lists every link in it.
+# check_location and check_holds already (it lies in no checkout and holds
+# none), and the first find lists every link in it.
 # The roots and their repositories are read once (load_trees), so each
 # link costs a readlink and a few string compares, plus one git call per
 # folder outside the private folder that links lead into.
@@ -510,6 +536,7 @@ case "$CMD" in
         check_location "$folder"
         check_shared "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        check_holds "$folder"
         check_links "$folder"
         printf '%s\n' "$folder"
         ;;
@@ -543,6 +570,7 @@ case "$CMD" in
         check_location "$folder"
         check_shared "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        check_holds "$folder"
         check_links "$folder"
         # One add runs at a time: the read, the duplicate check and the
         # append hold an exclusive flock on $folder/.private_list.lock (fd
