@@ -260,3 +260,13 @@ Verified: since cc1e2a2c only `docs/design.md` (one row, line 1634) and progress
 No open findings. The PR-mode local review at the head approved with none; the stale pre-push entry at b37c15d (touches docs/design.md) was re-read as an earlier round whose findings are checked off. No PR reviews, inline comments or conversation comments exist; no check-runs ran on the head (ci_wait=never).
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge" at the merge checkpoint for PR #725.
