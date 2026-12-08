@@ -18,13 +18,14 @@
 #      --work-plans-dir), return it verbatim (no normalization), once
 #      records_path (below) has let it through.
 #   2. Else if $WORKTREE_ISSUE equals the requested issue number, return
-#      "$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>".
+#      records_dir <N> $PWD (the records lookup's base, today the current
+#      git toplevel, + /.agent/work-plans/issue-<N>).
 #   2b. Else if $WORKTREE_ISSUE is UNSET (not merely different) and the
 #       current git toplevel is issue <N>'s checkout by
 #       _wpd_checkout_is_issue (below: not the default branch; a branch
 #       "feature/issue-<M>[-<description>]", case-insensitive, decides by
 #       M = N; otherwise the folder "issue-*-<N>" decides), return the same
-#       toplevel-anchored path. This covers EnterWorktree-based sessions
+#       records_dir <N> $PWD. This covers EnterWorktree-based sessions
 #       (issue #224) where the cwd is inside the correct worktree but
 #       worktree_enter.sh was never sourced. A set-but-mismatched
 #       $WORKTREE_ISSUE never takes this fallback.
@@ -79,14 +80,29 @@
 #     refused (stderr naming the issue's worktree, or the command that
 #     creates it; return 1). Without --write nothing changes: reads are
 #     never refused by this rule.
+#   records_root <N> [<dir>]
+#     THE records lookup (issue 393): the base B whose
+#     .agent/work-plans/issue-<N>/ holds issue <N>'s records, for a session
+#     in <dir> (default .). Today B is <dir>'s git toplevel for every
+#     project, the only records combination stored being (location,
+#     tracking) = (project, project); honouring the other settings
+#     (registry read, records outside the checkout) changes this function
+#     alone. Refuses (stderr, return 1) a non-numeric <N> or a <dir> in no
+#     git checkout.
 #   records_dir <N> [<dir>]
-#     <dir>'s git toplevel (default .) + /.agent/work-plans/issue-<N>,
-#     through records_path with <dir> as <from-dir>. A read: a writer
-#     passes the file itself to records_path --write.
-# Callers: resolve_work_plans_dir (every rule), progress_append.sh, every
-# review_progress.sh subcommand that takes or builds a records path (round,
-# persist, sources, findings, check, plan-sha), dispatch_phase.sh
-# (resolve_issue_dir and `next --progress`) and merge_pr.sh's gate lookup.
+#     records_root + /.agent/work-plans/issue-<N>, through records_path
+#     with <dir> as <from-dir>. A read: a writer passes the file itself to
+#     records_path --write.
+#   records_file <N> plan|progress [<dir>]
+#     records_dir + /plan.md or /progress.md, through records_path.
+# Callers: resolve_work_plans_dir (rules 2 and 2b), progress_append.sh,
+# review_progress.sh (round and persist build the path; sources, findings,
+# check, plan-sha and cold-read gate the path they are given),
+# dispatch_phase.sh (resolve_issue_dir, the handoff's implement task and
+# exit contract, the review-code round count, --check-exit and `next`),
+# worktree_create.sh's --workflow scaffold, and merge_pr.sh's gate lookup
+# (records_path; it reads the committed copy by its repository-relative
+# path, so it meets only records inside the PR's own checkout).
 # The ones that change a timeline pass the file to records_path --write:
 # progress_append.sh, review_progress.sh persist (compatibility mode;
 # strict mode writes through progress_append.sh) and review_progress.sh
@@ -471,17 +487,50 @@ records_path() {
     printf '%s\n' "$path"
 }
 
-records_dir() {
+# THE records lookup (issue 393): the one place that says where issue <N>'s
+# records live for a session in <dir>. Every caller that builds the path
+# asks it, through records_dir / records_file (or resolve_work_plans_dir),
+# never by writing out <top>/.agent/work-plans/issue-<N> itself.
+records_root() {
     local issue="${1:-}" dir="${2:-.}" top
+    if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: records_root: a numeric issue number is required (got '${issue}')" >&2
+        return 1
+    fi
+    # Today the answer is <dir>'s git toplevel for every project: the only
+    # records combination stored is (location, tracking) = (project,
+    # project) (_project_registry.sh refuses the others until the settings
+    # are honoured). Reading a project's records settings from the registry
+    # comes with honouring them (issue 393, second pull request), here and
+    # nowhere else.
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || {
+        echo "ERROR: records_root: '$dir' is not inside a git repository" >&2
+        return 1
+    }
+    printf '%s\n' "$top"
+}
+
+records_dir() {
+    local issue="${1:-}" dir="${2:-.}" root
     if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
         echo "ERROR: records_dir: a numeric issue number is required (got '${issue}')" >&2
         return 1
     fi
-    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || {
-        echo "ERROR: records_dir: '$dir' is not inside a git repository" >&2
-        return 1
-    }
-    records_path "$top/.agent/work-plans/issue-$issue" "$dir"
+    root=$(records_root "$issue" "$dir") || return 1
+    records_path "$root/.agent/work-plans/issue-$issue" "$dir"
+}
+
+records_file() {
+    local issue="${1:-}" kind="${2:-}" dir="${3:-.}" rdir
+    case "$kind" in
+        plan|progress) ;;
+        *)
+            echo "ERROR: records_file: the kind must be plan or progress (got '${kind}')" >&2
+            return 1
+            ;;
+    esac
+    rdir=$(records_dir "$issue" "$dir") || return 1
+    records_path "$rdir/$kind.md" "$dir"
 }
 
 resolve_work_plans_dir() {
@@ -504,12 +553,11 @@ resolve_work_plans_dir() {
 
     # Rule 2: WORKTREE_ISSUE must match.
     if [ -n "${WORKTREE_ISSUE:-}" ] && [ "$WORKTREE_ISSUE" = "$issue" ]; then
-        local toplevel
-        toplevel=$(git rev-parse --show-toplevel 2>/dev/null) || {
+        git rev-parse --show-toplevel >/dev/null 2>&1 || {
             echo "ERROR: resolve_work_plans_dir: not inside a git repository" >&2
             return 1
         }
-        records_path "${toplevel}/.agent/work-plans/issue-${issue}" "$PWD"
+        records_dir "$issue" "$PWD"
         return
     fi
 
@@ -528,7 +576,7 @@ resolve_work_plans_dir() {
         local toplevel
         toplevel=$(git rev-parse --show-toplevel 2>/dev/null) || toplevel=""
         if [ -n "$toplevel" ] && _wpd_checkout_is_issue "$toplevel" "$issue"; then
-            records_path "${toplevel}/.agent/work-plans/issue-${issue}" "$PWD"
+            records_dir "$issue" "$PWD"
             return
         fi
     fi
