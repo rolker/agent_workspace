@@ -291,3 +291,22 @@ Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases
 **Decision**: address
 
 Fix both round-2 suggestions before the push: (1) Makefile:274-279, keep the pip-style version comparison and narrow its comment to the version forms build backends write (no claim to match pip for a non-zero epoch, a v prefix or blanks); (2) test_repos_manifest_install.sh real_env: add GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 so the header's claim that the caller's config does not change the source holds for git as well as pip.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the round-1 address-findings agent of this branch, resume 1 of 3)
+
+**Branch**: feature/issue-724 at `182219b4`
+**Addressed**: Local Review (Pre-Push) at `f2f2ec58` (2026-12-08 14:35 -05:00)
+**Commits**: e7dbac70, 182219b4
+
+### Actions
+- [x] (suggestion) The probe comment claimed a match with pip's `==<pin>` for every form: narrowed, comparison unchanged (host decision). The comment now says the comparison is pip's for the forms build backends write and names where it is not: a non-zero epoch answers force where a plain install would do, a v prefix or blanks answer keep though pip matches them. It also fixes a comment line the round-1 edit had run together — `Makefile:274-285` (e7dbac70)
+- [x] (suggestion) git in the real-pip cases read the caller's gitconfig: `real_env` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, and also unsets the caller's `GIT_CONFIG*` variables (GIT_CONFIG_COUNT/KEY/VALUE, GIT_CONFIG_PARAMETERS), which can pass the same config; header and helper comment say so. Shown by a run with a global gitconfig and a GIT_CONFIG_COUNT entry both sending github.com to 127.0.0.1 (plain `git ls-remote` fails under it): 73 passed — `.agent/scripts/tests/test_repos_manifest_install.sh` header, real_env (182219b4)
+
+### Checks
+- `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
+- Makefile change is a comment only; it has no suite of its own under the rule.
+- Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass's scratch file is removed.
