@@ -203,3 +203,26 @@ The revision answers every finding of the first review and its code citations ho
 **Decision**: proceed
 
 Owner answered "Proceed, F1-F5 as directions". Implementation takes the second Plan Review's findings: F1 find the workspace's folder the way the adapter dispatcher does (the script dir's grandparent) and let registry_main_checkout decide, so the non-git test sandbox works; F2 the design edit at docs/design.md#research-and-inspiration is unconditional: "decided in #726" becomes the rule, and "Until that lands ... keeps no public digest" is reworded to wait on the research skill (#728), not deleted; F3 guard the new source of _project_registry.sh as _ci_wait_setting.sh does; F4 onboarding question d goes before step 4; F5 say that --from a worktrees= folder outside the root is refused by the adapter's guard. Implementation starts after #393's first pull request merges, on a branch rebased onto main.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-726 at `70fc8b39`
+
+Built on main with PR #733 (`records_root`, `records_dir`, `records_file` as on main; `records_root` unchanged). The owner's five directions:
+
+- Key `home_repo` (`_project_registry.sh`): in `_PROJECT_FILE_KEYS`, outside the records keys; value checked against the registry name grammar in the C locale (no `/`, `owner/repo`, URL, leading `.`, blank); header paragraph. `single_project/unused_settings` lists it; `projects.local.example` describes it.
+- `records_owner [dir]` and `records_home_root [dir]` in `_resolve_work_plans_dir.sh`. F1: the workspace is the scripts folder's grandparent (the dispatcher's rule) and `registry_main_checkout` decides; the git common-dir test is kept for the workspace branch only. F3: `_project_registry.sh` is sourced only when `registry_resolve_session_dir` is not defined (the `_ci_wait_setting.sh` guard), and only if the file is there; both functions return 2 when the helpers are not loaded. F5: the header and the design say a `worktrees=` folder outside the root is refused by the adapter's guard, with its message passed on. Summary line and `script_reference.md` regenerated.
+- `project_setting.sh list` prints `# home_repo: <path>` or `# home_repo: not resolved: <reason>`; a parent root still prints only `parent_note`; header paragraph.
+- F4: `onboard-project` step 3 question **d. Home repository**, after c's closing paragraphs and before step 4.
+- F2: `docs/design.md`. The Worktrees Target gets the home repository rule (and says how a caller commits there is up to the caller). The settings bullet in Registry and adapters adds `home_repo` (also in `single_project`'s unused list) and names `records_owner` as the one ownership step. In Research and inspiration, "decided in #726" now states the rule, and "keeps no public digest" now waits on the research skill (#728). Change-log row added.
+
+Suites (each run alone):
+- `test_resolve_work_plans_dir.sh`: `=== Results: 57 passed, 0 failed ===`
+- `test_project_file.sh`: `=== Results: 925 passed, 0 failed ===`
+- `test_ros2_colcon.sh`: `=== Results: 1898 passed, 0 failed, 0 skipped ===` (the new tool-route tests ran, not skipped)
+- every other suite naming a changed file, plus `test_project_registry.sh` and `test_skill_paths.sh` (41 suites, 4 at a time): all exit 0, 0 failed. Among them `test_adapter.sh` 267 passed, `test_project_registry.sh` 423, `test_skill_paths.sh` 298, `test_generate_script_reference.sh` 72, `test_design_anchors.sh` 82, `test_worktree_main_root.sh` 250, `test_ros2_colcon_test_limits.sh` 268 passed with 1 skipped.
+- `validate_adapter.sh`: both types report all 14 verbs implemented.
+
+Note: the first commit's `test_project_file.sh` asserts `list`'s `# home_repo:` line, which the second commit adds. The branch tip is green; that one intermediate commit is not.
