@@ -116,6 +116,10 @@ mkdir -p "$WS/.agent/scratchpad/own"
 gitq -C "$WS/.agent/scratchpad/own" init --quiet
 refused "a repository of its own nested in the workspace's work tree" "$WS/.agent/scratchpad/own"
 refused "below a repository nested in the workspace's work tree" "$WS/.agent/scratchpad/own/deeper"
+mkdir -p "$SANDBOX/proj-wt/vendor/nested"
+gitq -C "$SANDBOX/proj-wt/vendor/nested" init --quiet
+refused "a repository nested in a project worktree outside the root" "$SANDBOX/proj-wt/vendor/nested/private"
+rm -rf "$SANDBOX/proj-wt/vendor"
 ln -s "$PROJ" "$SANDBOX/link-to-proj"
 refused "through a symbolic link into a project" "$SANDBOX/link-to-proj/private"
 

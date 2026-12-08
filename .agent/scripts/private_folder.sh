@@ -65,7 +65,8 @@
 # same repository as the workspace or a registered root (git's common dir
 # compared, so a worktree of either, wherever it lives, is refused too; a
 # root registered as a subfolder of a repository is compared with that
-# repository). A symbolic link inside the
+# repository), or that lies in a worktree of their repositories (a
+# separate repository nested in one included). A symbolic link inside the
 # folder whose target lies in such a place is refused by the same rules
 # (the target resolved fully, and a link to an outside folder followed, so
 # a chain of links into a checkout is refused too; a folder reached
@@ -226,12 +227,37 @@ session_of() {
     fi
 }
 
+# Every work tree of the roots' repositories, one per line:
+# "<label>\t<pwd -P path>": each root's own folder (labelled as the root),
+# then each worktree of its repository that lies elsewhere (git worktree
+# list; one that is missing is left out). Read once per run.
+TREES=""
+TREES_LOADED=""
+load_trees() {
+    local roots kind name path rp label wt
+    [[ -z "$TREES_LOADED" ]] || return 0
+    roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
+    while IFS=$'\t' read -r kind name path; do
+        [[ -n "$kind" ]] || continue
+        rp="$(phys "$path")" || rp="$(_registry_normpath "$path")"
+        label="the workspace ($rp)"
+        [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
+        TREES+="$label"$'\t'"$rp"$'\n'
+        [[ -d "$rp" ]] || continue
+        while IFS= read -r wt; do
+            wt="$(phys "$wt")" || continue
+            [[ "$wt" == "$rp" ]] || TREES+="a work tree of the repository of $label"$'\t'"$wt"$'\n'
+        done < <(git -C "$rp" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+    done <<< "$roots"
+    TREES_LOADED=1
+}
+
 # Refuse a folder in the workspace's or a registered root's repository.
 # check_location <path> [<subject> <remedy>]: <subject> names what is
 # refused (default: the private folder <path, resolved>), <remedy> what to
 # do instead.
 check_location() {
-    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy
+    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy label tree
     anc="$folder"
     while [[ ! -d "$anc" ]]; do
         rest="/$(basename "$anc")$rest"
@@ -245,11 +271,12 @@ check_location() {
     acommon="$(common_of "$anc")"
     subject="${2:-the private folder $resolved}"
     remedy="${3:-set $KEY to a folder outside every repository of the workspace and its projects}"
+    load_trees
     roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
     while IFS=$'\t' read -r kind name path; do
         [[ -n "$kind" ]] || continue
         rp="$(phys "$path")" || rp="$(_registry_normpath "$path")"
-        local label="the workspace ($rp)"
+        label="the workspace ($rp)"
         [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
         if _registry_path_under "$resolved" "$rp"; then
             die "refusing $subject: it lies inside $label, where a 'git add' could pick it up; $remedy"
@@ -261,6 +288,15 @@ check_location() {
             die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy"
         fi
     done <<< "$roots"
+    # A separate repository nested in a worktree of a root's repository
+    # that lies outside the root has a common dir of its own, so the test
+    # above misses it; a 'git add -A' in that worktree would record it.
+    while IFS=$'\t' read -r label tree; do
+        [[ -n "$tree" ]] || continue
+        if _registry_path_under "$resolved" "$tree"; then
+            die "refusing $subject: it lies inside $label at $tree, where a 'git add' could pick it up; $remedy"
+        fi
+    done <<< "$TREES"
 }
 
 # Refuse a symbolic link inside <folder> that points into the workspace's
@@ -282,6 +318,7 @@ check_links() {
     local folder="$1" dir pdir link target rel work rc i=0
     local -a queue=("$folder")
     local -A visited=()
+    load_trees
     work="$(umask 077 && mktemp -d)" || die "cannot create a temporary folder"
     while [[ "$i" -lt "${#queue[@]}" ]]; do
         dir="${queue[$i]}"

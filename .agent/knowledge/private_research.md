@@ -25,8 +25,8 @@ or `#` in the path). The value is an absolute path or starts with `~/`. A root r
 name `workspace` must set it, since its default would be the workspace's folder.
 
 The script refuses a folder inside the workspace's repository or a registered project's (their
-worktrees too, and a separate repository nested in the workspace's work tree, which `git add -A`
-would record), and a symbolic link inside the folder that points into one of those repositories.
+worktrees too, and a separate repository nested in the workspace's work tree or in a worktree of
+either, which `git add -A` there would record), and a symbolic link inside the folder that points into one of those repositories.
 A link to a folder outside them is followed, and the links in that folder are checked too, so a
 chain of links into a checkout is refused. Every `path` and `add` reads the whole tree below such a
 linked folder, so a link to a large tree (a data drive, say) makes each call slower. A folder there
