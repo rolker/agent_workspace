@@ -68,7 +68,8 @@
 # repository), or that lies in a worktree of their repositories (a
 # separate repository nested in one included). A symbolic link inside the
 # folder whose target lies in such a place is refused by the same rules
-# (the target resolved fully, and a link to an outside folder followed, so
+# (the target resolved fully, a link to a folder that holds a checkout of
+# one refused, and a link to an outside folder followed, so
 # a chain of links into a checkout is refused too; a folder reached
 # through a link that cannot be listed is skipped with a warning, while
 # every folder in the private folder itself must be listable). A folder that is a git
@@ -303,7 +304,9 @@ check_location() {
 # or a registered root's repository: material written through it (a digest,
 # a clone) would land in a checkout, past check_location, which checks the
 # folder only. A link's target is resolved fully (readlink -m: a link to a
-# link is followed to its end). A link to a folder outside every checkout
+# link is followed to its end). A link to a folder that holds the folder
+# of a root, or a worktree of a root's repository, is refused (a link to
+# ~/src holding a project, say). A link to a folder outside every checkout
 # is followed, and the links in that folder are checked the same way, so a
 # chain of links through outside folders into a checkout is refused too;
 # each folder is read once (by its pwd -P path), so a loop of links ends.
@@ -315,7 +318,7 @@ check_location() {
 # every folder in it, must be listable. The folder itself may be a
 # symbolic link (-H follows it, and only it).
 check_links() {
-    local folder="$1" dir pdir link target rel work rc i=0
+    local folder="$1" dir pdir link target rel work rc label tree i=0
     local -a queue=("$folder")
     local -A visited=()
     load_trees
@@ -350,7 +353,17 @@ check_links() {
             ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
                 "remove the link, or point it outside every repository of the workspace and its projects" ) \
                 || { rm -rf "$work"; exit 2; }
-            [[ ! -d "$target" ]] || queue+=("$target")
+            [[ -d "$target" ]] || continue
+            # A folder that holds a checkout is refused outright, never
+            # walked into: a write through the link could land in it.
+            while IFS=$'\t' read -r label tree; do
+                [[ -n "$tree" ]] || continue
+                if _registry_path_under "$tree" "$target"; then
+                    rm -rf "$work"
+                    die "refusing the private folder $folder: its symbolic link $rel points to $target, which holds $label at $tree; remove the link, or point it at a folder that holds no checkout of the workspace or its projects"
+                fi
+            done <<< "$TREES"
+            queue+=("$target")
         done < "$work/links"
     done
     rm -rf "$work"

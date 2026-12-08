@@ -310,6 +310,21 @@ ln -s "$SANDBOX/outside-target" "$LF/clones"
 run "$WS" path
 check "a link outside every checkout: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
 rm "$LF/clones"
+# A link to a folder that holds a checkout: refused, naming the link the
+# user made and the checkout it holds (the checkout has no links of its own).
+mkdir -p "$SANDBOX/srcdir"
+gitq -C "$PROJ" worktree add --quiet "$SANDBOX/srcdir/demo-wt" -b feature/s >/dev/null 2>&1
+ln -s "$SANDBOX/srcdir" "$LF/clones"
+run "$WS" path
+check "a link to a folder holding a project worktree: refused, the link and the worktree named" \
+    "$([[ $RC -eq 2 && "$OUT" == *"symbolic link clones points to $SANDBOX/srcdir, which holds a work tree of the repository of the registered root 'demo'"* && "$OUT" == *"$SANDBOX/srcdir/demo-wt"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/clones"
+gitq -C "$PROJ" worktree remove --force "$SANDBOX/srcdir/demo-wt" >/dev/null 2>&1
+rmdir "$SANDBOX/srcdir"
+ln -s "$SANDBOX" "$LF/clones"
+run "$WS" path
+check "a link to a folder holding the workspace: refused" "$([[ $RC -eq 2 && "$OUT" == *"which holds the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/clones"
 # A chain: a link to an outside folder that holds a link into a checkout.
 mkdir -p "$SANDBOX/hop1"
 ln -s "$WS/.agent" "$SANDBOX/hop1/into-ws"
