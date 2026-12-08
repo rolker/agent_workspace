@@ -542,3 +542,27 @@ Merge of origin/main (0913da4b) checked: it brought in only #723's files (`docs/
 ### Findings
 - [ ] (suggestion) `timeout 180` sends TERM only and, as GNU timeout leaves the caller's process group, a cancelled run_script_tests.sh does not reach the make/pip/git under it; those run on into the removed sandbox until the 180 s deadline. Add `-k 10` and say in the comment that the group escape is bounded by the deadline (the same pattern as `timeout 20` in test_capture.sh and test_ros2_colcon.sh) — `.agent/scripts/tests/test_repos_manifest_install.sh:614`
 - [ ] (suggestion) `python3 -m venv` in `mk_real_ws` and the `import ensurepip` check run outside `real_env`, so the caller's PYTHONPATH, PYTHONHOME or user site still reach them (a ROS shell sets PYTHONPATH), unlike the installs and the `--version` read fixed last round; run both with the same isolation — `.agent/scripts/tests/test_repos_manifest_install.sh:661`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the first triage agent of this pull request, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #732 at `8972f88`
+**Sources**: 2 (Local Review @ `8972f88` (PR mode after the main merge, Gemini and Codex cross-model), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Still no pull-request reviews, conversation comments or inline comments; no check ran on the head (`validate.yml` never runs on a pull request). The merge of main and its Change log resolution were checked by the Local Review at `8972f88`, and nothing in them is open. That review's two suggestions are both in the test harness only, not in the Makefile or CI; I checked both against the code. Both are valid, and both are edge cases, not failures in ordinary use.
+
+- S1, timeout without `-k`. Confirmed. `REAL_DEADLINE=(timeout 180)` (line 614). GNU timeout (coreutils 9.4 here) puts itself and the command in their own process group unless `--foreground` is given. So a Ctrl-C or a cancelled run of the suite does not reach the make, pip or git under it. They run on, against a sandbox the EXIT trap is removing, until the 180-second deadline. That deadline sends TERM, and nothing ends one that ignores TERM. Only the cancel path is affected: a run that is not cancelled is unchanged, and the leftovers end by their own deadline. `-k 10` bounds the TERM-ignoring case; the comment should say that a cancel still leaves them running up to the deadline.
+- S2, venv creation and the ensurepip check outside the isolation. Confirmed in part. `python3 -m venv` (line 661) and `python3 -c 'import ensurepip'` (line 688) run without `real_env` or `-I`. The reviewer's ROS example does not bite, though. When venv bootstraps pip into the new environment, it already drops PYTHONPATH and PYTHONHOME (`venv.EnvBuilder._call_new_python`, gh-98251, checked on Python 3.12.3), and a venv's own Python reads no user site. What remains: a module named `venv` or `ensurepip` on the caller's PYTHONPATH (those entries precede the standard library) would shadow these two commands. The likely result is a SKIP or FAIL, not a wrong pass. It is worth fixing for consistency with the rest of the harness: `python3 -I` on both lines is enough.
+
+### Findings
+- [ ] (suggestion, Local Review @ `8972f88`) `timeout 180` sends TERM only, and GNU timeout leaves the caller's process group. So a cancelled suite run leaves the make, pip and git under it running into the removed sandbox until the 180-second deadline. Use `timeout -k 10 180`, and say in the comment above it that a cancel's leftovers last until the deadline. Edge case: the cancel path only — `.agent/scripts/tests/test_repos_manifest_install.sh:614`
+- [ ] (suggestion, Local Review @ `8972f88`) `python3 -m venv` in `mk_real_ws` and the `import ensurepip` check run without isolation. venv already drops PYTHONPATH and PYTHONHOME for its pip bootstrap, so only a `venv` or `ensurepip` module on the caller's PYTHONPATH could shadow them. Run both as `python3 -I`, as the probe and the metadata read do. Edge case — `.agent/scripts/tests/test_repos_manifest_install.sh:661,688`
+
+### False positives
+None.
