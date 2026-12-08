@@ -438,3 +438,23 @@ Checked: the four unset-home refusals (linked worktree / not a repository's top,
 **Decision**: address
 
 Fix the five open findings, each code fix with a test. The out-of-scope item (an unreadable registry file reads as empty, older code) goes to the owner as a proposed follow-up issue.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 17:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `6b26306`
+**Addressed**: Integrated Review at `979abcf` (2026-12-08 16:58 -05:00)
+**Commits**: 48f26bc, 8a45f90, 08a486f, 0845198, 6b26306
+
+### Actions
+- [x] onboard-project question d sources the helper before the `cd` (`(source "$WS_ROOT/..." && cd <distro-folder> && records_home_root)`), so a `WS_ROOT` of `.` still finds it; test runs that form from the workspace with `WS_ROOT=.` and checks the skill text — `.claude/skills/onboard-project/SKILL.md`
+- [x] `_wpd_is_linked_worktree` resolves `--git-dir` and `--git-common-dir` from inside the path without `--path-format` and returns 2 when git cannot answer; both callers refuse on 2 ("git could not tell"); tests with a git wrapper lacking `--path-format` (linked worktrees still refused, a main checkout still taken) and one failing on `--git-common-dir` (unset and home_repo-set cases refused) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] `_WPD_SCRIPT_DIR` is computed with `CDPATH=''`; test sources the helper by a relative path with CDPATH naming a decoy `.agent/scripts` — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] From a parent root's own folder, the default instance's adapter runs with `--from` the instance's root; test records the stub adapter's arguments from the parent root and from inside the instance; design Worktrees text and a change-log row updated (`wc -l docs/design.md` = 1732, the row's count) — `.agent/scripts/_resolve_work_plans_dir.sh`, `docs/design.md`
+- [x] The `home_repo` validator refuses `..` anywhere, as parent= and default_instance= do, and its message says so; test adds `pkg..core` and `a..` to the refused forms — `.agent/scripts/_project_registry.sh`
+
+Out-of-scope item (unreadable registry reads as empty) left alone, as the Checkpoint directs.
+
+Each new test failed on the old code (checked by running the suite against the HEAD copy before each fix). Suites, each on its own at 4 jobs: test_resolve_work_plans_dir.sh 100 passed, 0 failed; test_project_file.sh 933/0; test_project_registry.sh 423/0; test_ros2_colcon.sh 1921 passed, 0 failed, 0 skipped; test_ros2_colcon_test_limits.sh 268 passed, 0 failed, 1 skipped (pytest-timeout not importable); test_skill_paths.sh 298/0; test_design_anchors.sh 82/0; test_adapter.sh 267/0; test_capture.sh 41/0; test_ci_wait_setting.sh 50/0; test_cross_model_review.sh 891/0; test_discover_governance.sh 32/0; test_dispatch_phase.sh 244/0; test_fresh_clone_no_project.sh 26/0; test_gh_create_issue.sh PASS 88 FAIL 0; test_gh_create_pr.sh PASS 113 FAIL 0; test_issue_review_entry.sh 6/0; test_merge_pr_gate.sh 259/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 138/0; test_package_issue_loop.sh 238/0; test_precommit_hook_path.sh 19/0; test_project_documents.sh 204/0; test_pr_status.sh 3/0; test_records_write_gate.sh 68/0; test_session_start_layer.sh 74/0; test_sitrep_checks.sh 312/0; test_sitrep_root.sh 94/0; test_status_line.sh 78/0; test_user_tier_guard.sh 69/0; test_validate_workspace_stale.sh 126/0; test_worktree_create.sh PASS 120 FAIL 0; test_worktree_enter_stderr.sh 35/0; test_worktree_main_root.sh 250/0; test_worktree_remove.sh 151/0.
