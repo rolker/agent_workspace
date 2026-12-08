@@ -147,3 +147,54 @@ Revise the plan per the Plan Review's six must-fixes and its directions, and the
 **Plan**: `.agent/work-plans/issue-393/plan.md` at `57ed8dd3`
 
 Revision per the Plan Review: a write rule per records combination (the guard admits a looked-up records root), `plan-sha` for untracked records as a content hash, the stated limit that outside or untracked records cannot merge through `merge_pr.sh` until #727, `_bookkeeping.sh` and `progress_read.py` named as callers (no change), the right refusal test suites, project root mapping through `registry_resolve_session_dir`, the outside layout keeping `.agent/work-plans/issue-N/`, and an idempotent exclude write.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `57ed8dd3`
+**Branch**: `feature/issue-393`
+
+Second review, of the revision. Scope as narrowed by the owner (records lookup only; #727 and #726 out). Host decision taken as given, for the owner's veto: for untracked records `plan-sha` prints a content hash of plan.md, with a note saying which kind it printed.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Mechanisms 1 and 3 and the one rule, single-repository shape; two pull requests (refactor, then settings). |
+| Issue alignment | Needs work | Serves: "Light touch on projects (records outside a project that wants no footprint) and Flexibility, under `docs/design.md#worktrees` (Target)" (anchor exists). The earlier six must-fixes are addressed in text, but the write rule does not cover (outside, untracked), the zero-footprint default (finding 1). |
+| File targeting | Needs work | `plan-task`'s own commit of plan.md is missing (finding 2); three scripts that cite `PROJECT_RECORDS_LOOKUP_ISSUE` or test exit 3 are missing (finding 4). |
+| Consequences | Needs work | Findings 1 to 3. |
+| Principle alignment | Needs work | "Verify before claiming": the `wt_ensure_exclusion` and `plan-sha` shape claims do not quite match the code (minor points); a registry read failure falls back silently (finding 3). |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked and confirmed: `registry_resolve_session_dir` (`_project_registry.sh` 724) exists, and the default worktrees directory is `<project>/worktrees` (`registry_worktree_dir` 665-686), so an issue worktree maps to its project; `_bookkeeping.sh` 239; `cmd_plan_sha` refuses an uncommitted or untracked plan (`review_progress.sh` 766-771); `project_setting.sh` exit 3 (63-87, 282); `work-plans-not-ignored` (`project_integration_audit.sh` 897); `--git-path info/exclude` is the common dir, so the line is shared by the clone's worktrees; `merge_pr.sh` builds the literal path at 1105, 1304-1312, 1386, 1515 and 1537.
+
+### Findings
+
+1. **[Consequences]** The write rule does not cover (outside, untracked). The plan calls its location "the records clone ... (on its current branch)", but an untracked outside location need not be a git checkout: the provisional default is the sibling `<clone>-records` (`project_records_default`), and the design allows untracked records under the workspace's ignored scratchpad, which sits inside the workspace checkout on its default branch. `_wpd_write_guard` refuses a path in no git checkout as its first check, `records_path --write`'s named-versus-physical check needs a git top, and `records_dir` refuses a non-git dir; for a folder inside another checkout, "the checkout holding the path" is the workspace, not the records root. Resolution: define the records root for (outside, untracked) as a directory (git or not), have `records_dir` and the write guard admit the looked-up root by its physical path rather than by checkout top, and test a non-git folder and a folder inside another checkout in `test_records_write_gate.sh`.
+2. **[File targeting]** `plan-task` commits the plan itself: `.claude/skills/plan-task/SKILL.md` 350-353 runs `git add "$WORK_PLANS_DIR/plan.md"` and `git commit` in the worktree. With (project, untracked) the path is ignored (`git add` refuses it); with (outside, *) it is outside the worktree's repository. The same text says `plan-sha` "never a blob SHA" and "refuses an uncommitted plan". The plan names only `progress_append.sh` and `persist` for skipping the commit, and its acceptance scenario runs "plan" against an outside project. Resolution: name plan-task's commit step (and any other skill that commits records, found by search) with its behaviour per tracking (no commit for untracked, commit in the records clone for repo), and update its `plan-sha` text.
+3. **[Consequences]** The project lookup can fall back silently. The plan has `records_root` call `registry_resolve_session_dir "$WS_ROOT" <checkout>` and give "today's answer" when no entry owns the checkout. The registry is per machine and lives only in the main workspace checkout (`project_setting.sh` 112-121 and `session_root.sh` 105-107 both read it from there); run from a workspace worktree, `$WS_ROOT` has no registry, every project looks unregistered, and records go into the issue worktree against the settings. The function also returns 2 on a registry parse error. Resolution: say the registry is read from the main checkout, and that a parse error (2) refuses rather than falling back; test both.
+4. **[File targeting]** Removing `PROJECT_RECORDS_LOOKUP_ISSUE` and the exit-3 meaning reaches three scripts the plan does not list: `dashboard.sh` 204-209 (tests rc 3, cites the variable), `registration_verify.sh` 126-133 (same), and `register_project.sh` 1203 (its refusal cites the variable). Resolution: list them in Files to Change with what each becomes, rather than leaving them to a build-time grep.
+
+Minor:
+- `wt_ensure_exclusion` is defined in `_worktree_helpers.sh` 267-287 (worktree_create.sh 986 calls it). It is idempotent (`grep -qxF` before appending) but silently does nothing for a non-git root, an unregistered name or a parent; the plan's notice, and adding the line "when the records are first written", are new behaviour. Name which script adds the line at first write (it is not in Files to Change).
+- `merge_pr.sh`: the Files row says "cleanup keeps untracked records", which contradicts the refusal up front; and "(project, project, tracked)" is not a combination name (the pair is location, tracking = project, project). The refusal must leave workspace PRs (no registry entry) passing; test that.
+- `plan-sha` prints `%h` (abbreviated), so a 40-hex `git hash-object` is not "the same shape"; say what length is printed and check that `round`, `persist` and dispatch compare it as they do a commit SHA.
+- `progress_append.sh`'s replay guard (121-147) treats "nothing staged" as "already committed"; for untracked records say how a re-run behaves (no duplicate entry, exit 0).
+- `records-two-places` checks the project root only (`project_integration_audit.sh` 904, 908), not issue worktrees; say where step 5's stray copy is planted.
+
+### Summary
+
+The revision answers the earlier six must-fixes, and what it says about `merge_pr.sh` holds against the code. Four gaps remain. The zero-footprint default (outside, untracked) is still refused by the write guard. plan-task commits the plan by hand. The registry lookup can fall back silently to the worktree path. And three scripts that cite the constant being removed are not listed.
+
+### Recommended Actions
+
+- [ ] Define the (outside, untracked) records root as a directory, git or not, and admit it by physical path in `records_dir` and the write guard; test a non-git folder and a folder inside another checkout.
+- [ ] Name plan-task's `git add`/`git commit` of plan.md (and any other records committer) with per-tracking behaviour, and update its `plan-sha` text.
+- [ ] Read the registry from the main workspace checkout and refuse on a registry parse error; test both.
+- [ ] Add `dashboard.sh`, `registration_verify.sh` and `register_project.sh` to Files to Change.
