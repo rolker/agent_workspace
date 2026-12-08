@@ -150,3 +150,13 @@ Optional finding 1 (citations on the Now block's third bullet) is taken as a dir
 ### Findings
 - [ ] (suggestion) Proposed private-folder default `~/.local/share/agent_workspace/private/<root name>/` is "outside every repository" only while `~` is not a git worktree; Path 5 contemplates `~` as a project root. Owner's call whether the design should require the resolved folder (default or configured) to be outside any git worktree. Codex rated must-fix; lead demoted because it questions an owner-approved Proposed decision, not text accuracy — `docs/design.md:1348`
 - [ ] (suggestion) The Now block carries two SKILL.md citations beyond the approved text (commit 8f9b7151); confirm the owner is fine with the added citations — `docs/design.md:1325`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: pre-push review approved, no must-fix)
+**After**: publish
+**Decision**: publish
+
+Host fix before publish (e63fc019): the Now block's third bullet now names research's rule to draft a full report somewhere a project keeps private when its rules call for it, which the reviewer found the bullet contradicted; change-log line count updated to 1685. Suggestion 1 (the proposed default folder is inside a repository if the home folder itself is one) goes to the owner as a design question. Suggestion 2 (the two citations added in 8f9b7151) is listed for his veto.
