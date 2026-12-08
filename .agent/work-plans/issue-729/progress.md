@@ -82,3 +82,11 @@ issue: 729
 **Decision**: proceed
 
 The plan takes the Issue Review's actions: one helper script that resolves the private folder and private list, called by the skills, with a leak test using a marker string; one named setting key in both places, with the per-type unused-settings lists handled; the full consequences list; the resolver refuses a folder inside a git work tree, tested with the other cases; indirect leaks (commit messages, branch names, PR bodies, the sit-rep digest-date read) covered. Host decisions for the owner's veto: (1) landing order: #393 (records lookup) lands first and this issue adds its key to that list, so the host holds implementation until #393's first pull request merges; (2) "ask once" in a dispatched or unattended run: the item is treated as private and nothing public is written; (3) whether a private-only run needs a worktree is settled in #728, which changes the same allowlist; the AGENTS.md line stays the owner's.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-729/plan.md` at `0f2e49c0`
+
+One `private_folder` key (workspace settings.local and projects.d, every type reads it; absolute or `~/` only), one helper `private_folder.sh` (path with default `~/.local/share/agent_workspace/private/<root name>/`, refuses a folder inside a git work tree or registered root, creates it 700; is-private; add) with tests, the research, inspiration-tracker and brainstorm flows for private items (ask once, unattended means private, no worktree for a private-only write), a knowledge note for the public-write rule, a workspace pre-commit and PR-body backstop that refuses private source names, and the design Target-to-Now move. Implementation waits for #393's first PR and #725.
