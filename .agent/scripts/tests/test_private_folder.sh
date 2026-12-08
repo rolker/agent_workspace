@@ -282,6 +282,27 @@ rm "$LF/sub/research_digest.md"
 ln -s "$SANDBOX/outside-target" "$LF/clones"
 run "$WS" path
 check "a link outside every checkout: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/clones"
+# A chain: a link to an outside folder that holds a link into a checkout.
+mkdir -p "$SANDBOX/hop1"
+ln -s "$WS/.agent" "$SANDBOX/hop1/into-ws"
+ln -s "$SANDBOX/hop1" "$LF/clones"
+run "$WS" path
+check "a two-level chain (a linked outside folder holding a link into the workspace): refused" \
+    "$([[ $RC -eq 2 && "$OUT" == *"$SANDBOX/hop1/into-ws (reached through a linked folder)"* && "$OUT" == *"the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+# Three levels: the private folder links to hop2, which links to hop1.
+rm "$LF/clones"
+mkdir -p "$SANDBOX/hop2"
+ln -s "$SANDBOX/hop1" "$SANDBOX/hop2/next"
+ln -s "$SANDBOX/hop2" "$LF/clones"
+run "$WS" path
+check "a three-level chain into the workspace: refused" "$([[ $RC -eq 2 && "$OUT" == *"into-ws"* ]]; echo $?)" "rc=$RC out=$OUT"
+# A loop of links outside every checkout ends, and is accepted.
+rm "$SANDBOX/hop1/into-ws"
+ln -s "$SANDBOX/hop2" "$SANDBOX/hop1/back"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" timeout 30 bash "$PF" path 2>&1)" || RC=$?
+check "a loop of links outside every checkout: ends, accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+rm -rf "$SANDBOX/hop1" "$SANDBOX/hop2"
 rm -rf "$LF"
 # The private folder is itself a symbolic link to a folder elsewhere: the
 # links inside it are still checked.

@@ -64,7 +64,9 @@
 # compared, so a worktree of either, wherever it lives, is refused too; a
 # root registered as a subfolder of a repository is compared with that
 # repository). A symbolic link inside the
-# folder whose target lies in such a place is refused by the same rules. A folder that is a git
+# folder whose target lies in such a place is refused by the same rules
+# (the target resolved fully, and a link to an outside folder followed, so
+# a chain of links into a checkout is refused too). A folder that is a git
 # repository of its own, a private one for example, or that is inside an
 # unrelated repository, is accepted. A separate repository nested inside
 # the workspace's work tree is refused by the path rule (`git add -A` there
@@ -258,25 +260,47 @@ check_location() {
 # Refuse a symbolic link inside <folder> that points into the workspace's
 # or a registered root's repository: material written through it (a digest,
 # a clone) would land in a checkout, past check_location, which checks the
-# folder only. A link to a directory is checked as a link, not followed.
+# folder only. A link's target is resolved fully (readlink -m: a link to a
+# link is followed to its end). A link to a folder outside every checkout
+# is followed, and the links in that folder are checked the same way, so a
+# chain of links through outside folders into a checkout is refused too;
+# each folder is read once (by its pwd -P path), so a loop of links ends.
 # The folder itself may be a symbolic link (-H follows it, and only it).
 check_links() {
-    local folder="$1" link target rel links rc=0
-    # find's status is checked: a folder it cannot list is not taken for
-    # one with no links.
+    local folder="$1" dir pdir link target rel links rc i=0
+    local -a queue=("$folder")
+    local -A visited=()
     links="$(umask 077 && mktemp)" || die "cannot create a temporary file"
-    find -H "$folder" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
-    if [[ "$rc" -ne 0 ]]; then
-        rm -f "$links"
-        die "cannot list $folder to check its symbolic links"
-    fi
-    while IFS= read -r -d '' link; do
-        target="$(readlink -m -- "$link")" || { rm -f "$links"; die "cannot resolve the link $link"; }
-        rel="${link#"$folder"/}"
-        ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
-            "remove the link, or point it outside every repository of the workspace and its projects" ) \
-            || { rm -f "$links"; exit 2; }
-    done < "$links"
+    while [[ "$i" -lt "${#queue[@]}" ]]; do
+        dir="${queue[$i]}"
+        i=$((i + 1))
+        pdir="$(phys "$dir")" || { rm -f "$links"; die "cannot resolve $dir to check its symbolic links"; }
+        [[ -z "${visited[$pdir]:-}" ]] || continue
+        visited[$pdir]=1
+        # find's status is checked: a folder it cannot list is not taken
+        # for one with no links.
+        rc=0
+        find -H "$dir" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
+        if [[ "$rc" -ne 0 ]]; then
+            rm -f "$links"
+            if [[ "$dir" == "$folder" ]]; then
+                die "cannot list $folder to check its symbolic links"
+            fi
+            die "cannot list $dir (reached through a symbolic link in the private folder $folder) to check its symbolic links"
+        fi
+        while IFS= read -r -d '' link; do
+            target="$(readlink -m -- "$link")" || { rm -f "$links"; die "cannot resolve the link $link"; }
+            if [[ "$link" == "$folder"/* ]]; then
+                rel="${link#"$folder"/}"
+            else
+                rel="$link (reached through a linked folder)"
+            fi
+            ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
+                "remove the link, or point it outside every repository of the workspace and its projects" ) \
+                || { rm -f "$links"; exit 2; }
+            [[ ! -d "$target" ]] || queue+=("$target")
+        done < "$links"
+    done
     rm -f "$links"
 }
 
