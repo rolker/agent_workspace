@@ -56,3 +56,13 @@ issue: 723
 - [ ] Add a clause to the change-log row noting the new section is 67 lines, past the 60-line prompt, with the detail in the issues, as earlier rows do; or trim the section.
 - [ ] Keep the `AGENTS.md` line change out of draft PR #725 and ask the owner in #728 before editing it.
 - [ ] When #393 lands, revisit the line "until that lands, a project whose root is not a git repository keeps no public digest" and move it to Now or delete it.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the actions keep the scope of the docs change)
+**After**: issue-actions
+**Decision**: proceed
+
+The plan describes the docs change already on this branch (PR #725), plus: the change-log row says the section is past the 60-line prompt with the detail in the implementation issues; the design's citation of the home repository points at #726, where that decision now lives, not #393; the AGENTS.md line stays out of this pull request (it is #728's, on the owner's approval). Revisiting the "until that lands" line belongs to #726 and #728.
