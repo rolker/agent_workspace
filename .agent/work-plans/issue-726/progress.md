@@ -319,3 +319,13 @@ Publish. Round 2's five suggestions (clear inherited GIT_DIR and GIT_WORK_TREE a
 - [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Onboarding question d's `list` check on a multi-distro root always shows the adapter's refusal; say so or verify from the distro folder — `.claude/skills/onboard-project/SKILL.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: open findings; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix all five open findings, each with a test where it is code. For finding 2, make the two cases consistent: an unset home_repo on a root registered at a linked worktree refuses the same way a set one does, naming the setting, unless the design's rule says otherwise; say which in the entry.
