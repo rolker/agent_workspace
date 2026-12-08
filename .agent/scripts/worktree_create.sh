@@ -681,6 +681,22 @@ resolve_worktree_repos() {
     done <<< "$REPO_LINES"
 }
 
+# The --workflow scaffold's records gate (issue 393): sets PROGRESS_FILE to
+# the place the records lookup puts the issue's progress.md, in the issue's
+# own checkout (issue_checkout_of; a package worktree's owning repository),
+# after that path passes the write gate (records_path --write, which refuses
+# a symlink on the way). Returns 1 on a refusal, the reason on stderr. A package worktree runs it
+# before its rollback trap is disarmed, so a refusal rolls the worktree back.
+wf_progress_gate() {
+    # shellcheck source=_resolve_work_plans_dir.sh
+    source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+    local checkout
+    checkout=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") || return 1
+    PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$checkout") || return 1
+    records_path --write "$PROGRESS_FILE" "$checkout" >/dev/null || return 1
+}
+PROGRESS_FILE=""
+
 # A project root that is not a git repository (issue 503): its repositories
 # are resolved and checked now, before the issue lookup and any gh call, so
 # a single-repository project (its one repository is the root) is refused
@@ -1228,6 +1244,14 @@ TEST_EOF
         fi
     fi
 
+    # The --workflow scaffold's records gate runs while the trap is still
+    # armed: a refusal rolls the worktree back, so a retry is not stopped at
+    # "Worktree already exists". The scaffold below writes to PROGRESS_FILE.
+    if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ] && ! wf_progress_gate; then
+        echo "Error: progress.md (workflow: $WORKFLOW) cannot be initialized: the records lookup refused (see above). The worktree is rolled back." >&2
+        exit 1
+    fi
+
     # The worktree is now fully valid — disarm. A failure anywhere later in
     # this script (e.g. --plan-file draft-PR creation) must not roll it back.
     trap - ERR EXIT
@@ -1299,16 +1323,13 @@ fi
 # where the records lookup puts it (issue 393): in the issue's own checkout,
 # which for a package worktree is the owning repository's (issue_checkout_of),
 # not the worktree's top folder. That checkout was checked to exist before
-# anything was made (above). The path passes the write gate (records_path
-# --write) before anything is written, so a symlink on the way is refused,
-# and a progress.md the branch already has (a resumed issue's timeline) is
-# kept, never overwritten.
+# anything was made (above). The path passes the records gate
+# (wf_progress_gate) before anything is written, so a symlink on the way is
+# refused, and a progress.md the branch already has (a resumed issue's
+# timeline) is kept, never overwritten. A project worktree
+# ran the gate already, before its rollback trap was disarmed.
 if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
-    # shellcheck source=_resolve_work_plans_dir.sh
-    source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
-    if ! _PROGRESS_CHECKOUT=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") \
-        || ! PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$_PROGRESS_CHECKOUT") \
-        || ! records_path --write "$PROGRESS_FILE" "$_PROGRESS_CHECKOUT" >/dev/null; then
+    if [ -z "$PROGRESS_FILE" ] && ! wf_progress_gate; then
         echo "Error: the worktree $WORKTREE_DIR was created, but progress.md (workflow: $WORKFLOW) was not initialized: the records lookup refused (see above)." >&2
         exit 1
     fi

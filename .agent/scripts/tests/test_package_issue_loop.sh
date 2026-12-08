@@ -1272,7 +1272,6 @@ git clone -q -b pinned "git@github.com:owner/pkg_a.git" "$seed18"
 mkdir -p "$seed18/.agent/work-plans/issue-43"
 ln -s ../../../README.md "$seed18/.agent/work-plans/issue-43/progress.md"
 git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 43 symlinked timeline" && git -C "$seed18" push -q origin pinned
-rm -rf "$seed18"
 
 rc=0; create --issue owner/pkg_a#40 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
 C40="$H/worktrees/issue-demo-owner-pkg_a-40"
@@ -1291,10 +1290,18 @@ check "workflow: an existing timeline on the owning branch is kept, not overwrit
     "rc=$rc $(cat "$P42" 2>&1) $(cat "$SANDBOX/create.log")"
 
 rc=0; create --issue owner/pkg_a#43 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
-A43="$H/worktrees/issue-demo-owner-pkg_a-43/l1_ws/src/pkg_a"
-check "workflow: a symlinked progress.md is refused by the write gate, and its target is not written" \
-    "$([[ "$rc" -ne 0 && "$(cat "$A43/README.md")" == "pkg_a" && -z "$(git -C "$A43" status --porcelain)" \
-          && "$(cat "$SANDBOX/create.log")" == *"was not initialized: the records lookup refused"* ]]; echo $?)" \
+check "workflow: a symlinked progress.md is refused by the write gate, and the worktree and its new branches are rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-43" \
+          && -z "$(git -C "$PKG_A_HOSTED" branch --list 'feature/issue-43')" \
+          && -z "$(git -C "$PKG_B_HOSTED" branch --list 'feature/pkg_a-issue-43')" \
+          && -z "$(git -C "$PKG_A_HOSTED" status --porcelain)" \
+          && "$(cat "$SANDBOX/create.log")" == *"cannot be initialized: the records lookup refused"*"rolling back"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+rc=0; create --issue owner/pkg_a#43 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a retry after that refusal reaches the same gate, not \"Worktree already exists\"" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-43" \
+          && "$(cat "$SANDBOX/create.log")" != *"Worktree already exists"* \
+          && "$(cat "$SANDBOX/create.log")" == *"cannot be initialized: the records lookup refused"* ]]; echo $?)" \
     "rc=$rc $(cat "$SANDBOX/create.log")"
 
 rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --package-repos pkg_b --workflow standard || rc=$?
