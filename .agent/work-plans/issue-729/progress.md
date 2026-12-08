@@ -599,3 +599,13 @@ Checked the eight fix commits (64898b8f..3c5edcbe, 3ebac13f) against the handoff
 - [ ] (suggestion, Local Review @ `59d333e`) `docs/design.md` says the folder lookup refuses "only" a folder inside a repository; it also refuses a folder another root uses and the link cases, so drop "only" or name them — `docs/design.md:1337`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 17:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two open findings in this PR's own code; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix both: the link check reads the registry and each root's repository once per run and skips link targets inside the private folder (with a timing check in the entry); the design line no longer says "only" and names the other refusals.
