@@ -436,3 +436,31 @@ F1 (Makefile:300): add one line to the Makefile comment saying a worktree branch
 - `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
 - Makefile change is a comment only; it has no suite of its own under the rule.
 - Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass's scratch is removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 14:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (the round-1 reviewer of this branch, resume 3 of 3)
+
+**PR**: #732 at `5e37f9f4`
+**Depth**: Deep (reason: whole-PR classification, 900+ changed lines and the CI workflow; fix-round re-review after the cold read, same tier)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Both suggestions of the Integrated Review at `a0d5cb0` are closed:
+- The Makefile comment above the pin recipe now says that a worktree branched before this change runs the git-tag recipe against the shared venv and stamp. A fresh Claude adversarial check confirmed each claim against main's old recipe. The pin, stamp and venv are all under WS_ROOT; the old probe forces a PyPI copy over to the tag; FORCE plus the new probe moves it back.
+- `real_state` runs `repos-manifest --version` through `real_env`. The timeout wrapper cannot turn a failure into a pass: on timeout the output is empty, the exit is 124, and the compared string no longer matches.
+
+Outside reviewers: Gemini and Codex both ran and completed. No new finding of substance; each point was weighed and not filed:
+- Repeats of points already decided: Codex's configured-index and old-worktree-stamp must-fixes, the second now documented in the Makefile comment by the host's decision; Codex's `v` prefix and epoch point, documented in the probe comment by the host's decision; Gemini's plan deviation, the editable copy that answers force, justified and tested.
+- A false positive: Gemini's line-count doubt. design.md has 1616 lines, as its change-log row says.
+- Too small to file:
+  - Codex: cases (c) and (e) need a git tag at each future pin. Releases come from tags, so the dependency holds.
+  - Gemini: real_make failure messages show the start of make's output rather than its end.
+  - Gemini: the .pth name assumes setuptools. Round 2 confirmed the 0.2.0 sdist builds with setuptools, and a change of build backend would fail the test loudly.
+
+Verified at `5e37f9f4`: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases ran); test_validate_workflow.sh 32 passed, 0 failed; shellcheck --severity=warning clean on the test file. The pull request has no reviews or comments, and no checks ran: validate.yml does not run on pull requests.
+
+### Findings
+- [ ] No issues found. LGTM.
