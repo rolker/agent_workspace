@@ -551,3 +551,13 @@ None open.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 11:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "1, but not squash": merge pull request 719 with a merge commit. merge_pr.sh merges with --merge (a merge commit), which is what he asked; the dialog's "squash-merges" wording was the host's error.
