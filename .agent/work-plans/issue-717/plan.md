@@ -10,22 +10,21 @@ https://github.com/rolker/agent_workspace/issues/717
 
 ## Approach
 
-1. **Rule** — in the pre-skip block, after `probe_card`, when the check `needs` model and the probe left `CARD_NOTE` because the command ran and failed (nonzero exit, or no number), set `R_STATUS=skipped`, `R_REASON="card not usable: $CARD_NOTE"` (note keeps the probe's first line, e.g. `card probe failed (exit 9): NVIDIA-SMI has failed ...`). `R_CARD` still records the note. Add a distinct return/variable (`CARD_FAILED=1`) from `probe_card` so an empty `background_card_command` stays "not busy" (a visible misconfiguration; the owner may use the probe off on purpose) and is not skipped. This settles the issue's "other causes" question: any failed probe skips model checks; only an unset command means not busy.
-2. **Card-only checks** (`needs: card`, no model) keep running as today when the probe fails, as the issue says "model checks are skipped" (host decision, for the owner's veto).
-3. **Sit-rep** — `sitrep_background.sh` already prints a skipped check's reason (cut at 300 chars). Verify the reason text is not cut for a realistic nvidia-smi line (note is one line; check length with a long first line) and that the sit-rep shows it in words; if the existing output only says the status with a reason column, add a wording line "Nightly checks: <reason>; model checks skipped" only if the existing format does not already show it. Decide while reading the file; keep to the existing output shape.
-4. **Tests** — `.agent/scripts/tests/test_background_checks.sh` `test_model_and_card`: keep the broken-card case for `cardcheck` (ran, note recorded); add a model check with a failing probe (skipped, reason contains `card probe failed (exit 9)`, `.card` recorded), a probe printing no number (model check skipped), and an empty command (model check still runs, not busy). `.agent/scripts/tests/test_sitrep_background.sh`: a skipped result with the long driver reason shows in full in the sit-rep line.
-5. **Consequences** — update the "taken as not busy" rule in: header comment and the `probe_card` comment of `background_checks.sh`, `.agent/knowledge/background_checks.md` (pre-skip list line ~99 and results.json note ~631), `.agent/settings.local.example` (`background_card_command`), `docs/design.md#background-checks` (line ~1217 pre-skip list).
-6. **Overlap** — #648 (runner suggestions, open) was checked by title only; re-read its body for `probe_card` before editing and rebase if touched.
+1. **Rule** — in the pre-skip block, after `probe_card`, when the check `needs` model and the probe ran and failed (nonzero exit, or no number), set `R_STATUS=skipped` and `R_REASON` to the probe's note without repeating itself, e.g. `card not usable (exit 9): <first output line>`. `R_CARD` still records the note. `probe_card` gets a distinct flag (`CARD_FAILED=1`) so a `background_card_command` set to an empty value stays "no probe, not busy" and is not skipped.
+2. **Unset key** — an unset `background_card_command` falls back to `DEFAULT_CARD_COMMAND` (nvidia-smi), so its failure skips model checks like any other probe failure, exit 127 (no nvidia-smi on a machine with no NVIDIA tooling) included. Behaviour change, named in the PR and the docs: such a machine ran its model checks before and now skips them until it sets `background_card_command=` (empty value), the way to run model checks with no card probe. Only a key set to an empty value means no probe, not busy (host decision, for the owner's veto).
+3. **Card-only checks** (`needs: card`, no model) keep running when the probe fails, as the issue says "model checks are skipped" (host decision, for the owner's veto).
+4. **Sit-rep** — no change to `sitrep_background.sh` or the sit-rep skill: the reason already goes through `background_check=` (cut at 300) and renders as "Nightly check <name>: skipped: <reason>"; the new reason is well under 300. Only a test is added.
+5. **Tests** — `.agent/scripts/tests/test_background_checks.sh` `test_model_and_card`: keep the broken-card case for `cardcheck` (ran, note recorded); add a model check with a failing probe (skipped, reason carries `exit 9`, `.card` recorded), a probe command that does not exist (exit 127, model check skipped, reason carries the exit), a probe printing no number (skipped), and a key set to an empty value (model check runs, not busy). `.agent/scripts/tests/test_sitrep_background.sh`: a skipped result with the long driver reason shows in full in the sit-rep line.
+6. **Consequences** — update the "taken as not busy" rule in: header comment and the `probe_card` comment of `background_checks.sh`, `.agent/knowledge/background_checks.md` (pre-skip list line ~99 and results.json note ~631; document the empty value and the behaviour change), `.agent/settings.local.example` (`background_card_command`: document that an empty value runs model checks with no card probe), `docs/design.md#background-checks` (line ~1217 pre-skip list).
 
 ## Files to Change
 
 | File | Change |
 |------|--------|
 | `.agent/scripts/background_checks.sh` | probe failure flag; model checks skipped with the probe's first line; comments |
-| `.agent/scripts/tests/test_background_checks.sh` | failing-probe, no-number, empty-command cases for model checks |
+| `.agent/scripts/tests/test_background_checks.sh` | failing-probe, exit-127, no-number, empty-value cases for model checks |
 | `.agent/scripts/tests/test_sitrep_background.sh` | full driver reason shown |
-| `.agent/scripts/sitrep_background.sh` | only if the reason is cut or not shown in words |
-| `.agent/knowledge/background_checks.md`, `.agent/settings.local.example`, `docs/design.md` | the new pre-skip rule |
+| `.agent/knowledge/background_checks.md`, `.agent/settings.local.example`, `docs/design.md` | the new pre-skip rule; the empty value; the behaviour change |
 
 ## Prior Art
 
@@ -37,7 +36,7 @@ Trust, control and information (README workspace goals); `docs/design.md#backgro
 
 ## Design Picture
 
-Changes `docs/design.md#background-checks`: the pre-skip list gains the failed card probe for model checks, and the "probe failure is not busy" rule narrows to an unset command. Updated in the same PR.
+Changes `docs/design.md#background-checks`: the pre-skip list gains the failed card probe for model checks, and the "probe failure is not busy" rule narrows to a key set to an empty value. Updated in the same PR.
 
 ## Principles Self-Check
 
@@ -46,7 +45,7 @@ Changes `docs/design.md#background-checks`: the pre-skip list gains the failed c
 | Trust, control and information | The real cause reaches the sit-rep as the skip reason |
 | A safeguard has to earn its cost | No run spent on three 120 s timeouts |
 | A change includes its consequences | Step 5 lists every place stating the old rule |
-| Test what breaks | Failing, no-number, empty-command and card-only cases covered |
+| Test what breaks | Failing, exit-127, no-number, empty-value and card-only cases covered |
 | Enforce as simply as possible | No parsing of driver text; exit/number only |
 
 ## ADR Compliance
@@ -65,8 +64,8 @@ Changes `docs/design.md#background-checks`: the pre-skip list gains the failed c
 
 ## Open Questions
 
-- Should an empty `background_card_command` also skip model checks? Plan keeps it as not busy (no probe configured).
-- Card-only checks keep running when the probe fails; owner may veto.
+- Settled by the host, listed for the owner's veto: an unset key runs nvidia-smi and its failure skips model checks (behaviour change for machines with no NVIDIA tooling); only an empty value means no probe, not busy.
+- Card-only checks keep running when the probe fails.
 
 ## Estimated Scope
 
