@@ -493,6 +493,22 @@ test_records_owner() {
     assert_contains "that refusal says it is not a repository's top" "its root $t/rcsub/in is not the top of a git repository" "$out"
     assert_contains "and how to set home_repo" "project_setting.sh set rcin home_repo=<repo>" "$out"
 
+    # A root that cannot be resolved by the time the path is compared with
+    # it is refused: an empty root would make the containment pattern "/*",
+    # which a checkout outside the root matches. A stub adapter removes the
+    # root as it runs and lists a repository outside it.
+    mkdir -p "$t/gone" "$ws/.agent/projects.d"
+    git init -q -b main "$t/ext"
+    printf 'gone ros2_colcon %s\n' "$t/gone" >> "$reg"
+    printf 'home_repo=ext\n' > "$ws/.agent/projects.d/gone"
+    printf '#!/bin/bash\nrmdir %q\necho "ext:%s"\n' "$t/gone" "$t/ext" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    rc=0; out=$( cd "$t" && source "$H" && records_home_root "$t/gone" 2>&1 ) || rc=$?
+    assert_eq "a root gone before the comparison: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says the root cannot be resolved" "the root $t/gone cannot be resolved" "$out"
+    assert_not_contains "the outside checkout is not the answer" "$(printf '\n%s' "$t/ext")" "$(printf '\n%s' "$out")"
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/gone"
+
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"
     printf 'bad line with too many = tokens x\n' >> "$reg"

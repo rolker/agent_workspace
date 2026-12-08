@@ -130,9 +130,11 @@
 #     home_repo=<repo>`), never falling back to the root: unset and the
 #     root not the top of a git repository, or a linked worktree (a
 #     single_project root there is told to register the repository's main
-#     checkout, since it never reads home_repo); the adapter fails; no line or several
-#     lines have the name; the path is not the top of its own repository;
-#     the path resolves (symbolic links followed) outside the root; the
+#     checkout, since it never reads home_repo); the adapter fails; no
+#     line or several lines have the name; the path is not the top of its
+#     own repository (several such folders are each named);
+#     the path resolves (symbolic links followed) outside the root, or
+#     the root itself cannot be resolved for that comparison; the
 #     path is a linked worktree, not the repository's main checkout. When
 #     the adapter fails, its stderr is passed on and its first ERROR line
 #     is repeated in the refusal. The adapter run is the main checkout's
@@ -823,6 +825,12 @@ _wpd_records_home_root() {
     # src that leads elsewhere is refused, compared on physical paths.
     hitp=$(cd "$hit" 2>/dev/null && pwd -P) || hitp=""
     rootp=$(cd "$path" 2>/dev/null && pwd -P) || rootp=""
+    # An unresolvable root would make the pattern "/*", which every
+    # absolute path matches.
+    if [ -z "$rootp" ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, but the root $path cannot be resolved (gone, or not readable), so whether the repository lies under it cannot be told"
+        return
+    fi
     case "$hitp" in
         "$rootp"/*) ;;
         *)
