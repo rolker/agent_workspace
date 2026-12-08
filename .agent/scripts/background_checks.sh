@@ -465,12 +465,14 @@ model_installed() {  # [<seconds kept back>]
 # CARD_FAILED empty, the card taken as not busy. (An empty value reads as
 # unset in settings_get, so it never gets here.) Its stderr is never read
 # for numbers. Returns 3 when no time is left to run it (<kept back> is
-# passed to bounded) or the run's deadline cut it (exit 124 under a limit
-# below CARD_PROBE_TIMEOUT), else 0.
+# passed to bounded) or the run's deadline cut it (timed out under a limit
+# below CARD_PROBE_TIMEOUT), else 0. Timed out is the rule the checks use:
+# exit 124 (TERM) or 137 (KILL after the grace) and it lasted its whole
+# limit; a probe that exits 124 by itself was not cut.
 CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
 probe_card() {  # [<seconds kept back>]
     local -a argv=()
-    local out o rc=0 n line first="" err lim LC_ALL=C
+    local out o rc=0 n line first="" err lim cut="" LC_ALL=C
     CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
     if [ "$CARD_COMMAND" = none ]; then
         CARD_NOTE="card probe off (background_card_command=none)"
@@ -486,10 +488,13 @@ probe_card() {  # [<seconds kept back>]
     # group is stopped when it exits.
     run_bounded "$PWD" "$lim" "$o" "$err" "${argv[@]}" || rc=$?
     out="$(cat "$o")"
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( lim * 1000 )) ]; then
+        cut=1
+    fi
     # Cut by the run's deadline (its limit below CARD_PROBE_TIMEOUT), not
     # by its own: the run's time ran out, the card said nothing about
     # itself.
-    if [ "$rc" -eq 124 ] && [ "$lim" -lt "$CARD_PROBE_TIMEOUT" ]; then
+    if [ -n "$cut" ] && [ "$lim" -lt "$CARD_PROBE_TIMEOUT" ]; then
         return 3
     fi
     if [ "$rc" -ne 0 ]; then
@@ -497,7 +502,7 @@ probe_card() {  # [<seconds kept back>]
         first="${out%%$'\n'*}"
         [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
         if [ -z "$first" ]; then
-            if [ "$rc" -eq 124 ]; then first="no answer within ${lim}s"; else first="no output"; fi
+            if [ -n "$cut" ]; then first="no answer within ${lim}s"; else first="no output"; fi
         fi
         CARD_NOTE="card probe failed (exit $rc): $first"
         # 127: the command is not there (no nvidia-smi); name the way back.

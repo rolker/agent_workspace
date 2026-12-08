@@ -1653,7 +1653,7 @@ EOF
 }
 
 test_card_probe_cut() {
-    echo "TEST: a card probe cut by the run's deadline: run time limit reached; cut by its own limit: no answer within it"
+    echo "TEST: a card probe cut by the run's deadline (124 or 137): run time limit reached; cut by its own limit: no answer within it; exit 124 by itself: not a cut"
     local d url t0 took limit
     d="$(make_sandbox)"
     mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        exit 0'
@@ -1677,6 +1677,29 @@ test_card_probe_cut() {
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1
     BG_KILL_GRACE=1 BG_CARD_PROBE_TIMEOUT=3 bg "$d" run >/dev/null 2>&1 || true
     assert_eq "cut by its own limit: no answer within 3s" "skipped: card not usable (exit 124): no answer within 3s" "$(st "$d" _workspace modelcheck)"
+
+    # A probe that ignores TERM is killed after the grace (exit 137): the
+    # same two readings, by how long it ran, not by 124 alone.
+    printf '#!/bin/sh\ntrap "" TERM\nsleep 60\n' > "$d/deaf"; chmod +x "$d/deaf"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/deaf" "background_model_url=$url" background_model=m1 background_run_limit=$limit
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "ignores TERM, cut by the deadline: run time limit reached" "skipped: run time limit reached" "$(st "$d" _workspace modelcheck)"
+    assert_eq "and the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/deaf" "background_model_url=$url" background_model=m1
+    BG_KILL_GRACE=1 BG_CARD_PROBE_TIMEOUT=3 bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "ignores TERM, cut by its own limit: no answer within 3s" "skipped: card not usable (exit 137): no answer within 3s" "$(st "$d" _workspace modelcheck)"
+
+    # A probe that exits 124 by itself, at once, under a limit the deadline
+    # shortened: not a cut. It failed: the model check is skipped with its
+    # exit, and the card-only check still runs.
+    printf '#!/bin/sh\nexit 124\n' > "$d/own124"; chmod +x "$d/own124"
+    mkcheck "$d" cardcheck 'needs: card\n' '        exit 0'
+    settings "$d" "background_checks=modelcheck cardcheck" "background_card_command=$d/own124" "background_model_url=$url" background_model=m1 background_run_limit=$limit
+    BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "exits 124 itself: a failed probe, not a deadline cut" "skipped: card not usable (exit 124): no output" "$(st "$d" _workspace modelcheck)"
+    assert_eq "exits 124 itself: the card-only check runs" "ran: " "$(st "$d" _workspace cardcheck)"
 }
 
 test_snapshots_inside_the_budget() {
