@@ -610,8 +610,11 @@ real_reach() { curl -fsS -o /dev/null --max-time 5 "$1" 2>/dev/null; }
 # Each real-pip command (make, pip, git clone) gets 180 seconds in all,
 # where timeout exists: pip's 15-second timeout is per request, and the
 # git clones pip and the editable case make have none of their own.
+# -k 10 kills what ignores the TERM. timeout runs the command outside the
+# suite's process group, so a cancelled suite run leaves it running into
+# the removed sandbox until the deadline, at most 190 seconds.
 REAL_DEADLINE=()
-if command -v timeout >/dev/null 2>&1; then REAL_DEADLINE=(timeout 180); fi
+if command -v timeout >/dev/null 2>&1; then REAL_DEADLINE=(timeout -k 10 180); fi
 real_shown() {  # <command...>: runs it quietly; on failure, shows its last 20 lines
     local out rc=0
     out="$("$@" 2>&1)" || rc=$?
