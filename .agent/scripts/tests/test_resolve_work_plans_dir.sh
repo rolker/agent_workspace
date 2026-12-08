@@ -427,6 +427,20 @@ test_records_owner() {
     assert_contains "the refusal names the instance's setting" "project_setting.sh set fam-a home_repo=<repo>" "$out"
     assert_contains "the refusal names home_repo" "sets no home_repo" "$out"
 
+    # onboard-project question d's command: with WS_ROOT's "." fallback
+    # (run from the workspace), the helper is sourced before the cd, so
+    # the relative path still finds it, and the lookup answers for the
+    # folder the cd went to.
+    out=$( cd "$ws" && WS_ROOT=. && source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" \
+        && cd "$t/sp/sub" && records_home_root 2>&1 ) || true
+    assert_eq "sourced with a relative path, then cd: the lookup answers for the new folder" "$t/sp" "$out"
+    local skill="${SCRIPT_DIR}/../../../.claude/skills/onboard-project/SKILL.md"
+    assert_contains "onboard-project sources the helper before the cd" \
+        '(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && cd <distro-folder> && records_home_root)' \
+        "$(cat "$skill")"
+    assert_not_contains "onboard-project no longer cds before sourcing" \
+        '(cd <distro-folder> && source "$WS_ROOT/' "$(cat "$skill")"
+
     # An inherited GIT_DIR / GIT_WORK_TREE (the workspace's) does not
     # redirect the lookups' git calls, and stays set for the caller.
     out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other/sub" )

@@ -667,8 +667,10 @@ user, since it checks the form only.
   that says nothing about the name. There, run the lookup itself from
   inside one distro's folder, and show what it prints: the resolved
   path, or its refusal as printed (it refuses what `list` would, a
-  linked worktree or a link outside the root included):
-  `(cd <distro-folder> && source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root)`.
+  linked worktree or a link outside the root included). It sources the
+  helper before the `cd`, so a `$WS_ROOT` of `.` still names the
+  workspace's folder:
+  `(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && cd <distro-folder> && records_home_root)`.
 - **Decide later**: nothing stored; project-wide records have no home
   for this project until it is set, and the question comes back on the
   next run.
