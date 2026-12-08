@@ -49,3 +49,13 @@ issue: 724
 - [ ] The probe keeps a copy today only when `direct_url.json` names the git tag. A PyPI index install writes no `direct_url.json`, so the new "keep" rule must be written from what pip really writes for an index install (inspect a real install's dist-info), and tested against a real pip install, not only fabricated metadata.
 - [ ] Keep the migration test explicit: a git-tag copy (0.1.0 or 0.2.0) is replaced by the PyPI copy, and a second run is a no-op.
 - [ ] Reword the validate.yml comment ("tag" to "release") with the two install steps, and drop `REPOS_MANIFEST_URL` if nothing else uses it.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 13:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (issue-actions: the open action is implementation direction inside the issue's scope)
+**After**: issue-actions
+**Decision**: proceed
+
+The one Action-needed row (derive the probe's keep rule from what pip records for an index install, tested against a real pip install, not fabricated metadata) is carried into the plan as a requirement. No scope change.
