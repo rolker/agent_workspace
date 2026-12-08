@@ -760,11 +760,12 @@ Status: `decided`
   `_resolve_work_plans_dir.sh`), and every script path to a timeline goes through it:
   `resolve_work_plans_dir`, `progress_append.sh`, each `review_progress.sh` subcommand that takes or
   builds a records path (`round`, `persist`, `sources`, `findings`, `check`, `plan-sha`),
-  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`) and `merge_pr.sh`'s gate lookup (an
+  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`), `worktree_create.sh --workflow`'s
+  scaffold (issue 393) and `merge_pr.sh`'s gate lookup (an
   owning package pull request's read of the committed copy passes the gate's checkout rule,
   `issue_checkout_guard`, on the checkout itself). It
-  does not cover a file an agent opens directly, the sit-rep's survey (it reads each listed checkout's
-  `progress.md` with `progress_read.py` directly), or `worktree_create.sh --workflow`'s scaffold (#393).
+  does not cover a file an agent opens directly or the sit-rep's survey (it reads each listed checkout's
+  `progress.md` with `progress_read.py` directly).
   A write that changes a timeline (an entry, its commit, a ticked box) is refused unless the file it
   writes, every symlink resolved, sits at the place its path names in the issue's own checkout,
   wherever the command runs; reads are not (issue 437): the gate's `--write`
@@ -864,12 +865,16 @@ says nothing, which is what every reader does today, and the zero-footprint prop
 Three mechanisms would do it, each built by #393:
 
 1. One lookup, "where are the records for this project and issue", fed by the settings file and used
-   by every reader and writer. Today each one writes the path out itself: `dispatch_phase.sh` (lines
-   555, 601, 603, 665, 940: the round count, the exit contract, `--check-exit` and `next`, which is
-   what a resumed session reads), `merge_pr.sh` (848-995, 1280-1459: the gate's lookup and its `Merge`
-   entry), `review_progress.sh` (140, 306, 350) and `progress_append.sh` (107). `_resolve_work_plans_dir.sh` is
-   the nearest lookup that exists, and `cross_model_review.sh --work-plans-dir` already feeds it an
-   override. The seven skills that cite the path follow it.
+   by every reader and writer. Built in part (issue 393, first pull request): `records_root` in
+   `_resolve_work_plans_dir.sh`, with `records_dir` and `records_file` on it, is the one place that
+   names the path, and `resolve_work_plans_dir`, `progress_append.sh`, `review_progress.sh` (`round`,
+   `persist`), `dispatch_phase.sh` (the round count, the implement task, the exit contract,
+   `--check-exit` and `next`, which is what a resumed session reads) and `worktree_create.sh
+   --workflow` ask it. Its answer is still the issue checkout's top for every project; reading the
+   settings file is the second pull request of issue 393. `merge_pr.sh` (848-995, 1280-1459: the gate's
+   lookup and its `Merge` entry) reads the committed copy by its path inside the pull request's
+   checkout, which only (location, tracking) = (project, project) records have; `cross_model_review.sh
+   --work-plans-dir` feeds the lookup an override. The seven skills that cite the path follow it.
 2. The merge gate's "same reviewed state" rule (`_bookkeeping.sh`, shared with `review_progress.sh
    sources`) reads the record from where it lives and checks the project commit the entry names, so the
    walk changes repository.
@@ -1634,6 +1639,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Research and inspiration | New section. Now: the research and inspiration-tracker skills, their digests and where each runs. Target (decided, not built, #723): one set of skills for every root, writing to the workspace repository or the project's home repository (#726); a private folder per root, named by a per-machine setting (proposed default outside the workspace's and every project's repositories; the private folder may be a repository of its own, and the private-source list kept inside it); private material read only when asked and made public only on the owner's yes; public text about others' work is diplomatic; tracked sources include forge accounts and websites; new sources are suggested, never added unasked; summaries on request and at the end of a run. Section is 72 lines, past the 60-line prompt: the detail is in the implementation issues (#726, #728, #729, #730), and the Target is design for something not built, so it stays | #723 | 1688 |
 | 2026-12-08 | Registry and adapters, Decision register | The manifest tool is installed from PyPI, `repos-manifest==<version>` at the pin in `.agent/repos-manifest.version` (now 0.2.0), by `make install-repos-manifest` and by CI's Lint and adapter-contract jobs, in place of the git tag; the install paragraph loses "a git tag until the tool is on PyPI", and the ADR-0009 row says "the version pinned", from PyPI, its Re-examined cell unchanged. The row of 2026-12-05 stays as history. No section grows | #724 | 1616 |
 | 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
+| 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
 
 ## Glossary
 

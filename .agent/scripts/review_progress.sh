@@ -165,9 +165,7 @@ cmd_round() {
     if [[ -z "$progress" ]]; then
         [[ "$issue" =~ ^[0-9]+$ ]] || { echo "error: round: --issue <N> or --progress <file> required" >&2; exit 2; }
         git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "error: round: not in a git repository" >&2; exit 2; }
-        local dir
-        dir=$(records_dir "$issue") || { echo "error: round: the records gate refused this checkout — see above" >&2; exit 4; }
-        progress="$dir/progress.md"
+        progress=$(records_file "$issue" progress) || { echo "error: round: the records gate refused this checkout — see above" >&2; exit 4; }
     else
         records_path "$progress" >/dev/null || { echo "error: round: the records gate refused $progress — see above" >&2; exit 4; }
     fi
@@ -333,9 +331,12 @@ _persist_impl() {
         probe=$(realpath -m "$dir")
         while [[ ! -d "$probe" && "$probe" != "/" ]]; do probe=$(dirname "$probe"); done
         root=$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null) || root=""
-        expected="$root/.agent/work-plans/issue-$issue"
-        if [[ -z "$root" || "$(realpath -m "$dir")" != "$(realpath -m "$expected")" ]]; then
-            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not <repo-root>/.agent/work-plans/issue-$issue, which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
+        # What progress_append.sh -C <root> writes: the records lookup's
+        # answer for <root> (issue 393).
+        expected=""
+        [[ -n "$root" ]] && expected=$(records_dir "$issue" "$root" 2>/dev/null)
+        if [[ -z "$root" || -z "$expected" || "$(realpath -m "$dir")" != "$(realpath -m "$expected")" ]]; then
+            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not the records folder the records lookup names for issue $issue in its checkout (<repo-root>/.agent/work-plans/issue-$issue), which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
             exit 4
         fi
         local args=(-C "$root" "$issue")
@@ -367,8 +368,15 @@ _persist_impl() {
     # issue's: $WORKTREE_ISSUE names another issue, or
     # WORK_PLANS_DIR_OVERRIDE is set.
     local root file_rel file
-    root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: persist: not in a git repository" >&2; exit 3; }
-    records_path --write "$root/.agent/work-plans/issue-$issue/progress.md" >/dev/null || {
+    git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "error: persist: not in a git repository" >&2; exit 3; }
+    # Where the timeline is: the records lookup (issue 393); the commit runs
+    # in its base, the checkout the file is in.
+    root=$(records_root "$issue") || exit 3
+    file=$(records_file "$issue" progress) || {
+        echo "error: progress persistence aborted: not the issue's own checkout — see the message above" >&2
+        exit 4
+    }
+    records_path --write "$file" >/dev/null || {
         echo "error: progress persistence aborted: not the issue's own checkout — see the message above" >&2
         exit 4
     }
@@ -377,8 +385,7 @@ _persist_impl() {
         reason=$(printf '%s' "$reason" | head -1 | sed 's/^ERROR: //')
         echo "Progress persistence notice: would have aborted (resolve_work_plans_dir: $reason) — running in compatibility mode (PROGRESS_PERSISTENCE_STRICT=0)"
     fi
-    file_rel=".agent/work-plans/issue-$issue/progress.md"
-    file="$root/$file_rel"
+    file_rel="${file#"$root"/}"
     mkdir -p "$(dirname "$file")"
     if [[ ! -f "$file" ]]; then
         { printf -- '---\nissue: %s\n---\n\n' "$issue"

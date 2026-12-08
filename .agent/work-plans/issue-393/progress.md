@@ -1,0 +1,588 @@
+---
+issue: 393
+---
+
+# Issue #393 — Records lookup: one place that says where a project's work plans and timelines live
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-08 14:25 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #393
+
+### Scope Assessment
+
+**Well-scoped?** No. The issue has grown to three separable pieces (see Recommendations): the lookup and untracked-record handling (mechanisms 1 and 3 with the one rule), the merge gate and the "should the timeline live on the code branch" question (mechanism 2 and the 2026-11-23 comment, which is a design discussion, not a patch), and the 2026-12-08 home-repository decision. The first alone is one PR-sized change only if the second is decided first or kept out.
+**Right repo?** Yes. Workspace scripts, `docs/design.md` and settings grammar.
+**Serves**: Light touch on projects (records outside a project that wants no footprint) and Flexibility; `docs/design.md#worktrees` (Target) and `docs/design.md#registry-and-adapters` for the settings keys.
+**Design picture?** Changes Worktrees (Target). Checked state on main today: #332 landed (closed). The three records keys (`location`, `location_path`, `tracking`) are validated in `_project_registry.sh` (`_project_records_combination`, `project_records_default`, `_PROJECT_RECORDS_KEYS`), only (project, project) is honoured, and every refusal cites `PROJECT_RECORDS_LOOKUP_ISSUE="#393"`. Nothing of mechanisms 1 to 3 exists; no script reads those keys, and no `home` or "which repository" key exists. The design text still lists the mechanism-1 line numbers from 2026-10; the issue body's numbers (e.g. `progress_append.sh:87`, `dispatch_phase.sh:362,...`) differ from the design's (`progress_append.sh` 107, `dispatch_phase.sh` 555, 601, ...), so both have drifted and must be re-found by search before planning, not copied. The new decision (one home repository per multi-repository project) changes the Target: today `location=project` means "in the project repository", which has no meaning for a project whose root is a plain folder holding several repositories.
+**Dependencies**: Blocks #723 (research and inspiration tracking, open) for its public project records. Related: #551 (closed; where goals, design and roadmap live, which named a possible shared lookup), #462, #520, #521, #523, #529 (per-symptom fixes the 2026-11-23 comment suggests holding), #544 (GitHub-optional backends). #332 is closed, so the "until this lands" state is the live one.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | The Worktrees Target must gain the home-repository rule (owner decision on #393, 2026-12-08) and the owner's answer on whether the timeline stays on the code branch, in the same change that builds either. The home-repository decision is recorded, so no re-ask; the timeline question is open and goes to the owner. |
+| Only what's needed | Watch | Mechanism 2 and the "off the code branch" question can reshape or remove the bookkeeping rules; building mechanism 1 first against the on-branch assumption risks a second pass. Decide the question before the merge-gate half. |
+| Put each thing at the level it applies to | Action needed | The home-repository key is project-level and names a repository; its name, its values (`owner/repo` as `test_suite_repo` does, or a repository name from the project's own manifest) and how a project with one repository leaves it unset are not specified. |
+| Ask about what matters, and show how much | Watch | The 2026-11-23 comment says "nothing here is decided". The default for everyone (not only projects that opt out) is the question that matters most and needs the owner. |
+| A safeguard has to earn its cost | Watch | Mechanism 2 (same-reviewed-state rule) exists because the record moves the head after review; a records location off the branch would drop it. Avoid building a cross-repository walk before knowing if it is needed. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| 0013 (progress.md vocabulary) | Yes | The lookup changes where entries are written; entry vocabulary stays, and "write via `progress_append.sh`" must still hold. |
+| 0014 (phase handoff) | Yes | `dispatch_phase.sh` reads the timeline from the worktree for the exit check and the resumed session; the handoff contract must carry the looked-up path. |
+| 0016 (session roots) | Yes | The records location counts as the root's own (named bend of "a session works only under its root"); a home repository outside the session's start folder needs the same treatment. |
+| 0011 / 0012 (adapter contract, worktree composition) | Watch | If the home repository is derived from the manifest, that knowledge belongs behind an adapter verb, not in generic scripts. |
+| 0017 (design is the current picture) | Yes | Worktrees Target and Registry and adapters change in the same PR. |
+| 0022 (a part owns its inside) | Watch | If the manifest tool's design is cited for the home-repository choice, cite it as `<path>/design.md#<section>`. |
+
+### Consequences
+
+- `_project_registry.sh`: stop refusing other combinations, drop `PROJECT_RECORDS_LOOKUP_ISSUE` citations and the "not yet honoured" flag in `project_setting.sh check`.
+- Every reader and writer of `<worktree>/.agent/work-plans/issue-N/`: `progress_append.sh`, `review_progress.sh`, `dispatch_phase.sh`, `merge_pr.sh`, `_resolve_work_plans_dir.sh`, `cross_model_review.sh --work-plans-dir`, `worktree_create.sh --workflow` scaffold, and the skills that cite the path; found by search at plan time.
+- `docs/design.md` Worktrees Target, Registry and adapters, the change log; `onboard-project` (accepts the other combinations; the zero-footprint roadmap rows, D6 on #332); `project_setting.sh` tests.
+- #723 can proceed on its public project records once the home-repository key exists.
+
+### Recommendations
+
+- Split this issue into three. (1) Records lookup: mechanisms 1 and 3 and the one rule, honouring `location`, `location_path` and `tracking`, acceptance by the single-repository project shape; keep this issue for it. (2) The merge gate and "should the timeline live off the code branch" (mechanism 2 plus the 2026-11-23 comment): a design discussion first (`/design-discussion`), and hold #520, #529, #521, #523 as that comment suggests. (3) The home repository for a multi-repository project, as its own small issue that #723 depends on: one project key naming the repository, a default for project-wide records, targeted records allowed in another of the project's repositories, and the lookup reading it.
+- Sequence: decide (2) before building the merge-gate half of (1); (3) can land first, since it only adds a key and a rule, and it unblocks #723.
+- Ask the owner for the home-repository key's name and form (a name taken from the project's own manifest, or `owner/repo` as `test_suite_repo` is), whether it is optional for a single-repository project (inferred), and what a project with a non-git root does when the key is unset (refuse, or ask at onboarding).
+- Ask the owner whether the default records location for projects with pull requests should move off the code branch (the 2026-11-23 question), since it decides what mechanism 2 becomes.
+- Refresh the mechanism-1 caller list by search (the line numbers in the issue body and in `docs/design.md` have both drifted) before the plan is written.
+
+### Actions
+- [ ] The Worktrees Target must gain the home-repository rule (owner decision on #393, 2026-12-08) and the owner's answer on whether the timeline stays on the code branch, in the same change that builds either. The home-repository decision is recorded, so no re-ask; the timeline question is open and goes to the owner.
+- [ ] The home-repository key is project-level and names a repository; its name, its values (`owner/repo` as `test_suite_repo` does, or a repository name from the project's own manifest) and how a project with one repository leaves it unset are not specified.
+- [ ] Split this issue into three. (1) Records lookup: mechanisms 1 and 3 and the one rule, honouring `location`, `location_path` and `tracking`, acceptance by the single-repository project shape; keep this issue for it. (2) The merge gate and "should the timeline live off the code branch" (mechanism 2 plus the 2026-11-23 comment): a design discussion first (`/design-discussion`), and hold #520, #529, #521, #523 as that comment suggests. (3) The home repository for a multi-repository project, as its own small issue that #723 depends on: one project key naming the repository, a default for project-wide records, targeted records allowed in another of the project's repositories, and the lookup reading it.
+- [ ] Sequence: decide (2) before building the merge-gate half of (1); (3) can land first, since it only adds a key and a rule, and it unblocks #723.
+- [ ] Ask the owner for the home-repository key's name and form (a name taken from the project's own manifest, or `owner/repo` as `test_suite_repo` is), whether it is optional for a single-repository project (inferred), and what a project with a non-git root does when the key is unset (refuse, or ask at onboarding).
+- [ ] Ask the owner whether the default records location for projects with pull requests should move off the code branch (the 2026-11-23 question), since it decides what mechanism 2 becomes.
+- [ ] Refresh the mechanism-1 caller list by search (the line numbers in the issue body and in `docs/design.md` have both drifted) before the plan is written.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+Owner answered "Split as proposed": this issue keeps the records lookup (mechanisms 1 and 3, the one rule, honouring location, location_path and tracking; acceptance: a single-repository project). The merge gate's reading (mechanism 2) and the off-branch question moved to #727 (design discussion); the home repository moved to #726. The plan covers only what stays here, and builds nothing that assumes the answer #727 will give.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:23 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `6e7e0293`
+
+Two PRs: a pure refactor routing every reader and writer through one lookup (`records_root`/`records_dir` in `_resolve_work_plans_dir.sh`, fed by a new settings reader), then honouring location, location_path and tracking (untracked, repo, the one rule) with design and skills updated. Mechanism 2 (#727) and the home repository (#726) are out. Three open questions for the owner (tracking=repo push moment, where untracked project records live, outside layout).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `6e7e0293`
+**Branch**: `feature/issue-393`
+
+Reviewed with the host's directions on the three open questions taken as given: `tracking=repo` commits on the records clone's current branch and never pushes; `location=project tracking=untracked` keeps records in the project root checkout; the default combination and outside layout stay provisional.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Narrowed to mechanisms 1 and 3 and the one rule as the checkpoint says; two pull requests (pure refactor, then the settings) is the right split. |
+| Issue alignment | Needs work | Covers the narrowed issue. Serves: "Light touch on projects ... and Flexibility, under `docs/design.md#worktrees` (Target)" (both anchors exist: `## Worktrees` line 712, `## Registry and adapters` line 458). But mechanism 3 as planned cannot pass the merge gate or the plan-sha correlation (findings 1, 2). |
+| File targeting | Needs work | Caller list misses `_bookkeeping.sh` (line 239 builds `.agent/work-plans/issue-${issue}/*`) and `progress_read.py`; the refusal tests are in `test_project_file.sh`, `test_register_project.sh` and `test_project_integration_audit.sh`, not `test_project_registry.sh` (0 matches). |
+| Consequences | Needs work | The records write rule (#437) refuses the very places the plan writes to (finding 1). |
+| Principle alignment | Needs work | "Verify before claiming": several claims do not match the code (findings 1, 3, 4, 5). |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered for single-repository. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** The write rule blocks both new write places. `records_path --write` → `_wpd_write_guard` → `_wpd_checkout_is_issue` (`_resolve_work_plans_dir.sh` 321-405) refuses any checkout on its default branch and any checkout whose branch is not `feature/issue-<N>` and whose folder is not `issue-*-<N>`. The project root checkout (direction 2, `location=project tracking=untracked`) is on its default branch, and the records clone (direction 1, `tracking=repo`, "commits on the clone's current branch") is on its own branch, so every append there is refused today. The plan says only that `records_path` "keeps its checkout guard for the in-checkout case and validates an outside path by shape". Resolution: state the new write rule for each combination (which checkout and branch a write may land in, for project/untracked and outside/repo), that `records_path` must recognise a looked-up records root as such, and test each refusal and each pass in `test_records_write_gate.sh`.
+2. **[Issue alignment]** Untracked records break two committed-record dependencies the plan does not mention. (a) `review_progress.sh plan-sha` "refuses an uncommitted plan" (line 74-76, `cmd_plan_sha`), and the Plan Authored / Plan Review entries correlate by that SHA; with `tracking=untracked` there is no plan commit. (b) The merge gate needs a progress.md committed at origin's head (`merge_pr.sh` 1105-1200, "no progress.md ... committed at origin's branch"). The plan has `merge_pr.sh` refuse every non-(project, project) combination citing #727, yet also plans `test_merge_pr.sh` "worktree removal keeps untracked records", which a refused merge never reaches. Resolution: say what stands in for the plan SHA when records are untracked (or that `plan-sha` is skipped and why), state plainly that a project with untracked or outside records cannot merge through `merge_pr.sh` until #727, and drop or re-aim the contradictory merge test (prove survival through `worktree_remove.sh` instead).
+3. **[File targeting]** `_bookkeeping.sh` (line 239, the bookkeeping pathspec `.agent/work-plans/issue-${issue}/*`) and `progress_read.py` are missing from the caller list, which the plan says was "found by search". Resolution: add them, and say for each whether it reads a path (route through the lookup) or only matches a pattern for in-branch bookkeeping (stays as is while #727 is open).
+4. **[File targeting]** The tests that pin today's refusal and "not yet honoured" warning are `test_project_file.sh` (11 matches), `test_register_project.sh` (1) and `test_project_integration_audit.sh` (2); `test_project_registry.sh` has none. `project_setting.sh` also documents and returns exit 3 "records settings not yet honoured (#393)" (lines 63-87, 282). Resolution: list those tests and `project_setting.sh`'s exit-3 contract (and its callers) in Files to Change.
+5. **[Consequences]** `records_root` needs to know which registered project a checkout belongs to, and the plan does not say how. Resolution: name the mapping (for example `session_root.sh`'s `root_of` or a registry match by git common dir) and what happens for an unregistered checkout.
+6. **[Approach]** The outside layout ("`issue-N/` under the configured path") does not match `records_path`'s shape regex `(^|/).agent/work-plans/issue-<N>`; a path that does not match is printed unchanged with no check ("Neither matching: no timeline"). Resolution: either keep `.agent/work-plans/issue-N/` inside the records location so the existing gate applies, or state the new shape check and test that an outside path is not waved through.
+7. **[Approach]** Step 3 has `project_setting.sh set` write `.git/info/exclude` in the project clone, a new side effect of a settings write. Minor: say it is idempotent, what it does when the clone is absent, and that `project_integration_audit.sh`'s existing `work-plans-not-ignored` check (line 897) is the verifier.
+
+### Summary
+
+The split, approach shape and test plan are sound, but the plan's two new write places are both refused by the existing #437 write rule, and untracked records cannot meet the plan-sha correlation or the merge gate; the plan must state the rule changes and the merge limitation before implementation. Several caller and test claims do not match the code.
+
+### Recommended Actions
+
+- [ ] State the write rule per combination (project root checkout for project/untracked, records clone's current branch for outside/repo) and how `records_path --write` admits a looked-up records root; test both pass and refusal.
+- [ ] Say what replaces the plan SHA for untracked records, state that untracked or outside records cannot merge through `merge_pr.sh` until #727, and drop or re-aim the `test_merge_pr.sh` survival test to `worktree_remove.sh`.
+- [ ] Add `_bookkeeping.sh` and `progress_read.py` to the callers, saying which stay pattern-only while #727 is open.
+- [ ] Replace `test_project_registry.sh` with `test_project_file.sh`, `test_register_project.sh` and `test_project_integration_audit.sh`, and list `project_setting.sh`'s exit-3 contract.
+- [ ] Name how `records_root` maps a checkout to its registered project.
+- [ ] Pick the outside layout's shape so the records gate checks it, or state and test the new shape check.
+- [ ] Say the `.git/info/exclude` write is idempotent and what happens when the clone is absent.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the plan review found must-fixes; revise is a host token at plan)
+**After**: plan
+**Decision**: revise
+
+Revise the plan per the Plan Review's six must-fixes and its directions, and the minor point: state the write rule for each records combination and test each refusal and pass in test_records_write_gate.sh; say what stands in for the plan SHA for untracked records and state plainly that a project with untracked or outside records cannot merge through merge_pr.sh until #727, dropping or re-aiming the contradictory merge test; add _bookkeeping.sh and progress_read.py to the callers; name the right refusal suites and keep project_setting.sh's exit 3 contract; say how records_root finds a checkout's registered project; keep .agent/work-plans/issue-N/ inside the outside path or state and test a new shape check; say the .git/info/exclude write is idempotent and what it does with no clone. The host's three directions from the previous dispatch stand.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:27 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `57ed8dd3`
+
+Revision per the Plan Review: a write rule per records combination (the guard admits a looked-up records root), `plan-sha` for untracked records as a content hash, the stated limit that outside or untracked records cannot merge through `merge_pr.sh` until #727, `_bookkeeping.sh` and `progress_read.py` named as callers (no change), the right refusal test suites, project root mapping through `registry_resolve_session_dir`, the outside layout keeping `.agent/work-plans/issue-N/`, and an idempotent exclude write.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `57ed8dd3`
+**Branch**: `feature/issue-393`
+
+Second review, of the revision. Scope as narrowed by the owner (records lookup only; #727 and #726 out). Host decision taken as given, for the owner's veto: for untracked records `plan-sha` prints a content hash of plan.md, with a note saying which kind it printed.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Mechanisms 1 and 3 and the one rule, single-repository shape; two pull requests (refactor, then settings). |
+| Issue alignment | Needs work | Serves: "Light touch on projects (records outside a project that wants no footprint) and Flexibility, under `docs/design.md#worktrees` (Target)" (anchor exists). The earlier six must-fixes are addressed in text, but the write rule does not cover (outside, untracked), the zero-footprint default (finding 1). |
+| File targeting | Needs work | `plan-task`'s own commit of plan.md is missing (finding 2); three scripts that cite `PROJECT_RECORDS_LOOKUP_ISSUE` or test exit 3 are missing (finding 4). |
+| Consequences | Needs work | Findings 1 to 3. |
+| Principle alignment | Needs work | "Verify before claiming": the `wt_ensure_exclusion` and `plan-sha` shape claims do not quite match the code (minor points); a registry read failure falls back silently (finding 3). |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked and confirmed: `registry_resolve_session_dir` (`_project_registry.sh` 724) exists, and the default worktrees directory is `<project>/worktrees` (`registry_worktree_dir` 665-686), so an issue worktree maps to its project; `_bookkeeping.sh` 239; `cmd_plan_sha` refuses an uncommitted or untracked plan (`review_progress.sh` 766-771); `project_setting.sh` exit 3 (63-87, 282); `work-plans-not-ignored` (`project_integration_audit.sh` 897); `--git-path info/exclude` is the common dir, so the line is shared by the clone's worktrees; `merge_pr.sh` builds the literal path at 1105, 1304-1312, 1386, 1515 and 1537.
+
+### Findings
+
+1. **[Consequences]** The write rule does not cover (outside, untracked). The plan calls its location "the records clone ... (on its current branch)", but an untracked outside location need not be a git checkout: the provisional default is the sibling `<clone>-records` (`project_records_default`), and the design allows untracked records under the workspace's ignored scratchpad, which sits inside the workspace checkout on its default branch. `_wpd_write_guard` refuses a path in no git checkout as its first check, `records_path --write`'s named-versus-physical check needs a git top, and `records_dir` refuses a non-git dir; for a folder inside another checkout, "the checkout holding the path" is the workspace, not the records root. Resolution: define the records root for (outside, untracked) as a directory (git or not), have `records_dir` and the write guard admit the looked-up root by its physical path rather than by checkout top, and test a non-git folder and a folder inside another checkout in `test_records_write_gate.sh`.
+2. **[File targeting]** `plan-task` commits the plan itself: `.claude/skills/plan-task/SKILL.md` 350-353 runs `git add "$WORK_PLANS_DIR/plan.md"` and `git commit` in the worktree. With (project, untracked) the path is ignored (`git add` refuses it); with (outside, *) it is outside the worktree's repository. The same text says `plan-sha` "never a blob SHA" and "refuses an uncommitted plan". The plan names only `progress_append.sh` and `persist` for skipping the commit, and its acceptance scenario runs "plan" against an outside project. Resolution: name plan-task's commit step (and any other skill that commits records, found by search) with its behaviour per tracking (no commit for untracked, commit in the records clone for repo), and update its `plan-sha` text.
+3. **[Consequences]** The project lookup can fall back silently. The plan has `records_root` call `registry_resolve_session_dir "$WS_ROOT" <checkout>` and give "today's answer" when no entry owns the checkout. The registry is per machine and lives only in the main workspace checkout (`project_setting.sh` 112-121 and `session_root.sh` 105-107 both read it from there); run from a workspace worktree, `$WS_ROOT` has no registry, every project looks unregistered, and records go into the issue worktree against the settings. The function also returns 2 on a registry parse error. Resolution: say the registry is read from the main checkout, and that a parse error (2) refuses rather than falling back; test both.
+4. **[File targeting]** Removing `PROJECT_RECORDS_LOOKUP_ISSUE` and the exit-3 meaning reaches three scripts the plan does not list: `dashboard.sh` 204-209 (tests rc 3, cites the variable), `registration_verify.sh` 126-133 (same), and `register_project.sh` 1203 (its refusal cites the variable). Resolution: list them in Files to Change with what each becomes, rather than leaving them to a build-time grep.
+
+Minor:
+- `wt_ensure_exclusion` is defined in `_worktree_helpers.sh` 267-287 (worktree_create.sh 986 calls it). It is idempotent (`grep -qxF` before appending) but silently does nothing for a non-git root, an unregistered name or a parent; the plan's notice, and adding the line "when the records are first written", are new behaviour. Name which script adds the line at first write (it is not in Files to Change).
+- `merge_pr.sh`: the Files row says "cleanup keeps untracked records", which contradicts the refusal up front; and "(project, project, tracked)" is not a combination name (the pair is location, tracking = project, project). The refusal must leave workspace PRs (no registry entry) passing; test that.
+- `plan-sha` prints `%h` (abbreviated), so a 40-hex `git hash-object` is not "the same shape"; say what length is printed and check that `round`, `persist` and dispatch compare it as they do a commit SHA.
+- `progress_append.sh`'s replay guard (121-147) treats "nothing staged" as "already committed"; for untracked records say how a re-run behaves (no duplicate entry, exit 0).
+- `records-two-places` checks the project root only (`project_integration_audit.sh` 904, 908), not issue worktrees; say where step 5's stray copy is planted.
+
+### Summary
+
+The revision answers the earlier six must-fixes, and what it says about `merge_pr.sh` holds against the code. Four gaps remain. The zero-footprint default (outside, untracked) is still refused by the write guard. plan-task commits the plan by hand. The registry lookup can fall back silently to the worktree path. And three scripts that cite the constant being removed are not listed.
+
+### Recommended Actions
+
+- [ ] Define the (outside, untracked) records root as a directory, git or not, and admit it by physical path in `records_dir` and the write guard; test a non-git folder and a folder inside another checkout.
+- [ ] Name plan-task's `git add`/`git commit` of plan.md (and any other records committer) with per-tracking behaviour, and update its `plan-sha` text.
+- [ ] Read the registry from the main workspace checkout and refuse on a registry parse error; test both.
+- [ ] Add `dashboard.sh`, `registration_verify.sh` and `register_project.sh` to Files to Change.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the second plan review found four must-fixes; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+Revise the plan per the second Plan Review's four must-fixes and five minor points: admit the looked-up (outside, untracked) root by its physical path, including a non-git folder and a folder inside another checkout, with tests; name each records committer (plan-task's own git add/commit of plan.md included) and how it behaves per tracking, and fix the plan-sha text; read the registry from the main checkout as session_root.sh does, refuse on rc 2, with tests; add dashboard.sh, registration_verify.sh and register_project.sh to Files to Change. Minor: name the script that writes the exclude line on first write; drop the contradictory merge_pr.sh cleanup row and use real combination names; say plan-sha's abbreviated form for the content hash; state progress_append.sh's replay guard for untracked records; make records-two-places check every configured place.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `213ba074`
+
+Second revision per the Plan Review: the write rule admits the looked-up records root by its physical path (a non-git folder and a folder inside another checkout included) and refuses the worktree copy when the root is elsewhere; every records committer (plan-task's own commit, the run-issue host's and address-findings' commits, progress_append.sh, persist) behaves per tracking; the registry is read from the main workspace checkout and a parse error or missing main checkout refuses; dashboard.sh, registration_verify.sh and register_project.sh are listed. Minor points: a new exclusion helper called by project_setting.sh set and worktree_create.sh, real combination names and no cleanup row for merge_pr.sh, plan-sha's 12-character content hash, the untracked replay guard, and records-two-places checking the project's worktrees.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `213ba074`
+**Branch**: `feature/issue-393`
+
+Third review, of the second revision. Scope as narrowed by the owner (records lookup only; #727 and #726 out). Host directions taken as given, including the content hash for untracked records' plan-sha.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Mechanisms 1 and 3 and the one rule, single-repository shape; two pull requests. |
+| Issue alignment | Good | Serves: "Light touch on projects (records outside a project that wants no footprint) and Flexibility, under `docs/design.md#worktrees` (Target)". Both goals exist (README `### Flexibility`, `### Light touch on projects`); `## Worktrees` (712) and `## Registry and adapters` (458) exist. All four earlier must-fixes and the five minor points are answered. |
+| File targeting | Good | Every user of `PROJECT_RECORDS_LOOKUP_ISSUE` / exit 3 is listed (grep: `project_setting.sh`, `dashboard.sh`, `registration_verify.sh`, `register_project.sh`, `_project_registry.sh`). Committers (plan-task 350-353, run-issue 716, address-findings) named. |
+| Consequences | Needs work | The new write rule drops the "caller is the issue's own checkout" test when B is elsewhere (finding 1). |
+| Principle alignment | Good | Registry read failures refuse; one function holds the location. |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked against the code and confirmed: `_project_registry.sh` 909, 1224, 1240, 2807, 2817, 3058, 724 (rc 1 no entry, rc 2 parse error), 824 and `registry_main_checkout_fallback`; `_resolve_work_plans_dir.sh` 209, 358-368, 414, 453-470 (git top in the named-versus-physical test), 474 (refuses a non-git dir), 499-534; `progress_append.sh` 94, replay guard 121-147; `cmd_plan_sha` 742 (`%h` at 760, 773); `progress_read.py` `[0-9a-fA-F]+` (172); plan ids are compared only as strings (`run-issue` 1320-1323, `merge_pr.sh` compares only PR/branch head SHAs); `wt_ensure_exclusion` 267-287 (`grep -qxF`), called at `worktree_create.sh` 986; `project_integration_audit.sh` 891-909 (`records-two-places` checks only `$PROOT_ABS`); `dashboard.sh` 204-210, `registration_verify.sh` 126-136, `register_project.sh` 1197-1205; `_bookkeeping.sh` 239; `session_root.sh` 105 and `project_setting.sh` 115-121 read the main checkout's registry.
+
+### Findings
+
+1. **[Consequences]** The new write rule (step 2) admits a write "exactly when the physical path is under `phys(B)/.agent/work-plans/issue-N` and the named path ... resolves to `phys(B)`" whenever B is not the caller's checkout top. That drops the half of the #437 rule that a timeline write happens only from issue N's own checkout (`_wpd_checkout_is_issue` on the caller's top: `feature/issue-N` or folder `issue-*-N`, never the default branch). With records outside, a session in issue M's worktree or in the project root checkout could append to issue N's timeline, which today is refused. Resolution: when B is elsewhere, keep `_wpd_checkout_is_issue` on the caller's (`from`) checkout top in addition to the path test, and add to `test_records_write_gate.sh` a refusal for a write to issue N's outside records from issue M's worktree and from the project root checkout.
+
+Suggestions and directions for the implementer (not must-fixes):
+- Test isolation: the lookup reads the registry of the scripts' main checkout. Existing suites that source the resolver or run `progress_append.sh` / `review_progress.sh` in temporary repositories will then read the machine's real `projects.local` (and a parse error there would fail them). Give the lookup a seam the tests set (as `test_session_root.sh` does by copying scripts into a sandbox, or an environment override of the registry root), and use it in every suite that touches records.
+- Pull request 1 is called a pure refactor with "no behaviour change", but the registry read and its new refusals (parse error, main checkout not found) would land there if `records_root` does. Say which pull request brings the refusals, or note them as the one behaviour change of pull request 1.
+- `tracking=repo`: `set_git_identity_env.sh` derives the email from the current directory's git email; commits made with `git -C <records clone>` use the identity already exported, which is the intended behaviour, but say so in the plan-task and address-findings text.
+- `records-two-places` across worktrees: name the stray-copy test for (project, untracked), where the issue worktree's `.agent/work-plans/` is ignored by the same shared exclude line and so not visible to `git status`.
+
+### Summary
+
+The second revision answers every earlier must-fix, and its claims about the code hold line by line. One gap remains: the extended write rule no longer checks that the caller is the issue's own checkout when records are elsewhere, which loosens the #437 safeguard; keep that test and cover it.
+
+### Recommended Actions
+
+- [ ] When B is not the caller's checkout top, keep `_wpd_checkout_is_issue` on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner answered "Proceed, F1 as direction": implementation starts with the third Plan Review's must-fix and four directions in its handoff. F1: when the records root is not the caller's checkout top, keep _wpd_checkout_is_issue on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout. F2: a test seam so suites do not read this machine's real projects.local. F3: say which pull request brings the new registry refusals. F4: tracking=repo commits use the identity already exported. F5: a stray-copy test for (project, untracked).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-393 at `371bd657`
+
+Pull request 1 of the plan (the one lookup, every caller going through it); pull request 2 is left for a later pass.
+
+- `_resolve_work_plans_dir.sh`: new `records_root <N> [<dir>]` (the one lookup) and `records_file <N> plan|progress [<dir>]`; `records_dir` and `resolve_work_plans_dir` rules 2 and 2b go through it. Its answer is still the checkout's top for every project, so paths are unchanged.
+- Callers through the lookup: `progress_append.sh` (path and commit root), `review_progress.sh` (`round`, `persist` and its strict-mode target check), `dispatch_phase.sh` (`resolve_issue_dir`, the implement task, the exit contract, the review-code round count, `--check-exit`, `next`), `worktree_create.sh --workflow` (the scaffold now goes in the issue's own checkout via `issue_checkout_of`, so a package worktree's scaffold no longer lands in the top folder the gate refuses).
+- Left as named: `merge_pr.sh` reads the committed copy by its repository-relative path inside the PR's checkout, valid only for (project, project); its up-front refusal of other combinations is pull request 2 (step 9). `cross_model_review.sh --work-dir` / `--work-plans-dir` stay explicit overrides (step 8) and reach the lookup through `resolve_work_plans_dir`. `project_integration_audit.sh` probes the project root, not an issue's records; its changes are pull request 2.
+- F3: the registry read, with its refusals (parse error, main checkout not found), comes with pull request 2; pull request 1 changes no behaviour for any stored combination. F2 (the test seam) therefore goes to pull request 2 with it. F1, F4 and F5 belong to pull request 2 (write rule, `tracking=repo`, stray copy).
+- `test_records_write_gate.sh`: the static writer detector also counts a pathspec derived from `records_dir` / `records_file` (it had stopped seeing the two writers); a planted case covers it.
+- `test_resolve_work_plans_dir.sh`: new `test_records_lookup` (subfolder, `<dir>` argument, `records_dir` / `records_file`, bad kind, non-numeric issue, non-git folder, package top folder refused, package issue checkout passes).
+- `docs/design.md`: Worktrees Target mechanism 1 built in part; the Records bullet lists the `--workflow` scaffold among the gated paths; change log row.
+
+Suites run, each on its own:
+- test_resolve_work_plans_dir.sh: 35 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed (first run 66 passed, 2 failed: the static detector; fixed and rerun)
+- test_progress_append.sh: 23 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_plan_correlation.sh: 18 passed, 0 failed
+- test_address_findings.sh: 24 passed, 0 failed
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_issue_review_entry.sh: 6 passed, 0 failed
+- test_package_issue_loop.sh: 228 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_cross_model_review.sh: 891 passed, 0 failed
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_sitrep_carried.sh: 78 passed, 0 failed
+- test_worktree_create.sh: PASS 113, FAIL 0
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-393 at `bb2d9ba6`
+**Base**: main
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 4 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Scope: pull request 1 of the plan (the lookup, callers moved, no path change). Lead check: records_root returns the same git toplevel every caller built before, so no records path changes for the workspace or any project; the one change is the --workflow scaffold, and the must-fix items are all there. test_resolve_work_plans_dir.sh (35 passed) and test_records_write_gate.sh (68 passed) run by the lead.
+
+### Findings
+- [x] (must-fix) --workflow scaffold now lands in the owning checkout and `cat >` truncates an existing progress.md when the owning branch already has a timeline; write it only when absent (codex) — `.agent/scripts/worktree_create.sh:1300`
+- [x] (must-fix) the scaffold writes a timeline through records_file (read gate) without `records_path --write`, so a symlinked progress.md can be followed and truncated; gate the write before mkdir/cat (codex) — `.agent/scripts/worktree_create.sh:1290`
+- [x] (must-fix) a package worktree with only sibling repositories plus --workflow now fails in issue_checkout_of after rollback was disarmed (trap cleared at 1217): exit 1 with the worktree left behind, blocking a retry; check for an owning checkout before creating anything, or keep the old success path (codex) — `.agent/scripts/worktree_create.sh:1289`
+- [x] (must-fix) the scaffold fix has no test: add one in a package worktree (owning checkout gets progress.md, existing timeline kept, sibling-only case) (lead) — `.agent/scripts/worktree_create.sh:1286`
+- [x] (suggestion) plan step 3 says every literal records-path build moves onto the lookup; merge_pr.sh still builds `.agent/work-plans/issue-N/progress.md` itself (1105, 1304-1316, 1386-1396, 1515-1538); design.md explains why, so name the deviation in the PR or take the relative path from the lookup (codex) — `.agent/scripts/merge_pr.sh:1105`
+- [x] (suggestion) cmd_handoff prints worktree=/task= before records_file for the exit contract can refuse, leaving a partial handoff; resolve the file first and reuse it for the round count (codex) — `.agent/scripts/dispatch_phase.sh:621`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-393 at `494a56de`
+**Addressed**: Local Review (Pre-Push) at `bb2d9ba6` (2026-12-08 14:47 -05:00)
+**Commits**: ebb3c232, b1e11969, d5310dc0, 494a56de
+
+### Actions
+- [x] --workflow scaffold writes progress.md only when absent; an existing timeline on the owning branch is kept with a note — `.agent/scripts/worktree_create.sh` (scaffold block)
+- [x] the scaffold passes `records_path --write` on progress.md before mkdir/cat, so a symlinked progress.md is refused — `.agent/scripts/worktree_create.sh` (scaffold block)
+- [x] --workflow on a project worktree with no issue checkout (a sibling-only package worktree, or more than one entry on feature/issue-N) is refused before anything is made, by the same rule as issue_checkout_of — `.agent/scripts/worktree_create.sh` (project REPO_LINES block)
+- [x] tests in a package worktree (case 18): owning checkout gets progress.md, existing timeline kept, symlinked progress.md refused with its target untouched, sibling-only refused with nothing made and still made without --workflow — `.agent/scripts/tests/test_package_issue_loop.sh`
+- [x] merge_pr.sh's own repository-relative records path named as a deviation in plan step 3 (why, and that step 9 changes it) — `.agent/work-plans/issue-393/plan.md`
+- [x] cmd_handoff resolves records_file before printing anything and reuses it for the round count; test (case 19) shows a refusal leaves stdout empty (it failed on the old code) — `.agent/scripts/dispatch_phase.sh`, `.agent/scripts/tests/test_package_issue_loop.sh`
+
+### Suites
+- test_package_issue_loop.sh: 235 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_worktree_create.sh: PASS: 113, FAIL: 0
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_sitrep_carried.sh: 78 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-393 at `c935bb67`
+**Base**: origin/main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+### Findings
+- [x] (must-fix) start-task skill still says the `--workflow` scaffold goes under `$WS_ROOT/.agent/work-plans/issue-N/`; it now goes to the issue's own checkout (the owning repository's for a package worktree) — `.claude/skills/start-task/SKILL.md:266`
+- [x] (must-fix) a records-gate refusal in the `--workflow` scaffold (e.g. the symlink case the new test exercises) runs after the package rollback trap is disarmed, so the worktree is left behind and a retry stops at "Worktree already exists"; run the gate before the disarm — `.agent/scripts/worktree_create.sh:1311`
+- [x] (suggestion) `[ -e "$PROGRESS_FILE" ]` treats a directory named progress.md as a kept timeline and reports success; keep only a regular file, refuse anything else — `.agent/scripts/worktree_create.sh:1315`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-393 at `2bba402a`
+**Addressed**: Local Review (Pre-Push) at `c935bb67` (2026-12-08 15:02 -05:00)
+**Commits**: 0c1ea089, 105f532c, 83b80b83, 2bba402a
+
+### Actions
+- [x] start-task skill now says the `--workflow` scaffold goes to the issue's own checkout (the owning repository's checkout for a package worktree), worded without a bare workspace-relative path so test_skill_paths passes — `.claude/skills/start-task/SKILL.md:266`
+- [x] the `--workflow` records gate is now `wf_progress_gate`, run in a project worktree before the rollback trap is disarmed; a refusal rolls the worktree and its new branches back and a retry reaches the same gate (two checks in test_package_issue_loop case 18) — `.agent/scripts/worktree_create.sh`
+- [x] an existing progress.md is kept only when it is a regular file; a directory (or other non-regular file) is refused and a package worktree rolls back (new check, issue 45, in case 18; confirmed failing without the fix) — `.agent/scripts/worktree_create.sh`
+
+### Suites
+Run each on its own: test_package_issue_loop 237 passed, 0 failed; test_worktree_create PASS 113, FAIL 0; test_skill_paths 298 passed, 0 failed (after the rewording; 297/1 before); test_merge_pr 187/0; test_merge_pr_skill 138/0; test_project_registry 423/0; test_validate_workspace_stale 126/0; test_records_write_gate 68/0; test_precommit_hook_path 19/0; test_user_tier_guard 69/0; test_user_tier_install 358/0; test_ros2_colcon 1878/0; test_worktree_main_root 250/0.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-393 at `369ba21a`
+**Base**: origin/main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Codex completed (EXIT=0) and raised two must-fix items; the lead judged both suggestions: neither is introduced by this branch (main's scaffold also ran after `git worktree add` with no workspace rollback trap, and after the project trap was disarmed), and the branch narrows both (symlinks now refused instead of written through).
+
+### Findings
+- [ ] (suggestion) Workspace `--workflow` refusal (symlinked or non-regular progress.md on an existing branch) leaves the worktree behind, so a retry meets "Worktree already exists"; workspace worktrees have no rollback trap (pre-existing) — `.agent/scripts/worktree_create.sh:1338`
+- [ ] (suggestion) A regular file at `.agent/work-plans/issue-N` passes the gate as a missing tail; the later `mkdir -p` fails after the project trap is disarmed and strands the worktree (same as main); the gate could refuse a non-directory parent — `.agent/scripts/worktree_create.sh:1263`
+- [ ] (suggestion) The write-gate test's assignment matcher misses `FILE=$( records_file ... )` with whitespace after `$(`; extend it and plant such a writer — `.agent/scripts/tests/test_records_write_gate.sh:399`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round 3 pre-push review approved, no must-fix)
+**After**: publish
+**Decision**: publish
+
+Publish pull request 1 of the plan. The round-3 suggestions (a workspace worktree left behind on a refused --workflow scaffold; a regular file at the issue's records folder; the records_file matcher missing a space after "$(") are carried into the integrated review and addressed at the findings checkpoint, not dropped.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #733 at `9e50542`
+**Sources**: 2 (Local Review (Pre-Push) @ `369ba21` (covers 9e50542 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `369ba21`) Workspace `--workflow` refusal (symlinked or non-regular progress.md on an existing branch) leaves the worktree behind, so a retry meets "Worktree already exists"; the project path rolls back, the workspace path has no trap; confirmed against the error text at the gate — `.agent/scripts/worktree_create.sh`
+- [x] (suggestion, Local Review (Pre-Push) @ `369ba21`) A regular file at `.agent/work-plans/issue-N` passes the gate as a missing tail; the later `mkdir -p` fails after the project trap is disarmed and strands the worktree; the gate should refuse a non-directory parent — `.agent/scripts/worktree_create.sh`
+- [x] (suggestion, Local Review (Pre-Push) @ `369ba21`) The write-gate test's ASSIGN matcher requires no space after `$(`, so `FILE=$( records_file ... )` is missed; extend the matcher and plant such a writer in the test — `.agent/scripts/tests/test_records_write_gate.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: open findings; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix all three open findings of the Integrated Review, each with a test.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #733 at `f9118523`
+**Addressed**: Integrated Review at `9e50542` (2026-12-08 15:10 -05:00)
+**Commits**: 6728f1f7, f9118523
+
+### Actions
+- [x] Workspace `--workflow` refusal now rolls back: the gate runs right after the checkout, and a refusal removes the worktree and the branch when this run made it (an existing local branch is kept); the refusal text says what was rolled back; the dead post-creation gate call and its message are removed — `.agent/scripts/worktree_create.sh` (tests: symlinked progress.md first and retry, no "Worktree already exists"; new branch removed; plain scaffold still works — `test_worktree_create.sh`)
+- [x] The gate refuses a non-directory where a folder above progress.md belongs (regular file at `.agent/work-plans/issue-N`) — `.agent/scripts/worktree_create.sh` (tests: workspace existing and new branch in `test_worktree_create.sh`, package worktree issue 46 in `test_package_issue_loop.sh`)
+- [x] ASSIGN matcher reads an unquoted `$( ... )` value whole; planted `rogue_lookup_space.sh` with `FILE=$( records_file ... )` — `.agent/scripts/tests/test_records_write_gate.sh`
+
+New tests were confirmed to fail against the pre-fix script and matcher.
+
+### Suites run
+- test_worktree_create.sh: PASS: 118 FAIL: 0
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+- test_worktree_main_root.sh: 250 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #733 at `1e9ed95`
+**Depth**: Deep (reason: whole diff 1224+/72- over 13 files, enforcement scripts; re-review of the delta 6728f1f7 + f9118523 per handoff; cross-model skipped per handoff: the rollback logic is a straight-line remove-then-delete-if-made and does not warrant a cold read)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Checked: workspace rollback removes the worktree first and deletes the branch only when WS_BRANCH_EXISTED is false (set only on the existing-local-branch path, after its add succeeds) and the ref is present; a failed worktree remove keeps the branch; the pre-existing-worktree case exits earlier ("Worktree already exists"), so a removed worktree is always this run's. The project path's gate is unconditional inside its trap, so dropping the post-creation fallback leaves PROGRESS_FILE set on every scaffold path. Tests run: test_worktree_create.sh 118/0, test_package_issue_loop.sh 238/0, test_records_write_gate.sh 68/0; shellcheck --severity=warning clean on the non-test scripts (tests: SC2319 only, the suites' existing check idiom).
+
+### Findings
+- [ ] (suggestion) No test covers the rollback on the remote-tracking path (branch only on origin): the local branch the run made should be deleted and origin's left alone — `.agent/scripts/tests/test_worktree_create.sh`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:26 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #733 at `f5e8ec5`
+**Sources**: 1 (Local Review @ `1e9ed95` covers head via bookkeeping; no PR reviews, comments or CI check-runs exist on the head)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [x] (suggestion, Local Review @ `1e9ed95`) Valid, to fix: no test covers the rollback on the remote-tracking path (branch only on origin): the local branch the run made should be deleted and origin's left alone — `.agent/scripts/tests/test_worktree_create.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one open finding, a missing test; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Add the test for the rollback on the remote-tracking path: the local branch the run made is deleted and origin's left alone.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:27 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**PR**: #733 at `15fb7055`
+**Addressed**: Integrated Review at `f5e8ec5` (2026-12-08 15:26 -05:00)
+**Commits**: 15fb7055
+
+### Actions
+- [x] Test for the --workflow rollback on the remote-tracking path (local branch deleted, origin's kept, retry refused the same) — `.agent/scripts/tests/test_worktree_create.sh` (no defect found; no script change)
+
+Suites: `bash .agent/scripts/tests/test_worktree_create.sh` ended PASS: 120, FAIL: 0.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:28 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #733 at `8398410`
+**Depth**: Light (reason: re-review after 15fb7055, which adds one test case to test_worktree_create.sh; no cold read needed for one test case; nothing else changed since the approved review at 1e9ed95 except progress.md)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. The new case checks the refusal text including the "Tracking remote branch" line, rc != 0, no leftovers, local branch deleted, origin SHA equal to the seeded SHA, on the first run and the retry. test_worktree_create.sh: 120 pass, 0 fail; shellcheck clean.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:28 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #733 at `4e7272e`
+**Sources**: 1 (Local Review PR-mode @ `4e7272e`, approved, no findings; no PR reviews, conversation comments or CI check-runs exist)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. Earlier Local Review entries at 369ba21 and 1e9ed95 are stale (code changed since) and their findings were fixed in later commits; the PR-mode re-review at the current head approved.
+
+### False positives
+- none
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge" for PR #733 (part 1 of 2). Issue #393 stays open for part 2.

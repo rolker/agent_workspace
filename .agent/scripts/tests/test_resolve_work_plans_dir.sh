@@ -289,6 +289,57 @@ test_mismatched_env_still_refuses_in_matching_dir() {
     assert_contains "mismatch message names both issues" "'100', not '59'" "$out"
 }
 
+# ---- Test: the records lookup (issue 393) ----
+# records_root names the base whose .agent/work-plans/issue-<N>/ holds the
+# records (today the checkout's top, from any folder inside it); records_dir
+# and records_file build on it; bad input is refused, not guessed.
+# shellcheck disable=SC1090 # HELPER is fixed above; each case sources it in a subshell
+test_records_lookup() {
+    echo "TEST: records_root / records_dir / records_file (issue 393)"
+
+    local repo out rc
+    repo=$(make_temp_repo "issue-workspace-77" "feature/issue-77")
+    mkdir -p "$repo/sub/deeper"
+    out=$( cd "$repo/sub/deeper" && source "${HELPER}" && records_root 77 )
+    assert_eq "records_root from a subfolder is the checkout top" "$repo" "$out"
+    out=$( source "${HELPER}" && records_root 77 "$repo/sub" )
+    assert_eq "records_root <N> <dir> judges <dir>, not \$PWD" "$repo" "$out"
+    out=$( source "${HELPER}" && records_dir 77 "$repo/sub" )
+    assert_eq "records_dir is the base + .agent/work-plans/issue-<N>" \
+        "$repo/.agent/work-plans/issue-77" "$out"
+    out=$( source "${HELPER}" && records_file 77 plan "$repo" )
+    assert_eq "records_file plan" "$repo/.agent/work-plans/issue-77/plan.md" "$out"
+    out=$( source "${HELPER}" && records_file 77 progress "$repo" )
+    assert_eq "records_file progress" "$repo/.agent/work-plans/issue-77/progress.md" "$out"
+
+    rc=0; out=$( source "${HELPER}" && records_file 77 notes "$repo" 2>&1 ) || rc=$?
+    assert_eq "records_file refuses an unknown kind (rc)" "1" "$rc"
+    assert_contains "records_file names the kinds" "plan or progress" "$out"
+    rc=0; out=$( source "${HELPER}" && records_root abc "$repo" 2>&1 ) || rc=$?
+    assert_eq "records_root refuses a non-numeric issue (rc)" "1" "$rc"
+    local plain="${TMP_ROOT}/not-a-repo"
+    mkdir -p "$plain"
+    rc=0; out=$( source "${HELPER}" && records_root 77 "$plain" 2>&1 ) || rc=$?
+    assert_eq "records_root refuses a folder in no git checkout (rc)" "1" "$rc"
+    assert_contains "records_root says why" "is not inside a git repository" "$out"
+    rc=0; out=$( source "${HELPER}" && records_file 77 progress "$plain" 2>&1 ) || rc=$?
+    assert_eq "records_file passes the refusal on (rc)" "1" "$rc"
+
+    # A package worktree's top folder is refused by the records gate, through
+    # the lookup as before it (issue 429).
+    local pkg="${TMP_ROOT}/pkgwt"
+    mkdir -p "$pkg"
+    git init -q -b main "$pkg"
+    git init -q -b feature/issue-77 "$pkg/lib"
+    printf '# worktree-repos issue=acme/lib#77 base=main\norigin\tlib\tfeature/issue-77\n' > "$pkg/.worktree-repos"
+    rc=0; out=$( source "${HELPER}" && records_dir 77 "$pkg" 2>&1 ) || rc=$?
+    assert_eq "records_dir refuses a package worktree's top folder (rc)" "1" "$rc"
+    assert_contains "the refusal names the issue's checkout" "$pkg/lib" "$out"
+    out=$( source "${HELPER}" && records_dir 77 "$pkg/lib" )
+    assert_eq "records_dir in the package's issue checkout" \
+        "$pkg/lib/.agent/work-plans/issue-77" "$out"
+}
+
 # ---- Test: direct execution errors out ----
 test_direct_execution_refused() {
     echo "TEST: running the helper directly errors out"
@@ -314,6 +365,7 @@ test_rule2b_branch_name_match
 test_rule2b_refuses_outside_worktree
 test_rule2b_number_boundary
 test_mismatched_env_still_refuses_in_matching_dir
+test_records_lookup
 test_direct_execution_refused
 
 echo ""
