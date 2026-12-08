@@ -67,3 +67,47 @@ The one Action-needed row (derive the probe's keep rule from what pip records fo
 **Plan**: `.agent/work-plans/issue-724/plan.md` at `83decd24`
 
 Pin to 0.2.0 and install `repos-manifest==<pin>` from PyPI in the Makefile and both CI jobs. The probe keeps a copy at the pin only when it has no `direct_url.json` (what a real PyPI install records, checked by a real pip install) and forces any copy with one (the git-tag migration). Tests get explicit PyPI/migration cases plus a real-pip section (skipped offline, failing under CI); design.md line 632 reworded.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #724 — Install repos-manifest from PyPI (0.2.0) instead of the git tag
+**Plan**: `.agent/work-plans/issue-724/plan.md` at `83decd24`
+**Branch**: `feature/issue-724`
+
+Repository: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: pin, Makefile probe and install, two CI steps, tests, text. |
+| Issue alignment | Good | All four acceptance lines are covered (fresh install and no-reinstall in step 6a/b, git-tag migration in 6c, CI in step 4, text in step 7). The review-issue actions are carried: the keep rule comes from a real PyPI install's dist-info (no `direct_url.json`), real-pip tests are planned, the migration test is explicit, the CI comment is reworded and `REPOS_MANIFEST_URL` dropped. Serves: "Goal "Easy to use" (installing the tool by a plain release pin) and "Quality of the work" (a safeguard that does not reinstall a good copy); design section `docs/design.md#registry-and-adapters`" — both goals are sections under README.md#workspace-goals ("A safeguard has to earn its cost" is a line under Quality of the work), the anchor resolves. |
+| File targeting | Needs work | `.agent/scripts/tests/test_validate_workflow.sh` is missing (finding 1); the Decision register row for ADR-0009 is missing (finding 2). |
+| Consequences | Needs work | Same two items; the rest of the table holds (adapter floor 0.1.0 stays valid under a 0.2.0 pin; `make repair` reuses the pin install). |
+| Principle alignment | Good | Verify before claiming: keep rule taken from a real install, checked here too (PyPI lists only 0.2.0; tags v0.1.0 and v0.2.0 exist on github, so case 6c is installable). Keep one current design: line 632 reworded, history row 1557 untouched. Prior art named (existing probe and harness reused; requirements.txt and `INSTALLER` parsing rejected with reasons). |
+| ADR compliance | Good | ADR-0009: install stays a make target into the venv, tests use their own venvs. No other ADR triggered. CI change is Ask-First; the issue itself is the owner's request for it. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences / File targeting] must-fix** — `.agent/scripts/tests/test_validate_workflow.sh` pins the workflow's install line exactly: `EXPECTED_INSTALL='pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"'` (line 61), and its mutation cases (about lines 270-281: commented-out install, install dropped from the Lint job alone, the old editable replacement) find that line by a `git\+https://github.com/rolker/repos-manifest` pattern. Step 4 changes both lines in `validate.yml`, so this suite fails, and once `EXPECTED_INSTALL` alone is updated, the mutations stop matching and their `expect_bad` cases test nothing or fail for the wrong reason. Add the file to Files to Change: new `EXPECTED_INSTALL` (`pip install "repos-manifest==$(cat .agent/repos-manifest.version)"`), mutation patterns rewritten to match the new line, and add the suite to step 8's touched suites (dispatched passes skip the suite hook, so otherwise it first fails in CI on main after the merge).
+2. **[Consequences] medium** — `docs/design.md` line 1335, the Decision register row for ADR-0009 (current-state text, not history), says repos-manifest is installed "at the tag pinned in `.agent/repos-manifest.version`". It becomes untrue, and step 7's grep for "git tag"/"not on PyPI" does not hit "the tag pinned". Reword it (for example "at the version pinned in ..., from PyPI") and name Decision register in the change-log row's Section column. Makefile lines 259 and 263 ("the pinned tag") sit in the probe's doc comment, which step 3 already rewrites; a grep for "tag" over the Makefile, validate.yml, the two test files and design.md (current-state rows) catches all of them.
+3. **[Principle alignment: Test what breaks / cost] low** — The real-pip section turns a suite whose header says "Hermetic: mktemp -d sandboxes only" and "no pip, no network" into one that creates real venvs and downloads from PyPI and github on every run, including through the `validate-script-tests` hook whenever the Makefile or `.agent/` changes. Rewrite the header (and line 35-36, "the real install of the pinned tag is checked in CI") to say so, and gate the section on a short reachability check (for example a bounded `curl` or `pip download --timeout`) so an unreachable network SKIPs quickly instead of waiting out pip's default timeout and retries; keep the CI-set-fails rule.
+4. **[Issue alignment] low** — The issue review's consequence note says "a PyPI copy at another version (forced)"; the plan answers keep. The plan is right (version != pin is already keep today, and a plain `pip install repos-manifest==<pin>` moves any other version, which the test asserts by no `--force-reinstall`), but say this departure from the review record in the PR body so the reviewer does not flag it.
+5. **[File targeting] low** — Step 7 puts the new dated row "under the design-change table (the Registry and adapters section)". The table is `docs/design.md#change-log`, whose rows carry the document's line count after the change; Registry and adapters (with Decision register, finding 2) goes in the row's Section column.
+
+### Summary
+
+The approach is sound: the keep rule rests on a real PyPI install, the migration and no-reinstall cases are tested against real pip, and the probe change is minimal. One missed consequence would break a suite: `test_validate_workflow.sh` pins the CI install line the plan changes. With that file and the ADR-0009 register row added, the plan is ready.
+
+### Recommended Actions
+
+- [ ] Add `.agent/scripts/tests/test_validate_workflow.sh` to Files to Change: new `EXPECTED_INSTALL`, mutation patterns matching the new install line, and run it in step 8.
+- [ ] Reword the ADR-0009 Decision register row (`docs/design.md` line 1335, "at the tag pinned in") and name Decision register in the new change-log row.
+- [ ] Rewrite the test file's "Hermetic"/"no network" header lines and gate the real-pip section on a short reachability check so offline runs SKIP fast.
+- [ ] Note in the PR body why a PyPI copy at another version is keep, not force (departure from the issue review's note).
+- [ ] In step 7, place the new row in the Change log table (`docs/design.md#change-log`) with its line count.
