@@ -498,3 +498,13 @@ None.
 **Decision**: merge
 
 "yes" (to "Merge pull request 732 into main?")
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: address
+
+merge_pr.sh refused with no entry: "ERROR: PR #732 has merge conflicts (mergeable: CONFLICTING) — resolve them before merging". The one conflict is docs/design.md's Change log: main (pull request 725, issue 723) added its own 2026-12-08 row where this branch added one. Asked "Send it back to resolve the conflict and re-review it?", the owner answered: "yes".
