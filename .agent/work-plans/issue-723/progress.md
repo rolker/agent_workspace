@@ -229,3 +229,18 @@ Owner on finding 1 (the default private folder and repositories): "yes, add that
 - [x] Row wording now "outside the workspace's and every project's repositories; the private folder may be a repository of its own" — `docs/design.md:1634`
 
 Checks: check_design_anchors.sh passed; pre-commit run --files docs/design.md passed; wc -l docs/design.md is 1688, equal to the row's count.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #725 at `df1ee73e`
+**Depth**: Standard (reason: governance doc `docs/design.md`, whole-diff tier; fix-round re-review of d033191e, a one-row change to the change-log table, checked directly against the file; no cold read or cross-model pass is needed for one table row)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+Verified: since cc1e2a2c only `docs/design.md` (one row, line 1634) and progress.md changed. Research and inspiration heading at line 1305, next heading at 1377: 72 lines, as the row says. `wc -l docs/design.md` is 1688, equal to the row's count. Row wording matches the section's lines 1351-1352 (outside the workspace's and every project's repositories; may be a repository of its own). Both prior findings resolved. check_design_anchors.sh passed.
