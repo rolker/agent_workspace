@@ -67,6 +67,15 @@ plan.md, `.claude/skills/plan-task/SKILL.md` 350-353), the `run-issue` host's pl
 3. **Every caller goes through it** (pull request 1, pure refactor, existing tests green): each literal
    `.agent/work-plans/issue-N` build above becomes `records_dir` / `records_file`; dispatch's exit contract
    and handoff print the looked-up path.
+   Deviation, as built: `merge_pr.sh` still writes out the repository-relative
+   `.agent/work-plans/issue-N/progress.md` itself (its gate lookup, the record write and its messages,
+   lines 1105, 1304-1316, 1386-1396 and 1515-1538). An owning package pull request's gate reads the
+   committed copy at a commit (`git cat-file blob <sha>:<path>`), and the record is committed in the pull
+   request's checkout, so it needs a path relative to that checkout, which the lookup does not give; the
+   path still passes the records gate (`records_path`, or its checkout rule `issue_checkout_guard` for the
+   committed copy). Under the one combination stored today, (project, project), the lookup's answer is
+   that checkout's top, so the two agree. Step 9 (pull request 2) puts the lookup in front of the gate
+   when other combinations are honoured.
 4. **Untracked records.** Each committer, per `records_tracking`:
    - `progress_append.sh`, `review_progress.sh persist`: untracked → append and skip `git add`/commit, print
      `appended (untracked records, not committed) ...`. The replay guard (126) still runs: when the file
