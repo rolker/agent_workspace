@@ -417,3 +417,22 @@ None.
 **Decision**: address
 
 F1 (Makefile:300): add one line to the Makefile comment saying a worktree branched before this change still runs the git-tag recipe against the shared venv and stamp, and that make install-repos-manifest from the main checkout moves it to the PyPI copy; no code change. F2 (test_repos_manifest_install.sh:678): run real_state's repos-manifest --version through real_env.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the round-1 address-findings agent of this branch, resume 2 of 3)
+
+**PR**: #732 at `9bb61e9f`
+**Addressed**: Integrated Review at `a0d5cb0` (2026-12-08 14:44 -05:00)
+**Commits**: 34537708, 9bb61e9f
+
+### Actions
+- [x] (suggestion) A worktree branched before this change runs the git-tag recipe against the shared venv and stamp: one comment line added above the pin recipe (host decision, no code change). It says such a worktree installs the same release from the tag v<pin> (it reads the main checkout's pin through WS_ROOT), so make setup keeps that copy, and `make install-repos-manifest` from the main checkout moves it to the PyPI one — `Makefile:298-302` (34537708)
+- [x] (suggestion) `real_state` ran `repos-manifest --version` outside `real_env`: it now runs through `real_env`, with a comment saying why. With a PYTHONPATH holding a shadowing `repos_manifest` package, the old line failed 4 cases (67 passed, 4 failed) and the new one passes all 73 — `.agent/scripts/tests/test_repos_manifest_install.sh:674-681` (9bb61e9f)
+
+### Checks
+- `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
+- Makefile change is a comment only; it has no suite of its own under the rule.
+- Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass's scratch is removed.
