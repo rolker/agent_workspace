@@ -1198,7 +1198,7 @@ sit-rep's read of the results, and part (d) the nightly timer.
   the result store, required; `background_model` and `background_model_url`, which the runner passes
   to a check and probes (`/api/tags`) for a check that needs the model; `background_run_limit`, the
   whole run's deadline (7200 s by default); `background_card_command`, the card probe (busy above
-  20%). Nothing is written into a project repo.
+  20%; `none` runs no probe and takes the card as not busy). Nothing is written into a project repo.
 - A root's repos: the workspace's main checkout, or the project's adapter's existing `repos` verb, so
   no verb is added (ADR-0011). For `ros2_colcon` that verb lists the package repos under each layer's
   `src/`, not a repository at the project root or the manifest's, so an item done only there is not
@@ -1214,7 +1214,9 @@ sit-rep's read of the results, and part (d) the nightly timer.
   [`.agent/knowledge/background_checks.md`](../.agent/knowledge/background_checks.md).
 - Each check is recorded `ran`, `skipped` or `failed` with a reason; skipped is never read as "nothing
   found". The runner skips a check before it starts when less than 60 seconds of the run would be left
-  for it, when no model is set or the model is not installed, or when the card is busy; it cuts a
+  for it, when no model is set or the model is not installed, when the card is busy, or, for a check that
+  needs the model, when the card probe fails (nonzero exit, such as no driver or no `nvidia-smi`, or
+  no number; the probe's first line is the reason, and a card-only check still runs); it cuts a
   check at its own timeout or at the run's deadline, whichever comes first, and bounds the `repos`
   verb, `describe`, the probes and the snapshots by the time left too, so the run ends by its
   deadline. One failing check never stops the rest, a lock keeps two runs apart, and what a check

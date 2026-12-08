@@ -85,7 +85,11 @@
 #   background_card_command  prints the card's busy percentage (split on
 #                            blanks, run without a shell); default
 #                            nvidia-smi --query-gpu=utilization.gpu
-#                            --format=csv,noheader,nounits; busy above 20
+#                            --format=csv,noheader,nounits; busy above 20;
+#                            a probe that fails (nonzero exit or no number)
+#                            skips model checks, card-only checks still
+#                            run; none: no probe, the card is taken as not
+#                            busy and model checks run
 #   background_checks        the workspace's checks, or none
 #
 # The check contract (summary; the knowledge note has it whole): a check is
@@ -134,7 +138,8 @@
 # moment more). A cut `adapter repos` skips the root's checks with `no repo
 # list (adapter repos cut at the run time limit (<n>s))`. Grace 30 s and
 # floor 60 s, each at least 1; tests shorten them with BG_KILL_GRACE and
-# BG_START_FLOOR.
+# BG_START_FLOOR, and the card probe's own 30 s with BG_CARD_PROBE_TIMEOUT
+# (1 to 30: it only shortens it).
 #
 # Backstop: before each check's describe and after its run (a check skipped
 # after describe included) the runner records, per repo (told
@@ -194,7 +199,12 @@ CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
 MODEL_PROBE_TIMEOUT=10
-CARD_PROBE_TIMEOUT=30
+CARD_PROBE_TIMEOUT="${BG_CARD_PROBE_TIMEOUT:-30}"
+# A failed card probe's reason: the bytes of each stream looked at for its
+# first line that is not blank, and that line's longest kept length in
+# bytes (the probe runs under LC_ALL=C, so lengths count bytes).
+CARD_DIAG_BYTES=4096
+CARD_DIAG_LINE_BYTES=150
 SNAPSHOT_TIMEOUT=300
 DEFAULT_RUN_LIMIT=7200
 DEFAULT_MODEL_URL="http://127.0.0.1:11434"
@@ -231,6 +241,9 @@ if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
 if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
 if [ "$GRACE" -lt 1 ]; then GRACE=1; fi
 if [ "$FLOOR" -lt 1 ]; then FLOOR=1; fi
+if is_uint "$CARD_PROBE_TIMEOUT"; then CARD_PROBE_TIMEOUT="$(dec "$CARD_PROBE_TIMEOUT")"; else CARD_PROBE_TIMEOUT=30; fi
+if [ "$CARD_PROBE_TIMEOUT" -lt 1 ]; then CARD_PROBE_TIMEOUT=1; fi
+if [ "$CARD_PROBE_TIMEOUT" -gt 30 ]; then CARD_PROBE_TIMEOUT=30; fi
 if is_uint "$STOP_SNAPSHOT_CAP"; then STOP_SNAPSHOT_CAP="$(dec "$STOP_SNAPSHOT_CAP")"; else STOP_SNAPSHOT_CAP=60; fi
 if [ "$STOP_SNAPSHOT_CAP" -lt 1 ]; then STOP_SNAPSHOT_CAP=1; fi
 
@@ -450,20 +463,27 @@ model_installed() {  # [<seconds kept back>]
 }
 
 # Probe the card. Sets CARD_PCT (the highest number its stdout prints, the
-# first number of each line) or CARD_NOTE (why the probe failed; the card
-# is then taken as not busy). Its stderr is never read for numbers.
-# Returns 3 when no time is left to run it (<kept back> is passed to
-# bounded), else 0.
-CARD_PCT=""; CARD_NOTE=""
+# first number of each line) or CARD_NOTE (why there is no reading). When
+# the probe ran and failed (nonzero exit, or no number) CARD_FAILED is 1:
+# the caller skips model checks and lets card-only checks run, the card
+# taken as not busy. background_card_command=none runs no probe: a note,
+# CARD_FAILED empty, the card taken as not busy. (An empty value reads as
+# unset in settings_get, so it never gets here.) Its stderr is never read
+# for numbers. Returns 3 when no time is left to run it (<kept back> is
+# passed to bounded) or the run's deadline cut it (timed out under a limit
+# below CARD_PROBE_TIMEOUT), else 0. Timed out is the rule the checks use:
+# exit 124 (TERM) or 137 (KILL after the grace) and it lasted its whole
+# limit; a probe that exits 124 by itself was not cut.
+CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
 probe_card() {  # [<seconds kept back>]
     local -a argv=()
-    local out o rc=0 n line first="" err lim LC_ALL=C
-    CARD_PCT=""; CARD_NOTE=""
-    read -r -a argv <<< "$CARD_COMMAND"
-    if [ "${#argv[@]}" -eq 0 ]; then
-        CARD_NOTE="card probe failed: background_card_command is empty"
+    local out o rc=0 n line first="" chunk err lim cut="" LC_ALL=C
+    CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
+    if [ "$CARD_COMMAND" = none ]; then
+        CARD_NOTE="card probe off (background_card_command=none)"
         return 0
     fi
+    read -r -a argv <<< "$CARD_COMMAND"
     lim="$(bounded "$CARD_PROBE_TIMEOUT" "${1:-0}")" || return 3
     err="$(mktemp -p "$WORK")"
     o="$(mktemp -p "$WORK")"
@@ -472,14 +492,50 @@ probe_card() {  # [<seconds kept back>]
     # cannot hold the runner; a signal stops its group at once, and its
     # group is stopped when it exits.
     run_bounded "$PWD" "$lim" "$o" "$err" "${argv[@]}" || rc=$?
-    out="$(cat "$o")"
+    if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( lim * 1000 )) ]; then
+        cut=1
+    fi
+    # Cut by the run's deadline (its limit below CARD_PROBE_TIMEOUT), not
+    # by its own: the run's time ran out, the card said nothing about
+    # itself.
+    if [ -n "$cut" ] && [ "$lim" -lt "$CARD_PROBE_TIMEOUT" ]; then
+        return 3
+    fi
     if [ "$rc" -ne 0 ]; then
-        # The first line in bash, with no pipe that could take SIGPIPE.
-        first="${out%%$'\n'*}"
-        [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
+        # The first line that is not blank, stdout's before stderr's. Only
+        # the first CARD_DIAG_BYTES of each stream are looked at, taken by
+        # head into a file (no pipe that could take SIGPIPE, and NUL bytes
+        # count toward the limit; a last line with no newline is read too),
+        # and the line is cut to CARD_DIAG_LINE_BYTES bytes: a probe that
+        # floods one long line costs no more than a short one, in memory or
+        # in the reason.
+        chunk="$(mktemp -p "$WORK")"
+        head -c "$CARD_DIAG_BYTES" "$o" > "$chunk" 2>/dev/null || true
+        while IFS= read -r line || [ -n "$line" ]; do
+            [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
+        done < "$chunk"
+        if [ -z "$first" ]; then
+            head -c "$CARD_DIAG_BYTES" "$err" > "$chunk" 2>/dev/null || true
+            while IFS= read -r line || [ -n "$line" ]; do
+                [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
+            done < "$chunk"
+        fi
+        if [ "${#first}" -gt "$CARD_DIAG_LINE_BYTES" ]; then
+            first="${first:0:$CARD_DIAG_LINE_BYTES}..."
+        fi
+        if [ -z "$first" ]; then
+            if [ -n "$cut" ]; then first="no answer within ${lim}s"; else first="no output"; fi
+        fi
+        # 127: the command is not there (no nvidia-smi); name the way back,
+        # before the probe's own words so a cut reason still carries it.
+        if [ "$rc" -eq 127 ]; then
+            first="set background_card_command=none to run without a probe; $first"
+        fi
         CARD_NOTE="card probe failed (exit $rc): $first"
+        CARD_FAILED=1
         return 0
     fi
+    out="$(cat "$o")"
     while IFS= read -r line; do
         [[ "$line" =~ ([0-9]+) ]] || continue
         n="${BASH_REMATCH[1]}"
@@ -489,6 +545,7 @@ probe_card() {  # [<seconds kept back>]
     done <<< "$out"
     if [ -z "$CARD_PCT" ]; then
         CARD_NOTE="card probe failed: no number in its output"
+        CARD_FAILED=1
     fi
 }
 
@@ -835,6 +892,12 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
             fi
         else
             R_CARD="$CARD_NOTE"
+            # A probe that ran and failed (no driver, no nvidia-smi) would
+            # leave a model check to time out on a card it cannot use; the
+            # probe's own words are the reason. A card-only check still runs.
+            if [ -n "$CARD_FAILED" ] && needs_word "$D_NEEDS" model; then
+                R_STATUS=skipped; R_REASON="card not usable${CARD_NOTE#card probe failed}"; return 0
+            fi
         fi
     fi
 

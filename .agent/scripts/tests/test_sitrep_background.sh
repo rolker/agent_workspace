@@ -572,6 +572,13 @@ put _workspace "$(file "{\"test_suite\": {\"status\": \"skipped\", \"reason\": \
 bg "$WS"
 [[ "$(line background_check)" == $'test_suite\tskipped\t2026-12-04T02:30:00-05:00\t4\tno public https address known for agent_workspace (origin is not a github.com URL)' ]] \
     && pass "the skip reason shows whole on the check line" || fail "check: '$(line background_check)'"
+# Issue #717: a check skipped for a card with no driver shows the
+# probe's words whole, not three model timeouts.
+DRV="card not usable (exit 9): NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running."
+put _workspace "$(file "{\"test_suite\": {\"status\": \"skipped\", \"reason\": $(jq -n --arg r "$DRV" '$r'), \"started\": \"2026-12-04T02:30:00-05:00\", \"seconds\": 0, \"findings\": [], \"counts\": {}, \"card\": \"card probe failed (exit 9): x\"}}")"
+bg "$WS"
+[[ "$(line background_check)" == "test_suite"$'\t'"skipped"$'\t'"2026-12-04T02:30:00-05:00"$'\t'"4"$'\t'"$DRV" ]] \
+    && pass "a card with no driver: the skip reason shows whole" || fail "check: '$(line background_check)'"
 settings background_checks=dnc
 
 echo "TEST: a project root's test_suite: its finding, a failed run's reason, a pass as ran (issue #694)"
