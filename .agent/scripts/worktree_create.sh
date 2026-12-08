@@ -685,7 +685,9 @@ resolve_worktree_repos() {
 # the place the records lookup puts the issue's progress.md, in the issue's
 # own checkout (issue_checkout_of; a package worktree's owning repository),
 # after that path passes the write gate (records_path --write, which refuses
-# a symlink on the way). Returns 1 on a refusal, the reason on stderr. A package worktree runs it
+# a symlink on the way). An existing progress.md is kept only when it is a
+# regular file; anything else there (a directory, a device) is refused.
+# Returns 1 on a refusal, the reason on stderr. A package worktree runs it
 # before its rollback trap is disarmed, so a refusal rolls the worktree back.
 wf_progress_gate() {
     # shellcheck source=_resolve_work_plans_dir.sh
@@ -694,6 +696,10 @@ wf_progress_gate() {
     checkout=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") || return 1
     PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$checkout") || return 1
     records_path --write "$PROGRESS_FILE" "$checkout" >/dev/null || return 1
+    if [ -L "$PROGRESS_FILE" ] || { [ -e "$PROGRESS_FILE" ] && [ ! -f "$PROGRESS_FILE" ]; }; then
+        echo "Error: $PROGRESS_FILE exists and is not a regular file; it is neither kept as the issue's timeline nor replaced" >&2
+        return 1
+    fi
 }
 PROGRESS_FILE=""
 
@@ -1326,14 +1332,14 @@ fi
 # anything was made (above). The path passes the records gate
 # (wf_progress_gate) before anything is written, so a symlink on the way is
 # refused, and a progress.md the branch already has (a resumed issue's
-# timeline) is kept, never overwritten. A project worktree
+# timeline, a regular file) is kept, never overwritten. A project worktree
 # ran the gate already, before its rollback trap was disarmed.
 if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
     if [ -z "$PROGRESS_FILE" ] && ! wf_progress_gate; then
         echo "Error: the worktree $WORKTREE_DIR was created, but progress.md (workflow: $WORKFLOW) was not initialized: the records lookup refused (see above)." >&2
         exit 1
     fi
-    if [ -e "$PROGRESS_FILE" ]; then
+    if [ -f "$PROGRESS_FILE" ]; then
         echo "Kept the existing progress.md ($PROGRESS_FILE); --workflow $WORKFLOW did not overwrite it"
     else
         mkdir -p "$(dirname "$PROGRESS_FILE")"

@@ -1272,6 +1272,11 @@ git clone -q -b pinned "git@github.com:owner/pkg_a.git" "$seed18"
 mkdir -p "$seed18/.agent/work-plans/issue-43"
 ln -s ../../../README.md "$seed18/.agent/work-plans/issue-43/progress.md"
 git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 43 symlinked timeline" && git -C "$seed18" push -q origin pinned
+# ... and for issue 45 a progress.md that is a directory.
+mkdir -p "$seed18/.agent/work-plans/issue-45/progress.md"
+printf 'x\n' > "$seed18/.agent/work-plans/issue-45/progress.md/note"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 45 progress.md directory" && git -C "$seed18" push -q origin pinned
+rm -rf "$seed18"
 
 rc=0; create --issue owner/pkg_a#40 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
 C40="$H/worktrees/issue-demo-owner-pkg_a-40"
@@ -1302,6 +1307,13 @@ check "workflow: a retry after that refusal reaches the same gate, not \"Worktre
     "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-43" \
           && "$(cat "$SANDBOX/create.log")" != *"Worktree already exists"* \
           && "$(cat "$SANDBOX/create.log")" == *"cannot be initialized: the records lookup refused"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#45 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a progress.md that is a directory is refused, not kept as a timeline, and the worktree is rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-45" \
+          && "$(cat "$SANDBOX/create.log")" == *"progress.md exists and is not a regular file"*"rolling back"* \
+          && "$(cat "$SANDBOX/create.log")" != *"Kept the existing progress.md"* ]]; echo $?)" \
     "rc=$rc $(cat "$SANDBOX/create.log")"
 
 rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --package-repos pkg_b --workflow standard || rc=$?
