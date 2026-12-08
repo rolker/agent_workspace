@@ -236,3 +236,23 @@ Verified: test_repos_manifest_install.sh 67 passed, 0 failed (the real-pip cases
 - [x] (suggestion) Probe compares the version as text, so a copy pip counts as matching ==<pin> (0.2.0+local, 0.2.0.0) answers keep and stays (Codex reproduced it); a known text-compare choice, edge case — `Makefile:281`
 - [x] (suggestion) Real-pip network handling: no `command -v curl` (missing curl reads as "unreachable" and FAILs under CI), curl without -f counts an HTTP error page as reachable, the git clone and pip's git clones have no overall deadline, and real_pip discards pip's output on failure (Gemini, Codex, Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:588,594,725`
 - [x] (suggestion) Case (e) does not assert that the `__editable__*repos_manifest*.pth` file is gone after the force reinstall (verified by hand that it is) — `.agent/scripts/tests/test_repos_manifest_install.sh:731`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-724 at `7e150f73`
+**Addressed**: Local Review (Pre-Push) at `137fd95a` (2026-12-08 14:15 -05:00)
+**Commits**: c310a37b, b8c3db2c, 7fb46182, 7e150f73
+
+### Actions
+- [x] (must-fix) Real-pip cases used the caller's pip config, environment and cache: new `real_env` runs make, pip and the clone with PIP_CONFIG_FILE=/dev/null, every other PIP_* and PYTHONPATH/PYTHONHOME/PYTHONUSERBASE unset, PYTHONNOUSERSITE=1 and the cache in `<sb>/pip-cache`; header and section comment say so. Shown by a run with a bad PIP_CONFIG_FILE, PIP_INDEX_URL, PIP_TARGET and PIP_CACHE_DIR set: 67 passed, no target or cache directory created — `.agent/scripts/tests/test_repos_manifest_install.sh` real_env/real_make/real_pip, header (c310a37b)
+- [x] (suggestion) Probe compared versions as text: fixed, small. The probe reads both versions as pip's `==<pin>` does (local label and epoch dropped, numbers as numbers, trailing zeros ignored); keep needs the pin's exact text from the index with its command, so 0.1.0+local, 0.1.0.0, 0.1 and 0!0.1.0 answer force; another version (0.0.9, 0.1.0rc1, 0.1.0.1) still answers keep for a plain install, as the plan's rule says. Six new probe cases; the four force ones fail against the previous Makefile — `Makefile` REPOS_MANIFEST_PROBE and its comment (7e150f73)
+- [x] (suggestion) Real-pip network handling: `command -v curl` check (no curl skips with its own reason, fails under CI), `curl -fsS` (HTTP error = unreachable), every make, pip and git clone under `timeout 180` where timeout exists plus GIT_TERMINAL_PROMPT=0, and `real_shown` prints the last 20 lines of a failing direct pip install or git clone. Shown by a PATH without curl (SKIP), a curl shim exiting 22 (SKIP; FAIL with CI=1) and a 2-second deadline on `sleep 5` (exit 124, "out of time") — `.agent/scripts/tests/test_repos_manifest_install.sh` real_reach/real_shown/real_env, case (e) clone (b8c3db2c)
+- [x] (suggestion) Case (e) now finds `__editable__*repos_manifest*.pth` in site-packages after the REPOS_MANIFEST_SRC install and checks it is gone after the force reinstall — `.agent/scripts/tests/test_repos_manifest_install.sh` case (e) (7fb46182)
+
+### Checks
+- `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
+- Changed script with no suite of its own: none (Makefile is not under `.agent/scripts/`; the suite file above is the one changed). `test_fresh_clone_no_project.sh` and `test_ros2_colcon.sh` name the stamp, not the probe; not run.
+- Leftovers: the deletes of the scratchpad directories `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` (symlink PATH without curl) and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim` (a curl shim) were refused; both remain.
