@@ -74,3 +74,42 @@ The plan describes the docs change already on this branch (PR #725), plus: the c
 **Plan**: `.agent/work-plans/issue-723/plan.md` at `02a45ece`
 
 The plan describes the drafted docs change (design section, change-log row, three Path 4 roadmap lines) plus three follow-ups, applied in the same commit: the row notes the section is 67 lines, past the 60-line prompt, with the detail in the implementation issues; the home repository is cited as #726, not #393; the AGENTS.md line stays out of this pull request (#728, on the owner's approval).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #723 — Design discussion: research and inspiration tracking for the workspace and projects, with a private option
+**Plan**: `.agent/work-plans/issue-723/plan.md` at `02a45ece`
+**Branch**: `feature/issue-723` (draft PR #725)
+
+Repository: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Docs only, two files (`docs/design.md`, `docs/roadmap.md`), already on the branch; implementation split into #726, #728, #729, #730 (all open, titles match their roadmap lines). |
+| Issue alignment | Good | Serves: "Light touch on projects, Easy to use, and Trust, control and information: `docs/design.md#research-and-inspiration`" (anchor exists, line 1305). Target bullets trace to the issue's decisions (D2 private folder, D3 private in public text, D5 one set of skills, D7 summaries, D11 suggested sources, D12 website summaries, diplomatic wording via #378). D4 home repository is cited as #726, which #726's body confirms was split from #393 and holds the owner's words. All three issue-review actions are addressed (row clause, AGENTS.md kept out, "until that lands" left to #726/#728). |
+| File targeting | Good | No AGENTS.md or skill edits on the branch (`git diff main --stat`: the two docs plus plan and progress). |
+| Consequences | Good | Change-log row added with 60-line clause, matching the 2026-10-09 and 2026-12-02 precedent rows; row count 1683 = `wc -l docs/design.md`; section is 67 lines (`## Research and inspiration` at 1305 to `## Decision register` at 1372). Direction row (line 105) "Paths 1 to 4, 6 and 7 each have a table" stays true. |
+| Principle alignment | Good | Now claims checked: research digests and paths, project session default, non-git root goes to inbox (`.claude/skills/research/SKILL.md` lines 83, 154-193, 241-252); inspiration-tracker registry, fork vs survey, per-repo digests beside the registry, workspace worktree only (`.claude/skills/inspiration-tracker/SKILL.md` lines 22-28, 105-112; `.agent/knowledge/inspiration_*_digest.md`; AGENTS.md Skill Worktree Exception); sit-rep reads the workspace digest (`sitrep_root.sh` line 476). "Proposed:" items inside a Target block follow the design's own rule (design.md line 63). Not a code change, so no test; pre-commit planned. |
+| ADR compliance | Good | ADR-0017 (design in the same change) met; ADR-0013 entries persisted; ADR-0022 not triggered. ADR-0011: #729 should set the per-project key through `project_setting.sh` (noted in the issue review, belongs to #729). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment]** — The Now block's third bullet ("Everything both skills write is public in the repository it is committed to; neither has a private place") is the only Now line with no cited file, while design.md lines 57-58 say each Now line is followed by what it was checked against. The claim is true (both skills' digest locations are git-tracked paths in the cited SKILL.md files). Optional: append the two SKILL.md citations, with the owner's yes since he approved the text item by item.
+2. **[Issue alignment]** — #723's latest status comment still says "#393 (the records lookup) brings the home repository", while the design now cites #726. Not a docs defect; optional: note the #726 split in the next #723 comment so the issue and the design agree.
+
+### Summary
+
+The plan matches the drafted docs, the issue's decisions and the issue review's actions; the Now-block claims are accurate against the skills and `sitrep_root.sh`, and the row count and 60-line clause are right. Ready; both findings are optional.
+
+### Recommended Actions
+
+- [ ] Optional: add the SKILL.md citations to the Now block's "public, no private place" bullet, on the owner's yes.
+- [ ] Optional: mention the #393 to #726 split in the next #723 status comment.
+- [ ] Run pre-commit on `docs/design.md` and `docs/roadmap.md` (plan step 5).
