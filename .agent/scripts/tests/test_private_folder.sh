@@ -153,6 +153,51 @@ RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" bash "$PF" scan <<< "clean" 2>&1)" ||
 check "scan is not blocked by it (its default is the workspace's folder, read anyway)" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
 sed -i '/^workspace /d' "$WS/.agent/projects.local"
 
+echo "TEST: a parent root's folder: its registry field, its default, the 'workspace' name"
+# A parent root has no projects.d file; its per-machine setting is the
+# private_folder= field of its registry line.
+FAM="$SANDBOX/fam"
+mkdir -p "$FAM"
+cp "$WS/.agent/projects.local" "$SANDBOX/registry.saved"
+echo "fam project $FAM" >> "$WS/.agent/projects.local"
+run "$FAM" path
+check "parent unset: default under its registered name" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/.local/share/agent_workspace/private/fam" ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^fam /d' "$WS/.agent/projects.local"
+# shellcheck disable=SC2088  # a literal "~/" value is what is tested
+echo "fam project $FAM private_folder=~/fam-private" >> "$WS/.agent/projects.local"
+run "$FAM" path
+check "parent field, ~/ expanded" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/fam-private" ]]; echo $?)" "rc=$RC out=$OUT"
+mkdir -p "$SANDBOX/famrepo"
+gitq -C "$SANDBOX/famrepo" init --quiet
+sed -i '/^fam /d' "$WS/.agent/projects.local"
+echo "fam project $FAM private_folder=$SANDBOX/famrepo" >> "$WS/.agent/projects.local"
+run "$FAM" path
+check "a parent's folder may be a repository of its own (a private one)" "$([[ $RC -eq 0 && "$OUT" == "$SANDBOX/famrepo" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$FAM" add source example-famsource
+check "add from a parent root writes to its own folder" "$([[ $RC -eq 0 && "$(cat "$SANDBOX/famrepo/private_list")" == "source example-famsource" ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" bash "$PF" scan <<< "about example-famsource" 2>/dev/null)" || RC=$?
+check "scan reads a parent's list from its set folder" "$([[ $RC -eq 1 && "$OUT" == "line 1" ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^fam /d' "$WS/.agent/projects.local"
+echo "fam project $FAM private_folder=$PROJ/private" >> "$WS/.agent/projects.local"
+run "$FAM" path
+check "a parent's folder inside a registered project is refused" "$([[ $RC -eq 2 && "$OUT" == *"refusing the private folder"* ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^fam /d' "$WS/.agent/projects.local"
+# A parent root named 'workspace': unset is refused (it would share the
+# workspace's folder), set works for path and add.
+mkdir -p "$SANDBOX/wsparent"
+echo "workspace project $SANDBOX/wsparent" >> "$WS/.agent/projects.local"
+run "$SANDBOX/wsparent" path
+check "a parent named 'workspace', unset: refused, told to set the field" "$([[ $RC -eq 2 && "$OUT" == *"parent root named 'workspace'"* && "$OUT" == *"private_folder=<path> to its line"* ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "scan is not blocked by it" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^workspace /d' "$WS/.agent/projects.local"
+echo "workspace project $SANDBOX/wsparent private_folder=$SANDBOX/wsparent-private" >> "$WS/.agent/projects.local"
+run "$SANDBOX/wsparent" path
+check "a parent named 'workspace' with the field set: path works" "$([[ $RC -eq 0 && "$OUT" == "$SANDBOX/wsparent-private" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$SANDBOX/wsparent" add topic example-topic
+check "a parent named 'workspace' with the field set: add works" "$([[ $RC -eq 0 && -f "$SANDBOX/wsparent-private/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+cp "$SANDBOX/registry.saved" "$WS/.agent/projects.local"
+
 echo "TEST: add and is-private"
 rm -f "$SETTINGS"
 LIST="$FAKE_HOME/.local/share/agent_workspace/private/workspace/private_list"

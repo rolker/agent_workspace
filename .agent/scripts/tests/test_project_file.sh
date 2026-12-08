@@ -1241,6 +1241,11 @@ test_set_refusals() {
     rc=0; out="$(ps_run "$sb" set fam build=make 2>&1)" || rc=$?
     assert_eq "parent root: exit 1" "1" "$rc"
     assert_contains "settings belong to instances" "settings belong to its instances" "$out"
+    assert_not_contains "build: no private_folder pointer" "its own private_folder" "$out"
+    rc=0; out="$(ps_run "$sb" set fam private_folder=/srv/fam-private 2>&1)" || rc=$?
+    assert_eq "parent root private_folder: exit 1" "1" "$rc"
+    assert_contains "parent root private_folder: points to its registry line" "its own private_folder is a field of its line in $sb/.agent/projects.local" "$out"
+    assert_eq "parent root private_folder: no file written" "absent" "$([ -e "$(pfile "$sb" fam)" ] && echo present || echo absent)"
 }
 
 test_set_refuses_non_default_records() {
@@ -1517,6 +1522,13 @@ test_parent_root_settings_file_is_flagged() {
     rc=0; out="$(ps_run "$sb" get fam build 2>&1)" || rc=$?
     assert_eq "no file: get exits 1 (not set)" "1" "$rc"
     assert_contains "no file: get says settings belong to the instances" "(build is not set: 'fam' is a parent root; settings belong to its instances (fam-a))" "$out"
+    rc=0; out="$(ps_run "$sb" get fam private_folder 2>&1)" || rc=$?
+    assert_eq "parent private_folder unset: get exits 1" "1" "$rc"
+    assert_contains "parent private_folder unset: names its registry line" "(private_folder is not set on the line of 'fam' in $sb/.agent/projects.local)" "$out"
+    sed -i "s|^fam project \(.*\) default_instance=fam-a\$|fam project \1 default_instance=fam-a private_folder=/srv/fam-private|" "$sb/.agent/projects.local"
+    rc=0; out="$(ps_run "$sb" get fam private_folder 2>&1)" || rc=$?
+    assert_eq "parent private_folder set: get prints the registry field" "0:/srv/fam-private" "$rc:$out"
+    sed -i "s| private_folder=/srv/fam-private\$||" "$sb/.agent/projects.local"
     assert_not_contains "no file: list reports no records for a parent" "# records:" "$out"
     out="$(cd "$sb" && PATH="$sb/nogh:$PATH" "$sb/.agent/scripts/dashboard.sh" --quick 2>&1 || true)"
     assert_not_contains "no file: the dashboard does not warn" "parent root 'fam' has a settings file" "$out"

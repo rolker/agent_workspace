@@ -45,11 +45,11 @@
 # The workspace's setting is in .agent/settings.local (_settings.sh; a
 # linked worktree reads the main checkout's), a project's in
 # .agent/projects.d/<name> (project_setting.sh set <name>
-# private_folder=<path>). A parent root has no settings file, so its
-# folder is always the default under its own name. The value is an
-# absolute path or starts with ~/; a relative value is refused from either
-# place. A project named `workspace` must set the key (its default would be
-# the workspace's folder).
+# private_folder=<path>), a parent root's in the private_folder= field of
+# its line in .agent/projects.local (a parent has no projects.d file). The
+# value is an absolute path or starts with ~/; a relative value is refused
+# from every place. A project or parent root named `workspace` must set
+# the key (its default would be the workspace's folder).
 #
 # The folder must not lie in the workspace's repository or a registered
 # project's: `path` and `add` refuse a folder that resolves (pwd -P on its
@@ -141,7 +141,18 @@ folder_of() {
             # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
             [[ "$value" == "~/"* ]] && value="$HOME/${value#\~/}"
             ;;
-        parent) ;;  # no settings file: always the default
+        parent)
+            # A parent root has no .agent/projects.d file; its per-machine
+            # setting is the private_folder= field of its registry line.
+            # Read from the valid lines even when other lines have errors
+            # (scan warns about those); a line with a bad value is not
+            # valid, so it is not a root here at all.
+            src="the registry line of '$name' in $(registry_file "$WS_ROOT")"
+            value="$(_registry_field_of "$(registry_entries_full "$WS_ROOT" 2>/dev/null \
+                | awk -F'\t' -v n="$name" '$1 == n { print $4; exit }')" "$KEY")" || value=""
+            # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
+            [[ "$value" == "~/"* ]] && value="$HOME/${value#\~/}"
+            ;;
     esac
     if [[ -n "$value" ]]; then
         if [[ "$value" != /* ]]; then
@@ -152,7 +163,11 @@ folder_of() {
         return 0
     fi
     if [[ "$kind" != workspace && "$name" == workspace ]]; then
-        echo "private_folder: the project named 'workspace' would share the workspace's default folder; set its own: project_setting.sh set workspace $KEY=<path>" >&2
+        if [[ "$kind" == parent ]]; then
+            echo "private_folder: the parent root named 'workspace' would share the workspace's default folder; set its own: add $KEY=<path> to its line in $(registry_file "$WS_ROOT")" >&2
+        else
+            echo "private_folder: the project named 'workspace' would share the workspace's default folder; set its own: project_setting.sh set workspace $KEY=<path>" >&2
+        fi
         return 1
     fi
     _registry_normpath "$HOME/.local/share/agent_workspace/private/$name"

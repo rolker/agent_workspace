@@ -19,8 +19,10 @@ call it as `$WS_ROOT/.agent/scripts/private_folder.sh`.
 Where it is: the root's `private_folder` setting, else
 `~/.local/share/agent_workspace/private/<root name>/` (`workspace` for the workspace, the registered
 name for a project). The workspace sets it in `.agent/settings.local`, a project with
-`project_setting.sh set <name> private_folder=<path>`. A parent root has no settings file, so its
-folder is always the default under its own name. The value is an absolute path or starts with `~/`.
+`project_setting.sh set <name> private_folder=<path>`. A parent root has no settings file: its
+setting is the `private_folder=<path>` field of its line in `.agent/projects.local` (no blanks, `=`
+or `#` in the path). The value is an absolute path or starts with `~/`. A root registered under the
+name `workspace` must set it, since its default would be the workspace's folder.
 
 The script refuses a folder inside the workspace's repository or a registered project's (their
 worktrees too, and a separate repository nested in the workspace's work tree, which `git add -A`
