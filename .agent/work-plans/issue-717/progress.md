@@ -532,3 +532,22 @@ Round 3 of PR mode (cold read, the 10:56 re-review, this one; no restart checkpo
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 11:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #719 at `c71d184`
+**Sources**: 2 (Local Review @ `2b68040c` (covers c71d184 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR, and no check-runs on the head (this root's ci_wait is `never`). The round-3 Local Review at `2b68040c` approved with no findings. The two dropped Local Review entries (`b3873e8`, `3ef0c98`, stale) were already ruled on by the Integrated Reviews at `9cfc263` and `024ec90`; the three suggestions of the latter were checked in code here: CARD_DIAG_LINE_BYTES with the doc saying bytes, `head -c "$CARD_DIAG_BYTES"` for each stream (81e0f6e), and the exit-137 deadline case checking `took >= 5` (7dbee4d).
+
+### Findings
+None open.
+
+### False positives
+None.
