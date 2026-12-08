@@ -135,3 +135,41 @@ Revise the plan per the Plan Review's must-fix (finding 1) and its directions. T
 **Plan**: `.agent/work-plans/issue-717/plan.md` at `88ef2090`
 
 Revised per the Plan Review: an unset background_card_command falls back to nvidia-smi, so its failure (exit 127 included) skips model checks, and only a key set to an empty value means no probe, not busy. The behaviour change is named, the empty value is documented in settings.local.example and background_checks.md, and an exit-127 test is added. No sitrep_background.sh change (only the sit-rep test), step 6 (#648) dropped, and the reason wording does not repeat itself.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 09:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #717 — Nightly checks: a GPU with no driver reads as three model timeouts, not as its own problem
+**Plan**: `.agent/work-plans/issue-717/plan.md` at `88ef2090`
+**Branch**: `feature/issue-717`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One runner, two test files, three docs; one PR. |
+| Issue alignment | Concern | Skip rule, model-only scope, sit-rep test and the host's settled questions are all there. Serves: "Trust, control and information (README workspace goals); `docs/design.md#background-checks`" — goal and anchor exist. But the opt-out the plan (and the host's checkpoint) rely on does not exist in the code (finding 1). |
+| File targeting | Needs work | Right files for the plan as written; the fix for finding 1 adds `.agent/scripts/_settings.sh` or a sentinel value in `background_checks.sh` line 269. |
+| Consequences | Good | Header comment (lines 85-88, 453-454), knowledge doc (~99, ~631), settings example (49-54, 64), design (~1217) all listed. |
+| Principle alignment | Needs work | Simplest rule, no text parsing. "Test what breaks": the planned empty-value test would fail against the current settings reader (finding 1). |
+| ADR compliance | Good | ADR-0017: design section updated in the same PR. No other ADR triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment / Principle alignment]** — Must-fix. The empty-value opt-out is unreachable. `settings_get` (`.agent/scripts/_settings.sh:78-93`, documented "Return 1 ... when the file or the key is absent or the value is empty") returns 1 for `background_card_command=`, so line 269 of `background_checks.sh` falls back to `DEFAULT_CARD_COMMAND` exactly as for an unset key. `probe_card`'s "is empty" branch (line 463) is never reached through settings. Under the plan, a machine with no NVIDIA tooling would have no way to run model checks at all, and step 5's "key set to an empty value (model check runs, not busy)" test fails. The previous review's finding 1 and the host's checkpoint both assumed empty differs from unset; it does not. Pick a reachable opt-out and say which: the simplest consistent one is a reserved word, `background_card_command=none` (same as `background_checks=none`, line 89/281), meaning no probe, not busy; the alternative, a settings helper that tells empty from absent, changes a shared reader and is more than this needs. Update steps 1, 2 and 5, the docs wording, and the Open Questions line (the host settled "empty value"; the replacement word goes back to the host for the owner's veto).
+2. **[Consequences]** — With the opt-out fixed, the "background_card_command is empty" note in `probe_card` (line 464) is dead code unless the reserved word routes through it; either reuse it for the new word (note text changed to say the probe is switched off) or remove it, and cover it in the test.
+3. **[Issue alignment]** — Checked: `run_bounded` runs the probe under `timeout`, which exits 127 for a missing command, so the exit-127 test case is sound and the reason will read `card not usable (exit 127): ...` with the first stderr line.
+
+### Summary
+
+The revision addressed every earlier action, but the opt-out it was told to use (an empty `background_card_command`) is read by `settings_get` as unset, so it cannot work and its planned test would fail. Choose a reachable opt-out (suggested: `none`), then the plan is ready.
+
+### Recommended Actions
+
+- [ ] Replace "set to an empty value" with a reachable opt-out (suggested `background_card_command=none`) in steps 1, 2, 5, Design Picture, Open Questions, and the settings example and knowledge doc wording.
+- [ ] Decide the fate of `probe_card`'s "is empty" branch (reuse for the opt-out word, or remove) and test it.
+- [ ] Return the opt-out word to the host for the owner's veto, since it replaces the host's "empty value" decision.
