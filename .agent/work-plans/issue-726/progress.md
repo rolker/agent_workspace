@@ -329,3 +329,21 @@ Publish. Round 2's five suggestions (clear inherited GIT_DIR and GIT_WORK_TREE a
 **Decision**: address
 
 Fix all five open findings, each with a test where it is code. For finding 2, make the two cases consistent: an unset home_repo on a root registered at a linked worktree refuses the same way a set one does, naming the setting, unless the design's rule says otherwise; say which in the entry.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `0f58ae3f`
+**Addressed**: Integrated Review at `5af3205` (2026-12-08 16:16 -05:00)
+**Commits**: 672e6616, ae309332, 6f162281, 48560f56, 0f58ae3f
+
+### Actions
+- [x] records_owner and records_home_root run in a subshell that unsets GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR (as `_project_document_git` does), so the registry helpers' git calls and the adapter run see none; tests with GIT_DIR set in test_resolve_work_plans_dir.sh and test_ros2_colcon.sh (both fail without the fix) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] Unset home_repo on a root registered at a linked worktree now refuses, consistent with a set one. The design's rule says the answer is the home repository's main checkout and refuses a linked worktree, so refusing (not documenting a difference) follows it. A ros2_colcon/other root gets the home_repo refusal with the set command; a single_project root (which never reads home_repo, and set refuses it) is told to register its main checkout instead. Header, design (Worktrees, change-log row) updated; tests in test_resolve_work_plans_dir.sh — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] Lines of `adapter repos` whose path is not the top of its own repository are dropped before counting; when only such a path has the name, the refusal still says it is not the top of its own repository. Test test_records_home_root_plain_folder_not_counted (git-backed root; fails without the fix) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] `list` captures stdout, stderr and status from one records_home_root run; test counts the runs through a wrapper appended to the sandbox helper (fails on the old code) — `.agent/scripts/project_setting.sh`
+- [x] Question d says `list` resolves from the root, so on a root of several distros its line always shows the adapter's refusal, and checks the name with `adapter --project <settings-name> --from <distro-folder> repos`; also asks the question on a root at a linked worktree — `.claude/skills/onboard-project/SKILL.md`
+
+Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 failed; test_ros2_colcon.sh 1917 passed, 0 failed, 0 skipped; test_project_file.sh 929 passed, 0 failed; test_skill_paths.sh 298 passed, 0 failed; test_adapter.sh 267/0; test_cross_model_review.sh 891/0; test_design_anchors.sh 82/0; test_discover_governance.sh 32/0; test_dispatch_phase.sh 244/0; test_issue_review_entry.sh 6/0; test_merge_pr_gate.sh 259/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 138/0; test_package_issue_loop.sh 238/0; test_project_documents.sh 204/0; test_project_integration_audit.sh 286/0; test_real_case_path.sh 10/0; test_records_write_gate.sh 68/0; test_register_project.sh 456/0; test_sitrep_checks.sh 312/0; test_sitrep_root.sh 94/0; test_update_roadmap.sh 26/0; test_user_tier_guard.sh 69/0; test_validate_workspace_stale.sh 126/0; test_worktree_create.sh PASS 120, FAIL 0 (passed/failed).
