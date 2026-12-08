@@ -212,5 +212,5 @@ Owner on finding 1 (the default private folder and repositories): "yes, add that
 **Must-fix**: 1 | **Suggestions**: 1
 
 ### Findings
-- [ ] (must-fix) Change-log row says "Section is 67 lines"; the Research and inspiration section is now 72 (the two edits added 5 lines); set it to 72 — `docs/design.md:1634`
-- [ ] (suggestion) Same row still says "proposed default outside every repository"; consider "outside the workspace's and every project's repositories; the private folder may be a repository of its own" so the row matches 121c0250 — `docs/design.md:1634`
+- [x] (must-fix) Change-log row says "Section is 67 lines"; the Research and inspiration section is now 72 (the two edits added 5 lines); set it to 72 — `docs/design.md:1634`
+- [x] (suggestion) Same row still says "proposed default outside every repository"; consider "outside the workspace's and every project's repositories; the private folder may be a repository of its own" so the row matches 121c0250 — `docs/design.md:1634`
