@@ -113,3 +113,13 @@ The plan matches the drafted docs, the issue's decisions and the issue review's 
 - [ ] Optional: add the SKILL.md citations to the Now block's "public, no private place" bullet, on the owner's yes.
 - [ ] Optional: mention the #393 to #726 split in the next #723 status comment.
 - [ ] Run pre-commit on `docs/design.md` and `docs/roadmap.md` (plan step 5).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: plan review ready, no must-fix)
+**After**: plan
+**Decision**: proceed
+
+Optional finding 1 (citations on the Now block's third bullet) is taken as a direction for implement: append the two SKILL.md citations as file references only, no change to the approved wording. Optional finding 2 goes in the next #723 comment.
