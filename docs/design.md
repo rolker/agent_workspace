@@ -904,11 +904,11 @@ called with `--from` the calling directory, so a root of several distros uses th
 checkout and from the root itself is refused, as the adapter refuses. Being the main checkout's adapter,
 it sees a branch's change to an adapter (the settings it accepts included) only after the merge. A
 `worktrees=` folder outside the root is refused by the adapter's own guard. Every other miss is refused,
-naming the setting: unset on a root that is no git repository or is a linked worktree (a `single_project`
-root there is told to register its main checkout), a name `repos` does not list, a name
-listed twice, a path that is not the top of its own repository, a path that resolves outside the root
-(a symbolic link), a linked worktree. It never falls back to the root or the inbox. The home checkout of a
-`ros2_colcon` root lies under the root (`_rc_layer_dir`), so writing there needs no exception to "a
+naming the setting: unset on a root that is not the top of a git repository or is a linked worktree (a
+`single_project` root there is told to register its repository's main checkout), a name `repos` does not
+list, a name listed twice, a path that is not the top of its own repository, a path that resolves outside
+the root (a symbolic link), a linked worktree. It never falls back to the root or the inbox. The home checkout
+of a `ros2_colcon` root lies under the root (`_rc_layer_dir`), so writing there needs no exception to "a
 session works only under its root". The answer is the home repository's main checkout; how a caller
 commits there (a branch and a pull request, never the default branch directly) is the caller's. The
 records of one issue stay where `records_root` puts them.
@@ -1673,7 +1673,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
 | 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
 | 2026-12-08 | Worktrees, Registry and adapters, Research and inspiration | A project's home repository (issue 726): the Worktrees Target gains the rule that project-wide records go to the home repository (or a record about one repository to that one, the caller's choice), the setting `home_repo` and `records_home_root`, which resolves it through `adapter repos` with `--from` the calling directory (the main checkout's adapter, so a branch's adapter change is seen only after the merge) and refuses every miss naming the setting, a link outside the root and a linked worktree included; the home checkout of a `ros2_colcon` root is under the root, and how a caller commits there is the caller's. Registry and adapters lists `home_repo` among the settings and in `single_project`'s unused list, and names `records_owner` as the one step that says which project owns a directory. Research and inspiration's "decided in #726" becomes the rule, and "keeps no public digest" now waits on the research skill writing there (#728). Worktrees grows by 20 lines, Registry and adapters by 9 and Research and inspiration by 2, all three already past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #726 | 1728 |
-| 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there is told to register its main checkout. Worktrees grows by 1 line | #726 | 1730 |
+| 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
 
 ## Glossary
 

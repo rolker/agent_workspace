@@ -467,6 +467,32 @@ test_records_owner() {
     out=$( source "$H" && records_home_root "$t/sp/sub" )
     assert_eq "a main checkout root is still its own home" "$t/sp" "$out"
 
+    # A single_project root that is not a repository's top (a plain folder,
+    # or a subfolder of a repository) is told what it can do: never to set
+    # home_repo, which set refuses for single_project.
+    mkdir -p "$t/spplain" "$t/other/spsub" "$t/rcsub"
+    git init -q -b main "$t/rcsub"
+    mkdir -p "$t/rcsub/in"
+    {
+        printf 'spplain single_project %s\n' "$t/spplain"
+        printf 'spsub single_project %s\n' "$t/other/spsub"
+        printf 'rcin ros2_colcon %s\n' "$t/rcsub/in"
+    } >> "$reg"
+    rc=0; out=$( source "$H" && records_home_root "$t/spplain" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a plain folder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is not a repository's top" \
+        "'spplain' is registered at $t/spplain, which is not the top of a git repository" "$out"
+    assert_contains "the refusal says to register the repository's top" "register the project at the top of its git repository" "$out"
+    assert_not_contains "no home_repo hint for single_project" "home_repo=<repo>" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/other/spsub" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a repository's subfolder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names the root" "'spsub' is registered at $t/other/spsub, which is not the top of a git repository" "$out"
+    assert_not_contains "no home_repo hint there either" "home_repo=<repo>" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/rcsub/in" 2>&1 ) || rc=$?
+    assert_eq "a ros2_colcon root at a repository's subfolder, unset: refused (rc)" "1" "$rc"
+    assert_contains "that refusal says it is not a repository's top" "its root $t/rcsub/in is not the top of a git repository" "$out"
+    assert_contains "and how to set home_repo" "project_setting.sh set rcin home_repo=<repo>" "$out"
+
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"
     printf 'bad line with too many = tokens x\n' >> "$reg"

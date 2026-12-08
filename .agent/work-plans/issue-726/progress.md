@@ -360,7 +360,7 @@ Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 fa
 
 ### Findings
 - [x] (must-fix) The unset rule still reads "the root's own checkout when the root is a git repository" in three places, without round 2's linked-worktree exception: `.agent/projects.local.example:161`, `.agent/scripts/_project_registry.sh:217`, `docs/design.md:1378` — say "and not a linked worktree" as design.md:900 and the lookup header do
-- [ ] (suggestion) A single_project root that is not a repository's top (plain folder or subfolder) gets "is not a git repository" and the `set home_repo` hint, which `set` refuses; give it the single_project message as the linked-worktree case does — `.agent/scripts/_resolve_work_plans_dir.sh:750`
+- [x] (suggestion) A single_project root that is not a repository's top (plain folder or subfolder) gets "is not a git repository" and the `set home_repo` hint, which `set` refuses; give it the single_project message as the linked-worktree case does — `.agent/scripts/_resolve_work_plans_dir.sh:750`
 - [x] (suggestion) Unset CDPATH in the two lookup subshells (codex reproduced an exported CDPATH plus a relative dir corrupting `abs`) — `.agent/scripts/_resolve_work_plans_dir.sh:614`
 - [ ] (suggestion) With only plain folders of the name, the refusal names just the last one seen — `.agent/scripts/_resolve_work_plans_dir.sh:786`
 - [ ] (suggestion) Guard an empty `rootp` before `"$rootp"/*`, which would match any absolute path — `.agent/scripts/_resolve_work_plans_dir.sh:810`
