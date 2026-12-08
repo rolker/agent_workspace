@@ -59,3 +59,11 @@ issue: 724
 **Decision**: proceed
 
 The one Action-needed row (derive the probe's keep rule from what pip records for an index install, tested against a real pip install, not fabricated metadata) is carried into the plan as a requirement. No scope change.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-724/plan.md` at `83decd24`
+
+Pin to 0.2.0 and install `repos-manifest==<pin>` from PyPI in the Makefile and both CI jobs. The probe keeps a copy at the pin only when it has no `direct_url.json` (what a real PyPI install records, checked by a real pip install) and forces any copy with one (the git-tag migration). Tests get explicit PyPI/migration cases plus a real-pip section (skipped offline, failing under CI); design.md line 632 reworded.
