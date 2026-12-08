@@ -454,7 +454,11 @@ for args in "--recover|r.json|--body|B" "--recover|r.json|--body-file|$PLAINF"; 
         fail "${argv[0]} with ${argv[2]}: rc=$RC gh_called=$(gh_called && echo yes || echo no)"
     fi
 done
-run --title T --recover r.json --no-signature
+# The recovered file must exist and be JSON: its text is checked for
+# private sources (issue 729) before gh runs.
+RECOVER_JSON="$SANDBOX/recover.json"
+printf '{"Title":"T","Body":"B"}\n' > "$RECOVER_JSON"
+run --title T --recover "$RECOVER_JSON" --no-signature
 if [[ "$RC" -eq 0 ]] && argv_has "--recover"; then
     pass "--recover --no-signature: the explicit opt-out"
 else
@@ -513,7 +517,9 @@ R295="$SANDBOX/r295"
 WS295="$R295/ws"
 mkdir -p "$WS295/.agent/scripts"
 cp "$SCRIPT_DIR/../gh_create_issue.sh" "$SCRIPT_DIR/../_project_registry.sh" \
-    "$SCRIPT_DIR/../_gh_create_args.sh" "$WS295/.agent/scripts/"
+    "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
+    "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
+    "$SCRIPT_DIR/../_settings.sh" "$WS295/.agent/scripts/"
 git -C "$WS295" init -q -b main
 git -C "$WS295" remote add origin https://github.com/ws-owner/ws.git
 DEMO295="$R295/demo"
@@ -596,7 +602,9 @@ R503="$SANDBOX/r503"
 WS503="$R503/ws"
 mkdir -p "$WS503/.agent/scripts"
 cp "$SCRIPT_DIR/../gh_create_issue.sh" "$SCRIPT_DIR/../_project_registry.sh" \
-    "$SCRIPT_DIR/../_gh_create_args.sh" "$WS503/.agent/scripts/"
+    "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
+    "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
+    "$SCRIPT_DIR/../_settings.sh" "$WS503/.agent/scripts/"
 printf '{"labels": ["bug", "enhancement"]}\n' > "$WS503/.agent/github_metadata.json"
 git -C "$WS503" init -q -b main
 git -C "$WS503" remote add origin https://github.com/ws-owner/ws.git
@@ -771,6 +779,46 @@ if [[ "$RC503" -eq 0 ]] && gh_called && [[ "$OUT503" == *"Labels will be validat
     pass "outside git, workspace origin not on GitHub: no local label list, GitHub validates"
 else
     fail "outside git, workspace origin an SSH alias: rc=$RC503 out=${OUT503:0:300}"
+fi
+
+echo
+echo "=== A private source is refused in the title, body, arguments or --recover file (issue 729) ==="
+# A private list on this (sandbox) machine: the workspace's default folder
+# under a sandbox HOME. Neutral name only. Run from the 503 root, outside
+# git, with -R: the check needs no repository.
+H729="$R503/home729"
+mkdir -p "$H729/.local/share/agent_workspace/private/workspace"
+printf 'source example-source\n' > "$H729/.local/share/agent_workspace/private/workspace/private_list"
+run729() {  # <args...>: sets OUT729, RC729
+    rm -f "$ARGV_LOG"
+    OUT729=$(cd "$ROOT503" && env -u WORKTREE_ISSUE TMPDIR="$R503" HOME="$H729" \
+        bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg "$@" 2>&1)
+    RC729=$?
+}
+check729() {  # <label>: refused before gh, the name never printed
+    if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" != *xample-*ource* ]]; then
+        pass "$1: refused before gh, the name not printed"
+    else
+        fail "$1: rc=$RC729 out=${OUT729:0:300}"
+    fi
+}
+run729 --title "compare example-source" --body b
+check729 "a private source in the title"
+printf 'Summary\n\nBased on Example-Source notes\n' > "$R503/body729.md"
+run729 --title t --body-file "$R503/body729.md"
+check729 "a private source in a --body-file"
+run729 --title t --body b --label example-source
+check729 "a private source in another argument"
+printf '{"Title":"t","Body":"Summary\\nexample-source notes"}\n' > "$R503/recover729.json"
+run729 --recover "$R503/recover729.json" --no-signature
+check729 "a private source in a --recover file (after an escaped newline)"
+GITBUG_CREATE=1 run729 --title "about example-source" --body b
+check729 "the git-bug path is checked too (the check comes first)"
+run729 --title "clean title" --body "clean body"
+if [[ "$RC729" -eq 0 ]] && gh_called; then
+    pass "clean text with a private list present: gh reached"
+else
+    fail "clean: rc=$RC729 out=${OUT729:0:300}"
 fi
 
 echo

@@ -70,6 +70,10 @@
 #         - repo-safety mismatch (gh would target the wrong remote)
 #         - AGENT_NAME / AGENT_MODEL unset when a body is provided and
 #           --no-signature was not passed
+#         - the title, the body, another argument or a --recover file's
+#           text names a private source of a private list on this machine,
+#           or the lists (or the --recover file) cannot be read
+#           (gh_private_check in _gh_create_args.sh; issue 729)
 #   3 - Missing dependencies
 #
 # GITBUG_CREATE=1, with git-bug installed, creates the issue through git-bug
@@ -161,6 +165,16 @@ gh_refuse_unsigned_fill issue && exit 2
 GH_BODY_COPY=""
 trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
 gh_body_copy gh_issue_body.XXXXXX.md || exit 2
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The issue's title, body, every other argument and a --recover file's
+# text must not name a private source (.agent/knowledge/private_research.md),
+# on the gh and the git-bug path alike. Read-only; with no private list on
+# this machine it passes.
+if ! gh_private_check "the issue's title, body or arguments"; then
+    echo "❌ Error: not creating the issue (above)" >&2
+    exit 2
+fi
 
 # --- AI signature: decide, and hard-fail before any gh call -------------------
 # Sign unless --no-signature, no body flag at all (interactive editor mode),
