@@ -150,3 +150,11 @@ The plan is well grounded and its code citations hold, but its folder refusal co
 **Decision**: revise
 
 Revise per the Plan Review's three must-fixes and three directions. (1) Owner, verbatim: "yes, add that sentence, but don't refuse git repos in case I decide to use a private repo". Refuse only a folder inside the workspace's repository or a registered project's repository, worktrees included (compare git-common-dir); accept a folder that is its own repository or inside an unrelated one; tests and Context follow the design sentence in 121c0250 (now on origin/feature/issue-723). (2) Host decision, for the owner's veto: this issue does not wait for #393. #393's first pull request does not touch the settings scripts; its second does, and whichever lands second rebases. Say so in the plan. (3) Keep the commit-message check: add default_install_hook_types: [pre-commit, commit-msg] and the setup recipes that install hooks, with a test that the commit-msg hook is installed. Directions 4 to 6 as the review gives them.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-729/plan.md` at `4831c198`
+
+Revision per the Plan Review and Checkpoint (revise). The folder lookup refuses only a folder inside the workspace's or a registered project's repository (nearest existing ancestor's `--git-common-dir` compared, worktrees included; a non-repository root by path); a private git repository is accepted, with tests both ways, and Context quotes the design's new sentence. The plan no longer waits for #393 (its first PR touches neither settings script; the later of this and its second PR rebases). The commit-msg stage is kept: `default_install_hook_types: [pre-commit, commit-msg]` (existing `make setup`/`repair` recipes then install both), plus `default_stages: [pre-commit]` because today 19 of 22 hooks have no `stages:` and would also run at commit-msg (checked with `pre-commit run --hook-stage commit-msg`); `validate_workspace.py` reports a missing commit-msg hook and `test_precommit_hook_path.sh` tests the install. The hook and PR-body check use a read-only `scan` subcommand; a relative value is refused from both setting places; the knowledge note states the workspace-only hook limit and that a private repository folder ignores `clones/`.
