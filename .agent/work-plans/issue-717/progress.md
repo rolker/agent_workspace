@@ -368,3 +368,20 @@ Scope: the round-2 findings and the fix diff cc1694d7..3ecd5e42 (acc72519, bf5e4
 **Decision**: publish
 
 Round 3 convergence check approved, 0 must-fix, 0 suggestions. Publishing.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 10:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #719 at `b3873e8`
+**Sources**: 1 (Local Review (Pre-Push) @ `3ecd5e42` (covers b3873e8 via bookkeeping); no PR reviews, no conversation comments, no CI check-runs)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Round-3 pre-push review approved with no findings; all five round-2 findings (Local Review (Pre-Push) @ `a93fad75`) were fixed and verified there. The sources helper returns no open local findings and no dropped entries at this head.
+
+### Findings
+
+### False positives
