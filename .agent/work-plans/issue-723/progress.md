@@ -177,3 +177,13 @@ Host fix before publish (e63fc019): the Now block's third bullet now names resea
 - [ ] (suggestion, owner veto, Local Review (Pre-Push) @ `b37c15d`) The Now block carries two SKILL.md citations added in 8f9b7151 beyond the approved text; keep unless the owner vetoes — `docs/design.md`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Owner on finding 1 (the default private folder and repositories): "yes, add that sentence, but don't refuse git repos in case I decide to use a private repo". Drafted from his words in 121c0250: the default is outside the workspace's and every project's repositories; a private folder may be a git repository of its own; the lookup refuses only a folder inside the workspace's or a registered project's repository. Finding 2 (the two SKILL.md citations) stands unless he vetoes. Both findings are addressed.
