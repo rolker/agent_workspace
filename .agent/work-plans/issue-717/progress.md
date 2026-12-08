@@ -117,3 +117,13 @@ The approach is the review's simplest rule and the tests and docs are well chose
 - [ ] Document in `.agent/settings.local.example` and `.agent/knowledge/background_checks.md` that an empty `background_card_command` is how a machine with no card probe runs model checks; name the behaviour change in the PR.
 - [ ] Add a test: probe command not found (exit 127) skips a model check with the exit in the reason.
 - [ ] Drop the `sitrep_background.sh` change from step 3 and the #648 step 6; keep the full-reason sit-rep test.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 09:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the plan review found a must-fix; revise is a host token at plan)
+**After**: plan
+**Decision**: revise
+
+Revise the plan per the Plan Review's must-fix (finding 1) and its directions. The host settles the open question of the plan as follows (listed for the owner's veto): with background_card_command unset, the probe falls back to nvidia-smi, and a failure of that probe (exit 127 included, on a machine with no NVIDIA tooling) skips model checks like any other probe failure. Only a key set to an empty value means "no probe, not busy". The plan and the pull request name this behaviour change, and settings.local.example and background_checks.md document the empty value as the way to run model checks with no card probe. Advisory findings 2 to 4 are taken as the review gives them: no sitrep_background.sh change, only the sit-rep test; drop step 6 (#648 does not overlap); the implementer picks reason wording without repeating itself.
