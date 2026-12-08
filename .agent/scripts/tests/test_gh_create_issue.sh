@@ -855,6 +855,35 @@ else
     fail "jq missing: rc=$RC729 out=${OUT729:0:300}"
 fi
 
+# A short write to the scanned text (a full TMPDIR) fails closed: a mktemp
+# shim gives the check a file whose every write fails (a link to
+# /dev/full), so nothing reaches the scan and nothing may pass.
+FULL729="$R503/full729"
+mkdir -p "$FULL729"
+REAL_MKTEMP="$(command -v mktemp)"
+cat > "$FULL729/mktemp" <<SHIM
+#!/usr/bin/env bash
+case "\$*" in
+    *gh_private*) ln -sf /dev/full "$R503/gh_private.full" && echo "$R503/gh_private.full" ;;
+    *) exec "$REAL_MKTEMP" "\$@" ;;
+esac
+SHIM
+chmod +x "$FULL729/mktemp"
+if [[ -w /dev/full ]]; then
+    OUT729=$(cd "$R503" && TMPDIR="$R503" HOME="$H729" PATH="$FULL729:$PATH" \
+        bash -c 'source "$1"; gh_create_parse issue --title t --body b; gh_private_check "the issue"' \
+        _ "$WS503/.agent/scripts/_gh_create_args.sh" 2>&1)
+    RC729=$?
+    if [[ "$RC729" -eq 2 && "$OUT729" == *"could not write the text to check"* && ! -e "$R503/gh_private.full" ]]; then
+        pass "a write to the scanned text that fails (a full TMPDIR): refused, never a pass"
+    else
+        fail "full TMPDIR: rc=$RC729 out=${OUT729:0:300}"
+    fi
+else
+    echo "  SKIP: no writable /dev/full here, so the full-TMPDIR check did not run"
+fi
+rm -f "$R503/gh_private.full"
+
 echo
 echo "=== Summary ==="
 echo "  PASS: $PASS"

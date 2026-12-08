@@ -318,29 +318,40 @@ gh_body_copy() {  # <mktemp template>
 }
 
 gh_private_check() {  # <label>
-    local text rc=0 recover
+    # Each write to the scanned text is checked: a short write (a full
+    # TMPDIR) would scan less than gh is given, so it fails closed.
+    local text rc=0 recover branch decoded
     text=$(mktemp -t gh_private.XXXXXX) || return 2
-    {
-        printf '%s\n' "${GH_ARGS[@]}"
-        if [ -n "${GH_BODY_COPY:-}" ]; then cat -- "$GH_BODY_COPY"; fi
-        # A pull request with no --head is made from the current branch,
-        # which gh pushes and shows on the PR: its name is checked too.
-        # GH_HEAD_INDEX is set by the parser, so a value that reads
-        # "--head" (a title, say) is not taken for the flag.
-        if [ "$GH_KIND" = pr ] && [ "$GH_HEAD_INDEX" -lt 0 ]; then
-            git branch --show-current 2>/dev/null || true
+    if ! printf '%s\n' "${GH_ARGS[@]}" > "$text" \
+        || { [ -n "${GH_BODY_COPY:-}" ] && ! cat -- "$GH_BODY_COPY" >> "$text"; }; then
+        rc=3
+    fi
+    # A pull request with no --head is made from the current branch,
+    # which gh pushes and shows on the PR: its name is checked too.
+    # GH_HEAD_INDEX is set by the parser, so a value that reads
+    # "--head" (a title, say) is not taken for the flag.
+    if [ "$rc" -eq 0 ] && [ "$GH_KIND" = pr ] && [ "$GH_HEAD_INDEX" -lt 0 ]; then
+        branch=$(git branch --show-current 2>/dev/null) || branch=""
+        if [ -n "$branch" ] && ! printf '%s\n' "$branch" >> "$text"; then
+            rc=3
         fi
-        if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
-            recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
-            if ! command -v jq >/dev/null 2>&1; then
-                echo "❌ Error: jq is not installed, so the --recover file '$recover' cannot be checked for private sources" >&2
-                rc=2
-            elif ! jq -r '.. | strings' < "$recover" 2>/dev/null; then
-                echo "❌ Error: cannot read the --recover file '$recover' as JSON, so its text cannot be checked for private sources" >&2
-                rc=2
-            fi
+    fi
+    if [ "$rc" -eq 0 ] && [ "$GH_RECOVER_INDEX" -ge 0 ]; then
+        recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
+        if ! command -v jq >/dev/null 2>&1; then
+            echo "❌ Error: jq is not installed, so the --recover file '$recover' cannot be checked for private sources" >&2
+            rc=2
+        elif ! decoded=$(jq -r '.. | strings' < "$recover" 2>/dev/null); then
+            echo "❌ Error: cannot read the --recover file '$recover' as JSON, so its text cannot be checked for private sources" >&2
+            rc=2
+        elif ! printf '%s\n' "$decoded" >> "$text"; then
+            rc=3
         fi
-    } > "$text"
+    fi
+    if [ "$rc" -eq 3 ]; then
+        echo "❌ Error: could not write the text to check for private sources ($text; is TMPDIR full?), so it was not checked" >&2
+        rc=2
+    fi
     if [ "$rc" -eq 0 ] && ! bash "$(dirname "${BASH_SOURCE[0]}")/check_private_sources.sh" --text "$text" "$1"; then
         rc=2
     fi
