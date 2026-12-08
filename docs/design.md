@@ -1365,6 +1365,9 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
 - **New sources are suggested, never added unasked.** A run may look for sources related to the root's
   work and lists each one it finds as a suggestion; nothing joins a tracked list without the owner's
   yes.
+- **Agents read the digests; the owner gets summaries.** A summary for the owner is written when he asks
+  for one and at the end of each run he starts, saying what is new and what it means for the root's
+  work, not listing sources.
 
 ## Decision register
 
@@ -1623,6 +1626,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-07 | Rules | New row: every script in `.agent/scripts/` has a header per `.agent/knowledge/script_header_convention.md`, checked by the `script-header-check` hook (`generate_script_reference.sh --check`); the script reference becomes generated from the headers in part 2 | #711 | 1611 |
 | 2026-12-07 | Decision register | Docs drift (#402 part 2), from the 2026-10-27 audit: all 24 Re-examined cells set to `yes 2026-12-07`, each standing checked against its ADR and the code; no Standing value changed, only wording: 0001 says accepted ADRs are superseded rather than edited, beyond what ADR-0008 permits; 0006 notes (2026-12) that the Gemini CLI adapter was retired in #661 and Codex and `agy` read `AGENTS.md` directly, its Section now Instruction layers; 0009 notes (2026-12) that repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version`, not listed in `requirements.txt`, its Section now Registry and adapters; 0011's Standing says `--project` selects a registered project by name, and without it `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder, notes the `register_project.sh` type-detection gap, and says a `ros2_colcon` project's build and test come from colcon, not its settings file; 0017 says it is scoped by ADR-0022; 0021 notes (2026-12) that the script also takes the manifest setup options (#503, #615, #625). No section grows | #402 | 1612 |
 | 2026-12-07 | Rules | Issue 711 part 2: every script has its header, the pending list is gone, and `script_reference.md` is generated from the headers, so the script-header row loses its pending-list trigger and its "until part 2" sentence; the hook runs on every commit (`always_run`), so a commit that only deletes a script is checked too. The header lines the scripts gained move the line citations of Registry and adapters (`register_project.sh`, Table 1, the no-branch list) and of the records passage (`progress_append.sh`), re-derived from the code; the `merge_pr.sh` citations of the records passage were already off on main and are left for a docs-drift pass | #711 | 1613 |
+| 2026-12-08 | Research and inspiration | New section. Now: the research and inspiration-tracker skills, their digests and where each runs. Target (decided, not built, #723): one set of skills for every root, writing to the workspace repository or the project's home repository (#393); a private folder per root, named by a per-machine setting (proposed default outside every repository, and the private-source list kept inside it); private material read only when asked and made public only on the owner's yes; public text about others' work is diplomatic; tracked sources include forge accounts and websites; new sources are suggested, never added unasked; summaries on request and at the end of a run | #723 | 1683 |
 
 ## Glossary
 
