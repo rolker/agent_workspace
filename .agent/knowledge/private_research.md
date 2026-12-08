@@ -69,7 +69,8 @@ it uses, and made only on his yes for that text. A private source is never named
 The `check-private-sources` hook (`.agent/scripts/check_private_sources.sh`) refuses a workspace
 commit whose staged added lines, staged paths or message name a `source` entry of any root's list on
 this machine; `gh_create_pr.sh` refuses a pull request, and `gh_create_issue.sh` an issue (on its
-git-bug path too), whose title, body, arguments or `--recover` file do. Each
+git-bug path too), whose title, body, arguments or `--recover` file do (for a pull request with no
+`--head`, the current branch's name too, since gh pushes it). Each
 refusal names the file and line, never the entry; a staged file whose path names a private source is
 given by its number in `git diff --cached --name-only`, never by its path. Its limits:
 
@@ -79,8 +80,8 @@ given by its number in `git diff --cached --name-only`, never by its path. Its l
   scanned, nor the content a textconv filter would show; its path still is.
 - It runs on workspace commits only. A commit in a project's repository is not checked; a pull
   request opened through `gh_create_pr.sh`, or an issue through `gh_create_issue.sh`, is, from any
-  session. A comment, an issue or pull request made with `gh` directly, and a body gh writes itself
-  (`--fill`, `--template`, the editor) are not checked.
+  session. A comment, an issue or pull request made with `gh` directly, a body gh writes itself
+  (`--fill`, `--template`, the editor), and a branch pushed with a plain `git push` are not checked.
 
 The commit-message half needs the `commit-msg` git hook, which `make setup` and `make repair`
 install. A machine set up before issue 729 runs `make repair` once; `make validate` says so until

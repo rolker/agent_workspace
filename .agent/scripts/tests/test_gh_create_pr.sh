@@ -727,6 +727,22 @@ if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
 else
     fail729 "recover clean: rc=$RC729 out=${OUT729:0:300}"
 fi
+# No --head: gh pushes the current branch and shows its name on the PR,
+# so that name is checked; an explicit --head is what gh uses instead.
+git -C "$DEMO295" symbolic-ref HEAD refs/heads/feature/example-source
+run729 --title t --body b
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "no --head, the current branch names a private source: refused before gh"
+else
+    fail729 "current branch: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title t --body b --head feature/clean
+if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
+    pass729 "an explicit clean --head: the current branch is not what gh uses, gh reached"
+else
+    fail729 "explicit head: rc=$RC729 out=${OUT729:0:300}"
+fi
+git -C "$DEMO295" symbolic-ref HEAD refs/heads/main
 run729 --title "clean title" --body "clean body"
 if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
     pass729 "clean text with a private list present: gh reached"

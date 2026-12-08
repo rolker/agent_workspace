@@ -26,6 +26,7 @@
 # rather than going out with a body the wrapper did not see.
 #
 # gh_create_parse <issue|pr> <arg>... sets, in the caller's scope:
+#   GH_KIND             the <issue|pr> given
 #   GH_ARGS             the argv for gh: every value-taking flag spelled
 #                       `--<long> VALUE` (two words), boolean shorthands
 #                       split one per word, the wrapper-only flags
@@ -72,10 +73,11 @@
 # text the command sends names a private source of a private list on this
 # machine, or the lists cannot be read (issue 729,
 # .agent/knowledge/private_research.md): every argument (title, labels, a
-# --head branch name), the body copy, and the string values of a --recover
-# file (gh's JSON of a failed run, decoded so an escaped newline does not
-# hide a name). A --recover file that cannot be read as JSON is refused
-# too. Read-only; with no private list on this machine it passes. Call it
+# --head branch name), for a pull request with no --head the current
+# branch's name (gh pushes it and shows it on the PR), the body copy, and
+# the string values of a --recover file (gh's JSON of a failed run,
+# decoded so an escaped newline does not hide a name). A --recover file
+# that cannot be read as JSON is refused too. Read-only; with no private list on this machine it passes. Call it
 # after gh_body_copy. A body gh writes itself (--fill, --template, or the
 # editor when no body is given) is not seen.
 #
@@ -172,6 +174,7 @@ _gh_note_body_from_gh() {  # <flag>
 gh_create_parse() {  # <issue|pr> <arg>...
     local kind="$1"
     shift
+    GH_KIND="$kind"
     GH_ARGS=()
     GH_LABELS=()
     GH_REPO=""
@@ -296,11 +299,22 @@ gh_body_copy() {  # <mktemp template>
 }
 
 gh_private_check() {  # <label>
-    local text rc=0 recover
+    local text rc=0 recover a has_head=false
     text=$(mktemp -t gh_private.XXXXXX) || return 2
     {
         printf '%s\n' "${GH_ARGS[@]}"
         if [ -n "${GH_BODY_COPY:-}" ]; then cat -- "$GH_BODY_COPY"; fi
+        # A pull request with no --head is made from the current branch,
+        # which gh pushes and shows on the PR: its name is checked too.
+        if [ "$GH_KIND" = pr ]; then
+            for a in "${GH_ARGS[@]}"; do
+                [ "$a" = --head ] && has_head=true
+                [ "$a" = -- ] && break
+            done
+            if [ "$has_head" = false ]; then
+                git branch --show-current 2>/dev/null || true
+            fi
+        fi
         if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
             recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
             if ! jq -r '.. | strings' < "$recover" 2>/dev/null; then

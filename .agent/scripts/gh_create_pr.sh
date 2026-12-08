@@ -192,8 +192,9 @@ trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
 gh_body_copy gh_pr_body.XXXXXX.md || exit 2
 
 # --- Private sources (issue 729) ---------------------------------------------
-# The PR's title, body, every other argument (a --head branch name, say)
-# and a --recover file's text must not name a private source
+# The PR's title, body, every other argument (a --head branch name, say),
+# the current branch's name when no --head is given (gh pushes it) and a
+# --recover file's text must not name a private source
 # (.agent/knowledge/private_research.md). Read-only; with no private list
 # on this machine it passes.
 if ! gh_private_check "the pull request's title, body or arguments"; then
