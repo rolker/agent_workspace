@@ -661,7 +661,7 @@ mk_real_ws() {  # <pin>: a workspace-shaped repo with a real venv; prints its pa
     cp "$REAL_ROOT/Makefile" "$sb/Makefile"
     printf '%s\n' "$1" > "$sb/.agent/repos-manifest.version"
     touch "$sb/requirements.txt"
-    python3 -m venv "$sb/.venv" >/dev/null 2>&1 && mv "$bin/python3" "$bin/python-real" || return 1
+    python3 -I -m venv "$sb/.venv" >/dev/null 2>&1 && mv "$bin/python3" "$bin/python-real" || return 1
     cat > "$bin/python3" <<'WRAP'
 #!/usr/bin/env bash
 echo "$*" >> "$(dirname "$0")/../../pip.log"
@@ -688,7 +688,7 @@ if ! command -v curl >/dev/null 2>&1; then
     real_skip "real pip cases: no curl to check that PyPI and GitHub can be reached"
 elif ! real_reach "https://pypi.org/simple/repos-manifest/"; then
     real_skip "real pip cases: PyPI (pypi.org) is unreachable"
-elif ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
+elif ! command -v python3 >/dev/null 2>&1 || ! python3 -I -c 'import ensurepip' >/dev/null 2>&1; then
     real_skip "real pip cases: python3 cannot make a venv with pip (ensurepip missing)"
 else
     # (a) a fresh venv: the PyPI release, with no direct_url.json.

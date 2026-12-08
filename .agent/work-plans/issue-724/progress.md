@@ -562,7 +562,7 @@ Still no pull-request reviews, conversation comments or inline comments; no chec
 
 ### Findings
 - [x] (suggestion, Local Review @ `8972f88`) `timeout 180` sends TERM only, and GNU timeout leaves the caller's process group. So a cancelled suite run leaves the make, pip and git under it running into the removed sandbox until the 180-second deadline. Use `timeout -k 10 180`, and say in the comment above it that a cancel's leftovers last until the deadline. Edge case: the cancel path only — `.agent/scripts/tests/test_repos_manifest_install.sh:614`
-- [ ] (suggestion, Local Review @ `8972f88`) `python3 -m venv` in `mk_real_ws` and the `import ensurepip` check run without isolation. venv already drops PYTHONPATH and PYTHONHOME for its pip bootstrap, so only a `venv` or `ensurepip` module on the caller's PYTHONPATH could shadow them. Run both as `python3 -I`, as the probe and the metadata read do. Edge case — `.agent/scripts/tests/test_repos_manifest_install.sh:661,688`
+- [x] (suggestion, Local Review @ `8972f88`) `python3 -m venv` in `mk_real_ws` and the `import ensurepip` check run without isolation. venv already drops PYTHONPATH and PYTHONHOME for its pip bootstrap, so only a `venv` or `ensurepip` module on the caller's PYTHONPATH could shadow them. Run both as `python3 -I`, as the probe and the metadata read do. Edge case — `.agent/scripts/tests/test_repos_manifest_install.sh:661,688`
 
 ### False positives
 None.
