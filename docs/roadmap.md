@@ -110,6 +110,7 @@ topic is built only after a small test with and without it shows it helps.
 | A project says where it keeps its goals, design and roadmap (#551) | `gh-issue 551 closed` |
 | The design says how one project lives on two machines | |
 | The workspace is a registered project of its own (#295) | `gh-issue 295 closed` |
+| Research and inspiration-tracker run in a project session as well as the workspace, write to that root's own places, and end each run the owner starts with a summary for him | |
 
 **Path 5, top-level work organisation.** In the owner's words (2026-11-23):
 "support ~ as a sort of project representing my top level work
