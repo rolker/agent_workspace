@@ -200,3 +200,17 @@ Owner on finding 1 (the default private folder and repositories): "yes, add that
 ### Actions
 - [x] Private-folder default and git repositories: the sentence names the default as outside the workspace's and every project's repository, allows a private folder to be a repository of its own, and has the lookup refuse only a folder inside the workspace's or a project's repository (checked in 121c0250, drafted from the owner's quoted words) — `docs/design.md:1352`
 - [x] Two SKILL.md citations on the Now block — `docs/design.md` (deferred: stands as written; owner did not veto)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #725 at `54afc95c`
+**Depth**: Standard (reason: governance doc `docs/design.md`, 347 lines; post-push read focused on the two edits since the approved `b37c15db` (e63fc019, 121c0250) per handoff; no cold read or cross-model pass, as round 1's codex cold read covered the section and these are two sentences in it)
+**Must-fix**: 1 | **Suggestions**: 1
+
+### Findings
+- [ ] (must-fix) Change-log row says "Section is 67 lines"; the Research and inspiration section is now 72 (the two edits added 5 lines); set it to 72 — `docs/design.md:1634`
+- [ ] (suggestion) Same row still says "proposed default outside every repository"; consider "outside the workspace's and every project's repositories; the private folder may be a repository of its own" so the row matches 121c0250 — `docs/design.md:1634`
