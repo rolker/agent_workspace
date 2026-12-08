@@ -73,3 +73,11 @@ issue: 393
 **Decision**: proceed
 
 Owner answered "Split as proposed": this issue keeps the records lookup (mechanisms 1 and 3, the one rule, honouring location, location_path and tracking; acceptance: a single-repository project). The merge gate's reading (mechanism 2) and the off-branch question moved to #727 (design discussion); the home repository moved to #726. The plan covers only what stays here, and builds nothing that assumes the answer #727 will give.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:23 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `6e7e0293`
+
+Two PRs: a pure refactor routing every reader and writer through one lookup (`records_root`/`records_dir` in `_resolve_work_plans_dir.sh`, fed by a new settings reader), then honouring location, location_path and tracking (untracked, repo, the one rule) with design and skills updated. Mechanism 2 (#727) and the home repository (#726) are out. Three open questions for the owner (tracking=repo push moment, where untracked project records live, outside layout).
