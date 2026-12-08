@@ -226,3 +226,25 @@ Suites (each run alone):
 - `validate_adapter.sh`: both types report all 14 verbs implemented.
 
 Note: the first commit's `test_project_file.sh` asserts `list`'s `# home_repo:` line, which the second commit adds. The branch tip is green; that one intermediate commit is not.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-726 at `8eef883c`
+**Base**: main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 2 must-fix; first round always re-reviews after fixes
+
+Cross-model: codex completed (EXIT=0); 5a-5d skipped per the cold-read handoff. Lead checks: test_resolve_work_plans_dir.sh 57/57 and test_project_file.sh 925/925 pass at the tip; adapter_repos read to judge codex 1-3.
+
+### Findings
+- [ ] (must-fix) Change-log row for issue 726 is appended after the Glossary, outside the `## Change log` table; move it into the table (codex 5) — `docs/design.md:1726`
+- [ ] (must-fix) Commit f2d9bce4 alone fails test_project_file.sh: its two `# home_repo:` list assertions need ad0e821a's list line; merge_pr.sh merges with --merge, so the red commit would land in main's history. Move those assertions into ad0e821a before publishing (lead) — `.agent/scripts/tests/test_project_file.sh`
+- [ ] (suggestion) `list` shows the generic "adapter ... failed (above)" refusal and drops the adapter's actionable line (e.g. run from a distro directory on a multi-distro root); show the adapter's first ERROR line too (codex 4) — `.agent/scripts/project_setting.sh:305`
+- [ ] (suggestion) A symlinked package dir in a layer's src passes `_wpd_is_git_top` (adapter_repos follows it), so the home can be a checkout outside the root; it is still the named repository, so refuse or document the case (codex 1, demoted) — `.agent/scripts/_resolve_work_plans_dir.sh:728`
+- [ ] (suggestion) A linked worktree at the home_repo path passes the git-top check, though the plan says the lookup returns the main checkout; check git-dir equals git-common-dir, or reword the promise (codex 2, demoted: branch is not checked for a main checkout either) — `.agent/scripts/_resolve_work_plans_dir.sh:728`
+- [ ] (suggestion) The lookup runs the main checkout's adapter, so before merge a home_repo setting makes main's adapter refuse the settings file and the lookup refuses (loudly) when tried from this worktree; note it for manual testing (codex 3, demoted: transitional, refuses rather than misanswers, and main-checkout dispatch is the plan's choice) — `.agent/scripts/_resolve_work_plans_dir.sh:704`
