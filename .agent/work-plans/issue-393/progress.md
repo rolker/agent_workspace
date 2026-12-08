@@ -386,3 +386,20 @@ Scope: pull request 1 of the plan (the lookup, callers moved, no path change). L
 - [x] (must-fix) start-task skill still says the `--workflow` scaffold goes under `$WS_ROOT/.agent/work-plans/issue-N/`; it now goes to the issue's own checkout (the owning repository's for a package worktree) — `.claude/skills/start-task/SKILL.md:266`
 - [x] (must-fix) a records-gate refusal in the `--workflow` scaffold (e.g. the symlink case the new test exercises) runs after the package rollback trap is disarmed, so the worktree is left behind and a retry stops at "Worktree already exists"; run the gate before the disarm — `.agent/scripts/worktree_create.sh:1311`
 - [x] (suggestion) `[ -e "$PROGRESS_FILE" ]` treats a directory named progress.md as a kept timeline and reports success; keep only a regular file, refuse anything else — `.agent/scripts/worktree_create.sh:1315`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-393 at `2bba402a`
+**Addressed**: Local Review (Pre-Push) at `c935bb67` (2026-12-08 15:02 -05:00)
+**Commits**: 0c1ea089, 105f532c, 83b80b83, 2bba402a
+
+### Actions
+- [x] start-task skill now says the `--workflow` scaffold goes to the issue's own checkout (the owning repository's checkout for a package worktree), worded without a bare workspace-relative path so test_skill_paths passes — `.claude/skills/start-task/SKILL.md:266`
+- [x] the `--workflow` records gate is now `wf_progress_gate`, run in a project worktree before the rollback trap is disarmed; a refusal rolls the worktree and its new branches back and a retry reaches the same gate (two checks in test_package_issue_loop case 18) — `.agent/scripts/worktree_create.sh`
+- [x] an existing progress.md is kept only when it is a regular file; a directory (or other non-regular file) is refused and a package worktree rolls back (new check, issue 45, in case 18; confirmed failing without the fix) — `.agent/scripts/worktree_create.sh`
+
+### Suites
+Run each on its own: test_package_issue_loop 237 passed, 0 failed; test_worktree_create PASS 113, FAIL 0; test_skill_paths 298 passed, 0 failed (after the rewording; 297/1 before); test_merge_pr 187/0; test_merge_pr_skill 138/0; test_project_registry 423/0; test_validate_workspace_stale 126/0; test_records_write_gate 68/0; test_precommit_hook_path 19/0; test_user_tier_guard 69/0; test_user_tier_install 358/0; test_ros2_colcon 1878/0; test_worktree_main_root 250/0.
