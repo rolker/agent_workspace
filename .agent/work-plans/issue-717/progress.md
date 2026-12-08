@@ -385,3 +385,17 @@ Round-3 pre-push review approved with no findings; all five round-2 findings (Lo
 ### Findings
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 10:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #719 at `b3873e88`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) Failed-probe first-nonblank scan reads all of stdout then stderr unbounded in bash (stdout path was already unbounded pre-PR; stderr scan is new); cap the bytes inspected for the diagnostic — `.agent/scripts/background_checks.sh:503`
+- [ ] (suggestion) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long command path can push it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh:517`
