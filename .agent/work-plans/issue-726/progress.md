@@ -248,3 +248,23 @@ Cross-model: codex completed (EXIT=0); 5a-5d skipped per the cold-read handoff. 
 - [x] (suggestion) A symlinked package dir in a layer's src passes `_wpd_is_git_top` (adapter_repos follows it), so the home can be a checkout outside the root; it is still the named repository, so refuse or document the case (codex 1, demoted) — `.agent/scripts/_resolve_work_plans_dir.sh:728`
 - [x] (suggestion) A linked worktree at the home_repo path passes the git-top check, though the plan says the lookup returns the main checkout; check git-dir equals git-common-dir, or reword the promise (codex 2, demoted: branch is not checked for a main checkout either) — `.agent/scripts/_resolve_work_plans_dir.sh:728`
 - [x] (suggestion) The lookup runs the main checkout's adapter, so before merge a home_repo setting makes main's adapter refuse the settings file and the lookup refuses (loudly) when tried from this worktree; note it for manual testing (codex 3, demoted: transitional, refuses rather than misanswers, and main-checkout dispatch is the plan's choice) — `.agent/scripts/_resolve_work_plans_dir.sh:704`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-726 at `aad0d22b`
+**Addressed**: Local Review (Pre-Push) at `8eef883c` (2026-12-08 15:46 -05:00)
+**Commits**: f492f397, 1e907a71 (rewritten f2d9bce4, ad0e821a), 6729623e, 503aee76, aad0d22b
+
+### Actions
+- [x] Change-log row for issue 726 moved into the Change log table; its count kept equal to `wc -l docs/design.md` (1726, now 1728 after the design note) — `docs/design.md`
+- [x] History rewritten (rebase with a scripted sequence editor, nothing pushed): f2d9bce4 -> f492f397 without the `list` assertions, ad0e821a -> 1e907a71 with them; later commits and progress entries replayed unchanged (tip tree identical to dedf1c16). test_project_file.sh at f492f397: 922 passed, 0 failed; at the tip: 925 passed, 0 failed — `.agent/scripts/tests/test_project_file.sh`
+- [x] The refusal when `adapter repos` fails repeats the adapter's first ERROR line, so `project_setting.sh list` shows it; test_records_home_root_adapter_failure_named — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] A home path resolving outside the root (symbolic link) is refused; test_records_home_root_symlink_outside_root_refused — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] A linked worktree at the home_repo path is refused (git dir differs from common dir); test_records_home_root_linked_worktree_refused — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] Header and design say the lookup runs the main checkout's adapter, so a branch's adapter change is seen only after the merge — `.agent/scripts/_resolve_work_plans_dir.sh`, `docs/design.md`
+
+### Suites
+test_ros2_colcon.sh: 1911 passed, 0 failed, 0 skipped; test_project_file.sh: 925 passed, 0 failed; test_resolve_work_plans_dir.sh: 57 passed, 0 failed; test_merge_pr_gate.sh 259/0; test_dispatch_phase.sh 244/0; test_merge_pr_skill.sh 138/0; test_merge_pr.sh 187/0; test_cross_model_review.sh 891/0; test_issue_review_entry.sh 6/0; test_worktree_create.sh PASS 120, FAIL 0; test_package_issue_loop.sh 238/0; test_records_write_gate.sh 68/0; test_design_anchors.sh 82/0; test_discover_governance.sh 32/0; test_real_case_path.sh 10/0; test_skill_paths.sh 298/0; test_update_roadmap.sh 26/0; test_project_documents.sh 204/0; test_sitrep_root.sh 94/0; test_sitrep_checks.sh 312/0 (passed/failed).
