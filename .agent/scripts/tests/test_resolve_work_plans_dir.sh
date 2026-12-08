@@ -481,6 +481,28 @@ test_records_owner() {
     out=$( source "$H" && records_home_root "$t/sp/sub" )
     assert_eq "a main checkout root is still its own home" "$t/sp" "$out"
 
+    # A git without --path-format (older than 2.31) still tells a linked
+    # worktree; a git that cannot answer at all is a refusal, never "not
+    # linked". Two wrappers on PATH stand in for those gits.
+    local realgit
+    realgit=$(command -v git)
+    mkdir -p "$t/oldgit" "$t/failgit"
+    printf '#!/bin/bash\nfor a; do [ "$a" = --path-format=absolute ] && { echo "fatal: unknown option" >&2; exit 128; }; done\nexec %q "$@"\n' \
+        "$realgit" > "$t/oldgit/git"
+    printf '#!/bin/bash\nfor a; do [ "$a" = --git-common-dir ] && { echo "fatal: failed" >&2; exit 128; }; done\nexec %q "$@"\n' \
+        "$realgit" > "$t/failgit/git"
+    chmod +x "$t/oldgit/git" "$t/failgit/git"
+    rc=0; out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/rcwt" 2>&1 ) || rc=$?
+    assert_eq "git without --path-format: a linked-worktree root is still refused (rc)" "1" "$rc"
+    assert_contains "that refusal says it is a linked worktree" "its root $t/rcwt is a linked worktree" "$out"
+    rc=0; out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/spwt" 2>&1 ) || rc=$?
+    assert_eq "git without --path-format: a single_project linked worktree is still refused (rc)" "1" "$rc"
+    out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/sp/sub" )
+    assert_eq "git without --path-format: a main checkout root is still its own home" "$t/sp" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$t/sp/sub" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: the root is refused, not taken (rc)" "1" "$rc"
+    assert_contains "that refusal says git could not tell" "git could not tell whether the root $t/sp of 'sp' is a linked worktree" "$out"
+
     # A single_project root that is not a repository's top (a plain folder,
     # or a subfolder of a repository) is told what it can do: never to set
     # home_repo, which set refuses for single_project.
@@ -522,6 +544,23 @@ test_records_owner() {
     assert_contains "the refusal says the root cannot be resolved" "the root $t/gone cannot be resolved" "$out"
     assert_not_contains "the outside checkout is not the answer" "$(printf '\n%s' "$t/ext")" "$(printf '\n%s' "$out")"
     rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/gone"
+
+    # home_repo set: a git that cannot tell whether the named checkout is a
+    # linked worktree is a refusal, never "not linked". A stub adapter
+    # lists the one repository.
+    mkdir -p "$t/hrroot"
+    git init -q -b main "$t/hrroot/hrrepo"
+    printf 'hr ros2_colcon %s\n' "$t/hrroot" >> "$reg"
+    printf 'home_repo=hrrepo\n' > "$ws/.agent/projects.d/hr"
+    printf '#!/bin/bash\necho "hrrepo:%s"\n' "$t/hrroot/hrrepo" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    out=$( source "$H" && records_home_root "$t/hrroot" )
+    assert_eq "home_repo set: the named checkout is the home" "$t/hrroot/hrrepo" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$t/hrroot" 2>&1 ) || rc=$?
+    assert_eq "home_repo set, git failing on --git-common-dir: refused (rc)" "1" "$rc"
+    assert_contains "that refusal says git could not tell" \
+        "home_repo=hrrepo resolves to $t/hrroot/hrrepo, but git could not tell whether it is a linked worktree" "$out"
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/hr"
 
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"

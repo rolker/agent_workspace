@@ -693,13 +693,17 @@ _wpd_is_git_top() {
 
 # Whether <path> is a linked worktree: its git dir is not its common dir
 # (physical paths). A main checkout, also one made with
-# `git clone --separate-git-dir`, is not.
+# `git clone --separate-git-dir`, is not. 0 linked, 1 not linked, 2 when
+# git cannot tell (a caller refuses then: a failure never reads as "not
+# linked"). The two dirs are resolved from inside <path> without
+# --path-format, which git older than 2.31 lacks: either may print
+# relative to <path>. An empty answer is a failure, never `cd ""`.
 _wpd_is_linked_worktree() {
     local gitdir common
-    gitdir=$(git -C "$1" rev-parse --path-format=absolute --git-dir 2>/dev/null) &&
-        gitdir=$(cd "$gitdir" 2>/dev/null && pwd -P) &&
-        common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
-        common=$(cd "$common" 2>/dev/null && pwd -P) || return 1
+    gitdir=$(cd "$1" 2>/dev/null && git rev-parse --git-dir 2>/dev/null) && [ -n "$gitdir" ] &&
+        gitdir=$(cd "$1" && cd "$gitdir" 2>/dev/null && pwd -P) &&
+        common=$(cd "$1" && git rev-parse --git-common-dir 2>/dev/null) && [ -n "$common" ] &&
+        common=$(cd "$1" && cd "$common" 2>/dev/null && pwd -P) || return 2
     [ "$gitdir" != "$common" ]
 }
 
@@ -712,7 +716,7 @@ records_home_root() (
 _wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
     local repo out line lname lpath names="" paths="" count=0 hit="" plain="" nplain=0
-    local errf err why hitp rootp
+    local errf err why hitp rootp lrc
     owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
     if [ "$kind" != project ]; then
@@ -743,13 +747,19 @@ _wpd_records_home_root() {
         # checkout: the top of a git repository and not a linked worktree
         # (the home is never a linked worktree, whether home_repo names it
         # or the root stands in for it).
-        if _wpd_is_git_top "$path" && ! _wpd_is_linked_worktree "$path"; then
-            printf '%s\n' "$path"
-            return 0
-        fi
-        # A single_project project never reads home_repo (and set refuses
-        # it there), so its refusal says what it can do instead.
         if _wpd_is_git_top "$path"; then
+            lrc=0
+            _wpd_is_linked_worktree "$path" || lrc=$?
+            if [ "$lrc" -eq 1 ]; then
+                printf '%s\n' "$path"
+                return 0
+            fi
+            if [ "$lrc" -eq 2 ]; then
+                echo "ERROR: records_home_root: git could not tell whether the root $path of '$inst' is a linked worktree (git rev-parse --git-dir / --git-common-dir failed there), so it cannot stand in as the home repository" >&2
+                return 1
+            fi
+            # A single_project project never reads home_repo (and set
+            # refuses it there), so its refusal says what it can do instead.
             if [ "$type" = single_project ]; then
                 echo "ERROR: records_home_root: '$inst' is registered at $path, a linked worktree; a single_project project's home is its own checkout, and it must be the repository's main checkout. home_repo is not read for a single_project project: register the project at its main checkout instead." >&2
                 return 1
@@ -839,8 +849,14 @@ _wpd_records_home_root() {
             ;;
     esac
     # The home is the repository's main checkout, never a linked worktree.
-    if _wpd_is_linked_worktree "$hit"; then
+    lrc=0
+    _wpd_is_linked_worktree "$hit" || lrc=$?
+    if [ "$lrc" -eq 0 ]; then
         _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which is a linked worktree; the home repository is the repository's main checkout"
+        return
+    fi
+    if [ "$lrc" -eq 2 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, but git could not tell whether it is a linked worktree (git rev-parse --git-dir / --git-common-dir failed there)"
         return
     fi
     printf '%s\n' "$hit"
