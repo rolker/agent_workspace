@@ -566,3 +566,19 @@ Dismissed: codex's "path scan skips modified and type-changed files" — such a 
 
 ### Suites run
 Each on its own, after the last fix: test_private_folder (128 passed, 0 failed); test_check_private_sources (41 passed, 0 failed); test_gh_create_pr (PASS: 128, FAIL: 0); test_gh_create_issue (PASS: 98, FAIL: 0); test_precommit_hook_path (30 passed, 0 failed); test_user_tier_guard (72 passed, 0 failed); test_skill_paths (298 passed, 0 failed). Each new test in private_folder's and check_private_sources' suites was run against the previous commit's script and failed there.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 17:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #736 at `59d333e5`
+**Depth**: Deep (reason: fix-round re-review of the whole diff, security-relevant private-source guard; no cold read: the fix round is narrow, every point the handoff named was checked in a sandbox, and the PR's one cold read already ran)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Checked the eight fix commits (64898b8f..3c5edcbe, 3ebac13f) against the handoff's points, in a sandbox: an unlistable folder in the private folder itself still exits 2 (the first find covers the whole private folder; only folders reached through a link are skipped); a link to a data folder beside a checkout is accepted, a link to the folder holding a registered root is refused with the link and the root named; parent root, instance and workspace sessions each get their own folder with no self-refusal from check_shared (it skips the session's own kind and name); scan passes with no registry and with a registered root whose folder is gone, and fails closed on a malformed line with the file:line errors and "fix those lines"; git worktree list runs once per root per run (a root whose repository cannot be read adds no worktrees, and git refuses to commit there too); the inspiration-tracker `<name>` entry asks is-private first and stops on 2. Suites run, each on its own: test_private_folder (128 passed), test_check_private_sources (41 passed), test_gh_create_pr (128 passed), test_gh_create_issue (98 passed). shellcheck clean on private_folder.sh.
+
+### Findings
+- [ ] (suggestion) check_links costs about 30 ms per symbolic link (measured: 300 links in a linked folder, 9.7 s for one `path`), mostly check_location re-reading the registry and every root's git common dir in a subshell per link; a private clone with many links makes every `path` and `add` slow, and a link to a folder inside the private folder is walked again though the first find already covered it. Cache all_roots and the roots' common dirs once per run (as TREES is), and do not queue a target inside the private folder (compared by pwd -P) — `.agent/scripts/private_folder.sh:362`
+- [ ] (suggestion) docs/design.md says the folder lookup "refuses only a folder inside the workspace's or a registered project's repository"; it now also refuses a folder another root uses and the link cases. Drop "only" or name them — `docs/design.md:1337`
