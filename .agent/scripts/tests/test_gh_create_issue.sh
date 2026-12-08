@@ -813,7 +813,25 @@ printf '{"Title":"t","Body":"Summary\\nexample-source notes"}\n' > "$R503/recove
 run729 --recover "$R503/recover729.json" --no-signature
 check729 "a private source in a --recover file (after an escaped newline)"
 GITBUG_CREATE=1 run729 --title "about example-source" --body b
-check729 "the git-bug path is checked too (the check comes first)"
+check729 "the git-bug path is checked too (the check comes before it)"
+# The text checked is the text that goes out: the signature and the parent
+# reference are added first, so a name they carry is refused too.
+OUT729=$(cd "$ROOT503" && rm -f "$ARGV_LOG" && env TMPDIR="$R503" HOME="$H729" \
+    AGENT_NAME="example-source agent" AGENT_MODEL=m \
+    bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg --title t --body b 2>&1)
+RC729=$?
+check729 "a private source in the added signature"
+OUT729=$(cd "$ROOT503" && rm -f "$ARGV_LOG" && env TMPDIR="$R503" HOME="$H729" \
+    WORKTREE_ISSUE="example-source/pkg#5" \
+    bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg --title t --body b --no-signature 2>&1)
+RC729=$?
+# The wrapper's own "Auto-added parent reference" line shows the reference
+# it was given; the refusal itself still names no entry.
+if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" == *"line "* ]]; then
+    pass "a private source in the added parent reference: refused before gh"
+else
+    fail "a private source in the added parent reference: rc=$RC729 out=${OUT729:0:300}"
+fi
 run729 --title "clean title" --body "clean body"
 if [[ "$RC729" -eq 0 ]] && gh_called; then
     pass "clean text with a private list present: gh reached"

@@ -167,16 +167,6 @@ GH_RECOVER_COPY=""
 trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT
 gh_body_copy gh_issue_body.XXXXXX.md || exit 2
 
-# --- Private sources (issue 729) ---------------------------------------------
-# The issue's title, body, every other argument and a --recover file's
-# text must not name a private source (.agent/knowledge/private_research.md),
-# on the gh and the git-bug path alike. Read-only; with no private list on
-# this machine it passes.
-if ! gh_private_check "the issue's title, body or arguments"; then
-    echo "❌ Error: not creating the issue (above)" >&2
-    exit 2
-fi
-
 # --- AI signature: decide, and hard-fail before any gh call -------------------
 # Sign unless --no-signature, no body flag at all (interactive editor mode),
 # or the body already contains the marker. The footer itself is appended
@@ -350,6 +340,17 @@ if [ "$SIGN_BODY" = true ]; then
     else
         printf '%s' "$SIG_BLOCK" >> "$GH_BODY_COPY"
     fi
+fi
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The issue's title, body (as it goes out: the parent reference and the
+# signature added), every other argument and a --recover file's text must
+# not name a private source (.agent/knowledge/private_research.md), on the
+# gh and the git-bug path alike. Read-only; with no private list on this
+# machine it passes.
+if ! gh_private_check "the issue's title, body or arguments"; then
+    echo "❌ Error: not creating the issue (above)" >&2
+    exit 2
 fi
 
 # Optional: create via git-bug + push (offline-capable, opt-in via GITBUG_CREATE=1)
