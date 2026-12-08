@@ -428,3 +428,13 @@ Checked: the four unset-home refusals (linked worktree / not a repository's top,
 
 ### False positives
 - none
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: five open findings in this PR's own code; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix the five open findings, each code fix with a test. The out-of-scope item (an unreadable registry file reads as empty, older code) goes to the owner as a proposed follow-up issue.
