@@ -436,16 +436,23 @@ exit 3
 
     # The default: background_card_command unset probes with nvidia-smi; on a
     # PATH without it the model check is skipped (exit 127). The PATH is a
-    # farm of links to every command on the real PATH but nvidia-smi.
+    # farm of links to every command on the real PATH but nvidia-smi, the
+    # first of each name as PATH finds it. Only absolute entries: a relative
+    # one (".", ".venv/bin") would give links that point nowhere from the
+    # farm, and the runner does not run from here anyway.
     local pdir f
     mkdir -p "$d/nonv"
     IFS=: read -r -a pdirs <<< "$PATH"
     for pdir in "${pdirs[@]}"; do
+        case "$pdir" in /*) ;; *) continue ;; esac
         [ -d "$pdir" ] || continue
         for f in "$pdir"/*; do
             [ -x "$f" ] && [ ! -d "$f" ] || continue
             [ "${f##*/}" = nvidia-smi ] && continue
-            [ -e "$d/nonv/${f##*/}" ] || ln -s "$f" "$d/nonv/${f##*/}"
+            # -L too: a link already made whose target is gone still holds
+            # the name.
+            if [ -e "$d/nonv/${f##*/}" ] || [ -L "$d/nonv/${f##*/}" ]; then continue; fi
+            ln -s "$f" "$d/nonv/${f##*/}"
         done
     done
     settings "$d" "background_checks=modelcheck cardcheck" "background_model_url=$url" background_model=m1
