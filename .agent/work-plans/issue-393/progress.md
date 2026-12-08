@@ -460,3 +460,34 @@ Publish pull request 1 of the plan. The round-3 suggestions (a workspace worktre
 **Decision**: address
 
 Fix all three open findings of the Integrated Review, each with a test.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #733 at `f9118523`
+**Addressed**: Integrated Review at `9e50542` (2026-12-08 15:10 -05:00)
+**Commits**: 6728f1f7, f9118523
+
+### Actions
+- [x] Workspace `--workflow` refusal now rolls back: the gate runs right after the checkout, and a refusal removes the worktree and the branch when this run made it (an existing local branch is kept); the refusal text says what was rolled back; the dead post-creation gate call and its message are removed — `.agent/scripts/worktree_create.sh` (tests: symlinked progress.md first and retry, no "Worktree already exists"; new branch removed; plain scaffold still works — `test_worktree_create.sh`)
+- [x] The gate refuses a non-directory where a folder above progress.md belongs (regular file at `.agent/work-plans/issue-N`) — `.agent/scripts/worktree_create.sh` (tests: workspace existing and new branch in `test_worktree_create.sh`, package worktree issue 46 in `test_package_issue_loop.sh`)
+- [x] ASSIGN matcher reads an unquoted `$( ... )` value whole; planted `rogue_lookup_space.sh` with `FILE=$( records_file ... )` — `.agent/scripts/tests/test_records_write_gate.sh`
+
+New tests were confirmed to fail against the pre-fix script and matcher.
+
+### Suites run
+- test_worktree_create.sh: PASS: 118 FAIL: 0
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+- test_worktree_main_root.sh: 250 passed, 0 failed
