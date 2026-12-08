@@ -253,3 +253,26 @@ Lead checks (codex findings judged; no earlier review entries read): `default_st
 - [x] (suggestion) parent root departure: no setting for a parent, so a parent named `workspace` cannot use `path`/`add` at all and no parent can use a private repository as its folder; ask the owner — `.agent/scripts/private_folder.sh:135`
 - [x] (suggestion) a public answer is not recorded, so a public topic is asked about again on each run (and treated as private when unattended); record public answers or say the re-ask is intended — `.claude/skills/research/SKILL.md:162`
 - [x] (suggestion) binary and textconv content is not scanned by the pre-commit stage (`git diff` reports "Binary files differ"); say so in the knowledge note's hook limits — `.agent/scripts/check_private_sources.sh:107`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-729 at `41430d03`
+**Addressed**: Local Review (Pre-Push) at `2e709b6c` (2026-12-08 15:14 -05:00)
+**Commits**: 0b59a62f, 126afbd7, 7b3e4923, 4863abfe, dca6d246, a4769932, 6b36112c, 6fad866b, c1042d30, 41430d03
+
+### Actions
+- [x] (must-fix) commit-msg check scans the whole message, `#` lines and the scissors tail included; tests for both — `.agent/scripts/check_private_sources.sh:66`
+- [x] (must-fix) a staged path that names a private source is never printed: given as `staged file <k>` (its place in `git diff --cached --name-only`), for its path and its lines; a clean path still printed; a test that no output of any run in the suite holds the entry — `.agent/scripts/check_private_sources.sh`
+- [x] (must-fix) a private list that exists but cannot be read (unreadable, a folder, a dangling link) makes `scan` and `is-private` exit 2, and the hook and wrappers with it; tests (skipped as root) — `.agent/scripts/private_folder.sh` read_list
+- [x] (suggestion) `--recover` file text checked: `gh_private_check` in `_gh_create_args.sh` decodes gh's JSON (`jq '.. | strings'`, so an escaped newline hides nothing) and refuses a file it cannot read as JSON; existing `--recover --no-signature` tests now pass a real JSON file — `.agent/scripts/_gh_create_args.sh`, `gh_create_pr.sh`
+- [x] (suggestion) `gh_create_issue.sh` runs the same check on title, body, arguments and `--recover` file, before the gh and git-bug paths; tests — `.agent/scripts/gh_create_issue.sh`
+- [x] (suggestion) `add` refuses a `private_list` that is a symbolic link; test — `.agent/scripts/private_folder.sh` add
+- [x] (suggestion) inspiration-tracker add flow step 7: a private source has no worktree, commit or PR, so nothing to push — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) a public answer is recorded: new list kind `public <text>` (`add public`, refused for a name held as private); `is-private` exits 3 for it, private wins; scan ignores it; research skill, knowledge note and design say so — `.agent/scripts/private_folder.sh`, `.claude/skills/research/SKILL.md`
+- [x] (suggestion) parent root departure, per the owner ("don't refuse git repos in case I decide to use a private repo"): a parent root's per-machine settings (`default_instance=`, `worktrees=`) are fields of its line in `.agent/projects.local`, so the key is a new registry field `private_folder=<path>` on parent lines only (absolute or `~/`), in both registry parsers (`_project_registry.sh`, `lib/workspace.py`); `project_setting.sh get <parent> private_folder` prints it and `set` points to the line. A parent named `workspace` uses `path` and `add` once it sets the field (unset is refused with that instruction). Tests in test_private_folder, test_project_registry, test_project_file — `.agent/scripts/private_folder.sh` folder_of
+- [x] (suggestion) knowledge note and script header say binary file content is not scanned (a textconv driver's text is), only its path; test — `.agent/knowledge/private_research.md`
+
+Suites (each on its own): test_check_private_sources 27 passed, 0 failed; test_private_folder 77 passed, 0 failed; test_gh_create_pr PASS 120 FAIL 0; test_gh_create_issue PASS 94 FAIL 0; test_project_registry 431 passed, 0 failed; test_project_file 916 passed, 0 failed; test_skill_paths 298 passed, 0 failed; test_script_tests_hook_scope 505 passed, 0 failed; test_generate_script_reference 72 passed; test_design_anchors 82 passed; test_adapter 267; test_capture 41; test_ci_wait_setting 50; test_discover_governance 32; test_dispatch_phase 244; test_fresh_clone_no_project 26; test_merge_pr_gate 259; test_merge_pr 187; test_merge_pr_skill 138; test_package_issue_loop 228; test_precommit_hook_path 27; test_project_documents 204; test_project_integration_audit 286; test_pr_status 3; test_register_project 456; test_ros2_colcon 1878; test_session_start_layer 74; test_sitrep_checks 312; test_sitrep_root 94; test_status_line 78; test_user_tier_guard 72; test_validate_workspace_stale 126; test_worktree_create PASS 113 FAIL 0; test_worktree_enter_stderr 35; test_worktree_main_root 250; test_worktree_remove 151 — all 0 failed. test_ros2_colcon_test_limits failed 2 TSTP checks when run as a background job (no job control); rerun in the foreground: 268 passed, 0 failed, 1 skipped.
