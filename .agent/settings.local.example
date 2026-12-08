@@ -52,6 +52,14 @@
 #                          --query-gpu=utilization.gpu
 #                          --format=csv,noheader,nounits. Above 20 the
 #                          card is busy and model checks are skipped.
+#                          When the probe fails (nonzero exit, such as no
+#                          driver or no nvidia-smi, or no number) model
+#                          checks are skipped with the probe's first line
+#                          as the reason; card-only checks still run. A
+#                          machine with no NVIDIA card that should run model
+#                          checks sets it to none: no probe, the card is
+#                          taken as not busy. An empty value reads as unset
+#                          (nvidia-smi).
 # background_max_items     the done_not_closed check: at most this many
 #                          items judged by the model per night, the ones
 #                          tried longest ago first; default 60.

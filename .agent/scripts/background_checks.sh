@@ -85,7 +85,11 @@
 #   background_card_command  prints the card's busy percentage (split on
 #                            blanks, run without a shell); default
 #                            nvidia-smi --query-gpu=utilization.gpu
-#                            --format=csv,noheader,nounits; busy above 20
+#                            --format=csv,noheader,nounits; busy above 20;
+#                            a probe that fails (nonzero exit or no number)
+#                            skips model checks, card-only checks still
+#                            run; none: no probe, the card is taken as not
+#                            busy and model checks run
 #   background_checks        the workspace's checks, or none
 #
 # The check contract (summary; the knowledge note has it whole): a check is
@@ -450,20 +454,24 @@ model_installed() {  # [<seconds kept back>]
 }
 
 # Probe the card. Sets CARD_PCT (the highest number its stdout prints, the
-# first number of each line) or CARD_NOTE (why the probe failed; the card
-# is then taken as not busy). Its stderr is never read for numbers.
-# Returns 3 when no time is left to run it (<kept back> is passed to
-# bounded), else 0.
-CARD_PCT=""; CARD_NOTE=""
+# first number of each line) or CARD_NOTE (why there is no reading). When
+# the probe ran and failed (nonzero exit, or no number) CARD_FAILED is 1:
+# the caller skips model checks and lets card-only checks run, the card
+# taken as not busy. background_card_command=none runs no probe: a note,
+# CARD_FAILED empty, the card taken as not busy. (An empty value reads as
+# unset in settings_get, so it never gets here.) Its stderr is never read
+# for numbers. Returns 3 when no time is left to run it (<kept back> is
+# passed to bounded), else 0.
+CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
 probe_card() {  # [<seconds kept back>]
     local -a argv=()
     local out o rc=0 n line first="" err lim LC_ALL=C
-    CARD_PCT=""; CARD_NOTE=""
-    read -r -a argv <<< "$CARD_COMMAND"
-    if [ "${#argv[@]}" -eq 0 ]; then
-        CARD_NOTE="card probe failed: background_card_command is empty"
+    CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
+    if [ "$CARD_COMMAND" = none ]; then
+        CARD_NOTE="card probe off (background_card_command=none)"
         return 0
     fi
+    read -r -a argv <<< "$CARD_COMMAND"
     lim="$(bounded "$CARD_PROBE_TIMEOUT" "${1:-0}")" || return 3
     err="$(mktemp -p "$WORK")"
     o="$(mktemp -p "$WORK")"
@@ -478,6 +486,7 @@ probe_card() {  # [<seconds kept back>]
         first="${out%%$'\n'*}"
         [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
         CARD_NOTE="card probe failed (exit $rc): $first"
+        CARD_FAILED=1
         return 0
     fi
     while IFS= read -r line; do
@@ -489,6 +498,7 @@ probe_card() {  # [<seconds kept back>]
     done <<< "$out"
     if [ -z "$CARD_PCT" ]; then
         CARD_NOTE="card probe failed: no number in its output"
+        CARD_FAILED=1
     fi
 }
 
@@ -835,6 +845,12 @@ check_body() {  # <root name> <root path> <repos file> <check> <script> <seconds
             fi
         else
             R_CARD="$CARD_NOTE"
+            # A probe that ran and failed (no driver, no nvidia-smi) would
+            # leave a model check to time out on a card it cannot use; the
+            # probe's own words are the reason. A card-only check still runs.
+            if [ -n "$CARD_FAILED" ] && needs_word "$D_NEEDS" model; then
+                R_STATUS=skipped; R_REASON="card not usable${CARD_NOTE#card probe failed}"; return 0
+            fi
         fi
     fi
 

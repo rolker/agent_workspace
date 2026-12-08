@@ -96,7 +96,12 @@ concurrent run.
 The runner decides some before the check starts, in this order: `run time limit reached` (less than 60
 seconds of the run would be left for it, after the time kept back for the backstop's second snapshot
 and the kill grace; also when describe or a probe had no time left to start), `no model set`, `model <name> not installed` (the model
-server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`. A
+server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`, and for a check that needs the model
+`card not usable (exit <n>): <first line>` or `card not usable: no number in its output` (the card
+probe failed: a GPU with no driver, no `nvidia-smi`, or a command that prints no number; a card-only
+check still runs, the card taken as not busy). An unset `background_card_command` probes with
+`nvidia-smi`, so a machine without it skips its model checks until it sets
+`background_card_command=none`: no probe, the card taken as not busy, model checks run. A
 check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run
 time limit (<n>s)` as the message when the adapter was still listing at the deadline. The check
 itself says the rest, such as `no items` (the root has no issues and no roadmap rows) and
@@ -628,7 +633,8 @@ check, and the nightly timer never sets them; only the check's own suite,
 ```
 
 `measure` is there when the check wrote one; `card` when the card was probed (the reading, or why the
-probe failed, in which case the card was taken as not busy). A run killed partway through a root leaves
+probe failed, in which case a model check was skipped and a card-only check ran with the card taken
+as not busy), or `card probe off (background_card_command=none)` when the probe is switched off. A run killed partway through a root leaves
 that root's previous file; its old date is the sign. A check removed from a root's settings drops out
 of the file at the next run. A root with no check left switched on (`none`, the key removed, or the
 project unregistered) loses its file at the next whole run, one without `--root` or `--check`, so a

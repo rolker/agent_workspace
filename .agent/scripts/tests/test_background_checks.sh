@@ -361,7 +361,7 @@ err 6" "$reason"
 }
 
 test_model_and_card() {
-    echo "TEST: model and card pre-skips: unset, not installed, installed; card busy; card command broken"
+    echo "TEST: model and card pre-skips: unset, not installed, installed; card busy; card command broken, missing, no number; none"
     local d url
     d="$(make_sandbox)"
     mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        echo "{\"id\":\"m\",\"title\":\"t\",\"summary\":\"$BG_MODEL@$BG_MODEL_URL\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}" > "$BG_OUT/findings.jsonl"'
@@ -399,6 +399,30 @@ m1:latest"
     bg "$d" run >/dev/null 2>&1
     assert_eq "a broken card command is not busy" "ran: " "$(st "$d" _workspace cardcheck)"
     assert_contains "and the result says the probe failed" "card probe failed (exit 9): no card here" "$(res "$d" _workspace '.checks.cardcheck.card')"
+
+    # A model check is skipped when the probe ran and failed (issue #717): a
+    # GPU with no driver, no nvidia-smi, or no number. Card-only still runs.
+    printf '#!/bin/sh\necho "no number here"\n' > "$d/nonumber"; chmod +x "$d/nonumber"
+    settings "$d" "background_checks=modelcheck cardcheck" "background_card_command=$d/broken" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "a failing probe skips a model check, its first line the reason" "skipped: card not usable (exit 9): no card here" "$(st "$d" _workspace modelcheck)"
+    assert_eq "the probe's note is still recorded" "card probe failed (exit 9): no card here" "$(res "$d" _workspace '.checks.modelcheck.card')"
+    assert_eq "the card-only check still runs" "ran: " "$(st "$d" _workspace cardcheck)"
+
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/no-such-probe" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_contains "a probe command that does not exist (exit 127) skips a model check" "skipped: card not usable (exit 127)" "$(st "$d" _workspace modelcheck)"
+
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/nonumber" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "a probe printing no number skips a model check" "skipped: card not usable: no number in its output" "$(st "$d" _workspace modelcheck)"
+
+    # none: no probe runs, the card is taken as not busy, model checks run.
+    settings "$d" "background_checks=modelcheck cardcheck" "background_card_command=none" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "background_card_command=none: the model check runs" "ran: " "$(st "$d" _workspace modelcheck)"
+    assert_eq "none: the card-only check runs" "ran: " "$(st "$d" _workspace cardcheck)"
+    assert_eq "none: the note says the probe is off" "card probe off (background_card_command=none)" "$(res "$d" _workspace '.checks.modelcheck.card')"
 
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/idle" "background_model_url=http://127.0.0.1:9" background_model=m1
     bg "$d" run >/dev/null 2>&1
