@@ -427,6 +427,18 @@ test_records_owner() {
     assert_contains "the refusal names the instance's setting" "project_setting.sh set fam-a home_repo=<repo>" "$out"
     assert_contains "the refusal names home_repo" "sets no home_repo" "$out"
 
+    # An inherited GIT_DIR / GIT_WORK_TREE (the workspace's) does not
+    # redirect the lookups' git calls, and stays set for the caller.
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other/sub" )
+    assert_eq "with GIT_DIR set: an unregistered repository is still none, with its top" \
+        "$(printf 'none\t%s' "$t/other")" "$out"
+    rc=0; out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/plain" 2>&1 ) || rc=$?
+    assert_eq "with GIT_DIR set: a folder in no repository is still refused (rc)" "1" "$rc"
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_home_root "$t/other/sub" )
+    assert_eq "with GIT_DIR set: records_home_root of an unregistered repository is its top" "$t/other" "$out"
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other" >/dev/null; printf '%s' "$GIT_DIR" )
+    assert_eq "the caller's GIT_DIR is left as it was" "$ws/.git" "$out"
+
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"
     printf 'bad line with too many = tokens x\n' >> "$reg"

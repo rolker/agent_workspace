@@ -137,6 +137,9 @@
 #     only once it is merged into the main checkout.
 #     Returns 2 when the registry or the settings file is unreadable.
 #     The per-issue records_root is unchanged by it.
+#   Both run in a subshell with GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and
+#   GIT_COMMON_DIR unset (as _project_document_git does), so an inherited
+#   one does not redirect their git calls or the adapter run.
 # Callers: resolve_work_plans_dir (rules 2 and 2b), progress_append.sh,
 # review_progress.sh (round and persist build the path; sources, findings,
 # check, plan-sha and cold-read gate the path they are given),
@@ -594,8 +597,21 @@ _wpd_workspace_root() {
     dirname "$(dirname "$_WPD_SCRIPT_DIR")"
 }
 
+# The two lookups below run with git's location variables cleared, as
+# _project_document_git does: an inherited GIT_DIR or GIT_WORK_TREE (set in
+# a git hook, say) would make every git call answer for that repository, and
+# records_owner / would then say "workspace". Each runs in a subshell that
+# unsets them (GIT_INDEX_FILE and GIT_COMMON_DIR too), so the registry
+# helpers' git calls and the adapter run see none either; neither sets a
+# variable its caller reads.
+
 # THE ownership step (issue 726): which project, if any, owns <dir>.
-records_owner() {
+records_owner() (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+    _wpd_records_owner "$@"
+)
+
+_wpd_records_owner() {
     local dir="${1:-.}" abs ws main entry rc=0 fallback=0 top common scommon
     if ! declare -F registry_resolve_session_dir >/dev/null 2>&1; then
         echo "ERROR: records_owner: the registry helpers ($_WPD_SCRIPT_DIR/_project_registry.sh) are not loaded" >&2
@@ -678,11 +694,16 @@ _wpd_is_linked_worktree() {
 }
 
 # THE home lookup (issue 726): the checkout that holds project-wide records.
-records_home_root() {
+records_home_root() (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+    _wpd_records_home_root "$@"
+)
+
+_wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
     local repo out line lname lpath names="" paths="" count=0 hit=""
     local errf err why hitp rootp
-    owner=$(records_owner "$dir") || return $?
+    owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
     if [ "$kind" != project ]; then
         printf '%s\n' "${owner#*$'\t'}"
