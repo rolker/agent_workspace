@@ -215,7 +215,8 @@
 #                           `set`. Set alone, outside the records keys; on
 #                           a parent root, per instance. Unset, the root's
 #                           own checkout is the home when the root is a git
-#                           repository. Resolved by records_home_root
+#                           repository and not a linked worktree. Resolved
+#                           by records_home_root
 #                           (_resolve_work_plans_dir.sh). single_project
 #                           never reads it (its checkout is its home).
 # - records combinations (docs/design.md, Worktrees Target): valid are

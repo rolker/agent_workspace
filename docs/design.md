@@ -1375,8 +1375,8 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
   - private entries go to the root's private folder (below).
 
   A project's home repository is its `home_repo` setting, the repository's folder name as `adapter
-  repos` lists it, or, unset, the root's own checkout when the root is a git repository;
-  `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target). Until the research
+  repos` lists it, or, unset, the root's own checkout when the root is a git repository and
+  not a linked worktree; `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target). Until the research
   skill writes there (#728), a project whose root is not a git repository keeps no public digest. Comparing files applies
   only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
 - **A private folder per root.** Research and inspiration items can be private; the owner decides

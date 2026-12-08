@@ -160,7 +160,8 @@
 #                         home_repo=my_core_repo; never owner/repo or a URL.
 #                         Set per instance under a parent root. Unset: the
 #                         root's own checkout, when the root is a git
-#                         repository. `project_setting.sh list <name>`
+#                         repository and not a linked worktree.
+#                         `project_setting.sh list <name>`
 #                         shows the resolved path.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
