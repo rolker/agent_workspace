@@ -317,7 +317,10 @@ REAL_GREP="$(command -v grep)"; REAL_SED="$(command -v sed)"
 # otherwise.
 cat > "$SHIM/grep" <<SH
 #!/bin/bash
-[[ "\$*" == "-a -n -i -E -e "* && -n "\${FAIL_GREP:-}" ]] && exit 2
+if [[ "\$*" == "-a -n -i -E -f "* ]]; then
+    [[ -n "\${GREP_LOG:-}" ]] && { printf 'argv: %s\\n' "\$*"; printf 'mode: %s\\n' "\$(stat -c %a "\$6")"; } >> "\$GREP_LOG"
+    [[ -n "\${FAIL_GREP:-}" ]] && exit 2
+fi
 exec "$REAL_GREP" "\$@"
 SH
 cat > "$SHIM/sed" <<SH
@@ -332,6 +335,22 @@ RC=0; OUT="$(cd "$WS" && FAIL_SED=1 PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$
 check "a pattern builder error is exit 2, not clean" "$([[ $RC -eq 2 && "$OUT" == *"cannot build the patterns"* ]]; echo $?)" "rc=$RC out=$OUT"
 RC=0; OUT="$(cd "$WS" && PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "about example-source" 2>/dev/null)" || RC=$?
 check "through the shims with no failure: still a match" "$([[ $RC -eq 1 && "$OUT" == "line 1" ]]; echo $?)" "rc=$RC out=$OUT"
+
+echo "TEST: the patterns reach grep by a private file, never its command line"
+GREP_LOG="$SANDBOX/grep.log"; PAT_TMP="$SANDBOX/pattmp"
+rm -f "$GREP_LOG"; mkdir -p "$PAT_TMP"
+RC=0; OUT="$(cd "$WS" && GREP_LOG="$GREP_LOG" TMPDIR="$PAT_TMP" PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "about example-source" 2>/dev/null)" || RC=$?
+check "scan through the logging shim: still a match" "$([[ $RC -eq 1 && "$OUT" == "line 1" ]]; echo $?)" "rc=$RC out=$OUT"
+check "grep was given a pattern file (-f)" "$(grep -q '^argv: -a -n -i -E -f ' "$GREP_LOG"; echo $?)" "$(cat "$GREP_LOG" 2>/dev/null)"
+check "no private name in grep's argument list" "$(! grep -qiE 'example-source|example.dotted' "$GREP_LOG"; echo $?)" "$(cat "$GREP_LOG")"
+check "the pattern file is mode 600" "$(grep -qx 'mode: 600' "$GREP_LOG"; echo $?)" "$(cat "$GREP_LOG")"
+check "the pattern file is removed after a match" "$([[ -z "$(ls -A "$PAT_TMP")" ]]; echo $?)" "$(ls -A "$PAT_TMP")"
+RC=0; OUT="$(cd "$WS" && TMPDIR="$PAT_TMP" HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "the pattern file is removed after a clean pass" "$([[ $RC -eq 0 && -z "$(ls -A "$PAT_TMP")" ]]; echo $?)" "rc=$RC $(ls -A "$PAT_TMP")"
+RC=0; OUT="$(cd "$WS" && FAIL_GREP=1 TMPDIR="$PAT_TMP" PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "the pattern file is removed on a grep error too" "$([[ $RC -eq 2 && -z "$(ls -A "$PAT_TMP")" ]]; echo $?)" "rc=$RC $(ls -A "$PAT_TMP")"
+RC=0; OUT="$(cd "$WS" && FAIL_SED=1 TMPDIR="$PAT_TMP" PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "the pattern file is removed on a pattern builder error too" "$([[ $RC -eq 2 && -z "$(ls -A "$PAT_TMP")" ]]; echo $?)" "rc=$RC $(ls -A "$PAT_TMP")"
 
 echo "TEST: a list that exists but cannot be read: is-private and scan exit 2, never pass"
 UNR_LIST="$SCAN_HOME/.local/share/agent_workspace/private/demo/private_list"
