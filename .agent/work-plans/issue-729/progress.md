@@ -683,3 +683,20 @@ Checked check_holds (46e23211): it compares the resolved private folder against 
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 17:15 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #736 at `7cce246`
+**Sources**: 1 (Local Review @ `7cce246`, approved with no findings; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The PR has no reviews, inline comments or conversation comments, and no check-runs had run on the head (ci_wait=never). An earlier Local Review @ `59d333e` had 2 open findings and is stale (code changed since); it is a prior round and was not re-listed.
+
+### False positives
+None.
