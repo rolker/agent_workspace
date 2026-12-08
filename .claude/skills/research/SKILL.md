@@ -158,12 +158,15 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="
 ```
 
 - Exit 0: the topic is private.
+- Exit 3: the owner answered public before; it is public, do not ask again.
 - Exit 1: it is on no list. Ask the owner once whether it is private or
-  public; when private, record it with
-  `"$WS_ROOT/.agent/scripts/private_folder.sh" add topic "<topic>"`. With no
-  one to ask (a dispatched phase, an unattended run), it is private.
-- Exit 2: the script says why (an unusable setting, a refused folder); stop
-  and report it.
+  public, and record the answer so it is not asked again:
+  `"$WS_ROOT/.agent/scripts/private_folder.sh" add topic "<topic>"` when
+  private, `... add public "<topic>"` when public. With no one to ask (a
+  dispatched phase, an unattended run), it is private, and nothing is
+  recorded.
+- Exit 2: the script says why (an unusable setting, a refused folder, a
+  list it cannot read); stop and report it.
 
 A private entry goes to `<folder>/research_digest.md`, in the Digest Format
 below, where `<folder>` is what `private_folder.sh path` prints. Nothing in a

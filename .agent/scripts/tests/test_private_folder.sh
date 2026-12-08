@@ -170,6 +170,16 @@ run "$WS" is-private "EXAMPLE TOPIC ABOUT BOATS"
 check "is-private: listed topic, case ignored" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
 run "$WS" is-private example-other
 check "is-private: unlisted exits 1" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add public "example open topic"
+run "$WS" is-private "Example Open Topic"
+check "is-private: a recorded public answer exits 3, prints nothing" "$([[ $RC -eq 3 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add public "example open topic"
+check "add public is idempotent" "$([[ $RC -eq 0 && "$(grep -c 'example open topic' "$LIST")" == 1 ]]; echo $?)" "rc=$RC"
+run "$WS" add public "Example Topic About Boats"
+check "add public refuses a name held as private" "$([[ $RC -eq 2 && "$OUT" == *"holds as private"* ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add topic "example open topic"
+run "$WS" is-private "example open topic"
+check "private wins over an earlier public answer" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
 run "$WS" add source "two words"
 check "a source with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
 run "$WS" add other example-source
@@ -204,7 +214,10 @@ check "names lines 3 and 5" "$([[ "$OUT" == *"line 3"* && "$OUT" == *"line 5"* ]
 check "a topic is not matched (line 4), nor a longer word (line 6)" "$([[ "$OUT" != *"line 4"* && "$OUT" != *"line 6"* ]]; echo $?)" "$OUT"
 ALL="$OUT$(cat "$ERR")"
 check "never prints an entry, even from a bad list line" "$([[ "$ALL" != *example-source* && "$ALL" != *EXAMPLE* && "$ALL" != *example-hidden* ]]; echo $?)" "$ALL"
-check "a bad list line is warned about by number, on stderr" "$([[ "$(cat "$ERR")" == *"line 4 is neither"* ]]; echo $?)" "$(cat "$ERR")"
+check "a bad list line is warned about by number, on stderr" "$([[ "$(cat "$ERR")" == *"line 4 is not"* ]]; echo $?)" "$(cat "$ERR")"
+printf 'public example-shown\n' >> "$SCAN_HOME/.local/share/agent_workspace/private/demo/private_list"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "about example-shown" 2>/dev/null)" || RC=$?
+check "a public entry is not matched by scan" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
 RC=0; OUT="$(cd "$SANDBOX/unrelated" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>/dev/null)" || RC=$?
 check "scan needs no session root" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
 RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< $'clean\ntext' 2>/dev/null)" || RC=$?

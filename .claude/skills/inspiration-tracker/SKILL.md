@@ -78,7 +78,7 @@ stays private:
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 "$WS_ROOT/.agent/scripts/private_folder.sh" path                  # the folder
-"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 1 not
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 1 no entry, 2 stop
 "$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"   # record a private source
 ```
 
@@ -91,8 +91,10 @@ apply). A source on no list is asked about once (private or public), and a
 private answer recorded with `add source`; with no one to ask (a dispatched
 phase, an unattended run), it is private. A roadmap line, issue or comment
 that draws on a private source is shown to the owner first and written only
-on his yes for that text, and never names the source; the commit hook and
-`gh_create_pr.sh` refuse a text that names it. `<name>` is one word with no
+on his yes for that text, and never names the source; the commit hook,
+`gh_create_pr.sh` and `gh_create_issue.sh` refuse a text that names it. A
+public source's answer is recorded by its entry in the public registry. Exit
+2 from `is-private` (a list it cannot read, say) stops the run. `<name>` is one word with no
 blanks (the registry key).
 
 ## Steps

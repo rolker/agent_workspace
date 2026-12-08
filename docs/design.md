@@ -1335,8 +1335,8 @@ later.
   (`.agent/knowledge/private_research.md`).
   - The list of private sources and topics lives in the private folder itself, not in the public
     tracker list, so even who or what is tracked privately stays private. A source or topic on that
-    list stays private without asking again; a new item on no list is asked about once, and with no
-    one to ask it is private.
+    list stays private without asking again; a new item on no list is asked about once and the
+    answer recorded, a public one too (a `public` entry), and with no one to ask it is private.
 - **Private stays private unless the owner says otherwise.** Private material is read only when a task
   asks for it: no skill or agent loads the private folder by default (brainstorm, for one, does not). A
   public write that draws on a private item (a roadmap line, an issue, a comment, a commit) is shown to

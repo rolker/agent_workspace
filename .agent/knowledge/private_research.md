@@ -12,8 +12,8 @@ call it as `$WS_ROOT/.agent/scripts/private_folder.sh`.
 
 ```bash
 "$WS_ROOT/.agent/scripts/private_folder.sh" path                 # print it, create it if missing
-"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"  # exit 0 listed, 1 not
-"$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"  # or: add topic "<text>"
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"  # 0 private, 3 public, 1 no entry
+"$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"  # or: add topic|public "<text>"
 ```
 
 Where it is: the root's `private_folder` setting, else
@@ -30,8 +30,8 @@ own.
 
 What the folder holds:
 
-- `private_list`: one `source <name>` or `topic <text>` per line, `#` for comments. No script prints
-  it.
+- `private_list`: one `source <name>`, `topic <text>` or `public <text>` (an answer of public, so
+  the item is not asked about again) per line, `#` for comments. No script prints it.
 - `research_digest.md`: private research entries, in the public digest's format.
 - `inspiration_registry.yml`: private tracked sources, in the public registry's schema.
 - `inspiration_<name>_digest.md`: the digest of a private source.
@@ -43,9 +43,12 @@ worktree, issue, branch or pull request.
 ## Which items are private
 
 Before an item is written, ask the script whether it is on the list. A listed item is private
-without asking again. An item on no list is asked about once (private or public) and the answer
-recorded with `add` when it is private. With no one to ask (a dispatched phase, an unattended run),
-the item is private and nothing public is written.
+without asking again, and one recorded as public (exit 3) is public. An item on no list is asked
+about once (private or public) and the answer recorded with `add`: `add topic` or `add source` when
+private, `add public` when public (a public inspiration source is recorded by its entry in the
+public registry instead). With no one to ask (a dispatched phase, an unattended run), the item is
+private, nothing is recorded and nothing public is written. Exit 2 (a list that cannot be read, for
+one) stops the write.
 
 ## Reading private material
 

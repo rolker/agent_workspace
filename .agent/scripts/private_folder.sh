@@ -14,13 +14,17 @@
 #       current directory), creating it (umask 077) when missing.
 #   private_folder.sh is-private [--dir <d>] <name>
 #       Exit 0 when <name> is on the root's private list (as a source or a
-#       topic, letter case ignored), 1 when it is not. Prints nothing and
-#       creates nothing.
-#   private_folder.sh add        [--dir <d>] source|topic <name>
-#       Put `source <name>` or `topic <name>` on the root's list, once (a
-#       second add of the same entry changes nothing). Creates the folder
-#       and the list (umask 077). Prints nothing. Refuses a list that is a
-#       symbolic link (it could point into a checkout).
+#       topic, letter case ignored), 3 when the list records it as public
+#       (a `public` entry: the owner answered public, so it is not asked
+#       about again), 1 when the list has no entry for it. Private wins
+#       over public. Prints nothing and creates nothing.
+#   private_folder.sh add        [--dir <d>] source|topic|public <name>
+#       Put `source <name>`, `topic <name>` or `public <name>` on the root's
+#       list, once (a second add of the same entry changes nothing).
+#       `public` records the owner's public answer; it is refused for a
+#       name the list holds as private. Creates the folder and the list
+#       (umask 077). Prints nothing. Refuses a list that is a symbolic link
+#       (it could point into a checkout).
 #   private_folder.sh scan
 #       Read text on stdin and exit 1 when a line names a `source` entry of
 #       any root's list on this machine (the workspace's and every
@@ -28,7 +32,8 @@
 #       or digit touches), printing `line <n>` for each such line and
 #       never the entry. Read-only: creates nothing, needs no session root,
 #       and passes (exit 0) when there is no list (CI, a fresh machine).
-#       Topics are not matched (the rule for them is prose). A registry
+#       Topics and public entries are not matched (the rule for topics
+#       is prose). A registry
 #       with errors gives a warning, and the lists of the workspace and of
 #       its valid lines are still read; a root whose setting cannot be read,
 #       or a list that exists but cannot be read, fails the scan (exit 2).
@@ -58,17 +63,19 @@
 # the workspace's work tree is refused by the path rule (`git add -A` there
 # would record it as a gitlink, naming the folder).
 #
-# The list, <folder>/private_list: one `source <name>` or `topic <text>`
-# per line; blank lines and lines starting with `#` are ignored. Any other
+# The list, <folder>/private_list: one `source <name>`, `topic <text>` or
+# `public <text>` per line; blank lines and lines starting with `#` are
+# ignored. Any other
 # line is ignored with a warning on stderr that names the list and the line
 # number, never the line.
 #
 # Exit codes:
 #   0  done (path printed; is-private: listed; scan: no private source)
-#   1  is-private: not listed; scan: a line names a private source
+#   1  is-private: no entry; scan: a line names a private source
 #   2  usage error, no session root, an unusable setting, a refused
 #      folder, or a private list that exists but cannot be read (the
 #      reason on stderr; is-private and scan never pass on one)
+#   3  is-private: recorded as public
 #
 # user-tier: path and add call registry_require_root before they create
 # anything; is-private and scan only read.
@@ -229,10 +236,10 @@ read_list() {
         [[ -z "$line" || "$line" == \#* ]] && continue
         kind="${line%%[[:blank:]]*}"
         rest="$(_project_file_trim "${line#"$kind"}")"
-        if [[ ( "$kind" == source || "$kind" == topic ) && -n "$rest" ]]; then
+        if [[ ( "$kind" == source || "$kind" == topic || "$kind" == public ) && -n "$rest" ]]; then
             printf '%s\t%s\n' "$kind" "$rest"
         else
-            echo "private_folder: $file line $n is neither 'source <name>' nor 'topic <text>' (ignored)" >&2
+            echo "private_folder: $file line $n is not 'source <name>', 'topic <text>' or 'public <text>' (ignored)" >&2
         fi
     done < "$file"
 }
@@ -264,15 +271,18 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         want="${1,,}"
         entries="$(read_list "$folder/$LIST_NAME")" || exit 2
-        while IFS=$'\t' read -r _kind name; do
-            [[ -n "$name" && "${name,,}" == "$want" ]] && exit 0
+        answer=1
+        while IFS=$'\t' read -r kind name; do
+            [[ -n "$name" && "${name,,}" == "$want" ]] || continue
+            [[ "$kind" == public ]] || exit 0
+            answer=3
         done <<< "$entries"
-        exit 1
+        exit "$answer"
         ;;
     add)
         [[ $# -eq 2 ]] || usage
         kind="$1"; name="$(_project_file_trim "$2")"
-        case "$kind" in source|topic) ;; *) usage ;; esac
+        case "$kind" in source|topic|public) ;; *) usage ;; esac
         [[ -n "$name" ]] || die "add $kind needs a name"
         [[ "$name" != *[[:cntrl:]]* ]] || die "an entry must not contain control characters"
         [[ "$name" != \#* ]] || die "an entry must not start with '#' (it would be read as a comment)"
@@ -290,7 +300,11 @@ case "$CMD" in
         entries="$(read_list "$folder/$LIST_NAME" 2>/dev/null)" \
             || die "cannot read $folder/$LIST_NAME"
         while IFS=$'\t' read -r k n; do
-            [[ "$k" == "$kind" && "${n,,}" == "${name,,}" ]] && exit 0
+            [[ "${n,,}" == "${name,,}" ]] || continue
+            [[ "$k" == "$kind" ]] && exit 0
+            if [[ "$kind" == public && "$k" != public ]]; then
+                die "refusing to record as public a name the list holds as private"
+            fi
         done <<< "$entries"
         (umask 077 && printf '%s %s\n' "$kind" "$name" >> "$folder/$LIST_NAME") \
             || die "cannot write $folder/$LIST_NAME"
