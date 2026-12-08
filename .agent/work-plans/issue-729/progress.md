@@ -582,3 +582,20 @@ Checked the eight fix commits (64898b8f..3c5edcbe, 3ebac13f) against the handoff
 ### Findings
 - [ ] (suggestion) check_links costs about 30 ms per symbolic link (measured: 300 links in a linked folder, 9.7 s for one `path`), mostly check_location re-reading the registry and every root's git common dir in a subshell per link; a private clone with many links makes every `path` and `add` slow, and a link to a folder inside the private folder is walked again though the first find already covered it. Cache all_roots and the roots' common dirs once per run (as TREES is), and do not queue a target inside the private folder (compared by pwd -P) — `.agent/scripts/private_folder.sh:362`
 - [ ] (suggestion) docs/design.md says the folder lookup "refuses only a folder inside the workspace's or a registered project's repository"; it now also refuses a folder another root uses and the link cases. Drop "only" or name them — `docs/design.md:1337`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 17:01 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #736 at `e3ffd8e`
+**Sources**: 2 (Local Review @ `59d333e` covering the head via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `59d333e`) The link check costs about 30 ms per link: read the registry and each root's repository once per run (cache as TREES is) and do not queue a link target inside the private folder (compare by pwd -P); the per-link `check_location` subshell at the line is the cost — `.agent/scripts/private_folder.sh:362`
+- [ ] (suggestion, Local Review @ `59d333e`) `docs/design.md` says the folder lookup refuses "only" a folder inside a repository; it also refuses a folder another root uses and the link cases, so drop "only" or name them — `docs/design.md:1337`
+
+### False positives
