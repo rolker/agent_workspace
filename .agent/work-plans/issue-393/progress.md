@@ -260,3 +260,13 @@ The second revision answers every earlier must-fix, and its claims about the cod
 ### Recommended Actions
 
 - [ ] When B is not the caller's checkout top, keep `_wpd_checkout_is_issue` on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner answered "Proceed, F1 as direction": implementation starts with the third Plan Review's must-fix and four directions in its handoff. F1: when the records root is not the caller's checkout top, keep _wpd_checkout_is_issue on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout. F2: a test seam so suites do not read this machine's real projects.local. F3: say which pull request brings the new registry refusals. F4: tracking=repo commits use the identity already exported. F5: a stray-copy test for (project, untracked).
