@@ -22,7 +22,9 @@
 #
 # Each finding names the file and line (`<file>:<line>`, `commit message
 # line <n>`, `<label> line <n>`, or `the path of <file>`), never the
-# entry. Read-only: the lists are read through `private_folder.sh scan`,
+# entry. A staged path that itself names a private source is never printed
+# either: it is given as `staged file <k>`, its place in
+# `git diff --cached --name-only`. Read-only: the lists are read through `private_folder.sh scan`,
 # which creates nothing and passes when there is no list (CI, a fresh
 # machine). Topics are not matched (the rule for them is prose), and only
 # workspace commits run this hook, never a project repository's.
@@ -77,8 +79,9 @@ if [[ $# -eq 1 && -f "$1" ]]; then
 fi
 
 # The pre-commit stage: each staged added line, and each staged path, as
-# one line of text; LOC[i] says where line i+1 came from.
-declare -a LOC=()
+# one line of text; LOC_FILE[i] and LOC_LINE[i] say where line i+1 came
+# from (LOC_LINE is empty for a path).
+declare -a LOC_FILE=() LOC_LINE=()
 TEXT_FILE="$(mktemp)"
 trap 'rm -f "$TEXT_FILE"' EXIT
 file="" lineno=0 in_header=0
@@ -107,23 +110,66 @@ while IFS= read -r line; do
             ;;
         '+'*)
             printf '%s\n' "${line#+}" >> "$TEXT_FILE"
-            LOC+=("$file:$lineno")
+            LOC_FILE+=("$file"); LOC_LINE+=("$lineno")
             lineno=$((lineno + 1))
             ;;
     esac
 done < <(git diff --cached -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -- "$@")
 while IFS= read -r -d '' path; do
-    printf '%s\n' "$path" >> "$TEXT_FILE"
-    LOC+=("the path of $path")
+    # One text line per path, so the line numbers stay aligned.
+    printf '%s\n' "${path//$'\n'/ }" >> "$TEXT_FILE"
+    LOC_FILE+=("$path"); LOC_LINE+=("")
 done < <(git diff --cached --name-only --diff-filter=ACR -z -- "$@")
 
-[[ ${#LOC[@]} -gt 0 ]] || exit 0
+[[ ${#LOC_FILE[@]} -gt 0 ]] || exit 0
 rc=0
 out="$(bash "$SCAN" scan < "$TEXT_FILE")" || rc=$?
 [[ "$rc" -eq 0 ]] && exit 0
 [[ "$rc" -eq 1 ]] || exit 2
+
+# The files the findings name, each checked itself: a name that holds a
+# private source is shown by its place in `git diff --cached --name-only`.
+declare -a HIT_IDX=() NAMES=()
+declare -A NAME_SEEN=() SHOWN=() HIDDEN=()
 while IFS= read -r hit; do
     n="${hit#line }"
-    printf '%s\n' "${LOC[$((n - 1))]}"
-done <<< "$out" | found
+    HIT_IDX+=("$((n - 1))")
+    f="${LOC_FILE[$((n - 1))]}"
+    if [[ -z "${NAME_SEEN[$f]+x}" ]]; then
+        NAME_SEEN[$f]=1
+        NAMES+=("$f")
+    fi
+done <<< "$out"
+rc=0
+name_hits="$(printf '%s\n' "${NAMES[@]//$'\n'/ }" | bash "$SCAN" scan)" || rc=$?
+[[ "$rc" -le 1 ]] || exit 2
+for i in "${!NAMES[@]}"; do SHOWN[${NAMES[$i]}]="${NAMES[$i]}"; done
+if [[ "$rc" -eq 1 ]]; then
+    declare -a STAGED=()
+    while IFS= read -r -d '' path; do STAGED+=("$path"); done \
+        < <(git diff --cached --name-only -z -- "$@")
+    while IFS= read -r hit; do
+        f="${NAMES[$((${hit#line } - 1))]}"
+        label="a staged file"
+        for k in "${!STAGED[@]}"; do
+            if [[ "${STAGED[$k]}" == "$f" ]]; then label="staged file $((k + 1))"; break; fi
+        done
+        SHOWN[$f]="$label"; HIDDEN[$f]=1
+    done <<< "$name_hits"
+fi
+for i in "${HIT_IDX[@]}"; do
+    f="${LOC_FILE[$i]}"
+    if [[ -n "${HIDDEN[$f]:-}" ]]; then
+        note="(list the staged files: git diff --cached --name-only)"
+        if [[ -n "${LOC_LINE[$i]}" ]]; then
+            printf '%s, line %s %s\n' "${SHOWN[$f]}" "${LOC_LINE[$i]}" "$note"
+        else
+            printf 'the path of %s %s\n' "${SHOWN[$f]}" "$note"
+        fi
+    elif [[ -n "${LOC_LINE[$i]}" ]]; then
+        printf '%s:%s\n' "$f" "${LOC_LINE[$i]}"
+    else
+        printf 'the path of %s\n' "$f"
+    fi
+done | found
 exit 1

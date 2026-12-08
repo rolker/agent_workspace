@@ -41,9 +41,11 @@ LISTDIR="$H/.local/share/agent_workspace/private/workspace"
 mkdir -p "$LISTDIR"
 printf 'source example-source\ntopic example-topic\n' > "$LISTDIR/private_list"
 
+ALL_OUT=""  # every diagnostic of every run, checked for the entry at the end
 run() {  # <args...>: in the sandbox workspace; sets OUT (stdout+stderr), RC
     RC=0
     OUT="$(cd "$WS" && HOME="$H" bash "$CHK" "$@" 2>&1)" || RC=$?
+    ALL_OUT+="$OUT"$'\n'
 }
 
 echo "TEST: staged added lines"
@@ -88,7 +90,16 @@ mkdir -p "$WS/digests"
 printf 'clean\n' > "$WS/digests/example-source_digest.md"
 gitq -C "$WS" add digests
 run digests/example-source_digest.md
-check "a path naming a private source: refused" "$([[ $RC -eq 1 && "$OUT" == *"the path of digests/"* ]]; echo $?)" "rc=$RC out=$OUT"
+check "a path naming a private source: refused as 'staged file 1'" "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
+check "the path itself is not printed" "$([[ "$OUT" != *digests/* && "$OUT" != *xample-*ource* ]]; echo $?)" "$OUT"
+printf 'clean\n' > "$WS/digests/a-clean.md"
+printf 'one\nabout example-source\n' > "$WS/digests/example-source_digest.md"
+printf 'x\nabout example-source\n' > "$WS/digests/plain.md"
+gitq -C "$WS" add digests
+run
+check "a line in a file whose path names the source: by number, never the path" \
+    "$([[ $RC -eq 1 && "$OUT" == *"staged file 2, line 2 "* && "$OUT" == *"the path of staged file 2 "* && "$OUT" != *xample-*ource* ]]; echo $?)" "rc=$RC out=$OUT"
+check "a clean path is still printed with its line" "$([[ "$OUT" == *"digests/plain.md:2"* ]]; echo $?)" "$OUT"
 gitq -C "$WS" reset --quiet --hard
 rm -rf "$WS/digests"
 
@@ -129,6 +140,9 @@ gitq -C "$WS" add n.md
 run n.md
 check "no list on this machine: passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
 check "nothing created under HOME" "$([[ "$(find "$H" | sort)" == "$before" ]]; echo $?)"
+
+echo "TEST: no diagnostic of any run above names the entry"
+check "the entry never appears in any output" "$([[ "${ALL_OUT,,}" != *example-source* ]]; echo $?)" "$ALL_OUT"
 
 echo ""
 echo "test_check_private_sources: $PASS passed, $FAIL failed"
