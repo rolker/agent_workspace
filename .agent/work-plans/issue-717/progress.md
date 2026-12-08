@@ -467,3 +467,21 @@ Both cold-read suggestions verified fixed at 743e9e9b (bounded read with `read -
 - [ ] (suggestion) `local LC_ALL=C` makes the 150 cut count bytes, so a multibyte character can be split (jq writes U+FFFD); the knowledge note and comment say "characters": cut on a character boundary or say bytes (gemini, codex, Claude) — `.agent/scripts/background_checks.sh:520`
 - [ ] (suggestion) `read -N 4096` drops NUL bytes without counting them, so a NUL-heavy stream is scanned past 4096 bytes (whole file) and the "first 4096 bytes" claim does not hold; take the bytes with `head -c` (no pipe) or word the doc to match (codex, Claude) — `.agent/scripts/background_checks.sh:509,513`
 - [ ] (suggestion) The TERM-ignoring (exit 137) deadline test checks only the upper bound of the run time, not `took >= 5` like the `hang` case, so it would pass if the probe never ran (gemini) — `.agent/scripts/tests/test_background_checks.sh:1731`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 10:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #719 at `024ec90`
+**Sources**: 1 (Local Review @ `3ef0c98` (covers 024ec90 via bookkeeping); no GitHub reviews or comments; no CI check-runs, ci_wait is never)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ 3ef0c98) `local LC_ALL=C` (line 479) makes the 150 cut count bytes, so a multibyte character can be split; the knowledge note (line 105) and comment say "characters": cut on a character boundary or say bytes. Verified: under LC_ALL=C, `${#x}` of "éé" is 4 and `${x:0:1}` yields a lone lead byte — `.agent/scripts/background_checks.sh`
+- [ ] (suggestion, Local Review @ 3ef0c98) `read -N 4096` drops NUL bytes without counting them, so a NUL-heavy stream is read past 4096 bytes and the "first 4096 bytes" claim (knowledge note line 104) does not hold; take the bytes with `head -c` into a file (no pipe) or word the doc to match. Verified: `read -N 4` on "a" + 8 NULs + "bcdefgh" returns "abcd" — `.agent/scripts/background_checks.sh`
+- [ ] (suggestion, Local Review @ 3ef0c98) The TERM-ignoring (exit 137) deadline case checks only `took <= limit+3`, not `took >= 5` like the `hang` case, so it would pass if the probe never ran; add the lower bound — `.agent/scripts/tests/test_background_checks.sh`
+
+### False positives
