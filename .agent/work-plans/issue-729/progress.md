@@ -485,3 +485,30 @@ Lead checks: the hook split leaves every other hook at the pre-commit stage only
 **Decision**: address
 
 Owner answered "Fix, then publish": one fix pass on round 5's two must-fixes (a newline before the branch name in the PR scan text; the commit hook checks its own writes and exits 2 on a failed one) and its five suggestions, then publish without another pre-push round. The host records the publish as the owner's answer after the fix pass; the post-push review and triage still run before the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-729 at `28fe4a99`
+**Addressed**: Local Review (Pre-Push) at `e5f0a4d8` (2026-12-08 16:23 -05:00)
+**Commits**: d6947f92, 9a698864, c407092c, 1a373577, 89fdb121, 6679fdea, 28fe4a99
+
+### Actions
+- [x] (must-fix) A newline is written after the body copy in the scanned text, so a body file with no final newline keeps the right boundary of a name at its end; test in test_gh_create_pr.sh fails on the old code — `.agent/scripts/_gh_create_args.sh:326-335`
+- [x] (must-fix) Every write to the hook's scan buffer (the truncate, each added line, each staged path) is checked and exits 2; a mktemp shim makes the buffer a link to /dev/full, tested for an added line and for a path-only binary file (the old code hangs reading /dev/full, caught by a 30 s timeout) — `.agent/scripts/check_private_sources.sh:153,165`
+- [x] (suggestion) A root registered as a subfolder of a repository is compared by git common dir too (is_repo_top removed); test with a folder in another worktree of that repository — `.agent/scripts/private_folder.sh:256`
+- [x] (suggestion) check_links follows a link to an outside folder and checks the links there (each folder once by its pwd -P path, so a loop ends); tests for a two-level and a three-level chain into the workspace and a loop outside every checkout — `.agent/scripts/private_folder.sh:272`
+- [x] (suggestion) --ignore-submodules=none on every staged diff of the hook; test under diff.ignoreSubmodules=all fails on the old code — `.agent/scripts/check_private_sources.sh:105`
+- [x] (suggestion) The parent-reference note waits in PARENT_NOTE and is printed only after the private-source check passes; the refusal test now asserts it is absent — `.agent/scripts/gh_create_issue.sh:318`
+- [x] (suggestion) add holds an exclusive flock on <folder>/.private_list.lock (PRIVATE_LIST_LOCK_WAIT, default 10 s; unlocked without flock, as register_project.sh and the registry writer do); tests: a held lock refuses with nothing written, eight adds at once write one line (6 on the old code) — `.agent/scripts/private_folder.sh:388`
+
+### Suites
+- test_check_private_sources.sh: 40 passed, 0 failed
+- test_gh_create_issue.sh: PASS: 98, FAIL: 0
+- test_gh_create_pr.sh: PASS: 128, FAIL: 0
+- test_private_folder.sh: 114 passed, 0 failed
+- test_precommit_hook_path.sh: 30 passed, 0 failed
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_user_tier_guard.sh: 72 passed, 0 failed
