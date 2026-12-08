@@ -569,6 +569,25 @@ test_records_owner() {
         "home_repo=hrrepo resolves to $t/hrroot/hrrepo, but git could not tell whether it is a linked worktree" "$out"
     rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/hr"
 
+    # From a parent root's own folder, home_repo set on its instance: the
+    # adapter runs for the instance with --from the instance's root, not
+    # the parent's folder; from inside the instance, --from is that folder.
+    # The stub adapter records its arguments.
+    git init -q -b main "$t/fam/a/famrepo"
+    printf 'home_repo=famrepo\n' > "$ws/.agent/projects.d/fam-a"
+    printf '#!/bin/bash\nprintf "%%s\\n" "$*" > %q\necho "famrepo:%s"\n' \
+        "$t/adapter-args" "$t/fam/a/famrepo" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    out=$( source "$H" && records_home_root "$t/fam" )
+    assert_eq "from the parent root: the instance's home_repo is the home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from the parent root: --from is the instance's root" \
+        "--project fam-a --from $t/fam/a repos" "$(cat "$t/adapter-args")"
+    out=$( source "$H" && records_home_root "$t/fam/a/deep" )
+    assert_eq "from inside the instance: the same home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from inside the instance: --from is the calling folder" \
+        "--project fam-a --from $t/fam/a/deep repos" "$(cat "$t/adapter-args")"
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/fam-a" "$t/adapter-args"
+
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"
     printf 'bad line with too many = tokens x\n' >> "$reg"

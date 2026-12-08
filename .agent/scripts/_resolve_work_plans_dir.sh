@@ -119,7 +119,8 @@
 #     default instance (registry_default_instance, as the dispatcher does);
 #     the instance's home_repo setting (project_file_get) is resolved
 #     through `<main>/.agent/scripts/adapter --project <instance> --from
-#     <dir> repos`: the one line of that name. A root of several distros
+#     <dir> repos` (--from the instance's root when <dir> is the parent
+#     root's): the one line of that name. A root of several distros
 #     uses the calling directory's checkout (from the root itself the
 #     adapter refuses, and so does this); a worktrees= folder outside the
 #     root is refused by the adapter's guard. Unset home_repo: the
@@ -718,7 +719,7 @@ records_home_root() (
 _wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
     local repo out line lname lpath names="" paths="" count=0 hit="" plain="" nplain=0
-    local errf err why hitp rootp lrc
+    local errf err why hitp rootp lrc from
     owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
     if [ "$kind" != project ]; then
@@ -780,7 +781,9 @@ _wpd_records_home_root() {
     # adapter's), run from the main checkout as background_checks.sh does,
     # with --from the calling directory: a root of several distros uses
     # the calling directory's, and from the root itself the adapter
-    # refuses. A worktrees= folder outside the root is refused by the
+    # refuses. Called from a parent root's own folder (outside every
+    # instance), --from is the default instance's root instead, so the
+    # adapter answers for the instance this lookup went to. A worktrees= folder outside the root is refused by the
     # adapter's own guard (registry_require_root). The adapter's stderr is
     # passed on, and its first ERROR line is repeated in the refusal, so a
     # caller that keeps only the refusal (project_setting.sh list) still
@@ -788,7 +791,9 @@ _wpd_records_home_root() {
     # the adapter on a branch is seen here only after it is merged.
     errf=$(mktemp) || { echo "ERROR: records_home_root: cannot make a temporary file" >&2; return 2; }
     rc=0
-    out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$abs" repos 2>"$errf") || rc=$?
+    from=$abs
+    [ "$inst" = "$name" ] || from=$path
+    out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$from" repos 2>"$errf") || rc=$?
     err=$(cat "$errf")
     rm -f "$errf"
     [ -z "$err" ] || printf '%s\n' "$err" >&2
