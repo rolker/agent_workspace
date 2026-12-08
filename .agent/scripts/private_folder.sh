@@ -258,7 +258,7 @@ load_trees() {
 # refused (default: the private folder <path, resolved>), <remedy> what to
 # do instead.
 check_location() {
-    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy label tree
+    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy label tree top note
     anc="$folder"
     while [[ ! -d "$anc" ]]; do
         rest="/$(basename "$anc")$rest"
@@ -284,9 +284,16 @@ check_location() {
         fi
         # A root registered as a subfolder of a repository is compared
         # too: its files are committed in that repository, from any of
-        # its worktrees.
+        # its worktrees. A root that is no repository of its own but lies
+        # in one (a repository at the home folder, say) takes that whole
+        # repository with it, so the refusal says so.
         if [[ -n "$acommon" && -d "$rp" && "$(common_of "$rp")" == "$acommon" ]]; then
-            die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy"
+            note=""
+            top="$(git -C "$rp" rev-parse --show-toplevel 2>/dev/null)" && top="$(phys "$top")" || top=""
+            if [[ -n "$top" && "$top" != "$rp" ]]; then
+                note=" ($label is not a repository of its own: it lies in the repository at $top, so every folder in that repository is refused, all of the home folder when that repository is at the home folder; choose a folder outside $top)"
+            fi
+            die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy$note"
         fi
     done <<< "$roots"
     # A separate repository nested in a worktree of a root's repository

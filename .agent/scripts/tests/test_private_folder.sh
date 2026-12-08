@@ -134,6 +134,20 @@ cp "$WS/.agent/projects.local" "$SANDBOX/projects.local.saved"
 printf 'sub single_project %s\n' "$MONO/packages/sub" >> "$WS/.agent/projects.local"
 refused "in another worktree of the repository a subfolder root is registered in" "$SANDBOX/mono-wt/private"
 mv "$SANDBOX/projects.local.saved" "$WS/.agent/projects.local"
+# A root that is no repository of its own but lies in one (as under a
+# repository at the home folder): the refusal says the whole repository is
+# out and where to go instead.
+HREPO="$SANDBOX/homerepo"
+mkdir -p "$HREPO/rootdir"
+gitq -C "$HREPO" init --quiet
+cp "$WS/.agent/projects.local" "$SANDBOX/projects.local.saved"
+printf 'homeroot single_project %s\n' "$HREPO/rootdir" >> "$WS/.agent/projects.local"
+set_ws "$HREPO/notes/private"
+run "$WS" path
+check "a folder in the repository a plain root lies in: refused, the remedy names that repository" \
+    "$([[ $RC -eq 2 && "$OUT" == *"is not a repository of its own: it lies in the repository at $HREPO"* && "$OUT" == *"choose a folder outside $HREPO"* ]]; echo $?)" "rc=$RC out=$OUT"
+mv "$SANDBOX/projects.local.saved" "$WS/.agent/projects.local"
+rm -rf "$HREPO"
 
 echo "TEST: accepted: a repository of its own, inside an unrelated repository, a plain folder"
 mkdir -p "$SANDBOX/privrepo"
