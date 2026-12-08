@@ -245,7 +245,7 @@ Lead checks (codex findings judged; no earlier review entries read): `default_st
 ### Findings
 - [x] (must-fix) commit-msg check blanks `#` lines and everything after a scissors line, but `git commit -m`/`-F` (cleanup=whitespace) and `commit.cleanup=verbatim` keep them, so a `#` line naming a private source is committed unchecked; scan the whole message — `.agent/scripts/check_private_sources.sh:72`
 - [x] (must-fix) the refusal prints the staged path (`<file>:<line>`, `the path of <file>`), so a file named after a private source echoes the name; redact it and test that no diagnostic holds the entry — `.agent/scripts/check_private_sources.sh:125`
-- [ ] (must-fix) an unreadable `private_list` yields no entries and its read error is discarded, so `scan` passes (fail-open) and `is-private` says unlisted; exit 2 when the list exists but cannot be read — `.agent/scripts/private_folder.sh:308`
+- [x] (must-fix) an unreadable `private_list` yields no entries and its read error is discarded, so `scan` passes (fail-open) and `is-private` says unlisted; exit 2 when the list exists but cannot be read — `.agent/scripts/private_folder.sh:308`
 - [ ] (suggestion) `--recover` (allowed with `--no-signature`) submits text the PR wrapper never scanned; scan or refuse it — `.agent/scripts/gh_create_pr.sh:203`
 - [ ] (suggestion) issues and comments are public text the rule names, but only `gh_create_pr.sh` scans; `gh_create_issue.sh` shares the argument parser and could run the same check — `.agent/scripts/gh_create_issue.sh`
 - [ ] (suggestion) `add` follows a symlinked `private_list` that could point into a checkout; check the list's resolved target as `check_location` checks the folder — `.agent/scripts/private_folder.sh:281`

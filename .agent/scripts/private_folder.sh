@@ -29,8 +29,8 @@
 #       and passes (exit 0) when there is no list (CI, a fresh machine).
 #       Topics are not matched (the rule for them is prose). A registry
 #       with errors gives a warning, and the lists of the workspace and of
-#       its valid lines are still read; a root whose setting cannot be read
-#       fails the scan (exit 2).
+#       its valid lines are still read; a root whose setting cannot be read,
+#       or a list that exists but cannot be read, fails the scan (exit 2).
 # No subcommand prints the list.
 #
 # Where the folder is: the `private_folder` setting of the root, else
@@ -65,8 +65,9 @@
 # Exit codes:
 #   0  done (path printed; is-private: listed; scan: no private source)
 #   1  is-private: not listed; scan: a line names a private source
-#   2  usage error, no session root, an unusable setting, or a refused
-#      folder (the reason on stderr)
+#   2  usage error, no session root, an unusable setting, a refused
+#      folder, or a private list that exists but cannot be read (the
+#      reason on stderr; is-private and scan never pass on one)
 #
 # user-tier: path and add call registry_require_root before they create
 # anything; is-private and scan only read.
@@ -211,9 +212,15 @@ check_location() {
 }
 
 # Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
+# No list is no entries; a list that exists but cannot be read returns 2
+# (the reason on stderr), so no caller takes it for an empty one.
 read_list() {
     local file="$1" n=0 line kind rest
-    [[ -f "$file" ]] || return 0
+    [[ -e "$file" || -L "$file" ]] || return 0
+    if [[ ! -f "$file" || ! -r "$file" ]]; then
+        echo "private_folder: cannot read the private list $file" >&2
+        return 2
+    fi
     while IFS= read -r line || [[ -n "$line" ]]; do
         n=$((n + 1))
         line="${line%$'\r'}"
@@ -255,9 +262,10 @@ case "$CMD" in
         session_of "$DIR"
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         want="${1,,}"
+        entries="$(read_list "$folder/$LIST_NAME")" || exit 2
         while IFS=$'\t' read -r _kind name; do
             [[ -n "$name" && "${name,,}" == "$want" ]] && exit 0
-        done < <(read_list "$folder/$LIST_NAME")
+        done <<< "$entries"
         exit 1
         ;;
     add)
@@ -275,9 +283,11 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        entries="$(read_list "$folder/$LIST_NAME" 2>/dev/null)" \
+            || die "cannot read $folder/$LIST_NAME"
         while IFS=$'\t' read -r k n; do
             [[ "$k" == "$kind" && "${n,,}" == "${name,,}" ]] && exit 0
-        done < <(read_list "$folder/$LIST_NAME" 2>/dev/null)
+        done <<< "$entries"
         (umask 077 && printf '%s %s\n' "$kind" "$name" >> "$folder/$LIST_NAME") \
             || die "cannot write $folder/$LIST_NAME"
         ;;
@@ -303,9 +313,10 @@ case "$CMD" in
             fi
             [[ -n "${seen_folder[$folder]:-}" ]] && continue
             seen_folder[$folder]=1
+            entries="$(read_list "$folder/$LIST_NAME")" || exit 2
             while IFS=$'\t' read -r k n; do
                 [[ "$k" == source ]] && sources+=("$n")
-            done < <(read_list "$folder/$LIST_NAME")
+            done <<< "$entries"
         done <<< "$roots"
         if [[ ${#sources[@]} -eq 0 ]]; then
             cat > /dev/null

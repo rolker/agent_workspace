@@ -132,6 +132,17 @@ check "--text: refused, label and line named" "$([[ $RC -eq 1 && "$OUT" == *"the
 run --text "$SANDBOX/missing.txt"
 check "--text with an unreadable file: exit 2" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
 
+echo "TEST: an unreadable list fails the hook (exit 2), never passes"
+if [[ "$(id -u)" -ne 0 ]]; then
+    chmod 000 "$LISTDIR/private_list"
+    printf 'clean\n' > "$SANDBOX/clean.txt"
+    run --text "$SANDBOX/clean.txt" "the pull request"
+    check "an unreadable list: exit 2 with the reason" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the private list"* ]]; echo $?)" "rc=$RC out=$OUT"
+    chmod 600 "$LISTDIR/private_list"
+else
+    echo "  SKIP: running as root"
+fi
+
 echo "TEST: no list passes, and creates nothing"
 rm -rf "$H/.local"
 before="$(find "$H" | sort)"

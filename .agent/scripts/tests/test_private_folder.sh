@@ -214,6 +214,29 @@ RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" ||
 check "an unreadable setting fails the scan closed (exit 2)" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of 'demo'"* ]]; echo $?)" "rc=$RC out=$OUT"
 rm -f "$WS/.agent/projects.d/demo"
 
+echo "TEST: a list that exists but cannot be read: is-private and scan exit 2, never pass"
+UNR_LIST="$SCAN_HOME/.local/share/agent_workspace/private/demo/private_list"
+printf 'source example-source\n' > "$UNR_LIST"
+rm -f "$SETTINGS"
+if [[ "$(id -u)" -eq 0 ]]; then
+    echo "  SKIP: running as root, an unreadable file is still read"
+else
+    chmod 000 "$UNR_LIST"
+    RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+    check "scan: an unreadable list fails closed (exit 2)" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the private list"* ]]; echo $?)" "rc=$RC out=$OUT"
+    RC=0; OUT="$(cd "$PROJ" && HOME="$SCAN_HOME" bash "$PF" is-private example-other 2>&1)" || RC=$?
+    check "is-private: an unreadable list exits 2, not 1 (unlisted)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+    chmod 600 "$UNR_LIST"
+fi
+mv "$UNR_LIST" "$UNR_LIST.bak" && mkdir "$UNR_LIST"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "scan: a list that is a folder fails closed (exit 2)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+rmdir "$UNR_LIST"
+ln -s "$SANDBOX/missing-target" "$UNR_LIST"
+RC=0; OUT="$(cd "$PROJ" && HOME="$SCAN_HOME" bash "$PF" is-private example-source 2>&1)" || RC=$?
+check "is-private: a dangling list link exits 2" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$UNR_LIST"; mv "$UNR_LIST.bak" "$UNR_LIST"
+
 echo ""
 echo "test_private_folder: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
