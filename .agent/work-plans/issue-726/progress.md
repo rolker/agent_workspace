@@ -141,3 +141,11 @@ The approach is sound and its adapter and registry citations hold, but the #393 
 **Decision**: revise
 
 Revise per the Plan Review's seven findings, and take finding 8. Host decision for finding 1, for the owner's veto: this issue builds the ownership step itself as a shared helper (workspace by shared git common dir; registry read from registry_main_checkout; refuse on registry_main_checkout_fallback and on registry_resolve_session_dir rc 2; rc 1 the git top), with its own tests, and does not wait for #393's second pull request. The plan says #393's second pull request uses that helper; the host carries that into #393's next handoff (no comment on #393). Findings 2 to 7 as the review resolves them; the several-distros decision moves into Approach step 3 as a host decision.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-726/plan.md` at `96ad807b`
+
+Revision per the Plan Review and the host's checkpoint. The ownership step is built here as `records_owner [dir]` in `_resolve_work_plans_dir.sh` (registered roots first through `registry_resolve_session_dir` on `registry_main_checkout`, then the workspace by shared git common dir; refuses on `registry_main_checkout_fallback`, returns 2 on rc 2, `none` with the git top on rc 1), with its own tests; #393's second pull request is to use it. `records_home_root` reads the key with `project_file_get` (no new reader) and runs the main checkout's `adapter repos`; the several-distros rule moved into Approach as a host decision. Also: onboarding question d, parent roots set `home_repo` per instance, the machine path removed, each lookup test names its fixture and expected path, and the design sentence leaves the commit route to callers.
