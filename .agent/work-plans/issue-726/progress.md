@@ -193,3 +193,13 @@ The revision answers every finding of the first review and its code citations ho
 - [ ] Guard the registry source in `_resolve_work_plans_dir.sh` (finding 3).
 - [ ] Place onboarding question d after c's closing paragraphs (finding 4).
 - [ ] Name the out-of-root `worktrees=` refusal (finding 5).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner answered "Proceed, F1-F5 as directions". Implementation takes the second Plan Review's findings: F1 find the workspace's folder the way the adapter dispatcher does (the script dir's grandparent) and let registry_main_checkout decide, so the non-git test sandbox works; F2 the design edit at docs/design.md#research-and-inspiration is unconditional: "decided in #726" becomes the rule, and "Until that lands ... keeps no public digest" is reworded to wait on the research skill (#728), not deleted; F3 guard the new source of _project_registry.sh as _ci_wait_setting.sh does; F4 onboarding question d goes before step 4; F5 say that --from a worktrees= folder outside the root is refused by the adapter's guard. Implementation starts after #393's first pull request merges, on a branch rebased onto main.
