@@ -517,3 +517,18 @@ Owner answered "Fix, then merge": fix the three open suggestions (F1 the 150 cut
 - test_sitrep_background.sh: `Results: 122 passed, 0 failed`
 - test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
 - test_skill_paths.sh: `test_skill_paths: 298 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 11:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #719 at `2b68040c`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Round 3 of PR mode (cold read, the 10:56 re-review, this one; no restart checkpoint). Scope: the three suggestions of the Integrated Review at `024ec90` and the fix diff 024ec90..7dbee4d. All three verified fixed: the line cut is now CARD_DIAG_LINE_BYTES with comment, knowledge note (`.agent/knowledge/background_checks.md:105`) and test names saying bytes; each stream's first 4096 bytes are taken with `head -c` into a WORK temp file (cleaned by the EXIT trap) and read line by line including an unterminated last line, with a new 5000-NUL test; the exit-137 deadline case now checks `took >= 5`. Specialists: shellcheck --severity=warning clean on background_checks.sh and its test; governance pass (doc changed with code); plan drift none; test_background_checks.sh run here: 335 passed, 0 failed. Cross-model: skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] No issues found. LGTM.
