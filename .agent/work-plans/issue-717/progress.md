@@ -237,3 +237,13 @@ The opt-out is now reachable (`none`, checked before the argv split), every clai
 - [ ] Choose the `none` branch's note text and assert it, with `CARD_FAILED` unset, in the `none` test.
 - [ ] Mention `none` where `docs/design.md` (~1200) and the script header list `background_card_command`.
 - [ ] Add the new skip reason to the knowledge doc's skip-reason list (line 99).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 09:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks on a failed card probe with the reason shown; card-only checks unchanged; an unset key's nvidia-smi probe failing skips model checks; background_card_command=none as the opt-out; tests and docs). The third Plan Review's three advisory notes go to the implementer as directions.
