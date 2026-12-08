@@ -365,3 +365,22 @@ Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 fa
 - [x] (suggestion) With only plain folders of the name, the refusal names just the last one seen — `.agent/scripts/_resolve_work_plans_dir.sh:786`
 - [x] (suggestion) Guard an empty `rootp` before `"$rootp"/*`, which would match any absolute path — `.agent/scripts/_resolve_work_plans_dir.sh:810`
 - [x] (suggestion) Question d sits after "When a setting changed, run the audit again" (the plan put it before), and its multi-distro check reads raw `repos`, which can list a linked worktree or outside link the lookup refuses — `.claude/skills/onboard-project/SKILL.md:638`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `6af3963b`
+**Addressed**: Local Review at `f00db9c` (2026-12-08 16:40 -05:00)
+**Commits**: c53a1e60, 8be0b8d5, 0b2494c8, 11f6b605, 0eb40b99, 6af3963b
+
+### Actions
+- [x] The unset rule says "and not a linked worktree" in `.agent/projects.local.example`, the `_project_registry.sh` header and design.md's Research and inspiration (design.md stays 1730 lines); a grep found no other copy — `.agent/projects.local.example:161`, `.agent/scripts/_project_registry.sh:217`, `docs/design.md:1378`
+- [x] A single_project root that is not a repository's top (plain folder or subfolder) is told to register the project at the top of its repository, with no `set home_repo` hint; a ros2_colcon root at a subfolder now reads "not the top of a git repository". Design (Worktrees, round-2 change-log row) and header updated, line count kept. Tests in test_resolve_work_plans_dir.sh (6 fail on the old code) — `.agent/scripts/_resolve_work_plans_dir.sh:735`
+- [x] CDPATH unset in both lookup subshells; test with an exported CDPATH and a relative dir for records_owner and records_home_root (both fail on the old code) — `.agent/scripts/_resolve_work_plans_dir.sh:614`
+- [x] With only plain folders of the name, one is named as before and several are counted and each named; test in test_ros2_colcon.sh (pkg_q plain in two layers) — `.agent/scripts/_resolve_work_plans_dir.sh:800`
+- [x] An empty `rootp` is refused before the containment `case`; test with a stub adapter that removes the root and lists a checkout outside it (3 fail on the old code) — `.agent/scripts/_resolve_work_plans_dir.sh:825`
+- [x] Question d now sits before "When a setting changed, run the audit again", and on a root of several distros runs `records_home_root` itself from the distro folder (sourcing the helper), so it refuses what the lookup refuses — `.claude/skills/onboard-project/SKILL.md:634`
+
+Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 83 passed, 0 failed; test_ros2_colcon.sh 1921 passed, 0 failed, 0 skipped; test_project_file.sh 929/0; test_skill_paths.sh 298/0; test_adapter.sh 267/0; test_capture.sh 41/0; test_ci_wait_setting.sh 50/0; test_cross_model_review.sh 891/0; test_design_anchors.sh 82/0; test_discover_governance.sh 32/0; test_dispatch_phase.sh 244/0; test_fresh_clone_no_project.sh 26/0; test_gh_create_issue.sh PASS 88, FAIL 0; test_gh_create_pr.sh PASS 113, FAIL 0; test_issue_review_entry.sh 6/0; test_merge_pr.sh 187/0; test_merge_pr_gate.sh 259/0; test_merge_pr_skill.sh 138/0; test_package_issue_loop.sh 238/0; test_pr_status.sh 3/0; test_precommit_hook_path.sh 19/0; test_project_documents.sh 204/0; test_project_integration_audit.sh 286/0; test_project_registry.sh 423/0; test_real_case_path.sh 10/0; test_records_write_gate.sh 68/0; test_register_project.sh 456/0; test_ros2_colcon_test_limits.sh 268/0, 1 skipped; test_session_start_layer.sh 74/0; test_sitrep_checks.sh 312/0; test_sitrep_root.sh 94/0; test_status_line.sh 78/0; test_update_roadmap.sh 26/0; test_user_tier_guard.sh 69/0; test_validate_workspace_stale.sh 126/0; test_worktree_create.sh PASS 120, FAIL 0; test_worktree_enter_stderr.sh 35/0; test_worktree_main_root.sh 250/0; test_worktree_remove.sh 151/0.
