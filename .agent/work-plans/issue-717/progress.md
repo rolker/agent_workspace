@@ -258,3 +258,21 @@ Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks 
 - Tests: `test_model_and_card` adds failing-probe, missing command (127), no-number and `none` cases (the `none` case asserts the note and that the model check runs, which it would not with `CARD_FAILED` set); `test_sitrep_background.sh` shows a long driver reason whole on the check line.
 - Docs: knowledge doc skip-reason list (with the behaviour change and `none`) and results.json `card` note; `settings.local.example` (failure skips model checks, `none`, empty reads as unset); `docs/design.md#background-checks` settings list (`none`) and pre-skip list.
 - Suites: test_background_checks.sh "Results: 316 passed, 0 failed"; test_sitrep_background.sh "Results: 122 passed, 0 failed"; test_background_checks_timer.sh "Results: 222 passed, 0 failed, 0 skipped"; test_done_not_closed.sh "Results: 52 passed, 0 failed"; test_script_tests_hook_scope.sh "489 passed, 0 failed"; test_skill_paths.sh "298 passed, 0 failed".
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 10:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-717 at `0af0c231`
+**Base**: main
+**Depth**: Standard (reason: runner script plus docs/design.md and knowledge doc; ~85 code lines)
+**Must-fix**: 1 | **Suggestions**: 3
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+### Findings
+- [ ] (must-fix) A card probe shortened by the run deadline (`bounded` caps it below CARD_PROBE_TIMEOUT) and cut by `timeout` (exit 124) now skips a model check as `card not usable (exit 124): ` instead of `run time limit reached`; report the deadline when rc is 124 and the limit was below CARD_PROBE_TIMEOUT (or check the budget before the card-failure skip), with a test — `.agent/scripts/background_checks.sh:474,852`
+- [ ] (suggestion) A probe that fails with no stdout or stderr (most likely a hung nvidia-smi on a broken driver, exit 124) gives a reason ending in a bare `: `; say `no answer within <n>s` for 124 or `no output` otherwise, and test a timing-out probe — `.agent/scripts/background_checks.sh:486-488`
+- [ ] (suggestion) For exit 127 (no nvidia-smi), name the way back in the reason, e.g. `; set background_card_command=none to run without a probe`, since machines without NVIDIA tooling now skip model checks every night — `.agent/scripts/background_checks.sh:852`
+- [ ] (suggestion) Test the default path: unset `background_card_command` with a PATH lacking nvidia-smi skips the model check (the documented behaviour change) — `.agent/scripts/tests/test_background_checks.sh:412`
