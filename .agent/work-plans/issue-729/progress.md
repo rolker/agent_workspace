@@ -475,3 +475,13 @@ Lead checks: the hook split leaves every other hook at the pre-commit stage only
 - [ ] (suggestion) Pass --ignore-submodules=none to the staged diffs so diff.ignoreSubmodules=all or a .gitmodules ignore=all cannot hide a gitlink path (not reproduced here) — `.agent/scripts/check_private_sources.sh:105`
 - [ ] (suggestion) The auto-added parent reference is printed before the scan; local output only — `.agent/scripts/gh_create_issue.sh:318`
 - [ ] (suggestion) private_folder.sh add has no lock across read, duplicate check and append; concurrent adds can duplicate an entry — `.agent/scripts/private_folder.sh:388`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Owner answered "Fix, then publish": one fix pass on round 5's two must-fixes (a newline before the branch name in the PR scan text; the commit hook checks its own writes and exits 2 on a failed one) and its five suggestions, then publish without another pre-push round. The host records the publish as the owner's answer after the fix pass; the post-push review and triage still run before the merge question.
