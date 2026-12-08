@@ -310,3 +310,29 @@ Fix both round-2 suggestions before the push: (1) Makefile:274-279, keep the pip
 - `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
 - Makefile change is a comment only; it has no suite of its own under the rule.
 - Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass's scratch file is removed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (the round-1 reviewer of this branch, resume 2 of 3)
+
+**Branch**: feature/issue-724 at `37a61f39`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round-2 entry's two suggestions and the fix diff since it (e7dbac70, 182219b4). Cross-model: skipped (round-3 convergence check, per handoff). A fresh Claude adversarial subagent read the fix diff and found nothing of substance.
+
+Both round-2 suggestions are closed:
+- The probe comment now says exactly what N does. It matches pip for the forms build backends write. It names where N departs from pip: a non-zero epoch over-forces, and a `v` prefix or surrounding blanks keep. Checked against the lambda on the line below the comment.
+- `real_env` now hides the caller's gitconfig from git. It sets GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1, and drops every caller GIT_CONFIG* variable; with GNU env the unsets are applied before those two assignments.
+
+The fix pass also drops GIT_CONFIG_COUNT/KEY/VALUE and GIT_CONFIG_PARAMETERS, one step past the host's decision. That is in scope: those variables carry the same config, so without them the header's claim would not hold. One side effect, not filed: a git proxy set only in the caller's gitconfig no longer applies to the editable case's clone, which would then FAIL rather than SKIP. HTTPS_PROXY is still honoured.
+
+Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases ran); shellcheck --severity=warning clean on the test file.
+
+### Findings
+- [ ] No issues found. LGTM.
