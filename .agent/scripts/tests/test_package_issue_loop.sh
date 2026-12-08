@@ -1307,6 +1307,25 @@ rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --p
 check "workflow: the same sibling-only worktree without --workflow is still made" \
     "$([[ "$rc" -eq 0 && -d "$H/worktrees/issue-demo-owner-pkg_a-44" ]]; echo $?)" "rc=$rc $(cat "$SANDBOX/create.log")"
 
+# ------------------------------------------------------------------ case 19
+echo "TEST: a handoff whose exit-contract timeline the records lookup refuses prints nothing on stdout"
+# issue-40's progress.md, a symlink to issue 41's: the folder passes the
+# records lookup (resolve_issue_dir), the file does not (records_file).
+A40="$C40/l1_ws/src/pkg_a"
+mkdir -p "$A40/.agent/work-plans/issue-41"
+mv "$P40" "$A40/.agent/work-plans/issue-41/progress.md"
+ln -s ../issue-41/progress.md "$P40"
+rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>"$SANDBOX/handoff.err") || rc=$?
+check "handoff: the lookup's refusal exits 2 with an empty stdout (no partial handoff)" \
+    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"resolves to issue #41's"* ]]; echo $?)" \
+    "rc=$rc stdout=[$stdout] stderr=$(cat "$SANDBOX/handoff.err")"
+rm "$P40"
+mv "$A40/.agent/work-plans/issue-41/progress.md" "$P40"
+rmdir "$A40/.agent/work-plans/issue-41"
+rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>/dev/null) || rc=$?
+check "handoff: with the timeline restored, the same handoff prints, naming it in the exit contract" \
+    "$([[ "$rc" -eq 0 && "$stdout" == "worktree=$A40"$'\n'* && "$stdout" == *"entry to $P40 via"* ]]; echo $?)" "rc=$rc $stdout"
+
 echo
 echo "test_package_issue_loop: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

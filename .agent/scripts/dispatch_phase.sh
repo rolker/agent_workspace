@@ -546,6 +546,12 @@ cmd_handoff() {
     resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 1) || { rc=$?; report_resolve_failure dispatch "$rc" "$type" "$ref"; }
     wt=$(sed -n 1p <<< "$resolved")
     pkg_wt=$(sed -n 2p <<< "$resolved")
+    # The timeline the exit contract names and the round count reads: the
+    # records lookup's answer for the issue's checkout (issue 393), resolved
+    # here, before anything is printed, so a refusal leaves no partial
+    # handoff on stdout.
+    local progress_file
+    progress_file=$(records_file "$issue" progress "$wt") || exit 2
     # The implement task names the plan where the records lookup puts it
     # (issue 393): relative to the issue's checkout when it is inside it,
     # as the agent works there, otherwise in full.
@@ -576,11 +582,10 @@ cmd_handoff() {
     # No progress file is round 1. A round that cannot be counted leaves the
     # task line as it is (a full fix-round review) and says so on stderr.
     if [[ "$skill" == "review-code" && -z "$pr" ]]; then
-        local progress branch="" round_out="" round=""
-        progress=$(records_file "$issue" progress "$wt") || exit 2
-        if [[ -f "$progress" ]]; then
+        local branch="" round_out="" round=""
+        if [[ -f "$progress_file" ]]; then
             if branch=$(git -C "$wt" symbolic-ref --short -q HEAD) \
-                && round_out=$("$SCRIPT_DIR/review_progress.sh" round --progress "$progress" --branch "$branch"); then
+                && round_out=$("$SCRIPT_DIR/review_progress.sh" round --progress "$progress_file" --branch "$branch"); then
                 round=$(sed -n 's/^round=//p' <<< "$round_out")
             else
                 echo "warning: dispatch: could not count the review rounds for issue #$issue (no branch, or an unreadable timeline); the review-code handoff stays a full fix-round review" >&2
@@ -618,10 +623,8 @@ cmd_handoff() {
     # repository's checkout, which has no .agent/scripts or .claude/skills,
     # and a relative path would name a missing file there (issue 429). The
     # workspace is the one this script runs from; %q as for ROOT_DIR below.
-    # The timeline the entry goes to: the records lookup's answer for the
-    # issue's checkout (issue 393), printed as it is.
-    local progress_file
-    progress_file=$(records_file "$issue" progress "$wt") || exit 2
+    # The timeline the entry goes to: progress_file, resolved above, printed
+    # as it is.
     if [[ "$skill" == "implement" ]]; then
         local ws_dir append_q skill_q
         ws_dir="$(cd "$SCRIPT_DIR/../.." && pwd)"
