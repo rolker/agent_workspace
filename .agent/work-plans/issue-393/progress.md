@@ -63,3 +63,13 @@ issue: 393
 - [ ] Ask the owner for the home-repository key's name and form (a name taken from the project's own manifest, or `owner/repo` as `test_suite_repo` is), whether it is optional for a single-repository project (inferred), and what a project with a non-git root does when the key is unset (refuse, or ask at onboarding).
 - [ ] Ask the owner whether the default records location for projects with pull requests should move off the code branch (the 2026-11-23 question), since it decides what mechanism 2 becomes.
 - [ ] Refresh the mechanism-1 caller list by search (the line numbers in the issue body and in `docs/design.md` have both drifted) before the plan is written.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+Owner answered "Split as proposed": this issue keeps the records lookup (mechanisms 1 and 3, the one rule, honouring location, location_path and tracking; acceptance: a single-repository project). The merge gate's reading (mechanism 2) and the off-branch question moved to #727 (design discussion); the home repository moved to #726. The plan covers only what stays here, and builds nothing that assumes the answer #727 will give.
