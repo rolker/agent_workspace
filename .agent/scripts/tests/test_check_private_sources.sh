@@ -171,6 +171,27 @@ check "binary content naming the source: not seen (git diff shows no lines)" "$(
 gitq -C "$WS" reset --quiet --hard
 rm -f "$WS/blob.bin"
 
+echo "TEST: a staged symbolic link and a submodule are read from the index (no file names given, as the hook runs)"
+ln -s elsewhere.md "$WS/example-source_link.md"
+gitq -C "$WS" add example-source_link.md
+run
+check "a symbolic link named after a private source, staged alone: refused by its number" \
+    "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/example-source_link.md"
+ln -s ../example-source/notes.md "$WS/plain_link.md"
+gitq -C "$WS" add plain_link.md
+run
+check "a symbolic link whose target text names a private source: refused at its line" \
+    "$([[ $RC -eq 1 && "$OUT" == *"plain_link.md:1"* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/plain_link.md"
+gitq -C "$WS" update-index --add --cacheinfo "160000,$(git -C "$WS" rev-parse HEAD),vendor/example-source"
+run
+check "a submodule (gitlink) whose path names a private source: refused" \
+    "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+
 echo "TEST: the commit message (commit-msg stage)"
 MSG="$WS/.git/COMMIT_EDITMSG"
 printf 'Add notes\n\nFrom the example-source survey\n# example-source in a comment line\n' > "$MSG"

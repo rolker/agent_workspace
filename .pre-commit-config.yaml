@@ -3,7 +3,7 @@
 # Run manually: make lint
 
 # `pre-commit install` (make setup, make repair) installs both git hooks:
-# the commit-msg one runs check-private-sources on the message (issue 729).
+# the commit-msg one runs check-private-sources-msg on the message (issue 729).
 # Every hook without its own `stages:` runs at pre-commit only, so the
 # commit-msg hook runs nothing else. A machine set up before this runs
 # `make repair` once (validate_workspace.py says so).
@@ -56,15 +56,25 @@ repos:
         always_run: true
 
       # Private sources (issue 729): a `source` entry of any root's private
-      # list on this machine must not reach a commit. At pre-commit it reads
-      # the staged added lines and paths of the files pre-commit passes; at
-      # commit-msg, the message. Read-only; with no list (CI) it passes.
-      # The rule it backs: .agent/knowledge/private_research.md.
+      # list on this machine must not reach a commit. At pre-commit the
+      # script lists the index itself (no file names passed, run on every
+      # commit), so a staged symbolic link or submodule, which pre-commit's
+      # file types would leave out, is checked too: its path, and a link's
+      # target text. At commit-msg it reads the message. Read-only; with no
+      # list (CI) it passes. The rule it backs:
+      # .agent/knowledge/private_research.md.
       - id: check-private-sources
         name: "Check no private source is committed (issue 729)"
         entry: bash .agent/scripts/check_private_sources.sh
         language: system
-        stages: [pre-commit, commit-msg]
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: check-private-sources-msg
+        name: "Check no private source is in the commit message (issue 729)"
+        entry: bash .agent/scripts/check_private_sources.sh
+        language: system
+        stages: [commit-msg]
 
       - id: validate-adapter-contract
         name: Validate project-type adapter contract (ADR-0011)

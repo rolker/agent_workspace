@@ -8,14 +8,18 @@
 #
 # Usage:
 #   check_private_sources.sh [<file>...]
-#       As the pre-commit hook `check-private-sources`. When the one
+#       As the hooks `check-private-sources` (pre-commit stage, run with
+#       no file names on every commit, so every staged entry is read from
+#       the index, a symbolic link or a submodule included) and
+#       `check-private-sources-msg` (commit-msg stage). When the one
 #       argument is a file in the repository's git directory (the
 #       commit-msg stage passes the message file, .git/COMMIT_EDITMSG or a
 #       worktree's own), the whole message is checked, `#` lines and the
 #       `git commit -v` diff below the scissors line included. Otherwise
 #       the staged added lines (`git diff --cached`) of the given files, or
 #       of every staged file when none is given, and the staged paths
-#       themselves are checked.
+#       themselves are checked (a symbolic link's added line is its
+#       target text).
 #   check_private_sources.sh --text <file> [<label>]
 #       Check a text file (gh_create_pr.sh passes the PR's title, body and
 #       other arguments); <label> names it in the report.

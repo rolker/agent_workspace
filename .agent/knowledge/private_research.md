@@ -66,9 +66,10 @@ it uses, and made only on his yes for that text. A private source is never named
 
 ## The check at commit time
 
-The `check-private-sources` hook (`.agent/scripts/check_private_sources.sh`) refuses a workspace
-commit whose staged added lines, staged paths or message name a `source` entry of any root's list on
-this machine; `gh_create_pr.sh` refuses a pull request, and `gh_create_issue.sh` an issue (on its
+The `check-private-sources` and `check-private-sources-msg` hooks
+(`.agent/scripts/check_private_sources.sh`) refuse a workspace commit whose staged added lines, staged
+paths (a symbolic link's and a submodule's too, and a link's target text) or message name a `source`
+entry of any root's list on this machine; `gh_create_pr.sh` refuses a pull request, and `gh_create_issue.sh` an issue (on its
 git-bug path too), whose title, body, arguments or `--recover` file do (for a pull request with no
 `--head`, the current branch's name too, since gh pushes it). Each
 refusal names the file and line, never the entry; a staged file whose path names a private source is
