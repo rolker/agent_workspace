@@ -546,7 +546,11 @@ rc=$?
 check "--recover with --body-stdin → exit 2, gh not called, the reason named" \
     bash -c '[[ "$1" -eq 2 && ! -f "$2" && "$3" == *"--recover makes gh load the recovered input over any --body / --body-file"* ]]' \
     _ "$rc" "$ARGV_LOG" "$out"
-assert_calls_gh "--recover --no-signature: the explicit opt-out" --title "T" --recover r.json --no-signature
+# The recovered file must exist and be JSON: its text is checked for
+# private sources (issue 729) before gh runs.
+RECOVER_JSON="$SANDBOX/recover.json"
+printf '{"Title":"T","Body":"B"}\n' > "$RECOVER_JSON"
+assert_calls_gh "--recover --no-signature: the explicit opt-out" --title "T" --recover "$RECOVER_JSON" --no-signature
 unset AGENT_NAME AGENT_MODEL
 assert_exit_code "identity unset + --fill → exit 2" 2 --title "T" --fill
 export AGENT_NAME="Test Agent"
@@ -699,6 +703,29 @@ if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" ]]; then
     pass729 "a private source in a --head branch name: refused before gh"
 else
     fail729 "head: rc=$RC729 out=${OUT729:0:300}"
+fi
+# --recover (allowed with --no-signature): gh's JSON of a failed run is
+# decoded, so a name after an escaped newline is still seen.
+printf '{"Title":"t","Body":"Summary\\nexample-source notes"}\n' > "$R295/recover729.json"
+run729 --recover "$R295/recover729.json"
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "a private source in a --recover file (after an escaped newline): refused before gh"
+else
+    fail729 "recover: rc=$RC729 out=${OUT729:0:300}"
+fi
+printf 'not json\n' > "$R295/recover729.bad"
+run729 --recover "$R295/recover729.bad"
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" == *"cannot read the --recover file"* ]]; then
+    pass729 "a --recover file that is not JSON: refused before gh"
+else
+    fail729 "recover not json: rc=$RC729 out=${OUT729:0:300}"
+fi
+printf '{"Title":"t","Body":"clean"}\n' > "$R295/recover729.ok"
+run729 --recover "$R295/recover729.ok"
+if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
+    pass729 "a clean --recover file: gh reached"
+else
+    fail729 "recover clean: rc=$RC729 out=${OUT729:0:300}"
 fi
 run729 --title "clean title" --body "clean body"
 if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then

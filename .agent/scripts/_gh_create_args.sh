@@ -40,6 +40,7 @@
 #                       counting the pr wrapper's --body-stdin)
 #   GH_BODY_STDIN       true when --body-stdin was given (pr only)
 #   GH_TITLE_INDEX      index of the last --title value, or -1
+#   GH_RECOVER_INDEX    index of the last --recover value, or -1
 #   GH_BODY_FROM_GH     the flags given that make gh write the body
 #                       itself, which the wrapper cannot sign: --template /
 #                       -T and --recover (both commands), --fill / -f,
@@ -66,6 +67,17 @@
 #
 # gh_body_is_signed <marker> is true when the body gh will get (the inline
 # value or the copy) already contains <marker>.
+#
+# gh_private_check <label> returns 2, with the reason on stderr, when the
+# text the command sends names a private source of a private list on this
+# machine, or the lists cannot be read (issue 729,
+# .agent/knowledge/private_research.md): every argument (title, labels, a
+# --head branch name), the body copy, and the string values of a --recover
+# file (gh's JSON of a failed run, decoded so an escaped newline does not
+# hide a name). A --recover file that cannot be read as JSON is refused
+# too. Read-only; with no private list on this machine it passes. Call it
+# after gh_body_copy. A body gh writes itself (--fill, --template, or the
+# editor when no body is given) is not seen.
 #
 # gh_refuse_unsigned_fill <PR|issue> is true, with the reason on stderr,
 # when --no-signature was not given and either --recover was (gh loads the
@@ -141,9 +153,10 @@ _gh_take() {  # <long name> <value>
         body)      GH_BODY_INDEX=$idx ;;
         body-file) GH_BODY_FILE_INDEX=$idx ;;
         title)     GH_TITLE_INDEX=$idx ;;
+        recover)   GH_RECOVER_INDEX=$idx; _gh_note_body_from_gh --recover ;;
         label)     GH_LABELS+=("$2") ;;
         repo)      GH_REPO="$2" ;;
-        template|recover) _gh_note_body_from_gh "--$1" ;;
+        template)  _gh_note_body_from_gh --template ;;
     esac
     return 0
 }
@@ -168,6 +181,7 @@ gh_create_parse() {  # <issue|pr> <arg>...
     GH_BODY_FILE_GIVEN=false
     GH_BODY_STDIN=false
     GH_TITLE_INDEX=-1
+    GH_RECOVER_INDEX=-1
     GH_BODY_FROM_GH=()
 
     local arg name value rest c long
@@ -279,6 +293,27 @@ gh_body_copy() {  # <mktemp template>
         echo "⚠️  --body-file '$src' has relative paths (\`](./\` or \`](../\`). gh is given a copy of it under TMPDIR, so they resolve against the current directory ($PWD), not the file's directory ($(cd "$(dirname -- "$src")" 2>/dev/null && pwd || dirname -- "$src"))." >&2
     fi
     return 0
+}
+
+gh_private_check() {  # <label>
+    local text rc=0 recover
+    text=$(mktemp -t gh_private.XXXXXX) || return 2
+    {
+        printf '%s\n' "${GH_ARGS[@]}"
+        if [ -n "${GH_BODY_COPY:-}" ]; then cat -- "$GH_BODY_COPY"; fi
+        if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
+            recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
+            if ! jq -r '.. | strings' < "$recover" 2>/dev/null; then
+                echo "❌ Error: cannot read the --recover file '$recover' as JSON, so its text cannot be checked for private sources" >&2
+                rc=2
+            fi
+        fi
+    } > "$text"
+    if [ "$rc" -eq 0 ] && ! bash "$(dirname "${BASH_SOURCE[0]}")/check_private_sources.sh" --text "$text" "$1"; then
+        rc=2
+    fi
+    rm -f "$text"
+    return "$rc"
 }
 
 # True (status 0), with the reason on stderr, when the command would go

@@ -63,7 +63,8 @@ it uses, and made only on his yes for that text. A private source is never named
 
 The `check-private-sources` hook (`.agent/scripts/check_private_sources.sh`) refuses a workspace
 commit whose staged added lines, staged paths or message name a `source` entry of any root's list on
-this machine; `gh_create_pr.sh` refuses a pull request whose title, body or arguments do. Each
+this machine; `gh_create_pr.sh` refuses a pull request whose title, body, arguments or `--recover`
+file do. Each
 refusal names the file and line, never the entry; a staged file whose path names a private source is
 given by its number in `git diff --cached --name-only`, never by its path. Its limits:
 
