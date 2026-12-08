@@ -292,6 +292,23 @@ RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" ||
 check "an unreadable setting fails the scan closed (exit 2)" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of 'demo'"* ]]; echo $?)" "rc=$RC out=$OUT"
 rm -f "$WS/.agent/projects.d/demo"
 
+echo "TEST: an unreadable workspace settings file fails closed (exit 2), never the default"
+if [[ "$(id -u)" -eq 0 ]]; then
+    echo "  SKIP: running as root, an unreadable file is still read"
+else
+    set_ws "$SANDBOX/configured"
+    chmod 000 "$SETTINGS"
+    RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?
+    check "scan: an unreadable settings.local exits 2" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+    run "$WS" path
+    check "path: an unreadable settings.local exits 2, no default folder" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+    chmod 600 "$SETTINGS"
+fi
+rm -f "$SETTINGS"; mkdir "$SETTINGS"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?
+check "scan: a settings.local that is a folder exits 2" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+rmdir "$SETTINGS"
+
 echo "TEST: scan fails closed when grep or its pattern builder errors"
 SHIM="$SANDBOX/shim"
 mkdir -p "$SHIM"

@@ -125,11 +125,24 @@ is_repo_top() {
 # folder_of <workspace|project|parent> <name>: print the root's folder (an
 # absolute, normalized path), or print the reason on stderr and return 1.
 folder_of() {
-    local kind="$1" name="$2" value="" src rc=0
+    local kind="$1" name="$2" value="" src cand rc=0
     case "$kind" in
         workspace)
+            # The first settings file that exists is the one in use; one
+            # that exists but cannot be read is an error, never "no
+            # setting" (settings_get returns 1 for both).
+            src=""
+            while IFS= read -r cand; do
+                [[ -e "$cand" || -L "$cand" ]] || continue
+                src="$cand"
+                break
+            done < <(settings_candidates "$WS_ROOT")
+            if [[ -n "$src" ]] && ! { [[ -f "$src" ]] && : < "$src"; } 2>/dev/null; then
+                echo "private_folder: cannot read the setting of the workspace: $src cannot be read" >&2
+                return 1
+            fi
+            [[ -n "$src" ]] || src="$WS_ROOT/.agent/settings.local"
             value="$(settings_get "$WS_ROOT" "$KEY")" || value=""
-            src="$(settings_file "$WS_ROOT" || echo "$WS_ROOT/.agent/settings.local")"
             ;;
         project)
             src="$(project_file_path "$WS_ROOT" "$name")"
