@@ -123,3 +123,14 @@ The plan matches the drafted docs, the issue's decisions and the issue review's 
 **Decision**: proceed
 
 Optional finding 1 (citations on the Now block's third bullet) is taken as a direction for implement: append the two SKILL.md citations as file references only, no change to the approved wording. Optional finding 2 goes in the next #723 comment.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:41 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Branch**: feature/issue-723 at `8f9b7151`
+
+- docs/design.md: appended the research and inspiration-tracker SKILL.md citations to the Now block's third bullet in Research and inspiration; wording otherwise unchanged. Line count stays 1683, so the change-log row (1683) needs no edit.
+- pre-commit run --files docs/design.md docs/roadmap.md: all hooks passed or skipped (incl. design anchors, script headers).
+- .agent/scripts/check_design_anchors.sh: exit 0.
+- No test suites run (no script changed).
