@@ -279,7 +279,7 @@ Codex's shared-stamp point was weighed and not filed. The pin and stamp are the 
 Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases ran); test_validate_workflow.sh 32 passed, 0 failed; shellcheck --severity=warning clean on the test file.
 
 ### Findings
-- [ ] (suggestion) The probe comment claims "compared as pip's ==<pin> matches them": a non-zero epoch over-forces, and "v0.2.0" or whitespace would keep where pip matches. Narrow the claim to the forms build backends write, or, since the realistic trigger already carries a direct_url.json, go back to the text comparison (Gemini, Codex, Claude adversarial) — `Makefile:274-279`
+- [x] (suggestion) The probe comment claims "compared as pip's ==<pin> matches them": a non-zero epoch over-forces, and "v0.2.0" or whitespace would keep where pip matches. Narrow the claim to the forms build backends write, or, since the realistic trigger already carries a direct_url.json, go back to the text comparison (Gemini, Codex, Claude adversarial) — `Makefile:274-279`
 - [ ] (suggestion) git in the real-pip cases still reads the caller's global and system gitconfig (a url.insteadOf for github.com would change the git+ and clone source), so the header's "neither changes the source" is pip-only. Add GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 to real_env, or narrow the claim (Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:52-56,633-636`
 
 ## Checkpoint

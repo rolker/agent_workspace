@@ -271,13 +271,18 @@ REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:
 # executable: a plain install is right). The command's Python is its
 # #! line's, or, for the
 # #!/bin/sh wrapper pip writes when that path is long or has a space,
-# the one its second line execs. Versions are compared as pip's
-# repos-manifest==<pin> matches them (N): a local label (+...) and an
-# epoch (N!) dropped, numbers read as numbers, trailing zeros ignored; so a
-# copy pip counts as the pin's version but whose version is not the pin's
-# text (0.2.0+local, 0.2.0.0) answers force, as pip would keep it. The pin
-# is X.Y.Z, the tool's own form (test_repos_manifest_install.sh checks it). A probe that fails (a corrupt direct_url.json, a dist-info
-# with no METADATA) answers force: the reinstall is what heals it.
+# the one its second line execs. Versions are compared (N) with a local
+# label (+...) and any epoch (N!) dropped, numbers read as numbers and
+# trailing zeros ignored. For the forms build backends write, that is how
+# pip's repos-manifest==<pin> matches them, so a copy pip counts as the
+# pin's version but whose version is not the pin's text (0.2.0+local,
+# 0.2.0.0) answers force, as pip would keep it. It is not pip's match for
+# every form: a non-zero epoch answers force where a plain install would
+# do, and a v prefix or blanks around the version answer keep though pip
+# matches them. The pin is X.Y.Z, the tool's own form
+# (test_repos_manifest_install.sh checks it). A probe that fails (a corrupt
+# direct_url.json, a dist-info with no METADATA) answers force: the
+# reinstall is what heals it.
 # Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
 # cannot shadow a module it imports; .get, since a distribution's metadata
 # can lack a Name (a missing key warns from Python 3.12 on).
