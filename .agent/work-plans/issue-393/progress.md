@@ -559,3 +559,20 @@ Suites: `bash .agent/scripts/tests/test_worktree_create.sh` ended PASS: 120, FAI
 
 ### Findings
 - [ ] No issues found. LGTM. The new case checks the refusal text including the "Tracking remote branch" line, rc != 0, no leftovers, local branch deleted, origin SHA equal to the seeded SHA, on the first run and the retry. test_worktree_create.sh: 120 pass, 0 fail; shellcheck clean.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:28 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #733 at `4e7272e`
+**Sources**: 1 (Local Review PR-mode @ `4e7272e`, approved, no findings; no PR reviews, conversation comments or CI check-runs exist)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. Earlier Local Review entries at 369ba21 and 1e9ed95 are stale (code changed since) and their findings were fixed in later commits; the PR-mode re-review at the current head approved.
+
+### False positives
+- none
