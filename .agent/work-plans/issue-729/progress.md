@@ -522,3 +522,26 @@ Owner answered "Fix, then publish": one fix pass on round 5's two must-fixes (a 
 **Decision**: publish
 
 The owner's answer at the round-5 checkpoint was "Fix, then publish": the fix pass is done (f627c8f5, all seven items fixed, each code fix with a test that fails on the old code), so publish without another pre-push round. The post-push review and triage run before the merge question.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 16:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #736 at `dad13bd9`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 6
+
+Codex completed (EXIT=0, 5 findings, judged by lead: 1 reduced to a suggestion per finding below, 1 dismissed). Lead checked the seven fix commits named in the handoff in a sandbox. Tests run, each on its own: test_private_folder (114 pass), test_check_private_sources (40 pass), test_gh_create_issue (98 pass), test_gh_create_pr (128 pass).
+
+### Findings
+- [ ] (must-fix) check_links (6679fdea) walks a linked outside folder recursively and dies on any subfolder find cannot list: a private folder holding a link to an outside data folder with one unreadable subfolder (an external drive's root-owned lost+found, say) makes `path` and `add` exit 2, so research and inspiration runs stop; reproduced in a sandbox. Skip, with a warning, subfolders of a followed folder that cannot be listed (or check only the link target and the links directly in it) — `.agent/scripts/private_folder.sh:285`
+- [ ] (suggestion) The same walk accepts a link to a folder that contains a registered checkout (a link to ~/src holding a project) unless that checkout has an internal link, and then refuses with a message naming a link the user never made; also every `path` call walks the whole linked tree (slow for a large one, no hang: visited set ends loops). Refuse a link whose target contains a root instead of walking for nested links — `.agent/scripts/private_folder.sh:300`
+- [ ] (suggestion) Since 89fdb121, a registered root that is no repository but lies inside one (a non-bare git repo at $HOME) makes every default private folder under $HOME refused ("in the repository of the registered root"); consistent with the stated rule, but say so in private_research.md or the refusal's remedy — `.agent/scripts/private_folder.sh:256`
+- [ ] (suggestion) scan warns and passes when the registry has errors (a parent line with a malformed private_folder= value drops that root and its list); in the pre-commit hook a passing run's warning is not shown. Consider failing the hook, or show the warning on pass (codex) — `.agent/scripts/private_folder.sh:448`
+- [ ] (suggestion) A nested repository inside a linked worktree that lies outside its registered root is accepted as a private folder (common_of gives the nested repo); needs a deliberate private_folder setting there (codex) — `.agent/scripts/private_folder.sh:241`
+- [ ] (suggestion) Two roots whose private_folder settings resolve to the same folder share one list and its public answers; refuse or warn on a shared folder (codex) — `.agent/scripts/private_folder.sh:371`
+- [ ] (suggestion) inspiration-tracker's `<name>` entry point says only "look up in registry"; say to run `is-private` first and use the private registry for a private source (no leak found: step 11 asks before any public add) (codex) — `.claude/skills/inspiration-tracker/SKILL.md:113`
+
+Dismissed: codex's "path scan skips modified and type-changed files" — such a path is already in the repository's history, so the commit exposes nothing new.
