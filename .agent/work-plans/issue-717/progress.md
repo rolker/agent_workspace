@@ -495,3 +495,25 @@ Both cold-read suggestions verified fixed at 743e9e9b (bounded read with `read -
 **Decision**: address
 
 Owner answered "Fix, then merge": fix the three open suggestions (F1 the 150 cut counts bytes, docs and comment say characters; F2 read -N drops NULs so the scan can pass 4096 bytes, read with head -c; F3 the TERM-ignoring deadline test gets a lower bound on run time), then the merge question returns to him.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 11:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #719 at `7dbee4d`
+**Addressed**: Integrated Review at `024ec90` (2026-12-08 10:57 -05:00)
+**Commits**: 81e0f6e, 7dbee4d
+
+### Actions
+- [x] The 150 cut counts bytes under LC_ALL=C: renamed CARD_DIAG_CHARS to CARD_DIAG_LINE_BYTES; the code comment, knowledge note and test names now say bytes (the note says a multibyte character can be split) — `.agent/scripts/background_checks.sh` probe_card, `.agent/knowledge/background_checks.md:105`
+- [x] `read -N 4096` dropped NULs uncounted: the first CARD_DIAG_BYTES of each stream are now taken with `head -c` into a file and read line by line (a last line with no newline included); new test: 5000 NULs then a line on stdout gives stderr's line — `.agent/scripts/background_checks.sh` probe_card, `.agent/scripts/tests/test_background_checks.sh`
+- [x] TERM-ignoring (exit 137) deadline case now also checks `took >= 5` — `.agent/scripts/tests/test_background_checks.sh` test_card_probe_cut
+
+### Suites run
+- test_background_checks.sh: `=== Results: 335 passed, 0 failed ===`
+- test_background_checks_timer.sh: `=== Results: 222 passed, 0 failed, 0 skipped ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 489 passed, 0 failed`
+- test_sitrep_background.sh: `Results: 122 passed, 0 failed`
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_skill_paths.sh: `test_skill_paths: 298 passed, 0 failed`
