@@ -294,7 +294,11 @@ REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-m
 # broken), and pip replaces any installed repos-manifest for an editable
 # candidate, so no uninstall comes first; the old name goes after. No stamp.
 REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
-# The pin: install first, then remove what must go (see above).
+# The pin: install first, then remove what must go (see above). A worktree
+# branched before #724 still runs the git-tag recipe against the shared venv
+# and stamp, installing the same release from the tag v<pin>, so make setup
+# keeps that copy; make install-repos-manifest from the main checkout moves
+# it to the PyPI one.
 REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="$$(cat $(REPOS_MANIFEST_PIN))" && { act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$$pin")" || { echo "repos-manifest: the installed copy could not be read (above); reinstalling it" >&2; act=force; }; } && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "repos-manifest==$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(or $(REPOS_MANIFEST_SRC_SET),$(filter install-repos-manifest,$(MAKECMDGOALS))),FORCE)

@@ -402,7 +402,7 @@ Still no pull-request reviews, conversation comments or inline comments; no chec
 - `real_state` `--version` outside `real_env`. Confirmed. The metadata read uses `python-real -I`, but `"$sb/.venv/bin/repos-manifest" --version` runs with the caller's PYTHONPATH and user site. Under such a caller, another `repos_manifest` package could answer and make a real-pip case pass or fail wrongly.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `a0d5cb0`) A worktree branched before this change runs the old git-tag recipe against the shared venv and stamp: it installs tag v0.2.0 and writes the shared stamp, so main's next `make setup` keeps the git copy. Same release, the tool works, and main's `make install-repos-manifest` heals it. Say so in one line in the Makefile comment above the recipe or in the PR body (no code change needed) — `Makefile:300`
+- [x] (suggestion, Local Review @ `a0d5cb0`) A worktree branched before this change runs the old git-tag recipe against the shared venv and stamp: it installs tag v0.2.0 and writes the shared stamp, so main's next `make setup` keeps the git copy. Same release, the tool works, and main's `make install-repos-manifest` heals it. Say so in one line in the Makefile comment above the recipe or in the PR body (no code change needed) — `Makefile:300`
 - [ ] (suggestion, Local Review @ `a0d5cb0`) `real_state` runs `"$sb/.venv/bin/repos-manifest" --version` outside `real_env`, so a caller's PYTHONPATH or user site could shadow the installed package in the real-pip checks; run it as `real_env "$sb" "$sb/.venv/bin/repos-manifest" --version` — `.agent/scripts/tests/test_repos_manifest_install.sh:678`
 
 ### False positives
