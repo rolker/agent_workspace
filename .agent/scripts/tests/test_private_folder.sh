@@ -292,6 +292,30 @@ RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" ||
 check "an unreadable setting fails the scan closed (exit 2)" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of 'demo'"* ]]; echo $?)" "rc=$RC out=$OUT"
 rm -f "$WS/.agent/projects.d/demo"
 
+echo "TEST: scan fails closed when grep or its pattern builder errors"
+SHIM="$SANDBOX/shim"
+mkdir -p "$SHIM"
+REAL_GREP="$(command -v grep)"; REAL_SED="$(command -v sed)"
+# Each shim fails only on the scan's own call and runs the real tool
+# otherwise.
+cat > "$SHIM/grep" <<SH
+#!/bin/bash
+[[ "\$*" == "-a -n -i -E -e "* && -n "\${FAIL_GREP:-}" ]] && exit 2
+exec "$REAL_GREP" "\$@"
+SH
+cat > "$SHIM/sed" <<SH
+#!/bin/bash
+[[ "\$*" == *'(^|[^[:alnum:]])('* && -n "\${FAIL_SED:-}" ]] && exit 4
+exec "$REAL_SED" "\$@"
+SH
+chmod +x "$SHIM/grep" "$SHIM/sed"
+RC=0; OUT="$(cd "$WS" && FAIL_GREP=1 PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "a grep error is exit 2, not clean" "$([[ $RC -eq 2 && "$OUT" == *"grep failed"* ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && FAIL_SED=1 PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "a pattern builder error is exit 2, not clean" "$([[ $RC -eq 2 && "$OUT" == *"cannot build the patterns"* ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && PATH="$SHIM:$PATH" HOME="$SCAN_HOME" bash "$PF" scan <<< "about example-source" 2>/dev/null)" || RC=$?
+check "through the shims with no failure: still a match" "$([[ $RC -eq 1 && "$OUT" == "line 1" ]]; echo $?)" "rc=$RC out=$OUT"
+
 echo "TEST: a list that exists but cannot be read: is-private and scan exit 2, never pass"
 UNR_LIST="$SCAN_HOME/.local/share/agent_workspace/private/demo/private_list"
 printf 'source example-source\n' > "$UNR_LIST"

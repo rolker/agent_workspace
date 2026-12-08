@@ -37,7 +37,8 @@
 #       is prose). A registry
 #       with errors gives a warning, and the lists of the workspace and of
 #       its valid lines are still read; a root whose setting cannot be read,
-#       or a list that exists but cannot be read, fails the scan (exit 2).
+#       or a list that exists but cannot be read, fails the scan (exit 2),
+#       as does an error of grep or of building its patterns.
 # No subcommand prints the list.
 #
 # Where the folder is: the `private_folder` setting of the root, else
@@ -365,11 +366,21 @@ case "$CMD" in
         # A name matches where no letter or digit touches it on either side
         # ('_', '-', '.' and '/' are boundaries, so a digest file named
         # inspiration_<name>_digest.md is caught; a longer word is not).
-        hits="$(LC_ALL=C grep -a -n -i -E -f <(printf '%s\n' "${sources[@]}" \
-            | sed -e 's/[][\.*^$+?(){}|]/\\&/g' -e 's/^/(^|[^[:alnum:]])(/' -e 's/$/)($|[^[:alnum:]])/') \
-            | cut -d: -f1)"
-        [[ -n "$hits" ]] || exit 0
-        sed 's/^/line /' <<< "$hits"
+        # An error is never read as clean: the patterns are built first
+        # (pipefail keeps sed's status), and grep's 1 (no match) is told
+        # from its 2 (an error).
+        patterns="$(printf '%s\n' "${sources[@]}" \
+            | sed -e 's/[][\.*^$+?(){}|]/\\&/g' -e 's/^/(^|[^[:alnum:]])(/' -e 's/$/)($|[^[:alnum:]])/')" \
+            && [[ -n "$patterns" ]] \
+            || die "cannot build the patterns of the private sources"
+        grep_rc=0
+        hits="$(LC_ALL=C grep -a -n -i -E -e "$patterns")" || grep_rc=$?
+        case "$grep_rc" in
+            0) ;;
+            1) exit 0 ;;
+            *) die "grep failed (status $grep_rc), so the text was not checked" ;;
+        esac
+        cut -d: -f1 <<< "$hits" | sed 's/^/line /'
         exit 1
         ;;
     -h|--help) usage ;;
