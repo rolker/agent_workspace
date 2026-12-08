@@ -374,7 +374,9 @@ When invoked with `add` or `add <url>`:
 7. **Optionally run first check**: Offer to immediately check the newly added
    project (reuses the skill worktree created in step 5). If the user declines,
    push the branch and create a PR for the registry commit (per main workflow
-   step 10).
+   step 10). A private source has no worktree, commit or PR: its first check,
+   if taken, writes to the private folder only, and declining it leaves
+   nothing to push.
 
 ## Guidelines
 
