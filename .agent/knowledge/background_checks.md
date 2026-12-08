@@ -101,8 +101,10 @@ server's `/api/tags` does not list it), `model server not answering at <url>`, `
 probe failed: a GPU with no driver, no `nvidia-smi`, or a command that prints no number; a card-only
 check still runs, the card taken as not busy). A probe that prints nothing gives `no output` as its
 first line, or `no answer within <n>s` when its own limit cut it; one the run's deadline cut gives
-`run time limit reached`; exit 127 (the command is not there) adds `; set background_card_command=none
-to run without a probe`. An unset `background_card_command` probes with
+`run time limit reached`. The first line is looked for in the first 4096 bytes of stdout, then of
+stderr, and cut to 150 characters. Exit 127 (the command is not there) puts `set
+background_card_command=none to run without a probe; ` before the first line, so the sit-rep's
+300-character cut of the reason keeps it. An unset `background_card_command` probes with
 `nvidia-smi`, so a machine without it skips its model checks until it sets
 `background_card_command=none`: no probe, the card taken as not busy, model checks run. A
 check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run

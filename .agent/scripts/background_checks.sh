@@ -200,6 +200,10 @@ DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
 MODEL_PROBE_TIMEOUT=10
 CARD_PROBE_TIMEOUT="${BG_CARD_PROBE_TIMEOUT:-30}"
+# A failed card probe's reason: the bytes of each stream looked at for its
+# first line that is not blank, and that line's longest kept length.
+CARD_DIAG_BYTES=4096
+CARD_DIAG_CHARS=150
 SNAPSHOT_TIMEOUT=300
 DEFAULT_RUN_LIMIT=7200
 DEFAULT_MODEL_URL="http://127.0.0.1:11434"
@@ -472,7 +476,7 @@ model_installed() {  # [<seconds kept back>]
 CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
 probe_card() {  # [<seconds kept back>]
     local -a argv=()
-    local out o rc=0 n line first="" err lim cut="" LC_ALL=C
+    local out o rc=0 n line first="" chunk err lim cut="" LC_ALL=C
     CARD_PCT=""; CARD_NOTE=""; CARD_FAILED=""
     if [ "$CARD_COMMAND" = none ]; then
         CARD_NOTE="card probe off (background_card_command=none)"
@@ -487,7 +491,6 @@ probe_card() {  # [<seconds kept back>]
     # cannot hold the runner; a signal stops its group at once, and its
     # group is stopped when it exits.
     run_bounded "$PWD" "$lim" "$o" "$err" "${argv[@]}" || rc=$?
-    out="$(cat "$o")"
     if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && [ "$RB_MS" -ge $(( lim * 1000 )) ]; then
         cut=1
     fi
@@ -499,26 +502,36 @@ probe_card() {  # [<seconds kept back>]
     fi
     if [ "$rc" -ne 0 ]; then
         # The first line that is not blank, stdout's before stderr's, read
-        # in bash with no pipe that could take SIGPIPE.
+        # in bash with no pipe that could take SIGPIPE. Only the first
+        # CARD_DIAG_BYTES of each stream are looked at, and the line is cut
+        # to CARD_DIAG_CHARS: a probe that floods one long line costs no
+        # more than a short one, in memory or in the reason.
+        chunk=""; IFS= read -r -N "$CARD_DIAG_BYTES" chunk < "$o" || true
         while IFS= read -r line; do
             [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
-        done <<< "$out"
+        done <<< "$chunk"
         if [ -z "$first" ]; then
-            while IFS= read -r line || [ -n "$line" ]; do
+            chunk=""; IFS= read -r -N "$CARD_DIAG_BYTES" chunk < "$err" || true
+            while IFS= read -r line; do
                 [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
-            done < "$err"
+            done <<< "$chunk"
+        fi
+        if [ "${#first}" -gt "$CARD_DIAG_CHARS" ]; then
+            first="${first:0:$CARD_DIAG_CHARS}..."
         fi
         if [ -z "$first" ]; then
             if [ -n "$cut" ]; then first="no answer within ${lim}s"; else first="no output"; fi
         fi
-        CARD_NOTE="card probe failed (exit $rc): $first"
-        # 127: the command is not there (no nvidia-smi); name the way back.
+        # 127: the command is not there (no nvidia-smi); name the way back,
+        # before the probe's own words so a cut reason still carries it.
         if [ "$rc" -eq 127 ]; then
-            CARD_NOTE="$CARD_NOTE; set background_card_command=none to run without a probe"
+            first="set background_card_command=none to run without a probe; $first"
         fi
+        CARD_NOTE="card probe failed (exit $rc): $first"
         CARD_FAILED=1
         return 0
     fi
+    out="$(cat "$o")"
     while IFS= read -r line; do
         [[ "$line" =~ ([0-9]+) ]] || continue
         n="${BASH_REMATCH[1]}"

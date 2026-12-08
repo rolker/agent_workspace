@@ -414,8 +414,8 @@ Round-3 pre-push review approved with no findings; all five round-2 findings (Lo
 The cold read approved with two suggestions; both hold against the code at `.agent/scripts/background_checks.sh` 499-518. One fix covers both: bound what the failed-probe diagnostic reads and keeps (e.g. read at most a few KiB of each stream, without a pipe, and cut `$first` to ~150 chars), and put the exit-127 hint before the diagnostic so the way back survives sit-rep's 300-char reason cut (`R_REASON="card not usable${CARD_NOTE#card probe failed}"` at line 882 carries the whole note).
 
 ### Findings
-- [ ] (suggestion, Local Review @ `b3873e88`) Failed-probe first-nonblank scan reads stdout (already fully `cat`'d) and then stderr unbounded; a single huge line is held whole and copied into CARD_NOTE and the skip reason. Cap the bytes inspected and the length of `$first` — `.agent/scripts/background_checks.sh`
-- [ ] (suggestion, Local Review @ `b3873e88`) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long first line pushes it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh`
+- [x] (suggestion, Local Review @ `b3873e88`) Failed-probe first-nonblank scan reads stdout (already fully `cat`'d) and then stderr unbounded; a single huge line is held whole and copied into CARD_NOTE and the skip reason. Cap the bytes inspected and the length of `$first` — `.agent/scripts/background_checks.sh`
+- [x] (suggestion, Local Review @ `b3873e88`) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long first line pushes it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh`
 
 ### False positives
 

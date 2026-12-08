@@ -413,7 +413,16 @@ m1:latest"
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/no-such-probe" "background_model_url=$url" background_model=m1
     bg "$d" run >/dev/null 2>&1
     assert_contains "a probe command that does not exist (exit 127) skips a model check" "skipped: card not usable (exit 127)" "$(st "$d" _workspace modelcheck)"
-    assert_contains "exit 127 names the way back" "; set background_card_command=none to run without a probe" "$(st "$d" _workspace modelcheck)"
+    assert_contains "exit 127 names the way back, before the probe's own words" "skipped: card not usable (exit 127): set background_card_command=none to run without a probe; " "$(st "$d" _workspace modelcheck)"
+
+    # Exit 127 with a long diagnostic: the way back comes first, so the
+    # sit-rep's 300-character cut of the reason still shows it.
+    printf '#!/bin/sh\nyes z | tr -d "\\n" | head -c 5000 >&2\nexit 127\n' > "$d/gone"; chmod +x "$d/gone"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/gone" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    local reason
+    reason="$(st "$d" _workspace modelcheck)"
+    assert_contains "exit 127, long diagnostic: the way back within the first 300 characters" "card not usable (exit 127): set background_card_command=none to run without a probe; zzz" "${reason:0:300}"
 
     # A probe that fails saying nothing: the reason says so, never a bare ": ".
     printf '#!/bin/sh
@@ -1310,6 +1319,21 @@ test_card_probe_stdout_only() {
     bg "$d" run >/dev/null 2>&1 || true
     assert_eq "a failing probe: the check ran" "ran: " "$(st "$d" _workspace cardcheck)"
     assert_eq "its note names the first line" "card probe failed (exit 9): 1" "$(res "$d" _workspace '.checks.cardcheck.card')"
+
+    # One huge line with no newline, on stdout and on stderr: only the first
+    # 4096 bytes are looked at and the line kept is cut to 150 characters.
+    printf '#!/bin/sh\nyes x | tr -d "\\n" | head -c 3000000\nexit 9\n' > "$d/longout"
+    printf '#!/bin/sh\nyes y | tr -d "\\n" | head -c 3000000 >&2\nexit 9\n' > "$d/longerr"
+    chmod +x "$d/longout" "$d/longerr"
+    local x150 y150
+    x150="$(printf '%*s' 150 '' | tr ' ' x)"
+    y150="$(printf '%*s' 150 '' | tr ' ' y)"
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/longout"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "one huge stdout line: cut to 150 characters" "card probe failed (exit 9): $x150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/longerr"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "one huge stderr line: cut to 150 characters" "card probe failed (exit 9): $y150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
 }
 
 test_skip_reason_regular_file() {
