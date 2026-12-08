@@ -52,8 +52,10 @@
 # it exists), and a failing pip or git clone shows its output. CI also
 # installs the pin (validate.yml) and checks its version. pip there reads
 # no pip config file and none of the caller's PIP_* settings or Python
-# path, and caches inside the case's sandbox, so a mirror, index, target
-# or cache of the caller's neither changes the source nor is written to.
+# path, and caches inside the case's sandbox, and git (pip's git+ installs,
+# the editable case's clone) reads no global or system gitconfig, so a
+# mirror, index, target, url.insteadOf or cache of the caller's neither
+# changes the source nor is written to.
 # Sandboxes are mktemp -d directories, removed on exit; nothing outside
 # them is touched.
 # Run: bash .agent/scripts/tests/test_repos_manifest_install.sh
@@ -624,16 +626,20 @@ real_env() {  # <sb> <command...>: the command with pip cut off from the caller'
     # (PIP_CONFIG_FILE=/dev/null), every PIP_* variable is unset but the ones
     # set here, and the cache is <sb>/pip-cache, so the install comes from
     # PyPI whatever the caller's index, mirror, target or cache say. git (the
-    # git+ installs, the editable case's clone) never prompts, and the whole
+    # git+ installs, the editable case's clone) reads no global or system
+    # gitconfig (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1) and no
+    # config the caller's GIT_CONFIG_* variables pass, so no url.insteadOf
+    # moves the GitHub source, and never prompts; the whole
     # command runs under REAL_DEADLINE.
     local sb="$1" v
     shift
     local -a drop=()
     for v in $(compgen -e); do
-        case "$v" in PIP_* | PYTHONPATH | PYTHONHOME | PYTHONUSERBASE) drop+=(-u "$v") ;; esac
+        case "$v" in PIP_* | PYTHONPATH | PYTHONHOME | PYTHONUSERBASE | GIT_CONFIG*) drop+=(-u "$v") ;; esac
     done
     env "${drop[@]}" PIP_CONFIG_FILE=/dev/null PIP_CACHE_DIR="$sb/pip-cache" PYTHONNOUSERSITE=1 \
-        PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 GIT_TERMINAL_PROMPT=0 \
+        PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
         "${REAL_DEADLINE[@]}" "$@"
 }
 real_make() {  # <sb> [make args...]
