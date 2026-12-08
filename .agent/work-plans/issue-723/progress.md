@@ -66,3 +66,11 @@ issue: 723
 **Decision**: proceed
 
 The plan describes the docs change already on this branch (PR #725), plus: the change-log row says the section is past the 60-line prompt with the detail in the implementation issues; the design's citation of the home repository points at #726, where that decision now lives, not #393; the AGENTS.md line stays out of this pull request (it is #728's, on the owner's approval). Revisiting the "until that lands" line belongs to #726 and #728.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 15:00 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-723/plan.md` at `02a45ece`
+
+The plan describes the drafted docs change (design section, change-log row, three Path 4 roadmap lines) plus three follow-ups, applied in the same commit: the row notes the section is 67 lines, past the 60-line prompt, with the detail in the implementation issues; the home repository is cited as #726, not #393; the AGENTS.md line stays out of this pull request (#728, on the owner's approval).
