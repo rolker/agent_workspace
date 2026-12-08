@@ -485,3 +485,13 @@ Both cold-read suggestions verified fixed at 743e9e9b (bounded read with `read -
 - [ ] (suggestion, Local Review @ 3ef0c98) The TERM-ignoring (exit 137) deadline case checks only `took <= limit+3`, not `took >= 5` like the `hang` case, so it would pass if the probe never ran; add the lower bound — `.agent/scripts/tests/test_background_checks.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 11:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Owner answered "Fix, then merge": fix the three open suggestions (F1 the 150 cut counts bytes, docs and comment say characters; F2 read -N drops NULs so the scan can pass 4096 bytes, read with head -c; F3 the TERM-ignoring deadline test gets a lower bound on run time), then the merge question returns to him.
