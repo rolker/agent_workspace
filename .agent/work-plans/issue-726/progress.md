@@ -495,3 +495,13 @@ Checked: `_wpd_is_linked_worktree` on real repos (git 2.53): main checkout (`.gi
 - none
 
 No PR reviews, inline comments or conversation comments exist; `gh pr checks` and the check-run fetch show no check has run on the head (ci_wait=never, nothing waited for).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 17:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one open finding in this PR's own code; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix it by comparing the calling folder against the parent root's own path, so only a call from the parent's own folder switches --from to the instance's root; a call from the parent's worktrees= folder keeps --from and is refused by the adapter's guard, as the comment says. Add a test for that case.
