@@ -139,3 +139,11 @@ The split, approach shape and test plan are sound, but the plan's two new write 
 **Decision**: revise
 
 Revise the plan per the Plan Review's six must-fixes and its directions, and the minor point: state the write rule for each records combination and test each refusal and pass in test_records_write_gate.sh; say what stands in for the plan SHA for untracked records and state plainly that a project with untracked or outside records cannot merge through merge_pr.sh until #727, dropping or re-aiming the contradictory merge test; add _bookkeeping.sh and progress_read.py to the callers; name the right refusal suites and keep project_setting.sh's exit 3 contract; say how records_root finds a checkout's registered project; keep .agent/work-plans/issue-N/ inside the outside path or state and test a new shape check; say the .git/info/exclude write is idempotent and what it does with no clone. The host's three directions from the previous dispatch stand.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:27 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `57ed8dd3`
+
+Revision per the Plan Review: a write rule per records combination (the guard admits a looked-up records root), `plan-sha` for untracked records as a content hash, the stated limit that outside or untracked records cannot merge through `merge_pr.sh` until #727, `_bookkeeping.sh` and `progress_read.py` named as callers (no change), the right refusal test suites, project root mapping through `registry_resolve_session_dir`, the outside layout keeping `.agent/work-plans/issue-N/`, and an idempotent exclude write.
