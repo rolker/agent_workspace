@@ -227,3 +227,29 @@ Implementation takes the Plan Review's four findings as directions: (1) also ref
 - Leak test (sandbox workspace and registered project, sandbox HOME, `source example-source` added from the project session, marker entries written to both private digests): both `git status --porcelain --ignored` unchanged; no file in either root holds the marker (brainstorm's default sources; brainstorm itself was not run as an agent); a public digest line naming the source refused at `research_digest.md:419`, a commit message refused at line 1, the name never printed; the workspace scan caught the project's source. All 6 checks passed.
 
 Suites (each run on its own): test_private_folder 56 passed, 0 failed; test_check_private_sources 20 passed, 0 failed; test_gh_create_pr FAIL: 0 (PASS: 117); test_precommit_hook_path 27 passed, 0 failed (commit-msg install and run not skipped); test_project_file 909 passed, 0 failed (first run broke when I edited the file mid-run; rerun clean); test_user_tier_guard 72 passed, 0 failed; test_skill_paths 298 passed, 0 failed and test_script_tests_hook_scope 505 passed, 0 failed (both failed first: a skill phrase I reworded and missing ROOT_READERS entries; fixed); test_generate_script_reference 72 passed; test_design_anchors 82 passed; test_adapter 267; test_capture 41; test_ci_wait_setting 50; test_discover_governance 32; test_dispatch_phase 244; test_fresh_clone_no_project 26; test_gh_create_issue FAIL: 0; test_merge_pr_gate 259; test_merge_pr 187; test_merge_pr_skill 138; test_package_issue_loop 228; test_project_documents 204; test_project_integration_audit 286; test_project_registry 423; test_pr_status 3; test_register_project 456; test_register_session_root 100; test_ros2_colcon 1878; test_ros2_colcon_test_limits 268 (1 skipped); test_run_script_tests 170; test_session_start_layer 74; test_sitrep_checks 312; test_sitrep_root 94; test_status_line 78; test_triage_reviews_integration 70; test_user_tier_install 358; test_validate_workspace_stale 126; test_worktree_create FAIL: 0; test_worktree_enter_stderr 35; test_worktree_main_root 250; test_worktree_remove 151 — all 0 failed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-729 at `2e709b6c`
+**Base**: main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 3 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Lead checks (codex findings judged; no earlier review entries read): `default_stages: [pre-commit]` leaves the pre-commit stage unchanged (hooks with no `stages:` still run there, explicit `stages:` and the pre-commit-hooks manifest stages win; nothing in the repo runs `--hook-stage manual` or a pre-push stage). The refusal rule matches the owner's words: a repository of its own or inside an unrelated repository is accepted; only a folder inside the workspace's or a registered root's work tree or repository is refused. Departure 1 (a parent root always uses the default folder) is acceptable but leaves a parent root no way to point its folder at a private repository: name it to the owner. Departure 2 (key test in `test_project_file.sh`) is fine.
+
+### Findings
+- [ ] (must-fix) commit-msg check blanks `#` lines and everything after a scissors line, but `git commit -m`/`-F` (cleanup=whitespace) and `commit.cleanup=verbatim` keep them, so a `#` line naming a private source is committed unchecked; scan the whole message — `.agent/scripts/check_private_sources.sh:72`
+- [ ] (must-fix) the refusal prints the staged path (`<file>:<line>`, `the path of <file>`), so a file named after a private source echoes the name; redact it and test that no diagnostic holds the entry — `.agent/scripts/check_private_sources.sh:125`
+- [ ] (must-fix) an unreadable `private_list` yields no entries and its read error is discarded, so `scan` passes (fail-open) and `is-private` says unlisted; exit 2 when the list exists but cannot be read — `.agent/scripts/private_folder.sh:308`
+- [ ] (suggestion) `--recover` (allowed with `--no-signature`) submits text the PR wrapper never scanned; scan or refuse it — `.agent/scripts/gh_create_pr.sh:203`
+- [ ] (suggestion) issues and comments are public text the rule names, but only `gh_create_pr.sh` scans; `gh_create_issue.sh` shares the argument parser and could run the same check — `.agent/scripts/gh_create_issue.sh`
+- [ ] (suggestion) `add` follows a symlinked `private_list` that could point into a checkout; check the list's resolved target as `check_location` checks the folder — `.agent/scripts/private_folder.sh:281`
+- [ ] (suggestion) add flow step 7 still says to reuse the worktree or push a PR when the first check is declined; for a private source say there is nothing to push — `.claude/skills/inspiration-tracker/SKILL.md:375`
+- [ ] (suggestion) parent root departure: no setting for a parent, so a parent named `workspace` cannot use `path`/`add` at all and no parent can use a private repository as its folder; ask the owner — `.agent/scripts/private_folder.sh:135`
+- [ ] (suggestion) a public answer is not recorded, so a public topic is asked about again on each run (and treated as private when unattended); record public answers or say the re-ask is intended — `.claude/skills/research/SKILL.md:162`
+- [ ] (suggestion) binary and textconv content is not scanned by the pre-commit stage (`git diff` reports "Binary files differ"); say so in the knowledge note's hook limits — `.agent/scripts/check_private_sources.sh:107`
