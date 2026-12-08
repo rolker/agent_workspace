@@ -158,3 +158,47 @@ Revise per the Plan Review's three must-fixes and three directions. (1) Owner, v
 **Plan**: `.agent/work-plans/issue-729/plan.md` at `4831c198`
 
 Revision per the Plan Review and Checkpoint (revise). The folder lookup refuses only a folder inside the workspace's or a registered project's repository (nearest existing ancestor's `--git-common-dir` compared, worktrees included; a non-repository root by path); a private git repository is accepted, with tests both ways, and Context quotes the design's new sentence. The plan no longer waits for #393 (its first PR touches neither settings script; the later of this and its second PR rebases). The commit-msg stage is kept: `default_install_hook_types: [pre-commit, commit-msg]` (existing `make setup`/`repair` recipes then install both), plus `default_stages: [pre-commit]` because today 19 of 22 hooks have no `stages:` and would also run at commit-msg (checked with `pre-commit run --hook-stage commit-msg`); `validate_workspace.py` reports a missing commit-msg hook and `test_precommit_hook_path.sh` tests the install. The hook and PR-body check use a read-only `scan` subcommand; a relative value is refused from both setting places; the knowledge note states the workspace-only hook limit and that a private repository folder ignores `clones/`.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #729 — A private folder per root for research and inspiration
+**Plan**: `.agent/work-plans/issue-729/plan.md` at `4831c198`
+**Branch**: `feature/issue-729`
+
+Reviews the revision after the Checkpoint (revise). Host decisions taken as given: no wait for #393 (the later PR rebases); the commit-msg check stays, installed through the config; each set-up machine runs `make repair` once (validate says so). All six findings of the previous Plan Review are addressed.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR; 1 helper, 1 hook script, 3 tests, 3 skill edits, a note, config, design. |
+| Issue alignment | Good | Owner's "don't refuse git repos" followed (refusal by `--git-common-dir`, private repository accepted, tests both ways). Serves: "Trust, control and information (`README.md#trust-control-and-information`) — `docs/design.md#research-and-inspiration`"; both anchors exist (design section on main since PR #725). |
+| File targeting | Good | All named files exist; `registry_names` (`_project_registry.sh:511`) and `_registry_path_under` (456) are there for the per-root comparison. |
+| Consequences | Good | Hook install, validate, hook-path test, user-tier row, script reference, design; `make repair` once listed for the owner. Minor gaps in findings 2-4. |
+| Principle alignment | Good | Read-only `scan`, relative refused in both places, one helper. Finding 1 on the refusal rule. |
+| ADR compliance | Good | ADR-0003, 0004, 0016, 0017 addressed; ADR-0013 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked against the code. `.pre-commit-config.yaml`: 22 hooks, only check-commit-identity, check-branch-updates and verify-issue-branch set `stages:`; neither `default_install_hook_types` nor `default_stages` is set; `Makefile:146` (repair) and `:200` (setup-dev.done) run `$(PRE_COMMIT) install` from the main checkout; the common `.git/hooks` holds only `pre-commit`. Ran pre-commit 4.7.0 with a copy of the config plus the two keys: today `--hook-stage commit-msg` runs 13 hooks (the plan names the pre-commit-hooks and local ones; shellcheck, flake8, pylint and yamllint also run, as Skipped); with `default_stages: [pre-commit]` it runs none; the default `pre-commit` stage still lists all 22 hooks, so `make lint` and CI's `pre-commit run --all-files` are unchanged. Nothing in the repo runs `--hook-stage manual` or `pre-push`. `validate_workspace.py:280-328` finds the hook through `--git-common-dir` and checks `INSTALL_PYTHON`; it reports nothing when no hook is installed (CI stays green). Other cited lines hold: `_settings.sh:78`, `_project_registry.sh:167-172, 785, 901, 951`, `sitrep_root.sh:476`, brainstorm Load context at 59.
+
+### Findings
+
+1. **[Principle alignment]** (fix in implementation) The `--git-common-dir` comparison accepts a separate git repository nested inside the workspace's work tree (say `<workspace>/.agent/scratchpad/private/` after `git init`), since its common dir is its own. The design says the default is outside every repository "so no `git add` there can pick it up"; a nested repository there would be staged by `git add -A` as a gitlink, naming the folder. Resolution: also refuse by path (resolved with `pwd -P`) under the workspace's top level and each registered root's folder, in addition to the common-dir match; add a test row "own repository nested inside the workspace checkout: refused".
+2. **[Consequences]** (minor) `validate_workspace.py` checks `INSTALL_PYTHON` of `hooks/pre-commit` only. The new `hooks/commit-msg` carries the same line and goes stale the same way; check both files in the same loop.
+3. **[Consequences]** (minor) Context says PR #725 is still open and cites `feature/issue-723`; it merged (origin/main 7c3dd8b8) and this branch is behind it. Rebase onto main before implementing; step 10 edits the section as it stands on main.
+4. **[Issue alignment]** (minor) `scan` from a workspace commit reads only the workspace's list; a source that is private in a project's list is not caught in a workspace commit. Say so in the knowledge note (or scan every registered root's list on this machine); either is fine, the note must not overclaim.
+
+### Summary
+
+The revision resolves every earlier must-fix, and its pre-commit claims hold when run: the two config keys install the commit-msg hook through the existing recipes and confine every existing hook to the pre-commit stage, with lint and CI unchanged. Ready for implementation; finding 1 is a small rule tightening to make there.
+
+### Recommended Actions
+
+- [ ] Refuse by path under the workspace and each registered root as well as by common dir; test a nested own repository inside the workspace (finding 1).
+- [ ] Validate checks `INSTALL_PYTHON` in `commit-msg` as well (finding 2).
+- [ ] Rebase onto main and update Context (finding 3).
+- [ ] Knowledge note states the scan reads the current root's list only, or scan all roots' lists (finding 4).
