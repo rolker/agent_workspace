@@ -58,7 +58,7 @@ validate-adapter-contract	Validate Adapter Contract
 validate-documentation	Validate Documentation'
 
 EXPECTED_SKIP='SKIP: check-commit-identity,no-commit-to-branch,check-branch-updates,verify-issue-branch'
-EXPECTED_INSTALL='pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"'
+EXPECTED_INSTALL='pip install "repos-manifest==$(cat .agent/repos-manifest.version)"'
 EXPECTED_VERSION_CHECK='test "$(repos-manifest --version)" = "$(cat .agent/repos-manifest.version)"'
 
 # top_block <file> <key-line regex>: the top-level block whose first line
@@ -264,7 +264,7 @@ if [[ -f "$WORKFLOW" ]]; then
     expect_bad "a commented-out SKIP line does not count" "$copy" "the SKIP line appears 0 times"
 
     copy="$SANDBOX/installcomment.yml"
-    awk '/^[[:space:]]*pip install "git\+https:\/\/github.com\/rolker\/repos-manifest/ {
+    awk '/^[[:space:]]*pip install "repos-manifest==/ {
             ind = $0; sub(/[^[:space:]].*$/, "", ind)
             print ind "# " substr($0, length(ind) + 1); next
         } { print }' "$WORKFLOW" > "$copy"
@@ -272,12 +272,12 @@ if [[ -f "$WORKFLOW" ]]; then
 
     copy="$SANDBOX/lintnoinstall.yml"
     awk '/^  [^[:space:]#]/ { lint = ($1 == "validate-scripts:") }
-         lint && /^[[:space:]]*pip install "git\+https:\/\/github.com\/rolker\/repos-manifest/ { next } { print }' \
+         lint && /^[[:space:]]*pip install "repos-manifest==/ { next } { print }' \
         "$WORKFLOW" > "$copy"
     expect_bad "the pinned install dropped from the Lint job alone fails" "$copy" "the pinned repos-manifest install line appears 0 times in the Lint job, 1 in the adapter-contract job and 1 in the file"
 
     copy="$SANDBOX/editable.yml"
-    sed 's|^\([[:space:]]*\)pip install "git+https://github.com/rolker/repos-manifest.*$|\1pip install -e tools/repos-manifest|' "$WORKFLOW" > "$copy"
+    sed 's|^\([[:space:]]*\)pip install "repos-manifest==.*$|\1pip install -e tools/repos-manifest|' "$WORKFLOW" > "$copy"
     expect_bad "the old editable install of tools/repos-manifest fails" "$copy" "the file names tools/repos-manifest"
 
     copy="$SANDBOX/noversioncheck.yml"
@@ -317,7 +317,7 @@ if [[ -f "$WORKFLOW" ]]; then
     expect_bad "the SKIP line moved to another job fails" "$copy" "the SKIP line appears 0 times in the Lint job and 1 in the file"
 
     copy="$SANDBOX/installmoved.yml"
-    move_line '^[[:space:]]*pip install "git[+]https://github.com/rolker/repos-manifest' validate-documentation \
+    move_line '^[[:space:]]*pip install "repos-manifest==' validate-documentation \
         "    steps:
       - run: |
           $EXPECTED_INSTALL" > "$copy"
