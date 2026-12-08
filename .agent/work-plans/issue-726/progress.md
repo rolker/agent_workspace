@@ -299,3 +299,23 @@ Lead checks: the round-2 refusals do not refuse a valid home (the outside-root t
 **Decision**: publish
 
 Publish. Round 2's five suggestions (clear inherited GIT_DIR and GIT_WORK_TREE as _project_document_git does; the unset-key linked-worktree inconsistency; plain folders counted as repositories in adapter repos; list running the lookup twice; onboarding question d checking from the root of several distros) are carried into the integrated review and addressed at the findings checkpoint.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 16:16 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #735 at `5af3205`
+**Sources**: 1 (Local Review (Pre-Push) @ `9993cdb`, covers head via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Strip GIT_DIR/GIT_WORK_TREE from the lookup's git calls and the adapter run, as `_project_document_git` does — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Make unset home_repo on a root registered at a linked worktree consistent with set home_repo (which refuses it), or document the difference — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Drop non-top paths from `adapter repos` before counting so a plain folder in one layer and a real repo of the same name in another is not refused as "names 2" — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Capture stdout, stderr and status from one records_home_root run in `list` instead of running it twice on failure — `.agent/scripts/project_setting.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Onboarding question d's `list` check on a multi-distro root always shows the adapter's refusal; say so or verify from the distro folder — `.claude/skills/onboard-project/SKILL.md`
+
+### False positives
