@@ -270,3 +270,45 @@ The second revision answers every earlier must-fix, and its claims about the cod
 **Decision**: proceed
 
 Owner answered "Proceed, F1 as direction": implementation starts with the third Plan Review's must-fix and four directions in its handoff. F1: when the records root is not the caller's checkout top, keep _wpd_checkout_is_issue on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout. F2: a test seam so suites do not read this machine's real projects.local. F3: say which pull request brings the new registry refusals. F4: tracking=repo commits use the identity already exported. F5: a stray-copy test for (project, untracked).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-393 at `371bd657`
+
+Pull request 1 of the plan (the one lookup, every caller going through it); pull request 2 is left for a later pass.
+
+- `_resolve_work_plans_dir.sh`: new `records_root <N> [<dir>]` (the one lookup) and `records_file <N> plan|progress [<dir>]`; `records_dir` and `resolve_work_plans_dir` rules 2 and 2b go through it. Its answer is still the checkout's top for every project, so paths are unchanged.
+- Callers through the lookup: `progress_append.sh` (path and commit root), `review_progress.sh` (`round`, `persist` and its strict-mode target check), `dispatch_phase.sh` (`resolve_issue_dir`, the implement task, the exit contract, the review-code round count, `--check-exit`, `next`), `worktree_create.sh --workflow` (the scaffold now goes in the issue's own checkout via `issue_checkout_of`, so a package worktree's scaffold no longer lands in the top folder the gate refuses).
+- Left as named: `merge_pr.sh` reads the committed copy by its repository-relative path inside the PR's checkout, valid only for (project, project); its up-front refusal of other combinations is pull request 2 (step 9). `cross_model_review.sh --work-dir` / `--work-plans-dir` stay explicit overrides (step 8) and reach the lookup through `resolve_work_plans_dir`. `project_integration_audit.sh` probes the project root, not an issue's records; its changes are pull request 2.
+- F3: the registry read, with its refusals (parse error, main checkout not found), comes with pull request 2; pull request 1 changes no behaviour for any stored combination. F2 (the test seam) therefore goes to pull request 2 with it. F1, F4 and F5 belong to pull request 2 (write rule, `tracking=repo`, stray copy).
+- `test_records_write_gate.sh`: the static writer detector also counts a pathspec derived from `records_dir` / `records_file` (it had stopped seeing the two writers); a planted case covers it.
+- `test_resolve_work_plans_dir.sh`: new `test_records_lookup` (subfolder, `<dir>` argument, `records_dir` / `records_file`, bad kind, non-numeric issue, non-git folder, package top folder refused, package issue checkout passes).
+- `docs/design.md`: Worktrees Target mechanism 1 built in part; the Records bullet lists the `--workflow` scaffold among the gated paths; change log row.
+
+Suites run, each on its own:
+- test_resolve_work_plans_dir.sh: 35 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed (first run 66 passed, 2 failed: the static detector; fixed and rerun)
+- test_progress_append.sh: 23 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_plan_correlation.sh: 18 passed, 0 failed
+- test_address_findings.sh: 24 passed, 0 failed
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_issue_review_entry.sh: 6 passed, 0 failed
+- test_package_issue_loop.sh: 228 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_cross_model_review.sh: 891 passed, 0 failed
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_sitrep_carried.sh: 78 passed, 0 failed
+- test_worktree_create.sh: PASS 113, FAIL 0
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
