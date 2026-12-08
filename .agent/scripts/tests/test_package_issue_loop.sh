@@ -1255,7 +1255,7 @@ check "e2e: owning PR on its base: the gate passes on A's timeline, nothing reco
           && ! -e "$C17" && "$out" == *"Done: PR #31 merged"* ]]; echo $?)" "rc=$rc $out"
 
 # ------------------------------------------------------------------ case 18
-echo "TEST: --workflow in a package worktree: progress.md in the owning checkout, an existing timeline kept, a symlink refused, sibling-only refused before anything is made"
+echo "TEST: --workflow in a package worktree: progress.md in the owning checkout, an existing timeline kept, a symlink or a file at the records folder refused, sibling-only refused before anything is made"
 mkdir -p "$WS/.agent/workflows"
 printf '# standard\n' > "$WS/.agent/workflows/standard.md"
 # Origin gains the records a resumed branch would carry on its base:
@@ -1276,6 +1276,9 @@ git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 43 symlinked tim
 mkdir -p "$seed18/.agent/work-plans/issue-45/progress.md"
 printf 'x\n' > "$seed18/.agent/work-plans/issue-45/progress.md/note"
 git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 45 progress.md directory" && git -C "$seed18" push -q origin pinned
+# ... and for issue 46 a regular file where its records folder belongs.
+printf 'not a folder\n' > "$seed18/.agent/work-plans/issue-46"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 46 records folder a file" && git -C "$seed18" push -q origin pinned
 rm -rf "$seed18"
 
 rc=0; create --issue owner/pkg_a#40 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
@@ -1314,6 +1317,13 @@ check "workflow: a progress.md that is a directory is refused, not kept as a tim
     "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-45" \
           && "$(cat "$SANDBOX/create.log")" == *"progress.md exists and is not a regular file"*"rolling back"* \
           && "$(cat "$SANDBOX/create.log")" != *"Kept the existing progress.md"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#46 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a regular file at issue-46 is refused by the gate, and the worktree is rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-46" \
+          && -z "$(git -C "$PKG_A_HOSTED" branch --list 'feature/issue-46')" \
+          && "$(cat "$SANDBOX/create.log")" == *"issue-46 exists and is not a directory"*"rolling back"* ]]; echo $?)" \
     "rc=$rc $(cat "$SANDBOX/create.log")"
 
 rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --package-repos pkg_b --workflow standard || rc=$?
