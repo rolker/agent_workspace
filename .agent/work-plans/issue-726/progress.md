@@ -63,3 +63,13 @@ issue: 726
 - [ ] Sequence after #393: key-list, header and design-section edits collide with it. Keep `home_repo` outside the records group and outside `project_records_default`.
 - [ ] Decide the single-repository case in code, not prose: with no setting, home = the root's own repository; with the setting present on a single-repository project, refuse or ignore, and test it.
 - [ ] Leave the per-record "about one repository" choice to the callers (#723, #728); this issue provides only the setting and the default-resolution function.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the actions keep the issue's scope)
+**After**: issue-actions
+**Decision**: proceed
+
+The plan takes the Issue Review's rows: home_repo is its own key outside the records group; a name-to-checkout lookup with refusals (folder missing, not a git repository, no manifest layout, value not a bare folder name) and tests; the single-repository case decided and tested; the bend of "a session works only under its root" named in the design. Sequencing: #393 (records lookup) is implementing its first pull request in the same files; the plan builds on that lookup, and the host holds implementation until #393's first pull request merges, then rebases this branch on main.
