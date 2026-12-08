@@ -198,3 +198,13 @@ The revision answers the earlier six must-fixes, and what it says about `merge_p
 - [ ] Name plan-task's `git add`/`git commit` of plan.md (and any other records committer) with per-tracking behaviour, and update its `plan-sha` text.
 - [ ] Read the registry from the main workspace checkout and refuse on a registry parse error; test both.
 - [ ] Add `dashboard.sh`, `registration_verify.sh` and `register_project.sh` to Files to Change.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the second plan review found four must-fixes; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+Revise the plan per the second Plan Review's four must-fixes and five minor points: admit the looked-up (outside, untracked) root by its physical path, including a non-git folder and a folder inside another checkout, with tests; name each records committer (plan-task's own git add/commit of plan.md included) and how it behaves per tracking, and fix the plan-sha text; read the registry from the main checkout as session_root.sh does, refuse on rc 2, with tests; add dashboard.sh, registration_verify.sh and register_project.sh to Files to Change. Minor: name the script that writes the exclude line on first write; drop the contradictory merge_pr.sh cleanup row and use real combination names; say plan-sha's abbreviated form for the content hash; state progress_append.sh's replay guard for untracked records; make records-two-places check every configured place.
