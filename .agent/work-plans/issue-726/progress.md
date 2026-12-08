@@ -149,3 +149,47 @@ Revise per the Plan Review's seven findings, and take finding 8. Host decision f
 **Plan**: `.agent/work-plans/issue-726/plan.md` at `96ad807b`
 
 Revision per the Plan Review and the host's checkpoint. The ownership step is built here as `records_owner [dir]` in `_resolve_work_plans_dir.sh` (registered roots first through `registry_resolve_session_dir` on `registry_main_checkout`, then the workspace by shared git common dir; refuses on `registry_main_checkout_fallback`, returns 2 on rc 2, `none` with the git top on rc 1), with its own tests; #393's second pull request is to use it. `records_home_root` reads the key with `project_file_get` (no new reader) and runs the main checkout's `adapter repos`; the several-distros rule moved into Approach as a host decision. Also: onboarding question d, parent roots set `home_repo` per instance, the machine path removed, each lookup test names its fixture and expected path, and the design sentence leaves the commit route to callers.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #726 — A project's home repository for project-wide records
+**Plan**: `.agent/work-plans/issue-726/plan.md` at `96ad807b`
+**Branch**: `feature/issue-726`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One key, an ownership helper, one lookup, a `list` line, onboarding question d, design edits: one PR. |
+| Issue alignment | Needs work | All eight findings of the first Plan Review are taken, and both host decisions are written in (helper built here; calling directory's distro). Serves: "Flexibility (projects of several repositories, no forge assumed), under `docs/design.md#worktrees` (Target) and `docs/design.md#registry-and-adapters`". But #723's section is now on main and the plan still treats its edit as conditional (finding 2). |
+| File targeting | Needs work | `records_owner`'s workspace root does not exist in the `test_ros2_colcon.sh` sandbox the lookup tests use (finding 1); onboarding placement (finding 4). |
+| Consequences | Good | Headers, example, `unused_settings`, `script_reference.md`, design bullets, #393 hand-off by the host. Sourcing the registry in a widely sourced helper is a side effect to guard (finding 3). |
+| Principle alignment | Good | `project_file_get` reused; no machine path; every unresolved case refuses naming the setting. |
+| ADR compliance | Good | 0011/0012 through `repos`; 0016 no bend (home checkout under the root, `_rc_layer_dir`); 0017 same PR. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked against the code on this branch: `registry_resolve_session_dir` (724; rc 0/1/2 as the plan uses them, worktrees= match included), `registry_derive_type_from_dir` (762, registered roots first), `registry_main_checkout` (824) and `registry_main_checkout_fallback` (831; a non-git root prints itself), `registry_default_instance` (572), `project_file_get` (1543), `_PROJECT_FILE_KEYS` (901), `_PROJECT_RECORDS_KEYS` (903), `_project_file_value_error` (951); `_WPD_SCRIPT_DIR` (319) and the common-dir comparison in `_wpd_write_guard` (391-395); the dispatcher's `WORKSPACE_ROOT` from its script dir (81), its guard (`registry_require_root`, 175-180) and parent rule (258-272); `background_checks.sh` 338 runs `$WS_MAIN/.agent/scripts/adapter --project <name> repos`; `adapter_repos` (`ros2_colcon/adapter.sh` 2798-2816) and the several-distros refusal text ("holds several distros", 1141-1143); `make_tool_root` (2595: both distros clone `pkg_u pkg_a pkg_b pkg_c`, root registered as `toolsys` by absolute path); `make_colcon_project` (175), `populate_layer` (205), the `repos` test at 1545-1560; the separate-git-dir fixture in `test_worktree_main_root.sh` 278-300; `parent_note` (`project_setting.sh` 195-204). On `feature/issue-393` (`b1e11969`) `records_root` (494) still returns the git top and defers the registry to the second pull request, as the plan says; #393's first pull request is not open yet.
+
+### Findings
+
+1. **[File targeting]** `records_owner` takes `ws` as "the git top of `_WPD_SCRIPT_DIR`", but the `test_ros2_colcon.sh` sandbox (`make_sandbox`, 96-106) is a plain `mktemp -d` with no `git init`, so `ws` is empty there and `registry_main_checkout` gets nothing; every `records_home_root` case listed for `test_ros2_colcon.sh` would fail before reaching the adapter. The dispatcher itself does not need git: its `WORKSPACE_ROOT` is the script dir's grandparent (`adapter` 81), and `registry_main_checkout` prints a non-git root back. Resolution: take `ws` the way the dispatcher does (`dirname` of `dirname` of `_WPD_SCRIPT_DIR`) and let `registry_main_checkout` decide, keeping the git common-dir test only for the workspace branch; or `git init` the sandbox in these tests. Say which in step 2.
+2. **[Issue alignment]** #723's section is on main (PR #725, `7c3dd8b8`; this branch is behind it). `docs/design.md#research-and-inspiration` line 1342 says "Which repository is a project's home repository is decided in #726. Until that lands, a project whose root is not a git repository keeps no public digest." Resolution: make the step 6 edit unconditional, and say what both sentences become: the first states the rule (`home_repo`, `records_home_root`); the second stays true only until the research skill writes there (#723/#728), so reword it to that rather than deleting it. Drop "if on main" from Design Picture and Consequences; the change-log line covers this section too.
+3. **[Consequences]** (non-blocking) `_resolve_work_plans_dir.sh` is sourced by `progress_append.sh`, `review_progress.sh`, `dispatch_phase.sh`, `cross_model_review.sh`, `merge_pr.sh`, `issue_repo.sh` and their tests. Sourcing `_project_registry.sh` at load makes every one of them depend on it. Resolution: source it with the guard `_ci_wait_setting.sh` uses (43-46: only when `_project_file_parse` is not defined), or inside `records_owner` on first use; the sandboxes that copy `_resolve_work_plans_dir.sh` (`test_merge_pr.sh` 179/184, `test_dispatch_phase.sh` 41, `make_sandbox` in `test_ros2_colcon.sh`) already copy the registry.
+4. **[File targeting]** (non-blocking) In `onboard-project` step 3 the paragraphs after c's question ("Quote `<key>=<value>`…", "After a value is stored, run `doc`…" at 616, "The project's roadmap…", "When a setting changed, run the audit again…" at 633) belong to c and the documents. Inserting d before 616 splits them. Resolution: put d after "When a setting changed…" (before `### 4.` at 638), and let that paragraph's audit re-run cover d too, or say so.
+5. **[Consequences]** (non-blocking) `records_owner` matches a `worktrees=` directory outside the hosting dir (through `registry_resolve_session_dir`), but the dispatcher's guard uses `registry_resolve_from_dir` (`registry_require_root`), so `adapter --from <such a dir> repos` refuses "neither inside the workspace nor under a registered project root". No root on this machine sets `worktrees=` today. Resolution: say in step 3 that this case refuses with the adapter's message passed on (or pass `--from` the root for a non-distro-dirs layout); no new test needed beyond naming it.
+
+### Summary
+
+The revision answers every finding of the first review and its code citations hold. One must-fix stops the planned tests from running at all (`ws` from git in a non-git sandbox), and the #723 edit is now due, not conditional. Fix those two and the plan is ready; findings 3-5 are small and can be taken during implementation.
+
+### Recommended Actions
+
+- [ ] Define `ws` in `records_owner` so it works in the non-git `test_ros2_colcon.sh` sandbox (dispatcher's rule), or `git init` that sandbox; say which (finding 1).
+- [ ] Make the `docs/design.md#research-and-inspiration` edit unconditional and say what both sentences at line 1342 become; rebase on main before implementing (finding 2).
+- [ ] Guard the registry source in `_resolve_work_plans_dir.sh` (finding 3).
+- [ ] Place onboarding question d after c's closing paragraphs (finding 4).
+- [ ] Name the out-of-root `worktrees=` refusal (finding 5).
