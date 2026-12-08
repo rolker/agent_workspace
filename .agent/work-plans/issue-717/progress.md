@@ -247,3 +247,14 @@ The opt-out is now reachable (`none`, checked before the argv split), every clai
 **Decision**: proceed
 
 Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks on a failed card probe with the reason shown; card-only checks unchanged; an unset key's nvidia-smi probe failing skips model checks; background_card_command=none as the opt-out; tests and docs). The third Plan Review's three advisory notes go to the implementer as directions.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 10:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-717 at `829150fb`
+
+- `background_checks.sh`: `probe_card` sets `CARD_FAILED=1` when the probe ran and failed (nonzero exit, exit 127 included, or no number); the pre-skip then skips a check that needs the model with `card not usable (exit <n>): <first line>` or `card not usable: no number in its output`; `.card` still records the note; card-only checks still run. `background_card_command=none` replaces the unreachable empty-value branch: no probe, note `card probe off (background_card_command=none)`, `CARD_FAILED` empty, model checks run. Header and `probe_card` comments updated.
+- Tests: `test_model_and_card` adds failing-probe, missing command (127), no-number and `none` cases (the `none` case asserts the note and that the model check runs, which it would not with `CARD_FAILED` set); `test_sitrep_background.sh` shows a long driver reason whole on the check line.
+- Docs: knowledge doc skip-reason list (with the behaviour change and `none`) and results.json `card` note; `settings.local.example` (failure skips model checks, `none`, empty reads as unset); `docs/design.md#background-checks` settings list (`none`) and pre-skip list.
+- Suites: test_background_checks.sh "Results: 316 passed, 0 failed"; test_sitrep_background.sh "Results: 122 passed, 0 failed"; test_background_checks_timer.sh "Results: 222 passed, 0 failed, 0 skipped"; test_done_not_closed.sh "Results: 52 passed, 0 failed"; test_script_tests_hook_scope.sh "489 passed, 0 failed"; test_skill_paths.sh "298 passed, 0 failed".
