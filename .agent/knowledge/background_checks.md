@@ -102,7 +102,8 @@ probe failed: a GPU with no driver, no `nvidia-smi`, or a command that prints no
 check still runs, the card taken as not busy). A probe that prints nothing gives `no output` as its
 first line, or `no answer within <n>s` when its own limit cut it; one the run's deadline cut gives
 `run time limit reached`. The first line is looked for in the first 4096 bytes of stdout, then of
-stderr, and cut to 150 characters. Exit 127 (the command is not there) puts `set
+stderr (NUL bytes count toward the 4096), and cut to 150 bytes (a character of more than one byte
+can be split there). Exit 127 (the command is not there) puts `set
 background_card_command=none to run without a probe; ` before the first line, so the sit-rep's
 300-character cut of the reason keeps it. An unset `background_card_command` probes with
 `nvidia-smi`, so a machine without it skips its model checks until it sets

@@ -1321,7 +1321,7 @@ test_card_probe_stdout_only() {
     assert_eq "its note names the first line" "card probe failed (exit 9): 1" "$(res "$d" _workspace '.checks.cardcheck.card')"
 
     # One huge line with no newline, on stdout and on stderr: only the first
-    # 4096 bytes are looked at and the line kept is cut to 150 characters.
+    # 4096 bytes are looked at and the line kept is cut to 150 bytes.
     printf '#!/bin/sh\nyes x | tr -d "\\n" | head -c 3000000\nexit 9\n' > "$d/longout"
     printf '#!/bin/sh\nyes y | tr -d "\\n" | head -c 3000000 >&2\nexit 9\n' > "$d/longerr"
     chmod +x "$d/longout" "$d/longerr"
@@ -1330,10 +1330,18 @@ test_card_probe_stdout_only() {
     y150="$(printf '%*s' 150 '' | tr ' ' y)"
     settings "$d" "background_checks=cardcheck" "background_card_command=$d/longout"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "one huge stdout line: cut to 150 characters" "card probe failed (exit 9): $x150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
+    assert_eq "one huge stdout line: cut to 150 bytes" "card probe failed (exit 9): $x150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
     settings "$d" "background_checks=cardcheck" "background_card_command=$d/longerr"
     bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "one huge stderr line: cut to 150 characters" "card probe failed (exit 9): $y150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
+    assert_eq "one huge stderr line: cut to 150 bytes" "card probe failed (exit 9): $y150..." "$(res "$d" _workspace '.checks.cardcheck.card')"
+
+    # NUL bytes count toward the 4096: a stdout of 5000 NULs and then a line
+    # has nothing in its first 4096 bytes, so stderr's line is the reason.
+    printf '#!/bin/sh\nhead -c 5000 /dev/zero\necho "past the limit"\necho "from stderr" >&2\nexit 9\n' > "$d/nuls"
+    chmod +x "$d/nuls"
+    settings "$d" "background_checks=cardcheck" "background_card_command=$d/nuls"
+    bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "NULs count toward the 4096 bytes" "card probe failed (exit 9): from stderr" "$(res "$d" _workspace '.checks.cardcheck.card')"
 }
 
 test_skip_reason_regular_file() {

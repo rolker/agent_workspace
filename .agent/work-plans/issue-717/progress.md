@@ -480,8 +480,8 @@ Both cold-read suggestions verified fixed at 743e9e9b (bounded read with `read -
 **CI**: none
 
 ### Findings
-- [ ] (suggestion, Local Review @ 3ef0c98) `local LC_ALL=C` (line 479) makes the 150 cut count bytes, so a multibyte character can be split; the knowledge note (line 105) and comment say "characters": cut on a character boundary or say bytes. Verified: under LC_ALL=C, `${#x}` of "éé" is 4 and `${x:0:1}` yields a lone lead byte — `.agent/scripts/background_checks.sh`
-- [ ] (suggestion, Local Review @ 3ef0c98) `read -N 4096` drops NUL bytes without counting them, so a NUL-heavy stream is read past 4096 bytes and the "first 4096 bytes" claim (knowledge note line 104) does not hold; take the bytes with `head -c` into a file (no pipe) or word the doc to match. Verified: `read -N 4` on "a" + 8 NULs + "bcdefgh" returns "abcd" — `.agent/scripts/background_checks.sh`
+- [x] (suggestion, Local Review @ 3ef0c98) `local LC_ALL=C` (line 479) makes the 150 cut count bytes, so a multibyte character can be split; the knowledge note (line 105) and comment say "characters": cut on a character boundary or say bytes. Verified: under LC_ALL=C, `${#x}` of "éé" is 4 and `${x:0:1}` yields a lone lead byte — `.agent/scripts/background_checks.sh`
+- [x] (suggestion, Local Review @ 3ef0c98) `read -N 4096` drops NUL bytes without counting them, so a NUL-heavy stream is read past 4096 bytes and the "first 4096 bytes" claim (knowledge note line 104) does not hold; take the bytes with `head -c` into a file (no pipe) or word the doc to match. Verified: `read -N 4` on "a" + 8 NULs + "bcdefgh" returns "abcd" — `.agent/scripts/background_checks.sh`
 - [ ] (suggestion, Local Review @ 3ef0c98) The TERM-ignoring (exit 137) deadline case checks only `took <= limit+3`, not `took >= 5` like the `hang` case, so it would pass if the probe never ran; add the lower bound — `.agent/scripts/tests/test_background_checks.sh`
 
 ### False positives

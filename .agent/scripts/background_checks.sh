@@ -201,9 +201,10 @@ ADAPTER_TIMEOUT=600
 MODEL_PROBE_TIMEOUT=10
 CARD_PROBE_TIMEOUT="${BG_CARD_PROBE_TIMEOUT:-30}"
 # A failed card probe's reason: the bytes of each stream looked at for its
-# first line that is not blank, and that line's longest kept length.
+# first line that is not blank, and that line's longest kept length in
+# bytes (the probe runs under LC_ALL=C, so lengths count bytes).
 CARD_DIAG_BYTES=4096
-CARD_DIAG_CHARS=150
+CARD_DIAG_LINE_BYTES=150
 SNAPSHOT_TIMEOUT=300
 DEFAULT_RUN_LIMIT=7200
 DEFAULT_MODEL_URL="http://127.0.0.1:11434"
@@ -501,23 +502,26 @@ probe_card() {  # [<seconds kept back>]
         return 3
     fi
     if [ "$rc" -ne 0 ]; then
-        # The first line that is not blank, stdout's before stderr's, read
-        # in bash with no pipe that could take SIGPIPE. Only the first
-        # CARD_DIAG_BYTES of each stream are looked at, and the line is cut
-        # to CARD_DIAG_CHARS: a probe that floods one long line costs no
-        # more than a short one, in memory or in the reason.
-        chunk=""; IFS= read -r -N "$CARD_DIAG_BYTES" chunk < "$o" || true
-        while IFS= read -r line; do
+        # The first line that is not blank, stdout's before stderr's. Only
+        # the first CARD_DIAG_BYTES of each stream are looked at, taken by
+        # head into a file (no pipe that could take SIGPIPE, and NUL bytes
+        # count toward the limit; a last line with no newline is read too),
+        # and the line is cut to CARD_DIAG_LINE_BYTES bytes: a probe that
+        # floods one long line costs no more than a short one, in memory or
+        # in the reason.
+        chunk="$(mktemp -p "$WORK")"
+        head -c "$CARD_DIAG_BYTES" "$o" > "$chunk" 2>/dev/null || true
+        while IFS= read -r line || [ -n "$line" ]; do
             [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
-        done <<< "$chunk"
+        done < "$chunk"
         if [ -z "$first" ]; then
-            chunk=""; IFS= read -r -N "$CARD_DIAG_BYTES" chunk < "$err" || true
-            while IFS= read -r line; do
+            head -c "$CARD_DIAG_BYTES" "$err" > "$chunk" 2>/dev/null || true
+            while IFS= read -r line || [ -n "$line" ]; do
                 [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
-            done <<< "$chunk"
+            done < "$chunk"
         fi
-        if [ "${#first}" -gt "$CARD_DIAG_CHARS" ]; then
-            first="${first:0:$CARD_DIAG_CHARS}..."
+        if [ "${#first}" -gt "$CARD_DIAG_LINE_BYTES" ]; then
+            first="${first:0:$CARD_DIAG_LINE_BYTES}..."
         fi
         if [ -z "$first" ]; then
             if [ -n "$cut" ]; then first="no answer within ${lim}s"; else first="no output"; fi
