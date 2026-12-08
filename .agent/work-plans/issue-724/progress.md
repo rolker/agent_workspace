@@ -179,3 +179,13 @@ All five findings of the first review are addressed, and the probe rule, CI, tes
 - [ ] Reword `docs/manifest/design.md` lines 701-705 (installed from PyPI at the pin), list it in Files to Change and the Design Picture line, and run the final stale-text grep over the whole tree.
 - [ ] Add a real-pip case for the 0.1.0 git-tag copy moved to the PyPI 0.2.0 copy through the stamp route (`make setup`'s), then a no-pip second run.
 - [ ] In step 7, reword `docs/design.md` lines 629-632 as one sentence (the `git+...@v<version>` spec on line 630 included).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan: verdict ready; the three new findings are directions, none changes scope)
+**After**: plan
+**Decision**: proceed
+
+The implement handoff carries N1 (reword docs/manifest/design.md lines 701-705, list it, run the stale-text grep over the whole tree), N2 (a real-pip case from a git v0.1.0 copy to the PyPI 0.2.0 copy through the make setup route, then a second run with no pip call), and N3 (reword docs/design.md lines 629-632 as one sentence).
