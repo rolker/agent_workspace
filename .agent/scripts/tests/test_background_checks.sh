@@ -1736,7 +1736,7 @@ test_card_probe_cut() {
     BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
     took=$(( $(date +%s) - t0 ))
     assert_eq "ignores TERM, cut by the deadline: run time limit reached" "skipped: run time limit reached" "$(st "$d" _workspace modelcheck)"
-    assert_eq "and the run ended near its limit (took ${took}s)" "yes" "$([ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
+    assert_eq "and the probe ran until the deadline (took ${took}s)" "yes" "$([ "$took" -ge 5 ] && [ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/deaf" "background_model_url=$url" background_model=m1
     BG_KILL_GRACE=1 BG_CARD_PROBE_TIMEOUT=3 bg "$d" run >/dev/null 2>&1 || true
     assert_eq "ignores TERM, cut by its own limit: no answer within 3s" "skipped: card not usable (exit 137): no answer within 3s" "$(st "$d" _workspace modelcheck)"
