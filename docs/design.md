@@ -1340,6 +1340,16 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
   Which repository is a project's home repository is the records lookup's question (#393). Until that
   lands, a project whose root is not a git repository keeps no public digest. Comparing files applies
   only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
+- **A private folder per root.** Research and inspiration items can be private; the owner decides
+  which. Each root has its own private folder, named by a per-machine setting: the workspace's in
+  `.agent/settings.local`, a project's in its `.agent/projects.d/<name>`. Nothing in it is ever
+  committed, pushed or quoted in public text without the owner's yes (below). Pointing the setting at a
+  synced folder is the owner's choice; nothing here depends on it.
+  - Proposed: when the setting is unset, the folder is `~/.local/share/agent_workspace/private/<root
+    name>/`, outside every repository, so no `git add` can pick it up and a fresh clone keeps it.
+  - Proposed: the list of private sources and topics lives in the private folder itself, not in the
+    public tracker list, so even who or what is tracked privately stays private. A source or topic on
+    that list stays private without asking again; a new item on no list is asked about once.
 
 ## Decision register
 
