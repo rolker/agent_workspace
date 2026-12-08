@@ -351,7 +351,7 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 8 must-fix and 1 su
 - [x] (suggestion) The no-`--head` check looks for a literal `--head` anywhere in GH_ARGS, so a value equal to `--head` (a title, say) skips the current-branch check; record the flag in `gh_create_parse` instead — `.agent/scripts/_gh_create_args.sh:311`
 - [x] (suggestion) gh reopens the `--recover` file after it was checked; passing gh the checked copy, as for `--body-file`, closes the window — `.agent/scripts/_gh_create_args.sh:320`
 - [x] (suggestion) A symlink inside the private folder (a child such as `research_digest.md` or `clones/`) could point into a checkout past `check_location`, which checks the folder only — `.agent/scripts/private_folder.sh:174`
-- [ ] (suggestion) The plan's approach still puts a parent root's setting in `.agent/projects.d/<name>`; the code and docs use its `private_folder=` field in `.agent/projects.local` — `.agent/work-plans/issue-729/plan.md`
+- [x] (suggestion) The plan's approach still puts a parent root's setting in `.agent/projects.d/<name>`; the code and docs use its `private_folder=` field in `.agent/projects.local` — `.agent/work-plans/issue-729/plan.md`
 
 ## Checkpoint
 **Status**: complete

@@ -26,8 +26,8 @@ name `workspace` must set it, since its default would be the workspace's folder.
 
 The script refuses a folder inside the workspace's repository or a registered project's (their
 worktrees too, and a separate repository nested in the workspace's work tree, which `git add -A`
-would record). A folder that is a git repository of its own, a private one for example, is
-accepted. Such a repository should ignore `clones/`, since each clone there is a repository of its
+would record), and a symbolic link inside the folder that points into one of those repositories.
+A folder that is a git repository of its own, a private one for example, is accepted. Such a repository should ignore `clones/`, since each clone there is a repository of its
 own.
 
 What the folder holds:

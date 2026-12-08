@@ -31,7 +31,8 @@ Whichever of this and that second pull request lands later rebases onto the othe
    The helper (step 2) also refuses a relative value from either place, so the workspace's
    `settings.local` is covered too. Every type reads it (the skills, not the adapter), so neither
    `unused_settings` file changes; the header says so, as for `background_checks` (167-172). A parent
-   root reads its own file (each root has its own folder).
+   root has no `.agent/projects.d` file: its setting is the `private_folder=` field of its line in
+   `.agent/projects.local` (each root has its own folder).
 2. **One helper, `.agent/scripts/private_folder.sh`** (the only place the path and list logic lives):
    - `path [--dir <d>]`: the root from `session_root.sh`; the key's value, else the default
      `~/.local/share/agent_workspace/private/<root name>/` (`workspace` for the workspace, the
