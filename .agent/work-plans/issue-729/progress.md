@@ -407,7 +407,7 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 5 must-fix and 1 su
 - [x] (suggestion) The private check runs before the parent reference and signature are added, so the text checked is not the final body; the added text is the workspace's own repo slug and agent identity today, so no private name reaches it now, but checking the final body closes it — `.agent/scripts/gh_create_issue.sh:175`
 - [x] (suggestion) Same ordering in gh_create_pr.sh: the signature footer is appended after the check — `.agent/scripts/gh_create_pr.sh`
 - [x] (suggestion) The `{ ... } > "$text"` block's write status is not checked: a full TMPDIR truncates the scanned text while gh still gets the whole body — `.agent/scripts/_gh_create_args.sh:343`
-- [ ] (suggestion) Step 8's roadmap template (`### From <name>`, `Source: <repo>`) has no private-source branch, and a private run has no worktree to write `docs/roadmap.md` in; the Private sources section's rule (owner sees it first, never names the source) should be repeated at step 8, with where the line is written. The commit hook backs it when a list exists — `.claude/skills/inspiration-tracker/SKILL.md:300`
+- [x] (suggestion) Step 8's roadmap template (`### From <name>`, `Source: <repo>`) has no private-source branch, and a private run has no worktree to write `docs/roadmap.md` in; the Private sources section's rule (owner sees it first, never names the source) should be repeated at step 8, with where the line is written. The commit hook backs it when a list exists — `.claude/skills/inspiration-tracker/SKILL.md:300`
 
 ## Checkpoint
 **Status**: complete

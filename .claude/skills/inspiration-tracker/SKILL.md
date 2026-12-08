@@ -302,6 +302,14 @@ issues are created later when work is ready to begin, typically during a
 - **<title>** — <brief description>. Source: <repo> — <file or pattern>
 ```
 
+**Add to roadmap, for a private source**: no `docs/roadmap.md` entry is made
+(the run has no worktree, and that template names the source). The item goes
+in a private note instead, `<folder>/roadmap_notes.md`, in the template above;
+the note is not committed. A public roadmap line that draws on it is a public
+write of its own (see Private sources): its text is shown to the owner first,
+names no private source, and is written only on his yes for that text, in a
+worktree of its own. The commit hook refuses a line that names a listed source.
+
 **Skip/Defer**: Record in digest only.
 
 ### 9. Update digest with decisions
