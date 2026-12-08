@@ -384,8 +384,10 @@ _wpd_existing_dir() {
 }
 
 # The workspace's own scripts folder, for the refusal below to tell a
-# workspace issue's worktree command from a project issue's.
-_WPD_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+# workspace issue's worktree command from a project issue's. CDPATH is
+# unset for the cd: with it exported, a relative source path could go to a
+# folder of that name elsewhere, and cd would print it into the capture.
+_WPD_SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 
 # The registry helpers, for records_owner and records_home_root (issue 726).
 # Sourced only when not loaded yet (the guard _ci_wait_setting.sh uses), so

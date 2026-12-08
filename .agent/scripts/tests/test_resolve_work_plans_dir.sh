@@ -460,6 +460,13 @@ test_records_owner() {
         "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
     out=$( cd "$t/sp" && export CDPATH="$t/other"; source "$H" && records_home_root sub 2>/dev/null ) || true
     assert_eq "with CDPATH set: records_home_root of a relative folder is still its root's" "$t/sp" "$out"
+    # Sourced by a relative path with CDPATH exported, naming a decoy that
+    # also holds .agent/scripts: the helper still finds its own folder.
+    mkdir -p "$t/decoy/.agent/scripts"
+    out=$( cd "$ws" && export CDPATH="$t/decoy"; source .agent/scripts/_resolve_work_plans_dir.sh \
+        && records_owner "$t/sp" 2>&1 ) || true
+    assert_eq "sourced by a relative path with CDPATH set: the registry is still found" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
 
     # A root registered at a linked worktree with home_repo unset is refused,
     # as a home_repo naming a linked worktree is: the home is a main checkout.
