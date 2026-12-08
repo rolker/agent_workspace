@@ -81,3 +81,51 @@ Owner answered "Split as proposed": this issue keeps the records lookup (mechani
 **Plan**: `.agent/work-plans/issue-393/plan.md` at `6e7e0293`
 
 Two PRs: a pure refactor routing every reader and writer through one lookup (`records_root`/`records_dir` in `_resolve_work_plans_dir.sh`, fed by a new settings reader), then honouring location, location_path and tracking (untracked, repo, the one rule) with design and skills updated. Mechanism 2 (#727) and the home repository (#726) are out. Three open questions for the owner (tracking=repo push moment, where untracked project records live, outside layout).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `6e7e0293`
+**Branch**: `feature/issue-393`
+
+Reviewed with the host's directions on the three open questions taken as given: `tracking=repo` commits on the records clone's current branch and never pushes; `location=project tracking=untracked` keeps records in the project root checkout; the default combination and outside layout stay provisional.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Narrowed to mechanisms 1 and 3 and the one rule as the checkpoint says; two pull requests (pure refactor, then the settings) is the right split. |
+| Issue alignment | Needs work | Covers the narrowed issue. Serves: "Light touch on projects ... and Flexibility, under `docs/design.md#worktrees` (Target)" (both anchors exist: `## Worktrees` line 712, `## Registry and adapters` line 458). But mechanism 3 as planned cannot pass the merge gate or the plan-sha correlation (findings 1, 2). |
+| File targeting | Needs work | Caller list misses `_bookkeeping.sh` (line 239 builds `.agent/work-plans/issue-${issue}/*`) and `progress_read.py`; the refusal tests are in `test_project_file.sh`, `test_register_project.sh` and `test_project_integration_audit.sh`, not `test_project_registry.sh` (0 matches). |
+| Consequences | Needs work | The records write rule (#437) refuses the very places the plan writes to (finding 1). |
+| Principle alignment | Needs work | "Verify before claiming": several claims do not match the code (findings 1, 3, 4, 5). |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered for single-repository. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** The write rule blocks both new write places. `records_path --write` → `_wpd_write_guard` → `_wpd_checkout_is_issue` (`_resolve_work_plans_dir.sh` 321-405) refuses any checkout on its default branch and any checkout whose branch is not `feature/issue-<N>` and whose folder is not `issue-*-<N>`. The project root checkout (direction 2, `location=project tracking=untracked`) is on its default branch, and the records clone (direction 1, `tracking=repo`, "commits on the clone's current branch") is on its own branch, so every append there is refused today. The plan says only that `records_path` "keeps its checkout guard for the in-checkout case and validates an outside path by shape". Resolution: state the new write rule for each combination (which checkout and branch a write may land in, for project/untracked and outside/repo), that `records_path` must recognise a looked-up records root as such, and test each refusal and each pass in `test_records_write_gate.sh`.
+2. **[Issue alignment]** Untracked records break two committed-record dependencies the plan does not mention. (a) `review_progress.sh plan-sha` "refuses an uncommitted plan" (line 74-76, `cmd_plan_sha`), and the Plan Authored / Plan Review entries correlate by that SHA; with `tracking=untracked` there is no plan commit. (b) The merge gate needs a progress.md committed at origin's head (`merge_pr.sh` 1105-1200, "no progress.md ... committed at origin's branch"). The plan has `merge_pr.sh` refuse every non-(project, project) combination citing #727, yet also plans `test_merge_pr.sh` "worktree removal keeps untracked records", which a refused merge never reaches. Resolution: say what stands in for the plan SHA when records are untracked (or that `plan-sha` is skipped and why), state plainly that a project with untracked or outside records cannot merge through `merge_pr.sh` until #727, and drop or re-aim the contradictory merge test (prove survival through `worktree_remove.sh` instead).
+3. **[File targeting]** `_bookkeeping.sh` (line 239, the bookkeeping pathspec `.agent/work-plans/issue-${issue}/*`) and `progress_read.py` are missing from the caller list, which the plan says was "found by search". Resolution: add them, and say for each whether it reads a path (route through the lookup) or only matches a pattern for in-branch bookkeeping (stays as is while #727 is open).
+4. **[File targeting]** The tests that pin today's refusal and "not yet honoured" warning are `test_project_file.sh` (11 matches), `test_register_project.sh` (1) and `test_project_integration_audit.sh` (2); `test_project_registry.sh` has none. `project_setting.sh` also documents and returns exit 3 "records settings not yet honoured (#393)" (lines 63-87, 282). Resolution: list those tests and `project_setting.sh`'s exit-3 contract (and its callers) in Files to Change.
+5. **[Consequences]** `records_root` needs to know which registered project a checkout belongs to, and the plan does not say how. Resolution: name the mapping (for example `session_root.sh`'s `root_of` or a registry match by git common dir) and what happens for an unregistered checkout.
+6. **[Approach]** The outside layout ("`issue-N/` under the configured path") does not match `records_path`'s shape regex `(^|/).agent/work-plans/issue-<N>`; a path that does not match is printed unchanged with no check ("Neither matching: no timeline"). Resolution: either keep `.agent/work-plans/issue-N/` inside the records location so the existing gate applies, or state the new shape check and test that an outside path is not waved through.
+7. **[Approach]** Step 3 has `project_setting.sh set` write `.git/info/exclude` in the project clone, a new side effect of a settings write. Minor: say it is idempotent, what it does when the clone is absent, and that `project_integration_audit.sh`'s existing `work-plans-not-ignored` check (line 897) is the verifier.
+
+### Summary
+
+The split, approach shape and test plan are sound, but the plan's two new write places are both refused by the existing #437 write rule, and untracked records cannot meet the plan-sha correlation or the merge gate; the plan must state the rule changes and the merge limitation before implementation. Several caller and test claims do not match the code.
+
+### Recommended Actions
+
+- [ ] State the write rule per combination (project root checkout for project/untracked, records clone's current branch for outside/repo) and how `records_path --write` admits a looked-up records root; test both pass and refusal.
+- [ ] Say what replaces the plan SHA for untracked records, state that untracked or outside records cannot merge through `merge_pr.sh` until #727, and drop or re-aim the `test_merge_pr.sh` survival test to `worktree_remove.sh`.
+- [ ] Add `_bookkeeping.sh` and `progress_read.py` to the callers, saying which stay pattern-only while #727 is open.
+- [ ] Replace `test_project_registry.sh` with `test_project_file.sh`, `test_register_project.sh` and `test_project_integration_audit.sh`, and list `project_setting.sh`'s exit-3 contract.
+- [ ] Name how `records_root` maps a checkout to its registered project.
+- [ ] Pick the outside layout's shape so the records gate checks it, or state and test the new shape check.
+- [ ] Say the `.git/info/exclude` write is idempotent and what happens when the clone is absent.
