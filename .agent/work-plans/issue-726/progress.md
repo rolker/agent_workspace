@@ -131,3 +131,13 @@ The approach is sound and its adapter and registry citations hold, but the #393 
 - [ ] State the parent-root case: `home_repo` per instance, `list` and onboarding behaviour (finding 6).
 - [ ] Move the several-distros rule from Open Questions into Approach as a host decision for the owner's veto (finding 7).
 - [ ] Optional: the design sentence says the caller chooses how to commit in the home checkout (finding 8).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: must-fixes; revise is a host token at plan)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review's seven findings, and take finding 8. Host decision for finding 1, for the owner's veto: this issue builds the ownership step itself as a shared helper (workspace by shared git common dir; registry read from registry_main_checkout; refuse on registry_main_checkout_fallback and on registry_resolve_session_dir rc 2; rc 1 the git top), with its own tests, and does not wait for #393's second pull request. The plan says #393's second pull request uses that helper; the host carries that into #393's next handoff (no comment on #393). Findings 2 to 7 as the review resolves them; the several-distros decision moves into Approach step 3 as a host decision.
