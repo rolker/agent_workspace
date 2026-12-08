@@ -491,3 +491,18 @@ New tests were confirmed to fail against the pre-fix script and matcher.
 - test_user_tier_install.sh: 358 passed, 0 failed
 - test_validate_workspace_stale.sh: 126 passed, 0 failed
 - test_worktree_main_root.sh: 250 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #733 at `1e9ed95`
+**Depth**: Deep (reason: whole diff 1224+/72- over 13 files, enforcement scripts; re-review of the delta 6728f1f7 + f9118523 per handoff; cross-model skipped per handoff: the rollback logic is a straight-line remove-then-delete-if-made and does not warrant a cold read)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Checked: workspace rollback removes the worktree first and deletes the branch only when WS_BRANCH_EXISTED is false (set only on the existing-local-branch path, after its add succeeds) and the ref is present; a failed worktree remove keeps the branch; the pre-existing-worktree case exits earlier ("Worktree already exists"), so a removed worktree is always this run's. The project path's gate is unconditional inside its trap, so dropping the post-creation fallback leaves PROGRESS_FILE set on every scaffold path. Tests run: test_worktree_create.sh 118/0, test_package_issue_loop.sh 238/0, test_records_write_gate.sh 68/0; shellcheck --severity=warning clean on the non-test scripts (tests: SC2319 only, the suites' existing check idiom).
+
+### Findings
+- [ ] (suggestion) No test covers the rollback on the remote-tracking path (branch only on origin): the local branch the run made should be deleted and origin's left alone — `.agent/scripts/tests/test_worktree_create.sh`
