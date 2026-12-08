@@ -163,7 +163,8 @@ gh_refuse_unsigned_fill issue && exit 2
 # injection below reads and appends to the copy. gh runs as a child (never
 # `exec`) so the EXIT trap always fires.
 GH_BODY_COPY=""
-trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
+GH_RECOVER_COPY=""
+trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT
 gh_body_copy gh_issue_body.XXXXXX.md || exit 2
 
 # --- Private sources (issue 729) ---------------------------------------------

@@ -42,6 +42,9 @@
 #   GH_BODY_STDIN       true when --body-stdin was given (pr only)
 #   GH_TITLE_INDEX      index of the last --title value, or -1
 #   GH_RECOVER_INDEX    index of the last --recover value, or -1
+#   GH_HEAD_INDEX       index of the last --head / -H value (pr), or -1;
+#                       a word "--head" given as another flag's value
+#                       does not set it
 #   GH_BODY_FROM_GH     the flags given that make gh write the body
 #                       itself, which the wrapper cannot sign: --template /
 #                       -T and --recover (both commands), --fill / -f,
@@ -52,11 +55,15 @@
 # gh_body_copy <mktemp template> reads the body file at
 # GH_BODY_FILE_INDEX (stdin for "-") once into a temp copy made with
 # `mktemp -t`, so under TMPDIR, sets GH_BODY_COPY to it and points the
-# argument at it. Any readable path is read, a pipe, a FIFO or a process
+# argument at it. It copies the --recover file at GH_RECOVER_INDEX the
+# same way into GH_RECOVER_COPY, so the text gh_private_check reads is
+# the text gh loads (gh never reopens the file the caller named). Any readable path is read, a pipe, a FIFO or a process
 # substitution included, and every later check reads the copy, so a body
 # that can be read only once is still seen whole. A body file that cannot
-# be read returns 2 with the error on stderr. The caller owns removal: set
-# `trap 'rm -f "${GH_BODY_COPY:-}"' EXIT` before calling it.
+# be read returns 2 with the error on stderr, as does a --recover file. The
+# caller owns removal: set
+# `trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT` before
+# calling it.
 # Limit: gh resolves a relative path in a --body-file (an image or link
 # such as `](./img.png)`, which --attach uploads) against that file's
 # directory first, then the current directory. gh is given the copy, under
@@ -75,7 +82,7 @@
 # .agent/knowledge/private_research.md): every argument (title, labels, a
 # --head branch name), for a pull request with no --head the current
 # branch's name (gh pushes it and shows it on the PR), the body copy, and
-# the string values of a --recover file (gh's JSON of a failed run,
+# the string values of the --recover copy (gh's JSON of a failed run,
 # decoded so an escaped newline does not hide a name). A --recover file
 # that cannot be read as JSON, or any --recover file when jq is missing,
 # is refused too. Read-only; with no private list on this machine it passes. Call it
@@ -156,6 +163,7 @@ _gh_take() {  # <long name> <value>
         body)      GH_BODY_INDEX=$idx ;;
         body-file) GH_BODY_FILE_INDEX=$idx ;;
         title)     GH_TITLE_INDEX=$idx ;;
+        head)      GH_HEAD_INDEX=$idx ;;
         recover)   GH_RECOVER_INDEX=$idx; _gh_note_body_from_gh --recover ;;
         label)     GH_LABELS+=("$2") ;;
         repo)      GH_REPO="$2" ;;
@@ -186,6 +194,7 @@ gh_create_parse() {  # <issue|pr> <arg>...
     GH_BODY_STDIN=false
     GH_TITLE_INDEX=-1
     GH_RECOVER_INDEX=-1
+    GH_HEAD_INDEX=-1
     GH_BODY_FROM_GH=()
 
     local arg name value rest c long
@@ -280,6 +289,15 @@ gh_create_parse() {  # <issue|pr> <arg>...
 }
 
 gh_body_copy() {  # <mktemp template>
+    if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
+        local rsrc="${GH_ARGS[$GH_RECOVER_INDEX]}"
+        GH_RECOVER_COPY=$(mktemp -t gh_recover.XXXXXX.json) || return 2
+        if [ -d "$rsrc" ] || ! cat -- "$rsrc" > "$GH_RECOVER_COPY" 2>/dev/null; then
+            echo "❌ Error: cannot read the --recover file '$rsrc'" >&2
+            return 2
+        fi
+        GH_ARGS[$GH_RECOVER_INDEX]="$GH_RECOVER_COPY"
+    fi
     [ "$GH_BODY_FILE_INDEX" -ge 0 ] || return 0
     local src="${GH_ARGS[$GH_BODY_FILE_INDEX]}"
     GH_BODY_COPY=$(mktemp -t "$1")
@@ -300,21 +318,17 @@ gh_body_copy() {  # <mktemp template>
 }
 
 gh_private_check() {  # <label>
-    local text rc=0 recover a has_head=false
+    local text rc=0 recover
     text=$(mktemp -t gh_private.XXXXXX) || return 2
     {
         printf '%s\n' "${GH_ARGS[@]}"
         if [ -n "${GH_BODY_COPY:-}" ]; then cat -- "$GH_BODY_COPY"; fi
         # A pull request with no --head is made from the current branch,
         # which gh pushes and shows on the PR: its name is checked too.
-        if [ "$GH_KIND" = pr ]; then
-            for a in "${GH_ARGS[@]}"; do
-                [ "$a" = --head ] && has_head=true
-                [ "$a" = -- ] && break
-            done
-            if [ "$has_head" = false ]; then
-                git branch --show-current 2>/dev/null || true
-            fi
+        # GH_HEAD_INDEX is set by the parser, so a value that reads
+        # "--head" (a title, say) is not taken for the flag.
+        if [ "$GH_KIND" = pr ] && [ "$GH_HEAD_INDEX" -lt 0 ]; then
+            git branch --show-current 2>/dev/null || true
         fi
         if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
             recover="${GH_ARGS[$GH_RECOVER_INDEX]}"

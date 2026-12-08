@@ -55,6 +55,9 @@ if [[ "\$1" = "pr" && "\$2" = "create" ]]; then
         if [[ "\$prev" = "--body-file" && -f "\$arg" ]]; then
             cp "\$arg" "$BODY_CAPTURE_DIR/body.md"
         fi
+        if [[ "\$prev" = "--recover" && -f "\$arg" ]]; then
+            cp "\$arg" "$BODY_CAPTURE_DIR/recover.json"
+        fi
         prev="\$arg"
     done
     exit 0
@@ -727,6 +730,23 @@ if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
 else
     fail729 "recover clean: rc=$RC729 out=${OUT729:0:300}"
 fi
+# gh is given the checked copy, never the caller's path, so the text it
+# loads is the text that was checked.
+GOT_RECOVER="$(sed -n '/^--recover$/{n;p;}' "$ARGV_LOG" 2>/dev/null)"
+if [[ -n "$GOT_RECOVER" && "$GOT_RECOVER" != "$R295/recover729.ok" \
+    && "$(cat "$BODY_CAPTURE_DIR/recover.json" 2>/dev/null)" == "$(cat "$R295/recover729.ok")" \
+    && ! -e "$GOT_RECOVER" ]]; then
+    pass729 "--recover: gh gets the checked copy (same text), removed after the run"
+else
+    fail729 "recover copy: arg=$GOT_RECOVER"
+fi
+rm -f "$BODY_CAPTURE_DIR/recover.json"
+run729 --recover "$R295/recover729.missing"
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" == *"cannot read the --recover file"* ]]; then
+    pass729 "a --recover file that cannot be read: refused before gh"
+else
+    fail729 "recover missing: rc=$RC729 out=${OUT729:0:300}"
+fi
 # No --head: gh pushes the current branch and shows its name on the PR,
 # so that name is checked; an explicit --head is what gh uses instead.
 git -C "$DEMO295" symbolic-ref HEAD refs/heads/feature/example-source
@@ -741,6 +761,18 @@ if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
     pass729 "an explicit clean --head: the current branch is not what gh uses, gh reached"
 else
     fail729 "explicit head: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title --head --body b
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "a title that reads '--head' is a value, not the flag: the current branch is still checked"
+else
+    fail729 "literal --head value: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title t --body b -H feature/clean
+if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
+    pass729 "-H is --head: the current branch is not what gh uses, gh reached"
+else
+    fail729 "-H head: rc=$RC729 out=${OUT729:0:300}"
 fi
 git -C "$DEMO295" symbolic-ref HEAD refs/heads/main
 run729 --title "clean title" --body "clean body"
