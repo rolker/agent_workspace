@@ -546,3 +546,16 @@ Add the test for the rollback on the remote-tracking path: the local branch the 
 - [x] Test for the --workflow rollback on the remote-tracking path (local branch deleted, origin's kept, retry refused the same) — `.agent/scripts/tests/test_worktree_create.sh` (no defect found; no script change)
 
 Suites: `bash .agent/scripts/tests/test_worktree_create.sh` ended PASS: 120, FAIL: 0.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:28 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #733 at `8398410`
+**Depth**: Light (reason: re-review after 15fb7055, which adds one test case to test_worktree_create.sh; no cold read needed for one test case; nothing else changed since the approved review at 1e9ed95 except progress.md)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM. The new case checks the refusal text including the "Tracking remote branch" line, rc != 0, no leftovers, local branch deleted, origin SHA equal to the seeded SHA, on the first run and the retry. test_worktree_create.sh: 120 pass, 0 fail; shellcheck clean.
