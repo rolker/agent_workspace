@@ -22,7 +22,9 @@ name for a project). The workspace sets it in `.agent/settings.local`, a project
 `project_setting.sh set <name> private_folder=<path>`. A parent root has no settings file: its
 setting is the `private_folder=<path>` field of its line in `.agent/projects.local` (no blanks, `=`
 or `#` in the path). The value is an absolute path or starts with `~/`. A root registered under the
-name `workspace` must set it, since its default would be the workspace's folder.
+name `workspace` must set it, since its default would be the workspace's folder. Two roots may not
+share a folder (they would share one list and its public answers): `path` and `add` refuse a folder
+that is another root's too.
 
 The script refuses a folder inside the workspace's repository or a registered project's (their
 worktrees too, and a separate repository nested in the workspace's work tree or in a worktree of

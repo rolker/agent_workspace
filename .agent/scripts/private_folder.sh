@@ -56,7 +56,9 @@
 # its line in .agent/projects.local (a parent has no projects.d file). The
 # value is an absolute path or starts with ~/; a relative value is refused
 # from every place. A project or parent root named `workspace` must set
-# the key (its default would be the workspace's folder).
+# the key (its default would be the workspace's folder). `path` and `add`
+# refuse a folder that is another root's folder too (by its path, or by
+# pwd -P when both exist): two roots would share one list.
 #
 # The folder must not lie in the workspace's repository or a registered
 # project's: `path` and `add` refuse a folder that resolves (pwd -P on its
@@ -376,6 +378,25 @@ check_links() {
     rm -rf "$work"
 }
 
+# Refuse a folder that is another root's private folder too: two roots
+# sharing one folder would share one list and its public answers. A root
+# whose folder cannot be worked out is passed over (its own runs report it).
+check_shared() {
+    local folder="$1" roots kind name _path other label
+    roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
+    while IFS=$'\t' read -r kind name _path; do
+        [[ -n "$kind" ]] || continue
+        [[ "$kind" == "$S_KIND" && "$name" == "$S_NAME" ]] && continue
+        other="$(folder_of "$kind" "$name" 2>/dev/null)" || continue
+        if [[ "$other" == "$folder" ]] \
+            || { [[ -d "$other" && -d "$folder" ]] && [[ "$(phys "$other")" == "$(phys "$folder")" ]]; }; then
+            label="the workspace"
+            [[ "$kind" == workspace ]] || label="the registered root '$name'"
+            die "refusing the private folder $folder: it is the private folder of $label too, and two roots sharing one folder share one private list and its public answers; give each root a $KEY of its own"
+        fi
+    done <<< "$roots"
+}
+
 # Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
 # No list is no entries; a list that exists but cannot be read returns 2
 # (the reason on stderr), so no caller takes it for an empty one. A test
@@ -440,6 +461,7 @@ case "$CMD" in
         session_of "$DIR"
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
+        check_shared "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
         check_links "$folder"
         printf '%s\n' "$folder"
@@ -472,6 +494,7 @@ case "$CMD" in
         session_of "$DIR"
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
+        check_shared "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
         check_links "$folder"
         # One add runs at a time: the read, the duplicate check and the

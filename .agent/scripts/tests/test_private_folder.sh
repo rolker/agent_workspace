@@ -228,6 +228,21 @@ run "$SANDBOX/wsparent" add topic example-topic
 check "a parent named 'workspace' with the field set: add works" "$([[ $RC -eq 0 && -f "$SANDBOX/wsparent-private/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
 cp "$SANDBOX/registry.saved" "$WS/.agent/projects.local"
 
+echo "TEST: two roots set to one folder: path and add refused"
+mkdir -p "$WS/.agent/projects.d" "$SANDBOX/shared-private"
+printf 'private_folder=%s\n' "$SANDBOX/shared-private" > "$WS/.agent/projects.d/demo"
+set_ws "$SANDBOX/shared-private"
+run "$WS" path
+check "the workspace's folder is the project's too: path refused, the other root named" "$([[ $RC -eq 2 && "$OUT" == *"private folder of the registered root 'demo' too"* ]]; echo $?)" "rc=$RC out=$OUT"
+run "$PROJ" add topic example-topic
+check "from the project: add refused, nothing written" "$([[ $RC -eq 2 && "$OUT" == *"private folder of the workspace too"* && ! -e "$SANDBOX/shared-private/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+ln -s "$SANDBOX/shared-private" "$SANDBOX/shared-alias"
+set_ws "$SANDBOX/shared-alias"
+run "$WS" path
+check "the same folder through a symbolic link: refused" "$([[ $RC -eq 2 && "$OUT" == *"too"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$WS/.agent/projects.d/demo" "$SANDBOX/shared-alias" "$SETTINGS"
+rmdir "$SANDBOX/shared-private"
+
 echo "TEST: add and is-private"
 rm -f "$SETTINGS"
 LIST="$FAKE_HOME/.local/share/agent_workspace/private/workspace/private_list"
