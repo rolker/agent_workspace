@@ -326,6 +326,36 @@ ln -s "$SANDBOX/hop2" "$SANDBOX/hop1/back"
 RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" timeout 30 bash "$PF" path 2>&1)" || RC=$?
 check "a loop of links outside every checkout: ends, accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
 rm -rf "$SANDBOX/hop1" "$SANDBOX/hop2"
+rm -f "$LF/clones"
+
+echo "TEST: a linked folder outside every checkout with a subfolder that cannot be listed"
+if [[ "$(id -u)" -eq 0 ]]; then
+    echo "  SKIP: running as root, every folder can be listed"
+else
+    DATA="$SANDBOX/data"
+    mkdir -p "$DATA/locked" "$DATA/ok"
+    chmod 000 "$DATA/locked"
+    ln -s "$DATA" "$LF/clones"
+    run "$WS" path
+    check "path: the subfolder is skipped with a warning, the folder accepted" \
+        "$([[ $RC -eq 0 && "$OUT" == *"warning: skipped"* && "$OUT" == *"$DATA/locked"* && "$(tail -n 1 <<< "$OUT")" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+    run "$WS" add topic example-topic
+    check "add: the subfolder is skipped, the entry written" "$([[ $RC -eq 0 && -f "$LF/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+    ln -s "$DATA/locked" "$LF/locked-link"
+    run "$WS" path
+    check "a link to a folder that cannot be listed: skipped with a warning, accepted" "$([[ $RC -eq 0 && "$(tail -n 1 <<< "$OUT")" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+    rm "$LF/locked-link"
+    ln -s "$WS/.agent" "$DATA/ok/into-ws"
+    run "$WS" path
+    check "a chain past the skipped subfolder into the workspace: still refused" "$([[ $RC -eq 2 && "$OUT" == *"$DATA/ok/into-ws (reached through a linked folder)"* ]]; echo $?)" "rc=$RC out=$OUT"
+    rm "$DATA/ok/into-ws" "$LF/clones"
+    mkdir -p "$LF/mine"
+    chmod 000 "$LF/mine"
+    run "$WS" path
+    check "a folder in the private folder that cannot be listed: path refused, exit 2" "$([[ $RC -eq 2 && "$OUT" == *"cannot list $LF, or a folder in it"* ]]; echo $?)" "rc=$RC out=$OUT"
+    chmod 700 "$LF/mine" "$DATA/locked"
+    rm -rf "$DATA"
+fi
 rm -rf "$LF"
 # The private folder is itself a symbolic link to a folder elsewhere: the
 # links inside it are still checked.

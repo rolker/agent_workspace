@@ -27,6 +27,12 @@ name `workspace` must set it, since its default would be the workspace's folder.
 The script refuses a folder inside the workspace's repository or a registered project's (their
 worktrees too, and a separate repository nested in the workspace's work tree, which `git add -A`
 would record), and a symbolic link inside the folder that points into one of those repositories.
+A link to a folder outside them is followed, and the links in that folder are checked too, so a
+chain of links into a checkout is refused. Every `path` and `add` reads the whole tree below such a
+linked folder, so a link to a large tree (a data drive, say) makes each call slower. A folder there
+that cannot be listed (a root-owned `lost+found`, say) is skipped with a warning: a checkout in a
+folder you cannot read is not one you can commit from. Every folder in the private folder itself
+must be listable.
 A folder that is a git repository of its own, a private one for example, is accepted. Such a repository should ignore `clones/`, since each clone there is a repository of its
 own.
 

@@ -68,7 +68,9 @@
 # repository). A symbolic link inside the
 # folder whose target lies in such a place is refused by the same rules
 # (the target resolved fully, and a link to an outside folder followed, so
-# a chain of links into a checkout is refused too). A folder that is a git
+# a chain of links into a checkout is refused too; a folder reached
+# through a link that cannot be listed is skipped with a warning, while
+# every folder in the private folder itself must be listable). A folder that is a git
 # repository of its own, a private one for example, or that is inside an
 # unrelated repository, is accepted. A separate repository nested inside
 # the workspace's work tree is refused by the path rule (`git add -A` there
@@ -235,7 +237,9 @@ check_location() {
         rest="/$(basename "$anc")$rest"
         anc="$(dirname "$anc")"
     done
-    anc="$(phys "$anc")" || die "cannot resolve $folder"
+    # A folder that cannot be searched has no pwd -P; readlink -m resolves
+    # it from its parents.
+    anc="$(phys "$anc" || readlink -m -- "$anc")" || die "cannot resolve $folder"
     resolved="${anc%/}$rest"
     [[ -n "$resolved" ]] || resolved=/
     acommon="$(common_of "$anc")"
@@ -267,31 +271,40 @@ check_location() {
 # is followed, and the links in that folder are checked the same way, so a
 # chain of links through outside folders into a checkout is refused too;
 # each folder is read once (by its pwd -P path), so a loop of links ends.
-# The folder itself may be a symbolic link (-H follows it, and only it).
+# The walk reads every folder below a linked one, so a large linked tree
+# makes each call slower. A folder reached through a link that cannot be
+# listed, or a subfolder of one (a root-owned lost+found on a data drive,
+# say), is skipped with a warning: a checkout in a folder the user cannot
+# read is not one the user can commit from. The private folder itself, and
+# every folder in it, must be listable. The folder itself may be a
+# symbolic link (-H follows it, and only it).
 check_links() {
-    local folder="$1" dir pdir link target rel links rc i=0
+    local folder="$1" dir pdir link target rel work rc i=0
     local -a queue=("$folder")
     local -A visited=()
-    links="$(umask 077 && mktemp)" || die "cannot create a temporary file"
+    work="$(umask 077 && mktemp -d)" || die "cannot create a temporary folder"
     while [[ "$i" -lt "${#queue[@]}" ]]; do
         dir="${queue[$i]}"
         i=$((i + 1))
-        pdir="$(phys "$dir")" || { rm -f "$links"; die "cannot resolve $dir to check its symbolic links"; }
+        pdir="$(phys "$dir" || readlink -m -- "$dir")" || { rm -rf "$work"; die "cannot resolve $dir to check its symbolic links"; }
         [[ -z "${visited[$pdir]:-}" ]] || continue
         visited[$pdir]=1
         # find's status is checked: a folder it cannot list is not taken
-        # for one with no links.
+        # for one with no links. find goes on past a subfolder it cannot
+        # list, so the links it did print are still checked.
         rc=0
-        find -H "$dir" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
+        find -H "$dir" -mindepth 1 -type l -print0 > "$work/links" 2> "$work/errors" || rc=$?
         if [[ "$rc" -ne 0 ]]; then
-            rm -f "$links"
             if [[ "$dir" == "$folder" ]]; then
-                die "cannot list $folder to check its symbolic links"
+                sed 's/^/  /' "$work/errors" >&2
+                rm -rf "$work"
+                die "cannot list $folder, or a folder in it, to check its symbolic links (find's errors are above)"
             fi
-            die "cannot list $dir (reached through a symbolic link in the private folder $folder) to check its symbolic links"
+            echo "private_folder: warning: skipped what could not be listed in $dir (reached through a symbolic link in the private folder $folder):" >&2
+            sed 's/^/  /' "$work/errors" >&2
         fi
         while IFS= read -r -d '' link; do
-            target="$(readlink -m -- "$link")" || { rm -f "$links"; die "cannot resolve the link $link"; }
+            target="$(readlink -m -- "$link")" || { rm -rf "$work"; die "cannot resolve the link $link"; }
             if [[ "$link" == "$folder"/* ]]; then
                 rel="${link#"$folder"/}"
             else
@@ -299,11 +312,11 @@ check_links() {
             fi
             ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
                 "remove the link, or point it outside every repository of the workspace and its projects" ) \
-                || { rm -f "$links"; exit 2; }
+                || { rm -rf "$work"; exit 2; }
             [[ ! -d "$target" ]] || queue+=("$target")
-        done < "$links"
+        done < "$work/links"
     done
-    rm -f "$links"
+    rm -rf "$work"
 }
 
 # Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
