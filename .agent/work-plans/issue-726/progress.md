@@ -473,3 +473,25 @@ Checked: `_wpd_is_linked_worktree` on real repos (git 2.53): main checkout (`.gi
 
 ### Findings
 - [ ] (suggestion) The `--from` switch keys on `inst != name`, not on "called from the parent's own folder": from a parent root's `worktrees=` folder (outside the instance) the adapter now gets the instance's root and answers, where the design's "a `worktrees=` folder outside the root is refused by the adapter's own guard" implies a refusal; either compare `abs` against the parent's path or say so in the design sentence — `.agent/scripts/_resolve_work_plans_dir.sh:795`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 17:13 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #735 at `1282c50`
+**Sources**: 2 (Local Review @ `d8792d1` (covers 1282c50 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `d8792d1` via bookkeeping) The `--from` switch (`[ "$inst" = "$name" ] || from=$path`) keys on whether the lookup went to a different instance, not on being called from the parent's own folder. From a parent root's `worktrees=` folder the adapter now gets the instance's root and answers, while the comment above it says such a folder "is refused by the adapter's own guard". Read at 779-795: the code does what the first half of the comment says only for the instance's own folder; confirmed valid. Fix: make the comment match the behaviour (or compare `$abs` against the parent's path) and add a test for the parent-worktrees= case — `.agent/scripts/_resolve_work_plans_dir.sh:795`
+
+### Out of scope (follow-up proposed, not opened)
+- (suggestion, Local Review) An unreadable registry file reads as empty (rc 0), so records_owner can call a registered root unregistered. Pre-existing reader code, not added by this PR; propose a follow-up issue for the owner to open — `.agent/scripts/_project_registry.sh`
+
+### False positives
+- none
+
+No PR reviews, inline comments or conversation comments exist; `gh pr checks` and the check-run fetch show no check has run on the head (ci_wait=never, nothing waited for).
