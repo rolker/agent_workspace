@@ -382,7 +382,8 @@ check "the reads changed nothing" "$([[ "$before" == "$(state)" ]]; echo $?)"
 #     ` -- ` every word after the subcommand, its options and their
 #     arguments included, up to the end of the command): a literal
 #     containing `.agent/work-plans`, or $VAR / ${VAR} where the script
-#     assigns VAR (NAME=..., local or not) a records value: one containing
+#     assigns VAR (NAME=..., local or not; an unquoted $( ... ) value is
+#     read whole, spaces inside it included) a records value: one containing
 #     `.agent/work-plans`, a call of the records lookup (records_dir or
 #     records_file, issue 393), or $OTHER where OTHER holds a records value
 #     (followed to a fixed point, so FILE_REL="${FILE#"$ROOT"/}" counts when
@@ -396,7 +397,7 @@ find_writers() {
 import glob, os, re, sys
 WP = ".agent/work-plans"
 GIT = re.compile(r'\bgit((?:\s+-[Cc]\s+\S+|\s+"\$\{[^}]*\}"|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*)\s+(commit|add)\b(.*)')
-ASSIGN = re.compile(r'(?:^|[\s;(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|\'[^\']*\'|\S*)')
+ASSIGN = re.compile(r'(?:^|[\s;(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|\'[^\']*\'|\$\((?:[^()]|\([^()]*\))*\)\S*|\S*)')
 LOOKUP = re.compile(r'\brecords_(?:dir|file)\b')
 VAR = re.compile(r'\$\{?([A-Za-z_][A-Za-z0-9_]*)')
 WRITE = re.compile(r'\brecords_path\s+--write\b')
@@ -434,7 +435,8 @@ check "each of them states --write" "$([[ -n "$real" && "$(cut -f2 <<< "$real" |
 # The detector on planted scripts: it must catch a writer without the flag
 # (a variable pathspec on a continued line; a staged path committed without
 # a pathspec; a pathspec with no ` -- `; a pathspec derived from the records
-# lookup), count one with the flag, and pass
+# lookup, also as FILE=$( records_file ... ) with spaces), count one with
+# the flag, and pass
 # by reads and ^{commit}.
 PL="$SANDBOX/planted"
 mkdir -p "$PL"
@@ -479,9 +481,16 @@ echo x >> "$FILE"
 git -C "$ROOT" add -- "$REL"
 git -C "$ROOT" commit -m x -- "$REL"
 EOF
+cat > "$PL/rogue_lookup_space.sh" <<'EOF'
+#!/bin/bash
+FILE=$( records_file "$1" progress . )
+echo x >> "$FILE"
+git add -- "$FILE"
+git commit -m x -- "$FILE"
+EOF
 planted=$(find_writers "$PL")
 check "the detector catches the planted writers and only them" \
-    "$([[ "$planted" == $'flagged.sh\t1\nrogue.sh\t0\nrogue_add.sh\t0\nrogue_lookup.sh\t0\nrogue_nodash.sh\t0' ]]; echo $?)" "$planted"
+    "$([[ "$planted" == $'flagged.sh\t1\nrogue.sh\t0\nrogue_add.sh\t0\nrogue_lookup.sh\t0\nrogue_lookup_space.sh\t0\nrogue_nodash.sh\t0' ]]; echo $?)" "$planted"
 
 echo
 echo "test_records_write_gate: $PASS passed, $FAIL failed"
