@@ -271,6 +271,18 @@ ln -s "$SANDBOX/outside-target" "$LF/clones"
 run "$WS" path
 check "a link outside every checkout: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
 rm -rf "$LF"
+# The private folder is itself a symbolic link to a folder elsewhere: the
+# links inside it are still checked.
+LF_REAL="$SANDBOX/linkfolder-real"
+mkdir -p "$LF_REAL"
+ln -s "$LF_REAL" "$LF"
+ln -s "$WS/.agent" "$LF_REAL/clones"
+run "$WS" path
+check "a private folder that is a symbolic link: a link inside it into the workspace, path refused" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link clones points to"* ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add topic example-topic
+check "a private folder that is a symbolic link: add refused, nothing written" "$([[ $RC -eq 2 && ! -e "$LF_REAL/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$LF" "$LF_REAL/clones"
+rmdir "$LF_REAL"
 rm -f "$SETTINGS"
 
 echo "TEST: scan: read-only, every root's list, line numbers only"

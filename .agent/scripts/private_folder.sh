@@ -261,12 +261,13 @@ check_location() {
 # or a registered root's repository: material written through it (a digest,
 # a clone) would land in a checkout, past check_location, which checks the
 # folder only. A link to a directory is checked as a link, not followed.
+# The folder itself may be a symbolic link (-H follows it, and only it).
 check_links() {
     local folder="$1" link target rel links rc=0
     # find's status is checked: a folder it cannot list is not taken for
     # one with no links.
     links="$(umask 077 && mktemp)" || die "cannot create a temporary file"
-    find "$folder" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
+    find -H "$folder" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
     if [[ "$rc" -ne 0 ]]; then
         rm -f "$links"
         die "cannot list $folder to check its symbolic links"
