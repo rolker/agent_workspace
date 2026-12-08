@@ -129,3 +129,53 @@ Revise the plan for all five findings of the Plan Review: F1 add test_validate_w
 **Plan**: `.agent/work-plans/issue-724/plan.md` at `1655a48e`
 
 Revision after the plan review: F1 adds test_validate_workflow.sh (new EXPECTED_INSTALL, mutation patterns, run in step 8); F2 rewords the ADR-0009 Decision register row; F3 rewrites the suite header and gates the real-pip section on a fast reachability check; F4 records in Open Questions that the PR body must explain why a PyPI copy at another version is kept; F5 puts the dated row in the Change log table with Section "Registry and adapters, Decision register" and line count.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 13:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #724 — Install repos-manifest from PyPI (0.2.0) instead of the git tag
+**Plan**: `.agent/work-plans/issue-724/plan.md` at `1655a48e`
+**Branch**: `feature/issue-724`
+
+Repository: rolker/agent_workspace
+
+Second review, of the plan revised after the first Plan Review (needs-work, F1-F5).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: pin, Makefile probe and install, two CI steps, two test suites, text. |
+| Issue alignment | Needs work | Acceptance lines 1-3 are covered (6a/6b, 6c, step 4). Line 4 ("No text says the tool is not on PyPI") misses `docs/manifest/design.md` (finding 1). The review-issue actions are carried. Serves: "Goal "Easy to use" (installing the tool by a plain release pin) and "Quality of the work" (a safeguard that does not reinstall a good copy); design section `docs/design.md#registry-and-adapters` (tool install paragraph, line ~632)" — both are sections under README.md#workspace-goals, the anchor resolves (design.md line 458). |
+| File targeting | Needs work | `docs/manifest/design.md` missing (finding 1). Checked F1's targets: `test_validate_workflow.sh` line 61 (`EXPECTED_INSTALL`) and the git-URL patterns at 267, 275, 280, 320 are as the plan says; its header (lines 9-11, "at the pinned version") stays true. `REPOS_MANIFEST_URL` is used only at Makefile 246 and 284. |
+| Consequences | Good | F1 and F2 rows added; adapter floor 0.1.0 stays valid; `make repair` reuses the pin install. |
+| Principle alignment | Good | Verify before claiming: keep rule from a real PyPI install's dist-info, real-pip tests planned. Keep one current design: line 632 and the ADR-0009 register row reworded, history rows 1557/1560 left. Test what breaks: explicit migration and keep cases, real pip. Prior art named. Probe logic checked against Makefile line 275: version != pin is keep today, so the PyPI-at-other-version answer is unchanged behaviour. |
+| ADR compliance | Good | ADR-0009: install stays a make target into the venv; tests use their own venvs. ADR-0022: `docs/manifest/design.md` is a part design whose install section changes (finding 1). CI change is Ask-First, covered by the owner's issue. |
+| ROS conventions | N/A | Workspace plan. |
+
+### First review's findings
+
+- F1 (must-fix, `test_validate_workflow.sh`): addressed — step 5a, Files to Change, step 8; line numbers verified.
+- F2 (medium, ADR-0009 register row): addressed — step 7 and the Consequences row; Section column names Decision register.
+- F3 (low, suite header and offline cost): addressed — step 5 rewrites the header and line 35-36; step 6 adds a bounded `curl` reachability check (separate for github), `--retries 1 --timeout 15`, fail under `CI`.
+- F4 (low, PyPI copy at another version is keep): addressed — Open Questions carries the PR-body note.
+- F5 (low, Change log placement): addressed — step 7 names `docs/design.md#change-log`, the Section column and the line-count column.
+
+### Findings
+
+1. **[Issue alignment / File targeting] medium** — `docs/manifest/design.md` lines 701-705 ("Installing the tool", current-state text of the manifest part's design) say the tool is installed "from its own repository" and "The pin is a git tag until the tool is published as a package (rolker/repos-manifest#8); the workspace then installs it from there." After this change that is untrue and breaks acceptance line 4. The file is not in Files to Change, step 7's grep scope (Makefile, validate.yml, test files, design.md, `.agent/knowledge`, skills) does not name `docs/`, and the Design Picture line says only `docs/design.md` changes. Reword those lines (installed from PyPI, `repos-manifest==<pin>`), add the file to Files to Change and the Design Picture line (`docs/manifest/design.md#installing-the-tool`), and run the final "git tag"/"not on PyPI"/"until the tool is" grep over the whole tree, not the listed folders only.
+2. **[Principle alignment: Test what breaks] low** — The real-pip migration case (6c) starts from a git-tag copy at 0.2.0. Every existing machine holds the git-tag copy at 0.1.0 with a stamp at the old pin, and reaches 0.2.0 through `make setup`'s stamp route (pin newer than stamp, probe: version != pin, keep, plain install). That is acceptance line 2's real path and is covered only by the stub probe case. Add a real-pip case (or extend 6c): `pip install git+https://github.com/rolker/repos-manifest@v0.1.0`, stamp older than a 0.2.0 pin, run the stamp target; expect 0.2.0 with no `direct_url.json`, then a second run that calls no pip.
+3. **[File targeting] low** — Step 7 names `docs/design.md` line 632, but the install spec `git+https://github.com/rolker/repos-manifest@v<version>` is on line 630 of the same sentence (629-632). Reword the whole sentence, lines 629-632.
+
+### Summary
+
+All five findings of the first review are addressed, and the probe rule, CI, test and register-row changes check out against the source. One more stale current-state statement was missed: the manifest part's design says the pin is a git tag until the tool is a package, which breaks acceptance line 4. The plan is ready for implementation with the three actions below done during implementation; none changes scope or approach.
+
+### Recommended Actions
+
+- [ ] Reword `docs/manifest/design.md` lines 701-705 (installed from PyPI at the pin), list it in Files to Change and the Design Picture line, and run the final stale-text grep over the whole tree.
+- [ ] Add a real-pip case for the 0.1.0 git-tag copy moved to the PyPI 0.2.0 copy through the stamp route (`make setup`'s), then a no-pip second run.
+- [ ] In step 7, reword `docs/design.md` lines 629-632 as one sentence (the `git+...@v<version>` spec on line 630 included).
