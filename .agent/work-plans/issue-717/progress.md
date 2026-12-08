@@ -69,3 +69,11 @@ issue: 717
 **Decision**: proceed
 
 The review's actions go to plan-task as they are. Its one question (also skip card-only checks, those with needs: card and no model, when the probe fails?) is answered by the issue's own words: "Model checks are skipped with that reason". Card-only checks are left as they are, as the review recommends. This is listed for the owner's veto.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 10:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-717/plan.md` at `c9b47337`
+
+Model checks are skipped, with the probe's first output line as the reason, when the card probe fails (nonzero exit or no number). An empty card command stays "not busy", and card-only checks are left as they are (host decision). Tests, sit-rep reason, knowledge doc, settings example and design section change with it.
