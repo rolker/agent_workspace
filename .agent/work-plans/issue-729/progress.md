@@ -140,3 +140,13 @@ The plan is well grounded and its code citations hold, but its folder refusal co
 - [ ] Hook and PR-body check use a read-only lookup that creates nothing (finding 4).
 - [ ] Refuse a relative value in both setting places (finding 5).
 - [ ] Knowledge note states the hook covers workspace commits only, and that a private repository folder should ignore `clones/` (finding 6).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: three must-fixes; revise is a host token at plan)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review's three must-fixes and three directions. (1) Owner, verbatim: "yes, add that sentence, but don't refuse git repos in case I decide to use a private repo". Refuse only a folder inside the workspace's repository or a registered project's repository, worktrees included (compare git-common-dir); accept a folder that is its own repository or inside an unrelated one; tests and Context follow the design sentence in 121c0250 (now on origin/feature/issue-723). (2) Host decision, for the owner's veto: this issue does not wait for #393. #393's first pull request does not touch the settings scripts; its second does, and whichever lands second rebases. Say so in the plan. (3) Keep the commit-message check: add default_install_hook_types: [pre-commit, commit-msg] and the setup recipes that install hooks, with a test that the commit-msg hook is installed. Directions 4 to 6 as the review gives them.
