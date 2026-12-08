@@ -369,3 +369,17 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #732 at `a0d5cb0`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) A worktree branched before this change still runs the old git-tag recipe against the shared venv and stamp: its `make install-repos-manifest` (or a `make setup` before main's) installs tag v0.2.0 (it exists) and writes the shared stamp, so main's next `make setup` keeps the git copy. Same release, tool works, and main's own `make install-repos-manifest` heals it; worth a line in the PR or the Makefile comment (Codex rated must-fix; lowered: no functional break) — `Makefile:300`
+- [ ] (suggestion) `real_state` runs `.venv/bin/repos-manifest --version` outside `real_env`, so a caller's PYTHONPATH or user site could shadow the installed package in the real-pip checks; run it under `real_env` like the install — `.agent/scripts/tests/test_repos_manifest_install.sh:678`
