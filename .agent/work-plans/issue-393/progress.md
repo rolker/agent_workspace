@@ -129,3 +129,13 @@ The split, approach shape and test plan are sound, but the plan's two new write 
 - [ ] Name how `records_root` maps a checkout to its registered project.
 - [ ] Pick the outside layout's shape so the records gate checks it, or state and test the new shape check.
 - [ ] Say the `.git/info/exclude` write is idempotent and what happens when the clone is absent.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the plan review found must-fixes; revise is a host token at plan)
+**After**: plan
+**Decision**: revise
+
+Revise the plan per the Plan Review's six must-fixes and its directions, and the minor point: state the write rule for each records combination and test each refusal and pass in test_records_write_gate.sh; say what stands in for the plan SHA for untracked records and state plainly that a project with untracked or outside records cannot merge through merge_pr.sh until #727, dropping or re-aiming the contradictory merge test; add _bookkeeping.sh and progress_read.py to the callers; name the right refusal suites and keep project_setting.sh's exit 3 contract; say how records_root finds a checkout's registered project; keep .agent/work-plans/issue-N/ inside the outside path or state and test a new shape check; say the .git/info/exclude write is idempotent and what it does with no clone. The host's three directions from the previous dispatch stand.
