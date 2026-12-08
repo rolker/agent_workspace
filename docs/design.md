@@ -760,11 +760,12 @@ Status: `decided`
   `_resolve_work_plans_dir.sh`), and every script path to a timeline goes through it:
   `resolve_work_plans_dir`, `progress_append.sh`, each `review_progress.sh` subcommand that takes or
   builds a records path (`round`, `persist`, `sources`, `findings`, `check`, `plan-sha`),
-  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`) and `merge_pr.sh`'s gate lookup (an
+  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`), `worktree_create.sh --workflow`'s
+  scaffold (issue 393) and `merge_pr.sh`'s gate lookup (an
   owning package pull request's read of the committed copy passes the gate's checkout rule,
   `issue_checkout_guard`, on the checkout itself). It
-  does not cover a file an agent opens directly, the sit-rep's survey (it reads each listed checkout's
-  `progress.md` with `progress_read.py` directly), or `worktree_create.sh --workflow`'s scaffold (#393).
+  does not cover a file an agent opens directly or the sit-rep's survey (it reads each listed checkout's
+  `progress.md` with `progress_read.py` directly).
   A write that changes a timeline (an entry, its commit, a ticked box) is refused unless the file it
   writes, every symlink resolved, sits at the place its path names in the issue's own checkout,
   wherever the command runs; reads are not (issue 437): the gate's `--write`
@@ -864,12 +865,16 @@ says nothing, which is what every reader does today, and the zero-footprint prop
 Three mechanisms would do it, each built by #393:
 
 1. One lookup, "where are the records for this project and issue", fed by the settings file and used
-   by every reader and writer. Today each one writes the path out itself: `dispatch_phase.sh` (lines
-   555, 601, 603, 665, 940: the round count, the exit contract, `--check-exit` and `next`, which is
-   what a resumed session reads), `merge_pr.sh` (848-995, 1280-1459: the gate's lookup and its `Merge`
-   entry), `review_progress.sh` (140, 306, 350) and `progress_append.sh` (107). `_resolve_work_plans_dir.sh` is
-   the nearest lookup that exists, and `cross_model_review.sh --work-plans-dir` already feeds it an
-   override. The seven skills that cite the path follow it.
+   by every reader and writer. Built in part (issue 393, first pull request): `records_root` in
+   `_resolve_work_plans_dir.sh`, with `records_dir` and `records_file` on it, is the one place that
+   names the path, and `resolve_work_plans_dir`, `progress_append.sh`, `review_progress.sh` (`round`,
+   `persist`), `dispatch_phase.sh` (the round count, the implement task, the exit contract,
+   `--check-exit` and `next`, which is what a resumed session reads) and `worktree_create.sh
+   --workflow` ask it. Its answer is still the issue checkout's top for every project; reading the
+   settings file is the second pull request of issue 393. `merge_pr.sh` (848-995, 1280-1459: the gate's
+   lookup and its `Merge` entry) reads the committed copy by its path inside the pull request's
+   checkout, which only (location, tracking) = (project, project) records have; `cross_model_review.sh
+   --work-plans-dir` feeds the lookup an override. The seven skills that cite the path follow it.
 2. The merge gate's "same reviewed state" rule (`_bookkeeping.sh`, shared with `review_progress.sh
    sources`) reads the record from where it lives and checks the project commit the entry names, so the
    walk changes repository.
@@ -1559,6 +1564,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-07 | Rules | New row: every script in `.agent/scripts/` has a header per `.agent/knowledge/script_header_convention.md`, checked by the `script-header-check` hook (`generate_script_reference.sh --check`); the script reference becomes generated from the headers in part 2 | #711 | 1611 |
 | 2026-12-07 | Decision register | Docs drift (#402 part 2), from the 2026-10-27 audit: all 24 Re-examined cells set to `yes 2026-12-07`, each standing checked against its ADR and the code; no Standing value changed, only wording: 0001 says accepted ADRs are superseded rather than edited, beyond what ADR-0008 permits; 0006 notes (2026-12) that the Gemini CLI adapter was retired in #661 and Codex and `agy` read `AGENTS.md` directly, its Section now Instruction layers; 0009 notes (2026-12) that repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version`, not listed in `requirements.txt`, its Section now Registry and adapters; 0011's Standing says `--project` selects a registered project by name, and without it `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder, notes the `register_project.sh` type-detection gap, and says a `ros2_colcon` project's build and test come from colcon, not its settings file; 0017 says it is scoped by ADR-0022; 0021 notes (2026-12) that the script also takes the manifest setup options (#503, #615, #625). No section grows | #402 | 1612 |
 | 2026-12-07 | Rules | Issue 711 part 2: every script has its header, the pending list is gone, and `script_reference.md` is generated from the headers, so the script-header row loses its pending-list trigger and its "until part 2" sentence; the hook runs on every commit (`always_run`), so a commit that only deletes a script is checked too. The header lines the scripts gained move the line citations of Registry and adapters (`register_project.sh`, Table 1, the no-branch list) and of the records passage (`progress_append.sh`), re-derived from the code; the `merge_pr.sh` citations of the records passage were already off on main and are left for a docs-drift pass | #711 | 1613 |
+| 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1621 |
 
 ## Glossary
 
