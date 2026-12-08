@@ -214,3 +214,25 @@ Suites run (each on its own):
 - No script under `.agent/scripts/` changed (only suite files and the Makefile), so no further suites; `test_ros2_colcon.sh` and `test_script_tests_hook_scope.sh` name the pin file but test neither changed line, left to CI.
 
 Leftover: the scratchpad experiment venv `/tmp/claude-1000/s/735525624232/scratchpad/tmp.NB6CFUFIWo` could not be removed (the delete was denied by the permission system).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-724 at `137fd95a`
+**Base**: main
+**Depth**: Deep (reason: 200+ changed lines outside the work plan; CI workflow touched)
+**Must-fix**: 1 | **Suggestions**: 3
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Deviation from plan step 2 checked: a live editable copy at the pin's version answers force. A real pip 24.0 shows that a plain `pip install repos-manifest==0.2.0` over an editable 0.2.0 keeps the editable copy (its .pth file and dist-info are unchanged), and that `--force-reinstall` replaces it with the index copy (no .pth file, no direct_url.json). The rule is right, and real-pip case (e) covers it. Probe rule otherwise sound.
+
+Verified: test_repos_manifest_install.sh 67 passed, 0 failed (the real-pip cases ran, none skipped); test_validate_workflow.sh 32 passed, 0 failed; yamllint clean on validate.yml; docs/design.md change-log line count 1616 matches the file. pre-commit's suite hook failed 4 of 73 suites (test_ros2_colcon, test_register_project, test_register_session_root, test_done_not_closed_unit). test_ros2_colcon and test_done_not_closed_unit fail the same way (8 FAILs each) in the main checkout. The other two were not compared against main, but they fail on the same tool-route registration steps as test_ros2_colcon, which points to the same cause: the main checkout's .venv holds a stale editable repos-manifest 0.1.0 from the removed tools/ copy. That is machine state, not this branch.
+
+### Findings
+- [ ] (must-fix) Real-pip cases run pip with the caller's pip config, environment and cache (PIP_CONFIG_FILE, PIP_INDEX_URL, PIP_TARGET, ~/.cache/pip), so the header's "nothing outside them is touched" is untrue and a mirror or target setting changes or fails the "from PyPI" cases; isolate pip in real_make/real_pip or narrow the claim (Codex, Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:589-595,50-51`
+- [ ] (suggestion) Probe compares the version as text, so a copy pip counts as matching ==<pin> (0.2.0+local, 0.2.0.0) answers keep and stays (Codex reproduced it); a known text-compare choice, edge case — `Makefile:281`
+- [ ] (suggestion) Real-pip network handling: no `command -v curl` (missing curl reads as "unreachable" and FAILs under CI), curl without -f counts an HTTP error page as reachable, the git clone and pip's git clones have no overall deadline, and real_pip discards pip's output on failure (Gemini, Codex, Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:588,594,725`
+- [ ] (suggestion) Case (e) does not assert that the `__editable__*repos_manifest*.pth` file is gone after the force reinstall (verified by hand that it is) — `.agent/scripts/tests/test_repos_manifest_install.sh:731`
