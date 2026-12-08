@@ -668,3 +668,18 @@ Checked 0b751737 by running the script before it (0b751737^) and after it on the
 - test_user_tier_guard.sh: 72 passed, 0 failed
 - test_design_anchors.sh: 82 passed, 0 failed
 - test_skill_paths.sh: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 17:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #736 at `a01e393e`
+**Depth**: Deep (reason: fix-round re-review of the whole diff, security-relevant private-source guard; no cold read and no cross-model: the fix round is one function and its docs, read line by line, and nothing in it warrants an outside read)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked check_holds (46e23211): it compares the resolved private folder against the cached TREES only (each root's folder and each worktree of its repository), with no git call of its own; load_trees has already run in check_location, so its cost is one phys and a string compare per line. Valid folders pass: the default under ~/.local/share holds no root; a folder beside a checkout holds none; a private repository of its own, and a clone under clones/, are no registered roots, so neither they nor their worktrees are in TREES (test "a repository under clones/ that is no registered root: accepted"). The reviewer's sandbox case is caught: a project worktree in the private folder with a link into it is refused by path and add, nothing written; a registered root in the private folder is refused. A refusal after mkdir -p leaves no new folder, since a folder that holds a checkout already exists. check_links's pass over targets inside the private folder is now safe: such a target lies in no checkout (check_location) and the folder holds none (check_holds). Docs (private_research.md, design.md refusal sentence and the #729 change-log row) match the code; `wc -l docs/design.md` is 1700, equal to the row's count. Diff since the last review (88f1949c..a01e393e) touches only these five files; no regression found. Suites run, each on its own: test_private_folder (141 passed, 0 failed), test_design_anchors (82 passed, 0 failed). shellcheck --severity=warning clean on private_folder.sh.
+
+### Findings
+- [ ] No issues found. LGTM.
