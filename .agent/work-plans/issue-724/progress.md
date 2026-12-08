@@ -111,3 +111,13 @@ The approach is sound: the keep rule rests on a real PyPI install, the migration
 - [ ] Rewrite the test file's "Hermetic"/"no network" header lines and gate the real-pip section on a short reachability check so offline runs SKIP fast.
 - [ ] Note in the PR body why a PyPI copy at another version is keep, not force (departure from the issue review's note).
 - [ ] In step 7, place the new row in the Change log table (`docs/design.md#change-log`) with its line count.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 13:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan: needs-work with a must-fix; all five findings are mechanical, none changes scope)
+**After**: plan
+**Decision**: revise
+
+Revise the plan for all five findings of the Plan Review: F1 add test_validate_workflow.sh (EXPECTED_INSTALL and the mutation cases' match pattern) and run it; F2 reword the ADR-0009 Decision register row in docs/design.md; F3 rewrite the suite header and add a fast reachability check so an offline run skips at once; F4 explain in the PR body why a PyPI copy at another version is kept; F5 put the new dated row in the change-log table.
