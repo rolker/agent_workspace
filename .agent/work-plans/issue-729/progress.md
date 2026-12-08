@@ -276,3 +276,24 @@ Lead checks (codex findings judged; no earlier review entries read): `default_st
 - [x] (suggestion) knowledge note and script header say binary file content is not scanned (a textconv driver's text is), only its path; test — `.agent/knowledge/private_research.md`
 
 Suites (each on its own): test_check_private_sources 27 passed, 0 failed; test_private_folder 77 passed, 0 failed; test_gh_create_pr PASS 120 FAIL 0; test_gh_create_issue PASS 94 FAIL 0; test_project_registry 431 passed, 0 failed; test_project_file 916 passed, 0 failed; test_skill_paths 298 passed, 0 failed; test_script_tests_hook_scope 505 passed, 0 failed; test_generate_script_reference 72 passed; test_design_anchors 82 passed; test_adapter 267; test_capture 41; test_ci_wait_setting 50; test_discover_governance 32; test_dispatch_phase 244; test_fresh_clone_no_project 26; test_merge_pr_gate 259; test_merge_pr 187; test_merge_pr_skill 138; test_package_issue_loop 228; test_precommit_hook_path 27; test_project_documents 204; test_project_integration_audit 286; test_pr_status 3; test_register_project 456; test_ros2_colcon 1878; test_session_start_layer 74; test_sitrep_checks 312; test_sitrep_root 94; test_status_line 78; test_user_tier_guard 72; test_validate_workspace_stale 126; test_worktree_create PASS 113 FAIL 0; test_worktree_enter_stderr 35; test_worktree_main_root 250; test_worktree_remove 151 — all 0 failed. test_ros2_colcon_test_limits failed 2 TSTP checks when run as a background job (no job control); rerun in the foreground: 268 passed, 0 failed, 1 skipped.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-729 at `3c18f7ce`
+**Base**: origin/main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 3 | **Suggestions**: 4
+**Round**: 2 | **Ship**: continue — round 2: 3 must-fix is high; all three are mechanical
+
+### Findings
+- [ ] (must-fix) PR check misses the implicit head branch: with no `--head`, the current branch name (pushed and shown on the PR) is never scanned; add `git branch --show-current` to the checked text, and say in the knowledge note that a plain `git push` is not checked — `.agent/scripts/gh_create_pr.sh:199`, `.agent/scripts/_gh_create_args.sh` gh_private_check
+- [ ] (must-fix) `add` appends to a list whose last line has no newline, merging two entries into one wrong line so both names stop matching (is-private and scan); add the newline when missing, and a test — `.agent/scripts/private_folder.sh` add
+- [ ] (must-fix) scan fails open: a grep error (status 2) gives empty output, read as clean, and the pattern generator's status is lost in the process substitution; tell no-match (1) from error (>1) and exit 2 on error, with a test — `.agent/scripts/private_folder.sh` scan
+- [ ] (suggestion) research: the private check runs before the scope is resolved, so `--scope workspace` from a project session reads and records the project's list and folder, not the workspace's; resolve the target root first (Adding research step 1, Ingesting a URL step 3) — `.claude/skills/research/SKILL.md:318`
+- [ ] (suggestion) inspiration-tracker's is-private comment omits exit 3 (public) — `.claude/skills/inspiration-tracker/SKILL.md`
+- [ ] (suggestion) with jq missing, gh_create_issue's `--recover` refusal says the file is not JSON; name jq instead — `.agent/scripts/_gh_create_args.sh` gh_private_check
+- [ ] (suggestion) the plan's leak test was recorded without running brainstorm or the owner-approval path for derived text; run and record both — `.agent/work-plans/issue-729/progress.md`
