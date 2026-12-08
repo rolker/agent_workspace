@@ -576,3 +576,19 @@ None.
 **Decision**: address
 
 S1 (test_repos_manifest_install.sh:614): timeout -k 10 180, with a comment that a cancelled run's leftovers end at the deadline. S2 (:661 and :688): run python3 -m venv in mk_real_ws and the ensurepip check as python3 -I.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #732 at `56c24283`
+**Addressed**: Integrated Review at `8972f88` (2026-12-08 15:06 -05:00)
+**Commits**: c6fa52fa, 56c24283
+
+### Actions
+- [x] S1: the real-pip deadline is `timeout -k 10 180`; the comment says a cancelled run's leftovers end at the deadline (at most 190 s) — `.agent/scripts/tests/test_repos_manifest_install.sh:614`
+- [x] S2: `mk_real_ws` runs `python3 -I -m venv`, and the ensurepip check runs `python3 -I -c 'import ensurepip'` — `.agent/scripts/tests/test_repos_manifest_install.sh:664,691`
+
+### Checks
+- `bash .agent/scripts/tests/test_repos_manifest_install.sh`: test_repos_manifest_install: 73 passed, 0 failed (real pip cases ran)
