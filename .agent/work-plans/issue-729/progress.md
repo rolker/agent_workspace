@@ -202,3 +202,13 @@ The revision resolves every earlier must-fix, and its pre-commit claims hold whe
 - [ ] Validate checks `INSTALL_PYTHON` in `commit-msg` as well (finding 2).
 - [ ] Rebase onto main and update Context (finding 3).
 - [ ] Knowledge note states the scan reads the current root's list only, or scan all roots' lists (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: plan review ready, no must-fix)
+**After**: plan
+**Decision**: proceed
+
+Implementation takes the Plan Review's four findings as directions: (1) also refuse by resolved path (pwd -P) under the workspace's top level and each registered root's folder, with a test for a separate repository nested inside the workspace's work tree; (2) validate_workspace.py checks the interpreter path in hooks/commit-msg too; (3) rebase onto main first (PR #725 merged); (4) host decision: the scan reads every registered root's private list, not only the current root's, so a name private to one root is not committed from another.
