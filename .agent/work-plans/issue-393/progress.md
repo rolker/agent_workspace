@@ -312,3 +312,25 @@ Suites run, each on its own:
 - test_user_tier_guard.sh: 69 passed, 0 failed
 - test_user_tier_install.sh: 358 passed, 0 failed
 - test_validate_workspace_stale.sh: 126 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-393 at `bb2d9ba6`
+**Base**: main
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 4 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Scope: pull request 1 of the plan (the lookup, callers moved, no path change). Lead check: records_root returns the same git toplevel every caller built before, so no records path changes for the workspace or any project; the one change is the --workflow scaffold, and the must-fix items are all there. test_resolve_work_plans_dir.sh (35 passed) and test_records_write_gate.sh (68 passed) run by the lead.
+
+### Findings
+- [ ] (must-fix) --workflow scaffold now lands in the owning checkout and `cat >` truncates an existing progress.md when the owning branch already has a timeline; write it only when absent (codex) — `.agent/scripts/worktree_create.sh:1300`
+- [ ] (must-fix) the scaffold writes a timeline through records_file (read gate) without `records_path --write`, so a symlinked progress.md can be followed and truncated; gate the write before mkdir/cat (codex) — `.agent/scripts/worktree_create.sh:1290`
+- [ ] (must-fix) a package worktree with only sibling repositories plus --workflow now fails in issue_checkout_of after rollback was disarmed (trap cleared at 1217): exit 1 with the worktree left behind, blocking a retry; check for an owning checkout before creating anything, or keep the old success path (codex) — `.agent/scripts/worktree_create.sh:1289`
+- [ ] (must-fix) the scaffold fix has no test: add one in a package worktree (owning checkout gets progress.md, existing timeline kept, sibling-only case) (lead) — `.agent/scripts/worktree_create.sh:1286`
+- [ ] (suggestion) plan step 3 says every literal records-path build moves onto the lookup; merge_pr.sh still builds `.agent/work-plans/issue-N/progress.md` itself (1105, 1304-1316, 1386-1396, 1515-1538); design.md explains why, so name the deviation in the PR or take the relative path from the lookup (codex) — `.agent/scripts/merge_pr.sh:1105`
+- [ ] (suggestion) cmd_handoff prints worktree=/task= before records_file for the exit contract can refuse, leaving a partial handoff; resolve the file first and reuse it for the round count (codex) — `.agent/scripts/dispatch_phase.sh:621`
