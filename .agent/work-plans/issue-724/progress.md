@@ -121,3 +121,11 @@ The approach is sound: the keep rule rests on a real PyPI install, the migration
 **Decision**: revise
 
 Revise the plan for all five findings of the Plan Review: F1 add test_validate_workflow.sh (EXPECTED_INSTALL and the mutation cases' match pattern) and run it; F2 reword the ADR-0009 Decision register row in docs/design.md; F3 rewrite the suite header and add a fast reachability check so an offline run skips at once; F4 explain in the PR body why a PyPI copy at another version is kept; F5 put the new dated row in the change-log table.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:30 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-724/plan.md` at `1655a48e`
+
+Revision after the plan review: F1 adds test_validate_workflow.sh (new EXPECTED_INSTALL, mutation patterns, run in step 8); F2 rewords the ADR-0009 Decision register row; F3 rewrites the suite header and gates the real-pip section on a fast reachability check; F4 records in Open Questions that the PR body must explain why a PyPI copy at another version is kept; F5 puts the dated row in the Change log table with Section "Registry and adapters, Decision register" and line count.
