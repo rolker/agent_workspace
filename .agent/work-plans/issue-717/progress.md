@@ -341,3 +341,20 @@ Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks 
 - `test_done_not_closed.sh`: === Results: 52 passed, 0 failed ===
 - `test_script_tests_hook_scope.sh`: test_script_tests_hook_scope: 489 passed, 0 failed
 - `test_sitrep_background.sh`: Results: 122 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 10:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-717 at `3ecd5e42`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; all five round-2 findings verified fixed
+
+Scope: the round-2 findings and the fix diff cc1694d7..3ecd5e42 (acc72519, bf5e4b54, f4fb96cd, e60c3d79, 5594c1fe). Cross-model: skipped (round-3 convergence check, per handoff). Checked: probe_card's cut rule now matches the runner's own (124 or 137 and RB_MS >= limit, as at line 923); BG_CARD_PROBE_TIMEOUT is clamped to 1..30 and documented beside BG_KILL_GRACE/BG_START_FLOOR; the first-non-blank reason reads stdout then stderr (last unterminated line included); the PATH farm skips relative entries and taken names. shellcheck --severity=warning clean on both changed scripts; test_background_checks.sh: 331 passed, 0 failed (run in this review).
+
+### Findings
+- [ ] No issues found. LGTM.
