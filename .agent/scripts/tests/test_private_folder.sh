@@ -256,6 +256,29 @@ run "$WS" is-private example-appended
 check "the added entry matches" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
 mv "$LIST.keep" "$LIST"
 
+echo "TEST: add holds a lock across its read, duplicate check and append"
+if command -v flock >/dev/null 2>&1; then
+    LOCKF="$(dirname "$LIST")/.private_list.lock"
+    before_list="$(cat "$LIST")"
+    # Another add holds the lock: this one waits, then refuses, writing nothing.
+    RC=0
+    OUT="$(cd "$WS" && flock -x "$LOCKF" \
+        env HOME="$FAKE_HOME" PRIVATE_LIST_LOCK_WAIT=1 bash "$PF" add source example-locked 2>&1)" || RC=$?
+    check "add while another add holds the lock: refused, exit 2" \
+        "$([[ $RC -eq 2 && "$OUT" == *"holds the lock"* ]]; echo $?)" "rc=$RC out=$OUT"
+    check "nothing written while the lock was held" "$([[ "$(cat "$LIST")" == "$before_list" ]]; echo $?)"
+    # Eight adds of one entry at once write it once.
+    for _ in 1 2 3 4 5 6 7 8; do
+        (cd "$WS" && HOME="$FAKE_HOME" bash "$PF" add source example-race) &
+    done
+    wait
+    check "eight adds of one entry at once: one line" \
+        "$([[ "$(grep -ci '^source example-race$' "$LIST")" -eq 1 ]]; echo $?)" "$(grep -ci 'example-race' "$LIST")"
+    check "the lock file is mode 600" "$([[ "$(stat -c %a "$LOCKF")" == 600 ]]; echo $?)" "$(stat -c %a "$LOCKF")"
+else
+    echo "  SKIP: no flock here, so add runs unlocked"
+fi
+
 echo "TEST: add refuses a list that is a symbolic link"
 mv "$LIST" "$LIST.real"
 ln -s "$WS/linked_list" "$LIST"

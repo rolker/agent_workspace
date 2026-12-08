@@ -474,7 +474,7 @@ Lead checks: the hook split leaves every other hook at the pre-commit stage only
 - [x] (suggestion) check_links does not follow a linked directory, so a two-level chain (a link to an outside folder holding a link into a checkout) passes; needs such a chain set up — `.agent/scripts/private_folder.sh:272`
 - [x] (suggestion) Pass --ignore-submodules=none to the staged diffs so diff.ignoreSubmodules=all or a .gitmodules ignore=all cannot hide a gitlink path (not reproduced here) — `.agent/scripts/check_private_sources.sh:105`
 - [x] (suggestion) The auto-added parent reference is printed before the scan; local output only — `.agent/scripts/gh_create_issue.sh:318`
-- [ ] (suggestion) private_folder.sh add has no lock across read, duplicate check and append; concurrent adds can duplicate an entry — `.agent/scripts/private_folder.sh:388`
+- [x] (suggestion) private_folder.sh add has no lock across read, duplicate check and append; concurrent adds can duplicate an entry — `.agent/scripts/private_folder.sh:388`
 
 ## Checkpoint
 **Status**: complete

@@ -25,7 +25,9 @@
 #       `public` records the owner's public answer; it is refused for a
 #       name the list holds as private. Creates the folder and the list
 #       (umask 077). Prints nothing. Refuses a list that is a symbolic link
-#       (it could point into a checkout).
+#       (it could point into a checkout). One add runs at a time (a flock
+#       on <folder>/.private_list.lock, waiting PRIVATE_LIST_LOCK_WAIT
+#       seconds, default 10; unlocked where flock is missing).
 #   private_folder.sh scan
 #       Read text on stdin and exit 1 when a line names a `source` entry of
 #       any root's list on this machine (the workspace's and every
@@ -402,6 +404,22 @@ case "$CMD" in
         check_location "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
         check_links "$folder"
+        # One add runs at a time: the read, the duplicate check and the
+        # append hold an exclusive flock on $folder/.private_list.lock (fd
+        # 9, released on exit), so two adds of one entry write it once. It
+        # waits PRIVATE_LIST_LOCK_WAIT seconds (default 10), then refuses
+        # having written nothing. Without flock (macOS by default) the add
+        # is unlocked. The lock file is never removed: removing it while
+        # another add has it open would let a third lock a new file.
+        lock="$folder/.private_list.lock"
+        if command -v flock >/dev/null 2>&1; then
+            [[ ! -L "$lock" ]] \
+                || die "refusing to use $lock: it is a symbolic link (remove it)"
+            (umask 077 && : >> "$lock") 2>/dev/null || die "cannot open the lock $lock"
+            exec 9>>"$lock" || die "cannot open the lock $lock"
+            flock -x -w "${PRIVATE_LIST_LOCK_WAIT:-10}" 9 \
+                || die "another add holds the lock $lock; try again"
+        fi
         # A link could point the list into a checkout, past check_location.
         [[ ! -L "$folder/$LIST_NAME" ]] \
             || die "refusing to write $folder/$LIST_NAME: it is a symbolic link (make it a plain file in the private folder)"
