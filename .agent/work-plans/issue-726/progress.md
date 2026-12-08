@@ -73,3 +73,11 @@ issue: 726
 **Decision**: proceed
 
 The plan takes the Issue Review's rows: home_repo is its own key outside the records group; a name-to-checkout lookup with refusals (folder missing, not a git repository, no manifest layout, value not a bare folder name) and tests; the single-repository case decided and tested; the bend of "a session works only under its root" named in the design. Sequencing: #393 (records lookup) is implementing its first pull request in the same files; the plan builds on that lookup, and the host holds implementation until #393's first pull request merges, then rebases this branch on main.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-726/plan.md` at `7fc3a94d`
+
+New key `home_repo` (bare folder name, outside the records group, refused on single_project) and a lookup `records_home_root [dir]` in `_resolve_work_plans_dir.sh` that resolves the name through the existing `adapter repos` verb and refuses, naming the setting, when unset on a non-git root, not found, ambiguous, or not a git top; plus `list` line, onboarding question and design edits. Implementation waits for #393 PR 1; the plan lists what it expects from it.
