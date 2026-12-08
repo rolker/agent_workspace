@@ -334,3 +334,38 @@ Scope: pull request 1 of the plan (the lookup, callers moved, no path change). L
 - [x] (must-fix) the scaffold fix has no test: add one in a package worktree (owning checkout gets progress.md, existing timeline kept, sibling-only case) (lead) — `.agent/scripts/worktree_create.sh:1286`
 - [x] (suggestion) plan step 3 says every literal records-path build moves onto the lookup; merge_pr.sh still builds `.agent/work-plans/issue-N/progress.md` itself (1105, 1304-1316, 1386-1396, 1515-1538); design.md explains why, so name the deviation in the PR or take the relative path from the lookup (codex) — `.agent/scripts/merge_pr.sh:1105`
 - [x] (suggestion) cmd_handoff prints worktree=/task= before records_file for the exit contract can refuse, leaving a partial handoff; resolve the file first and reuse it for the round count (codex) — `.agent/scripts/dispatch_phase.sh:621`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-393 at `494a56de`
+**Addressed**: Local Review (Pre-Push) at `bb2d9ba6` (2026-12-08 14:47 -05:00)
+**Commits**: ebb3c232, b1e11969, d5310dc0, 494a56de
+
+### Actions
+- [x] --workflow scaffold writes progress.md only when absent; an existing timeline on the owning branch is kept with a note — `.agent/scripts/worktree_create.sh` (scaffold block)
+- [x] the scaffold passes `records_path --write` on progress.md before mkdir/cat, so a symlinked progress.md is refused — `.agent/scripts/worktree_create.sh` (scaffold block)
+- [x] --workflow on a project worktree with no issue checkout (a sibling-only package worktree, or more than one entry on feature/issue-N) is refused before anything is made, by the same rule as issue_checkout_of — `.agent/scripts/worktree_create.sh` (project REPO_LINES block)
+- [x] tests in a package worktree (case 18): owning checkout gets progress.md, existing timeline kept, symlinked progress.md refused with its target untouched, sibling-only refused with nothing made and still made without --workflow — `.agent/scripts/tests/test_package_issue_loop.sh`
+- [x] merge_pr.sh's own repository-relative records path named as a deviation in plan step 3 (why, and that step 9 changes it) — `.agent/work-plans/issue-393/plan.md`
+- [x] cmd_handoff resolves records_file before printing anything and reuses it for the round count; test (case 19) shows a refusal leaves stdout empty (it failed on the old code) — `.agent/scripts/dispatch_phase.sh`, `.agent/scripts/tests/test_package_issue_loop.sh`
+
+### Suites
+- test_package_issue_loop.sh: 235 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_worktree_create.sh: PASS: 113, FAIL: 0
+- test_ros2_colcon.sh: 1878 passed, 0 failed, 0 skipped
+- test_review_code_convergence.sh: 54 passed, 0 failed
+- test_sitrep_carried.sh: 78 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_precommit_hook_path.sh: 19 passed, 0 failed
+- test_user_tier_guard.sh: 69 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_project_registry.sh: 423 passed, 0 failed
+- test_validate_workspace_stale.sh: 126 passed, 0 failed
+- test_user_tier_install.sh: 358 passed, 0 failed
