@@ -185,3 +185,11 @@ The revision addressed every earlier action, but the opt-out it was told to use 
 The host checked finding 1 against the code: settings_get (.agent/scripts/_settings.sh) returns 1 on an empty value, so background_checks.sh falls back to nvidia-smi exactly as for an unset key. It holds.
 
 The host's decision, listed for the owner's veto, replaces the "empty value" decision of the previous checkpoint: the opt-out is background_card_command=none (the same word background_checks=none uses). With none, no card probe runs, the card is taken as not busy, and model checks run. probe_card's currently unreachable "is empty" branch becomes the none branch (no dead branch left), with a test. Update plan steps 1, 2 and 5, the Design Picture section, Open Questions, settings.local.example and background_checks.md to match. Everything else from the previous checkpoint stands (an unset key's nvidia-smi probe failing, exit 127 included, skips model checks; card-only checks unchanged).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 09:45 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-717/plan.md` at `b4f65730`
+
+Revised per the Plan Review and Checkpoint: an empty background_card_command reads as unset (settings_get returns 1), so the opt-out is unreachable. The opt-out is now `background_card_command=none` (no probe, card not busy, model checks run). probe_card's unreachable "is empty" branch becomes the `none` branch, with a test. Steps 1, 2, 5, 6, the Design Picture, Open Questions, Files and Consequences text updated; settings.local.example also notes an empty value is read as unset. No text still describes the empty-value opt-out.
