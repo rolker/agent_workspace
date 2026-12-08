@@ -346,3 +346,26 @@ Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases
 **Decision**: publish
 
 Round 3 convergence check approved with no findings; publish.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 14:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #732 at `a0d5cb0`
+**Sources**: 2 (Local Review (Pre-Push) @ `37a61f39` (covers a0d5cb0 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no conversation comments and no inline comments; no Copilot review was requested (ci_wait is `never`). No check ran on the head: `validate.yml` runs on push to main, on a schedule and by hand, never on a pull request.
+
+The local timeline holds three pre-push rounds. Round 1 (`137fd95a`) had one must-fix and three suggestions, and round 2 (`f2f2ec58`) had two suggestions; every one is ticked, with its fix commit named in the Implementation entries. Round 3 (`37a61f39`) is approved with no findings, and the only change since it is `progress.md` (bookkeeping). `review_progress.sh sources` returns no open local findings and no dropped entries.
+
+Carried as a note, not a finding: round 3 observed that a git proxy set only in the caller's gitconfig no longer reaches the editable case's clone, so that case would FAIL rather than SKIP on such a machine. The failure is loud, not silent, and HTTPS_PROXY still applies; the reviewer chose not to file it.
+
+### Findings
+None open.
+
+### False positives
+None.
