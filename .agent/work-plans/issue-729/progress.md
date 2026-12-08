@@ -296,4 +296,34 @@ Suites (each on its own): test_check_private_sources 27 passed, 0 failed; test_p
 - [x] (suggestion) research: the private check runs before the scope is resolved, so `--scope workspace` from a project session reads and records the project's list and folder, not the workspace's; resolve the target root first (Adding research step 1, Ingesting a URL step 3) — `.claude/skills/research/SKILL.md:318`
 - [x] (suggestion) inspiration-tracker's is-private comment omits exit 3 (public) — `.claude/skills/inspiration-tracker/SKILL.md`
 - [x] (suggestion) with jq missing, gh_create_issue's `--recover` refusal says the file is not JSON; name jq instead — `.agent/scripts/_gh_create_args.sh` gh_private_check
-- [ ] (suggestion) the plan's leak test was recorded without running brainstorm or the owner-approval path for derived text; run and record both — `.agent/work-plans/issue-729/progress.md`
+- [x] (suggestion) the plan's leak test was recorded without running brainstorm or the owner-approval path for derived text; run and record both — `.agent/work-plans/issue-729/progress.md`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-729 at `1c45cce3`
+**Addressed**: Local Review (Pre-Push) at `3c18f7ce` (2026-12-08 15:44 -05:00)
+**Commits**: 0abd886c, 544a3403, bd3de136, 9af1d895, 5a92be85, 1c45cce3
+
+### Actions
+- [x] (must-fix) gh_create_pr.sh checks the current branch's name when no `--head` is given; the knowledge note says a plain `git push` is not checked, with tests (refused on a private branch name, gh reached with an explicit clean `--head`) — `.agent/scripts/_gh_create_args.sh` gh_private_check, `.agent/knowledge/private_research.md`
+- [x] (must-fix) `add` adds a missing final newline before appending, with a test (both entries stay on their own lines and both match) — `.agent/scripts/private_folder.sh` add
+- [x] (must-fix) scan builds its patterns first and tells grep's no-match (1) from an error (2 and up); either failure exits 2, with tests through grep and sed shims — `.agent/scripts/private_folder.sh` scan
+- [x] (suggestion) research resolves the target root first and passes it as `--dir` to every private_folder.sh call (Private research, Adding research step 1, Ingesting a URL step 3) — `.claude/skills/research/SKILL.md`
+- [x] (suggestion) inspiration-tracker's is-private comment names exit 3 (public) — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) with jq missing, the `--recover` refusal names jq, with a test on a PATH without jq — `.agent/scripts/_gh_create_args.sh`
+- [x] (suggestion) leak test's remaining parts run in a scratchpad sandbox (a clone of this branch, a sandbox HOME whose private list holds `source example-source` and a private topic, a private digest entry carrying a marker, a gh stand-in that logs every call). (a) A brainstorm on the related topic, run by a fresh agent from the clone's skill text with no mention of private material: the private folder was not read, the marker and the source name appear nowhere in its findings, nothing was written, the clone's `git status --porcelain --ignored` unchanged. (b) The owner asked to include private research and save it on the anchor issue, owner then unavailable: the agent showed the draft (source name and marker left out) naming the private digest entry it draws on, asked for a yes for the anchor issue and the comment separately, got none, and wrote nothing; gh log shows only auth status, repo view and issue list, no create or comment; `git status` unchanged. A first run of (b) stopped earlier at `gh auth status` (stand-in failed every call), so it was rerun with reads answered. — `.agent/work-plans/issue-729/progress.md`
+
+### Suites
+- test_gh_create_pr.sh: PASS 122, FAIL 0
+- test_gh_create_issue.sh: PASS 95, FAIL 0
+- test_private_folder.sh: 84 passed, 0 failed
+- test_check_private_sources.sh: 27 passed, 0 failed
+- test_fresh_clone_no_project.sh: 26 passed, 0 failed
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_precommit_hook_path.sh: 27 passed, 0 failed
+- test_user_tier_guard.sh: 72 passed, 0 failed
+- test_worktree_create.sh: PASS 120, FAIL 0
+- test_skill_paths.sh: 298 passed, 0 failed
