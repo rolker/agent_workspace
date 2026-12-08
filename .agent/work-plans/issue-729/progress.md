@@ -362,3 +362,26 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 8 must-fix and 1 su
 **Decision**: address
 
 Fix the round-3 must-fixes, each with a test: file names from the -z list, never the quoted diff header; an unreadable workspace settings.local exits 2; a failed git diff --cached read fails the hook. Also fix the grep regression from 9af1d895: pass the patterns by file (grep -f on a private temporary file, mode 600, removed on exit), never on the command line. The other suggestions (a literal --head value; --recover read twice; symlinks inside the private folder) are taken too, each with a test. The plan text for a parent root's setting is updated. The next round-limit answer is the owner's.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-729 at `07a99b34`
+**Addressed**: Local Review (Pre-Push) at `d69fc0ee` (2026-12-08 15:53 -05:00)
+**Commits**: acd5c9c1, ccde8eb8, c6658dcd, 7166e539, ca80ec81, e15ae40d, 07a99b34
+
+### Actions
+- [x] Staged file names come from `git diff --cached --name-status -z`, each file's added lines read for that file alone with literal pathspecs; a name next to a non-ASCII byte or a tab is hidden (tests: both cases, a '*' name, a rename) — `.agent/scripts/check_private_sources.sh`
+- [x] An unreadable workspace `.agent/settings.local` (or one that is a folder) exits 2 for scan and path (tests) — `.agent/scripts/private_folder.sh` folder_of
+- [x] Every `git diff --cached` read goes to a file with its status checked; a failed read exits 2 (test: a git shim failing the list read and the per-file read) — `.agent/scripts/check_private_sources.sh`
+- [x] The patterns reach grep by `-f` on a temporary file made under umask 077, removed on every exit (EXIT trap, signals exit 2); tests: no private name in grep's argument list, the file is mode 600, removed after a match, a clean pass, a grep error and a pattern error — `.agent/scripts/private_folder.sh` scan
+- [x] M/D staged paths (deferred: a modified or deleted path is already in the history, so no new leak; refusing it would block the edit or deletion that removes the name; the checkpoint did not take this one) — `.agent/scripts/check_private_sources.sh`
+- [x] `gh_create_parse` records GH_HEAD_INDEX; a title reading "--head" no longer skips the current-branch check (tests: that title, and -H) — `.agent/scripts/_gh_create_args.sh`
+- [x] The --recover file is copied to a private temporary file (GH_RECOVER_COPY), checked, and given to gh; both wrappers remove it on exit (tests: gh gets the copy with the same text, removed after; an unreadable file refused) — `.agent/scripts/_gh_create_args.sh`, `gh_create_pr.sh`, `gh_create_issue.sh`
+- [x] path and add refuse a symbolic link inside the private folder whose target (dangling included) lies in the workspace or a registered root's repository; a folder find cannot list fails (tests: a link into the workspace, a nested dangling link into a project worktree, an outside link accepted); private_research.md says so — `.agent/scripts/private_folder.sh` check_links
+- [x] The plan puts a parent root's setting in the `private_folder=` field of its `.agent/projects.local` line — `.agent/work-plans/issue-729/plan.md`
+
+### Suites
+Each run on its own: test_check_private_sources 34 passed, 0 failed; test_private_folder 99 passed, 0 failed; test_gh_create_pr PASS 126 FAIL 0; test_gh_create_issue PASS 95 FAIL 0; test_fresh_clone_no_project 26 passed, 0 failed; test_package_issue_loop 238 passed, 0 failed; test_precommit_hook_path 27 passed, 0 failed; test_skill_paths 298 passed, 0 failed; test_user_tier_guard 72 passed, 0 failed; test_worktree_create PASS 120 FAIL 0.
