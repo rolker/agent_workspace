@@ -526,3 +526,19 @@ merge_pr.sh refused with no entry: "ERROR: PR #732 has merge conflicts (mergeabl
 - Hooks on the merge commit (merge-conflict files only, `SKIP=validate-script-tests`): all that ran passed, including "Check docs/design.md anchors resolve (issue #335)" and "check for merge conflicts".
 - No suite run: the only file changed by this pass is documentation.
 - Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass made no scratch.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #732 at `8972f88`
+**Depth**: Deep (reason: 1122 changed lines; CI workflow and Makefile)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Merge of origin/main (0913da4b) checked: it brought in only #723's files (`docs/design.md` Research and inspiration section and Change log row, `docs/roadmap.md`, `.agent/work-plans/issue-723/`), none of which mention the manifest tool's install. The one conflict, the Change log, is resolved right: #723's row (1688) then #724's (1616), then a merge row whose count 1690 equals `wc -l docs/design.md`, worded as the earlier main-merge rows. `git diff origin/main...HEAD` holds only #724's nine files. Static: shellcheck 0.9.0 clean on both changed suites; yamllint shows only the pre-existing document-start warning on an untouched line. The adversarial pass ran `test_validate_workflow.sh` (32 passed) and `test_repos_manifest_install.sh` (73 passed, real-pip cases ran against PyPI). Gemini: 3 suggestions, none kept (one plan divergence already accepted, a git-missing order that cannot arise in a git checkout, and a setuptools .pth name that would fail loudly). Codex: 2 must-fix and 2 suggestions. Its extra-index source concern was dropped: the install follows the caller's pip config, as every requirements.txt package does, and a `+local` build answers force, not keep. Its tag-at-pin coupling was dropped: every release is tagged (v0.1.0, v0.2.0, v0.2.1), and the case exists to test a git copy at the pin. The two below are kept, the timeout one lowered from must-fix because it is a cancel-path leftover that ends by its own deadline.
+
+### Findings
+- [ ] (suggestion) `timeout 180` sends TERM only and, as GNU timeout leaves the caller's process group, a cancelled run_script_tests.sh does not reach the make/pip/git under it; those run on into the removed sandbox until the 180 s deadline. Add `-k 10` and say in the comment that the group escape is bounded by the deadline (the same pattern as `timeout 20` in test_capture.sh and test_ros2_colcon.sh) — `.agent/scripts/tests/test_repos_manifest_install.sh:614`
+- [ ] (suggestion) `python3 -m venv` in `mk_real_ws` and the `import ensurepip` check run outside `real_env`, so the caller's PYTHONPATH, PYTHONHOME or user site still reach them (a ROS shell sets PYTHONPATH), unlike the installs and the `--version` read fixed last round; run both with the same isolation — `.agent/scripts/tests/test_repos_manifest_install.sh:661`
