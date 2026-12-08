@@ -372,7 +372,7 @@ resolve_issue_dir() {
     local wt rc=0 dir hdr want got
     wt=$(resolve_worktree "$ref" "$type" "$project") || { rc=$?; return "$rc"; }
     dir=$(issue_checkout_of "$wt" "$num") || return 2
-    records_path "$dir/.agent/work-plans/issue-$num" "$dir" >/dev/null || return 2
+    records_dir "$num" "$dir" >/dev/null || return 2
     if [[ "$dir" == "$wt" ]]; then
         echo "$dir"
         return 0
@@ -442,8 +442,10 @@ report_resolve_failure() {
 # It is deliberately a caller-supplied string, not derived from --type or
 # $PWD: the issue type says nothing about which skill set the host loaded
 # (a workspace-hosted session driving a project issue has bare skills only).
+# <plan> (5th argument, implement only): the plan's path as the records
+# lookup gives it; the handoff passes it once the issue's checkout is known.
 skill_task_line() {
-    local skill="$1" issue="$2" pr="$3" prefix="${4:-}"
+    local skill="$1" issue="$2" pr="$3" prefix="${4:-}" plan="${5:-plan.md}"
     case "$skill" in
         review-issue)     echo "/${prefix}review-issue $issue" ;;
         plan-task)        echo "/${prefix}plan-task $issue --no-pr" ;;
@@ -456,7 +458,7 @@ skill_task_line() {
         address-findings) echo "/${prefix}address-findings --issue $issue" ;;
         # No `/implement` slash command exists — the post-plan implementation
         # pass is dispatched with a literal instruction instead (issue #314).
-        implement)        echo "implement the plan at .agent/work-plans/issue-$issue/plan.md on this branch" ;;
+        implement)        echo "implement the plan at $plan on this branch" ;;
         *) return 1 ;;
     esac
 }
@@ -544,6 +546,22 @@ cmd_handoff() {
     resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 1) || { rc=$?; report_resolve_failure dispatch "$rc" "$type" "$ref"; }
     wt=$(sed -n 1p <<< "$resolved")
     pkg_wt=$(sed -n 2p <<< "$resolved")
+    # The timeline the exit contract names and the round count reads: the
+    # records lookup's answer for the issue's checkout (issue 393), resolved
+    # here, before anything is printed, so a refusal leaves no partial
+    # handoff on stdout.
+    local progress_file
+    progress_file=$(records_file "$issue" progress "$wt") || exit 2
+    # The implement task names the plan where the records lookup puts it
+    # (issue 393): relative to the issue's checkout when it is inside it,
+    # as the agent works there, otherwise in full.
+    if [[ "$skill" == "implement" ]]; then
+        local plan_file wt_top
+        plan_file=$(records_file "$issue" plan "$wt") || exit 2
+        wt_top=$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null) || wt_top=""
+        [[ -n "$wt_top" && "$plan_file" == "$wt_top"/* ]] && plan_file="${plan_file#"$wt_top"/}"
+        task=$(skill_task_line "$skill" "$issue" "$pr" "$skill_prefix" "$plan_file")
+    fi
     # The recorded base only: the handoff asks no adapter and no origin.
     # run-issue step 1 (`base`) has recorded it before any phase runs.
     [[ -n "$pkg_wt" ]] && pkg_base=$(head -n1 "$pkg_wt/.worktree-repos" | sed -n 's/.* base=\([^ ]*\).*/\1/p')
@@ -564,10 +582,10 @@ cmd_handoff() {
     # No progress file is round 1. A round that cannot be counted leaves the
     # task line as it is (a full fix-round review) and says so on stderr.
     if [[ "$skill" == "review-code" && -z "$pr" ]]; then
-        local progress="$wt/.agent/work-plans/issue-$issue/progress.md" branch="" round_out="" round=""
-        if [[ -f "$progress" ]]; then
+        local branch="" round_out="" round=""
+        if [[ -f "$progress_file" ]]; then
             if branch=$(git -C "$wt" symbolic-ref --short -q HEAD) \
-                && round_out=$("$SCRIPT_DIR/review_progress.sh" round --progress "$progress" --branch "$branch"); then
+                && round_out=$("$SCRIPT_DIR/review_progress.sh" round --progress "$progress_file" --branch "$branch"); then
                 round=$(sed -n 's/^round=//p' <<< "$round_out")
             else
                 echo "warning: dispatch: could not count the review rounds for issue #$issue (no branch, or an unreadable timeline); the review-code handoff stays a full fix-round review" >&2
@@ -605,14 +623,16 @@ cmd_handoff() {
     # repository's checkout, which has no .agent/scripts or .claude/skills,
     # and a relative path would name a missing file there (issue 429). The
     # workspace is the one this script runs from; %q as for ROOT_DIR below.
+    # The timeline the entry goes to: progress_file, resolved above, printed
+    # as it is.
     if [[ "$skill" == "implement" ]]; then
         local ws_dir append_q skill_q
         ws_dir="$(cd "$SCRIPT_DIR/../.." && pwd)"
         append_q=$(printf '%q' "$SCRIPT_DIR/progress_append.sh")
         skill_q=$(printf '%q' "$ws_dir/.claude/skills/run-issue/SKILL.md")
-        echo "exit_contract=Append exactly one \`## $entry_type\` entry to $wt/.agent/work-plans/issue-$issue/progress.md via \`$append_q $issue --title \"<issue title>\"\` (entry on stdin), in the shape \`$skill_q\` step 4 documents for the dispatched implement pass — the \`**PR**: #<M> at <sha>\` / \`**Branch**: <name> at <sha>\` correlation line included. Commit your work. If you cannot finish, still append it with **Status**: partial or **Status**: failed and say why. Never push — the host owns every push."
+        echo "exit_contract=Append exactly one \`## $entry_type\` entry to $progress_file via \`$append_q $issue --title \"<issue title>\"\` (entry on stdin), in the shape \`$skill_q\` step 4 documents for the dispatched implement pass — the \`**PR**: #<M> at <sha>\` / \`**Branch**: <name> at <sha>\` correlation line included. Commit your work. If you cannot finish, still append it with **Status**: partial or **Status**: failed and say why. Never push — the host owns every push."
     else
-        echo "exit_contract=Append exactly one \`## $entry_type\` entry to $wt/.agent/work-plans/issue-$issue/progress.md via the phase's own persistence step. If you cannot finish, still append it with **Status**: partial or **Status**: failed and say why. Never push — the host owns every push."
+        echo "exit_contract=Append exactly one \`## $entry_type\` entry to $progress_file via the phase's own persistence step. If you cannot finish, still append it with **Status**: partial or **Status**: failed and say why. Never push — the host owns every push."
     fi
     # The hook rule (issue #465, owner-decided 2026-11-13): only the
     # committing passes of a workspace handoff get it. It names a workspace
@@ -681,7 +701,8 @@ cmd_check_exit() {
     local wt resolved rc=0
     resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 0) || { rc=$?; report_resolve_failure check-exit "$rc" "$type" "$ref"; }
     wt=$(sed -n 1p <<< "$resolved")
-    local progress="$wt/.agent/work-plans/issue-$issue/progress.md"
+    local progress
+    progress=$(records_file "$issue" progress "$wt") || exit 2
 
     local json="" count=0
     if [[ -f "$progress" ]]; then
@@ -956,7 +977,7 @@ cmd_next() {
             report_resolve_failure next "$rc" "$type" "$ref"
         }
         wt=$(sed -n 1p <<< "$resolved")
-        progress="$wt/.agent/work-plans/issue-$issue/progress.md"
+        progress=$(records_file "$issue" progress "$wt") || exit 2
     fi
 
     local json

@@ -700,9 +700,8 @@ checkout, in the way the tool's design gives for changing them after `init`.
 ### Installing the tool
 
 `make install-repos-manifest`, part of `make setup`, installs the pinned release of the tool
-from its own repository (rolker/repos-manifest, the version in `.agent/repos-manifest.version`)
-into the workspace's shared `.venv` (#675). The pin is a git tag until the tool is published
-as a package (rolker/repos-manifest#8); the workspace then installs it from there.
+from PyPI (`repos-manifest==<version>`, the version in `.agent/repos-manifest.version`) into
+the workspace's shared `.venv` (#675, #724).
 
 ### Retiring the bootstrap route
 

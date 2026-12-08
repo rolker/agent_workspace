@@ -681,6 +681,43 @@ resolve_worktree_repos() {
     done <<< "$REPO_LINES"
 }
 
+# The --workflow scaffold's records gate (issue 393): sets PROGRESS_FILE to
+# the place the records lookup puts the issue's progress.md, in the issue's
+# own checkout (issue_checkout_of; a package worktree's owning repository),
+# after that path passes the write gate (records_path --write, which refuses
+# a symlink on the way), and the nearest existing folder above it is a
+# directory (a regular file at .agent/work-plans/issue-<N> is refused). An
+# existing progress.md is kept only when it is a regular file; anything else
+# there (a directory, a device) is refused. Returns 1 on a refusal, the
+# reason on stderr. A project worktree runs it before its rollback trap is
+# disarmed and a workspace worktree removes what it made on a refusal, so
+# either way a refusal leaves nothing behind.
+wf_progress_gate() {
+    # shellcheck source=_resolve_work_plans_dir.sh
+    source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+    local checkout
+    checkout=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") || return 1
+    PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$checkout") || return 1
+    records_path --write "$PROGRESS_FILE" "$checkout" >/dev/null || return 1
+    # The folders the scaffold would make (mkdir -p) must be folders where
+    # they exist: the nearest existing one above progress.md is a
+    # directory, or the scaffold's mkdir would fail after the gate passed.
+    local above
+    above=$(dirname "$PROGRESS_FILE")
+    while [ ! -e "$above" ] && [ ! -L "$above" ] && [ "$above" != "/" ]; do
+        above=$(dirname "$above")
+    done
+    if [ ! -d "$above" ]; then
+        echo "Error: $above exists and is not a directory, so progress.md cannot be made at $PROGRESS_FILE" >&2
+        return 1
+    fi
+    if [ -L "$PROGRESS_FILE" ] || { [ -e "$PROGRESS_FILE" ] && [ ! -f "$PROGRESS_FILE" ]; }; then
+        echo "Error: $PROGRESS_FILE exists and is not a regular file; it is neither kept as the issue's timeline nor replaced" >&2
+        return 1
+    fi
+}
+PROGRESS_FILE=""
+
 # A project root that is not a git repository (issue 503): its repositories
 # are resolved and checked now, before the issue lookup and any gh call, so
 # a single-repository project (its one repository is the root) is refused
@@ -894,6 +931,22 @@ elif [ "$WORKTREE_TYPE" == "project" ]; then
         echo "Error: --base $BASE_BRANCH is the base of the owning repository's branch '$BRANCH_NAME', and none of --package-repos $PACKAGE_REPOS is on it (the repository of $ISSUE_DISPLAY_REF is not among them)"
         exit 1
     fi
+    # --workflow writes progress.md into the issue's own checkout
+    # (issue_checkout_of, below), so that checkout must exist: a lone "."
+    # entry (the worktree itself), else exactly one entry on
+    # feature/issue-<N>. Checked here, before anything is made: the scaffold
+    # runs after the rollback is disarmed, so a refusal there would leave
+    # the worktree behind and block a retry.
+    if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
+        _WF_OWNERS="$(awk -F'\t' -v b="feature/issue-${ISSUE_NUM}" '
+            NF { n++; if ($2 == ".") dot++; if ($3 == b) own++ }
+            END { if (n == 1 && dot == 1) print 1; else print own + 0 }' <<< "$REPO_LINES")"
+        if [ "$_WF_OWNERS" != 1 ]; then
+            echo "Error: --workflow $WORKFLOW writes progress.md into the issue's own checkout, and this worktree would have $_WF_OWNERS repositories on feature/issue-${ISSUE_NUM} (one is needed): for a package worktree, the repository of $ISSUE_DISPLAY_REF must be among --package-repos${PACKAGE_REPOS:+ ($PACKAGE_REPOS)}. Nothing was made. Leave out --workflow, or include the owning repository."
+            exit 1
+        fi
+        unset _WF_OWNERS
+    fi
     # A package worktree's NEW owning branch always starts from a base (issue
     # 429): the --base given, else the project's pin of the owning
     # repository (_pr_base.sh pr_base_for, adapter repo_pin). Neither giving
@@ -990,6 +1043,8 @@ mkdir -p "$(dirname "$WORKTREE_DIR")"
 
 # Track whether parent branch was used
 PARENT_BRANCH_FOUND=false
+# Whether a workspace worktree checked out a local branch that was already there
+WS_BRANCH_EXISTED=false
 # Whether a new branch's parent lookup already asked origin (no second ask)
 PARENT_LOOKED_UP=false
 
@@ -1212,6 +1267,14 @@ TEST_EOF
         fi
     fi
 
+    # The --workflow scaffold's records gate runs while the trap is still
+    # armed: a refusal rolls the worktree back, so a retry is not stopped at
+    # "Worktree already exists". The scaffold below writes to PROGRESS_FILE.
+    if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ] && ! wf_progress_gate; then
+        echo "Error: progress.md (workflow: $WORKFLOW) cannot be initialized: the records lookup refused (see above). The worktree is rolled back." >&2
+        exit 1
+    fi
+
     # The worktree is now fully valid — disarm. A failure anywhere later in
     # this script (e.g. --plan-file draft-PR creation) must not roll it back.
     trap - ERR EXIT
@@ -1221,6 +1284,7 @@ else
     if git show-ref --verify --quiet "refs/heads/$BRANCH_NAME"; then
         echo "Using existing local branch '$BRANCH_NAME'..."
         git worktree add "$WORKTREE_DIR" "$BRANCH_NAME"
+        WS_BRANCH_EXISTED=true
     elif [ "$BRANCH_NAME" != "$WT_MINTED_BRANCH" ] && fetch_remote_branch "$ROOT_DIR" "$BRANCH_NAME" "$BRANCH_NAME"; then
         # Checked out with its own upstream settings (wt_set_upstream), not
         # --track, so a narrowed clone's fetch refspecs are left alone. A
@@ -1265,6 +1329,27 @@ else
     if [ -n "$PARENT_BRANCH" ] && [ "$PARENT_BRANCH_FOUND" = false ] && [ "$PARENT_LOOKED_UP" = false ]; then
         check_existing_branch_parent "$ROOT_DIR"
     fi
+
+    # The --workflow scaffold's records gate needs the checked-out branch
+    # (a progress.md it already carries), so it runs here, before anything
+    # else is written; a refusal removes the worktree, and the branch when
+    # this run made it, so a retry is not stopped at "Worktree already
+    # exists". An existing local branch is kept.
+    if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ] && ! wf_progress_gate; then
+        _ws_undo="The worktree is rolled back."
+        if ! git -C "$ROOT_DIR" worktree remove --force "$WORKTREE_DIR" >/dev/null 2>&1; then
+            _ws_undo="WARNING: the worktree could not be removed; remove it with: worktree_remove.sh --issue $ISSUE_NUM --type workspace"
+        elif [ "$WS_BRANCH_EXISTED" = false ] \
+            && git -C "$ROOT_DIR" show-ref --verify --quiet "refs/heads/$BRANCH_NAME"; then
+            if git -C "$ROOT_DIR" branch -D "$BRANCH_NAME" >/dev/null 2>&1; then
+                _ws_undo="The worktree and the branch '$BRANCH_NAME' made for it are rolled back."
+            else
+                _ws_undo="The worktree is rolled back; WARNING: the branch '$BRANCH_NAME' made for it is left in $ROOT_DIR; remove it with: git -C $ROOT_DIR branch -D $BRANCH_NAME"
+            fi
+        fi
+        echo "Error: progress.md (workflow: $WORKFLOW) cannot be initialized: the records lookup refused (see above). $_ws_undo" >&2
+        exit 1
+    fi
 fi
 
 # --- Set up worktree structure ---
@@ -1279,17 +1364,26 @@ if [ -n "$PARENT_ISSUE_NUM" ]; then
     echo "$PARENT_ISSUE_NUM" > "$WORKTREE_DIR/.agent/scratchpad/.parent_issue"
 fi
 
-# Initialize progress.md if --workflow was provided
+# Initialize progress.md if --workflow was provided, at the place
+# where the records lookup puts it (issue 393): in the issue's own checkout,
+# which for a package worktree is the owning repository's (issue_checkout_of),
+# not the worktree's top folder. That checkout was checked to exist before
+# anything was made (above). The path passes the records gate
+# (wf_progress_gate, above, which both worktree types run before this
+# point and roll back on a refusal), so a symlink on the way is refused, and
+# a progress.md the branch already has (a resumed issue's timeline, a
+# regular file) is kept, never overwritten.
 if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
-    PROGRESS_DIR="$WORKTREE_DIR/.agent/work-plans/issue-${ISSUE_NUM}"
-    mkdir -p "$PROGRESS_DIR"
-    PROGRESS_FILE="$PROGRESS_DIR/progress.md"
-    if [ -n "${ISSUE_TITLE:-}" ]; then
-        _PROGRESS_HEADING="# Issue #$ISSUE_NUM — $ISSUE_TITLE"
+    if [ -f "$PROGRESS_FILE" ]; then
+        echo "Kept the existing progress.md ($PROGRESS_FILE); --workflow $WORKFLOW did not overwrite it"
     else
-        _PROGRESS_HEADING="# Issue #$ISSUE_NUM"
-    fi
-    cat > "$PROGRESS_FILE" << PROGRESS_EOF
+        mkdir -p "$(dirname "$PROGRESS_FILE")"
+        if [ -n "${ISSUE_TITLE:-}" ]; then
+            _PROGRESS_HEADING="# Issue #$ISSUE_NUM — $ISSUE_TITLE"
+        else
+            _PROGRESS_HEADING="# Issue #$ISSUE_NUM"
+        fi
+        cat > "$PROGRESS_FILE" << PROGRESS_EOF
 ---
 workflow: $WORKFLOW
 issue: $ISSUE_NUM
@@ -1297,7 +1391,8 @@ issue: $ISSUE_NUM
 
 $_PROGRESS_HEADING
 PROGRESS_EOF
-    echo "Initialized progress.md (workflow: $WORKFLOW)"
+        echo "Initialized progress.md (workflow: $WORKFLOW) at $PROGRESS_FILE"
+    fi
 fi
 
 echo ""

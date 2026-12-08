@@ -1254,6 +1254,107 @@ check "e2e: owning PR on its base: the gate passes on A's timeline, nothing reco
           && "$out" != *"entry recorded"* && "$(git -C "$REM/owner/pkg_a.git" rev-parse --verify -q feature/issue-17)" != "$a_before" \
           && ! -e "$C17" && "$out" == *"Done: PR #31 merged"* ]]; echo $?)" "rc=$rc $out"
 
+# ------------------------------------------------------------------ case 18
+echo "TEST: --workflow in a package worktree: progress.md in the owning checkout, an existing timeline kept, a symlink or a file at the records folder refused, sibling-only refused before anything is made"
+mkdir -p "$WS/.agent/workflows"
+printf '# standard\n' > "$WS/.agent/workflows/standard.md"
+# Origin gains the records a resumed branch would carry on its base:
+# pkg_b's main a timeline for issue 42, pkg_a's pinned (its pin by now) a
+# progress.md for issue 43 that is a symlink to the repository's README.md.
+seed18="$SANDBOX/seed18"
+git clone -q "git@github.com:owner/pkg_b.git" "$seed18"
+mkdir -p "$seed18/.agent/work-plans/issue-42"
+printf -- '---\nissue: 42\n---\n\n# Issue #42 — kept\n\n## Plan Authored\n**Status**: complete\n' \
+    > "$seed18/.agent/work-plans/issue-42/progress.md"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 42 timeline" && git -C "$seed18" push -q origin main
+rm -rf "$seed18"
+git clone -q -b pinned "git@github.com:owner/pkg_a.git" "$seed18"
+mkdir -p "$seed18/.agent/work-plans/issue-43"
+ln -s ../../../README.md "$seed18/.agent/work-plans/issue-43/progress.md"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 43 symlinked timeline" && git -C "$seed18" push -q origin pinned
+# ... and for issue 45 a progress.md that is a directory.
+mkdir -p "$seed18/.agent/work-plans/issue-45/progress.md"
+printf 'x\n' > "$seed18/.agent/work-plans/issue-45/progress.md/note"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 45 progress.md directory" && git -C "$seed18" push -q origin pinned
+# ... and for issue 46 a regular file where its records folder belongs.
+printf 'not a folder\n' > "$seed18/.agent/work-plans/issue-46"
+git -C "$seed18" add -A && git -C "$seed18" commit -q -m "issue 46 records folder a file" && git -C "$seed18" push -q origin pinned
+rm -rf "$seed18"
+
+rc=0; create --issue owner/pkg_a#40 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+C40="$H/worktrees/issue-demo-owner-pkg_a-40"
+P40="$C40/l1_ws/src/pkg_a/.agent/work-plans/issue-40/progress.md"
+check "workflow: progress.md is made in the owning checkout, not the worktree's top folder or the sibling" \
+    "$([[ "$rc" -eq 0 && -f "$P40" && "$(sed -n 2p "$P40")" == "workflow: standard" && "$(sed -n 3p "$P40")" == "issue: 40" \
+          && ! -e "$C40/.agent/work-plans" && ! -e "$C40/l1_ws/src/pkg_b/.agent/work-plans/issue-40" ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_b#42 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+P42="$H/worktrees/issue-demo-owner-pkg_b-42/l1_ws/src/pkg_b/.agent/work-plans/issue-42/progress.md"
+check "workflow: an existing timeline on the owning branch is kept, not overwritten" \
+    "$([[ "$rc" -eq 0 && "$(sed -n 5p "$P42")" == "# Issue #42 — kept" && "$(tail -n1 "$P42")" == "**Status**: complete" \
+          && -z "$(git -C "$(dirname "$(dirname "$(dirname "$(dirname "$P42")")")")" status --porcelain)" \
+          && "$(cat "$SANDBOX/create.log")" == *"Kept the existing progress.md"* ]]; echo $?)" \
+    "rc=$rc $(cat "$P42" 2>&1) $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#43 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a symlinked progress.md is refused by the write gate, and the worktree and its new branches are rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-43" \
+          && -z "$(git -C "$PKG_A_HOSTED" branch --list 'feature/issue-43')" \
+          && -z "$(git -C "$PKG_B_HOSTED" branch --list 'feature/pkg_a-issue-43')" \
+          && -z "$(git -C "$PKG_A_HOSTED" status --porcelain)" \
+          && "$(cat "$SANDBOX/create.log")" == *"cannot be initialized: the records lookup refused"*"rolling back"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+rc=0; create --issue owner/pkg_a#43 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a retry after that refusal reaches the same gate, not \"Worktree already exists\"" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-43" \
+          && "$(cat "$SANDBOX/create.log")" != *"Worktree already exists"* \
+          && "$(cat "$SANDBOX/create.log")" == *"cannot be initialized: the records lookup refused"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#45 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a progress.md that is a directory is refused, not kept as a timeline, and the worktree is rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-45" \
+          && "$(cat "$SANDBOX/create.log")" == *"progress.md exists and is not a regular file"*"rolling back"* \
+          && "$(cat "$SANDBOX/create.log")" != *"Kept the existing progress.md"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#46 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --workflow standard || rc=$?
+check "workflow: a regular file at issue-46 is refused by the gate, and the worktree is rolled back" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-46" \
+          && -z "$(git -C "$PKG_A_HOSTED" branch --list 'feature/issue-46')" \
+          && "$(cat "$SANDBOX/create.log")" == *"issue-46 exists and is not a directory"*"rolling back"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+
+rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --package-repos pkg_b --workflow standard || rc=$?
+check "workflow: sibling-only package worktree refused before anything is made (no worktree, no sibling branch)" \
+    "$([[ "$rc" -ne 0 && ! -e "$H/worktrees/issue-demo-owner-pkg_a-44" \
+          && -z "$(git -C "$PKG_B_HOSTED" branch --list 'feature/pkg_a-issue-44')" \
+          && "$(cat "$SANDBOX/create.log")" == *"Error: --workflow standard writes progress.md into the issue's own checkout"*"Nothing was made"* ]]; echo $?)" \
+    "rc=$rc $(cat "$SANDBOX/create.log")"
+rc=0; create --issue owner/pkg_a#44 --type project --project demo --layer l1 --package-repos pkg_b || rc=$?
+check "workflow: the same sibling-only worktree without --workflow is still made" \
+    "$([[ "$rc" -eq 0 && -d "$H/worktrees/issue-demo-owner-pkg_a-44" ]]; echo $?)" "rc=$rc $(cat "$SANDBOX/create.log")"
+
+# ------------------------------------------------------------------ case 19
+echo "TEST: a handoff whose exit-contract timeline the records lookup refuses prints nothing on stdout"
+# issue-40's progress.md, a symlink to issue 41's: the folder passes the
+# records lookup (resolve_issue_dir), the file does not (records_file).
+A40="$C40/l1_ws/src/pkg_a"
+mkdir -p "$A40/.agent/work-plans/issue-41"
+mv "$P40" "$A40/.agent/work-plans/issue-41/progress.md"
+ln -s ../issue-41/progress.md "$P40"
+rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>"$SANDBOX/handoff.err") || rc=$?
+check "handoff: the lookup's refusal exits 2 with an empty stdout (no partial handoff)" \
+    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"resolves to issue #41's"* ]]; echo $?)" \
+    "rc=$rc stdout=[$stdout] stderr=$(cat "$SANDBOX/handoff.err")"
+rm "$P40"
+mv "$A40/.agent/work-plans/issue-41/progress.md" "$P40"
+rmdir "$A40/.agent/work-plans/issue-41"
+rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>/dev/null) || rc=$?
+check "handoff: with the timeline restored, the same handoff prints, naming it in the exit contract" \
+    "$([[ "$rc" -eq 0 && "$stdout" == "worktree=$A40"$'\n'* && "$stdout" == *"entry to $P40 via"* ]]; echo $?)" "rc=$rc $stdout"
+
 echo
 echo "test_package_issue_loop: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

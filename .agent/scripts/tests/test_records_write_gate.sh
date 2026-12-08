@@ -382,24 +382,35 @@ check "the reads changed nothing" "$([[ "$before" == "$(state)" ]]; echo $?)"
 #     ` -- ` every word after the subcommand, its options and their
 #     arguments included, up to the end of the command): a literal
 #     containing `.agent/work-plans`, or $VAR / ${VAR} where the script
-#     assigns VAR (NAME=..., local or not) a value containing
-#     `.agent/work-plans`.
-# Out of reach, by design: a pathspec built at run time with no literal
-# `.agent/work-plans` in the script (a new writer goes through
-# progress_append.sh, ADR-0013).
+#     assigns VAR (NAME=..., local or not; an unquoted $( ... ) value is
+#     read whole, spaces inside it included) a records value: one containing
+#     `.agent/work-plans`, a call of the records lookup (records_dir or
+#     records_file, issue 393), or $OTHER where OTHER holds a records value
+#     (followed to a fixed point, so FILE_REL="${FILE#"$ROOT"/}" counts when
+#     FILE=$(records_file ...)).
+# Out of reach, by design: a pathspec built at run time with neither a
+# literal `.agent/work-plans` nor the records lookup in the script (a new
+# writer goes through progress_append.sh, ADR-0013).
 echo "TEST: every script that commits a work-plans path states --write (static)"
 find_writers() {
     python3 - "$1" <<'PY'
 import glob, os, re, sys
 WP = ".agent/work-plans"
 GIT = re.compile(r'\bgit((?:\s+-[Cc]\s+\S+|\s+"\$\{[^}]*\}"|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*)\s+(commit|add)\b(.*)')
-ASSIGN = re.compile(r'(?:^|[\s;(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|\'[^\']*\'|\S*)')
+ASSIGN = re.compile(r'(?:^|[\s;(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|\'[^\']*\'|\$\((?:[^()]|\([^()]*\))*\)\S*|\S*)')
+LOOKUP = re.compile(r'\brecords_(?:dir|file)\b')
 VAR = re.compile(r'\$\{?([A-Za-z_][A-Za-z0-9_]*)')
 WRITE = re.compile(r'\brecords_path\s+--write\b')
 for path in sorted(glob.glob(os.path.join(sys.argv[1], "*.sh"))):
     text = open(path, encoding="utf-8", errors="replace").read().replace("\\\n", " ")
     lines = [l for l in text.split("\n") if not l.lstrip().startswith("#")]
-    wpvars = {m.group(1) for l in lines for m in ASSIGN.finditer(l) if WP in m.group(2)}
+    assigns = [(m.group(1), m.group(2)) for l in lines for m in ASSIGN.finditer(l)]
+    wpvars = {n for n, v in assigns if WP in v or LOOKUP.search(v)}
+    while True:
+        more = {n for n, v in assigns if n not in wpvars and any(x in wpvars for x in VAR.findall(v))}
+        if not more:
+            break
+        wpvars |= more
     commits = names_wp = False
     for l in lines:
         for m in GIT.finditer(l):
@@ -423,7 +434,9 @@ check "each of them states --write" "$([[ -n "$real" && "$(cut -f2 <<< "$real" |
 
 # The detector on planted scripts: it must catch a writer without the flag
 # (a variable pathspec on a continued line; a staged path committed without
-# a pathspec; a pathspec with no ` -- `), count one with the flag, and pass
+# a pathspec; a pathspec with no ` -- `; a pathspec derived from the records
+# lookup, also as FILE=$( records_file ... ) with spaces), count one with
+# the flag, and pass
 # by reads and ^{commit}.
 PL="$SANDBOX/planted"
 mkdir -p "$PL"
@@ -459,9 +472,25 @@ git -C "$top" rev-parse --verify -q "${ref}^{commit}" -- "$P"
 git log -1 --format=%h -- "$P"
 # git commit -m x -- "$P"   (a comment is not a commit)
 EOF
+cat > "$PL/rogue_lookup.sh" <<'EOF'
+#!/bin/bash
+ROOT=$(records_root "$1" .)
+FILE=$(records_file "$1" progress .)
+REL="${FILE#"$ROOT"/}"
+echo x >> "$FILE"
+git -C "$ROOT" add -- "$REL"
+git -C "$ROOT" commit -m x -- "$REL"
+EOF
+cat > "$PL/rogue_lookup_space.sh" <<'EOF'
+#!/bin/bash
+FILE=$( records_file "$1" progress . )
+echo x >> "$FILE"
+git add -- "$FILE"
+git commit -m x -- "$FILE"
+EOF
 planted=$(find_writers "$PL")
 check "the detector catches the planted writers and only them" \
-    "$([[ "$planted" == $'flagged.sh\t1\nrogue.sh\t0\nrogue_add.sh\t0\nrogue_nodash.sh\t0' ]]; echo $?)" "$planted"
+    "$([[ "$planted" == $'flagged.sh\t1\nrogue.sh\t0\nrogue_add.sh\t0\nrogue_lookup.sh\t0\nrogue_lookup_space.sh\t0\nrogue_nodash.sh\t0' ]]; echo $?)" "$planted"
 
 echo
 echo "test_records_write_gate: $PASS passed, $FAIL failed"

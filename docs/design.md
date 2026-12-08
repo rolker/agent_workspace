@@ -626,10 +626,10 @@ Status: `decided`
   repository (the commands under
   [Commands](https://github.com/rolker/repos-manifest/blob/main/docs/design.md#commands)), and its
   order of work in its own roadmap; these links follow the tool's main branch, which can be ahead
-  of the version the workspace installs. `make install-repos-manifest` installs the pinned release:
-  `git+https://github.com/rolker/repos-manifest@v<version>` into the main checkout's `.venv`, the
-  version in `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin
-  reinstalls; `make install-repos-manifest` always runs the install) and CI installs too (a git tag until the tool is on PyPI, rolker/repos-manifest#8).
+  of the version the workspace installs. `make install-repos-manifest` installs the pinned release
+  from PyPI, `repos-manifest==<version>`, into the main checkout's `.venv`, the version in
+  `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin reinstalls;
+  `make install-repos-manifest` always runs the install) and CI installs too (#724).
   `REPOS_MANIFEST_SRC=<checkout>` installs a local checkout editable instead, for work that changes
   the tool and the adapter together. The `ros2_colcon` adapter has a version floor of its own
   (`_RC_MANIFEST_MIN_VERSION`, the oldest tool it works with, apart from the pin): before it runs the
@@ -760,11 +760,12 @@ Status: `decided`
   `_resolve_work_plans_dir.sh`), and every script path to a timeline goes through it:
   `resolve_work_plans_dir`, `progress_append.sh`, each `review_progress.sh` subcommand that takes or
   builds a records path (`round`, `persist`, `sources`, `findings`, `check`, `plan-sha`),
-  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`) and `merge_pr.sh`'s gate lookup (an
+  `dispatch_phase.sh` (`resolve_issue_dir` and `next --progress`), `worktree_create.sh --workflow`'s
+  scaffold (issue 393) and `merge_pr.sh`'s gate lookup (an
   owning package pull request's read of the committed copy passes the gate's checkout rule,
   `issue_checkout_guard`, on the checkout itself). It
-  does not cover a file an agent opens directly, the sit-rep's survey (it reads each listed checkout's
-  `progress.md` with `progress_read.py` directly), or `worktree_create.sh --workflow`'s scaffold (#393).
+  does not cover a file an agent opens directly or the sit-rep's survey (it reads each listed checkout's
+  `progress.md` with `progress_read.py` directly).
   A write that changes a timeline (an entry, its commit, a ticked box) is refused unless the file it
   writes, every symlink resolved, sits at the place its path names in the issue's own checkout,
   wherever the command runs; reads are not (issue 437): the gate's `--write`
@@ -864,12 +865,16 @@ says nothing, which is what every reader does today, and the zero-footprint prop
 Three mechanisms would do it, each built by #393:
 
 1. One lookup, "where are the records for this project and issue", fed by the settings file and used
-   by every reader and writer. Today each one writes the path out itself: `dispatch_phase.sh` (lines
-   555, 601, 603, 665, 940: the round count, the exit contract, `--check-exit` and `next`, which is
-   what a resumed session reads), `merge_pr.sh` (848-995, 1280-1459: the gate's lookup and its `Merge`
-   entry), `review_progress.sh` (140, 306, 350) and `progress_append.sh` (107). `_resolve_work_plans_dir.sh` is
-   the nearest lookup that exists, and `cross_model_review.sh --work-plans-dir` already feeds it an
-   override. The seven skills that cite the path follow it.
+   by every reader and writer. Built in part (issue 393, first pull request): `records_root` in
+   `_resolve_work_plans_dir.sh`, with `records_dir` and `records_file` on it, is the one place that
+   names the path, and `resolve_work_plans_dir`, `progress_append.sh`, `review_progress.sh` (`round`,
+   `persist`), `dispatch_phase.sh` (the round count, the implement task, the exit contract,
+   `--check-exit` and `next`, which is what a resumed session reads) and `worktree_create.sh
+   --workflow` ask it. Its answer is still the issue checkout's top for every project; reading the
+   settings file is the second pull request of issue 393. `merge_pr.sh` (848-995, 1280-1459: the gate's
+   lookup and its `Merge` entry) reads the committed copy by its path inside the pull request's
+   checkout, which only (location, tracking) = (project, project) records have; `cross_model_review.sh
+   --work-plans-dir` feeds the lookup an override. The seven skills that cite the path follow it.
 2. The merge gate's "same reviewed state" rule (`_bookkeeping.sh`, shared with `review_progress.sh
    sources`) reads the record from where it lives and checks the project commit the entry names, so the
    walk changes repository.
@@ -1406,7 +1411,7 @@ no section of this file carries that ADR.
 | [0006](decisions/0006-adopt-agents-md-as-shared-instruction-file.md) | `AGENTS.md` holds the shared rules and each framework gets a thin adapter file; the Gemini CLI adapter was retired in #661, and Codex and `agy` read `AGENTS.md` directly (note, 2026-12) | in force | [Instruction layers](#instruction-layers) | yes 2026-12-07 |
 | [0007](decisions/0007-retain-make-with-dependency-tracking.md) | Keep Make as the task runner, with stamp files for setup dependencies | in force (its "key behaviours" list describes the ROS fork's bootstrap/manifest/layer chain; here the stamps are setup-dev, then git-bug and repos-manifest (no project stamp since #295), and make test does not depend on build) | [Decision register](#decision-register) | yes 2026-12-07 |
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-12-07 |
-| [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail; repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version` and is not listed in `requirements.txt`; `REPOS_MANIFEST_SRC=<path>` installs an editable checkout instead (note, 2026-12) | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
+| [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail; repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the version pinned in `.agent/repos-manifest.version`, from PyPI, and is not listed in `requirements.txt`; `REPOS_MANIFEST_SRC=<path>` installs an editable checkout instead (note, 2026-12) | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
 | [0010](decisions/0010-git-bug-is-optional.md) | git-bug is installed by default and `skip-git-bug` opts out; scripts work without it | in force | [Decision register](#decision-register) | yes 2026-12-07 |
 | [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher takes `--project`, which selects a registered project by name; without it, `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder; nothing else names a project (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone, except a `ros2_colcon` project's build and test, which come from colcon (its `unused_settings` refuses `build` and `test`); `register_project.sh` still chooses a type by detection, a known gap recorded in [Registry and adapters](#registry-and-adapters); its Status notes 14 verbs (ADR-0012, ADR-0019 and ADR-0024) | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
 | [0012](decisions/0012-worktree-composition-is-an-adapter-concern.md) | Worktree composition is an adapter concern: the `worktree_repos` and `worktree_env` verbs | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
@@ -1634,7 +1639,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-07 | Decision register | Docs drift (#402 part 2), from the 2026-10-27 audit: all 24 Re-examined cells set to `yes 2026-12-07`, each standing checked against its ADR and the code; no Standing value changed, only wording: 0001 says accepted ADRs are superseded rather than edited, beyond what ADR-0008 permits; 0006 notes (2026-12) that the Gemini CLI adapter was retired in #661 and Codex and `agy` read `AGENTS.md` directly, its Section now Instruction layers; 0009 notes (2026-12) that repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version`, not listed in `requirements.txt`, its Section now Registry and adapters; 0011's Standing says `--project` selects a registered project by name, and without it `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder, notes the `register_project.sh` type-detection gap, and says a `ros2_colcon` project's build and test come from colcon, not its settings file; 0017 says it is scoped by ADR-0022; 0021 notes (2026-12) that the script also takes the manifest setup options (#503, #615, #625). No section grows | #402 | 1612 |
 | 2026-12-07 | Rules | Issue 711 part 2: every script has its header, the pending list is gone, and `script_reference.md` is generated from the headers, so the script-header row loses its pending-list trigger and its "until part 2" sentence; the hook runs on every commit (`always_run`), so a commit that only deletes a script is checked too. The header lines the scripts gained move the line citations of Registry and adapters (`register_project.sh`, Table 1, the no-branch list) and of the records passage (`progress_append.sh`), re-derived from the code; the `merge_pr.sh` citations of the records passage were already off on main and are left for a docs-drift pass | #711 | 1613 |
 | 2026-12-08 | Research and inspiration | New section. Now: the research and inspiration-tracker skills, their digests and where each runs. Target (decided, not built, #723): one set of skills for every root, writing to the workspace repository or the project's home repository (#726); a private folder per root, named by a per-machine setting (proposed default outside the workspace's and every project's repositories; the private folder may be a repository of its own, and the private-source list kept inside it); private material read only when asked and made public only on the owner's yes; public text about others' work is diplomatic; tracked sources include forge accounts and websites; new sources are suggested, never added unasked; summaries on request and at the end of a run. Section is 72 lines, past the 60-line prompt: the detail is in the implementation issues (#726, #728, #729, #730), and the Target is design for something not built, so it stays | #723 | 1688 |
-| 2026-12-08 | Research and inspiration | Issue 729 builds the private folder: the private-folder and private-stays-private bullets move from Target to Now, "Proposed:" dropped (the default path, the private list in the folder); the Now bullet that both skills have no private place is rewritten; Now names `private_folder.sh`, the `check-private-sources` hook and the `gh_create_pr.sh` and `gh_create_issue.sh` checks, and their limits (sources only, workspace commits only); a parent root's folder is the `private_folder=` field of its registry line, since it has no settings file. Section is 73 lines, past the 60-line prompt: the detail is in `.agent/knowledge/private_research.md` and the skills, and the rest of the Target is for #726, #728 and #730, so it stays | #729 | 1691 |
+| 2026-12-08 | Registry and adapters, Decision register | The manifest tool is installed from PyPI, `repos-manifest==<version>` at the pin in `.agent/repos-manifest.version` (now 0.2.0), by `make install-repos-manifest` and by CI's Lint and adapter-contract jobs, in place of the git tag; the install paragraph loses "a git tag until the tool is on PyPI", and the ADR-0009 row says "the version pinned", from PyPI, its Re-examined cell unchanged. The row of 2026-12-05 stays as history. No section grows | #724 | 1616 |
+| 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
+| 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
+| 2026-12-08 | Research and inspiration | Issue 729 builds the private folder: the private-folder and private-stays-private bullets move from Target to Now, "Proposed:" dropped (the default path, the private list in the folder); the Now bullet that both skills have no private place is rewritten; Now names `private_folder.sh`, the `check-private-sources` hook and the `gh_create_pr.sh` and `gh_create_issue.sh` checks, and their limits (sources only, workspace commits only); a parent root's folder is the `private_folder=` field of its registry line, since it has no settings file. Section is 73 lines, past the 60-line prompt: the detail is in `.agent/knowledge/private_research.md` and the skills, and the rest of the Target is for #726, #728 and #730, so it stays | #729 | 1699 |
 
 ## Glossary
 

@@ -37,7 +37,7 @@ make_ws_repo() {
     local sb="$1" f
     mkdir -p "$sb/.agent/scripts" "$sb/.agent/project_types" "$sb/stubbin"
     for f in worktree_create.sh worktree_enter.sh _worktree_helpers.sh _resolve_default_branch.sh \
-             _issue_helpers.sh _project_registry.sh adapter; do
+             _issue_helpers.sh _project_registry.sh _resolve_work_plans_dir.sh adapter; do
         cp "$REAL_ROOT/.agent/scripts/$f" "$sb/.agent/scripts/"
     done
     cp -r "$REAL_ROOT/.agent/project_types/single_project" "$sb/.agent/project_types/"
@@ -1560,6 +1560,110 @@ if [[ "$RC" -eq 0 \
     pass "refused push, single-repository project: -R on the create, list and comment lines"
 else
     fail "refused push, single-repository project: rc=$RC gh calls=[$(tr '\n' ';' < "$GH_LOG15" 2>/dev/null)] out=${OUT:0:1500}"
+fi
+
+# Issue 393 review: a workspace worktree whose --workflow scaffold the
+# records gate refuses is rolled back (the worktree, and the branch when the
+# run made it), so a retry meets the same gate, not "Worktree already
+# exists"; and a regular file where a folder above progress.md belongs is
+# refused by the gate, not left for the scaffold's mkdir to fail on.
+SB16="$SANDBOX/ws16"
+make_ws_repo "$SB16"
+mkdir -p "$SB16/.agent/workflows"
+printf '# standard\n' > "$SB16/.agent/workflows/standard.md"
+# main carries a regular file where issue 63's records folder belongs.
+mkdir -p "$SB16/.agent/work-plans"
+printf 'not a folder\n' > "$SB16/.agent/work-plans/issue-63"
+gitq -C "$SB16" add -A
+gitq -C "$SB16" commit -q -m "workflow template; a file at issue-63"
+gitq init -q --bare -b main "$SANDBOX/origin16.git"
+gitq -C "$SB16" remote add origin "$SANDBOX/origin16.git"
+gitq -C "$SB16" push -q origin main
+gitq -C "$SB16" remote set-head origin main
+# Existing local branches: issue 61's progress.md a symlink, issue 62's
+# records folder a regular file.
+gitq -C "$SB16" branch feature/issue-61 main
+gitq -C "$SB16" branch feature/issue-62 main
+S16="$SANDBOX/seed16"
+gitq -C "$SB16" worktree add -q "$S16" feature/issue-61
+mkdir -p "$S16/.agent/work-plans/issue-61"
+ln -s ../../../.gitignore "$S16/.agent/work-plans/issue-61/progress.md"
+gitq -C "$S16" add -A
+gitq -C "$S16" commit -q -m "issue 61 symlinked timeline"
+gitq -C "$SB16" worktree remove --force "$S16"
+gitq -C "$SB16" worktree add -q "$S16" feature/issue-62
+printf 'not a folder\n' > "$S16/.agent/work-plans/issue-62"
+gitq -C "$S16" add -A
+gitq -C "$S16" commit -q -m "a file at issue-62"
+gitq -C "$SB16" worktree remove --force "$S16"
+WT16="$SB16/worktrees/workspace"
+ws16_left() {  # <issue>: prints what a refused run left behind, empty when nothing
+    [ -e "$WT16/issue-origin16-$1" ] && echo "dir"
+    git -C "$SB16" worktree list --porcelain | grep -q "issue-origin16-$1\$" && echo "registered"
+}
+
+for attempt in first retry; do
+    run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 61 --type workspace --workflow standard
+    if [[ "$RC" -ne 0 && -z "$(ws16_left 61)" && "$OUT" != *"Worktree already exists"* \
+          && "$OUT" == *"refusing to write issue #61's records"*"cannot be initialized: the records lookup refused"*"The worktree is rolled back."* ]] \
+       && has_branch "$SB16" feature/issue-61; then
+        pass "workspace --workflow, symlinked progress.md on an existing branch ($attempt): refused, worktree rolled back, branch kept"
+    else
+        fail "workspace --workflow, symlinked progress.md ($attempt): rc=$RC left=[$(ws16_left 61)] out=${OUT:0:1500}"
+    fi
+done
+
+run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 62 --type workspace --workflow standard
+if [[ "$RC" -ne 0 && -z "$(ws16_left 62)" \
+      && "$OUT" == *"issue-62 exists and is not a directory"*"The worktree is rolled back."* ]] \
+   && has_branch "$SB16" feature/issue-62; then
+    pass "workspace --workflow, a regular file at issue-62 on an existing branch: refused by the gate, worktree rolled back"
+else
+    fail "workspace --workflow, a regular file at issue-62: rc=$RC left=[$(ws16_left 62)] out=${OUT:0:1500}"
+fi
+
+run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 63 --type workspace --workflow standard
+if [[ "$RC" -ne 0 && -z "$(ws16_left 63)" \
+      && "$OUT" == *"issue-63 exists and is not a directory"*"the branch 'feature/issue-63' made for it are rolled back"* ]] \
+   && ! has_branch "$SB16" feature/issue-63; then
+    pass "workspace --workflow, a new branch whose start carries a file at issue-63: refused, worktree and new branch rolled back"
+else
+    fail "workspace --workflow, a new branch with a file at issue-63: rc=$RC left=[$(ws16_left 63)] out=${OUT:0:1500}"
+fi
+
+# Remote-tracking path: feature/issue-65 exists only on origin (a file at
+# issue-65 on it). The run creates the local branch from it; the gate
+# refuses; the local branch the run made is deleted, origin's is left
+# alone, and a retry meets the same refusal.
+S16R="$SANDBOX/seed16r"
+gitq -C "$SB16" worktree add -q -b feature/issue-65 "$S16R" main
+printf 'not a folder\n' > "$S16R/.agent/work-plans/issue-65" 2>/dev/null \
+    || { mkdir -p "$S16R/.agent/work-plans"; printf 'not a folder\n' > "$S16R/.agent/work-plans/issue-65"; }
+gitq -C "$S16R" add -A
+gitq -C "$S16R" commit -q -m "a file at issue-65"
+gitq -C "$S16R" push -q origin feature/issue-65
+REMOTE_65="$(git -C "$SB16" rev-parse feature/issue-65)"
+gitq -C "$SB16" worktree remove --force "$S16R"
+gitq -C "$SB16" branch -q -D feature/issue-65
+gitq -C "$SB16" update-ref -d refs/remotes/origin/feature/issue-65
+for attempt in first retry; do
+    run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 65 --type workspace --workflow standard
+    if [[ "$RC" -ne 0 && -z "$(ws16_left 65)" && "$OUT" != *"Worktree already exists"* \
+          && "$OUT" == *"Tracking remote branch 'origin/feature/issue-65'"*"issue-65 exists and is not a directory"*"the branch 'feature/issue-65' made for it are rolled back"* ]] \
+       && ! has_branch "$SB16" feature/issue-65 \
+       && [[ "$(git --git-dir="$SANDBOX/origin16.git" rev-parse --verify --quiet refs/heads/feature/issue-65)" = "$REMOTE_65" ]]; then
+        pass "workspace --workflow, a branch only on origin ($attempt): refused, local branch deleted, origin's left alone"
+    else
+        fail "workspace --workflow, a branch only on origin ($attempt): rc=$RC left=[$(ws16_left 65)] out=${OUT:0:1500}"
+    fi
+done
+
+run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 64 --type workspace --workflow standard
+P64="$WT16/issue-origin16-64/.agent/work-plans/issue-64/progress.md"
+if [[ "$RC" -eq 0 && -f "$P64" && "$(sed -n 2p "$P64")" == "workflow: standard" ]]; then
+    pass "workspace --workflow, no records on the branch: progress.md is initialized"
+else
+    fail "workspace --workflow, no records on the branch: rc=$RC out=${OUT:0:1500}"
 fi
 
 echo

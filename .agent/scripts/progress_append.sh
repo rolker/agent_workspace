@@ -11,6 +11,8 @@
 #
 # Reads ONE progress entry from stdin — the first non-blank line must be an
 # ADR-0013 "## <Entry Type>" heading — appends it to
+# the issue's progress.md where the records lookup (records_file in
+# _resolve_work_plans_dir.sh) puts it, today
 # <repo-root>/.agent/work-plans/issue-<N>/progress.md (creating the file with
 # frontmatter, and the heading from --title, if absent), then stages and
 # commits ONLY that file as the agent identity with the fixed message
@@ -76,7 +78,7 @@ if [[ -z "$NAME" || -z "$EMAIL" ]]; then
     exit 2
 fi
 
-ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) \
+git -C "$DIR" rev-parse --show-toplevel >/dev/null 2>&1 \
     || { echo "error: '$DIR' is not inside a git repository" >&2; exit 2; }
 
 # The records gate (records_path --write on progress.md itself, see
@@ -91,8 +93,12 @@ ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) \
 # script's record, -C <the PR's worktree> from the root, passes.
 # shellcheck source=_resolve_work_plans_dir.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_resolve_work_plans_dir.sh"
-RECORDS="$ROOT/.agent/work-plans/issue-$ISSUE"
-records_path --write "$RECORDS/progress.md" "$DIR" >/dev/null || exit 4
+# Where the records are: the records lookup (records_root / records_file,
+# issue 393), never a path built here. ROOT, the checkout the commit runs
+# in, is the lookup's base, so the commit lands where the file is.
+ROOT=$(records_root "$ISSUE" "$DIR") || exit 2
+FILE=$(records_file "$ISSUE" progress "$DIR") || exit 4
+records_path --write "$FILE" "$DIR" >/dev/null || exit 4
 
 ENTRY=$(cat)
 # All entry/title validation (heading, writable-type whitelist, one heading
@@ -105,8 +111,7 @@ ENTRY_TYPE=$(progress_entry_validate "$ENTRY" "$TITLE") || exit 2
 
 TYPE_MSG=$(printf '%s' "$ENTRY_TYPE" | tr '[:upper:]' '[:lower:]')
 
-FILE_REL=".agent/work-plans/issue-$ISSUE/progress.md"
-FILE="$RECORDS/progress.md"
+FILE_REL="${FILE#"$ROOT"/}"
 mkdir -p "$(dirname "$FILE")"
 if [[ ! -f "$FILE" ]]; then
     {
