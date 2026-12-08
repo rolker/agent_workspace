@@ -408,3 +408,13 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 5 must-fix and 1 su
 - [ ] (suggestion) Same ordering in gh_create_pr.sh: the signature footer is appended after the check — `.agent/scripts/gh_create_pr.sh`
 - [ ] (suggestion) The `{ ... } > "$text"` block's write status is not checked: a full TMPDIR truncates the scanned text while gh still gets the whole body — `.agent/scripts/_gh_create_args.sh:343`
 - [ ] (suggestion) Step 8's roadmap template (`### From <name>`, `Source: <repo>`) has no private-source branch, and a private run has no worktree to write `docs/roadmap.md` in; the Private sources section's rule (owner sees it first, never names the source) should be repeated at step 8, with where the line is written. The commit hook backs it when a list exists — `.claude/skills/inspiration-tracker/SKILL.md:300`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Owner answered "Fix and review once more": fix round 4's three must-fixes (staged symbolic links and submodules reach the check; links inside a private folder that is itself a link are checked; an unsearchable folder or parent fails closed) and its three suggestions, then one more pre-push round. The next round-limit answer is the owner's.
