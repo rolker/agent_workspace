@@ -505,3 +505,19 @@ No PR reviews, inline comments or conversation comments exist; `gh pr checks` an
 **Decision**: address
 
 Fix it by comparing the calling folder against the parent root's own path, so only a call from the parent's own folder switches --from to the instance's root; a call from the parent's worktrees= folder keeps --from and is refused by the adapter's guard, as the comment says. Add a test for that case.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 17:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `c3d83a8`
+**Addressed**: Integrated Review at `1282c50` (2026-12-08 17:13 -05:00)
+**Commits**: c3d83a8
+
+### Actions
+- [x] The --from switch now compares the calling folder against the parent root's own path (physical): only a call from the parent's path or a folder under it switches --from to the default instance's root; a call from the parent's worktrees= folder outside its path keeps --from, which the adapter's guard refuses, as the comment now says. New test (parent worktrees= at $ws/famwt) fails on the old code and passes now; the parent-folder test still passes — `.agent/scripts/_resolve_work_plans_dir.sh:795`, `.agent/scripts/tests/test_resolve_work_plans_dir.sh`
+
+Out of scope (unreadable registry file reads as empty) left alone.
+
+Suites run, each on its own: test_resolve_work_plans_dir.sh 102 passed 0 failed; test_ros2_colcon.sh 1921 passed 0 failed; test_project_file.sh 933 passed 0 failed; test_merge_pr_skill.sh 138/0; test_dispatch_phase.sh 244/0; test_merge_pr.sh 187/0; test_package_issue_loop.sh 238/0; test_merge_pr_gate.sh 259/0; test_cross_model_review.sh 891/0; test_issue_review_entry.sh 6/0; test_worktree_create.sh rc 0; test_records_write_gate.sh 68/0.
