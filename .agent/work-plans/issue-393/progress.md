@@ -532,3 +532,17 @@ Checked: workspace rollback removes the worktree first and deletes the branch on
 **Decision**: address
 
 Add the test for the rollback on the remote-tracking path: the local branch the run made is deleted and origin's left alone.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:27 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**PR**: #733 at `15fb7055`
+**Addressed**: Integrated Review at `f5e8ec5` (2026-12-08 15:26 -05:00)
+**Commits**: 15fb7055
+
+### Actions
+- [x] Test for the --workflow rollback on the remote-tracking path (local branch deleted, origin's kept, retry refused the same) — `.agent/scripts/tests/test_worktree_create.sh` (no defect found; no script change)
+
+Suites: `bash .agent/scripts/tests/test_worktree_create.sh` ended PASS: 120, FAIL: 0.
