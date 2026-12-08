@@ -762,21 +762,25 @@ else
         # (e) after REPOS_MANIFEST_SRC=<a checkout at the pin's version>, a
         # plain run goes back to the PyPI copy: pip finds the editable copy
         # "already satisfied" by repos-manifest==<pin>, so the probe must
-        # answer force.
+        # answer force. The editable install's __editable__*.pth (the path
+        # hook to the checkout) is there after it and gone after the force
+        # reinstall, so nothing in the venv still reaches the checkout.
         re="$(mk_real_ws "$REAL_PIN")" || re=""
         if [[ -n "$re" ]] && real_shown real_env "$re" git clone --quiet --depth 1 --branch "v$REAL_PIN" "$GH_URL" "$re/checkout"; then
             rc=0; out="$(real_make "$re" install-repos-manifest REPOS_MANIFEST_SRC="$re/checkout")" || rc=$?
-            if [[ "$rc" -eq 0 && "$(real_state "$re")" == "$REAL_PIN yes $REAL_PIN" ]]; then
+            re_site="$("$re/.venv/bin/python-real" -I -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)" || re_site=""
+            re_pth() { compgen -G "$re_site/__editable__*repos_manifest*.pth" | tr '\n' ' '; }
+            if [[ "$rc" -eq 0 && "$(real_state "$re")" == "$REAL_PIN yes $REAL_PIN" && -d "$re_site" && -n "$(re_pth)" ]]; then
                 : > "$re/pip.log"
                 rc=0; out="$(real_make "$re" install-repos-manifest)" || rc=$?
                 st="$(real_state "$re")"
-                if [[ "$rc" -eq 0 && "$st" == "$REAL_PIN no $REAL_PIN" ]] && grep -qxF -- "$FORCE_LINE" "$re/pip.log"; then
-                    pass "real pip, an editable checkout at the pin's version: a plain run replaces it with the PyPI copy (--force-reinstall)"
+                if [[ "$rc" -eq 0 && "$st" == "$REAL_PIN no $REAL_PIN" && -z "$(re_pth)" ]] && grep -qxF -- "$FORCE_LINE" "$re/pip.log"; then
+                    pass "real pip, an editable checkout at the pin's version: a plain run replaces it with the PyPI copy (--force-reinstall), its __editable__ .pth gone"
                 else
-                    fail "real pip, back from an editable checkout (rc=$rc state=$st log=$(tr '\n' '~' < "$re/pip.log") out=${out:0:400})"
+                    fail "real pip, back from an editable checkout (rc=$rc state=$st pth=[$(re_pth)] log=$(tr '\n' '~' < "$re/pip.log") out=${out:0:400})"
                 fi
             else
-                fail "real pip: REPOS_MANIFEST_SRC install of the v$REAL_PIN checkout (rc=$rc state=$(real_state "$re") out=${out:0:400})"
+                fail "real pip: REPOS_MANIFEST_SRC install of the v$REAL_PIN checkout (rc=$rc state=$(real_state "$re") site=$re_site pth=[$(re_pth)] out=${out:0:400})"
             fi
         else
             fail "real pip: could not clone $GH_URL at v$REAL_PIN"
