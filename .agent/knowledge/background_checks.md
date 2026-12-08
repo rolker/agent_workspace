@@ -99,7 +99,10 @@ and the kill grace; also when describe or a probe had no time left to start), `n
 server's `/api/tags` does not list it), `model server not answering at <url>`, `card busy (<n>%)`, and for a check that needs the model
 `card not usable (exit <n>): <first line>` or `card not usable: no number in its output` (the card
 probe failed: a GPU with no driver, no `nvidia-smi`, or a command that prints no number; a card-only
-check still runs, the card taken as not busy). An unset `background_card_command` probes with
+check still runs, the card taken as not busy). A probe that prints nothing gives `no output` as its
+first line, or `no answer within <n>s` when its own limit cut it; one the run's deadline cut gives
+`run time limit reached`; exit 127 (the command is not there) adds `; set background_card_command=none
+to run without a probe`. An unset `background_card_command` probes with
 `nvidia-smi`, so a machine without it skips its model checks until it sets
 `background_card_command=none`: no probe, the card taken as not busy, model checks run. A
 check whose root has no repo list gets `no repo list (<message>)`, with `adapter repos cut at the run

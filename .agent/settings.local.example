@@ -55,9 +55,10 @@
 #                          When the probe fails (nonzero exit, such as no
 #                          driver or no nvidia-smi, or no number) model
 #                          checks are skipped with the probe's first line
-#                          as the reason; card-only checks still run. A
-#                          machine with no NVIDIA card that should run model
-#                          checks sets it to none: no probe, the card is
+#                          as the reason (no nvidia-smi, exit 127: the
+#                          reason names this key's none); card-only checks
+#                          still run. A machine with no NVIDIA card that
+#                          should run model checks sets it to none: no probe, the card is
 #                          taken as not busy. An empty value reads as unset
 #                          (nvidia-smi).
 # background_max_items     the done_not_closed check: at most this many

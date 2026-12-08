@@ -363,6 +363,7 @@ err 6" "$reason"
 test_model_and_card() {
     echo "TEST: model and card pre-skips: unset, not installed, installed; card busy; card command broken, missing, no number; none"
     local d url
+    local -a pdirs=()
     d="$(make_sandbox)"
     mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        echo "{\"id\":\"m\",\"title\":\"t\",\"summary\":\"$BG_MODEL@$BG_MODEL_URL\",\"verdict\":\"v\",\"evidence\":[],\"first_seen\":\"2026-12-02\"}" > "$BG_OUT/findings.jsonl"'
     mkcheck "$d" cardcheck 'needs: card\n' '        exit 0'
@@ -412,6 +413,35 @@ m1:latest"
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/no-such-probe" "background_model_url=$url" background_model=m1
     bg "$d" run >/dev/null 2>&1
     assert_contains "a probe command that does not exist (exit 127) skips a model check" "skipped: card not usable (exit 127)" "$(st "$d" _workspace modelcheck)"
+    assert_contains "exit 127 names the way back" "; set background_card_command=none to run without a probe" "$(st "$d" _workspace modelcheck)"
+
+    # A probe that fails saying nothing: the reason says so, never a bare ": ".
+    printf '#!/bin/sh
+exit 3
+' > "$d/silent"; chmod +x "$d/silent"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/silent" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "a silent failing probe: no output" "skipped: card not usable (exit 3): no output" "$(st "$d" _workspace modelcheck)"
+
+    # The default: background_card_command unset probes with nvidia-smi; on a
+    # PATH without it the model check is skipped (exit 127). The PATH is a
+    # farm of links to every command on the real PATH but nvidia-smi.
+    local pdir f
+    mkdir -p "$d/nonv"
+    IFS=: read -r -a pdirs <<< "$PATH"
+    for pdir in "${pdirs[@]}"; do
+        [ -d "$pdir" ] || continue
+        for f in "$pdir"/*; do
+            [ -x "$f" ] && [ ! -d "$f" ] || continue
+            [ "${f##*/}" = nvidia-smi ] && continue
+            [ -e "$d/nonv/${f##*/}" ] || ln -s "$f" "$d/nonv/${f##*/}"
+        done
+    done
+    settings "$d" "background_checks=modelcheck cardcheck" "background_model_url=$url" background_model=m1
+    PATH="$d/nonv" bg "$d" run >/dev/null 2>&1
+    assert_contains "unset card command, no nvidia-smi: the model check is skipped" "skipped: card not usable (exit 127)" "$(st "$d" _workspace modelcheck)"
+    assert_contains "and the reason names the way back" "set background_card_command=none" "$(st "$d" _workspace modelcheck)"
+    assert_eq "unset, no nvidia-smi: the card-only check still runs" "ran: " "$(st "$d" _workspace cardcheck)"
 
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/nonumber" "background_model_url=$url" background_model=m1
     bg "$d" run >/dev/null 2>&1
@@ -1622,6 +1652,29 @@ EOF
     assert_eq "describer" "failed: changed during check alpha$RERUN" "$(st "$d" alpha describer)"
 }
 
+test_card_probe_cut() {
+    echo "TEST: a card probe cut by the run's deadline: run time limit reached; cut by its own 30 s: no answer within 30s"
+    local d url t0 took
+    d="$(make_sandbox)"
+    mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        exit 0'
+    printf '#!/bin/sh\nsleep 60\n' > "$d/hang"; chmod +x "$d/hang"
+    start_fake_model "$d" "m1:latest"
+    url="$FAKE_URL"
+
+    # A limit of 20 s leaves the probe less than its own 30: the deadline cuts it.
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1 background_run_limit=20
+    t0="$(date +%s)"
+    BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
+    took=$(( $(date +%s) - t0 ))
+    assert_eq "cut by the deadline: run time limit reached" "skipped: run time limit reached" "$(st "$d" _workspace modelcheck)"
+    assert_eq "the probe ran until the deadline (took ${took}s)" "yes" "$([ "$took" -ge 5 ] && [ "$took" -le 20 ] && echo yes || echo no)"
+
+    # Its own 30 s with no output: the reason says no answer, never a bare ": ".
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1
+    BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "cut by its own limit: no answer within 30s" "skipped: card not usable (exit 124): no answer within 30s" "$(st "$d" _workspace modelcheck)"
+}
+
 test_snapshots_inside_the_budget() {
     echo "TEST: slow snapshots count inside the check's budget: the run still ends by its deadline"
     local d realgit t0 took
@@ -1929,6 +1982,7 @@ ALL_TESTS=(
     test_model_and_card
     test_check_timeout
     test_run_limit_skips_later_checks
+    test_card_probe_cut
     test_deadline_inside_a_check
     test_budget_counts_the_sweep
     test_lock_held
