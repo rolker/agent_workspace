@@ -1654,20 +1654,23 @@ EOF
 
 test_card_probe_cut() {
     echo "TEST: a card probe cut by the run's deadline: run time limit reached; cut by its own limit: no answer within it"
-    local d url t0 took
+    local d url t0 took limit
     d="$(make_sandbox)"
     mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        exit 0'
     printf '#!/bin/sh\nsleep 60\n' > "$d/hang"; chmod +x "$d/hang"
     start_fake_model "$d" "m1:latest"
     url="$FAKE_URL"
 
-    # A limit of 20 s leaves the probe less than its own 30: the deadline cuts it.
-    settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1 background_run_limit=20
+    # A limit of 20 s leaves the probe less than its own 30: the deadline
+    # cuts it. The run ends within 3 s of its limit, like the other
+    # deadline tests (start-up and the results write come after it).
+    limit=20
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1 background_run_limit=$limit
     t0="$(date +%s)"
     BG_KILL_GRACE=1 BG_START_FLOOR=1 bg "$d" run >/dev/null 2>&1 || true
     took=$(( $(date +%s) - t0 ))
     assert_eq "cut by the deadline: run time limit reached" "skipped: run time limit reached" "$(st "$d" _workspace modelcheck)"
-    assert_eq "the probe ran until the deadline (took ${took}s)" "yes" "$([ "$took" -ge 5 ] && [ "$took" -le 20 ] && echo yes || echo no)"
+    assert_eq "the probe ran until the deadline (took ${took}s)" "yes" "$([ "$took" -ge 5 ] && [ "$took" -le $((limit + 3)) ] && echo yes || echo no)"
 
     # Its own limit (30 s, shortened to 3 by BG_CARD_PROBE_TIMEOUT) with no
     # output: the reason says no answer, never a bare ": ".
