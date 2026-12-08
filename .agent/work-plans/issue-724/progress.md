@@ -256,3 +256,28 @@ Verified: test_repos_manifest_install.sh 67 passed, 0 failed (the real-pip cases
 - `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 73 passed, 0 failed` (real-pip cases ran, network up)
 - Changed script with no suite of its own: none (Makefile is not under `.agent/scripts/`; the suite file above is the one changed). `test_fresh_clone_no_project.sh` and `test_ros2_colcon.sh` name the stamp, not the probe; not run.
 - Leftovers: the deletes of the scratchpad directories `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` (symlink PATH without curl) and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim` (a curl shim) were refused; both remain.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent: the round-1 reviewer of this branch, its id not visible to itself; resume 1 of 3)
+
+**Branch**: feature/issue-724 at `f2f2ec58`
+**Base**: main
+**Depth**: Deep (reason: whole-diff classification, 200+ changed lines and the CI workflow; fix round re-reviewed at the same tier)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Round-1 findings all addressed. The must-fix is closed: real_env cuts pip off from the caller's config, PIP_* settings and cache. The test run left ~/.cache/pip untouched (no entry newer than the run).
+
+The version comparison added to the probe is correct for every form a build backend writes. Compared with packaging's SpecifierSet("==0.2.0") over 21 strings: local labels, trailing zeros, 0!, leading zeros, rc, dev and post all agree. Only "v0.2.0" and strings with surrounding whitespace go the harmful way (keep where pip matches). Real METADATA never holds those. A non-zero epoch over-forces, which is harmless. Its cost is small, but so is what it buys: a local build at the pin's version comes in with a direct_url.json and takes the force path anyway (see the first suggestion).
+
+Codex's shared-stamp point was weighed and not filed. The pin and stamp are the main checkout's, so a worktree made before the merge can run its old recipe, install git tag v0.2.0 and refresh the stamp; main's `make setup` then keeps that copy. It is the same code as the PyPI 0.2.0. The next pin bump or `make install-repos-manifest` moves it. Nothing in this branch can change an old worktree's recipe. Codex's other point, that production follows a pip index the caller configured, was also not filed: it is the user's own setting, the same for every pip install here.
+
+Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases ran); test_validate_workflow.sh 32 passed, 0 failed; shellcheck --severity=warning clean on the test file.
+
+### Findings
+- [ ] (suggestion) The probe comment claims "compared as pip's ==<pin> matches them": a non-zero epoch over-forces, and "v0.2.0" or whitespace would keep where pip matches. Narrow the claim to the forms build backends write, or, since the realistic trigger already carries a direct_url.json, go back to the text comparison (Gemini, Codex, Claude adversarial) — `Makefile:274-279`
+- [ ] (suggestion) git in the real-pip cases still reads the caller's global and system gitconfig (a url.insteadOf for github.com would change the git+ and clone source), so the header's "neither changes the source" is pip-only. Add GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 to real_env, or narrow the claim (Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:52-56,633-636`
