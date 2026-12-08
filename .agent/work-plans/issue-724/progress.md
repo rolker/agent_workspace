@@ -281,3 +281,13 @@ Verified: test_repos_manifest_install.sh 73 passed, 0 failed (the real-pip cases
 ### Findings
 - [ ] (suggestion) The probe comment claims "compared as pip's ==<pin> matches them": a non-zero epoch over-forces, and "v0.2.0" or whitespace would keep where pip matches. Narrow the claim to the forms build backends write, or, since the realistic trigger already carries a direct_url.json, go back to the text comparison (Gemini, Codex, Claude adversarial) — `Makefile:274-279`
 - [ ] (suggestion) git in the real-pip cases still reads the caller's global and system gitconfig (a url.insteadOf for github.com would change the git+ and clone source), so the header's "neither changes the source" is pip-only. Add GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 to real_env, or narrow the claim (Claude adversarial) — `.agent/scripts/tests/test_repos_manifest_install.sh:52-56,633-636`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (publish: two small suggestions, both make a stated claim true; fixing before the push keeps the pushed head final)
+**After**: publish
+**Decision**: address
+
+Fix both round-2 suggestions before the push: (1) Makefile:274-279, keep the pip-style version comparison and narrow its comment to the version forms build backends write (no claim to match pip for a non-zero epoch, a v prefix or blanks); (2) test_repos_manifest_install.sh real_env: add GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 so the header's claim that the caller's config does not change the source holds for git as well as pip.
