@@ -432,3 +432,21 @@ Codex completed (EXIT=0) and raised two must-fix items; the lead judged both sug
 **Decision**: publish
 
 Publish pull request 1 of the plan. The round-3 suggestions (a workspace worktree left behind on a refused --workflow scaffold; a regular file at the issue's records folder; the records_file matcher missing a space after "$(") are carried into the integrated review and addressed at the findings checkpoint, not dropped.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #733 at `9e50542`
+**Sources**: 2 (Local Review (Pre-Push) @ `369ba21` (covers 9e50542 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `369ba21`) Workspace `--workflow` refusal (symlinked or non-regular progress.md on an existing branch) leaves the worktree behind, so a retry meets "Worktree already exists"; the project path rolls back, the workspace path has no trap; confirmed against the error text at the gate — `.agent/scripts/worktree_create.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ `369ba21`) A regular file at `.agent/work-plans/issue-N` passes the gate as a missing tail; the later `mkdir -p` fails after the project trap is disarmed and strands the worktree; the gate should refuse a non-directory parent — `.agent/scripts/worktree_create.sh`
+- [ ] (suggestion, Local Review (Pre-Push) @ `369ba21`) The write-gate test's ASSIGN matcher requires no space after `$(`, so `FILE=$( records_file ... )` is missed; extend the matcher and plant such a writer in the test — `.agent/scripts/tests/test_records_write_gate.sh`
+
+### False positives
