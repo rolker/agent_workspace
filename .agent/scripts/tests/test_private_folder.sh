@@ -398,6 +398,17 @@ else
     RC=0; OUT="$(cd "$PROJ" && HOME="$SCAN_HOME" bash "$PF" is-private example-other 2>&1)" || RC=$?
     check "is-private: an unreadable list exits 2, not 1 (unlisted)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
     chmod 600 "$UNR_LIST"
+    # The list's folder, or a parent of it, cannot be searched: the list
+    # cannot even be tested for, which is never "no list".
+    UNR_DIR="${UNR_LIST%/*}"
+    for blocked in "$UNR_DIR" "${UNR_DIR%/*}"; do
+        chmod a-x "$blocked"
+        RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "example-source" 2>&1)" || RC=$?
+        check "scan: ${blocked#"$SCAN_HOME"/} cannot be searched: exit 2, never a pass" "$([[ $RC -eq 2 && "$OUT" == *"cannot be searched"* ]]; echo $?)" "rc=$RC out=$OUT"
+        RC=0; OUT="$(cd "$PROJ" && HOME="$SCAN_HOME" bash "$PF" is-private example-source 2>&1)" || RC=$?
+        check "is-private: ${blocked#"$SCAN_HOME"/} cannot be searched: exit 2, not 1 (unlisted)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+        chmod u+x "$blocked"
+    done
 fi
 mv "$UNR_LIST" "$UNR_LIST.bak" && mkdir "$UNR_LIST"
 RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?

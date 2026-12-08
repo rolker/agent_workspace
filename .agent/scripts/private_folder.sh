@@ -37,7 +37,8 @@
 #       is prose). A registry
 #       with errors gives a warning, and the lists of the workspace and of
 #       its valid lines are still read; a root whose setting cannot be read,
-#       or a list that exists but cannot be read, fails the scan (exit 2),
+#       a list that exists but cannot be read, or a list whose folder (or
+#       a parent of it) cannot be searched, fails the scan (exit 2),
 #       as does an error of grep or of building its patterns. The names
 #       reach grep in a temporary file (mode 600, removed on exit), never
 #       on its command line.
@@ -78,8 +79,9 @@
 #   0  done (path printed; is-private: listed; scan: no private source)
 #   1  is-private: no entry; scan: a line names a private source
 #   2  usage error, no session root, an unusable setting, a refused
-#      folder, or a private list that exists but cannot be read (the
-#      reason on stderr; is-private and scan never pass on one)
+#      folder, or a private list that exists but cannot be read or whose
+#      folder (or a parent) cannot be searched (the reason on stderr;
+#      is-private and scan never pass on one)
 #   3  is-private: recorded as public
 #
 # user-tier: path and add call registry_require_root before they create
@@ -284,9 +286,30 @@ check_links() {
 
 # Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
 # No list is no entries; a list that exists but cannot be read returns 2
-# (the reason on stderr), so no caller takes it for an empty one.
+# (the reason on stderr), so no caller takes it for an empty one. A test
+# for the list fails alike when it is missing and when its folder or a
+# parent cannot be searched, so each folder on the way is checked from the
+# top: "no list" only where a folder that can be searched lacks the next
+# name.
 read_list() {
-    local file="$1" n=0 line kind rest
+    local file="$1" n=0 line kind rest dir part
+    local -a parts=()
+    dir="${file%/*}"
+    IFS=/ read -r -a parts <<< "${dir#/}"
+    dir=""
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        dir="$dir/$part"
+        if [[ -d "$dir" ]]; then
+            if [[ ! -x "$dir" ]]; then
+                echo "private_folder: cannot read the private list $file: the folder $dir cannot be searched" >&2
+                return 2
+            fi
+        else
+            # Missing, or not a folder: there is no list below it.
+            return 0
+        fi
+    done
     [[ -e "$file" || -L "$file" ]] || return 0
     if [[ ! -f "$file" || ! -r "$file" ]]; then
         echo "private_folder: cannot read the private list $file" >&2
