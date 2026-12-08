@@ -347,3 +347,21 @@ Fix all five open findings, each with a test where it is code. For finding 2, ma
 - [x] Question d says `list` resolves from the root, so on a root of several distros its line always shows the adapter's refusal, and checks the name with `adapter --project <settings-name> --from <distro-folder> repos`; also asks the question on a root at a linked worktree — `.claude/skills/onboard-project/SKILL.md`
 
 Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 failed; test_ros2_colcon.sh 1917 passed, 0 failed, 0 skipped; test_project_file.sh 929 passed, 0 failed; test_skill_paths.sh 298 passed, 0 failed; test_adapter.sh 267/0; test_cross_model_review.sh 891/0; test_design_anchors.sh 82/0; test_discover_governance.sh 32/0; test_dispatch_phase.sh 244/0; test_issue_review_entry.sh 6/0; test_merge_pr_gate.sh 259/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 138/0; test_package_issue_loop.sh 238/0; test_project_documents.sh 204/0; test_project_integration_audit.sh 286/0; test_real_case_path.sh 10/0; test_records_write_gate.sh 68/0; test_register_project.sh 456/0; test_sitrep_checks.sh 312/0; test_sitrep_root.sh 94/0; test_update_roadmap.sh 26/0; test_user_tier_guard.sh 69/0; test_validate_workspace_stale.sh 126/0; test_worktree_create.sh PASS 120, FAIL 0 (passed/failed).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 16:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #735 at `f00db9c`
+**Depth**: Deep (reason: 1355 changed lines across a shared lookup library, registry and design; fix-round re-review of 672e6616..0f58ae3f, cross-model dispatched; no cold read needed: the subshell leaks nothing and needs nothing outside it, and the counting filter compares physical tops of the adapter's absolute paths, so no real repository is dropped)
+**Must-fix**: 1 | **Suggestions**: 5
+
+### Findings
+- [ ] (must-fix) The unset rule still reads "the root's own checkout when the root is a git repository" in three places, without round 2's linked-worktree exception: `.agent/projects.local.example:161`, `.agent/scripts/_project_registry.sh:217`, `docs/design.md:1378` — say "and not a linked worktree" as design.md:900 and the lookup header do
+- [ ] (suggestion) A single_project root that is not a repository's top (plain folder or subfolder) gets "is not a git repository" and the `set home_repo` hint, which `set` refuses; give it the single_project message as the linked-worktree case does — `.agent/scripts/_resolve_work_plans_dir.sh:750`
+- [ ] (suggestion) Unset CDPATH in the two lookup subshells (codex reproduced an exported CDPATH plus a relative dir corrupting `abs`) — `.agent/scripts/_resolve_work_plans_dir.sh:614`
+- [ ] (suggestion) With only plain folders of the name, the refusal names just the last one seen — `.agent/scripts/_resolve_work_plans_dir.sh:786`
+- [ ] (suggestion) Guard an empty `rootp` before `"$rootp"/*`, which would match any absolute path — `.agent/scripts/_resolve_work_plans_dir.sh:810`
+- [ ] (suggestion) Question d sits after "When a setting changed, run the audit again" (the plan put it before), and its multi-distro check reads raw `repos`, which can list a linked worktree or outside link the lookup refuses — `.claude/skills/onboard-project/SKILL.md:638`
