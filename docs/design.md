@@ -1322,7 +1322,7 @@ later.
   is surveyed, with one digest per repository kept beside the list. It runs for the workspace only, in
   a `--skill inspiration-tracker` worktree (`.claude/skills/inspiration-tracker/SKILL.md`).
 - Everything both skills write is public in the repository it is committed to; neither has a private
-  place.
+  place (`.claude/skills/research/SKILL.md`, `.claude/skills/inspiration-tracker/SKILL.md`).
 - The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`).
 
 **Target**
