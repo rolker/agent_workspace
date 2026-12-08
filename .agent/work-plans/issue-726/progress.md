@@ -289,3 +289,13 @@ Lead checks: the round-2 refusals do not refuse a valid home (the outside-root t
 - [ ] (suggestion) In a git-backed root, `adapter repos` lists plain folders, so a plain `pkg_a` in one layer and a real `pkg_a` in another is refused as "names 2"; drop non-top paths before counting — `.agent/scripts/_resolve_work_plans_dir.sh:754`
 - [ ] (suggestion) `list` runs records_home_root twice on failure; capture stdout, stderr and status from one run — `.agent/scripts/project_setting.sh:304`
 - [ ] (suggestion) Onboarding question d's `list` check resolves from the root, which on a root of several distros always shows the adapter's refusal; say so, or verify from the distro folder — `.claude/skills/onboard-project/SKILL.md:665`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round 2 pre-push review approved, no must-fix)
+**After**: publish
+**Decision**: publish
+
+Publish. Round 2's five suggestions (clear inherited GIT_DIR and GIT_WORK_TREE as _project_document_git does; the unset-key linked-worktree inconsistency; plain folders counted as repositories in adapter repos; list running the lookup twice; onboarding question d checking from the root of several distros) are carried into the integrated review and addressed at the findings checkpoint.
