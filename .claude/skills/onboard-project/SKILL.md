@@ -635,6 +635,40 @@ When a setting changed, run the audit again (step 2's command): severities
 follow `instructions`, the records checks follow the records settings, and
 the roadmap's ignore check follows `roadmap`.
 
+**d. Home repository** (`home_repo`) — "Which of this project's
+repositories holds its project-wide records (a research digest, say)?"
+Ask only when `<settings-name>`'s type is not `single_project` (its own
+checkout is its home, and `set` refuses the key there), its path is not a
+git repository, and `home_repo` has no recorded value. At a parent root
+`<settings-name>` is the chosen instance, as in b and c: the key is set
+per instance. A root that is itself a git repository is its own home
+while the key is unset, so the question is not asked there. First list
+the names:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/adapter" --project <settings-name> repos
+```
+
+Each line is `<name>:<path>`; offer the names. A folder git does not see
+as a repository is not listed, and a root of several distros lists only
+the distro of the folder the command runs from (from the root itself
+the adapter refuses: run it from inside one distro's folder). When
+`repos` fails or lists nothing (the repositories are not cloned yet),
+say so and offer decide later; `set` still takes a name typed by the
+user, since it checks the form only.
+
+- **A name**: stored with
+  `"$WS_ROOT/.agent/scripts/project_setting.sh" set <settings-name> home_repo=<name>`.
+  `set` refuses anything but a folder name (no `/`, no `owner/repo`, no
+  URL) and says why; show its message as printed. Then run
+  `"$WS_ROOT/.agent/scripts/project_setting.sh" list <settings-name>` and
+  show its `# home_repo:` line: the resolved path, or why it is not
+  resolved (the name listed twice, say), with the reason as printed.
+- **Decide later**: nothing stored; project-wide records have no home
+  for this project until it is set, and the question comes back on the
+  next run.
+
 ### 4. Judge the findings
 
 The script reports; this step judges. Go through the findings by category.
