@@ -276,3 +276,26 @@ Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks 
 - [x] (suggestion) A probe that fails with no stdout or stderr (most likely a hung nvidia-smi on a broken driver, exit 124) gives a reason ending in a bare `: `; say `no answer within <n>s` for 124 or `no output` otherwise, and test a timing-out probe — `.agent/scripts/background_checks.sh:486-488`
 - [x] (suggestion) For exit 127 (no nvidia-smi), name the way back in the reason, e.g. `; set background_card_command=none to run without a probe`, since machines without NVIDIA tooling now skip model checks every night — `.agent/scripts/background_checks.sh:852`
 - [x] (suggestion) Test the default path: unset `background_card_command` with a PATH lacking nvidia-smi skips the model check (the documented behaviour change) — `.agent/scripts/tests/test_background_checks.sh:412`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 10:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-717 at `318b4d98`
+**Addressed**: Local Review (Pre-Push) at `0af0c231` (2026-12-08 10:08 -05:00)
+**Commits**: 318b4d98
+
+### Actions
+- [x] (must-fix) A card probe cut by the run's deadline (exit 124 with its limit below CARD_PROBE_TIMEOUT) now returns 3 from probe_card, so the check is skipped as `run time limit reached`; test `test_card_probe_cut` (run limit 20 s, a probe that sleeps 60), confirmed to fail against the code before the fix — `.agent/scripts/background_checks.sh` probe_card
+- [x] (suggestion) A failing probe with no stdout or stderr gives `no answer within <n>s` (exit 124, its own limit) or `no output`, never a bare `: `; tested with a 30 s hanging probe and a silent exit 3 — `.agent/scripts/background_checks.sh` probe_card
+- [x] (suggestion) Exit 127 appends `; set background_card_command=none to run without a probe` to the note and so to the skip reason; knowledge note and settings example updated — `.agent/scripts/background_checks.sh` probe_card
+- [x] (suggestion) Test of the default path: `background_card_command` unset with a PATH (a link farm of the real PATH without nvidia-smi) skips the model check with exit 127 and the hint, and the card-only check runs — `.agent/scripts/tests/test_background_checks.sh` test_model_and_card
+
+### Suites run
+- test_background_checks.sh: `=== Results: 324 passed, 0 failed ===`
+- test_done_not_closed.sh: `=== Results: 52 passed, 0 failed ===`
+- test_background_checks_timer.sh: `=== Results: 222 passed, 0 failed, 0 skipped ===`
+- test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 489 passed, 0 failed`
+- test_sitrep_background.sh: `Results: 122 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 298 passed, 0 failed`
