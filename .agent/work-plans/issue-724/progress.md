@@ -608,3 +608,22 @@ Scope: the round at `8972f88` (S1, S2) and the fix diff since it (c6fa52fa, 56c2
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #732 at `620600d`
+**Sources**: 2 (Local Review @ `620600d` (PR mode, round-4 convergence check), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Still no pull-request reviews, conversation comments or inline comments, and no check ran on the head (`ci_checks` empty, no fetch warning; the root's ci_wait is `never`). The `sources` helper returns no open local finding covering `620600d`. It lists the Local Reviews at `a0d5cb0` and `8972f88` as stale: the first round's two suggestions were ruled on by the Integrated Review at `a0d5cb0`, the second's (S1 `timeout -k 10 180`, S2 `python3 -I` for the venv and the ensurepip check) by the Integrated Review at `8972f88`. I checked both fixes in the code: `.agent/scripts/tests/test_repos_manifest_install.sh` lines 617, 664 and 691. The Local Review at `620600d` approved with no findings; the "exit 137" wording gap it mentions in a failure message is judged there as not worth a change and carries no box, and I agree (the test still fails and shows the exit code). Nothing is open. The pull request body already carries a `## Decision summary`.
+
+### Findings
+None.
+
+### False positives
+None.
