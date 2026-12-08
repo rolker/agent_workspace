@@ -439,6 +439,26 @@ test_records_owner() {
     out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other" >/dev/null; printf '%s' "$GIT_DIR" )
     assert_eq "the caller's GIT_DIR is left as it was" "$ws/.git" "$out"
 
+    # A root registered at a linked worktree with home_repo unset is refused,
+    # as a home_repo naming a linked worktree is: the home is a main checkout.
+    git -C "$t/other" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+    git -C "$t/other" worktree add -q -b wt-sp "$t/spwt"
+    git -C "$t/other" worktree add -q -b wt-rc "$t/rcwt"
+    {
+        printf 'spwt single_project %s\n' "$t/spwt"
+        printf 'rcwt ros2_colcon %s\n' "$t/rcwt"
+    } >> "$reg"
+    rc=0; out=$( source "$H" && records_home_root "$t/spwt" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a linked worktree: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is a linked worktree" "a linked worktree" "$out"
+    assert_contains "the refusal says to register the main checkout" "register the project at its main checkout" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/rcwt" 2>&1 ) || rc=$?
+    assert_eq "a ros2_colcon root at a linked worktree, home_repo unset: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names home_repo" "'rcwt' sets no home_repo, and its root $t/rcwt is a linked worktree" "$out"
+    assert_contains "the refusal says how to set it" "project_setting.sh set rcwt home_repo=<repo>" "$out"
+    out=$( source "$H" && records_home_root "$t/sp/sub" )
+    assert_eq "a main checkout root is still its own home" "$t/sp" "$out"
+
     # A malformed registry is 2, never a guess.
     cp "$reg" "$reg.bak"
     printf 'bad line with too many = tokens x\n' >> "$reg"

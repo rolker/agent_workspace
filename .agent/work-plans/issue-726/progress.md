@@ -313,7 +313,7 @@ Publish. Round 2's five suggestions (clear inherited GIT_DIR and GIT_WORK_TREE a
 
 ### Findings
 - [x] (suggestion, Local Review (Pre-Push) @ 9993cdb) Strip GIT_DIR/GIT_WORK_TREE from the lookup's git calls and the adapter run, as `_project_document_git` does — `.agent/scripts/_resolve_work_plans_dir.sh`
-- [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Make unset home_repo on a root registered at a linked worktree consistent with set home_repo (which refuses it), or document the difference — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion, Local Review (Pre-Push) @ 9993cdb) Make unset home_repo on a root registered at a linked worktree consistent with set home_repo (which refuses it), or document the difference — `.agent/scripts/_resolve_work_plans_dir.sh`
 - [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Drop non-top paths from `adapter repos` before counting so a plain folder in one layer and a real repo of the same name in another is not refused as "names 2" — `.agent/scripts/_resolve_work_plans_dir.sh`
 - [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Capture stdout, stderr and status from one records_home_root run in `list` instead of running it twice on failure — `.agent/scripts/project_setting.sh`
 - [ ] (suggestion, Local Review (Pre-Push) @ 9993cdb) Onboarding question d's `list` check on a multi-distro root always shows the adapter's refusal; say so or verify from the distro folder — `.claude/skills/onboard-project/SKILL.md`

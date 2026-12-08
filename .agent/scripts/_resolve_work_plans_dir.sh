@@ -123,10 +123,13 @@
 #     uses the calling directory's checkout (from the root itself the
 #     adapter refuses, and so does this); a worktrees= folder outside the
 #     root is refused by the adapter's guard. Unset home_repo: the
-#     instance's path when it is the top of a git repository. Refuses (1,
+#     instance's path when it is the top of a git repository and not a
+#     linked worktree. Refuses (1,
 #     stderr naming home_repo and `project_setting.sh set <instance>
 #     home_repo=<repo>`), never falling back to the root: unset and the
-#     root not a git repository; the adapter fails; no line or several
+#     root not a git repository, or a linked worktree (a single_project
+#     root there is told to register the main checkout, since it never
+#     reads home_repo); the adapter fails; no line or several
 #     lines have the name; the path is not the top of its own repository;
 #     the path resolves (symbolic links followed) outside the root; the
 #     path is a linked worktree, not the repository's main checkout. When
@@ -719,6 +722,7 @@ _wpd_records_home_root() {
         ientry=$(registry_lookup "$main" "$inst") || rc=$?
         [ "$rc" -eq 2 ] && return 2
         [ "$rc" -eq 0 ] || { echo "ERROR: records_home_root: instance '$inst' of '$name' is not registered" >&2; return 1; }
+        type=$(cut -f1 <<< "$ientry")
         path=$(cut -f2 <<< "$ientry")
     fi
     rc=0
@@ -728,6 +732,16 @@ _wpd_records_home_root() {
         return 2
     fi
     if [ "$rc" -ne 0 ]; then
+        # The home is a repository's main checkout, never a linked worktree,
+        # whether home_repo names it or the root stands in for it unset.
+        if _wpd_is_git_top "$path" && _wpd_is_linked_worktree "$path"; then
+            if [ "$type" = single_project ]; then
+                echo "ERROR: records_home_root: '$inst' is registered at $path, a linked worktree; a single_project project's home is its own checkout, and it must be the repository's main checkout. home_repo is not read for a single_project project: register the project at its main checkout instead." >&2
+                return 1
+            fi
+            _wpd_home_refuse "$inst" "'$inst' sets no home_repo, and its root $path is a linked worktree, not the repository's main checkout, so it cannot stand in as the home repository"
+            return
+        fi
         if _wpd_is_git_top "$path"; then
             printf '%s\n' "$path"
             return 0
