@@ -631,15 +631,11 @@ user chose decide later for the roadmap in 3c this run. With
 `roadmap=none` there is none. When the lookup refuses the setting (exit
 2), there is none until it is fixed: say so.
 
-When a setting changed, run the audit again (step 2's command): severities
-follow `instructions`, the records checks follow the records settings, and
-the roadmap's ignore check follows `roadmap`.
-
 **d. Home repository** (`home_repo`) — "Which of this project's
 repositories holds its project-wide records (a research digest, say)?"
 Ask only when `<settings-name>`'s type is not `single_project` (its own
 checkout is its home, and `set` refuses the key there), its path is not a
-git repository's main checkout (no git repository, or a linked
+git repository's main checkout (not the top of a git repository, or a linked
 worktree), and `home_repo` has no recorded value. At a parent root
 `<settings-name>` is the chosen instance, as in b and c: the key is set
 per instance. A root that is itself a repository's main checkout is its
@@ -668,14 +664,18 @@ user, since it checks the form only.
   resolved (the name listed twice, say), with the reason as printed.
   `list` resolves from the root, so on a root of several distros the line
   always shows the adapter's refusal (the root holds several distros);
-  that says nothing about the name. There, check the name from the
-  distro folder instead, and show the line of that name:
-  `"$WS_ROOT/.agent/scripts/adapter" --project <settings-name> --from <distro-folder> repos`.
-  The name should be listed once, on a path that is a repository's own
-  folder.
+  that says nothing about the name. There, run the lookup itself from
+  inside one distro's folder, and show what it prints: the resolved
+  path, or its refusal as printed (it refuses what `list` would, a
+  linked worktree or a link outside the root included):
+  `(cd <distro-folder> && source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root)`.
 - **Decide later**: nothing stored; project-wide records have no home
   for this project until it is set, and the question comes back on the
   next run.
+
+When a setting changed, run the audit again (step 2's command): severities
+follow `instructions`, the records checks follow the records settings, and
+the roadmap's ignore check follows `roadmap`.
 
 ### 4. Judge the findings
 

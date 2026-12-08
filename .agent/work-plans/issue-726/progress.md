@@ -364,4 +364,4 @@ Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 fa
 - [x] (suggestion) Unset CDPATH in the two lookup subshells (codex reproduced an exported CDPATH plus a relative dir corrupting `abs`) — `.agent/scripts/_resolve_work_plans_dir.sh:614`
 - [x] (suggestion) With only plain folders of the name, the refusal names just the last one seen — `.agent/scripts/_resolve_work_plans_dir.sh:786`
 - [x] (suggestion) Guard an empty `rootp` before `"$rootp"/*`, which would match any absolute path — `.agent/scripts/_resolve_work_plans_dir.sh:810`
-- [ ] (suggestion) Question d sits after "When a setting changed, run the audit again" (the plan put it before), and its multi-distro check reads raw `repos`, which can list a linked worktree or outside link the lookup refuses — `.claude/skills/onboard-project/SKILL.md:638`
+- [x] (suggestion) Question d sits after "When a setting changed, run the audit again" (the plan put it before), and its multi-distro check reads raw `repos`, which can list a linked worktree or outside link the lookup refuses — `.claude/skills/onboard-project/SKILL.md:638`
