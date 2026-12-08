@@ -1350,6 +1350,13 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
   - Proposed: the list of private sources and topics lives in the private folder itself, not in the
     public tracker list, so even who or what is tracked privately stays private. A source or topic on
     that list stays private without asking again; a new item on no list is asked about once.
+- **Private stays private unless the owner says otherwise.** Private material is read only when a task
+  asks for it: no skill or agent loads the private folder by default (brainstorm, for one, does not). A
+  public write that draws on a private item (a roadmap line, an issue, a comment, a commit) is shown to
+  the owner first, naming the private item it uses, and made only on his yes for that text. A private
+  source is never named in public text.
+- **Public text about others' work is diplomatic.** It describes what their work does and what can be
+  learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
 
 ## Decision register
 
