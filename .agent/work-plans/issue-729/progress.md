@@ -545,3 +545,24 @@ Codex completed (EXIT=0, 5 findings, judged by lead: 1 reduced to a suggestion p
 - [x] (suggestion) inspiration-tracker's `<name>` entry point says only "look up in registry"; say to run `is-private` first and use the private registry for a private source (no leak found: step 11 asks before any public add) (codex) — `.claude/skills/inspiration-tracker/SKILL.md:113`
 
 Dismissed: codex's "path scan skips modified and type-changed files" — such a path is already in the repository's history, so the commit exposes nothing new.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #736 at `3ebac13f`
+**Addressed**: Local Review at `dad13bd9` (2026-12-08 16:45 -05:00)
+**Commits**: 64898b8f 0c745565 93388b97 653b397b 14f9d638 493c616d 3c5edcbe 3ebac13f
+
+### Actions
+- [x] (must-fix) A folder that cannot be listed below a linked folder (or the linked folder itself) is skipped with a warning on stderr naming it (find's own errors), and the walk goes on; links find did print are still checked, so chains are still caught, and each folder is still read once. A folder in the private folder itself that cannot be listed still fails (exit 2). The walk reads the whole linked tree on every `path` and `add`, so a large one is slower: said in the check_links comment and in private_research.md. Tests fail on the old code — `.agent/scripts/private_folder.sh` check_links
+- [x] (suggestion) A link to a folder that holds a root or a worktree of a root's repository is refused outright, naming the link the user made and the checkout it holds; such a folder is never walked into — `.agent/scripts/private_folder.sh` check_links
+- [x] (suggestion) The refusal for a folder in the repository of a root that is no repository of its own names that repository, says all of the home folder is refused when it sits at the home folder, and says to choose a folder outside it; private_research.md says the same — `.agent/scripts/private_folder.sh` check_location
+- [x] (suggestion) Chose failing closed: scan exits 2 on a registry with errors, the registry's errors on stderr. A broken line's root and list are unknown, so a pass would not mean the text is clean (a possible leak, which is what issue 729 guards against), and this matches the existing rule for a root setting or a list that cannot be read. It stops commits, PRs and issues until the registry is fixed; test_gh_create_pr and test_gh_create_issue updated to expect the stop at the private-source check (past the slug lookup) — `.agent/scripts/private_folder.sh` scan
+- [x] (suggestion) Every work tree of each root's repository (git worktree list, read once per run) is checked: a folder under any of them, a repository nested in an outside worktree included, is refused — `.agent/scripts/private_folder.sh` load_trees, check_location
+- [x] (suggestion) Refused: `path` and `add` refuse a folder that is another root's private folder too (by path, and by pwd -P when both exist), naming the other root; documented in the header and private_research.md — `.agent/scripts/private_folder.sh` check_shared
+- [x] (suggestion) The `<name>` entry point runs `is-private` first: private goes to the private registry and Private sources, 2 stops, otherwise the public registry — `.claude/skills/inspiration-tracker/SKILL.md:113`
+
+### Suites run
+Each on its own, after the last fix: test_private_folder (128 passed, 0 failed); test_check_private_sources (41 passed, 0 failed); test_gh_create_pr (PASS: 128, FAIL: 0); test_gh_create_issue (PASS: 98, FAIL: 0); test_precommit_hook_path (30 passed, 0 failed); test_user_tier_guard (72 passed, 0 failed); test_skill_paths (298 passed, 0 failed). Each new test in private_folder's and check_private_sources' suites was run against the previous commit's script and failed there.
