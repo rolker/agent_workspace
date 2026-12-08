@@ -422,3 +422,13 @@ Codex completed (EXIT=0) and raised two must-fix items; the lead judged both sug
 - [ ] (suggestion) Workspace `--workflow` refusal (symlinked or non-regular progress.md on an existing branch) leaves the worktree behind, so a retry meets "Worktree already exists"; workspace worktrees have no rollback trap (pre-existing) — `.agent/scripts/worktree_create.sh:1338`
 - [ ] (suggestion) A regular file at `.agent/work-plans/issue-N` passes the gate as a missing tail; the later `mkdir -p` fails after the project trap is disarmed and strands the worktree (same as main); the gate could refuse a non-directory parent — `.agent/scripts/worktree_create.sh:1263`
 - [ ] (suggestion) The write-gate test's assignment matcher misses `FILE=$( records_file ... )` with whitespace after `$(`; extend it and plant such a writer — `.agent/scripts/tests/test_records_write_gate.sh:399`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round 3 pre-push review approved, no must-fix)
+**After**: publish
+**Decision**: publish
+
+Publish pull request 1 of the plan. The round-3 suggestions (a workspace worktree left behind on a refused --workflow scaffold; a regular file at the issue's records folder; the records_file matcher missing a space after "$(") are carried into the integrated review and addressed at the findings checkpoint, not dropped.
