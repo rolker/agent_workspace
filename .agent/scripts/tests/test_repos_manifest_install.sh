@@ -45,7 +45,10 @@
 # release by make setup's stamp route, then a second run calls no pip.
 # Offline, those cases are skipped at once (a 5-second reachability
 # check), each source on its own; with CI set they fail instead. CI also
-# installs the pin (validate.yml) and checks its version.
+# installs the pin (validate.yml) and checks its version. pip there reads
+# no pip config file and none of the caller's PIP_* settings or Python
+# path, and caches inside the case's sandbox, so a mirror, index, target
+# or cache of the caller's neither changes the source nor is written to.
 # Sandboxes are mktemp -d directories, removed on exit; nothing outside
 # them is touched.
 # Run: bash .agent/scripts/tests/test_repos_manifest_install.sh
@@ -573,7 +576,9 @@ fi
 # venv's python3 is a wrapper that logs each call to pip.log, as the stub
 # does, and runs the venv's own Python (python-real, the venv's python3
 # moved aside, so the venv and the #! lines pip writes stay in it). pip
-# runs with one retry and a 15-second timeout. Each source is checked
+# runs cut off from the caller's pip config and PIP_* settings, with its
+# cache in the case's sandbox (real_env), one retry and a 15-second
+# timeout. Each source is checked
 # first with one 5-second request, so an offline run skips at once rather
 # than wait out pip: PyPI for every case, GitHub for the git-tag copies
 # and the checkout installed editable; with CI set an unreachable source
@@ -585,12 +590,27 @@ real_skip() {  # <what>: SKIP, or FAIL with CI set
     if [[ -n "${CI:-}" ]]; then fail "$1 (CI is set, so the network is required)"; else echo "  SKIP: $1"; fi
 }
 real_reach() { curl -s -o /dev/null --max-time 5 "$1" 2>/dev/null; }
+real_env() {  # <sb> <command...>: the command with pip cut off from the caller's pip
+    # config, PIP_* settings, Python path and cache: no config file is read
+    # (PIP_CONFIG_FILE=/dev/null), every PIP_* variable is unset but the ones
+    # set here, and the cache is <sb>/pip-cache, so the install comes from
+    # PyPI whatever the caller's index, mirror, target or cache say.
+    local sb="$1" v
+    shift
+    local -a drop=()
+    for v in $(compgen -e); do
+        case "$v" in PIP_* | PYTHONPATH | PYTHONHOME | PYTHONUSERBASE) drop+=(-u "$v") ;; esac
+    done
+    env "${drop[@]}" PIP_CONFIG_FILE=/dev/null PIP_CACHE_DIR="$sb/pip-cache" PYTHONNOUSERSITE=1 \
+        PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 "$@"
+}
 real_make() {  # <sb> [make args...]
-    PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 run_make "$@"
+    local sb="$1"; shift
+    (cd "$sb" && real_env "$sb" make --no-print-directory -f "$sb/Makefile" "$@" 2>&1)
 }
 real_pip() {  # <sb> <pip install args...>: pip run directly, not logged
     local sb="$1"; shift
-    PIP_RETRIES=1 PIP_TIMEOUT=15 PIP_DISABLE_PIP_VERSION_CHECK=1 "$sb/.venv/bin/python-real" -m pip install --quiet "$@" >/dev/null 2>&1
+    real_env "$sb" "$sb/.venv/bin/python-real" -m pip install --quiet "$@" >/dev/null 2>&1
 }
 mk_real_ws() {  # <pin>: a workspace-shaped repo with a real venv; prints its path
     local sb bin
