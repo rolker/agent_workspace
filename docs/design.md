@@ -1357,6 +1357,14 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
   source is never named in public text.
 - **Public text about others' work is diplomatic.** It describes what their work does and what can be
   learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
+- **Sources beyond git repositories.** A tracked source is a git repository, an account on a forge
+  (followed to catch new repositories as well as changes to known ones), or a website. A website has
+  no history to compare against, so each visit leaves a dated summary of what it shows, kept in the
+  private folder for a private source; no page text is stored. Whether a source is public or private
+  is decided per source, as above.
+- **New sources are suggested, never added unasked.** A run may look for sources related to the root's
+  work and lists each one it finds as a suggestion; nothing joins a tracked list without the owner's
+  yes.
 
 ## Decision register
 
