@@ -177,6 +177,14 @@ check "an unknown kind is a usage error" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
 run "$SANDBOX/unrelated" add topic example-topic
 check "add outside every root refuses to run" "$([[ $RC -ne 0 && "$OUT" == *"refusing to run"* ]]; echo $?)" "rc=$RC out=$OUT"
 
+echo "TEST: add refuses a list that is a symbolic link"
+mv "$LIST" "$LIST.real"
+ln -s "$WS/linked_list" "$LIST"
+run "$WS" add source example-linked
+check "a symlinked list: refused, exit 2" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link"* ]]; echo $?)" "rc=$RC out=$OUT"
+check "nothing written through the link" "$([[ ! -e "$WS/linked_list" ]]; echo $?)"
+rm -f "$LIST"; mv "$LIST.real" "$LIST"
+
 echo "TEST: scan: read-only, every root's list, line numbers only"
 SCAN_HOME="$SANDBOX/scanhome"
 mkdir -p "$SCAN_HOME"

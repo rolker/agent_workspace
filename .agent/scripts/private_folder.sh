@@ -19,7 +19,8 @@
 #   private_folder.sh add        [--dir <d>] source|topic <name>
 #       Put `source <name>` or `topic <name>` on the root's list, once (a
 #       second add of the same entry changes nothing). Creates the folder
-#       and the list (umask 077). Prints nothing.
+#       and the list (umask 077). Prints nothing. Refuses a list that is a
+#       symbolic link (it could point into a checkout).
 #   private_folder.sh scan
 #       Read text on stdin and exit 1 when a line names a `source` entry of
 #       any root's list on this machine (the workspace's and every
@@ -283,6 +284,9 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        # A link could point the list into a checkout, past check_location.
+        [[ ! -L "$folder/$LIST_NAME" ]] \
+            || die "refusing to write $folder/$LIST_NAME: it is a symbolic link (make it a plain file in the private folder)"
         entries="$(read_list "$folder/$LIST_NAME" 2>/dev/null)" \
             || die "cannot read $folder/$LIST_NAME"
         while IFS=$'\t' read -r k n; do
