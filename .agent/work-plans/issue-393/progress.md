@@ -576,3 +576,13 @@ No open findings. Earlier Local Review entries at 369ba21 and 1e9ed95 are stale 
 
 ### False positives
 - none
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge" for PR #733 (part 1 of 2). Issue #393 stays open for part 2.
