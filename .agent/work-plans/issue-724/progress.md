@@ -592,3 +592,19 @@ S1 (test_repos_manifest_install.sh:614): timeout -k 10 180, with a comment that 
 
 ### Checks
 - `bash .agent/scripts/tests/test_repos_manifest_install.sh`: test_repos_manifest_install: 73 passed, 0 failed (real pip cases ran)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the PR-mode reviewer of 8972f88, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #732 at `620600d`
+**Depth**: Deep (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the round at `8972f88` (S1, S2) and the fix diff since it (c6fa52fa, 56c24283; only `test_repos_manifest_install.sh` outside progress.md). Round 4 counts this pull request's three complete PR-mode reviews (`a0d5cb0`, `5e37f9f4`, `8972f88`) plus one; the merge answer at the conflict was disarmed by the address checkpoint after it, so no boundary moved. Cross-model: skipped (round-4 convergence check, per handoff). S1 is done: `REAL_DEADLINE=(timeout -k 10 180)`, and the comment's "at most 190 seconds" is right. S2 is done: `python3 -I -m venv` and `python3 -I -c 'import ensurepip'`. The venv's own ensurepip subprocess drops PYTHONPATH and PYTHONHOME itself (`EnvBuilder._call_new_python`, checked), so the -I on the parent is sufficient. shellcheck is clean on the file; the fix pass ran the suite, 73 passed with the real-pip cases. The flagged side effect is judged not worth a change. With -k, a command that outlives the TERM exits 137, and `real_shown` (line 622) then prints "exit 137" without ", out of time". That is a wording gap in a failure message only. The test still fails, the exit code is shown, and make, pip and git all exit on TERM, so the KILL path is not an ordinary case. The `**When**` of the previous entry (15:12) was set ahead of the clock; that review ran about 15:03.
+
+### Findings
+- [ ] No issues found. LGTM.
