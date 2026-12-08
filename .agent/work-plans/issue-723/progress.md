@@ -134,3 +134,19 @@ Optional finding 1 (citations on the Now block's third bullet) is taken as a dir
 - pre-commit run --files docs/design.md docs/roadmap.md: all hooks passed or skipped (incl. design anchors, script headers).
 - .agent/scripts/check_design_anchors.sh: exit 0.
 - No test suites run (no script changed).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-723 at `b37c15db`
+**Base**: main
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) Proposed private-folder default `~/.local/share/agent_workspace/private/<root name>/` is "outside every repository" only while `~` is not a git worktree; Path 5 contemplates `~` as a project root. Owner's call whether the design should require the resolved folder (default or configured) to be outside any git worktree. Codex rated must-fix; lead demoted because it questions an owner-approved Proposed decision, not text accuracy — `docs/design.md:1348`
+- [ ] (suggestion) The Now block carries two SKILL.md citations beyond the approved text (commit 8f9b7151); confirm the owner is fine with the added citations — `docs/design.md:1325`
