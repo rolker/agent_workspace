@@ -428,3 +428,25 @@ The cold read approved with two suggestions; both hold against the code at `.age
 **Decision**: address
 
 Address both open boxes of the Integrated Review: cap the bytes read from each probe stream and the length of the first non-blank line; put the exit-127 hint before the raw diagnostic so the sit-rep's 300-character cut cannot drop it.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 10:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #719 at `743e9e9b`
+**Addressed**: Integrated Review at `9cfc263` (2026-12-08 10:36 -05:00)
+**Commits**: 743e9e9b
+
+### Actions
+- [x] Failed card probe: the first non-blank line is looked for in the first 4096 bytes (CARD_DIAG_BYTES) of stdout, then of stderr, with `read -N` (no pipe), and cut to 150 characters (CARD_DIAG_CHARS) plus "..."; stdout is read whole only on the success path — `.agent/scripts/background_checks.sh` probe_card
+- [x] Exit 127: "set background_card_command=none to run without a probe; " now comes before the probe's own words, so the sit-rep's 300-character reason cut keeps it; knowledge note updated — `.agent/scripts/background_checks.sh` probe_card, `.agent/knowledge/background_checks.md`
+
+### Tests
+New: huge single line on stdout and on stderr (cut to 150), long exit-127 diagnostic (way back within the first 300 characters); the exit-127 assertion now checks the hint's new place.
+- test_background_checks.sh: === Results: 334 passed, 0 failed ===
+- test_done_not_closed.sh: === Results: 52 passed, 0 failed ===
+- test_background_checks_timer.sh: === Results: 222 passed, 0 failed, 0 skipped ===
+- test_script_tests_hook_scope.sh: test_script_tests_hook_scope: 489 passed, 0 failed
+- test_sitrep_background.sh: Results: 122 passed, 0 failed
+- test_skill_paths.sh: test_skill_paths: 298 passed, 0 failed
