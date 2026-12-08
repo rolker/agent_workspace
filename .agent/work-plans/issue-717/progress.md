@@ -399,3 +399,22 @@ Round-3 pre-push review approved with no findings; all five round-2 findings (Lo
 ### Findings
 - [ ] (suggestion) Failed-probe first-nonblank scan reads all of stdout then stderr unbounded in bash (stdout path was already unbounded pre-PR; stderr scan is new); cap the bytes inspected for the diagnostic — `.agent/scripts/background_checks.sh:503`
 - [ ] (suggestion) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long command path can push it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh:517`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 10:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #719 at `9cfc263`
+**Sources**: 1 (Local Review @ `b3873e88` (covers 9cfc263 via bookkeeping), cold read by Codex; no PR reviews, no conversation comments, no CI check-runs)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The cold read approved with two suggestions; both hold against the code at `.agent/scripts/background_checks.sh` 499-518. One fix covers both: bound what the failed-probe diagnostic reads and keeps (e.g. read at most a few KiB of each stream, without a pipe, and cut `$first` to ~150 chars), and put the exit-127 hint before the diagnostic so the way back survives sit-rep's 300-char reason cut (`R_REASON="card not usable${CARD_NOTE#card probe failed}"` at line 882 carries the whole note).
+
+### Findings
+- [ ] (suggestion, Local Review @ `b3873e88`) Failed-probe first-nonblank scan reads stdout (already fully `cat`'d) and then stderr unbounded; a single huge line is held whole and copied into CARD_NOTE and the skip reason. Cap the bytes inspected and the length of `$first` — `.agent/scripts/background_checks.sh`
+- [ ] (suggestion, Local Review @ `b3873e88`) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long first line pushes it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh`
+
+### False positives
