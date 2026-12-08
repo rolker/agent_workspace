@@ -208,3 +208,11 @@ The revision answers the earlier six must-fixes, and what it says about `merge_p
 **Decision**: revise
 
 Revise the plan per the second Plan Review's four must-fixes and five minor points: admit the looked-up (outside, untracked) root by its physical path, including a non-git folder and a folder inside another checkout, with tests; name each records committer (plan-task's own git add/commit of plan.md included) and how it behaves per tracking, and fix the plan-sha text; read the registry from the main checkout as session_root.sh does, refuse on rc 2, with tests; add dashboard.sh, registration_verify.sh and register_project.sh to Files to Change. Minor: name the script that writes the exclude line on first write; drop the contradictory merge_pr.sh cleanup row and use real combination names; say plan-sha's abbreviated form for the content hash; state progress_append.sh's replay guard for untracked records; make records-two-places check every configured place.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-08 14:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `213ba074`
+
+Second revision per the Plan Review: the write rule admits the looked-up records root by its physical path (a non-git folder and a folder inside another checkout included) and refuses the worktree copy when the root is elsewhere; every records committer (plan-task's own commit, the run-issue host's and address-findings' commits, progress_append.sh, persist) behaves per tracking; the registry is read from the main workspace checkout and a parse error or missing main checkout refuses; dashboard.sh, registration_verify.sh and register_project.sh are listed. Minor points: a new exclusion helper called by project_setting.sh set and worktree_create.sh, real combination names and no cleanup row for merge_pr.sh, plan-sha's 12-character content hash, the untracked replay guard, and records-two-places checking the project's worktrees.
