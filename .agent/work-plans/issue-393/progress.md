@@ -403,3 +403,22 @@ Scope: pull request 1 of the plan (the lookup, callers moved, no path change). L
 
 ### Suites
 Run each on its own: test_package_issue_loop 237 passed, 0 failed; test_worktree_create PASS 113, FAIL 0; test_skill_paths 298 passed, 0 failed (after the rewording; 297/1 before); test_merge_pr 187/0; test_merge_pr_skill 138/0; test_project_registry 423/0; test_validate_workspace_stale 126/0; test_records_write_gate 68/0; test_precommit_hook_path 19/0; test_user_tier_guard 69/0; test_user_tier_install 358/0; test_ros2_colcon 1878/0; test_worktree_main_root 250/0.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-393 at `369ba21a`
+**Base**: origin/main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Codex completed (EXIT=0) and raised two must-fix items; the lead judged both suggestions: neither is introduced by this branch (main's scaffold also ran after `git worktree add` with no workspace rollback trap, and after the project trap was disarmed), and the branch narrows both (symlinks now refused instead of written through).
+
+### Findings
+- [ ] (suggestion) Workspace `--workflow` refusal (symlinked or non-regular progress.md on an existing branch) leaves the worktree behind, so a retry meets "Worktree already exists"; workspace worktrees have no rollback trap (pre-existing) — `.agent/scripts/worktree_create.sh:1338`
+- [ ] (suggestion) A regular file at `.agent/work-plans/issue-N` passes the gate as a missing tail; the later `mkdir -p` fails after the project trap is disarmed and strands the worktree (same as main); the gate could refuse a non-directory parent — `.agent/scripts/worktree_create.sh:1263`
+- [ ] (suggestion) The write-gate test's assignment matcher misses `FILE=$( records_file ... )` with whitespace after `$(`; extend it and plant such a writer — `.agent/scripts/tests/test_records_write_gate.sh:399`
