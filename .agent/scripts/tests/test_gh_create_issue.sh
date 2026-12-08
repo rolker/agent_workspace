@@ -821,6 +821,22 @@ else
     fail "clean: rc=$RC729 out=${OUT729:0:300}"
 fi
 
+# With jq missing, a --recover file cannot be decoded: the refusal names
+# jq, not the file. The wrappers need jq before they get here, so the
+# shared check is called directly, on a PATH without jq.
+NOJQ729="$R503/nojq729"
+mkdir -p "$NOJQ729"
+for t in bash mktemp cat rm dirname; do ln -s "$(command -v "$t")" "$NOJQ729/$t"; done
+OUT729=$(cd "$R503" && TMPDIR="$R503" HOME="$H729" PATH="$NOJQ729" \
+    "$NOJQ729/bash" -c 'source "$1"; gh_create_parse issue --title t --recover "$2"; gh_private_check "the issue"' \
+    _ "$WS503/.agent/scripts/_gh_create_args.sh" "$R503/recover729.json" 2>&1)
+RC729=$?
+if [[ "$RC729" -eq 2 && "$OUT729" == *"jq is not installed"* && "$OUT729" != *"as JSON"* ]]; then
+    pass "jq missing: the --recover refusal names jq"
+else
+    fail "jq missing: rc=$RC729 out=${OUT729:0:300}"
+fi
+
 echo
 echo "=== Summary ==="
 echo "  PASS: $PASS"

@@ -77,7 +77,8 @@
 # branch's name (gh pushes it and shows it on the PR), the body copy, and
 # the string values of a --recover file (gh's JSON of a failed run,
 # decoded so an escaped newline does not hide a name). A --recover file
-# that cannot be read as JSON is refused too. Read-only; with no private list on this machine it passes. Call it
+# that cannot be read as JSON, or any --recover file when jq is missing,
+# is refused too. Read-only; with no private list on this machine it passes. Call it
 # after gh_body_copy. A body gh writes itself (--fill, --template, or the
 # editor when no body is given) is not seen.
 #
@@ -317,7 +318,10 @@ gh_private_check() {  # <label>
         fi
         if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
             recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
-            if ! jq -r '.. | strings' < "$recover" 2>/dev/null; then
+            if ! command -v jq >/dev/null 2>&1; then
+                echo "❌ Error: jq is not installed, so the --recover file '$recover' cannot be checked for private sources" >&2
+                rc=2
+            elif ! jq -r '.. | strings' < "$recover" 2>/dev/null; then
                 echo "❌ Error: cannot read the --recover file '$recover' as JSON, so its text cannot be checked for private sources" >&2
                 rc=2
             fi
