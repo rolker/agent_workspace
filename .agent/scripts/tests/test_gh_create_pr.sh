@@ -775,6 +775,18 @@ else
     fail729 "-H head: rc=$RC729 out=${OUT729:0:300}"
 fi
 git -C "$DEMO295" symbolic-ref HEAD refs/heads/main
+# The text checked is the text that goes out: the signature is added
+# first, so a name it carries is refused too.
+rm -f "$ARGV_LOG"
+OUT729=$(cd "$DEMO295" && env -u WORKTREE_ISSUE TMPDIR="$R295" HOME="$H729" \
+    AGENT_NAME="example-source agent" AGENT_MODEL=m \
+    bash "$WS295/.agent/scripts/gh_create_pr.sh" --title t --body b 2>&1)
+RC729=$?
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" == *"not creating the pull request"* && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "a private source in the added signature: refused before gh"
+else
+    fail729 "signature: rc=$RC729 out=${OUT729:0:300}"
+fi
 run729 --title "clean title" --body "clean body"
 if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
     pass729 "clean text with a private list present: gh reached"

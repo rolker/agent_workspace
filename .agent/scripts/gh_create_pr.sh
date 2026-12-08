@@ -192,17 +192,6 @@ GH_RECOVER_COPY=""
 trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT
 gh_body_copy gh_pr_body.XXXXXX.md || exit 2
 
-# --- Private sources (issue 729) ---------------------------------------------
-# The PR's title, body, every other argument (a --head branch name, say),
-# the current branch's name when no --head is given (gh pushes it) and a
-# --recover file's text must not name a private source
-# (.agent/knowledge/private_research.md). Read-only; with no private list
-# on this machine it passes.
-if ! gh_private_check "the pull request's title, body or arguments"; then
-    echo "❌ Error: not creating the pull request (above)" >&2
-    exit 2
-fi
-
 # --- AI signature injection --------------------------------------------------
 # Append the canonical signature footer unless:
 #   - --no-signature was passed
@@ -240,6 +229,17 @@ if needs_signature; then
     else
         printf '%s' "$SIG_BLOCK" >> "$GH_BODY_COPY"
     fi
+fi
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The PR's title, body (as it goes out, the signature added), every other
+# argument (a --head branch name, say), the current branch's name when no
+# --head is given (gh pushes it) and a --recover file's text must not name
+# a private source (.agent/knowledge/private_research.md). Read-only; with
+# no private list on this machine it passes.
+if ! gh_private_check "the pull request's title, body or arguments"; then
+    echo "❌ Error: not creating the pull request (above)" >&2
+    exit 2
 fi
 
 # The wrapper-only --no-signature and --body-stdin never reached GH_ARGS.
