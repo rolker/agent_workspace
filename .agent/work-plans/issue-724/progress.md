@@ -189,3 +189,28 @@ All five findings of the first review are addressed, and the probe rule, CI, tes
 **Decision**: proceed
 
 The implement handoff carries N1 (reword docs/manifest/design.md lines 701-705, list it, run the stale-text grep over the whole tree), N2 (a real-pip case from a git v0.1.0 copy to the PyPI 0.2.0 copy through the make setup route, then a second run with no pip call), and N3 (reword docs/design.md lines 629-632 as one sentence).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-724 at `99b5d37f`
+
+Commits: `ad53bba6` (pin, Makefile, install suite), `6f20a012` (CI install steps, workflow suite), `99b5d37f` (design docs).
+
+- Pin `.agent/repos-manifest.version` 0.1.0 -> 0.2.0.
+- Makefile: install is `pip install --quiet [--force-reinstall] "repos-manifest==<pin>"`; the probe takes the bare pin; `REPOS_MANIFEST_URL` removed; comment blocks rewritten (PyPI, the no-`direct_url.json` rule, PEP 610).
+- Probe rule: stale unchanged; keep = none, version != pin, or version == pin with no `direct_url.json` and a working command; force = version == pin with any `direct_url.json`, or a broken command, or a probe failure.
+- Deviation from plan step 2: a live editable copy at the pin's version now answers **force**, not keep. Checked with a real pip in a scratchpad venv: `pip install repos-manifest==0.2.0` over an editable 0.2.0 says "Requirement already satisfied" and leaves the editable copy, so the plan's "editable -> keep" would have broken "a plain run goes back to the pin" after `REPOS_MANIFEST_SRC`. An editable copy at another version still answers keep (a plain install replaces it). Real-pip case (e) below covers it.
+- `.github/workflows/validate.yml`: both install steps are `pip install "repos-manifest==$(cat .agent/repos-manifest.version)"`; the adapter-contract comment says "the release or the pin is wrong". Nothing else in the file changed. PyPI 0.2.0 declares `requires_python >=3.10`, which CI's Python 3.10 meets.
+- `test_validate_workflow.sh`: `EXPECTED_INSTALL` and the four mutation patterns follow the new line; each `expect_bad` message unchanged and still matched (the counts in each message show the mutation hit).
+- `test_repos_manifest_install.sh`: header rewritten; stub expectations use `repos-manifest==<pin>`; probe cases rewritten (index copy keep/force by command state, index copy at another version keep, git tag at the pin force, git tag at another version keep, fork/revision/local force, live editable at the pin force and at another version keep, null/corrupt json cases). New real-pip section in mktemp venvs (5-second curl reachability check per source, SKIP offline, FAIL under `CI`; pip with `PIP_RETRIES=1 PIP_TIMEOUT=15`): (a) fresh venv gets 0.2.0 from PyPI, no `direct_url.json`; (b) a second run has no `--force-reinstall`, and `make setup` over the stamp calls no pip; (c) git tag v0.2.0 is replaced with `--force-reinstall`, then a further run is plain; (d) N2: git tag v0.1.0 with its old stamp, pin bumped, `make setup` does a plain install to the PyPI 0.2.0 copy, then a second `make setup` calls no pip; (e) an editable v0.2.0 checkout via `REPOS_MANIFEST_SRC` is replaced by the PyPI copy on the next plain run.
+- N1: `docs/manifest/design.md` "Installing the tool" reworded (PyPI, `repos-manifest==<version>`). N3: `docs/design.md` lines 629-632 reworded as one sentence; ADR-0009 register row says "the version pinned ..., from PyPI" (Re-examined cell unchanged); Change log row 2026-12-08 (Registry and adapters, Decision register; 1616 lines).
+- Whole-tree stale-text grep (git tag until / not on PyPI / until the tool is / repos-manifest#8 / git+https URL / tag pinned / pinned tag / REPOS_MANIFEST_URL), work-plans excluded: only dated Change log rows 1557 and 1560 (left as history) and `docs/roadmap.md` line 132, the Path line "installs as a package" checked by `gh-issue rolker/repos-manifest#8 closed` (that issue is still OPEN; a roadmap check, not a stale statement, left as is).
+
+Suites run (each on its own):
+- `bash .agent/scripts/tests/test_repos_manifest_install.sh`: `test_repos_manifest_install: 67 passed, 0 failed` (online, 28 s). Also run offline through a dead proxy: `59 passed, 0 failed` with `SKIP: real pip cases: PyPI (pypi.org) is unreachable` in 2.6 s; with `CI=1` offline: `59 passed, 1 failed` (the expected network failure).
+- `bash .agent/scripts/tests/test_validate_workflow.sh`: `test_validate_workflow: 32 passed, 0 failed`.
+- No script under `.agent/scripts/` changed (only suite files and the Makefile), so no further suites; `test_ros2_colcon.sh` and `test_script_tests_hook_scope.sh` name the pin file but test neither changed line, left to CI.
+
+Leftover: the scratchpad experiment venv `/tmp/claude-1000/s/735525624232/scratchpad/tmp.NB6CFUFIWo` could not be removed (the delete was denied by the permission system).
