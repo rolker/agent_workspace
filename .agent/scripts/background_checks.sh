@@ -138,7 +138,8 @@
 # moment more). A cut `adapter repos` skips the root's checks with `no repo
 # list (adapter repos cut at the run time limit (<n>s))`. Grace 30 s and
 # floor 60 s, each at least 1; tests shorten them with BG_KILL_GRACE and
-# BG_START_FLOOR.
+# BG_START_FLOOR, and the card probe's own 30 s with BG_CARD_PROBE_TIMEOUT
+# (1 to 30: it only shortens it).
 #
 # Backstop: before each check's describe and after its run (a check skipped
 # after describe included) the runner records, per repo (told
@@ -198,7 +199,7 @@ CARD_BUSY_ABOVE=20
 DEFAULT_TIMEOUT=3600
 ADAPTER_TIMEOUT=600
 MODEL_PROBE_TIMEOUT=10
-CARD_PROBE_TIMEOUT=30
+CARD_PROBE_TIMEOUT="${BG_CARD_PROBE_TIMEOUT:-30}"
 SNAPSHOT_TIMEOUT=300
 DEFAULT_RUN_LIMIT=7200
 DEFAULT_MODEL_URL="http://127.0.0.1:11434"
@@ -235,6 +236,9 @@ if is_uint "$GRACE"; then GRACE="$(dec "$GRACE")"; else GRACE=30; fi
 if is_uint "$FLOOR"; then FLOOR="$(dec "$FLOOR")"; else FLOOR=60; fi
 if [ "$GRACE" -lt 1 ]; then GRACE=1; fi
 if [ "$FLOOR" -lt 1 ]; then FLOOR=1; fi
+if is_uint "$CARD_PROBE_TIMEOUT"; then CARD_PROBE_TIMEOUT="$(dec "$CARD_PROBE_TIMEOUT")"; else CARD_PROBE_TIMEOUT=30; fi
+if [ "$CARD_PROBE_TIMEOUT" -lt 1 ]; then CARD_PROBE_TIMEOUT=1; fi
+if [ "$CARD_PROBE_TIMEOUT" -gt 30 ]; then CARD_PROBE_TIMEOUT=30; fi
 if is_uint "$STOP_SNAPSHOT_CAP"; then STOP_SNAPSHOT_CAP="$(dec "$STOP_SNAPSHOT_CAP")"; else STOP_SNAPSHOT_CAP=60; fi
 if [ "$STOP_SNAPSHOT_CAP" -lt 1 ]; then STOP_SNAPSHOT_CAP=1; fi
 

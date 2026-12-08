@@ -1653,7 +1653,7 @@ EOF
 }
 
 test_card_probe_cut() {
-    echo "TEST: a card probe cut by the run's deadline: run time limit reached; cut by its own 30 s: no answer within 30s"
+    echo "TEST: a card probe cut by the run's deadline: run time limit reached; cut by its own limit: no answer within it"
     local d url t0 took
     d="$(make_sandbox)"
     mkcheck "$d" modelcheck 'needs: model\ntimeout: 30\n' '        exit 0'
@@ -1669,10 +1669,11 @@ test_card_probe_cut() {
     assert_eq "cut by the deadline: run time limit reached" "skipped: run time limit reached" "$(st "$d" _workspace modelcheck)"
     assert_eq "the probe ran until the deadline (took ${took}s)" "yes" "$([ "$took" -ge 5 ] && [ "$took" -le 20 ] && echo yes || echo no)"
 
-    # Its own 30 s with no output: the reason says no answer, never a bare ": ".
+    # Its own limit (30 s, shortened to 3 by BG_CARD_PROBE_TIMEOUT) with no
+    # output: the reason says no answer, never a bare ": ".
     settings "$d" "background_checks=modelcheck" "background_card_command=$d/hang" "background_model_url=$url" background_model=m1
-    BG_KILL_GRACE=1 bg "$d" run >/dev/null 2>&1 || true
-    assert_eq "cut by its own limit: no answer within 30s" "skipped: card not usable (exit 124): no answer within 30s" "$(st "$d" _workspace modelcheck)"
+    BG_KILL_GRACE=1 BG_CARD_PROBE_TIMEOUT=3 bg "$d" run >/dev/null 2>&1 || true
+    assert_eq "cut by its own limit: no answer within 3s" "skipped: card not usable (exit 124): no answer within 3s" "$(st "$d" _workspace modelcheck)"
 }
 
 test_snapshots_inside_the_budget() {
