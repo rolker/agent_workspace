@@ -20,7 +20,8 @@
 #       over public. Prints nothing and creates nothing.
 #   private_folder.sh add        [--dir <d>] source|topic|public <name>
 #       Put `source <name>`, `topic <name>` or `public <name>` on the root's
-#       list, once (a second add of the same entry changes nothing).
+#       list, once (a second add of the same entry changes nothing; a
+#       list whose last line has no newline gets one first).
 #       `public` records the owner's public answer; it is refused for a
 #       name the list holds as private. Creates the folder and the list
 #       (umask 077). Prints nothing. Refuses a list that is a symbolic link
@@ -321,7 +322,13 @@ case "$CMD" in
                 die "refusing to record as public a name the list holds as private"
             fi
         done <<< "$entries"
-        (umask 077 && printf '%s %s\n' "$kind" "$name" >> "$folder/$LIST_NAME") \
+        # A list edited by hand may end without a newline; appending to it
+        # as is would join two entries into one line that matches neither.
+        nl=""
+        if [[ -s "$folder/$LIST_NAME" && -n "$(tail -c 1 "$folder/$LIST_NAME")" ]]; then
+            nl=$'\n'
+        fi
+        (umask 077 && printf '%s%s %s\n' "$nl" "$kind" "$name" >> "$folder/$LIST_NAME") \
             || die "cannot write $folder/$LIST_NAME"
         ;;
     scan)

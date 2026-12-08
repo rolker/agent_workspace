@@ -232,6 +232,18 @@ check "an unknown kind is a usage error" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
 run "$SANDBOX/unrelated" add topic example-topic
 check "add outside every root refuses to run" "$([[ $RC -ne 0 && "$OUT" == *"refusing to run"* ]]; echo $?)" "rc=$RC out=$OUT"
 
+echo "TEST: add after a last line with no newline keeps both entries"
+cp "$LIST" "$LIST.keep"
+printf 'topic example-unterminated' > "$LIST"
+run "$WS" add source example-appended
+check "add after an unterminated line: exits 0" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+check "the two entries stay on their own lines" "$([[ "$(cat "$LIST")" == $'topic example-unterminated\nsource example-appended' ]]; echo $?)" "$(cat "$LIST")"
+run "$WS" is-private example-unterminated
+check "the earlier entry still matches" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private example-appended
+check "the added entry matches" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+mv "$LIST.keep" "$LIST"
+
 echo "TEST: add refuses a list that is a symbolic link"
 mv "$LIST" "$LIST.real"
 ln -s "$WS/linked_list" "$LIST"
