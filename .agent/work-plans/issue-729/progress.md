@@ -512,3 +512,13 @@ Owner answered "Fix, then publish": one fix pass on round 5's two must-fixes (a 
 - test_precommit_hook_path.sh: 30 passed, 0 failed
 - test_skill_paths.sh: 298 passed, 0 failed
 - test_user_tier_guard.sh: 72 passed, 0 failed
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 16:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: publish
+
+The owner's answer at the round-5 checkpoint was "Fix, then publish": the fix pass is done (f627c8f5, all seven items fixed, each code fix with a test that fails on the old code), so publish without another pre-push round. The post-push review and triage run before the merge question.
