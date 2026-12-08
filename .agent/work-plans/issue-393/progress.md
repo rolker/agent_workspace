@@ -216,3 +216,47 @@ Revise the plan per the second Plan Review's four must-fixes and five minor poin
 **Plan**: `.agent/work-plans/issue-393/plan.md` at `213ba074`
 
 Second revision per the Plan Review: the write rule admits the looked-up records root by its physical path (a non-git folder and a folder inside another checkout included) and refuses the worktree copy when the root is elsewhere; every records committer (plan-task's own commit, the run-issue host's and address-findings' commits, progress_append.sh, persist) behaves per tracking; the registry is read from the main workspace checkout and a parse error or missing main checkout refuses; dashboard.sh, registration_verify.sh and register_project.sh are listed. Minor points: a new exclusion helper called by project_setting.sh set and worktree_create.sh, real combination names and no cleanup row for merge_pr.sh, plan-sha's 12-character content hash, the untracked replay guard, and records-two-places checking the project's worktrees.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `213ba074`
+**Branch**: `feature/issue-393`
+
+Third review, of the second revision. Scope as narrowed by the owner (records lookup only; #727 and #726 out). Host directions taken as given, including the content hash for untracked records' plan-sha.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Mechanisms 1 and 3 and the one rule, single-repository shape; two pull requests. |
+| Issue alignment | Good | Serves: "Light touch on projects (records outside a project that wants no footprint) and Flexibility, under `docs/design.md#worktrees` (Target)". Both goals exist (README `### Flexibility`, `### Light touch on projects`); `## Worktrees` (712) and `## Registry and adapters` (458) exist. All four earlier must-fixes and the five minor points are answered. |
+| File targeting | Good | Every user of `PROJECT_RECORDS_LOOKUP_ISSUE` / exit 3 is listed (grep: `project_setting.sh`, `dashboard.sh`, `registration_verify.sh`, `register_project.sh`, `_project_registry.sh`). Committers (plan-task 350-353, run-issue 716, address-findings) named. |
+| Consequences | Needs work | The new write rule drops the "caller is the issue's own checkout" test when B is elsewhere (finding 1). |
+| Principle alignment | Good | Registry read failures refuse; one function holds the location. |
+| ADR compliance | Good | 0013, 0014, 0016, 0017 named; 0011/0012 rightly not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked against the code and confirmed: `_project_registry.sh` 909, 1224, 1240, 2807, 2817, 3058, 724 (rc 1 no entry, rc 2 parse error), 824 and `registry_main_checkout_fallback`; `_resolve_work_plans_dir.sh` 209, 358-368, 414, 453-470 (git top in the named-versus-physical test), 474 (refuses a non-git dir), 499-534; `progress_append.sh` 94, replay guard 121-147; `cmd_plan_sha` 742 (`%h` at 760, 773); `progress_read.py` `[0-9a-fA-F]+` (172); plan ids are compared only as strings (`run-issue` 1320-1323, `merge_pr.sh` compares only PR/branch head SHAs); `wt_ensure_exclusion` 267-287 (`grep -qxF`), called at `worktree_create.sh` 986; `project_integration_audit.sh` 891-909 (`records-two-places` checks only `$PROOT_ABS`); `dashboard.sh` 204-210, `registration_verify.sh` 126-136, `register_project.sh` 1197-1205; `_bookkeeping.sh` 239; `session_root.sh` 105 and `project_setting.sh` 115-121 read the main checkout's registry.
+
+### Findings
+
+1. **[Consequences]** The new write rule (step 2) admits a write "exactly when the physical path is under `phys(B)/.agent/work-plans/issue-N` and the named path ... resolves to `phys(B)`" whenever B is not the caller's checkout top. That drops the half of the #437 rule that a timeline write happens only from issue N's own checkout (`_wpd_checkout_is_issue` on the caller's top: `feature/issue-N` or folder `issue-*-N`, never the default branch). With records outside, a session in issue M's worktree or in the project root checkout could append to issue N's timeline, which today is refused. Resolution: when B is elsewhere, keep `_wpd_checkout_is_issue` on the caller's (`from`) checkout top in addition to the path test, and add to `test_records_write_gate.sh` a refusal for a write to issue N's outside records from issue M's worktree and from the project root checkout.
+
+Suggestions and directions for the implementer (not must-fixes):
+- Test isolation: the lookup reads the registry of the scripts' main checkout. Existing suites that source the resolver or run `progress_append.sh` / `review_progress.sh` in temporary repositories will then read the machine's real `projects.local` (and a parse error there would fail them). Give the lookup a seam the tests set (as `test_session_root.sh` does by copying scripts into a sandbox, or an environment override of the registry root), and use it in every suite that touches records.
+- Pull request 1 is called a pure refactor with "no behaviour change", but the registry read and its new refusals (parse error, main checkout not found) would land there if `records_root` does. Say which pull request brings the refusals, or note them as the one behaviour change of pull request 1.
+- `tracking=repo`: `set_git_identity_env.sh` derives the email from the current directory's git email; commits made with `git -C <records clone>` use the identity already exported, which is the intended behaviour, but say so in the plan-task and address-findings text.
+- `records-two-places` across worktrees: name the stray-copy test for (project, untracked), where the issue worktree's `.agent/work-plans/` is ignored by the same shared exclude line and so not visible to `git status`.
+
+### Summary
+
+The second revision answers every earlier must-fix, and its claims about the code hold line by line. One gap remains: the extended write rule no longer checks that the caller is the issue's own checkout when records are elsewhere, which loosens the #437 safeguard; keep that test and cover it.
+
+### Recommended Actions
+
+- [ ] When B is not the caller's checkout top, keep `_wpd_checkout_is_issue` on the caller's checkout in the write rule, and test refusals from another issue's worktree and from the project root checkout.
