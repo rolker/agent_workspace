@@ -59,3 +59,13 @@ issue: 717
 - [ ] Apply the skip to `needs: model` checks only; leave `needs: card` checks as they are unless the owner wants them skipped too.
 - [ ] Make the sit-rep line carry the reason text already in the skipped check's reason (it already prints the reason, `sitrep_background.sh`), and add a test that the full reason, not just "skipped", shows; check whether the 300-character truncation of the reason cuts the nvidia-smi line.
 - [ ] Check #648 for overlap with `probe_card` before starting.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 09:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the actions keep the issue's scope; none adds or drops a behaviour the issue asks for)
+**After**: issue-actions
+**Decision**: proceed
+
+The review's actions go to plan-task as they are. Its one question (also skip card-only checks, those with needs: card and no model, when the probe fails?) is answered by the issue's own words: "Model checks are skipped with that reason". Card-only checks are left as they are, as the review recommends. This is listed for the owner's veto.
