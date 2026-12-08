@@ -631,3 +631,18 @@ Fix both: the link check reads the registry and each root's repository once per 
 - test_precommit_hook_path.sh: 30 passed, 0 failed
 - test_user_tier_guard.sh: 72 passed, 0 failed
 - test_design_anchors.sh: 82 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 17:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #736 at `88f1949c`
+**Depth**: Deep (reason: fix-round re-review of the whole diff, security-relevant private-source guard; no cold read and no cross-model: the fix round is two commits, and every case the handoff named was compared old-against-new in a sandbox; the one divergence found is concrete and mechanical, so a cold read would add little)
+**Must-fix**: 1 | **Suggestions**: 0
+
+Checked 0b751737 by running the script before it (0b751737^) and after it on the same sandboxes: a link through a missing folder with '..' that leaves the private folder (refused by both), a link via a link inside the private folder into the workspace (refused by both), a chain out of the private folder and back into it and on to the workspace (refused by both), a refusal reached through a linked folder leaves no temporary folder (TMPDIR empty) and a later `add` succeeds with the trap cleared. The ancestor cache is keyed by the unresolved nearest existing folder, so the `mkdir -p` between check_location and check_links cannot make it stale; `under` is fed only normalized paths (pwd -P, readlink -m, _registry_normpath, and the missing tail normalized when it holds '.', '..' or '//'); a root that is no repository gets an empty ROOT_COMMON as before; a registry that cannot be parsed still dies in load_trees. One case differs, below. docs/design.md: "only" dropped and the refusals named, matching the code; `wc -l docs/design.md` is 1700, as the change-log row says, and the section grew by one line (73 to 74 by the row's counting). Suites run, each on its own: test_private_folder (137 passed, 0 failed). shellcheck --severity=warning clean on private_folder.sh.
+
+### Findings
+- [ ] (must-fix) The skip of link targets inside the private folder changes the answer when the private folder holds a checkout: with private_folder set to a folder that also holds a registered root (or a worktree of one), a link in the private folder to a folder in that checkout was refused before 0b751737 and is now accepted (sandbox: old exit 2 "lies inside the registered root", new exit 0), so notes written through the link land in the project's repository where a `git add` picks them up. Skip only when no root folder or TREES entry lies under the private folder (work that out once per run), or refuse a private folder that holds a checkout outright, as a link target holding one already is; add the test — `.agent/scripts/private_folder.sh:403`
