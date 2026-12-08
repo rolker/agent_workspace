@@ -153,6 +153,15 @@
 #   test_suite_timeout    (optional) seconds, 1 to 86400; absent is 3600.
 #   test_suite_grace      (optional) seconds the command gets after TERM
 #                         before KILL, 1 to 70; absent is 10.
+#   home_repo             (optional; not single_project) the project's home
+#                         repository, which holds its project-wide records
+#                         (issue 726): the repository's folder name as
+#                         `adapter --project <name> repos` lists it, e.g.
+#                         home_repo=my_core_repo; never owner/repo or a URL.
+#                         Set per instance under a parent root. Unset: the
+#                         root's own checkout, when the root is a git
+#                         repository. `project_setting.sh list <name>`
+#                         shows the resolved path.
 #
 # Lines starting with '#' are comments (no trailing comments: a command may
 # contain '#'). An unknown or duplicate key or an empty value is an error,

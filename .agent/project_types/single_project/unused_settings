@@ -11,3 +11,4 @@ source_ref a single_project checkout is cloned by hand and nothing resolves a so
 source_path a single_project checkout is cloned by hand and nothing resolves a source for it (a source for every type is issue #473); no project type reads it now, and a ros2_colcon root gets its manifest from the manifest tool's init, run in the root
 pytest_timeout a single_project project's tests are its own test= command, which the workspace runs as given and does not bound; only a ros2_colcon project's colcon test is bounded
 test_layer_timeout a single_project project's tests are its own test= command, which the workspace runs as given and does not bound; only a ros2_colcon project's colcon test is bounded
+home_repo a single_project project is one repository, so its own checkout is its home repository; only a root of several repositories names one
