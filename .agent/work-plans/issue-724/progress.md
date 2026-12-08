@@ -566,3 +566,13 @@ Still no pull-request reviews, conversation comments or inline comments; no chec
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (findings: two valid suggestions, each a one- or two-line test change; fixing beats deferring)
+**After**: findings
+**Decision**: address
+
+S1 (test_repos_manifest_install.sh:614): timeout -k 10 180, with a comment that a cancelled run's leftovers end at the deadline. S2 (:661 and :688): run python3 -m venv in mk_real_ws and the ensurepip check as python3 -I.
