@@ -36,6 +36,10 @@ linked folder, so a link to a large tree (a data drive, say) makes each call slo
 that cannot be listed (a root-owned `lost+found`, say) is skipped with a warning: a checkout in a
 folder you cannot read is not one you can commit from. Every folder in the private folder itself
 must be listable.
+A folder that holds a checkout (the workspace, a registered root's folder, or a worktree of
+either's repository) is refused too: notes written in it, or through a link in it, could land in
+that checkout. Choose a folder that holds none. A private source's clone under `clones/` is no
+registered root, so it does not count.
 A root registered as a folder inside a larger repository brings that whole repository under the
 rule. If your home folder is itself a git repository (a dotfiles repository checked out at `~`, say)
 and a root lies under it, every folder under your home folder is refused, the default
