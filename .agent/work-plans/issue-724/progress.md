@@ -508,3 +508,21 @@ None.
 **Decision**: address
 
 merge_pr.sh refused with no entry: "ERROR: PR #732 has merge conflicts (mergeable: CONFLICTING) — resolve them before merging". The one conflict is docs/design.md's Change log: main (pull request 725, issue 723) added its own 2026-12-08 row where this branch added one. Asked "Send it back to resolve the conflict and re-review it?", the owner answered: "yes".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 15:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the round-1 address-findings agent of this branch, resume 3 of 3)
+
+**PR**: #732 at `0913da4b`
+**Addressed**: merge conflict at `4b62dd23` (Checkpoint 2026-12-08 15:00 -05:00)
+**Commits**: 0913da4b (merge of origin/main at `7c3dd8b8`)
+
+### Actions
+- [x] merge_pr.sh refused: "ERROR: PR #732 has merge conflicts (mergeable: CONFLICTING) — resolve them before merging". Merged origin/main; the one conflict was the Change log table at the end of `docs/design.md`. Resolved as the earlier main merges (pull requests 461, 467, 496, 566) record it: main's 2026-12-08 "Research and inspiration" row for #723 first (count 1688, as on main), then this branch's 2026-12-08 "Registry and adapters, Decision register" row for #724 (count 1616, as on the branch), then a new 2026-12-08 "Change log" row saying main was merged into issue 724's branch after #723 landed (pull request 732), both rows kept, #723's first, counts each side's own; its count 1690 is the merged file's `wc -l`. No other change — `docs/design.md:1634-1636` (0913da4b)
+
+### Checks
+- Hooks on the merge commit (merge-conflict files only, `SKIP=validate-script-tests`): all that ran passed, including "Check docs/design.md anchors resolve (issue #335)" and "check for merge conflicts".
+- No suite run: the only file changed by this pass is documentation.
+- Leftovers from round 1, still present (deletes refused then, not retried): `/tmp/claude-1000/s/735525624232/scratchpad/nocurl` and `/tmp/claude-1000/s/735525624232/scratchpad/curlshim`. This pass made no scratch.
