@@ -407,3 +407,13 @@ Still no pull-request reviews, conversation comments or inline comments; no chec
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (findings: two valid suggestions, each a one-line change; fixing beats deferring)
+**After**: findings
+**Decision**: address
+
+F1 (Makefile:300): add one line to the Makefile comment saying a worktree branched before this change still runs the git-tag recipe against the shared venv and stamp, and that make install-repos-manifest from the main checkout moves it to the PyPI copy; no code change. F2 (test_repos_manifest_install.sh:678): run real_state's repos-manifest --version through real_env.
