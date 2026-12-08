@@ -109,7 +109,9 @@ git_failed() {
     exit 2
 }
 # Pathspecs are literal: a file name with '*' or ':' names that file only.
-gitd() { git --literal-pathspecs diff --cached --no-color --no-ext-diff --no-textconv "$@"; }
+# --ignore-submodules=none: diff.ignoreSubmodules or a .gitmodules
+# `ignore = all` must not hide a staged submodule's path.
+gitd() { git --literal-pathspecs diff --cached --ignore-submodules=none --no-color --no-ext-diff --no-textconv "$@"; }
 
 # Each staged file once: <status> NUL [<old path> NUL] <path> NUL. -M
 # pairs a rename with its source (its added lines are then the lines
@@ -198,7 +200,7 @@ name_hits="$(printf '%s\n' "${NAMES[@]//$'\n'/ }" | bash "$SCAN" scan)" || rc=$?
 for i in "${!NAMES[@]}"; do SHOWN[${NAMES[$i]}]="${NAMES[$i]}"; done
 if [[ "$rc" -eq 1 ]]; then
     declare -a STAGED=()
-    git --literal-pathspecs diff --cached --name-only -z -- "$@" > "$WORK/names" \
+    git --literal-pathspecs diff --cached --ignore-submodules=none --name-only -z -- "$@" > "$WORK/names" \
         || git_failed "the staged file list"
     while IFS= read -r -d '' path; do STAGED+=("$path"); done < "$WORK/names"
     while IFS= read -r hit; do

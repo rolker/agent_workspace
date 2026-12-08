@@ -191,6 +191,15 @@ run
 check "a submodule (gitlink) whose path names a private source: refused" \
     "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
 gitq -C "$WS" reset --quiet --hard
+# diff.ignoreSubmodules=all (or a .gitmodules `ignore = all`) hides a
+# submodule from git diff; the hook asks for every submodule.
+gitq -C "$WS" config diff.ignoreSubmodules all
+gitq -C "$WS" update-index --add --cacheinfo "160000,$(git -C "$WS" rev-parse HEAD),vendor/example-source"
+run
+check "a submodule whose path names a private source, under diff.ignoreSubmodules=all: refused" \
+    "$([[ $RC -eq 1 && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+gitq -C "$WS" config --unset diff.ignoreSubmodules
 
 echo "TEST: a write to the scan buffer that fails (a full TMPDIR) fails the hook, never passes"
 # A mktemp shim makes the hook's scan buffer a link to /dev/full, so each
