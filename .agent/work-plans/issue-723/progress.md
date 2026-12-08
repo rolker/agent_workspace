@@ -160,3 +160,20 @@ Optional finding 1 (citations on the Now block's third bullet) is taken as a dir
 **Decision**: publish
 
 Host fix before publish (e63fc019): the Now block's third bullet now names research's rule to draft a full report somewhere a project keeps private when its rules call for it, which the reviewer found the bullet contradicted; change-log line count updated to 1685. Suggestion 1 (the proposed default folder is inside a repository if the home folder itself is one) goes to the owner as a design question. Suggestion 2 (the two citations added in 8f9b7151) is listed for his veto.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 14:43 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #725 at `333f67a`
+**Sources**: 1 (Local Review (Pre-Push) @ `b37c15d`, carried forward: stale by the e63fc019 Now-bullet fix, which the two findings do not touch; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, owner decision, Local Review (Pre-Push) @ `b37c15d`) The proposed private-folder default `~/.local/share/agent_workspace/private/<root name>/` is outside every repository only while the home folder is not itself a git worktree (Path 5 contemplates the home folder as a project root). Owner to decide whether the design requires the resolved folder, default or configured, to be outside any git worktree. Approved text left unchanged — `docs/design.md`
+- [ ] (suggestion, owner veto, Local Review (Pre-Push) @ `b37c15d`) The Now block carries two SKILL.md citations added in 8f9b7151 beyond the approved text; keep unless the owner vetoes — `docs/design.md`
+
+### False positives
