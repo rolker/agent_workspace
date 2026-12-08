@@ -626,10 +626,10 @@ Status: `decided`
   repository (the commands under
   [Commands](https://github.com/rolker/repos-manifest/blob/main/docs/design.md#commands)), and its
   order of work in its own roadmap; these links follow the tool's main branch, which can be ahead
-  of the version the workspace installs. `make install-repos-manifest` installs the pinned release:
-  `git+https://github.com/rolker/repos-manifest@v<version>` into the main checkout's `.venv`, the
-  version in `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin
-  reinstalls; `make install-repos-manifest` always runs the install) and CI installs too (a git tag until the tool is on PyPI, rolker/repos-manifest#8).
+  of the version the workspace installs. `make install-repos-manifest` installs the pinned release
+  from PyPI, `repos-manifest==<version>`, into the main checkout's `.venv`, the version in
+  `.agent/repos-manifest.version`, which the Makefile's stamp depends on (a new pin reinstalls;
+  `make install-repos-manifest` always runs the install) and CI installs too (#724).
   `REPOS_MANIFEST_SRC=<checkout>` installs a local checkout editable instead, for work that changes
   the tool and the adapter together. The `ros2_colcon` adapter has a version floor of its own
   (`_RC_MANIFEST_MIN_VERSION`, the oldest tool it works with, apart from the pin): before it runs the
@@ -1307,6 +1307,78 @@ sit-rep's read of the results, and part (d) the nightly timer.
   runner and the previous result file stays. `status` reads the units, the time limits against the
   settings, the lingering setting and the timer's state, and writes nothing.
 
+## Research and inspiration
+
+**Now**
+
+Status: `decided`
+
+Two skills look at work outside the workspace and keep what they find in digests that agents read
+later.
+
+- `research` surveys a topic and adds an entry to a digest. The workspace digest is
+  `.agent/knowledge/research_digest.md`, written in a `--skill research` worktree. A project's digest
+  is `.agents/workspace-context/research_digest.md` in the project's own repository, written through a
+  project worktree. A project whose root is not a git repository has no digest: the entry is shown and
+  goes to the inbox instead. A project session writes to its project's digest by default
+  (`.claude/skills/research/SKILL.md`, Scope and Project digest).
+- `inspiration-tracker` follows external git repositories listed in
+  `.agent/knowledge/inspiration_registry.yml`. A fork is compared file by file and any other repository
+  is surveyed, with one digest per repository kept beside the list. It runs for the workspace only, in
+  a `--skill inspiration-tracker` worktree (`.claude/skills/inspiration-tracker/SKILL.md`).
+- Everything both skills commit is public in the repository it is committed to; neither has a private
+  place of its own. `research` only says to draft a full report somewhere the project ignores or keeps
+  private when the project's rules call for it (`.claude/skills/research/SKILL.md`,
+  `.claude/skills/inspiration-tracker/SKILL.md`).
+- The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`).
+
+**Target**
+
+Status: `decided, not built`
+
+The owner decided this on #723 (2026-12-08); the reasons are in that issue's comments.
+
+- **One set of skills for every root.** `research` and `inspiration-tracker` both run in a workspace
+  session and in a project session. Each writes to its own root's places:
+  - public entries go to the workspace repository, or to the project's home repository, or to another
+    of the project's repositories when the item is about that one;
+  - private entries go to the root's private folder (below).
+
+  Which repository is a project's home repository is decided in #726. Until that
+  lands, a project whose root is not a git repository keeps no public digest. Comparing files applies
+  only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
+- **A private folder per root.** Research and inspiration items can be private; the owner decides
+  which. Each root has its own private folder, named by a per-machine setting: the workspace's in
+  `.agent/settings.local`, a project's in its `.agent/projects.d/<name>`. Nothing in it is ever
+  committed, pushed or quoted in public text without the owner's yes (below). Pointing the setting at a
+  synced folder is the owner's choice; nothing here depends on it.
+  - Proposed: when the setting is unset, the folder is `~/.local/share/agent_workspace/private/<root
+    name>/`, outside the workspace's and every project's repositories, so no `git add` there can pick
+    it up and a fresh clone keeps it. The private folder may be a git repository of its own, a private
+    one for example; the folder lookup refuses only a folder inside the workspace's or a registered
+    project's repository, and the setting then has to name another place.
+  - Proposed: the list of private sources and topics lives in the private folder itself, not in the
+    public tracker list, so even who or what is tracked privately stays private. A source or topic on
+    that list stays private without asking again; a new item on no list is asked about once.
+- **Private stays private unless the owner says otherwise.** Private material is read only when a task
+  asks for it: no skill or agent loads the private folder by default (brainstorm, for one, does not). A
+  public write that draws on a private item (a roadmap line, an issue, a comment, a commit) is shown to
+  the owner first, naming the private item it uses, and made only on his yes for that text. A private
+  source is never named in public text.
+- **Public text about others' work is diplomatic.** It describes what their work does and what can be
+  learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
+- **Sources beyond git repositories.** A tracked source is a git repository, an account on a forge
+  (followed to catch new repositories as well as changes to known ones), or a website. A website has
+  no history to compare against, so each visit leaves a dated summary of what it shows, kept in the
+  private folder for a private source; no page text is stored. Whether a source is public or private
+  is decided per source, as above.
+- **New sources are suggested, never added unasked.** A run may look for sources related to the root's
+  work and lists each one it finds as a suggestion; nothing joins a tracked list without the owner's
+  yes.
+- **Agents read the digests; the owner gets summaries.** A summary for the owner is written when he asks
+  for one and at the end of each run he starts, saying what is new and what it means for the root's
+  work, not listing sources.
+
 ## Decision register
 
 **Now**
@@ -1337,7 +1409,7 @@ no section of this file carries that ADR.
 | [0006](decisions/0006-adopt-agents-md-as-shared-instruction-file.md) | `AGENTS.md` holds the shared rules and each framework gets a thin adapter file; the Gemini CLI adapter was retired in #661, and Codex and `agy` read `AGENTS.md` directly (note, 2026-12) | in force | [Instruction layers](#instruction-layers) | yes 2026-12-07 |
 | [0007](decisions/0007-retain-make-with-dependency-tracking.md) | Keep Make as the task runner, with stamp files for setup dependencies | in force (its "key behaviours" list describes the ROS fork's bootstrap/manifest/layer chain; here the stamps are setup-dev, then git-bug and repos-manifest (no project stamp since #295), and make test does not depend on build) | [Decision register](#decision-register) | yes 2026-12-07 |
 | [0008](decisions/0008-permit-cross-reference-addendums-in-adrs.md) | An accepted ADR may gain a status note, a references list or link and typo fixes; anything else needs a superseding ADR | in force | [Documentation layers](#documentation-layers) | yes 2026-12-07 |
-| [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail; repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version` and is not listed in `requirements.txt`; `REPOS_MANIFEST_SRC=<path>` installs an editable checkout instead (note, 2026-12) | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
+| [0009](decisions/0009-python-package-management-policy.md) | Python tools go in the workspace `.venv` (from `requirements.txt`) or in pipx; PEP 668 is the guardrail; repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the version pinned in `.agent/repos-manifest.version`, from PyPI, and is not listed in `requirements.txt`; `REPOS_MANIFEST_SRC=<path>` installs an editable checkout instead (note, 2026-12) | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
 | [0010](decisions/0010-git-bug-is-optional.md) | git-bug is installed by default and `skip-git-bug` opts out; scripts work without it | in force | [Decision register](#decision-register) | yes 2026-12-07 |
 | [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher takes `--project`, which selects a registered project by name; without it, `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder; nothing else names a project (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone, except a `ros2_colcon` project's build and test, which come from colcon (its `unused_settings` refuses `build` and `test`); `register_project.sh` still chooses a type by detection, a known gap recorded in [Registry and adapters](#registry-and-adapters); its Status notes 14 verbs (ADR-0012, ADR-0019 and ADR-0024) | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
 | [0012](decisions/0012-worktree-composition-is-an-adapter-concern.md) | Worktree composition is an adapter concern: the `worktree_repos` and `worktree_env` verbs | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
@@ -1564,7 +1636,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-07 | Rules | New row: every script in `.agent/scripts/` has a header per `.agent/knowledge/script_header_convention.md`, checked by the `script-header-check` hook (`generate_script_reference.sh --check`); the script reference becomes generated from the headers in part 2 | #711 | 1611 |
 | 2026-12-07 | Decision register | Docs drift (#402 part 2), from the 2026-10-27 audit: all 24 Re-examined cells set to `yes 2026-12-07`, each standing checked against its ADR and the code; no Standing value changed, only wording: 0001 says accepted ADRs are superseded rather than edited, beyond what ADR-0008 permits; 0006 notes (2026-12) that the Gemini CLI adapter was retired in #661 and Codex and `agy` read `AGENTS.md` directly, its Section now Instruction layers; 0009 notes (2026-12) that repos-manifest is installed into the `.venv` by `make install-repos-manifest` at the tag pinned in `.agent/repos-manifest.version`, not listed in `requirements.txt`, its Section now Registry and adapters; 0011's Standing says `--project` selects a registered project by name, and without it `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder, notes the `register_project.sh` type-detection gap, and says a `ros2_colcon` project's build and test come from colcon, not its settings file; 0017 says it is scoped by ADR-0022; 0021 notes (2026-12) that the script also takes the manifest setup options (#503, #615, #625). No section grows | #402 | 1612 |
 | 2026-12-07 | Rules | Issue 711 part 2: every script has its header, the pending list is gone, and `script_reference.md` is generated from the headers, so the script-header row loses its pending-list trigger and its "until part 2" sentence; the hook runs on every commit (`always_run`), so a commit that only deletes a script is checked too. The header lines the scripts gained move the line citations of Registry and adapters (`register_project.sh`, Table 1, the no-branch list) and of the records passage (`progress_append.sh`), re-derived from the code; the `merge_pr.sh` citations of the records passage were already off on main and are left for a docs-drift pass | #711 | 1613 |
-| 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1621 |
+| 2026-12-08 | Research and inspiration | New section. Now: the research and inspiration-tracker skills, their digests and where each runs. Target (decided, not built, #723): one set of skills for every root, writing to the workspace repository or the project's home repository (#726); a private folder per root, named by a per-machine setting (proposed default outside the workspace's and every project's repositories; the private folder may be a repository of its own, and the private-source list kept inside it); private material read only when asked and made public only on the owner's yes; public text about others' work is diplomatic; tracked sources include forge accounts and websites; new sources are suggested, never added unasked; summaries on request and at the end of a run. Section is 72 lines, past the 60-line prompt: the detail is in the implementation issues (#726, #728, #729, #730), and the Target is design for something not built, so it stays | #723 | 1688 |
+| 2026-12-08 | Registry and adapters, Decision register | The manifest tool is installed from PyPI, `repos-manifest==<version>` at the pin in `.agent/repos-manifest.version` (now 0.2.0), by `make install-repos-manifest` and by CI's Lint and adapter-contract jobs, in place of the git tag; the install paragraph loses "a git tag until the tool is on PyPI", and the ADR-0009 row says "the version pinned", from PyPI, its Re-examined cell unchanged. The row of 2026-12-05 stays as history. No section grows | #724 | 1616 |
+| 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
+| 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
 
 ## Glossary
 

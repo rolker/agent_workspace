@@ -202,24 +202,26 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # repos-manifest: the manifest resolver, a separate repository
 # (https://github.com/rolker/repos-manifest) installed into the shared venv
 # from the main checkout, so the ros2_colcon adapter finds it at
-# .venv/bin/repos-manifest from any worktree. The version is pinned in
-# .agent/repos-manifest.version (a git tag, v<version>, until the tool is on
-# PyPI: rolker/repos-manifest#8), which CI reads too; the stamp depends on
+# .venv/bin/repos-manifest from any worktree. It is installed from PyPI,
+# as repos-manifest==<version>, at the version pinned in
+# .agent/repos-manifest.version, which CI reads too; the stamp depends on
 # that file, so a pin bump reinstalls on `make setup` (`make
 # install-repos-manifest` runs the install every time). A make target and not a
 # requirements.txt line (ADR-0009 tier 1): the pin lives in one file that
 # make and CI both read.
 # The pinned install runs before anything is removed, so an install that
-# fails (offline, GitHub down, a pin bump pulled with no network) leaves the
-# working tool in place: pip fetches and builds first, replaces the
+# fails (offline, PyPI down, a pin bump pulled with no network) leaves the
+# working tool in place: pip downloads first, replaces the
 # installed repos-manifest only then, and puts it back if the replacement
-# fails. pip replaces it when its version differs from the pin's or it is
-# an editable install; a copy of the pin's version from another source (a
-# local `pip install <checkout>`, a git install of another revision) it
-# would keep as "already satisfied", so a probe (REPOS_MANIFEST_PROBE)
-# reads the installed copy's direct_url.json and, for such a copy, the
-# install adds --force-reinstall (dependencies included: pip resolves and
-# installs them as for any install). Only what must go is removed:
+# fails. pip replaces it when its version differs from the pin's; a copy
+# of the pin's version from anywhere but the index (the git tag installed
+# before the tool was on PyPI, a fork, a local `pip install <checkout>`,
+# an editable install) it would keep as "already satisfied", so a probe
+# (REPOS_MANIFEST_PROBE) reads the installed copy's direct_url.json, which
+# pip writes for every such copy and never for an index install (PEP 610),
+# and, for such a copy, the install adds --force-reinstall (dependencies
+# included: pip resolves and installs them as for any install). Only what
+# must go is removed:
 # before the install, an editable repos-manifest whose source directory no
 # longer exists (until #675 an editable install of a copy in this
 # repository; it is no working tool, so nothing is lost); after it, the
@@ -233,7 +235,9 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # checkout>` installs that checkout editable instead, for work that changes
 # the tool and the adapter together. It always runs (FORCE) and leaves no
 # stamp, since the venv then holds something other than the pin: the next
-# `make setup` or `make install-repos-manifest` goes back to the pin.
+# `make setup` or `make install-repos-manifest` goes back to the pin
+# (over a checkout at the pin's version too: its direct_url.json makes the
+# probe answer force).
 # The path reaches the recipe's shell, which trims blanks from its ends, in
 # the environment (REPOS_MANIFEST_SRC_PATH), never pasted into its text, so
 # a space or a shell character in it is taken as it is (read with $(value),
@@ -243,7 +247,6 @@ $(STAMP)/setup-dev.done: $(WS_ROOT)/requirements.txt | $(STAMP)
 # taken instead), and one that is not a directory, or has no
 # pyproject.toml, stops the recipe before pip runs.
 REPOS_MANIFEST_PIN := $(WS_ROOT)/.agent/repos-manifest.version
-REPOS_MANIFEST_URL := https://github.com/rolker/repos-manifest
 REPOS_MANIFEST_SRC ?=
 # Raw: $(strip) would also collapse a run of blanks inside the path; the
 # recipe trims its ends. $(if) strips only its condition's text, not the
@@ -253,26 +256,37 @@ REPOS_MANIFEST_SRC ?=
 REPOS_MANIFEST_SRC_PATH := $(value REPOS_MANIFEST_SRC)
 REPOS_MANIFEST_SRC_SET := $(strip $(REPOS_MANIFEST_SRC_PATH))
 REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:space:]]*}"}" && p="$${p%"$${p\#\#*[![:space:]]}"}" && case "$$p" in /*) src="$$p" ;; *) src="./$$p" ;; esac && src="$$(CDPATH= cd -- "$$src" >/dev/null 2>&1 && pwd -P)" || { echo "REPOS_MANIFEST_SRC: $$p is not a directory (a repos-manifest checkout)" >&2; exit 1; }; [ -f "$$src/pyproject.toml" ] || { echo "REPOS_MANIFEST_SRC: $$src has no pyproject.toml, so it is not a repos-manifest checkout" >&2; exit 1; }
-# Given the tool's URL and v<pin>, prints what the installed repos-manifest
-# needs, from its version and direct_url.json: "stale" (an editable install
+# Given the pin, prints what the installed repos-manifest needs, from its
+# version and whether it has a direct_url.json: "stale" (an editable install
 # whose source directory is gone: uninstall it first), "force" (the pin's
-# version from another source, or the pinned tag whose command
+# version with a direct_url.json, so from anywhere but the index: the git
+# tag installed before the tool was on PyPI, a fork, a local or editable
+# install; or the pin's version from the index whose command
 # .venv/bin/repos-manifest is missing or runs another Python: reinstall,
-# as pip, finding the pin "already satisfied", would not rewrite the
-# command, say after the workspace is renamed) or "keep" (none, another
-# version, an editable install, or the pinned tag from the tool's
-# repository with its command, itself executable, beside the venv's
-# Python, which exists and is executable: a plain install is right). The command's Python is its
+# as pip, finding the pin "already satisfied", would neither replace the
+# copy nor rewrite the command, say after the workspace is renamed) or
+# "keep" (none, another version, which a plain install replaces, or the
+# pin's version from the index, with no direct_url.json, with its command,
+# itself executable, beside the venv's Python, which exists and is
+# executable: a plain install is right). The command's Python is its
 # #! line's, or, for the
 # #!/bin/sh wrapper pip writes when that path is long or has a space,
-# the one its second line execs. Versions are compared as text, so
-# the pin is X.Y.Z, the tool's own form (test_repos_manifest_install.sh
-# checks it). A probe that fails (a corrupt direct_url.json, a dist-info
-# with no METADATA) answers force: the reinstall is what heals it.
+# the one its second line execs. Versions are compared (N) with a local
+# label (+...) and any epoch (N!) dropped, numbers read as numbers and
+# trailing zeros ignored. For the forms build backends write, that is how
+# pip's repos-manifest==<pin> matches them, so a copy pip counts as the
+# pin's version but whose version is not the pin's text (0.2.0+local,
+# 0.2.0.0) answers force, as pip would keep it. It is not pip's match for
+# every form: a non-zero epoch answers force where a plain install would
+# do, and a v prefix or blanks around the version answer keep though pip
+# matches them. The pin is X.Y.Z, the tool's own form
+# (test_repos_manifest_install.sh checks it). A probe that fails (a corrupt
+# direct_url.json, a dist-info with no METADATA) answers force: the
+# reinstall is what heals it.
 # Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
 # cannot shadow a module it imports; .get, since a distribution's metadata
 # can lack a Name (a missing key warns from Python 3.12 on).
-REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; url, rev = sys.argv[1:3]; d = [x for x in m.distributions() if ((x.metadata or {}).get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; j = json.loads((d[0].read_text(\"direct_url.json\") if d else None) or \"{}\"); e = (j.get(\"dir_info\") or {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b) and os.access(i[0], os.X_OK) and os.access(c, os.X_OK); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or e or d[0].version != rev[1:] or ((j.get(\"vcs_info\") or {}).get(\"requested_revision\") == rev and j.get(\"url\", \"\").removesuffix(\".git\") == url and ok) else \"force\")
+REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; pin = sys.argv[1]; N = lambda v: (lambda r: r[:max([k + 1 for k, x in enumerate(r) if x] or [0])])([int(x) if x.isdecimal() else x for x in v.split(\"+\")[0].split(\"!\")[-1].split(\".\")]); d = [x for x in m.distributions() if ((x.metadata or {}).get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; t = d[0].read_text(\"direct_url.json\") if d else None; j = json.loads(t or \"{}\"); e = (j.get(\"dir_info\") or {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b) and os.access(i[0], os.X_OK) and os.access(c, os.X_OK); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or N(d[0].version) != N(pin) or (t is None and ok and d[0].version == pin) else \"force\")
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
 # REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
 # anything is removed, as on the pinned path: that install can fail too
@@ -280,8 +294,12 @@ REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-m
 # broken), and pip replaces any installed repos-manifest for an editable
 # candidate, so no uninstall comes first; the old name goes after. No stamp.
 REPOS_MANIFEST_SRC_INSTALL = $(REPOS_MANIFEST_SRC_CHECK) && rm -f $@ && $(VENV_BIN)/python3 -m pip install --quiet -e "$$src" && $(REPOS_MANIFEST_DROP_OLD_NAME)
-# The pin: install first, then remove what must go (see above).
-REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="v$$(cat $(REPOS_MANIFEST_PIN))" && { act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$(REPOS_MANIFEST_URL)" "$$pin")" || { echo "repos-manifest: the installed copy could not be read (above); reinstalling it" >&2; act=force; }; } && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "git+$(REPOS_MANIFEST_URL)@$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
+# The pin: install first, then remove what must go (see above). A worktree
+# branched before #724 still runs the git-tag recipe against the shared venv
+# and stamp, installing the same release from the tag v<pin>, so make setup
+# keeps that copy; make install-repos-manifest from the main checkout moves
+# it to the PyPI one.
+REPOS_MANIFEST_PIN_INSTALL = rm -f $@ && pin="$$(cat $(REPOS_MANIFEST_PIN))" && { act="$$($(VENV_BIN)/python3 -I -c "$(REPOS_MANIFEST_PROBE)" "$$pin")" || { echo "repos-manifest: the installed copy could not be read (above); reinstalling it" >&2; act=force; }; } && { [ "$$act" != stale ] || $(VENV_BIN)/python3 -m pip uninstall -qq -y repos-manifest; } && $(VENV_BIN)/python3 -m pip install --quiet $$([ "$$act" != force ] || echo --force-reinstall) "repos-manifest==$$pin" && $(REPOS_MANIFEST_DROP_OLD_NAME) && touch $@
 $(STAMP)/repos-manifest.done: export REPOS_MANIFEST_SRC_PATH := $(REPOS_MANIFEST_SRC_PATH)
 $(STAMP)/repos-manifest.done: $(REPOS_MANIFEST_PIN) $(STAMP)/setup-dev.done $(if $(or $(REPOS_MANIFEST_SRC_SET),$(filter install-repos-manifest,$(MAKECMDGOALS))),FORCE)
 	@echo "--- Installing the repos-manifest resolver ---"

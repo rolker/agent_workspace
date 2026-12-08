@@ -30,7 +30,7 @@ jobs:
       # adapter-contract job's (issue 675).
       - name: Install repos-manifest at the pinned version
         run: |
-          pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"
+          pip install "repos-manifest==$(cat .agent/repos-manifest.version)"
           test "$(repos-manifest --version)" = "$(cat .agent/repos-manifest.version)"
 
       - name: Lint
@@ -50,13 +50,13 @@ jobs:
         with:
           python-version: '3.10'
 
-      # The resolver the ros2_colcon adapter calls, from its own repository at
-      # the version the workspace pins (.agent/repos-manifest.version, the one
-      # `make install-repos-manifest` installs). The check fails when the tag
-      # or the pin is wrong (issue 675).
+      # The resolver the ros2_colcon adapter calls, from PyPI at the version
+      # the workspace pins (.agent/repos-manifest.version, the one
+      # `make install-repos-manifest` installs). The check fails when the
+      # release or the pin is wrong (issues 675, 724).
       - name: Install repos-manifest at the pinned version
         run: |
-          pip install "git+https://github.com/rolker/repos-manifest@v$(cat .agent/repos-manifest.version)"
+          pip install "repos-manifest==$(cat .agent/repos-manifest.version)"
           test "$(repos-manifest --version)" = "$(cat .agent/repos-manifest.version)"
 
       # vcs for the real-tool test of test_ros2_colcon.sh, which the step below
