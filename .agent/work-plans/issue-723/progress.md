@@ -173,8 +173,8 @@ Host fix before publish (e63fc019): the Now block's third bullet now names resea
 **CI**: none
 
 ### Findings
-- [ ] (suggestion, owner decision, Local Review (Pre-Push) @ `b37c15d`) The proposed private-folder default `~/.local/share/agent_workspace/private/<root name>/` is outside every repository only while the home folder is not itself a git worktree (Path 5 contemplates the home folder as a project root). Owner to decide whether the design requires the resolved folder, default or configured, to be outside any git worktree. Approved text left unchanged — `docs/design.md`
-- [ ] (suggestion, owner veto, Local Review (Pre-Push) @ `b37c15d`) The Now block carries two SKILL.md citations added in 8f9b7151 beyond the approved text; keep unless the owner vetoes — `docs/design.md`
+- [x] (suggestion, owner decision, Local Review (Pre-Push) @ `b37c15d`) The proposed private-folder default `~/.local/share/agent_workspace/private/<root name>/` is outside every repository only while the home folder is not itself a git worktree (Path 5 contemplates the home folder as a project root). Owner to decide whether the design requires the resolved folder, default or configured, to be outside any git worktree. Approved text left unchanged — `docs/design.md`
+- [x] (suggestion, owner veto, Local Review (Pre-Push) @ `b37c15d`) The Now block carries two SKILL.md citations added in 8f9b7151 beyond the approved text; keep unless the owner vetoes — `docs/design.md` (deferred: stands as written; owner did not veto)
 
 ### False positives
 
@@ -187,3 +187,16 @@ Host fix before publish (e63fc019): the Now block's third bullet now names resea
 **Decision**: address
 
 Owner on finding 1 (the default private folder and repositories): "yes, add that sentence, but don't refuse git repos in case I decide to use a private repo". Drafted from his words in 121c0250: the default is outside the workspace's and every project's repositories; a private folder may be a git repository of its own; the lookup refuses only a folder inside the workspace's or a registered project's repository. Finding 2 (the two SKILL.md citations) stands unless he vetoes. Both findings are addressed.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**PR**: #725 at `f5a48208`
+**Addressed**: Integrated Review at `333f67a` (2026-12-08 14:43 -05:00)
+**Commits**: 121c0250
+
+### Actions
+- [x] Private-folder default and git repositories: the sentence names the default as outside the workspace's and every project's repository, allows a private folder to be a repository of its own, and has the lookup refuse only a folder inside the workspace's or a project's repository (checked in 121c0250, drafted from the owner's quoted words) — `docs/design.md:1352`
+- [x] Two SKILL.md citations on the Now block — `docs/design.md` (deferred: stands as written; owner did not veto)
