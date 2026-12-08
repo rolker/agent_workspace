@@ -2665,6 +2665,14 @@ test_records_home_root_plain_folder_not_counted() {
     assert_eq "home_repo=pkg_p, only a plain folder: refused (rc)" "1" "$rc"
     assert_contains "the refusal says it is not a repository's top" \
         "home_repo=pkg_p resolves to $proj/layers/main/l2_ws/src/pkg_p, which is not the top of its own git repository" "$out"
+    # Plain folders of the name in two layers: the refusal names each.
+    mkdir -p "$proj/layers/main/l1_ws/src/pkg_q" "$proj/layers/main/l2_ws/src/pkg_q"
+    printf 'home_repo=pkg_q\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_q, plain in two layers: refused (rc)" "1" "$rc"
+    assert_contains "the refusal counts them" "home_repo=pkg_q names 2 folders, and none is the top of its own git repository" "$out"
+    assert_contains "the refusal names the l1 folder" "$proj/layers/main/l1_ws/src/pkg_q" "$out"
+    assert_contains "the refusal names the l2 folder" "$proj/layers/main/l2_ws/src/pkg_q" "$out"
 }
 
 test_records_home_root_adapter_failure_named() {

@@ -709,7 +709,7 @@ records_home_root() (
 
 _wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
-    local repo out line lname lpath names="" paths="" count=0 hit="" plain=""
+    local repo out line lname lpath names="" paths="" count=0 hit="" plain="" nplain=0
     local errf err why hitp rootp
     owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
@@ -795,15 +795,20 @@ _wpd_records_home_root() {
         # a plain pkg_a in one layer and a real pkg_a in another is the real
         # one, not "names 2".
         if ! _wpd_is_git_top "$lpath"; then
-            plain=$lpath
+            nplain=$((nplain + 1))
+            plain="$plain"$'\n'"    $lpath"
             continue
         fi
         count=$((count + 1))
         hit=$lpath
         paths="$paths"$'\n'"    $lpath"
     done <<< "$out"
-    if [ "$count" -eq 0 ] && [ -n "$plain" ]; then
-        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $plain, which is not the top of its own git repository"
+    if [ "$count" -eq 0 ] && [ "$nplain" -eq 1 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to ${plain#$'\n'    }, which is not the top of its own git repository"
+        return
+    fi
+    if [ "$count" -eq 0 ] && [ "$nplain" -gt 1 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo names $nplain folders, and none is the top of its own git repository:$plain"
         return
     fi
     if [ "$count" -eq 0 ]; then
