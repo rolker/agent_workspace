@@ -110,7 +110,11 @@ blanks (the registry key).
   registry (`<folder>/inspiration_registry.yml`) is read, and its sources
   listed, only when the owner asks for private sources (see Private sources).
 
-**`<name>`**: Look up in registry and proceed to step 2.
+**`<name>`**: Run `private_folder.sh is-private "<name>"` first (see
+Private sources). On 0 (private), look it up in the private registry
+(`<folder>/inspiration_registry.yml`) and follow Private sources from step 2;
+on 2, stop. Otherwise look it up in the public registry and proceed to
+step 2.
 
 **`add`**: Jump to the interactive add flow (step 11).
 
