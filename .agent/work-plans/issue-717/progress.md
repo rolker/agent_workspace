@@ -318,3 +318,26 @@ Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks 
 - [x] (suggestion) The upper bound `took -le 20` with `background_run_limit=20` leaves no margin for start-up and the results write; the other deadline tests allow limit + 3 — `.agent/scripts/tests/test_background_checks.sh:1670` (Claude adversarial, Gemini)
 - [x] (suggestion) The link farm breaks on a relative PATH entry (`.`, `.venv/bin`): the link is dangling, and a later same-named binary makes `ln -s` fail under `set -e`; resolve each dir to an absolute path and test `-e || -L` — `.agent/scripts/tests/test_background_checks.sh:431-438` (Gemini)
 - [x] (suggestion) A failing probe whose first stdout line is blank (with empty stderr) reports `no output` though it printed later lines; take the first non-blank line — `.agent/scripts/background_checks.sh:492-493` (Claude adversarial, Gemini)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 10:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-717 at `e60c3d79`
+**Addressed**: Local Review (Pre-Push) at `a93fad75` (2026-12-08 10:20 -05:00)
+**Commits**: bf5e4b54, f4fb96cd, acc72519, 5594c1fe, e60c3d79
+
+### Actions
+- [x] (must-fix) probe_card counts a timeout by the script's own rule (rc 124 or 137, and RB_MS >= lim*1000): a TERM-ignoring probe killed (137) at the deadline gives `run time limit reached`, at its own limit `no answer within <n>s`; a probe that exits 124 itself is a failed probe and card-only checks run. test_card_probe_cut gains a TERM-ignoring probe (both cuts) and a self-124 probe under a deadline-shortened limit; the four new assertions fail on the old code — `.agent/scripts/background_checks.sh:493` (acc72519)
+- [x] (suggestion) BG_CARD_PROBE_TIMEOUT (1 to 30, only shortens) overrides the probe's limit for tests; test_card_probe_cut uses 3 s for the own-limit cases — `.agent/scripts/background_checks.sh:202,239` (bf5e4b54)
+- [x] (suggestion) the deadline run-time assertions allow limit + 3 s, like the other deadline tests — `.agent/scripts/tests/test_background_checks.sh` test_card_probe_cut (f4fb96cd)
+- [x] (suggestion) the no-nvidia-smi PATH farm skips relative PATH entries and names already linked (`-e || -L`); checked also with `.` and `.venv/bin` on PATH — `.agent/scripts/tests/test_background_checks.sh` test_model_and_card (e60c3d79)
+- [x] (suggestion) a failing probe's reason is the first non-blank line, stdout's before stderr's; tests for blank leading lines on both — `.agent/scripts/background_checks.sh` probe_card (5594c1fe)
+
+### Suites run
+- `test_background_checks.sh`: === Results: 331 passed, 0 failed ===
+- `test_background_checks_timer.sh`: === Results: 222 passed, 0 failed, 0 skipped ===
+- `test_done_not_closed.sh`: === Results: 52 passed, 0 failed ===
+- `test_script_tests_hook_scope.sh`: test_script_tests_hook_scope: 489 passed, 0 failed
+- `test_sitrep_background.sh`: Results: 122 passed, 0 failed
