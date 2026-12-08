@@ -1279,11 +1279,19 @@ if [ -n "$PARENT_ISSUE_NUM" ]; then
     echo "$PARENT_ISSUE_NUM" > "$WORKTREE_DIR/.agent/scratchpad/.parent_issue"
 fi
 
-# Initialize progress.md if --workflow was provided
+# Initialize progress.md if --workflow was provided, at the place
+# where the records lookup puts it (issue 393): in the issue's own checkout,
+# which for a package worktree is the owning repository's (issue_checkout_of),
+# not the worktree's top folder.
 if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
-    PROGRESS_DIR="$WORKTREE_DIR/.agent/work-plans/issue-${ISSUE_NUM}"
-    mkdir -p "$PROGRESS_DIR"
-    PROGRESS_FILE="$PROGRESS_DIR/progress.md"
+    # shellcheck source=_resolve_work_plans_dir.sh
+    source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+    if ! _PROGRESS_CHECKOUT=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") \
+        || ! PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$_PROGRESS_CHECKOUT"); then
+        echo "Error: the worktree $WORKTREE_DIR was created, but progress.md (workflow: $WORKFLOW) was not initialized: the records lookup refused (see above)." >&2
+        exit 1
+    fi
+    mkdir -p "$(dirname "$PROGRESS_FILE")"
     if [ -n "${ISSUE_TITLE:-}" ]; then
         _PROGRESS_HEADING="# Issue #$ISSUE_NUM — $ISSUE_TITLE"
     else
