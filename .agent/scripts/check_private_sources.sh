@@ -11,10 +11,11 @@
 #       As the pre-commit hook `check-private-sources`. When the one
 #       argument is a file in the repository's git directory (the
 #       commit-msg stage passes the message file, .git/COMMIT_EDITMSG or a
-#       worktree's own), the message is checked. Otherwise the staged added
-#       lines (`git diff --cached`) of the given files, or of every staged
-#       file when none is given, and the staged paths themselves are
-#       checked.
+#       worktree's own), the whole message is checked, `#` lines and the
+#       `git commit -v` diff below the scissors line included. Otherwise
+#       the staged added lines (`git diff --cached`) of the given files, or
+#       of every staged file when none is given, and the staged paths
+#       themselves are checked.
 #   check_private_sources.sh --text <file> [<label>]
 #       Check a text file (gh_create_pr.sh passes the PR's title, body and
 #       other arguments); <label> names it in the report.
@@ -66,10 +67,11 @@ GIT_DIR_ABS="$(cd "$GIT_DIR_ABS" && pwd -P)"
 if [[ $# -eq 1 && -f "$1" ]]; then
     msg_dir="$(cd "$(dirname "$1")" && pwd -P)"
     if [[ "$msg_dir" == "$GIT_DIR_ABS" || "$msg_dir" == "$GIT_DIR_ABS"/* ]]; then
-        # Lines git drops from the message (comments, and everything from
-        # the scissors line `git commit -v` adds) are not checked; they are
-        # blanked, not removed, so line numbers stay the message's.
-        scan_text "commit message" < <(sed -e '/^# -* >8 -*$/,$s/.*//' -e 's/^#.*$//' "$1")
+        # The whole message is checked, `#` lines and the scissors tail of
+        # `git commit -v` included: `git commit -m`/`-F` (cleanup
+        # whitespace) and commit.cleanup=verbatim keep `#` lines, and the
+        # hook cannot know which cleanup the commit uses.
+        scan_text "commit message" < "$1"
         exit 0
     fi
 fi

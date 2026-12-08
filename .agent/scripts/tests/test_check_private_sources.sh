@@ -97,14 +97,17 @@ MSG="$WS/.git/COMMIT_EDITMSG"
 printf 'Add notes\n\nFrom the example-source survey\n# example-source in a comment line\n' > "$MSG"
 run .git/COMMIT_EDITMSG
 check "a message naming a private source: exit 1, line 3 named" "$([[ $RC -eq 1 && "$OUT" == *"commit message line 3"* ]]; echo $?)" "rc=$RC out=$OUT"
-check "a comment line is not checked (git drops it)" "$([[ "$OUT" != *"line 4"* ]]; echo $?)" "$OUT"
+check "a '#' line is checked too (-m, -F and cleanup=verbatim keep it)" "$([[ "$OUT" == *"commit message line 4"* ]]; echo $?)" "$OUT"
 check "never prints the entry" "$([[ "$OUT" != *example-source* ]]; echo $?)" "$OUT"
 printf 'Add notes\n' > "$MSG"
 run .git/COMMIT_EDITMSG
 check "a clean message passes" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
 printf 'Add notes\n# ------------------------ >8 ------------------------\n+example-source in the diff git commit -v shows\n' > "$MSG"
 run .git/COMMIT_EDITMSG
-check "the diff below the scissors line (git commit -v) is not the message" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+check "the text below the scissors line is checked too" "$([[ $RC -eq 1 && "$OUT" == *"commit message line 3"* ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'Add notes\n# Please enter the commit message\n# ------------------------ >8 ------------------------\n' > "$MSG"
+run .git/COMMIT_EDITMSG
+check "clean '#' lines and a scissors line pass" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
 gitq -C "$WS" worktree add --quiet "$SANDBOX/wt" -b feature/x >/dev/null 2>&1
 WT_MSG="$(git -C "$SANDBOX/wt" rev-parse --path-format=absolute --git-dir)/COMMIT_EDITMSG"
 printf 'about example-source\n' > "$WT_MSG"
