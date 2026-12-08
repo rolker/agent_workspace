@@ -124,7 +124,8 @@
 #     adapter refuses, and so does this); a worktrees= folder outside the
 #     root is refused by the adapter's guard. Unset home_repo: the
 #     instance's path when it is the top of a git repository and not a
-#     linked worktree. Refuses (1,
+#     linked worktree. A listed path that is not the top of its own
+#     repository (a plain folder) is not counted. Refuses (1,
 #     stderr naming home_repo and `project_setting.sh set <instance>
 #     home_repo=<repo>`), never falling back to the root: unset and the
 #     root not a git repository, or a linked worktree (a single_project
@@ -704,7 +705,7 @@ records_home_root() (
 
 _wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
-    local repo out line lname lpath names="" paths="" count=0 hit=""
+    local repo out line lname lpath names="" paths="" count=0 hit="" plain=""
     local errf err why hitp rootp
     owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
@@ -776,22 +777,29 @@ _wpd_records_home_root() {
         lname=${line%%:*}
         lpath=${line#*:}
         names="$names $lname"
-        if [ "$lname" = "$repo" ]; then
-            count=$((count + 1))
-            hit=$lpath
-            paths="$paths"$'\n'"    $lpath"
+        [ "$lname" = "$repo" ] || continue
+        # A listed path that is not the top of its own repository (a plain
+        # folder, which repos lists in a git-backed root) is not counted, so
+        # a plain pkg_a in one layer and a real pkg_a in another is the real
+        # one, not "names 2".
+        if ! _wpd_is_git_top "$lpath"; then
+            plain=$lpath
+            continue
         fi
+        count=$((count + 1))
+        hit=$lpath
+        paths="$paths"$'\n'"    $lpath"
     done <<< "$out"
+    if [ "$count" -eq 0 ] && [ -n "$plain" ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $plain, which is not the top of its own git repository"
+        return
+    fi
     if [ "$count" -eq 0 ]; then
         _wpd_home_refuse "$inst" "home_repo=$repo is not among the repositories \`adapter --project $inst repos\` lists:${names:- none}. A folder git does not see as a repository is not listed"
         return
     fi
     if [ "$count" -gt 1 ]; then
         _wpd_home_refuse "$inst" "home_repo=$repo names $count repositories, so which one is the home cannot be told:$paths"
-        return
-    fi
-    if ! _wpd_is_git_top "$hit"; then
-        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which is not the top of its own git repository"
         return
     fi
     # The home is a checkout under the root: a symbolic link in a layer's

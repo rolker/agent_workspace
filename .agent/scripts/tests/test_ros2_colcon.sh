@@ -2638,6 +2638,33 @@ test_records_home_root_bootstrap_route() {
     rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
     assert_eq "home_repo=pkg_c: exit 0" "0" "$rc"
     assert_eq "home_repo=pkg_c: the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
+    # An inherited GIT_DIR (the sandbox's own repository) does not reach
+    # the adapter run or the lookup's git calls.
+    git -C "$sb" init --quiet
+    rc=0; out="$(export GIT_DIR="$sb/.git" GIT_WORK_TREE="$sb"; home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "with GIT_DIR set: exit 0" "0" "$rc"
+    assert_eq "with GIT_DIR set: still the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
+}
+
+test_records_home_root_plain_folder_not_counted() {
+    echo "TEST: records_home_root: a plain folder in one layer and a repository of the same name in another is the repository, not 'names 2'"
+    local sb proj out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 pkg_a pkg_p
+    # A git-backed root: repos lists every folder inside it, plain ones too.
+    git -C "$proj" init --quiet
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a, plain in l2: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_a, plain in l2: the l1 repository" "$proj/layers/main/l1_ws/src/pkg_a" "$out"
+    printf 'home_repo=pkg_p\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_p, only a plain folder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is not a repository's top" \
+        "home_repo=pkg_p resolves to $proj/layers/main/l2_ws/src/pkg_p, which is not the top of its own git repository" "$out"
 }
 
 test_records_home_root_adapter_failure_named() {
@@ -6422,6 +6449,7 @@ test_test_continues_past_failures
 test_repos_lists_packages_across_layers
 test_repos_unconfigured_fails
 test_records_home_root_bootstrap_route
+test_records_home_root_plain_folder_not_counted
 test_records_home_root_adapter_failure_named
 test_records_home_root_symlink_outside_root_refused
 test_records_home_root_linked_worktree_refused
