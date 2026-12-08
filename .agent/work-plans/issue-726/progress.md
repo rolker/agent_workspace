@@ -81,3 +81,53 @@ The plan takes the Issue Review's rows: home_repo is its own key outside the rec
 **Plan**: `.agent/work-plans/issue-726/plan.md` at `7fc3a94d`
 
 New key `home_repo` (bare folder name, outside the records group, refused on single_project) and a lookup `records_home_root [dir]` in `_resolve_work_plans_dir.sh` that resolves the name through the existing `adapter repos` verb and refuses, naming the setting, when unset on a non-git root, not found, ambiguous, or not a git top; plus `list` line, onboarding question and design edits. Implementation waits for #393 PR 1; the plan lists what it expects from it.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #726 — A project's home repository for project-wide records
+**Plan**: `.agent/work-plans/issue-726/plan.md` at `7fc3a94d`
+**Branch**: `feature/issue-726`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One key, one lookup, a `list` line, an onboarding question, design edits: one PR. |
+| Issue alignment | Needs work | Covers both acceptance lines and every Issue Review action (own key outside the records group, refusals named and tested, single-repository case in code, per-record choice left to callers). Serves: "Flexibility (projects of several repositories, no forge assumed), under `docs/design.md#worktrees` (Target) and `docs/design.md#registry-and-adapters`" (README `### Flexibility` line 62; design `## Registry and adapters` 458, `## Worktrees` 712). But what it expects from #393's first pull request does not match that branch (finding 1). |
+| File targeting | Needs work | Onboarding question lettered wrong (finding 3); test paths and fixtures loose (finding 5). |
+| Consequences | Needs work | Parent roots: settings belong to instances (finding 6). |
+| Principle alignment | Needs work | `project_home_repo_get` duplicates `project_file_get` (finding 2); a machine-specific home path in a committed plan (finding 4). |
+| ADR compliance | Good | 0011/0012: name to path through the existing `repos` verb, no type branching. 0016: the home checkout of a distro-dirs root lies under the root (`_rc_layer_dir`, adapter.sh 408-422), so no bend. 0017: design in the same PR. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked and confirmed against the code: `registry_repo_slugs` (`_project_registry.sh` 879), `_PROJECT_FILE_KEYS` (901), `_PROJECT_RECORDS_KEYS` (903), `_project_matches_in_c` (944), `_project_file_value_error` (951), name grammar (header line 19); `adapter_repos` in `ros2_colcon/adapter.sh` 2798-2816 (skips a folder git does not see as a repository, 2807; refuses with no repos found) and `single_project/adapter.sh` 147-157; `background_checks.sh` 338; the dispatcher's parent-root rule (`adapter` 258-272) and `--from` with its root guard (175-180); the several-distros refusal from the root (`_rc_tool_distro_select`, adapter.sh 1131-1146), which matches the Open Question's rule; `unused_settings` refusal and its `validate_adapter.sh` check. On the test machine project11's root is not a git repository, its layout is distro-dirs with one distro, and `unh_marine_autonomy` is at `<root>/rolling/core/src/unh_marine_autonomy`.
+
+### Findings
+
+1. **[Issue alignment]** The plan's expectations from #393 PR 1 do not match `feature/issue-393` (tip `bb2d9ba6`, implementation done, no PR open yet). There, `_resolve_work_plans_dir.sh` does not source `_project_registry.sh`; `records_root <issue> [dir]` (494-512) returns `git rev-parse --show-toplevel` and its comment says reading the registry "comes with honouring them (issue 393, second pull request)"; no ownership step, no `registry_main_checkout` read, and no `project_records_get` exist. #393's plan puts those in step 1 but its Estimated Scope makes PR 1 the pure refactor, and the build followed the latter. So "sequence after PR 1" leaves this plan with nothing to build on, and "PR 2 does not touch what this plan adds" is wrong: PR 2 brings the ownership step. Resolution: decide now and write it into the plan, not "check after the rebase": either sequence after #393 PR 2, or build the ownership step here as a shared helper (workspace by shared git common dir; registry read from `registry_main_checkout`; refuse on `registry_main_checkout_fallback` and on `registry_resolve_session_dir` rc 2; rc 1 the git top) with its own tests, and note on #393 that PR 2 uses it.
+2. **[Principle alignment]** `project_home_repo_get <root> <name>` duplicates `project_file_get <root> <name> <key>` (`_project_registry.sh` 1543): same output, 1 when unset, 2 when the file is invalid. Resolution: use `project_file_get ... home_repo`; drop the new function and its `test_project_registry.sh` tests (the `get` test in `test_project_file.sh` covers the read).
+3. **[File targeting]** `onboard-project` step 3 already has **b. Records** (489) and **c. Documents** (526). Resolution: the home-repository question is **d.** (or say where it goes and reletter), and name the parent-root case (finding 6).
+4. **[Principle alignment]** Plan line 18 cites an absolute path under the owner's home folder on this machine. A committed plan should not carry a machine-specific home path. Resolution: write it generically, for example "project11's root on the test machine is not a git repository; layout distro-dirs, one distro; `unh_marine_autonomy` at `<root>/rolling/core/src/unh_marine_autonomy`".
+5. **[File targeting]** Test expectations are loose. On the tool route a distro-dirs root lists `<root>/<distro>/<layer>/src/<repo>` (`test_ros2_colcon.sh` 4388, `make_tool_root`); the bootstrap route lists `layers/main/<layer>_ws/src/<repo>` (1558). Resolution: name the fixture and expected path per case; the "several distros from the root refuses" case needs a two-distro tool root, plus the same call from inside `<root>/<distro>/` resolving.
+6. **[Consequences]** A parent root has no settings file; settings belong to its instances (`project_setting.sh` `parent_note` 195-203). Resolution: say `home_repo` is set per instance, that `list` on a parent prints no `home_repo` line, and that onboarding asks per instance.
+7. **[Issue alignment]** Open Question decided by the host, open to the owner's veto: a root with several distros uses the calling directory's checkout of the home repository and refuses from the root itself; no guess of a distro. This is the adapter's own rule (`_rc_tool_distro_select` step 3). Resolution: move it from Open Questions into Approach step 3 as a host decision; its test is already listed.
+8. **[Consequences]** (non-blocking) The lookup returns the home repository's main checkout. How a caller commits there (branch, pull request, never the default branch directly) is the caller's (#723, #728); say so in the design sentence so callers do not read it as "write on the main checkout".
+
+### Summary
+
+The approach is sound and its adapter and registry citations hold, but the #393 dependency it builds on is not in #393's first pull request as built, so the sequencing must be decided before implementation. The other items are small: reuse `project_file_get`, reletter the onboarding question, remove the machine path, tighten the tests, cover parent roots.
+
+### Recommended Actions
+
+- [ ] Rewrite Sequencing against `feature/issue-393` as built: sequence after #393 PR 2, or build the ownership step here as a shared helper with tests (finding 1).
+- [ ] Replace `project_home_repo_get` with `project_file_get <root> <name> home_repo`; drop its tests (finding 2).
+- [ ] Make the onboarding question **d.** in step 3 (finding 3).
+- [ ] Replace the absolute home path on plan line 18 with a generic description (finding 4).
+- [ ] Name fixture and expected path per lookup test, with a two-distro tool root for the from-root refusal and the from-distro success (finding 5).
+- [ ] State the parent-root case: `home_repo` per instance, `list` and onboarding behaviour (finding 6).
+- [ ] Move the several-distros rule from Open Questions into Approach as a host decision for the owner's veto (finding 7).
+- [ ] Optional: the design sentence says the caller chooses how to commit in the home checkout (finding 8).
