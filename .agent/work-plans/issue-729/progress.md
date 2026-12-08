@@ -352,3 +352,13 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 8 must-fix and 1 su
 - [ ] (suggestion) gh reopens the `--recover` file after it was checked; passing gh the checked copy, as for `--body-file`, closes the window — `.agent/scripts/_gh_create_args.sh:320`
 - [ ] (suggestion) A symlink inside the private folder (a child such as `research_digest.md` or `clones/`) could point into a checkout past `check_location`, which checks the folder only — `.agent/scripts/private_folder.sh:174`
 - [ ] (suggestion) The plan's approach still puts a parent root's setting in `.agent/projects.d/<name>`; the code and docs use its `private_folder=` field in `.agent/projects.local` — `.agent/work-plans/issue-729/plan.md`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: three real leak or fail-open defects at known lines; address is a host token at rounds, first host answer here)
+**After**: rounds
+**Decision**: address
+
+Fix the round-3 must-fixes, each with a test: file names from the -z list, never the quoted diff header; an unreadable workspace settings.local exits 2; a failed git diff --cached read fails the hook. Also fix the grep regression from 9af1d895: pass the patterns by file (grep -f on a private temporary file, mode 600, removed on exit), never on the command line. The other suggestions (a literal --head value; --recover read twice; symlinks inside the private folder) are taken too, each with a test. The plan text for a parent root's setting is updated. The next round-limit answer is the owner's.
