@@ -319,11 +319,14 @@ gh_body_copy() {  # <mktemp template>
 
 gh_private_check() {  # <label>
     # Each write to the scanned text is checked: a short write (a full
-    # TMPDIR) would scan less than gh is given, so it fails closed.
+    # TMPDIR) would scan less than gh is given, so it fails closed. A
+    # newline follows the body copy: a body with no final newline would
+    # otherwise run into the text after it (the branch name), and a
+    # private name at its end would lose its right boundary.
     local text rc=0 recover branch decoded
     text=$(mktemp -t gh_private.XXXXXX) || return 2
     if ! printf '%s\n' "${GH_ARGS[@]}" > "$text" \
-        || { [ -n "${GH_BODY_COPY:-}" ] && ! cat -- "$GH_BODY_COPY" >> "$text"; }; then
+        || { [ -n "${GH_BODY_COPY:-}" ] && ! { cat -- "$GH_BODY_COPY" && printf '\n'; } >> "$text"; }; then
         rc=3
     fi
     # A pull request with no --head is made from the current branch,

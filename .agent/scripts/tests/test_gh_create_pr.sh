@@ -775,6 +775,15 @@ else
     fail729 "-H head: rc=$RC729 out=${OUT729:0:300}"
 fi
 git -C "$DEMO295" symbolic-ref HEAD refs/heads/main
+# A body file with no final newline ends in a private name: the current
+# branch's name is written after it, and must not run into it.
+printf 'Based on example-source' > "$R295/body729.nonl"
+run729 --title t --body-file "$R295/body729.nonl"
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "a --body-file with no final newline ending in a private name: refused before gh"
+else
+    fail729 "body no final newline: rc=$RC729 out=${OUT729:0:300}"
+fi
 # The text checked is the text that goes out: the signature is added
 # first, so a name it carries is refused too.
 rm -f "$ARGV_LOG"
