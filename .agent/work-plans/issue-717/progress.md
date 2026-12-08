@@ -418,3 +418,13 @@ The cold read approved with two suggestions; both hold against the code at `.age
 - [ ] (suggestion, Local Review @ `b3873e88`) Exit-127 hint "set background_card_command=none" is appended after the raw diagnostic, so a long first line pushes it past sit-rep's 300-char reason cut; put the hint first or cap the diagnostic — `.agent/scripts/background_checks.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 10:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two valid suggestions from the cold read, one small change fixes both; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Address both open boxes of the Integrated Review: cap the bytes read from each probe stream and the length of the first non-blank line; put the exit-127 hint before the raw diagnostic so the sit-rep's 300-character cut cannot drop it.
