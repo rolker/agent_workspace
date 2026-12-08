@@ -646,3 +646,25 @@ Checked 0b751737 by running the script before it (0b751737^) and after it on the
 
 ### Findings
 - [x] (must-fix) The skip of link targets inside the private folder changes the answer when the private folder holds a checkout: with private_folder set to a folder that also holds a registered root (or a worktree of one), a link in the private folder to a folder in that checkout was refused before 0b751737 and is now accepted (sandbox: old exit 2 "lies inside the registered root", new exit 0), so notes written through the link land in the project's repository where a `git add` picks them up. Skip only when no root folder or TREES entry lies under the private folder (work that out once per run), or refuse a private folder that holds a checkout outright, as a link target holding one already is; add the test — `.agent/scripts/private_folder.sh:403`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 17:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #736 at `9c5b664b`
+**Addressed**: Local Review at `88f1949c` (2026-12-08 17:10 -05:00)
+**Commits**: 46e23211, 9c5b664b
+
+### Actions
+- [x] (must-fix) A private folder holding a checkout let a link into it pass unchecked: new `check_holds` refuses a private folder that holds the workspace, a registered root or a worktree of their repositories, once per run from load_trees's cache (path and add), naming the checkout and saying to choose a folder that holds none; a clone under clones/ that is no registered root stays accepted. Tests: the reviewer's case (a project worktree in the private folder with a link into it; path and add refused), a registered root in the private folder (refused), a clones/<name> repository (accepted); the three refusal checks fail on the old code (exit 0). private_research.md and the design's refusal sentence and #729 change-log row updated; design stays 1700 lines, equal to the row's count — `.agent/scripts/private_folder.sh:357`
+
+### Suites run
+- test_private_folder.sh: 141 passed, 0 failed (old script: 138 passed, 3 failed)
+- test_check_private_sources.sh: 41 passed, 0 failed
+- test_precommit_hook_path.sh: 30 passed, 0 failed
+- test_gh_create_issue.sh: FAIL: 0
+- test_gh_create_pr.sh: FAIL: 0
+- test_user_tier_guard.sh: 72 passed, 0 failed
+- test_design_anchors.sh: 82 passed, 0 failed
+- test_skill_paths.sh: 298 passed, 0 failed
