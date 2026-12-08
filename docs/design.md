@@ -1325,6 +1325,22 @@ later.
   place.
 - The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`).
 
+**Target**
+
+Status: `decided, not built`
+
+The owner decided this on #723 (2026-12-08); the reasons are in that issue's comments.
+
+- **One set of skills for every root.** `research` and `inspiration-tracker` both run in a workspace
+  session and in a project session. Each writes to its own root's places:
+  - public entries go to the workspace repository, or to the project's home repository, or to another
+    of the project's repositories when the item is about that one;
+  - private entries go to the root's private folder (below).
+
+  Which repository is a project's home repository is the records lookup's question (#393). Until that
+  lands, a project whose root is not a git repository keeps no public digest. Comparing files applies
+  only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
+
 ## Decision register
 
 **Now**
