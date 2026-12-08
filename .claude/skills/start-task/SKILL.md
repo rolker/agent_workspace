@@ -263,7 +263,7 @@ Plain `cd <some-path>` would work — but only after `worktree_create.sh` has ru
 - Branch naming conventions (`feature/issue-N`, `skill/<name>-<ts>`) that pre-commit hooks and `merge_pr.sh` depend on
 - Parent-issue branching for sub-issues
 - Skill worktree allowlist (`research`, `inspiration-tracker`, and `onboard-project`, which `/onboard-project` uses with `--type project` for a project that uses no issues)
-- `--workflow` progress.md scaffolding under `$WS_ROOT/.agent/work-plans/issue-N/`
+- `--workflow` progress.md scaffolding under `.agent/work-plans/issue-N/` in the issue's own checkout (for a package worktree, the owning repository's checkout inside it), where the records lookup reads it; an existing progress.md is kept
 - `--plan-file` draft-PR creation with AI signature (a relative plan path is relative to the directory the script runs from, the session's directory in step 3)
 - Cross-repo PR targeting for project-type worktrees
 
