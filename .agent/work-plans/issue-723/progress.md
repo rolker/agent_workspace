@@ -244,3 +244,19 @@ Checks: check_design_anchors.sh passed; pre-commit run --files docs/design.md pa
 - [ ] No issues found. LGTM.
 
 Verified: since cc1e2a2c only `docs/design.md` (one row, line 1634) and progress.md changed. Research and inspiration heading at line 1305, next heading at 1377: 72 lines, as the row says. `wc -l docs/design.md` is 1688, equal to the row's count. Row wording matches the section's lines 1351-1352 (outside the workspace's and every project's repositories; may be a repository of its own). Both prior findings resolved. check_design_anchors.sh passed.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 14:49 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #725 at `7ed5a590`
+**Sources**: 2 (Local Review @ `7ed5a590`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+No open findings. The PR-mode local review at the head approved with none; the stale pre-push entry at b37c15d (touches docs/design.md) was re-read as an earlier round whose findings are checked off. No PR reviews, inline comments or conversation comments exist; no check-runs ran on the head (ci_wait=never).
+
+### False positives
