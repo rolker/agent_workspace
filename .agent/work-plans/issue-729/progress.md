@@ -72,3 +72,13 @@ issue: 729
 - [ ] Make the leak test concrete and repeatable: the fixture is one private item with a distinctive marker; check that a brainstorm's output and the files it writes contain the marker nowhere, and that the public-write path stops and names the item before writing. Record the run in the PR.
 - [ ] Settle whether a private-only run needs a worktree (it changes nothing in a repository), and coordinate the answer with #728 so the two issues do not make opposite changes to the worktree allowlist.
 - [ ] Keep the private list's format simple (one source or topic per line) and make sure no public file, log line, commit message or sit-rep output echoes a private name; add the sit-rep digest-dates read to the checks.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the actions keep the issue's scope; the landing order is mechanism, listed for the owner's veto)
+**After**: issue-actions
+**Decision**: proceed
+
+The plan takes the Issue Review's actions: one helper script that resolves the private folder and private list, called by the skills, with a leak test using a marker string; one named setting key in both places, with the per-type unused-settings lists handled; the full consequences list; the resolver refuses a folder inside a git work tree, tested with the other cases; indirect leaks (commit messages, branch names, PR bodies, the sit-rep digest-date read) covered. Host decisions for the owner's veto: (1) landing order: #393 (records lookup) lands first and this issue adds its key to that list, so the host holds implementation until #393's first pull request merges; (2) "ask once" in a dispatched or unattended run: the item is treated as private and nothing public is written; (3) whether a private-only run needs a worktree is settled in #728, which changes the same allowlist; the AGENTS.md line stays the owner's.
