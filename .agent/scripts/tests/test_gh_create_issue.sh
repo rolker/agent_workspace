@@ -572,11 +572,13 @@ fi
 
 # A registry with a parse error: registry_repo_slugs prints nothing and
 # returns 0 under set -e, so a run from the workspace checkout itself
-# (the guard does not read the registry there) still completes.
+# (the guard does not read the registry there) gets past the slug lookup.
+# The private-source check after it then fails closed (issue 729: the
+# private lists of the broken lines cannot be found), so gh is not run.
 echo "bad name with spaces=" > "$WS295/.agent/projects.local"
 run295 "$WS295"
-if [[ "$RC295" -eq 0 && -f "$ARGV_LOG" ]]; then
-    pass295 "registry parse error: a workspace run is not broken by the slug lookup"
+if [[ "$RC295" -eq 2 && ! -f "$ARGV_LOG" && "$OUT295" == *"has errors"* && "$OUT295" == *"not creating the issue"* ]]; then
+    pass295 "registry parse error: past the slug lookup, stopped by the private-source check"
 else
     fail295 "registry parse error: rc=$RC295 out=${OUT295:0:300}"
 fi
