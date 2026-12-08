@@ -464,3 +464,27 @@ Verified at `5e37f9f4`: test_repos_manifest_install.sh 73 passed, 0 failed (the 
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 14:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (the first triage agent of this pull request, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #732 at `5e37f9f`
+**Sources**: 2 (Local Review @ `5e37f9f4` (PR mode, Gemini and Codex cross-model), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Still no pull-request reviews, conversation comments or inline comments; no check ran on the head (`validate.yml` never runs on a pull request). Both suggestions of the Integrated Review at `a0d5cb0` are fixed; I checked the two fix commits.
+- `34537708` adds a comment above `REPOS_MANIFEST_PIN_INSTALL` (`Makefile:298-302`). It says what an older worktree's git-tag recipe does to the shared venv and stamp, and that `make install-repos-manifest` from the main checkout moves the copy to PyPI.
+- `9bb61e9f` runs `real_state`'s `repos-manifest --version` through `real_env` (`.agent/scripts/tests/test_repos_manifest_install.sh:674-681`).
+
+`review_progress.sh sources` lists the cold-read Local Review at `a0d5cb0` as stale (its two boxes were triaged in the previous Integrated Review and fixed since). It returns no open local findings. The PR-mode Local Review at `5e37f9f4` is approved with no findings: 73/73 and 32/32 test cases, shellcheck clean.
+
+### Findings
+None open.
+
+### False positives
+None.
