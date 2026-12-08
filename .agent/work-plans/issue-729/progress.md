@@ -327,3 +327,28 @@ Suites (each on its own): test_check_private_sources 27 passed, 0 failed; test_p
 - test_user_tier_guard.sh: 72 passed, 0 failed
 - test_worktree_create.sh: PASS 120, FAIL 0
 - test_skill_paths.sh: 298 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-729 at `d69fc0ee`
+**Base**: main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 3 | **Suggestions**: 6
+**Round**: 3 | **Ship**: continue — round 3: 3 must-fix is high; another independent read warranted (round limit reached: the decision goes to the owner)
+
+Cold read: codex completed (EXIT=0) on the branch diff only; 8 must-fix and 1 suggestion as it wrote them, judged by the lead below. The lead also re-read the six round-2 fix commits and ran the whole branch diff, its commit messages and the branch name through `check_private_sources.sh --text` against this machine's lists: clean (rc=0).
+
+### Findings
+- [ ] (must-fix) A staged path git quotes (a non-ASCII byte or a tab next to the name) escapes the hidden-path check: the hook printed `r\303\251<name>.md:1`, the private name in clear (reproduced in a sandbox with a neutral name). The `+++ "b/..."` form is kept escaped, so its rescan misses where the escape's last digit or letter touches the name. Take each file's name from the `-z` list (e.g. diff one path at a time) instead of the quoted header — `.agent/scripts/check_private_sources.sh:101`
+- [ ] (must-fix) An unreadable workspace `.agent/settings.local` is read as "no private_folder set": `settings_get` returns 1 for a failed grep too, `folder_of workspace` falls back to the default folder, and scan passes without the configured list; the header promises a root whose setting cannot be read fails the scan (exit 2), as the project and parent paths already do — `.agent/scripts/private_folder.sh:131`
+- [ ] (must-fix) The two `git diff --cached` reads run in process substitutions whose status is never checked: a failed read gives no lines and the hook exits 0, the same fail-open class 9af1d895 closed for grep — `.agent/scripts/check_private_sources.sh:119,124`
+- [ ] (suggestion) 9af1d895 moved the patterns from `grep -f <(...)` to `grep -e "$patterns"`, so every private source name is on grep's command line, visible in the process list to other local users; feed them through `-f <(printf ...)` again, keeping the status check — `.agent/scripts/private_folder.sh:338`
+- [ ] (suggestion) Staged paths are scanned for A/C/R only; a modified or deleted tracked file whose name was later made private shows its name in the commit again (already public, so not a new leak) — `.agent/scripts/check_private_sources.sh:124`
+- [ ] (suggestion) The no-`--head` check looks for a literal `--head` anywhere in GH_ARGS, so a value equal to `--head` (a title, say) skips the current-branch check; record the flag in `gh_create_parse` instead — `.agent/scripts/_gh_create_args.sh:311`
+- [ ] (suggestion) gh reopens the `--recover` file after it was checked; passing gh the checked copy, as for `--body-file`, closes the window — `.agent/scripts/_gh_create_args.sh:320`
+- [ ] (suggestion) A symlink inside the private folder (a child such as `research_digest.md` or `clones/`) could point into a checkout past `check_location`, which checks the folder only — `.agent/scripts/private_folder.sh:174`
+- [ ] (suggestion) The plan's approach still puts a parent root's setting in `.agent/projects.d/<name>`; the code and docs use its `private_folder=` field in `.agent/projects.local` — `.agent/work-plans/issue-729/plan.md`
