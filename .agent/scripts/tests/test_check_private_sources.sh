@@ -103,6 +103,66 @@ check "a clean path is still printed with its line" "$([[ "$OUT" == *"digests/pl
 gitq -C "$WS" reset --quiet --hard
 rm -rf "$WS/digests"
 
+echo "TEST: a staged path git quotes is still hidden (names from -z, never the quoted header)"
+# A byte over 0x7f right before the name: git's header writes it as
+# r\303\251<name>, where the escape's last digit touches the name.
+QNAME="r"$'\303\251'"example-source.md"
+printf 'about example-source\n' > "$WS/$QNAME"
+TNAME="tab"$'\t'"example-source.md"
+printf 'clean\n' > "$WS/$TNAME"
+gitq -C "$WS" add -A
+run
+check "a non-ASCII byte next to the name: its line and path refused by number" \
+    "$([[ $RC -eq 1 && "$OUT" == *"staged file 1, line 1 "* && "$OUT" == *"the path of staged file 1 "* ]]; echo $?)" "rc=$RC out=$OUT"
+check "a tab next to the name: its path refused by number" \
+    "$([[ "$OUT" == *"the path of staged file 2 "* ]]; echo $?)" "rc=$RC out=$OUT"
+check "neither name is printed, raw or escaped" \
+    "$([[ "$OUT" != *xample-*ource* && "$OUT" != *'\303'* && "$OUT" != *tab* ]]; echo $?)" "$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/$QNAME" "$WS/$TNAME"
+
+echo "TEST: a file name with pathspec characters names that file only"
+printf 'about example-source\n' > "$WS/star*.md"
+printf 'clean\n' > "$WS/starry.md"
+gitq -C "$WS" add -A
+run
+check "the line is placed in the file named '*'" "$([[ $RC -eq 1 && "$OUT" == *"star*.md:1"* && "$OUT" != *starry.md* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/star*.md" "$WS/starry.md"
+
+echo "TEST: a renamed file: only its changed lines are read"
+printf 'one\ntwo\nthree\nfour\nfive\n' > "$WS/before.md"
+gitq -C "$WS" add before.md
+gitq -C "$WS" commit --quiet -m before
+gitq -C "$WS" mv before.md after.md
+printf 'one\ntwo\nthree\nfour\nfive about example-source\n' > "$WS/after.md"
+gitq -C "$WS" add after.md
+run
+check "the changed line of a renamed file: after.md:5" "$([[ $RC -eq 1 && "$OUT" == *"after.md:5"* && "$OUT" != *"after.md:1"* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+
+echo "TEST: a failed git read fails the hook (exit 2), never passes"
+FAKEBIN="$SANDBOX/fakebin"
+mkdir -p "$FAKEBIN"
+REAL_GIT="$(command -v git)"
+cat > "$FAKEBIN/git" <<FAKE
+#!/usr/bin/env bash
+for a in "\$@"; do [[ "\$a" == "\$FAIL_ON" ]] && exit 128; done
+exec "$REAL_GIT" "\$@"
+FAKE
+chmod +x "$FAKEBIN/git"
+printf 'about example-source\n' > "$WS/failing.md"
+gitq -C "$WS" add failing.md
+for flag in --name-status -U0; do
+    RC=0
+    OUT="$(cd "$WS" && HOME="$H" FAIL_ON="$flag" PATH="$FAKEBIN:$PATH" bash "$CHK" 2>&1)" || RC=$?
+    ALL_OUT+="$OUT"$'\n'
+    check "git diff --cached $flag fails: exit 2 with the reason" \
+        "$([[ $RC -eq 2 && "$OUT" == *"git could not read"* ]]; echo $?)" "rc=$RC out=$OUT"
+done
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/failing.md"
+
 echo "TEST: a binary file: its content is not read (the documented limit), its path is"
 printf 'a\0about example-source\n' > "$WS/blob.bin"
 gitq -C "$WS" add blob.bin

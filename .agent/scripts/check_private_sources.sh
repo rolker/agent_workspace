@@ -27,12 +27,14 @@
 # `git diff --cached --name-only`. Read-only: the lists are read through `private_folder.sh scan`,
 # which creates nothing and passes when there is no list (CI, a fresh
 # machine). A binary file's content is not read (git diff shows no lines
-# for it; --no-ext-diff, and no textconv), only its path. Topics are not
+# for it; --no-ext-diff and --no-textconv), only its path. File names are
+# taken from git's -z lists, never from a diff header, which quotes them. Topics are not
 # matched (the rule for them is prose), and only
 # workspace commits run this hook, never a project repository's.
 #
 # Exit codes: 0 nothing private found; 1 a private source is named; 2 the
-# lists could not be read or a usage error (the reason on stderr).
+# lists or the staged changes could not be read (a failed git read is never
+# taken for no changes), or a usage error (the reason on stderr).
 
 set -uo pipefail
 
@@ -82,46 +84,83 @@ fi
 
 # The pre-commit stage: each staged added line, and each staged path, as
 # one line of text; LOC_FILE[i] and LOC_LINE[i] say where line i+1 came
-# from (LOC_LINE is empty for a path).
+# from (LOC_LINE is empty for a path). Every file name comes from git's
+# -z output, never from a diff header (git quotes a name with a tab or a
+# byte over 0x7f there, so a quoted name would hide what it names), and a
+# failed git read fails the hook (exit 2): an empty read is never clean.
 declare -a LOC_FILE=() LOC_LINE=()
-TEXT_FILE="$(mktemp)"
-trap 'rm -f "$TEXT_FILE"' EXIT
-file="" lineno=0 in_header=0
-while IFS= read -r line; do
-    # A file's header runs from `diff --git` to its first hunk; only there
-    # is a `+++ ` line a header (an added line may start with "++").
-    if [[ "$line" == 'diff --git '* ]]; then
-        in_header=1; file=""
-        continue
+WORK="$(mktemp -d)" || { echo "check-private-sources: cannot create a temporary folder" >&2; exit 2; }
+trap 'rm -rf "$WORK"' EXIT
+TEXT_FILE="$WORK/text"
+: > "$TEXT_FILE"
+git_failed() {
+    echo "check-private-sources: git could not read $1, so the staged changes were not checked" >&2
+    exit 2
+}
+# Pathspecs are literal: a file name with '*' or ':' names that file only.
+gitd() { git --literal-pathspecs diff --cached --no-color --no-ext-diff --no-textconv "$@"; }
+
+# Each staged file once: <status> NUL [<old path> NUL] <path> NUL. -M
+# pairs a rename with its source (its added lines are then the lines
+# changed, not the whole file); copies are not looked for.
+gitd --name-status -z -M -- "$@" > "$WORK/status" || git_failed "the staged file list"
+declare -a ST_KIND=() ST_OLD=() ST_PATH=()
+while IFS= read -r -d '' st; do
+    old=""
+    if [[ "$st" == R* || "$st" == C* ]]; then
+        IFS= read -r -d '' old || git_failed "the staged file list (a rename without its names)"
     fi
-    if [[ "$in_header" -eq 1 ]]; then
+    IFS= read -r -d '' path || git_failed "the staged file list (a status without its name)"
+    ST_KIND+=("${st:0:1}"); ST_OLD+=("$old"); ST_PATH+=("$path")
+done < "$WORK/status"
+
+for i in "${!ST_PATH[@]}"; do
+    kind="${ST_KIND[$i]}" path="${ST_PATH[$i]}"
+    [[ "$kind" != D ]] || continue
+    # This file's added lines, read for this file only.
+    if [[ "$kind" == R || "$kind" == C ]]; then
+        gitd -U0 -M --diff-filter="$kind" -- "${ST_OLD[$i]}" "$path" > "$WORK/diff" \
+            || git_failed "the staged changes of a staged file"
+    else
+        gitd -U0 --no-renames -- "$path" > "$WORK/diff" \
+            || git_failed "the staged changes of a staged file"
+    fi
+    lineno=0 in_header=0
+    while IFS= read -r line; do
+        # A file's header runs from `diff --git` to its first hunk; only
+        # there is a `+++ ` line a header (an added line may start with
+        # "++"). With -U0 every hunk line starts with '+' or '-', so a
+        # line starting `diff --git ` is always a header.
+        if [[ "$line" == 'diff --git '* ]]; then
+            in_header=1
+            continue
+        fi
+        if [[ "$in_header" -eq 1 ]]; then
+            [[ "$line" == '@@ '* ]] || continue
+            in_header=0
+        fi
         case "$line" in
-            '+++ b/'*) file="${line#+++ b/}" ;;
-            # A name git quotes (a tab, a quote, a byte over 0x7f).
-            '+++ "b/'*) file="${line#+++ \"b/}"; file="${file%\"}" ;;
-            '+++ '*) file="(a staged file)" ;;
+            '@@ '*)
+                # @@ -a[,b] +c[,d] @@: the next added line is line c.
+                lineno="${line#*+}"
+                lineno="${lineno%%[, ]*}"
+                ;;
+            '+'*)
+                printf '%s\n' "${line#+}" >> "$TEXT_FILE"
+                LOC_FILE+=("$path"); LOC_LINE+=("$lineno")
+                lineno=$((lineno + 1))
+                ;;
         esac
-        [[ "$line" == '@@ '* ]] || continue
-        in_header=0
-    fi
-    case "$line" in
-        '@@ '*)
-            # @@ -a[,b] +c[,d] @@: the next added line is line c.
-            lineno="${line#*+}"
-            lineno="${lineno%%[, ]*}"
-            ;;
-        '+'*)
-            printf '%s\n' "${line#+}" >> "$TEXT_FILE"
-            LOC_FILE+=("$file"); LOC_LINE+=("$lineno")
-            lineno=$((lineno + 1))
-            ;;
-    esac
-done < <(git diff --cached -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -- "$@")
-while IFS= read -r -d '' path; do
-    # One text line per path, so the line numbers stay aligned.
+    done < "$WORK/diff"
+done
+# The paths of added, copied and renamed files: one text line per path,
+# so the line numbers stay aligned.
+for i in "${!ST_PATH[@]}"; do
+    [[ "${ST_KIND[$i]}" == [ACR] ]] || continue
+    path="${ST_PATH[$i]}"
     printf '%s\n' "${path//$'\n'/ }" >> "$TEXT_FILE"
     LOC_FILE+=("$path"); LOC_LINE+=("")
-done < <(git diff --cached --name-only --diff-filter=ACR -z -- "$@")
+done
 
 [[ ${#LOC_FILE[@]} -gt 0 ]] || exit 0
 rc=0
@@ -148,8 +187,9 @@ name_hits="$(printf '%s\n' "${NAMES[@]//$'\n'/ }" | bash "$SCAN" scan)" || rc=$?
 for i in "${!NAMES[@]}"; do SHOWN[${NAMES[$i]}]="${NAMES[$i]}"; done
 if [[ "$rc" -eq 1 ]]; then
     declare -a STAGED=()
-    while IFS= read -r -d '' path; do STAGED+=("$path"); done \
-        < <(git diff --cached --name-only -z -- "$@")
+    git --literal-pathspecs diff --cached --name-only -z -- "$@" > "$WORK/names" \
+        || git_failed "the staged file list"
+    while IFS= read -r -d '' path; do STAGED+=("$path"); done < "$WORK/names"
     while IFS= read -r hit; do
         f="${NAMES[$((${hit#line } - 1))]}"
         label="a staged file"
