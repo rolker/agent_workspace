@@ -439,6 +439,14 @@ test_records_owner() {
     out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other" >/dev/null; printf '%s' "$GIT_DIR" )
     assert_eq "the caller's GIT_DIR is left as it was" "$ws/.git" "$out"
 
+    # An exported CDPATH naming a folder that also holds "sub" does not
+    # send a relative <dir> there (cd would also print the path it took).
+    out=$( cd "$t/sp" && export CDPATH="$t/other"; source "$H" && records_owner sub 2>/dev/null ) || true
+    assert_eq "with CDPATH set: a relative folder is still the current directory's" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
+    out=$( cd "$t/sp" && export CDPATH="$t/other"; source "$H" && records_home_root sub 2>/dev/null ) || true
+    assert_eq "with CDPATH set: records_home_root of a relative folder is still its root's" "$t/sp" "$out"
+
     # A root registered at a linked worktree with home_repo unset is refused,
     # as a home_repo naming a linked worktree is: the home is a main checkout.
     git -C "$t/other" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init

@@ -143,7 +143,9 @@
 #     The per-issue records_root is unchanged by it.
 #   Both run in a subshell with GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and
 #   GIT_COMMON_DIR unset (as _project_document_git does), so an inherited
-#   one does not redirect their git calls or the adapter run.
+#   one does not redirect their git calls or the adapter run, and with
+#   CDPATH unset, so an exported one does not turn a relative <dir> into
+#   a folder elsewhere.
 # Callers: resolve_work_plans_dir (rules 2 and 2b), progress_append.sh,
 # review_progress.sh (round and persist build the path; sources, findings,
 # check, plan-sha and cold-read gate the path they are given),
@@ -604,14 +606,16 @@ _wpd_workspace_root() {
 # The two lookups below run with git's location variables cleared, as
 # _project_document_git does: an inherited GIT_DIR or GIT_WORK_TREE (set in
 # a git hook, say) would make every git call answer for that repository, and
-# records_owner / would then say "workspace". Each runs in a subshell that
+# records_owner would then say "workspace". Each runs in a subshell that
 # unsets them (GIT_INDEX_FILE and GIT_COMMON_DIR too), so the registry
 # helpers' git calls and the adapter run see none either; neither sets a
-# variable its caller reads.
+# variable its caller reads. CDPATH is unset there too: with it exported,
+# `cd <relative dir>` can go to a folder of that name elsewhere and print
+# its path, which would land in the physical path captured from it.
 
 # THE ownership step (issue 726): which project, if any, owns <dir>.
 records_owner() (
-    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR CDPATH
     _wpd_records_owner "$@"
 )
 
@@ -699,7 +703,7 @@ _wpd_is_linked_worktree() {
 
 # THE home lookup (issue 726): the checkout that holds project-wide records.
 records_home_root() (
-    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR CDPATH
     _wpd_records_home_root "$@"
 )
 
