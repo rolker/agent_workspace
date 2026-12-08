@@ -672,10 +672,12 @@ WRAP
     echo "$sb"
 }
 real_state() {  # <sb>: "<installed version> <direct_url.json: yes|no> <the command's --version>"
+    # The command runs through real_env, so no PYTHONPATH or user site of the
+    # caller's shadows the installed package.
     local sb="$1"
     printf '%s %s\n' \
         "$("$sb/.venv/bin/python-real" -I -c 'import importlib.metadata as m; d = m.distribution("repos-manifest"); print(d.version, "no" if d.read_text("direct_url.json") is None else "yes")' 2>&1)" \
-        "$("$sb/.venv/bin/repos-manifest" --version 2>&1)"
+        "$(real_env "$sb" "$sb/.venv/bin/repos-manifest" --version 2>&1)"
 }
 PIN_LINE="-m pip install --quiet repos-manifest==$REAL_PIN"
 FORCE_LINE="-m pip install --quiet --force-reinstall repos-manifest==$REAL_PIN"
