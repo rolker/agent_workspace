@@ -423,6 +423,17 @@ exit 3
     bg "$d" run >/dev/null 2>&1
     assert_eq "a silent failing probe: no output" "skipped: card not usable (exit 3): no output" "$(st "$d" _workspace modelcheck)"
 
+    # Blank lines first: the reason is the first line that is not blank,
+    # from stdout, else from stderr.
+    printf '#!/bin/sh\necho\necho "   "\necho "driver gone"\nexit 4\n' > "$d/blankout"; chmod +x "$d/blankout"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/blankout" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "blank stdout lines first: the first non-blank line" "skipped: card not usable (exit 4): driver gone" "$(st "$d" _workspace modelcheck)"
+    printf '#!/bin/sh\necho\necho >&2\nprintf "no device" >&2\nexit 5\n' > "$d/blankerr"; chmod +x "$d/blankerr"
+    settings "$d" "background_checks=modelcheck" "background_card_command=$d/blankerr" "background_model_url=$url" background_model=m1
+    bg "$d" run >/dev/null 2>&1
+    assert_eq "blank stdout, blank stderr line first: stderr's first non-blank line" "skipped: card not usable (exit 5): no device" "$(st "$d" _workspace modelcheck)"
+
     # The default: background_card_command unset probes with nvidia-smi; on a
     # PATH without it the model check is skipped (exit 127). The PATH is a
     # farm of links to every command on the real PATH but nvidia-smi.

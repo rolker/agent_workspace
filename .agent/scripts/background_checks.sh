@@ -498,9 +498,16 @@ probe_card() {  # [<seconds kept back>]
         return 3
     fi
     if [ "$rc" -ne 0 ]; then
-        # The first line in bash, with no pipe that could take SIGPIPE.
-        first="${out%%$'\n'*}"
-        [ -n "$first" ] || { IFS= read -r first < "$err" || true; }
+        # The first line that is not blank, stdout's before stderr's, read
+        # in bash with no pipe that could take SIGPIPE.
+        while IFS= read -r line; do
+            [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
+        done <<< "$out"
+        if [ -z "$first" ]; then
+            while IFS= read -r line || [ -n "$line" ]; do
+                [[ "$line" =~ [^[:space:]] ]] && { first="$line"; break; }
+            done < "$err"
+        fi
         if [ -z "$first" ]; then
             if [ -n "$cut" ]; then first="no answer within ${lim}s"; else first="no output"; fi
         fi
