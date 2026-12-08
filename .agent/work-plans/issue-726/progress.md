@@ -404,3 +404,27 @@ Checked: the four unset-home refusals (linked worktree / not a repository's top,
 - [ ] (suggestion) From a parent root's own folder, home_repo set, the instance's adapter runs with `--from` the parent folder (as adapter discovery does there); untested, consider `--from` the instance's root in that case and a test — `.agent/scripts/_resolve_work_plans_dir.sh:779`
 - [ ] (suggestion) The home_repo validator's comment says "no '..'" but the pattern accepts `pkg..core` (harmless as a folder name); fix the comment or the pattern — `.agent/scripts/_project_registry.sh:1191`
 - [ ] (suggestion) An unreadable registry file reads as empty (rc 0), so records_owner can call a registered root unregistered; pre-existing reader, a follow-up issue — `.agent/scripts/_project_registry.sh:397`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 16:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #735 at `979abcf`
+**Sources**: 1 (Local Review @ `979abcf`; no GitHub reviews, comments or check-runs on the head)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review) onboard-project: `(cd <distro-folder> && source "$WS_ROOT/...")` breaks when WS_ROOT falls back to `.`; resolve the helper path before the cd (source first in the subshell, or make WS_ROOT absolute) — `.claude/skills/onboard-project/SKILL.md`
+- [ ] (suggestion, Local Review) `_wpd_is_linked_worktree` returns "not linked" when git fails (no `--path-format`, git older than 2.31), so a linked worktree would pass as the home; make a git failure refuse or fall back to comparing `--git-dir` with `--git-common-dir` without that flag, and add a test — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review) `_WPD_SCRIPT_DIR` is computed with CDPATH set (line 388, added to this file's source-time code); unset CDPATH for that `cd` (`CDPATH= cd ...`) and test a relative source path with CDPATH exported — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review) with home_repo set on a parent root, the adapter runs with `--from` the calling folder; pass the instance's own root and add a test for that case — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [ ] (suggestion, Local Review) home_repo validator accepts `pkg..core` while its comment says no '..'; add the `..` rejection to the pattern check (matching parent/default_instance) or fix the comment, with a test — `.agent/scripts/_project_registry.sh`
+
+### Out of scope (follow-up proposed, not opened)
+- (suggestion, Local Review) An unreadable registry file reads as empty (rc 0), so records_owner can call a registered root unregistered. Pre-existing reader code, not added by this PR; propose a follow-up issue for the owner to open — `.agent/scripts/_project_registry.sh`
+
+### False positives
+- none
