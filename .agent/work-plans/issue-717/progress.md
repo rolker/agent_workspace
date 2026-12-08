@@ -450,3 +450,20 @@ New: huge single line on stdout and on stderr (cut to 150), long exit-127 diagno
 - test_script_tests_hook_scope.sh: test_script_tests_hook_scope: 489 passed, 0 failed
 - test_sitrep_background.sh: Results: 122 passed, 0 failed
 - test_skill_paths.sh: test_skill_paths: 298 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #719 at `3ef0c98f`
+**Depth**: Deep (reason: fix-round re-review classified on the whole PR diff, as the cold read's Deep; 8 files, +781 -22)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Both cold-read suggestions verified fixed at 743e9e9b (bounded read with `read -N`, 150-cut, exit-127 hint first so sit-rep's 300-character cut keeps it). Specialists: shellcheck --severity=warning clean on the three changed scripts; governance pass (design.md, knowledge note and settings example updated with the code, ADR-0017); plan drift none (changed files match the plan's list); Claude adversarial (ran test_background_checks.sh: 334 passed, 0 failed); cross-model gemini and codex both completed. Dropped: codex must-fix "card not usable return bypasses the 60 s start-floor check" (the card-busy skip returns before that check the same way, and both reasons are true; the card one is more useful); gemini empty-argv guard (settings_get trims and treats empty as unset); gemini tab/CR in reason (sit-rep's txt() cleans control characters); gemini wall-clock RB_MS (same rule as the runner's own cut); Claude exit-126 hint and sit-rep fixture wording (minor, not worth a round). The default-nvidia-smi behaviour change for machines with no NVIDIA card is the issue's intent and is documented.
+
+### Findings
+- [ ] (suggestion) `local LC_ALL=C` makes the 150 cut count bytes, so a multibyte character can be split (jq writes U+FFFD); the knowledge note and comment say "characters": cut on a character boundary or say bytes (gemini, codex, Claude) — `.agent/scripts/background_checks.sh:520`
+- [ ] (suggestion) `read -N 4096` drops NUL bytes without counting them, so a NUL-heavy stream is scanned past 4096 bytes (whole file) and the "first 4096 bytes" claim does not hold; take the bytes with `head -c` (no pipe) or word the doc to match (codex, Claude) — `.agent/scripts/background_checks.sh:509,513`
+- [ ] (suggestion) The TERM-ignoring (exit 137) deadline test checks only the upper bound of the run time, not `took >= 5` like the `hang` case, so it would pass if the probe never ran (gemini) — `.agent/scripts/tests/test_background_checks.sh:1731`
