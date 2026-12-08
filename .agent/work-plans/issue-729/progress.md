@@ -90,3 +90,53 @@ The plan takes the Issue Review's actions: one helper script that resolves the p
 **Plan**: `.agent/work-plans/issue-729/plan.md` at `0f2e49c0`
 
 One `private_folder` key (workspace settings.local and projects.d, every type reads it; absolute or `~/` only), one helper `private_folder.sh` (path with default `~/.local/share/agent_workspace/private/<root name>/`, refuses a folder inside a git work tree or registered root, creates it 700; is-private; add) with tests, the research, inspiration-tracker and brainstorm flows for private items (ask once, unattended means private, no worktree for a private-only write), a knowledge note for the public-write rule, a workspace pre-commit and PR-body backstop that refuses private source names, and the design Target-to-Now move. Implementation waits for #393's first PR and #725.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #729 — A private folder per root for research and inspiration
+**Plan**: `.agent/work-plans/issue-729/plan.md` at `0f2e49c0`
+**Branch**: `feature/issue-729`
+
+Host decisions taken as given (for the owner's veto): the key is `private_folder`; the default path's root name for the workspace is `workspace`; the pre-commit hook stays and matches `source` entries only; a private-only run makes no worktree, its `AGENTS.md` wording goes with #728.
+
+Owner direction received during this review, quoted: "yes, add that sentence, but don't refuse git repos in case I decide to use a private repo". The design on `feature/issue-723` (commit 121c0250) now reads: "The private folder may be a git repository of its own, a private one for example; the folder lookup refuses only a folder inside the workspace's or a registered project's repository, and the setting then has to name another place."
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: one key, one helper, one hook, three skill edits, a note, design. |
+| Issue alignment | Needs work | Covers the issue and every Issue Review action, but the folder refusal contradicts the owner's direction (finding 1). Serves: "Trust, control and information (`README.md#trust-control-and-information`) — `docs/design.md#research-and-inspiration`"; README heading at line 50 exists, the design section exists on `feature/issue-723` (PR #725). |
+| File targeting | Needs work | Hook install path missing (finding 3); otherwise the files match. |
+| Consequences | Needs work | Dependency on #393 misplaced (finding 2); commit-msg install (finding 3). |
+| Principle alignment | Good | One helper holds the path logic; sources backed by a hook; unattended means private; test list concrete. |
+| ADR compliance | Good | ADR-0003, 0004, 0016 (registry_require_root + manifest row, as `test_user_tier_guard.sh` checks), 0017 addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+Checked against the code and confirmed: `settings_get` `_settings.sh:78` (expands `~/`, worktree falls back to the main checkout's file via `settings_candidates`); `_PROJECT_FILE_KEYS` `_project_registry.sh:901`; `_project_file_value_error` 951; the `background_checks` "every type reads it" header 167-172; `registry_require_root` 785; `test_user_tier_guard.sh` requires a guard or marker per manifest entry; `session_root.sh` prints `root=`, `type=`, `project=`; `sitrep_root.sh:476` reads only `.agent/knowledge/research_digest.md`; inspiration-tracker clones at SKILL.md 87-104; brainstorm Load context from line 59; `generate_script_reference.sh --write`; `unused_settings` files for `single_project` and `ros2_colcon`.
+
+### Findings
+
+1. **[Issue alignment]** Step 2 refuses "a folder that is, or whose nearest existing ancestor is, inside a git work tree", and the test row "inside a git work tree refused" pins it. The owner said not to refuse git repositories (a private repository is allowed). Resolution: refuse only a folder inside the workspace's repository or a registered project's repository (including their worktrees: compare the enclosing repository's `git rev-parse --git-common-dir` with the workspace's and each registered root's, and a registered root that is a plain folder by path); accept a folder that is its own repository or inside an unrelated one. Tests: a folder inside a separate git repository accepted; inside the workspace checkout, a workspace worktree, a registered project root and a project worktree refused. Update the plan's Context with the design's new sentence.
+2. **[Consequences]** "Waits for: #393 (... its first pull request edits `_project_registry.sh` and `project_setting.sh`)" does not match #393. Its plan splits two pull requests: PR 1 is the pure refactor onto the lookup; the `_project_registry.sh` and `project_setting.sh` edits (`project_records_get`, the exclusion helper, removing the refusal and exit 3) are PR 2 (step 7). The branch `feature/issue-393` bears this out: `git diff origin/main...feature/issue-393` touches neither file (it touches `_resolve_work_plans_dir.sh`, callers, tests, `docs/design.md`). Resolution: name the real overlap (#393 PR 2 on `_project_registry.sh`/`project_setting.sh`; PR 1 only on `docs/design.md`, another section), and say whether this waits for PR 2 or lands first and leaves the rebase to #393.
+3. **[File targeting]** Step 7 puts the hook on the `commit-msg` stage, but the workspace installs only the pre-commit hook: `.pre-commit-config.yaml` has no `default_install_hook_types`, nothing runs `pre-commit install --hook-type commit-msg`, and the main checkout's `.git/hooks` holds only `pre-commit`. As planned the commit-message check would never run. Resolution: add `default_install_hook_types: [pre-commit, commit-msg]` (and the Makefile setup/repair recipes and `test_precommit_hook_path.sh` if they need it), with a test, or drop the commit-msg stage and say so.
+4. **[Principle alignment]** (minor) The hook reads the list "through the helper", whose `path` creates the folder and calls `registry_require_root`. A check run by pre-commit must not create anything. Resolution: a read-only lookup (no create; no list or no folder passes) for the hook and `gh_create_pr.sh`.
+5. **[Principle alignment]** (minor) Relative values: step 1 refuses a relative value only for the project key; `settings_get` returns a workspace relative value as is. Resolution: the helper refuses a relative value from either place (the test row already expects it).
+6. **[Consequences]** (minor) The hook covers workspace commits only; a project session's public digest commit in a project repository is not checked. State that limit in the knowledge note. Also, with the folder allowed to be a git repository, `clones/<name>/` are nested repositories inside it: say in the note that the owner's private repository should ignore `clones/`.
+
+### Summary
+
+The plan is well grounded and its code citations hold, but its folder refusal contradicts the owner's direction, its #393 dependency names the wrong pull request, and the commit-msg half of the hook would never run. Fix those three before implementation.
+
+### Recommended Actions
+
+- [ ] Refuse only a folder inside the workspace's or a registered project's repository (common-dir match, worktrees included); accept a private repository; update the tests and Context (finding 1).
+- [ ] Correct the #393 dependency: its PR 2, not PR 1, edits `_project_registry.sh` and `project_setting.sh`; say which order holds (finding 2).
+- [ ] Make the commit-msg stage installable (`default_install_hook_types` and setup recipes, tested) or drop it (finding 3).
+- [ ] Hook and PR-body check use a read-only lookup that creates nothing (finding 4).
+- [ ] Refuse a relative value in both setting places (finding 5).
+- [ ] Knowledge note states the hook covers workspace commits only, and that a private repository folder should ignore `clones/` (finding 6).
