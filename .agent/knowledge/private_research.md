@@ -1,0 +1,76 @@
+# Private research
+
+Research and inspiration items can be private; the owner decides which. This note is the one place
+the rule for private material is written. The `research`, `inspiration-tracker` and `brainstorm`
+skills cite it, and `docs/design.md#research-and-inspiration` gives the design (issue 729).
+
+## The private folder
+
+Each root (the workspace and each registered project) has its own private folder on this machine.
+`.agent/scripts/private_folder.sh` is the only place its path is worked out; from a project session
+call it as `$WS_ROOT/.agent/scripts/private_folder.sh`.
+
+```bash
+"$WS_ROOT/.agent/scripts/private_folder.sh" path                 # print it, create it if missing
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"  # exit 0 listed, 1 not
+"$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"  # or: add topic "<text>"
+```
+
+Where it is: the root's `private_folder` setting, else
+`~/.local/share/agent_workspace/private/<root name>/` (`workspace` for the workspace, the registered
+name for a project). The workspace sets it in `.agent/settings.local`, a project with
+`project_setting.sh set <name> private_folder=<path>`. A parent root has no settings file, so its
+folder is always the default under its own name. The value is an absolute path or starts with `~/`.
+
+The script refuses a folder inside the workspace's repository or a registered project's (their
+worktrees too, and a separate repository nested in the workspace's work tree, which `git add -A`
+would record). A folder that is a git repository of its own, a private one for example, is
+accepted. Such a repository should ignore `clones/`, since each clone there is a repository of its
+own.
+
+What the folder holds:
+
+- `private_list`: one `source <name>` or `topic <text>` per line, `#` for comments. No script prints
+  it.
+- `research_digest.md`: private research entries, in the public digest's format.
+- `inspiration_registry.yml`: private tracked sources, in the public registry's schema.
+- `inspiration_<name>_digest.md`: the digest of a private source.
+- `clones/<name>/`: the clone of a private source.
+
+Nothing in the folder is in a repository of the workspace or a project, so a private write needs no
+worktree, issue, branch or pull request.
+
+## Which items are private
+
+Before an item is written, ask the script whether it is on the list. A listed item is private
+without asking again. An item on no list is asked about once (private or public) and the answer
+recorded with `add` when it is private. With no one to ask (a dispatched phase, an unattended run),
+the item is private and nothing public is written.
+
+## Reading private material
+
+The private folder is read only when the owner's request asks for it. No skill or agent loads it by
+default; `brainstorm`'s context does not include it, and the sit-rep reads only the tracked
+`.agent/knowledge/research_digest.md`, so private entries never reach it.
+
+## Writing public text
+
+A public write that draws on a private item (a digest, a roadmap line, an issue, a comment, a commit
+message, a branch name, a pull request body) is shown to the owner first, naming the private item
+it uses, and made only on his yes for that text. A private source is never named in public text.
+
+## The check at commit time
+
+The `check-private-sources` hook (`.agent/scripts/check_private_sources.sh`) refuses a workspace
+commit whose staged added lines, staged paths or message name a `source` entry of any root's list on
+this machine; `gh_create_pr.sh` refuses a pull request whose title, body or arguments do. Each
+refusal names the file and line, never the entry. Its limits:
+
+- It matches sources only; topics are the prose rule above.
+- It reads the lists on this machine. Another machine, and CI, has none and passes.
+- It runs on workspace commits only. A commit in a project's repository is not checked; a pull
+  request opened through `gh_create_pr.sh` is, from any session.
+
+The commit-message half needs the `commit-msg` git hook, which `make setup` and `make repair`
+install. A machine set up before issue 729 runs `make repair` once; `make validate` says so until
+then.

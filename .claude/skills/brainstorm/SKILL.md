@@ -101,6 +101,13 @@ only when the topic is about a project):
   are not about the documents: list all three as unknown with the message,
   and read no `ARCHITECTURE.md` in their place.
 
+**Not loaded**: a root's private folder (`private_folder.sh path`; see
+`$WS_ROOT/.agent/knowledge/private_research.md`). Read it only when the
+owner's request asks for private material, and list it under Sources when
+read. Anything saved from a brainstorm that draws on a private item (a
+roadmap line, an issue) is shown to the owner first, naming that item, and
+written only on his yes for that text; a private source is never named in it.
+
 **A part** (ADR-0022): when the topic is about a part of the workspace or a
 project, also read the part's own `design.md`: the `design.md` in the same
 directory as the part's sub-roadmap file, which its parent's
