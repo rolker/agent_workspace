@@ -418,3 +418,37 @@ Cold read: codex completed (EXIT=0) on the branch diff only; 5 must-fix and 1 su
 **Decision**: address
 
 Owner answered "Fix and review once more": fix round 4's three must-fixes (staged symbolic links and submodules reach the check; links inside a private folder that is itself a link are checked; an unsearchable folder or parent fails closed) and its three suggestions, then one more pre-push round. The next round-limit answer is the owner's.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 16:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-729 at `c93e715c`
+**Addressed**: Local Review (Pre-Push) at `9aa9d3f2` (2026-12-08 16:04 -05:00)
+**Commits**: 90db23dc, 79859bb3, 4c0f5f45, 456a2b3f, 720dc1b0, c3b7ba92, c93e715c
+
+### Actions
+- [x] (must-fix) A staged symbolic link or submodule now reaches the check: the pre-commit hook `check-private-sources` runs with `pass_filenames: false` and `always_run: true`, so the script lists the index itself; the message check is its own hook `check-private-sources-msg` (commit-msg stage). Tested through a real `pre-commit run` (a commit staging only a link named after a private source is refused; a link whose target text names one is refused; a clean link passes) and directly (link path, link target, gitlink) — `.pre-commit-config.yaml`, `check_private_sources.sh`
+- [x] (must-fix) `check_links` uses `find -H`, so a private folder that is itself a symbolic link has its links checked; test added (and seen to fail without -H) — `private_folder.sh:270`
+- [x] (must-fix) `read_list` checks each folder on the list's path from the top and returns 2 when one cannot be searched; tested with the list's folder and its parent without search permission (scan and is-private exit 2) — `private_folder.sh` read_list
+- [x] (suggestion) gh_create_issue.sh checks the final text, after the parent reference and signature; tests: a signature and a parent reference naming a private source are refused — `gh_create_issue.sh`
+- [x] (suggestion) gh_create_pr.sh checks after the signature; test: a signature naming a private source is refused — `gh_create_pr.sh`
+- [x] (suggestion) gh_private_check checks each write of the scanned text; a failed write exits 2; test with a mktemp shim giving a link to /dev/full — `_gh_create_args.sh`
+- [x] (suggestion) inspiration-tracker step 8: a private source's roadmap item goes to `<folder>/roadmap_notes.md`, not docs/roadmap.md; a public line drawing on it follows the Private sources rule — `.claude/skills/inspiration-tracker/SKILL.md`
+
+### Suites run
+- test_check_private_sources.sh: 37 passed, 0 failed
+- test_private_folder.sh: 105 passed, 0 failed
+- test_precommit_hook_path.sh: 30 passed, 0 failed
+- test_gh_create_issue.sh: PASS 98, FAIL 0
+- test_gh_create_pr.sh: PASS 127, FAIL 0
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_fresh_clone_no_project.sh: 26 passed, 0 failed
+- test_generate_script_reference.sh: 72 passed, 0 failed
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_run_script_tests.sh: 170 passed, 0 failed
+- test_script_tests_hook_scope.sh: 505 passed, 0 failed
+- test_triage_reviews_integration.sh: 70 passed, 0 failed
+- test_user_tier_guard.sh: 72 passed, 0 failed
+- test_worktree_create.sh: FAIL 0
