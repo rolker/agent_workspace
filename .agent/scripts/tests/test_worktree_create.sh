@@ -1631,6 +1631,33 @@ else
     fail "workspace --workflow, a new branch with a file at issue-63: rc=$RC left=[$(ws16_left 63)] out=${OUT:0:1500}"
 fi
 
+# Remote-tracking path: feature/issue-65 exists only on origin (a file at
+# issue-65 on it). The run creates the local branch from it; the gate
+# refuses; the local branch the run made is deleted, origin's is left
+# alone, and a retry meets the same refusal.
+S16R="$SANDBOX/seed16r"
+gitq -C "$SB16" worktree add -q -b feature/issue-65 "$S16R" main
+printf 'not a folder\n' > "$S16R/.agent/work-plans/issue-65" 2>/dev/null \
+    || { mkdir -p "$S16R/.agent/work-plans"; printf 'not a folder\n' > "$S16R/.agent/work-plans/issue-65"; }
+gitq -C "$S16R" add -A
+gitq -C "$S16R" commit -q -m "a file at issue-65"
+gitq -C "$S16R" push -q origin feature/issue-65
+REMOTE_65="$(git -C "$SB16" rev-parse feature/issue-65)"
+gitq -C "$SB16" worktree remove --force "$S16R"
+gitq -C "$SB16" branch -q -D feature/issue-65
+gitq -C "$SB16" update-ref -d refs/remotes/origin/feature/issue-65
+for attempt in first retry; do
+    run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 65 --type workspace --workflow standard
+    if [[ "$RC" -ne 0 && -z "$(ws16_left 65)" && "$OUT" != *"Worktree already exists"* \
+          && "$OUT" == *"Tracking remote branch 'origin/feature/issue-65'"*"issue-65 exists and is not a directory"*"the branch 'feature/issue-65' made for it are rolled back"* ]] \
+       && ! has_branch "$SB16" feature/issue-65 \
+       && [[ "$(git --git-dir="$SANDBOX/origin16.git" rev-parse --verify --quiet refs/heads/feature/issue-65)" = "$REMOTE_65" ]]; then
+        pass "workspace --workflow, a branch only on origin ($attempt): refused, local branch deleted, origin's left alone"
+    else
+        fail "workspace --workflow, a branch only on origin ($attempt): rc=$RC left=[$(ws16_left 65)] out=${OUT:0:1500}"
+    fi
+done
+
 run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 64 --type workspace --workflow standard
 P64="$WT16/issue-origin16-64/.agent/work-plans/issue-64/progress.md"
 if [[ "$RC" -eq 0 && -f "$P64" && "$(sed -n 2p "$P64")" == "workflow: standard" ]]; then

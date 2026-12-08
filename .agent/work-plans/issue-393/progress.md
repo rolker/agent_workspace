@@ -519,7 +519,7 @@ Checked: workspace rollback removes the worktree first and deletes the branch on
 **CI**: none
 
 ### Findings
-- [ ] (suggestion, Local Review @ `1e9ed95`) Valid, to fix: no test covers the rollback on the remote-tracking path (branch only on origin): the local branch the run made should be deleted and origin's left alone — `.agent/scripts/tests/test_worktree_create.sh`
+- [x] (suggestion, Local Review @ `1e9ed95`) Valid, to fix: no test covers the rollback on the remote-tracking path (branch only on origin): the local branch the run made should be deleted and origin's left alone — `.agent/scripts/tests/test_worktree_create.sh`
 
 ### False positives
 
