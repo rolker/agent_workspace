@@ -627,3 +627,13 @@ None.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"yes" (to "Merge pull request 732 into main?", after main was merged in and the two test fixes were made)
