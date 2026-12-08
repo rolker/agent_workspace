@@ -450,3 +450,13 @@ Publish pull request 1 of the plan. The round-3 suggestions (a workspace worktre
 - [ ] (suggestion, Local Review (Pre-Push) @ `369ba21`) The write-gate test's ASSIGN matcher requires no space after `$(`, so `FILE=$( records_file ... )` is missed; extend the matcher and plant such a writer in the test — `.agent/scripts/tests/test_records_write_gate.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: open findings; address is a host token at findings)
+**After**: findings
+**Decision**: address
+
+Fix all three open findings of the Integrated Review, each with a test.
