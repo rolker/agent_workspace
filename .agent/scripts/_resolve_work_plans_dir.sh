@@ -127,7 +127,14 @@
 #     stderr naming home_repo and `project_setting.sh set <instance>
 #     home_repo=<repo>`), never falling back to the root: unset and the
 #     root not a git repository; the adapter fails; no line or several
-#     lines have the name; the path is not the top of its own repository.
+#     lines have the name; the path is not the top of its own repository;
+#     the path resolves (symbolic links followed) outside the root; the
+#     path is a linked worktree, not the repository's main checkout. When
+#     the adapter fails, its stderr is passed on and its first ERROR line
+#     is repeated in the refusal. The adapter run is the main checkout's
+#     (as background_checks.sh runs it), so a change made on a branch to
+#     an adapter (the settings it accepts included) is seen by this lookup
+#     only once it is merged into the main checkout.
 #     Returns 2 when the registry or the settings file is unreadable.
 #     The per-issue records_root is unchanged by it.
 # Callers: resolve_work_plans_dir (rules 2 and 2b), progress_append.sh,
@@ -658,10 +665,23 @@ _wpd_is_git_top() {
     [ "$top" = "$p" ]
 }
 
+# Whether <path> is a linked worktree: its git dir is not its common dir
+# (physical paths). A main checkout, also one made with
+# `git clone --separate-git-dir`, is not.
+_wpd_is_linked_worktree() {
+    local gitdir common
+    gitdir=$(git -C "$1" rev-parse --path-format=absolute --git-dir 2>/dev/null) &&
+        gitdir=$(cd "$gitdir" 2>/dev/null && pwd -P) &&
+        common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+        common=$(cd "$common" 2>/dev/null && pwd -P) || return 1
+    [ "$gitdir" != "$common" ]
+}
+
 # THE home lookup (issue 726): the checkout that holds project-wide records.
 records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
     local repo out line lname lpath names="" paths="" count=0 hit=""
+    local errf err why hitp rootp
     owner=$(records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
     if [ "$kind" != project ]; then
@@ -699,11 +719,21 @@ records_home_root() {
     # with --from the calling directory: a root of several distros uses
     # the calling directory's, and from the root itself the adapter
     # refuses. A worktrees= folder outside the root is refused by the
-    # adapter's own guard (registry_require_root); its message is passed on.
+    # adapter's own guard (registry_require_root). The adapter's stderr is
+    # passed on, and its first ERROR line is repeated in the refusal, so a
+    # caller that keeps only the refusal (project_setting.sh list) still
+    # says what went wrong. It is the main checkout's adapter: a change to
+    # the adapter on a branch is seen here only after it is merged.
+    errf=$(mktemp) || { echo "ERROR: records_home_root: cannot make a temporary file" >&2; return 2; }
     rc=0
-    out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$abs" repos) || rc=$?
+    out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$abs" repos 2>"$errf") || rc=$?
+    err=$(cat "$errf")
+    rm -f "$errf"
+    [ -z "$err" ] || printf '%s\n' "$err" >&2
     if [ "$rc" -ne 0 ]; then
-        _wpd_home_refuse "$inst" "home_repo=$repo, but \`adapter --project $inst repos\` failed (above), so the repository cannot be found"
+        why=$(grep -m1 '^ERROR: ' <<< "$err" || grep -m1 . <<< "$err" || true)
+        why=${why#ERROR: }
+        _wpd_home_refuse "$inst" "home_repo=$repo, but \`adapter --project $inst repos\` failed (exit $rc), so the repository cannot be found: ${why:-it printed no reason}"
         return
     fi
     while IFS= read -r line; do
@@ -727,6 +757,22 @@ records_home_root() {
     fi
     if ! _wpd_is_git_top "$hit"; then
         _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which is not the top of its own git repository"
+        return
+    fi
+    # The home is a checkout under the root: a symbolic link in a layer's
+    # src that leads elsewhere is refused, compared on physical paths.
+    hitp=$(cd "$hit" 2>/dev/null && pwd -P) || hitp=""
+    rootp=$(cd "$path" 2>/dev/null && pwd -P) || rootp=""
+    case "$hitp" in
+        "$rootp"/*) ;;
+        *)
+            _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which lies at ${hitp:-an unresolvable path}, outside the root $path (a symbolic link?); the home repository is a checkout under the root"
+            return
+            ;;
+    esac
+    # The home is the repository's main checkout, never a linked worktree.
+    if _wpd_is_linked_worktree "$hit"; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which is a linked worktree; the home repository is the repository's main checkout"
         return
     fi
     printf '%s\n' "$hit"

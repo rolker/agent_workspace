@@ -2640,6 +2640,73 @@ test_records_home_root_bootstrap_route() {
     assert_eq "home_repo=pkg_c: the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
 }
 
+test_records_home_root_adapter_failure_named() {
+    echo "TEST: records_home_root when repos fails (setup not run): the refusal repeats the adapter's reason, and project_setting.sh list shows it"
+    local sb out rc line
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    make_colcon_project "$sb" >/dev/null
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$sb/projects/tiered" 2>&1)" || rc=$?
+    assert_eq "repos fails: refused (rc)" "1" "$rc"
+    line="$(grep -m1 '^ERROR: records_home_root: ' <<< "$out" || true)"
+    assert_contains "the refusal line says repos failed" "home_repo=pkg_a, but" "$line"
+    assert_contains "the refusal line carries the adapter's reason" "run: adapter setup" "$line"
+    cp "$REAL_ROOT/.agent/scripts/project_setting.sh" "$sb/.agent/scripts/"
+    out="$(cd "$sb" && PATH="$sb/bin:$PATH" COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        bash "$sb/.agent/scripts/project_setting.sh" list tiered 2>&1)" || true
+    line="$(grep -m1 '^# home_repo: ' <<< "$out" || true)"
+    assert_contains "list: not resolved" "# home_repo: not resolved: home_repo=pkg_a, but" "$line"
+    assert_contains "list: the adapter's reason is shown" "run: adapter setup" "$line"
+}
+
+test_records_home_root_symlink_outside_root_refused() {
+    echo "TEST: records_home_root: a repository in a layer's src that is a symbolic link to a checkout outside the root is refused"
+    local sb proj out rc ext
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 --git pkg_c
+    ext="$sb/elsewhere/pkg_s"
+    mkdir -p "$ext"
+    git -C "$ext" init --quiet
+    ln -s "$ext" "$proj/layers/main/l2_ws/src/pkg_s"
+    printf 'home_repo=pkg_s\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a link to outside the root: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it lies outside the root" "outside the root" "$out"
+    assert_contains "the refusal names where it lies" "$(cd "$ext" && pwd -P)" "$out"
+    # A link that stays under the root is still the checkout it reaches.
+    ln -s "$proj/layers/main/l1_ws/src/pkg_b" "$proj/layers/main/l2_ws/src/pkg_l"
+    printf 'home_repo=pkg_l\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a link inside the root: exit 0" "0" "$rc"
+}
+
+test_records_home_root_linked_worktree_refused() {
+    echo "TEST: records_home_root: a linked worktree at the home_repo path is refused (the home is the repository's main checkout)"
+    local sb proj out rc src
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    src="$proj/layers/main/l1_ws/src/pkg_b"
+    echo b > "$src/README.md"
+    git -C "$src" add README.md
+    git -C "$src" -c user.name=t -c user.email=t@t commit --quiet -m init
+    mkdir -p "$proj/layers/main/l2_ws/src"
+    git -C "$src" worktree add --quiet -b wt "$proj/layers/main/l2_ws/src/pkg_w"
+    printf 'home_repo=pkg_w\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a linked worktree: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is a linked worktree" "which is a linked worktree" "$out"
+    printf 'home_repo=pkg_b\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "its main checkout: exit 0" "0" "$rc"
+    assert_eq "its main checkout: the path" "$src" "$out"
+}
+
 TOOL_SKIPPED=0
 LOCALE_SKIPPED=0
 
@@ -6355,6 +6422,9 @@ test_test_continues_past_failures
 test_repos_lists_packages_across_layers
 test_repos_unconfigured_fails
 test_records_home_root_bootstrap_route
+test_records_home_root_adapter_failure_named
+test_records_home_root_symlink_outside_root_refused
+test_records_home_root_linked_worktree_refused
 test_scope_for_pr_nested_package
 test_worktree_repos_requires_qualified_issue
 test_worktree_repos_requires_layer_and_packages
