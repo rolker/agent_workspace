@@ -2567,6 +2567,79 @@ test_worktree_create_package_root_outside_git_repo_not_git_refused() {
         "$(git -C "$proj/layers/main/l1_ws/src/pkg_a" worktree list --porcelain | grep -c '^worktree ')"
 }
 
+# ---- the home lookup, records_home_root (issue 726) ----
+
+# records_home_root <dir> in sandbox <sb>, with the records helper copied in
+# beside the dispatcher and the stub toolchain first on PATH.
+home_of() {  # <sb> <dir>
+    local sb="$1" dir="$2"
+    cp "$REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/.agent/scripts/"
+    # shellcheck disable=SC1091 # a sandbox copy, sourced in a subshell
+    (cd "$sb" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/bin:$PATH" \
+        COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        && source "$sb/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$dir")
+}
+
+test_tool_records_home_root() {
+    echo "TEST: records_home_root on a distro-dirs tool root (make_tool_root fakefox): home_repo resolved through repos, every miss refused"
+    local sb root out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "unset on a non-git root: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names home_repo" "'toolsys' sets no home_repo" "$out"
+    assert_contains "the refusal says how to set it" "project_setting.sh set toolsys home_repo=<repo>" "$out"
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a from the root: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_a from the root: the core checkout" "$root/fakefox/core/src/pkg_a" "$out"
+    printf 'home_repo=pkg_x\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_x: refused (rc)" "1" "$rc"
+    assert_contains "the refusal lists the names repos printed" "lists: pkg_u pkg_a pkg_b pkg_c." "$out"
+    mkdir -p "$root/fakefox/core/src/pkg_x"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "a plain folder pkg_x is not listed: still refused (rc)" "1" "$rc"
+    assert_contains "the refusal says a non-repository folder is not listed" "A folder git does not see as a repository is not listed" "$out"
+}
+
+test_tool_records_home_root_two_distros() {
+    echo "TEST: records_home_root on a root of two distros (make_tool_root fakefox fakefox2): refused from the root, the calling directory's distro from inside one"
+    local sb root out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "from the root: refused (rc)" "1" "$rc"
+    assert_contains "the adapter's several-distros message is passed on" "holds several distros" "$out"
+    assert_contains "and the lookup's own line follows" "home_repo=pkg_a, but" "$out"
+    rc=0; out="$(home_of "$sb" "$root/fakefox2" 2>&1)" || rc=$?
+    assert_eq "from inside fakefox2: exit 0" "0" "$rc"
+    assert_eq "from inside fakefox2: that distro's checkout" "$root/fakefox2/core/src/pkg_a" "$out"
+}
+
+test_records_home_root_bootstrap_route() {
+    echo "TEST: records_home_root on the bootstrap route (make_colcon_project): a name in two layers is refused with both paths; a unique one resolves"
+    local sb proj out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 --git pkg_c pkg_a
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a in two layers: refused (rc)" "1" "$rc"
+    assert_contains "names the count" "home_repo=pkg_a names 2 repositories" "$out"
+    assert_contains "lists the l1 path" "$proj/layers/main/l1_ws/src/pkg_a" "$out"
+    assert_contains "lists the l2 path" "$proj/layers/main/l2_ws/src/pkg_a" "$out"
+    printf 'home_repo=pkg_c\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_c: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_c: the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
+}
+
 TOOL_SKIPPED=0
 LOCALE_SKIPPED=0
 
@@ -6281,6 +6354,7 @@ test_build_stops_on_failure
 test_test_continues_past_failures
 test_repos_lists_packages_across_layers
 test_repos_unconfigured_fails
+test_records_home_root_bootstrap_route
 test_scope_for_pr_nested_package
 test_worktree_repos_requires_qualified_issue
 test_worktree_repos_requires_layer_and_packages
@@ -6328,6 +6402,8 @@ mr_test test_tool_test_over_the_resolved_layers
 mr_test test_tool_validate
 mr_test test_tool_validate_pytest_timeout
 mr_test test_tool_repos_pin_and_worktree_verbs
+mr_test test_tool_records_home_root
+mr_test test_tool_records_home_root_two_distros
 mr_test test_worktree_env_names_unbuilt_lower_layers
 mr_test test_tool_package_worktree
 mr_test test_tool_layers_read_once_per_call

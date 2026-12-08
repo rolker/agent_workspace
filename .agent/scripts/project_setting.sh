@@ -15,6 +15,7 @@
 #                                                   holds, e.g. a misspelt one)
 #   project_setting.sh list  <name>                 stored keys, then the
 #                                                   resolved records settings
+#                                                   and home repository
 #   project_setting.sh check <name>                 validate the file and its
 #                                                   records settings
 #   project_setting.sh doc   <name> <goals|design|roadmap>
@@ -57,6 +58,14 @@
 # 50 s left the run is skipped) and the seconds the command
 # gets after TERM (1 to 70, absent 10). Unset test_suite_command skips the
 # project; the contract is in .agent/knowledge/background_checks.md.
+#
+# home_repo (issue 726) names the project's home repository, which holds its
+# project-wide records: the repository's folder name as `adapter --project
+# <name> repos` lists it (never owner/repo or a URL). `set` checks the form
+# only, since the repositories may not be cloned yet; `list` prints the
+# resolved path (`# home_repo: <path>`) or why it is not resolved
+# (records_home_root in _resolve_work_plans_dir.sh). Set per instance under
+# a parent root; a single_project project never reads it.
 #
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
@@ -104,6 +113,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=_project_registry.sh
 source "$SCRIPT_DIR/_project_registry.sh"
+# records_home_root, for list's home_repo line (issue 726).
+# shellcheck source=_resolve_work_plans_dir.sh
+source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
 
 usage() {
     sed -n '/^# Usage:/,/^# Records keys/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
@@ -280,6 +292,20 @@ case "$CMD" in
         _project_file_value_of "$ENTRIES" tracking >/dev/null || _note="$_note (tracking: default, provisional)"
         echo "# records: location=$_loc tracking=$_track${_lpath:+ location_path=$_lpath}$_note"
         [ "$_RC" -eq 3 ] && echo "# records: not yet honoured ($PROJECT_RECORDS_LOOKUP_ISSUE)"
+        # The home repository, resolved from the project's own folder: its
+        # path, or why it cannot be resolved (the lookup's own refusal line,
+        # else the first line it printed).
+        _RC=0
+        _PDIR="$(cut -f2 <<< "$ENTRY")"
+        _HOME="$(records_home_root "$_PDIR" 2>/dev/null)" || _RC=$?
+        if [ "$_RC" -eq 0 ]; then
+            echo "# home_repo: $_HOME"
+        else
+            _ERRS="$(records_home_root "$_PDIR" 2>&1 >/dev/null || true)"
+            _WHY="$(grep -m1 '^ERROR: records_home_root: ' <<< "$_ERRS" || head -n1 <<< "$_ERRS")"
+            _WHY="${_WHY#ERROR: records_home_root: }"
+            echo "# home_repo: not resolved: ${_WHY#ERROR: }"
+        fi
         exit 0
         ;;
     doc)

@@ -1807,10 +1807,10 @@ test_background_checks_key() {
 }
 
 test_home_repo_key() {
-    echo "TEST: home_repo (issue 726): a folder name accepted, any other form refused, single_project refuses it, set and unset alone"
-    local sb rc_dir out rc kv
+    echo "TEST: home_repo (issue 726): a folder name accepted, any other form refused, single_project refuses it, set and unset alone, list shows where it resolves"
+    local sb dir rc_dir out rc kv
     sb="$(make_sandbox)"
-    make_project "$sb" alpha >/dev/null
+    dir="$(make_project "$sb" alpha)"
     rc_dir="$(mktemp -d -p "$SANDBOX")/rc"
     mkdir -p "$rc_dir"
     echo "beta ros2_colcon $rc_dir" >> "$sb/.agent/projects.local"
@@ -1844,6 +1844,17 @@ test_home_repo_key() {
     assert_eq "the records keys stay" "project" "$(ps_run "$sb" get beta location)"
     rc=0; ps_run "$sb" get beta home_repo >/dev/null 2>&1 || rc=$?
     assert_eq "home_repo is gone" "1" "$rc"
+
+    # list: a single_project git root is its own home; a non-git root with
+    # it unset says why; a parent root prints no home_repo line.
+    out="$(ps_run "$sb" list alpha 2>&1)"
+    assert_contains "list alpha: the root is its home" "# home_repo: $dir" "$out"
+    out="$(ps_run "$sb" list beta 2>&1)"
+    assert_contains "list beta: unset on a non-git root is not resolved" "# home_repo: not resolved: 'beta' sets no home_repo" "$out"
+    mkdir -p "$sb/parent/inst"
+    printf 'fam project %s\nfam-a ros2_colcon %s parent=fam\n' "$sb/parent" "$sb/parent/inst" >> "$sb/.agent/projects.local"
+    out="$(ps_run "$sb" list fam 2>&1)"
+    assert_not_contains "list on a parent root prints no home_repo line" "home_repo" "$out"
 }
 
 test_test_suite_keys() {

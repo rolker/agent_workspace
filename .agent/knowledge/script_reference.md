@@ -24,7 +24,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/_project_registry.sh` | Per-machine project registry and settings-file helpers: registry parsing, settings keys and their grammar, the root guard **(source)** |
 | `.agent/scripts/_real_case_path.sh` | real_case_relpath: an existing path's stored on-disk spelling, for case-insensitive filesystems **(source)** |
 | `.agent/scripts/_resolve_default_branch.sh` | resolve_default_branch: a repository's default branch as a ref usable for `git diff <ref>...HEAD` **(source)** |
-| `.agent/scripts/_resolve_work_plans_dir.sh` | Resolve an issue's work-plans directory, and the records gate (records_path, records_dir) every records read and write passes **(source)** |
+| `.agent/scripts/_resolve_work_plans_dir.sh` | Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root) **(source)** |
 | `.agent/scripts/_roadmap_issue_rows.sh` | roadmap_issue_rows and roadmap_unread_table_lines: the one grammar for a roadmap's status-table rows **(source)** |
 | `.agent/scripts/_settings.sh` | Machine-local settings reader for .agent/settings.local (settings_get, settings_file, settings_path) **(source)** |
 | `.agent/scripts/_status_line_scope.sh` | The optional status line's one scope rule (status_line_in_scope) and its opt-in file **(source)** |
