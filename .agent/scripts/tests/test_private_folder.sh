@@ -119,6 +119,18 @@ refused "below a repository nested in the workspace's work tree" "$WS/.agent/scr
 ln -s "$PROJ" "$SANDBOX/link-to-proj"
 refused "through a symbolic link into a project" "$SANDBOX/link-to-proj/private"
 
+# A root registered as a subfolder of a repository: a folder in another
+# worktree of that repository is in the root's repository too.
+MONO="$SANDBOX/mono"
+mkdir -p "$MONO/packages/sub"
+gitq -C "$MONO" init --quiet
+gitq -C "$MONO" commit --quiet --allow-empty -m init
+gitq -C "$MONO" worktree add --quiet "$SANDBOX/mono-wt" -b feature/m >/dev/null 2>&1
+cp "$WS/.agent/projects.local" "$SANDBOX/projects.local.saved"
+printf 'sub single_project %s\n' "$MONO/packages/sub" >> "$WS/.agent/projects.local"
+refused "in another worktree of the repository a subfolder root is registered in" "$SANDBOX/mono-wt/private"
+mv "$SANDBOX/projects.local.saved" "$WS/.agent/projects.local"
+
 echo "TEST: accepted: a repository of its own, inside an unrelated repository, a plain folder"
 mkdir -p "$SANDBOX/privrepo"
 gitq -C "$SANDBOX/privrepo" init --quiet

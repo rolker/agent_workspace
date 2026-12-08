@@ -60,9 +60,10 @@
 # project's: `path` and `add` refuse a folder that resolves (pwd -P on its
 # nearest existing ancestor) under the workspace's top level or a
 # registered root's folder, or whose nearest existing ancestor is in the
-# same repository as the workspace or a registered root that is the top
-# level of its own repository (git's common dir compared, so a worktree of
-# either, wherever it lives, is refused too). A symbolic link inside the
+# same repository as the workspace or a registered root (git's common dir
+# compared, so a worktree of either, wherever it lives, is refused too; a
+# root registered as a subfolder of a repository is compared with that
+# repository). A symbolic link inside the
 # folder whose target lies in such a place is refused by the same rules. A folder that is a git
 # repository of its own, a private one for example, or that is inside an
 # unrelated repository, is accepted. A separate repository nested inside
@@ -117,14 +118,6 @@ common_of() {
     c="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
     [[ -n "$c" ]] || return 0
     phys "$c"
-}
-
-# True when <dir> is the top level of its own repository (a plain folder
-# inside another repository is not: that repository is not the root's).
-is_repo_top() {
-    local top
-    top="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" || return 1
-    [[ "$(phys "$top")" == "$(phys "$1")" ]]
 }
 
 # folder_of <workspace|project|parent> <name>: print the root's folder (an
@@ -253,7 +246,10 @@ check_location() {
         if _registry_path_under "$resolved" "$rp"; then
             die "refusing $subject: it lies inside $label, where a 'git add' could pick it up; $remedy"
         fi
-        if [[ -n "$acommon" && -d "$rp" ]] && is_repo_top "$rp" && [[ "$(common_of "$rp")" == "$acommon" ]]; then
+        # A root registered as a subfolder of a repository is compared
+        # too: its files are committed in that repository, from any of
+        # its worktrees.
+        if [[ -n "$acommon" && -d "$rp" && "$(common_of "$rp")" == "$acommon" ]]; then
             die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy"
         fi
     done <<< "$roots"
