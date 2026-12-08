@@ -271,14 +271,17 @@ REPOS_MANIFEST_SRC_CHECK = p="$$REPOS_MANIFEST_SRC_PATH" && p="$${p\#"$${p%%[![:
 # executable: a plain install is right). The command's Python is its
 # #! line's, or, for the
 # #!/bin/sh wrapper pip writes when that path is long or has a space,
-# the one its second line execs. Versions are compared as text, so
-# the pin is X.Y.Z, the tool's own form (test_repos_manifest_install.sh
-# checks it). A probe that fails (a corrupt direct_url.json, a dist-info
+# the one its second line execs. Versions are compared as pip's
+# repos-manifest==<pin> matches them (N): a local label (+...) and an
+# epoch (N!) dropped, numbers read as numbers, trailing zeros ignored; so a
+# copy pip counts as the pin's version but whose version is not the pin's
+# text (0.2.0+local, 0.2.0.0) answers force, as pip would keep it. The pin
+# is X.Y.Z, the tool's own form (test_repos_manifest_install.sh checks it). A probe that fails (a corrupt direct_url.json, a dist-info
 # with no METADATA) answers force: the reinstall is what heals it.
 # Run as python3 -I, so PYTHONPATH or a file in the directory make runs in
 # cannot shadow a module it imports; .get, since a distribution's metadata
 # can lack a Name (a missing key warns from Python 3.12 on).
-REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; pin = sys.argv[1]; d = [x for x in m.distributions() if ((x.metadata or {}).get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; t = d[0].read_text(\"direct_url.json\") if d else None; j = json.loads(t or \"{}\"); e = (j.get(\"dir_info\") or {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b) and os.access(i[0], os.X_OK) and os.access(c, os.X_OK); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or d[0].version != pin or (t is None and ok) else \"force\")
+REPOS_MANIFEST_PROBE = import json, os, shlex, sys, urllib.parse as u, importlib.metadata as m; pin = sys.argv[1]; N = lambda v: (lambda r: r[:max([k + 1 for k, x in enumerate(r) if x] or [0])])([int(x) if x.isdecimal() else x for x in v.split(\"+\")[0].split(\"!\")[-1].split(\".\")]); d = [x for x in m.distributions() if ((x.metadata or {}).get(\"Name\") or \"\").lower().replace(\"_\", \"-\") == \"repos-manifest\"]; t = d[0].read_text(\"direct_url.json\") if d else None; j = json.loads(t or \"{}\"); e = (j.get(\"dir_info\") or {}).get(\"editable\"); b = os.path.dirname(sys.executable); c = os.path.join(b, \"repos-manifest\"); L = open(c, \"rb\").read(4096).decode(\"utf-8\", \"replace\").splitlines() + [\"\", \"\"] if os.path.isfile(c) else [\"\", \"\"]; i = shlex.split(L[1])[1:2] if L[0].strip() == \"\#!/bin/sh\" else L[0][2:].split()[:1] if L[0].startswith(\"\#!\") else []; ok = bool(i) and os.path.realpath(os.path.dirname(i[0])) == os.path.realpath(b) and os.access(i[0], os.X_OK) and os.access(c, os.X_OK); print(\"stale\" if e and not os.path.isdir(u.unquote(u.urlparse(j.get(\"url\", \"\")).path)) else \"keep\" if not d or N(d[0].version) != N(pin) or (t is None and ok and d[0].version == pin) else \"force\")
 REPOS_MANIFEST_DROP_OLD_NAME = $(VENV_BIN)/python3 -m pip uninstall -qq -y ros-manifest && rm -f $(VENV_BIN)/ros-manifest $(STAMP)/ros-manifest.done
 # REPOS_MANIFEST_SRC: checked, then the checkout installed editable before
 # anything is removed, as on the pinned path: that install can fail too

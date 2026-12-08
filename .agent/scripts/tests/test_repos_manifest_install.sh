@@ -20,7 +20,9 @@
 #     or a local install at the pin's version; none; the index copy whose
 #     command is missing or runs a Python that is gone (#! line or pip's
 #     #!/bin/sh wrapper, elsewhere or in the venv's own bin) or is itself
-#     not executable is reinstalled;
+#     not executable is reinstalled; so is a copy pip counts as the pin's
+#     version though its version text differs (a local label, trailing
+#     zeros, a zero epoch), while a pre-release of the pin is not;
 #   - make repair reruns the pinned install;
 #   - the pin file is a prerequisite of the stamp: an unchanged pin does
 #     nothing on the stamp make setup uses, a newer pin reinstalls at the
@@ -235,6 +237,15 @@ if python3 -m venv --without-pip "$RVENV" >/dev/null 2>&1 \
     probe_case "the pin's version from the index, pip's #!/bin/sh wrapper exec'ing the venv's Python" index keep 0.1.0 sh-good
     probe_case "the pin's version from the index, pip's #!/bin/sh wrapper exec'ing a Python that is gone" index force 0.1.0 sh-stale
     probe_case "another version from the index (a plain install moves it)" index keep 0.0.9
+    # pip's repos-manifest==0.1.0 matches these too, so a plain install
+    # would keep them: the probe reads them as the pin's version (force).
+    # A pre-release of the pin is not matched, so a plain install moves it.
+    probe_case "the pin's version with a local label from the index (0.1.0+local)" index force 0.1.0+local
+    probe_case "the pin's version with a trailing zero from the index (0.1.0.0)" index force 0.1.0.0
+    probe_case "the pin's version written short from the index (0.1)" index force 0.1
+    probe_case "the pin's version with a zero epoch from the index (0!0.1.0)" index force '0!0.1.0'
+    probe_case "a pre-release of the pin's version from the index (0.1.0rc1)" index keep 0.1.0rc1
+    probe_case "a version that only starts like the pin's (0.1.0.1)" index keep 0.1.0.1
     probe_case "none installed, no command" none keep 0.1.0 none
     # The git tag, as installed before the tool was on PyPI: at the pin's
     # version pip would keep it, so it is installed over (the migration);
