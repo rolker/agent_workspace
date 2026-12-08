@@ -586,6 +586,21 @@ test_records_owner() {
     assert_eq "from inside the instance: the same home" "$t/fam/a/famrepo" "$out"
     assert_eq "from inside the instance: --from is the calling folder" \
         "--project fam-a --from $t/fam/a/deep repos" "$(cat "$t/adapter-args")"
+    # From the parent's worktrees= folder outside its path: --from stays
+    # the calling folder (the real adapter's guard refuses it there), not
+    # the instance's root.
+    cp "$reg" "$reg.bak"
+    mkdir -p "$ws/famwt/w1"
+    sed -i "s|^fam project $t/fam\$|fam project $t/fam worktrees=$ws/famwt|" "$reg"
+    grep -qx "fam project $t/fam worktrees=$ws/famwt" "$reg" || { echo "  FAIL: setup: the fam line did not take worktrees="; FAIL=$((FAIL + 1)); }
+    out=$( source "$H" && records_owner "$ws/famwt/w1" )
+    assert_eq "the parent's worktrees= folder is the parent's" \
+        "$(printf 'project\tfam\tproject\t%s' "$t/fam")" "$out"
+    out=$( source "$H" && records_home_root "$ws/famwt/w1" )
+    assert_eq "from the parent's worktrees= folder: --from is the calling folder" \
+        "--project fam-a --from $ws/famwt/w1 repos" "$(cat "$t/adapter-args")"
+    mv "$reg.bak" "$reg"
+    rm -rf "$ws/famwt"
     rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/fam-a" "$t/adapter-args"
 
     # A malformed registry is 2, never a guess.
