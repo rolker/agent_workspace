@@ -384,3 +384,23 @@ Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 68 passed, 0 fa
 - [x] Question d now sits before "When a setting changed, run the audit again", and on a root of several distros runs `records_home_root` itself from the distro folder (sourcing the helper), so it refuses what the lookup refuses — `.claude/skills/onboard-project/SKILL.md:634`
 
 Suites (each on its own, 4 jobs): test_resolve_work_plans_dir.sh 83 passed, 0 failed; test_ros2_colcon.sh 1921 passed, 0 failed, 0 skipped; test_project_file.sh 929/0; test_skill_paths.sh 298/0; test_adapter.sh 267/0; test_capture.sh 41/0; test_ci_wait_setting.sh 50/0; test_cross_model_review.sh 891/0; test_design_anchors.sh 82/0; test_discover_governance.sh 32/0; test_dispatch_phase.sh 244/0; test_fresh_clone_no_project.sh 26/0; test_gh_create_issue.sh PASS 88, FAIL 0; test_gh_create_pr.sh PASS 113, FAIL 0; test_issue_review_entry.sh 6/0; test_merge_pr.sh 187/0; test_merge_pr_gate.sh 259/0; test_merge_pr_skill.sh 138/0; test_package_issue_loop.sh 238/0; test_pr_status.sh 3/0; test_precommit_hook_path.sh 19/0; test_project_documents.sh 204/0; test_project_integration_audit.sh 286/0; test_project_registry.sh 423/0; test_real_case_path.sh 10/0; test_records_write_gate.sh 68/0; test_register_project.sh 456/0; test_ros2_colcon_test_limits.sh 268/0, 1 skipped; test_session_start_layer.sh 74/0; test_sitrep_checks.sh 312/0; test_sitrep_root.sh 94/0; test_status_line.sh 78/0; test_update_roadmap.sh 26/0; test_user_tier_guard.sh 69/0; test_validate_workspace_stale.sh 126/0; test_worktree_create.sh PASS 120, FAIL 0; test_worktree_enter_stderr.sh 35/0; test_worktree_main_root.sh 250/0; test_worktree_remove.sh 151/0.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 17:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #735 at `da2bd2d`
+**Depth**: Deep (reason: 1477 changed lines across a shared lookup library, registry and design; fix-round re-review of c53a1e60..6af3963b, cross-model dispatched (gemini, codex: both complete); no cold read needed: every unset-home case reaches its own refusal, a main-checkout root is still accepted, and the cross-model must-fix claims are pre-existing code or match the adapter's own behaviour)
+**Must-fix**: 0 | **Suggestions**: 6
+
+Checked: the four unset-home refusals (linked worktree / not a repository's top, single_project or not) each fit their case and none refuses a main-checkout root; plain-folder counting and the empty-root guard; the onboarding command sources a function-only helper in a subshell from the distro folder, where the instance resolves by longest prefix; `wc -l docs/design.md` = 1730, matching the change-log row. Suites, each on its own: test_resolve_work_plans_dir.sh 83 passed, 0 failed; test_ros2_colcon.sh 1921 passed, 0 failed, 0 skipped; test_skill_paths.sh 298/0; test_design_anchors.sh 82/0. shellcheck clean.
+
+### Findings
+- [ ] (suggestion) With WS_ROOT's `.` fallback, `(cd <distro-folder> && source "$WS_ROOT/...")` looks inside the distro folder; source before the cd, or make WS_ROOT absolute first — `.claude/skills/onboard-project/SKILL.md:671`
+- [ ] (suggestion) `_wpd_is_linked_worktree` reads a git failure (git older than 2.31, no `--path-format`) as "not linked", so a linked worktree would pass as the home; the same pattern is used elsewhere in the workspace — `.agent/scripts/_resolve_work_plans_dir.sh:697`
+- [ ] (suggestion) `_WPD_SCRIPT_DIR` is computed at source time with CDPATH still set (pre-existing line); with CDPATH exported and a relative source path the registry helper is not found and both lookups refuse — `.agent/scripts/_resolve_work_plans_dir.sh:388`
+- [ ] (suggestion) From a parent root's own folder, home_repo set, the instance's adapter runs with `--from` the parent folder (as adapter discovery does there); untested, consider `--from` the instance's root in that case and a test — `.agent/scripts/_resolve_work_plans_dir.sh:779`
+- [ ] (suggestion) The home_repo validator's comment says "no '..'" but the pattern accepts `pkg..core` (harmless as a folder name); fix the comment or the pattern — `.agent/scripts/_project_registry.sh:1191`
+- [ ] (suggestion) An unreadable registry file reads as empty (rc 0), so records_owner can call a registered root unregistered; pre-existing reader, a follow-up issue — `.agent/scripts/_project_registry.sh:397`
