@@ -252,6 +252,27 @@ check "a symlinked list: refused, exit 2" "$([[ $RC -eq 2 && "$OUT" == *"symboli
 check "nothing written through the link" "$([[ ! -e "$WS/linked_list" ]]; echo $?)"
 rm -f "$LIST"; mv "$LIST.real" "$LIST"
 
+echo "TEST: a symbolic link inside the private folder may not point into a checkout"
+LF="$SANDBOX/linkfolder"
+set_ws "$LF"
+mkdir -p "$LF" "$SANDBOX/outside-target"
+ln -s "$WS/.agent" "$LF/clones"
+run "$WS" path
+check "a link into the workspace: path refused, exit 2, the link named" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link clones points to"* && "$OUT" == *"the workspace"* ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add topic example-topic
+check "a link into the workspace: add refused, nothing written" "$([[ $RC -eq 2 && ! -e "$LF/private_list" ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/clones"
+mkdir -p "$LF/sub"
+ln -s "$SANDBOX/proj-wt/new_digest.md" "$LF/sub/research_digest.md"
+run "$WS" path
+check "a dangling link nested deeper, into a project's worktree: refused" "$([[ $RC -eq 2 && "$OUT" == *"symbolic link sub/research_digest.md"* && "$OUT" == *"repository of the registered root 'demo'"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm "$LF/sub/research_digest.md"
+ln -s "$SANDBOX/outside-target" "$LF/clones"
+run "$WS" path
+check "a link outside every checkout: accepted" "$([[ $RC -eq 0 && "$OUT" == "$LF" ]]; echo $?)" "rc=$RC out=$OUT"
+rm -rf "$LF"
+rm -f "$SETTINGS"
+
 echo "TEST: scan: read-only, every root's list, line numbers only"
 SCAN_HOME="$SANDBOX/scanhome"
 mkdir -p "$SCAN_HOME"

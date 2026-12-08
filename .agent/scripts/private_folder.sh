@@ -61,7 +61,8 @@
 # registered root's folder, or whose nearest existing ancestor is in the
 # same repository as the workspace or a registered root that is the top
 # level of its own repository (git's common dir compared, so a worktree of
-# either, wherever it lives, is refused too). A folder that is a git
+# either, wherever it lives, is refused too). A symbolic link inside the
+# folder whose target lies in such a place is refused by the same rules. A folder that is a git
 # repository of its own, a private one for example, or that is inside an
 # unrelated repository, is accepted. A separate repository nested inside
 # the workspace's work tree is refused by the path rule (`git add -A` there
@@ -225,8 +226,11 @@ session_of() {
 }
 
 # Refuse a folder in the workspace's or a registered root's repository.
+# check_location <path> [<subject> <remedy>]: <subject> names what is
+# refused (default: the private folder <path, resolved>), <remedy> what to
+# do instead.
 check_location() {
-    local folder="$1" anc rest="" resolved acommon kind name path rp roots
+    local folder="$1" anc rest="" resolved acommon kind name path rp roots subject remedy
     anc="$folder"
     while [[ ! -d "$anc" ]]; do
         rest="/$(basename "$anc")$rest"
@@ -236,6 +240,8 @@ check_location() {
     resolved="${anc%/}$rest"
     [[ -n "$resolved" ]] || resolved=/
     acommon="$(common_of "$anc")"
+    subject="${2:-the private folder $resolved}"
+    remedy="${3:-set $KEY to a folder outside every repository of the workspace and its projects}"
     roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
     while IFS=$'\t' read -r kind name path; do
         [[ -n "$kind" ]] || continue
@@ -243,12 +249,36 @@ check_location() {
         local label="the workspace ($rp)"
         [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
         if _registry_path_under "$resolved" "$rp"; then
-            die "refusing the private folder $resolved: it lies inside $label, where a 'git add' could pick it up; set $KEY to a folder outside every repository of the workspace and its projects"
+            die "refusing $subject: it lies inside $label, where a 'git add' could pick it up; $remedy"
         fi
         if [[ -n "$acommon" && -d "$rp" ]] && is_repo_top "$rp" && [[ "$(common_of "$rp")" == "$acommon" ]]; then
-            die "refusing the private folder $resolved: it is in the repository of $label (a worktree of it, for example); set $KEY to a folder outside every repository of the workspace and its projects"
+            die "refusing $subject: it is in the repository of $label (a worktree of it, for example); $remedy"
         fi
     done <<< "$roots"
+}
+
+# Refuse a symbolic link inside <folder> that points into the workspace's
+# or a registered root's repository: material written through it (a digest,
+# a clone) would land in a checkout, past check_location, which checks the
+# folder only. A link to a directory is checked as a link, not followed.
+check_links() {
+    local folder="$1" link target rel links rc=0
+    # find's status is checked: a folder it cannot list is not taken for
+    # one with no links.
+    links="$(umask 077 && mktemp)" || die "cannot create a temporary file"
+    find "$folder" -mindepth 1 -type l -print0 > "$links" 2>/dev/null || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+        rm -f "$links"
+        die "cannot list $folder to check its symbolic links"
+    fi
+    while IFS= read -r -d '' link; do
+        target="$(readlink -m -- "$link")" || { rm -f "$links"; die "cannot resolve the link $link"; }
+        rel="${link#"$folder"/}"
+        ( check_location "$target" "the private folder $folder: its symbolic link $rel points to $target" \
+            "remove the link, or point it outside every repository of the workspace and its projects" ) \
+            || { rm -f "$links"; exit 2; }
+    done < "$links"
+    rm -f "$links"
 }
 
 # Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
@@ -295,6 +325,7 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        check_links "$folder"
         printf '%s\n' "$folder"
         ;;
     is-private)
@@ -326,6 +357,7 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         check_location "$folder"
         (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        check_links "$folder"
         # A link could point the list into a checkout, past check_location.
         [[ ! -L "$folder/$LIST_NAME" ]] \
             || die "refusing to write $folder/$LIST_NAME: it is a symbolic link (make it a plain file in the private folder)"
