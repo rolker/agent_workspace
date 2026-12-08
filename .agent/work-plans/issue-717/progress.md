@@ -299,3 +299,22 @@ Owner answered "Proceed" to the plan as summarised (P1 to P5: skip model checks 
 - test_script_tests_hook_scope.sh: `test_script_tests_hook_scope: 489 passed, 0 failed`
 - test_sitrep_background.sh: `Results: 122 passed, 0 failed`
 - test_skill_paths.sh: `test_skill_paths: 298 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 10:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-717 at `a93fad75`
+**Base**: main
+**Depth**: Standard (reason: runner script plus docs/design.md and knowledge doc; whole-diff classification at round 2)
+**Must-fix**: 1 | **Suggestions**: 4
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 1), not rising; fix and ship rather than another full round
+
+### Findings
+- [ ] (must-fix) probe_card reads a timeout as `rc -eq 124` only: a probe that ignores TERM is killed after the grace and `timeout` exits 137, so a deadline cut gives `card not usable (exit 137): no output` and an own-limit cut `no output`; and a probe that exits 124 itself under a deadline-shortened limit is taken as a deadline cut (return 3), skipping card-only checks too. Use the script's own rule (lines 330, 907, 1253): `{ rc 124 || rc 137 } && RB_MS >= lim*1000`, for both the deadline cut and `no answer within`; test with a TERM-ignoring hang (`trap "" TERM; sleep 60`) — `.agent/scripts/background_checks.sh:488,496` (Claude adversarial, Codex, Gemini)
+- [ ] (suggestion) test_card_probe_cut waits out the hard-coded 30 s CARD_PROBE_TIMEOUT (about 50 s in all); a test override such as BG_CARD_PROBE_TIMEOUT (like BG_KILL_GRACE, BG_START_FLOOR) makes it a few seconds — `.agent/scripts/background_checks.sh:201`, `.agent/scripts/tests/test_background_checks.sh:1672-1675` (Claude adversarial, Gemini)
+- [ ] (suggestion) The upper bound `took -le 20` with `background_run_limit=20` leaves no margin for start-up and the results write; the other deadline tests allow limit + 3 — `.agent/scripts/tests/test_background_checks.sh:1670` (Claude adversarial, Gemini)
+- [ ] (suggestion) The link farm breaks on a relative PATH entry (`.`, `.venv/bin`): the link is dangling, and a later same-named binary makes `ln -s` fail under `set -e`; resolve each dir to an absolute path and test `-e || -L` — `.agent/scripts/tests/test_background_checks.sh:431-438` (Gemini)
+- [ ] (suggestion) A failing probe whose first stdout line is blank (with empty stderr) reports `no output` though it printed later lines; take the first non-blank line — `.agent/scripts/background_checks.sh:492-493` (Claude adversarial, Gemini)
