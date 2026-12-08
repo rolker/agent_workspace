@@ -88,6 +88,9 @@ given by its number in `git diff --cached --name-only`, never by its path. Its l
 
 - It matches sources only; topics are the prose rule above.
 - It reads the lists on this machine. Another machine, and CI, has none and passes.
+- It fails closed: a list it cannot read, a root setting it cannot read, or a registry
+  (`.agent/projects.local`) with errors stops the commit, the pull request or the issue, since the
+  lists of the registry's broken lines cannot be found. Fix the lines the error names.
 - It reads text only. A binary file's content (`git diff` reports "Binary files differ") is not
   scanned, nor the content a textconv filter would show; its path still is.
 - It runs on workspace commits only. A commit in a project's repository is not checked; a pull

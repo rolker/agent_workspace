@@ -37,8 +37,8 @@
 #       and passes (exit 0) when there is no list (CI, a fresh machine).
 #       Topics and public entries are not matched (the rule for topics
 #       is prose). A registry
-#       with errors gives a warning, and the lists of the workspace and of
-#       its valid lines are still read; a root whose setting cannot be read,
+#       with errors fails the scan (exit 2, the registry's errors on
+#       stderr): the lists of its broken lines cannot be found. A root whose setting cannot be read,
 #       a list that exists but cannot be read, or a list whose folder (or
 #       a parent of it) cannot be searched, fails the scan (exit 2),
 #       as does an error of grep or of building its patterns. The names
@@ -513,9 +513,13 @@ case "$CMD" in
         ;;
     scan)
         [[ $# -eq 0 ]] || usage
-        # A registry with errors still gives the workspace and its valid
-        # lines; the roots of its broken lines are not known, so say so.
-        roots="$(all_roots)" || echo "private_folder: $(registry_file "$WS_ROOT") has errors: only the private lists of the workspace and of its valid lines are read" >&2
+        # A registry with errors fails the scan: the private lists of its
+        # broken lines cannot be found, so a pass would not mean the text
+        # is clean (and a pre-commit hook hides a passing run's warning).
+        if ! roots="$(all_roots)"; then
+            registry_entries "$WS_ROOT" >/dev/null
+            die "$(registry_file "$WS_ROOT") has errors (above), so the private lists of its broken lines cannot be found and the text was not checked; fix those lines"
+        fi
         sources=()
         declare -A seen_folder=()
         while IFS=$'\t' read -r kind name _path; do

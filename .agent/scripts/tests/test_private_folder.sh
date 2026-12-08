@@ -437,7 +437,9 @@ RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< $'exampleXdotted\
 check "the workspace's list is read too; '.' in a name is literal; '_' is a boundary" "$([[ $RC -eq 1 && "$OUT" == "line 2" ]]; echo $?)" "rc=$RC out=$OUT"
 printf 'not a registry line\n' >> "$WS/.agent/projects.local"
 RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?
-check "a registry with errors: warned, and the valid roots' lists still read" "$([[ $RC -eq 1 && "$OUT" == *"has errors"* && "$OUT" == *"line 3"* ]]; echo $?)" "rc=$RC out=$OUT"
+check "a registry with errors fails the scan closed (exit 2), its errors shown" "$([[ $RC -eq 2 && "$OUT" == *"has errors"* && "$OUT" == *"projects.local:3"* && "$OUT" == *"not checked"* ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "clean text" 2>&1)" || RC=$?
+check "a registry with errors fails even clean text (no silent pass)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
 sed -i '/^not a registry line$/d' "$WS/.agent/projects.local"
 printf 'private_folder=relative\n' > "$WS/.agent/projects.d/demo"
 RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?

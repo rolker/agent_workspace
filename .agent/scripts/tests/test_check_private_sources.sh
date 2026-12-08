@@ -282,6 +282,13 @@ else
     echo "  SKIP: running as root"
 fi
 
+echo "TEST: a registry with errors fails the hook (exit 2), shown, never a silent pass"
+printf 'not a registry line\n' > "$WS/.agent/projects.local"
+printf 'clean\n' > "$SANDBOX/clean.txt"
+run --text "$SANDBOX/clean.txt" "the pull request"
+check "a registry with errors: exit 2, the reason on stderr" "$([[ $RC -eq 2 && "$OUT" == *"has errors"* && "$OUT" == *"not checked"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$WS/.agent/projects.local"
+
 echo "TEST: no list passes, and creates nothing"
 rm -rf "$H/.local"
 before="$(find "$H" | sort)"
