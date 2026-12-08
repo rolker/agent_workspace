@@ -214,3 +214,18 @@ Owner on finding 1 (the default private folder and repositories): "yes, add that
 ### Findings
 - [x] (must-fix) Change-log row says "Section is 67 lines"; the Research and inspiration section is now 72 (the two edits added 5 lines); set it to 72 — `docs/design.md:1634`
 - [x] (suggestion) Same row still says "proposed default outside every repository"; consider "outside the workspace's and every project's repositories; the private folder may be a repository of its own" so the row matches 121c0250 — `docs/design.md:1634`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 14:47 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**PR**: #725 at `d033191e`
+**Addressed**: Local Review at `54afc95c` (2026-12-08 14:47 -05:00)
+**Commits**: d033191e
+
+### Actions
+- [x] Change-log row length: "Section is 67 lines" became 72 (Research and inspiration heading at line 1305 to next heading at 1377) — `docs/design.md:1634`
+- [x] Row wording now "outside the workspace's and every project's repositories; the private folder may be a repository of its own" — `docs/design.md:1634`
+
+Checks: check_design_anchors.sh passed; pre-commit run --files docs/design.md passed; wc -l docs/design.md is 1688, equal to the row's count.
