@@ -193,3 +193,47 @@ The host's decision, listed for the owner's veto, replaces the "empty value" dec
 **Plan**: `.agent/work-plans/issue-717/plan.md` at `b4f65730`
 
 Revised per the Plan Review and Checkpoint: an empty background_card_command reads as unset (settings_get returns 1), so the opt-out is unreachable. The opt-out is now `background_card_command=none` (no probe, card not busy, model checks run). probe_card's unreachable "is empty" branch becomes the `none` branch, with a test. Steps 1, 2, 5, 6, the Design Picture, Open Questions, Files and Consequences text updated; settings.local.example also notes an empty value is read as unset. No text still describes the empty-value opt-out.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-08 09:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #717 — Nightly checks: a GPU with no driver reads as three model timeouts, not as its own problem
+**Plan**: `.agent/work-plans/issue-717/plan.md` at `b4f65730`
+**Branch**: `feature/issue-717`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One runner, two test files, three docs; one PR. |
+| Issue alignment | Good | Model checks skipped on a failed probe with the note as reason; card-only checks unchanged; `none` opt-out; behaviour change named. Serves: "Trust, control and information (README workspace goals); `docs/design.md#background-checks`" — goal and anchor exist. Every action of the two earlier reviews and both checkpoints is reflected. |
+| File targeting | Good | Right files; no `sitrep_background.sh` change needed (it passes the reason at `txt(300)`, line 317; `record` keeps up to REASON_MAX 2000). |
+| Consequences | Good | Header comment (85-88), `probe_card` comment (452-454), knowledge doc (99, 631), settings example (49-54, 64), design (1217) all listed. |
+| Principle alignment | Good | Exit/number rule, no text parsing; failing, exit-127, no-number and `none` cases tested; the existing card-only failing-probe tests (lines 398-401, 1237-1240) stay valid. |
+| ADR compliance | Good | ADR-0017: design section updated in the same PR. No other ADR triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Checked against the code
+
+- `settings_get` (`_settings.sh:76-93`) returns 1 on an empty value, so `read_settings` (`background_checks.sh:269`) falls back to `DEFAULT_CARD_COMMAND`: the plan's claims that an unset or empty key runs nvidia-smi and that `probe_card`'s "is empty" branch (463-465) is unreachable both hold.
+- `background_card_command=none` is returned as the string `none`; with no special case `read -r -a` would run a command named `none` (exit 127, now a skip), so the planned `none` branch must test `CARD_COMMAND` before the argv split. The plan's wording (replacing the empty branch, which sits before the split) gives that.
+- The pre-skip block (822-838) runs `probe_card` for `model` or `card` needs and keeps `R_CARD="$CARD_NOTE"` on failure; adding the skip there for `needs model` only, after the `rc -eq 3` and `STOP` checks, fits the existing order. The model probe (`model_installed`) runs first, so "model server not answering" still wins over a card failure; acceptable.
+
+### Findings
+
+1. **[Principle alignment]** — Advisory. The plan does not say what the `none` branch records: `CARD_NOTE` (so `.card` in results.json) and its text. Earlier review finding 2 suggested a note saying the probe is switched off (e.g. `card probe off (background_card_command=none)`), not "failed". Pick one and assert it in the `none` test, and make sure `CARD_FAILED` stays 0 for it.
+2. **[Consequences]** — Advisory. `docs/design.md` line ~1200 also describes `background_card_command` ("the card probe (busy above 20%)"); a few words there on `none` keep the design's settings list current. Same for the header comment (85-88), already listed.
+3. **[Consequences]** — Advisory. The knowledge doc's skip-reason list (line 99) should gain the new reason string in its order (after `model server not answering`, before or beside `card busy`); the plan names the line, so this is just the wording to add.
+
+### Summary
+
+The opt-out is now reachable (`none`, checked before the argv split), every claim the plan makes about the code holds, and all earlier must-fixes are addressed. Ready for implementation; the three findings are advisory.
+
+### Recommended Actions
+
+- [ ] Choose the `none` branch's note text and assert it, with `CARD_FAILED` unset, in the `none` test.
+- [ ] Mention `none` where `docs/design.md` (~1200) and the script header list `background_card_command`.
+- [ ] Add the new skip reason to the knowledge doc's skip-reason list (line 99).
