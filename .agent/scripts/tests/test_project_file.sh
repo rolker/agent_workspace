@@ -1851,6 +1851,24 @@ test_home_repo_key() {
     assert_contains "list alpha: the root is its home" "# home_repo: $dir" "$out"
     out="$(ps_run "$sb" list beta 2>&1)"
     assert_contains "list beta: unset on a non-git root is not resolved" "# home_repo: not resolved: 'beta' sets no home_repo" "$out"
+    # list runs the lookup once, the refusal included: a wrapper appended
+    # to the sandbox's helper counts the runs.
+    local count_log="$sb/.agent/scratchpad/home_runs"
+    mkdir -p "$sb/.agent/scratchpad"
+    cp "$sb/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/rwpd.orig"
+    cat >> "$sb/.agent/scripts/_resolve_work_plans_dir.sh" <<EOF
+eval "_counted_\$(declare -f records_home_root)"
+records_home_root() { echo run >> "$count_log"; _counted_records_home_root "\$@"; }
+EOF
+    : > "$count_log"
+    out="$(ps_run "$sb" list beta 2>&1)"
+    assert_contains "list beta, counted: still not resolved" "# home_repo: not resolved: 'beta' sets no home_repo" "$out"
+    assert_eq "list beta: the lookup ran once" "1" "$(wc -l < "$count_log" | tr -d ' ')"
+    : > "$count_log"
+    out="$(ps_run "$sb" list alpha 2>&1)"
+    assert_contains "list alpha, counted: resolved" "# home_repo: $dir" "$out"
+    assert_eq "list alpha: the lookup ran once" "1" "$(wc -l < "$count_log" | tr -d ' ')"
+    mv "$sb/rwpd.orig" "$sb/.agent/scripts/_resolve_work_plans_dir.sh"
     mkdir -p "$sb/parent/inst"
     printf 'fam project %s\nfam-a ros2_colcon %s parent=fam\n' "$sb/parent" "$sb/parent/inst" >> "$sb/.agent/projects.local"
     out="$(ps_run "$sb" list fam 2>&1)"

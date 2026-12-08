@@ -294,14 +294,17 @@ case "$CMD" in
         [ "$_RC" -eq 3 ] && echo "# records: not yet honoured ($PROJECT_RECORDS_LOOKUP_ISSUE)"
         # The home repository, resolved from the project's own folder: its
         # path, or why it cannot be resolved (the lookup's own refusal line,
-        # else the first line it printed).
+        # else the first line it printed). One run: stdout, stderr and the
+        # status are all taken from it.
         _RC=0
         _PDIR="$(cut -f2 <<< "$ENTRY")"
-        _HOME="$(records_home_root "$_PDIR" 2>/dev/null)" || _RC=$?
+        _ERRF="$(mktemp)" || { echo "ERROR: list: cannot make a temporary file" >&2; exit 2; }
+        _HOME="$(records_home_root "$_PDIR" 2>"$_ERRF")" || _RC=$?
+        _ERRS="$(cat "$_ERRF")"
+        rm -f "$_ERRF"
         if [ "$_RC" -eq 0 ]; then
             echo "# home_repo: $_HOME"
         else
-            _ERRS="$(records_home_root "$_PDIR" 2>&1 >/dev/null || true)"
             _WHY="$(grep -m1 '^ERROR: records_home_root: ' <<< "$_ERRS" || head -n1 <<< "$_ERRS")"
             _WHY="${_WHY#ERROR: records_home_root: }"
             echo "# home_repo: not resolved: ${_WHY#ERROR: }"
