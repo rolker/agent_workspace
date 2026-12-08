@@ -894,6 +894,22 @@ elif [ "$WORKTREE_TYPE" == "project" ]; then
         echo "Error: --base $BASE_BRANCH is the base of the owning repository's branch '$BRANCH_NAME', and none of --package-repos $PACKAGE_REPOS is on it (the repository of $ISSUE_DISPLAY_REF is not among them)"
         exit 1
     fi
+    # --workflow writes progress.md into the issue's own checkout
+    # (issue_checkout_of, below), so that checkout must exist: a lone "."
+    # entry (the worktree itself), else exactly one entry on
+    # feature/issue-<N>. Checked here, before anything is made: the scaffold
+    # runs after the rollback is disarmed, so a refusal there would leave
+    # the worktree behind and block a retry.
+    if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
+        _WF_OWNERS="$(awk -F'\t' -v b="feature/issue-${ISSUE_NUM}" '
+            NF { n++; if ($2 == ".") dot++; if ($3 == b) own++ }
+            END { if (n == 1 && dot == 1) print 1; else print own + 0 }' <<< "$REPO_LINES")"
+        if [ "$_WF_OWNERS" != 1 ]; then
+            echo "Error: --workflow $WORKFLOW writes progress.md into the issue's own checkout, and this worktree would have $_WF_OWNERS repositories on feature/issue-${ISSUE_NUM} (one is needed): for a package worktree, the repository of $ISSUE_DISPLAY_REF must be among --package-repos${PACKAGE_REPOS:+ ($PACKAGE_REPOS)}. Nothing was made. Leave out --workflow, or include the owning repository."
+            exit 1
+        fi
+        unset _WF_OWNERS
+    fi
     # A package worktree's NEW owning branch always starts from a base (issue
     # 429): the --base given, else the project's pin of the owning
     # repository (_pr_base.sh pr_base_for, adapter repo_pin). Neither giving
@@ -1282,22 +1298,30 @@ fi
 # Initialize progress.md if --workflow was provided, at the place
 # where the records lookup puts it (issue 393): in the issue's own checkout,
 # which for a package worktree is the owning repository's (issue_checkout_of),
-# not the worktree's top folder.
+# not the worktree's top folder. That checkout was checked to exist before
+# anything was made (above). The path passes the write gate (records_path
+# --write) before anything is written, so a symlink on the way is refused,
+# and a progress.md the branch already has (a resumed issue's timeline) is
+# kept, never overwritten.
 if [ -n "$WORKFLOW" ] && [ -n "$ISSUE_NUM" ]; then
     # shellcheck source=_resolve_work_plans_dir.sh
     source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
     if ! _PROGRESS_CHECKOUT=$(issue_checkout_of "$WORKTREE_DIR" "$ISSUE_NUM") \
-        || ! PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$_PROGRESS_CHECKOUT"); then
+        || ! PROGRESS_FILE=$(records_file "$ISSUE_NUM" progress "$_PROGRESS_CHECKOUT") \
+        || ! records_path --write "$PROGRESS_FILE" "$_PROGRESS_CHECKOUT" >/dev/null; then
         echo "Error: the worktree $WORKTREE_DIR was created, but progress.md (workflow: $WORKFLOW) was not initialized: the records lookup refused (see above)." >&2
         exit 1
     fi
-    mkdir -p "$(dirname "$PROGRESS_FILE")"
-    if [ -n "${ISSUE_TITLE:-}" ]; then
-        _PROGRESS_HEADING="# Issue #$ISSUE_NUM — $ISSUE_TITLE"
+    if [ -e "$PROGRESS_FILE" ]; then
+        echo "Kept the existing progress.md ($PROGRESS_FILE); --workflow $WORKFLOW did not overwrite it"
     else
-        _PROGRESS_HEADING="# Issue #$ISSUE_NUM"
-    fi
-    cat > "$PROGRESS_FILE" << PROGRESS_EOF
+        mkdir -p "$(dirname "$PROGRESS_FILE")"
+        if [ -n "${ISSUE_TITLE:-}" ]; then
+            _PROGRESS_HEADING="# Issue #$ISSUE_NUM — $ISSUE_TITLE"
+        else
+            _PROGRESS_HEADING="# Issue #$ISSUE_NUM"
+        fi
+        cat > "$PROGRESS_FILE" << PROGRESS_EOF
 ---
 workflow: $WORKFLOW
 issue: $ISSUE_NUM
@@ -1305,7 +1329,8 @@ issue: $ISSUE_NUM
 
 $_PROGRESS_HEADING
 PROGRESS_EOF
-    echo "Initialized progress.md (workflow: $WORKFLOW)"
+        echo "Initialized progress.md (workflow: $WORKFLOW) at $PROGRESS_FILE"
+    fi
 fi
 
 echo ""
