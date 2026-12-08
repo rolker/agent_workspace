@@ -369,3 +369,20 @@ Scope: pull request 1 of the plan (the lookup, callers moved, no path change). L
 - test_project_registry.sh: 423 passed, 0 failed
 - test_validate_workspace_stale.sh: 126 passed, 0 failed
 - test_user_tier_install.sh: 358 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-08 15:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-393 at `c935bb67`
+**Base**: origin/main
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+### Findings
+- [ ] (must-fix) start-task skill still says the `--workflow` scaffold goes under `$WS_ROOT/.agent/work-plans/issue-N/`; it now goes to the issue's own checkout (the owning repository's for a package worktree) — `.claude/skills/start-task/SKILL.md:266`
+- [ ] (must-fix) a records-gate refusal in the `--workflow` scaffold (e.g. the symlink case the new test exercises) runs after the package rollback trap is disarmed, so the worktree is left behind and a retry stops at "Worktree already exists"; run the gate before the disarm — `.agent/scripts/worktree_create.sh:1311`
+- [ ] (suggestion) `[ -e "$PROGRESS_FILE" ]` treats a directory named progress.md as a kept timeline and reports success; keep only a regular file, refuse anything else — `.agent/scripts/worktree_create.sh:1315`
