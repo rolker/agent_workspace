@@ -639,11 +639,12 @@ the roadmap's ignore check follows `roadmap`.
 repositories holds its project-wide records (a research digest, say)?"
 Ask only when `<settings-name>`'s type is not `single_project` (its own
 checkout is its home, and `set` refuses the key there), its path is not a
-git repository, and `home_repo` has no recorded value. At a parent root
+git repository's main checkout (no git repository, or a linked
+worktree), and `home_repo` has no recorded value. At a parent root
 `<settings-name>` is the chosen instance, as in b and c: the key is set
-per instance. A root that is itself a git repository is its own home
-while the key is unset, so the question is not asked there. First list
-the names:
+per instance. A root that is itself a repository's main checkout is its
+own home while the key is unset, so the question is not asked there. First
+list the names:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
@@ -665,6 +666,13 @@ user, since it checks the form only.
   `"$WS_ROOT/.agent/scripts/project_setting.sh" list <settings-name>` and
   show its `# home_repo:` line: the resolved path, or why it is not
   resolved (the name listed twice, say), with the reason as printed.
+  `list` resolves from the root, so on a root of several distros the line
+  always shows the adapter's refusal (the root holds several distros);
+  that says nothing about the name. There, check the name from the
+  distro folder instead, and show the line of that name:
+  `"$WS_ROOT/.agent/scripts/adapter" --project <settings-name> --from <distro-folder> repos`.
+  The name should be listed once, on a path that is a repository's own
+  folder.
 - **Decide later**: nothing stored; project-wide records have no home
   for this project until it is set, and the question comes back on the
   next run.
