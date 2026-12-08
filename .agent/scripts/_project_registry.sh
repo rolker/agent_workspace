@@ -170,6 +170,14 @@
 #                           background_checks.sh (the runner), so every type
 #                           reads it; a parent root's file is not read (its
 #                           instances are the roots checks run for).
+#     private_folder        where this root's private research folder is
+#                           (issue 729): an absolute path, or one starting
+#                           with ~/ (a relative path is refused). Unset:
+#                           ~/.local/share/agent_workspace/private/<name>/.
+#                           Read by private_folder.sh (the research and
+#                           inspiration-tracker skills), so every type
+#                           reads it; a parent root's file is not read (its
+#                           folder is the default under its own name).
 #     pytest_timeout        <seconds> | none        the time limit of one
 #                           pytest test under `adapter test` (issue 643),
 #                           a positive whole number, at most 31536000
@@ -898,7 +906,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1130,6 +1138,17 @@ _project_file_value_error() {
                     return 1
                 fi
             done
+            ;;
+        private_folder)
+            # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
+            if [[ "$value" != /* ]] && [[ "$value" != "~/"* ]]; then
+                echo "private_folder must be an absolute path or start with ~/ (a relative path would depend on the directory it is read from), got '$value'"
+                return 1
+            fi
+            if [[ "$value" == *[[:cntrl:]]* ]]; then
+                echo "private_folder must not contain control characters (tabs included)"
+                return 1
+            fi
             ;;
         test_suite_command)
             # After the build/test refusals above (no shell characters, no

@@ -131,6 +131,13 @@
 #                         blanks (each a file in .agent/background_checks/),
 #                         or 'none'. Unset is off. Every type reads it; a
 #                         parent root's instances carry it, not the parent.
+#   private_folder        (optional) this project's private research
+#                         folder (issue 729; .agent/scripts/private_folder.sh):
+#                         an absolute or ~/ path, outside the workspace's
+#                         and every registered project's repository. Unset:
+#                         ~/.local/share/agent_workspace/private/<name>/.
+#                         Every type reads it; a parent root's folder is
+#                         always the default under its own name.
 #   pytest_timeout        <seconds> | none  (optional; ros2_colcon only):
 #                         the limit of one pytest test under `make test`;
 #                         absent is 1200. Needs python3-pytest-timeout.

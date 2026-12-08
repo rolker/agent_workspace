@@ -19,6 +19,16 @@
 #inbox=~/<notes-dir>/inbox.txt
 #run_record=~/<notes-dir>/sitrep-runs.txt
 #
+# private_folder  the workspace's private research folder (issue 729;
+#             .agent/scripts/private_folder.sh,
+#             .agent/knowledge/private_research.md): an absolute or `~/`
+#             path (a relative value is refused here), outside the
+#             workspace's and every registered project's repository. Unset:
+#             ~/.local/share/agent_workspace/private/workspace/. A project
+#             sets its own in .agent/projects.d/<name>.
+#
+#private_folder=~/<notes-dir>/private/workspace
+#
 # Background checks (issue #644; .agent/scripts/background_checks.sh, and
 # .agent/knowledge/background_checks.md for writing a check). All optional
 # except background_results, which the runner needs to run at all.

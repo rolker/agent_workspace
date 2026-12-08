@@ -564,7 +564,9 @@ R295="$SANDBOX/r295"
 WS295="$R295/ws"
 mkdir -p "$WS295/.agent/scripts"
 cp "$SCRIPT_DIR/../gh_create_pr.sh" "$SCRIPT_DIR/../_project_registry.sh" \
-    "$SCRIPT_DIR/../_gh_create_args.sh" "$WS295/.agent/scripts/"
+    "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
+    "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
+    "$SCRIPT_DIR/../_settings.sh" "$WS295/.agent/scripts/"
 git -C "$WS295" init -q -b main
 git -C "$WS295" remote add origin https://github.com/ws-owner/ws.git
 DEMO295="$R295/demo"
@@ -660,6 +662,49 @@ if [[ "$RC295" -eq 2 && ! -f "$ARGV_LOG" && "$OUT295" == *"gh would target 'lega
     pass295 "an unregistered project/ checkout's slug is refused by the safety check"
 else
     fail295 "unregistered project/ slug: rc=$RC295 out=${OUT295:0:300}"
+fi
+
+echo
+echo "=== A private source is refused in the title, body or arguments (issue 729) ==="
+# A private list on this (sandbox) machine: the workspace's default folder
+# under a sandbox HOME. Neutral name only.
+H729="$R295/home729"
+mkdir -p "$H729/.local/share/agent_workspace/private/workspace"
+printf 'source example-source\n' > "$H729/.local/share/agent_workspace/private/workspace/private_list"
+echo "demo single_project $DEMO295" > "$WS295/.agent/projects.local"
+git -C "$WS295/project" remote set-url origin https://github.com/ws-owner/ws.git
+run729() {  # <args...>: from the registered demo checkout; sets OUT729, RC729
+    rm -f "$ARGV_LOG"
+    OUT729=$(cd "$DEMO295" && env -u WORKTREE_ISSUE TMPDIR="$R295" HOME="$H729" \
+        bash "$WS295/.agent/scripts/gh_create_pr.sh" "$@" --no-signature 2>&1)
+    RC729=$?
+}
+pass729() { echo "  PASS [729]:        $1"; PASS=$((PASS + 1)); }
+fail729() { echo "  FAIL [729]:        $1"; FAIL=$((FAIL + 1)); }
+run729 --title "compare example-source" --body b
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" == *"line 2"* && "$OUT729" != *example-source* ]]; then
+    pass729 "a private source in the title: refused before gh, the line named, the name not printed"
+else
+    fail729 "title: rc=$RC729 out=${OUT729:0:300}"
+fi
+printf 'Summary\n\nBased on Example-Source notes\n' > "$R295/body729.md"
+run729 --title t --body-file "$R295/body729.md"
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" && "$OUT729" != *xample-*ource* ]]; then
+    pass729 "a private source in a --body-file: refused before gh"
+else
+    fail729 "body file: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title t --body b --head feature/example-source
+if [[ "$RC729" -eq 2 && ! -f "$ARGV_LOG" ]]; then
+    pass729 "a private source in a --head branch name: refused before gh"
+else
+    fail729 "head: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title "clean title" --body "clean body"
+if [[ "$RC729" -eq 0 && -f "$ARGV_LOG" ]]; then
+    pass729 "clean text with a private list present: gh reached"
+else
+    fail729 "clean: rc=$RC729 out=${OUT729:0:300}"
 fi
 
 echo

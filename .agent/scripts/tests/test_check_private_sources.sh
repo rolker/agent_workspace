@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_check_private_sources.sh
+# Tests for .agent/scripts/check_private_sources.sh (issue 729): the hook
+# refuses a staged added line, a staged path and a commit message that name
+# a private source, naming the file and line and never the entry; it
+# passes with no list; --text checks a file (the PR body path of
+# gh_create_pr.sh, whose own test covers the wrapper).
+#
+# Hermetic: a sandbox workspace with copies of the scripts and a sandbox
+# HOME holding the private list, under one mktemp -d. Neutral names only.
+#
+# Run: bash .agent/scripts/tests/test_check_private_sources.sh
+
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+check() {  # <label> <0 pass> [detail]
+    if [[ "$2" -eq 0 ]]; then pass "$1"; else fail "$1${3:+ ($3)}"; fi
+}
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+SANDBOX="$(cd "$SANDBOX" && pwd -P)"
+gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+
+WS="$SANDBOX/ws"
+mkdir -p "$WS/.agent/scripts"
+for f in check_private_sources.sh private_folder.sh session_root.sh _project_registry.sh _settings.sh; do
+    cp "$REAL_ROOT/.agent/scripts/$f" "$WS/.agent/scripts/"
+done
+gitq -C "$WS" init --quiet
+gitq -C "$WS" add -A
+gitq -C "$WS" commit --quiet -m sandbox
+CHK="$WS/.agent/scripts/check_private_sources.sh"
+H="$SANDBOX/home"
+LISTDIR="$H/.local/share/agent_workspace/private/workspace"
+mkdir -p "$LISTDIR"
+printf 'source example-source\ntopic example-topic\n' > "$LISTDIR/private_list"
+
+run() {  # <args...>: in the sandbox workspace; sets OUT (stdout+stderr), RC
+    RC=0
+    OUT="$(cd "$WS" && HOME="$H" bash "$CHK" "$@" 2>&1)" || RC=$?
+}
+
+echo "TEST: staged added lines"
+printf 'one\ntwo\n' > "$WS/notes.md"
+gitq -C "$WS" add notes.md
+gitq -C "$WS" commit --quiet -m notes
+printf 'one\ntwo\nthree about Example-Source\n++ b/looks like a header example-source\nfive\n' > "$WS/notes.md"
+gitq -C "$WS" add notes.md
+run notes.md
+check "a staged line naming a private source: exit 1" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC out=$OUT"
+check "names file and line 3" "$([[ "$OUT" == *"notes.md:3"* ]]; echo $?)" "$OUT"
+check "a line starting with '++' is content, not a header (line 4)" "$([[ "$OUT" == *"notes.md:4"* ]]; echo $?)" "$OUT"
+check "never prints the entry" "$([[ "$OUT" != *xample-*ource* ]]; echo $?)" "$OUT"
+run
+check "no file arguments: every staged file is read" "$([[ $RC -eq 1 && "$OUT" == *"notes.md:3"* ]]; echo $?)" "rc=$RC out=$OUT"
+run other.md
+check "files not given are not read" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+
+echo "TEST: a topic and an unchanged line are not matched"
+printf 'example-topic here\n' > "$WS/topic.md"
+gitq -C "$WS" add topic.md
+run topic.md
+check "a topic passes (prose rule only)" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" commit --quiet -m topic
+printf 'clean\n' > "$WS/deleted-line.md"
+gitq -C "$WS" add deleted-line.md
+run
+check "clean staged text passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" commit --quiet -m clean
+
+echo "TEST: a file name git quotes"
+printf 'about example-source\n' > "$WS/tab"$'\t'"name.md"
+gitq -C "$WS" add -A
+run
+check "a staged line in a quoted file name is still read" "$([[ $RC -eq 1 && "$OUT" == *"name.md:1"* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -f "$WS/tab"$'\t'"name.md"
+
+echo "TEST: a staged path"
+mkdir -p "$WS/digests"
+printf 'clean\n' > "$WS/digests/example-source_digest.md"
+gitq -C "$WS" add digests
+run digests/example-source_digest.md
+check "a path naming a private source: refused" "$([[ $RC -eq 1 && "$OUT" == *"the path of digests/"* ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" reset --quiet --hard
+rm -rf "$WS/digests"
+
+echo "TEST: the commit message (commit-msg stage)"
+MSG="$WS/.git/COMMIT_EDITMSG"
+printf 'Add notes\n\nFrom the example-source survey\n# example-source in a comment line\n' > "$MSG"
+run .git/COMMIT_EDITMSG
+check "a message naming a private source: exit 1, line 3 named" "$([[ $RC -eq 1 && "$OUT" == *"commit message line 3"* ]]; echo $?)" "rc=$RC out=$OUT"
+check "a comment line is not checked (git drops it)" "$([[ "$OUT" != *"line 4"* ]]; echo $?)" "$OUT"
+check "never prints the entry" "$([[ "$OUT" != *example-source* ]]; echo $?)" "$OUT"
+printf 'Add notes\n' > "$MSG"
+run .git/COMMIT_EDITMSG
+check "a clean message passes" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'Add notes\n# ------------------------ >8 ------------------------\n+example-source in the diff git commit -v shows\n' > "$MSG"
+run .git/COMMIT_EDITMSG
+check "the diff below the scissors line (git commit -v) is not the message" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+gitq -C "$WS" worktree add --quiet "$SANDBOX/wt" -b feature/x >/dev/null 2>&1
+WT_MSG="$(git -C "$SANDBOX/wt" rev-parse --path-format=absolute --git-dir)/COMMIT_EDITMSG"
+printf 'about example-source\n' > "$WT_MSG"
+RC=0; OUT="$(cd "$SANDBOX/wt" && HOME="$H" bash "$CHK" "$WT_MSG" 2>&1)" || RC=$?
+check "a linked worktree's message file is read as a message" "$([[ $RC -eq 1 && "$OUT" == *"commit message line 1"* ]]; echo $?)" "rc=$RC out=$OUT"
+
+echo "TEST: --text (the pull request path)"
+printf 'title\nbody with example-source\n' > "$SANDBOX/pr.txt"
+run --text "$SANDBOX/pr.txt" "the pull request"
+check "--text: refused, label and line named" "$([[ $RC -eq 1 && "$OUT" == *"the pull request line 2"* && "$OUT" != *example-source* ]]; echo $?)" "rc=$RC out=$OUT"
+run --text "$SANDBOX/missing.txt"
+check "--text with an unreadable file: exit 2" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
+
+echo "TEST: no list passes, and creates nothing"
+rm -rf "$H/.local"
+before="$(find "$H" | sort)"
+printf 'example-source\n' > "$WS/n.md"
+gitq -C "$WS" add n.md
+run n.md
+check "no list on this machine: passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+check "nothing created under HOME" "$([[ "$(find "$H" | sort)" == "$before" ]]; echo $?)"
+
+echo ""
+echo "test_check_private_sources: $PASS passed, $FAIL failed"
+[[ "$FAIL" -eq 0 ]]

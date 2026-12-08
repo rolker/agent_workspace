@@ -40,6 +40,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/check_agents_md_budget.sh` | Fail when AGENTS.md is over 200 lines (the agents-md-line-budget pre-commit hook) |
 | `.agent/scripts/check_branch_updates.sh` | Check whether the branch is behind the default branch (or `origin/<base>` with `--base`) and recommend the merge |
 | `.agent/scripts/check_design_anchors.sh` | Check that every cited design section anchor resolves to a heading in that design (the check-design-anchors hook) |
+| `.agent/scripts/check_private_sources.sh` | Refuse a commit or text that names a private source of any root's private list (pre-commit and commit-msg hook, issue 729) |
 | `.agent/scripts/ci_wait.sh` | Print whether a root's pull-request merges wait for CI: its resolved ci_wait, wait or never |
 | `.agent/scripts/configure_git_identity.sh` | Write a persistent agent git identity to the workspace's and every registered project repository's .git/config |
 | `.agent/scripts/cross_model_review.sh` | Cross-model adversarial review of a PR or local branch by external CLI agents (codex, claude, gemini) |
@@ -64,6 +65,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/merge_pr.sh` | Merge a PR on an issue or skill branch through the review-loop merge gate, then remove its worktree, delete the branch and sync |
 | `.agent/scripts/pr_start.py` | Where the current pull request's work starts on an issue's timeline. |
 | `.agent/scripts/pr_status.sh` | PR pipeline status across the workspace and project repos (--json, --simple, --next-* for agents) |
+| `.agent/scripts/private_folder.sh` | The private research folder of a session's root: its path, its private list, and the read-only scan for private sources (issue 729) |
 | `.agent/scripts/progress_append.sh` | Append one ADR-0013 entry to an issue's progress.md and commit only that file (entry on stdin) |
 | `.agent/scripts/progress_read.py` | Extract entries from a work-plan ``progress.md`` as JSON. |
 | `.agent/scripts/project_integration_audit.sh` | Read-only integration audit of a registered project: one finding per line, or --facts for /audit-project |

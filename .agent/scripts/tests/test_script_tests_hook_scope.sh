@@ -249,7 +249,13 @@ declare -A ROOT_READERS=(
     [test_merge_pr_root_resolution.sh]=""
     [test_merge_pr_skill.sh]=".agent/scripts"
     [test_merge_pr.sh]=".agent/scripts"
-    [test_precommit_hook_path.sh]="Makefile .agent/scripts"
+    # Also installs the real .pre-commit-config.yaml into a sandbox repository
+    # and reads its stages (issue 729).
+    [test_precommit_hook_path.sh]="Makefile .agent/scripts .pre-commit-config.yaml"
+    # Copy the real scripts (and the single_project type) into their sandbox
+    # workspaces (issue 729).
+    [test_private_folder.sh]=".agent/scripts .agent/project_types"
+    [test_check_private_sources.sh]=".agent/scripts"
     # Reads the real plugin manifests and every skill's frontmatter
     # (`claude plugin validate` runs on the checkout root too).
     [test_plugin_manifest.sh]=".claude-plugin .claude/skills"

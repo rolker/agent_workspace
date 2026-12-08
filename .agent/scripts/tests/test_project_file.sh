@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1806,6 +1806,34 @@ test_background_checks_key() {
     assert_eq "ros2_colcon accepts it" "0" "$rc"
 }
 
+# The private_folder key (issue 729): an absolute or ~/ path on either type;
+# a relative one refused at set and by check.
+test_private_folder_key() {
+    echo "TEST: private_folder: absolute or ~/ accepted on both types, relative refused"
+    local sb out rc f v
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+    rc=0; ps_run "$sb" set alpha "private_folder=~/private/alpha" >/dev/null 2>&1 || rc=$?
+    assert_eq "a home-relative path accepted" "0" "$rc"
+    # shellcheck disable=SC2088  # the literal "~/" text is what is stored
+    assert_eq "get returns it as written" "~/private/alpha" "$(ps_run "$sb" get alpha private_folder)"
+    rc=0; ps_run "$sb" set alpha "private_folder=$SANDBOX/private alpha" >/dev/null 2>&1 || rc=$?
+    assert_eq "absolute path accepted" "0" "$rc"
+    for v in "private/alpha" "./private" "~other/private" "~"; do
+        rc=0; out="$(ps_run "$sb" set alpha "private_folder=$v" 2>&1)" || rc=$?
+        assert_eq "refused: '$v'" "2" "$rc"
+        assert_contains "refusal says why: '$v'" "private_folder must be an absolute path or start with ~/" "$out"
+    done
+    printf 'private_folder=relative/dir\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written relative value fails check: exit 2" "2" "$rc"
+    assert_contains "named with file:line" "$f:1: private_folder must be an absolute path" "$out"
+    echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
+    rc=0; ps_run "$sb" set beta "private_folder=~/private/beta" >/dev/null 2>&1 || rc=$?
+    assert_eq "ros2_colcon accepts it" "0" "$rc"
+}
+
 test_test_suite_keys() {
     echo "TEST: test_suite_command, _repo, _branch, _timeout, _grace (issue 694): each value accepted or refused, read by both types"
     local sb out rc f kv k
@@ -2124,6 +2152,7 @@ test_settings_command_gets_no_config_environment
 test_bootstrap_url_precedence
 test_source_keys
 test_background_checks_key
+test_private_folder_key
 test_test_suite_keys
 
 echo ""

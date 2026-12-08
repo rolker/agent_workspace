@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# .agent/scripts/check_private_sources.sh
+# Summary: Refuse a commit or text that names a private source of any root's private list (pre-commit and commit-msg hook, issue 729)
+#
+# The mechanical backstop of the private-research rule
+# (.agent/knowledge/private_research.md): a `source` entry of a private
+# list on this machine must not reach a commit or a pull request.
+#
+# Usage:
+#   check_private_sources.sh [<file>...]
+#       As the pre-commit hook `check-private-sources`. When the one
+#       argument is a file in the repository's git directory (the
+#       commit-msg stage passes the message file, .git/COMMIT_EDITMSG or a
+#       worktree's own), the message is checked. Otherwise the staged added
+#       lines (`git diff --cached`) of the given files, or of every staged
+#       file when none is given, and the staged paths themselves are
+#       checked.
+#   check_private_sources.sh --text <file> [<label>]
+#       Check a text file (gh_create_pr.sh passes the PR's title, body and
+#       other arguments); <label> names it in the report.
+#
+# Each finding names the file and line (`<file>:<line>`, `commit message
+# line <n>`, `<label> line <n>`, or `the path of <file>`), never the
+# entry. Read-only: the lists are read through `private_folder.sh scan`,
+# which creates nothing and passes when there is no list (CI, a fresh
+# machine). Topics are not matched (the rule for them is prose), and only
+# workspace commits run this hook, never a project repository's.
+#
+# Exit codes: 0 nothing private found; 1 a private source is named; 2 the
+# lists could not be read or a usage error (the reason on stderr).
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+SCAN="$SCRIPT_DIR/private_folder.sh"
+
+found() {
+    echo "check-private-sources: a private source (from a private list on this machine) is named in:" >&2
+    sed 's/^/  /' >&2
+    echo "  Remove the name, or ask the owner whether this text may name it (.agent/knowledge/private_research.md)." >&2
+}
+
+# scan_text <label> < text: report "<label> line <n>" for each hit.
+scan_text() {
+    local label="$1" out rc=0
+    out="$(bash "$SCAN" scan)" || rc=$?
+    [[ "$rc" -eq 0 ]] && return 0
+    [[ "$rc" -eq 1 ]] || exit 2
+    while IFS= read -r hit; do printf '%s %s\n' "$label" "$hit"; done <<< "$out" | found
+    exit 1
+}
+
+if [[ "${1:-}" == --text ]]; then
+    [[ $# -ge 2 && $# -le 3 && -r "$2" ]] || { echo "usage: check_private_sources.sh --text <file> [<label>]" >&2; exit 2; }
+    scan_text "${3:-$2}" < "$2"
+    exit 0
+fi
+
+GIT_DIR_ABS="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" || {
+    echo "check-private-sources: not in a git repository" >&2
+    exit 2
+}
+GIT_DIR_ABS="$(cd "$GIT_DIR_ABS" && pwd -P)"
+
+# The commit-msg stage: one argument, a file in the git directory.
+if [[ $# -eq 1 && -f "$1" ]]; then
+    msg_dir="$(cd "$(dirname "$1")" && pwd -P)"
+    if [[ "$msg_dir" == "$GIT_DIR_ABS" || "$msg_dir" == "$GIT_DIR_ABS"/* ]]; then
+        # Lines git drops from the message (comments, and everything from
+        # the scissors line `git commit -v` adds) are not checked; they are
+        # blanked, not removed, so line numbers stay the message's.
+        scan_text "commit message" < <(sed -e '/^# -* >8 -*$/,$s/.*//' -e 's/^#.*$//' "$1")
+        exit 0
+    fi
+fi
+
+# The pre-commit stage: each staged added line, and each staged path, as
+# one line of text; LOC[i] says where line i+1 came from.
+declare -a LOC=()
+TEXT_FILE="$(mktemp)"
+trap 'rm -f "$TEXT_FILE"' EXIT
+file="" lineno=0 in_header=0
+while IFS= read -r line; do
+    # A file's header runs from `diff --git` to its first hunk; only there
+    # is a `+++ ` line a header (an added line may start with "++").
+    if [[ "$line" == 'diff --git '* ]]; then
+        in_header=1; file=""
+        continue
+    fi
+    if [[ "$in_header" -eq 1 ]]; then
+        case "$line" in
+            '+++ b/'*) file="${line#+++ b/}" ;;
+            # A name git quotes (a tab, a quote, a byte over 0x7f).
+            '+++ "b/'*) file="${line#+++ \"b/}"; file="${file%\"}" ;;
+            '+++ '*) file="(a staged file)" ;;
+        esac
+        [[ "$line" == '@@ '* ]] || continue
+        in_header=0
+    fi
+    case "$line" in
+        '@@ '*)
+            # @@ -a[,b] +c[,d] @@: the next added line is line c.
+            lineno="${line#*+}"
+            lineno="${lineno%%[, ]*}"
+            ;;
+        '+'*)
+            printf '%s\n' "${line#+}" >> "$TEXT_FILE"
+            LOC+=("$file:$lineno")
+            lineno=$((lineno + 1))
+            ;;
+    esac
+done < <(git diff --cached -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -- "$@")
+while IFS= read -r -d '' path; do
+    printf '%s\n' "$path" >> "$TEXT_FILE"
+    LOC+=("the path of $path")
+done < <(git diff --cached --name-only --diff-filter=ACR -z -- "$@")
+
+[[ ${#LOC[@]} -gt 0 ]] || exit 0
+rc=0
+out="$(bash "$SCAN" scan < "$TEXT_FILE")" || rc=$?
+[[ "$rc" -eq 0 ]] && exit 0
+[[ "$rc" -eq 1 ]] || exit 2
+while IFS= read -r hit; do
+    n="${hit#line }"
+    printf '%s\n' "${LOC[$((n - 1))]}"
+done <<< "$out" | found
+exit 1

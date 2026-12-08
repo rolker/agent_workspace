@@ -42,6 +42,10 @@
 # blanks (quote the argument: `set <name> "background_checks=a b"`), or
 # 'none'.
 #
+# private_folder (issue 729) names the project's private research folder:
+# an absolute or ~/ path (a relative one is refused); unset, it is
+# ~/.local/share/agent_workspace/private/<name>/ (private_folder.sh).
+#
 # pytest_timeout and test_layer_timeout (issue 643, ros2_colcon only) take a
 # positive whole number of seconds, at most 31536000 (365 days), or
 # 'none': the limit of one pytest test

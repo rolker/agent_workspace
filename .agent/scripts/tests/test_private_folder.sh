@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_private_folder.sh
+# Tests for .agent/scripts/private_folder.sh (issue 729): where a root's
+# private research folder is, which folders are refused (inside the
+# workspace's or a registered project's repository, worktrees included)
+# and accepted (a repository of its own, an unrelated repository), the
+# private list (add, is-private), and the read-only scan.
+#
+# Hermetic: a sandbox workspace (a git repository with copies of the
+# scripts), registered roots and HOME all live under one mktemp -d.
+# Only the neutral names example-source and example-topic are used.
+#
+# Run: bash .agent/scripts/tests/test_private_folder.sh
+
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+check() {  # <label> <condition result: 0 pass> [detail]
+    if [[ "$2" -eq 0 ]]; then pass "$1"; else fail "$1${3:+ ($3)}"; fi
+}
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+SANDBOX="$(cd "$SANDBOX" && pwd -P)"
+gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+
+# The sandbox workspace: the scripts private_folder.sh needs, committed, so
+# a linked worktree carries its own copy as a real one does.
+WS="$SANDBOX/ws"
+mkdir -p "$WS/.agent/scripts" "$WS/.agent/project_types"
+for f in private_folder.sh session_root.sh _project_registry.sh _settings.sh; do
+    cp "$REAL_ROOT/.agent/scripts/$f" "$WS/.agent/scripts/"
+done
+cp -r "$REAL_ROOT/.agent/project_types/single_project" "$WS/.agent/project_types/"
+printf '.agent/projects.local\n.agent/projects.d/\n.agent/settings.local\n.agent/scratchpad/\nworktrees/\n' > "$WS/.gitignore"
+gitq -C "$WS" init --quiet
+gitq -C "$WS" add -A
+gitq -C "$WS" commit --quiet -m sandbox
+PF="$WS/.agent/scripts/private_folder.sh"
+SETTINGS="$WS/.agent/settings.local"
+FAKE_HOME="$SANDBOX/home"
+mkdir -p "$FAKE_HOME"
+
+# A registered project with a repository and a worktree outside it, and a
+# registered root that is no repository.
+PROJ="$SANDBOX/proj"
+mkdir -p "$PROJ"
+gitq -C "$PROJ" init --quiet
+gitq -C "$PROJ" commit --quiet --allow-empty -m init
+gitq -C "$PROJ" worktree add --quiet "$SANDBOX/proj-wt" -b feature/x >/dev/null 2>&1
+gitq -C "$PROJ" worktree add --quiet "$PROJ/worktrees/inner" -b feature/w >/dev/null 2>&1
+PLAIN="$SANDBOX/plainroot"
+mkdir -p "$PLAIN"
+cat > "$WS/.agent/projects.local" <<EOF
+demo single_project $PROJ
+plain single_project $PLAIN
+EOF
+gitq -C "$WS" worktree add --quiet "$SANDBOX/ws-wt" -b feature/y >/dev/null 2>&1
+mkdir -p "$WS/worktrees"
+gitq -C "$WS" worktree add --quiet "$WS/worktrees/inner" -b feature/z >/dev/null 2>&1
+
+run() {  # <dir> <args...> -> sets OUT (stdout+stderr), RC
+    local d="$1"; shift
+    RC=0
+    OUT="$(cd "$d" && HOME="$FAKE_HOME" bash "$PF" "$@" 2>&1)" || RC=$?
+}
+run_pf() {  # <script> <dir> <args...>
+    local s="$1" d="$2"; shift 2
+    RC=0
+    OUT="$(cd "$d" && HOME="$FAKE_HOME" bash "$s" "$@" 2>&1)" || RC=$?
+}
+set_ws() { printf 'private_folder=%s\n' "$1" > "$SETTINGS"; }
+
+echo "TEST: path: unset gives the default, created 700; ~/ expanded; relative refused"
+rm -f "$SETTINGS"
+run "$WS" path
+want="$FAKE_HOME/.local/share/agent_workspace/private/workspace"
+check "unset: default folder for the workspace" "$([[ $RC -eq 0 && "$OUT" == "$want" ]]; echo $?)" "rc=$RC out=$OUT"
+check "the default folder is created" "$([[ -d "$want" ]]; echo $?)"
+check "created with mode 700" "$([[ "$(stat -c %a "$want")" == 700 ]]; echo $?)" "$(stat -c %a "$want")"
+# shellcheck disable=SC2088  # a literal "~/" value is what is tested
+set_ws "~/research/private"
+run "$WS" path
+check "a ~/ value expands under HOME" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/research/private" ]]; echo $?)" "rc=$RC out=$OUT"
+set_ws "research/private"
+run "$WS" path
+check "relative value in settings.local refused" "$([[ $RC -eq 2 && "$OUT" == *"must be an absolute path or start with ~/"* ]]; echo $?)" "rc=$RC out=$OUT"
+check "nothing created for the refused relative value" "$([[ ! -e "$WS/.agent/research" && ! -e "$WS/research" ]]; echo $?)"
+
+echo "TEST: a worktree session reads the main checkout's settings"
+set_ws "$SANDBOX/from-main"
+run_pf "$WS/worktrees/inner/.agent/scripts/private_folder.sh" "$WS/worktrees/inner" path
+check "worktree copy, worktree cwd: the main checkout's value" "$([[ $RC -eq 0 && "$OUT" == "$SANDBOX/from-main" ]]; echo $?)" "rc=$RC out=$OUT"
+
+echo "TEST: refused inside the workspace's or a registered root's repository"
+refused() {  # <label> <folder> <dir to run from>
+    local before
+    set_ws "$2"
+    before="$(find "$SANDBOX" -path "$FAKE_HOME" -prune -o -print | sort)"
+    run "${3:-$WS}" path
+    check "refused: $1" "$([[ $RC -eq 2 && "$OUT" == *"refusing the private folder"* ]]; echo $?)" "rc=$RC out=$OUT"
+    check "nothing created: $1" "$([[ "$(find "$SANDBOX" -path "$FAKE_HOME" -prune -o -print | sort)" == "$before" ]]; echo $?)"
+}
+refused "inside the workspace checkout" "$WS/.agent/scratchpad/private"
+refused "inside a workspace worktree outside the checkout" "$SANDBOX/ws-wt/private"
+refused "inside a workspace worktree under the checkout" "$WS/worktrees/inner/notes"
+refused "inside a registered project root" "$PROJ/private"
+refused "inside a project worktree outside the root" "$SANDBOX/proj-wt/private"
+refused "inside a registered root that is no repository" "$PLAIN/private"
+refused "through a .. that ends in the workspace" "$SANDBOX/elsewhere/../ws/private"
+mkdir -p "$WS/.agent/scratchpad/own"
+gitq -C "$WS/.agent/scratchpad/own" init --quiet
+refused "a repository of its own nested in the workspace's work tree" "$WS/.agent/scratchpad/own"
+refused "below a repository nested in the workspace's work tree" "$WS/.agent/scratchpad/own/deeper"
+ln -s "$PROJ" "$SANDBOX/link-to-proj"
+refused "through a symbolic link into a project" "$SANDBOX/link-to-proj/private"
+
+echo "TEST: accepted: a repository of its own, inside an unrelated repository, a plain folder"
+mkdir -p "$SANDBOX/privrepo"
+gitq -C "$SANDBOX/privrepo" init --quiet
+set_ws "$SANDBOX/privrepo"
+run "$WS" path
+check "a folder that is its own git repository" "$([[ $RC -eq 0 && "$OUT" == "$SANDBOX/privrepo" ]]; echo $?)" "rc=$RC out=$OUT"
+mkdir -p "$SANDBOX/unrelated"
+gitq -C "$SANDBOX/unrelated" init --quiet
+set_ws "$SANDBOX/unrelated/notes/private"
+run "$WS" path
+check "a folder inside an unrelated repository" "$([[ $RC -eq 0 && -d "$SANDBOX/unrelated/notes/private" ]]; echo $?)" "rc=$RC out=$OUT"
+
+echo "TEST: a project's folder: its own key, its default, the 'workspace' name"
+rm -f "$SETTINGS"
+run "$PROJ" path
+check "project unset: default under its registered name" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/.local/share/agent_workspace/private/demo" ]]; echo $?)" "rc=$RC out=$OUT"
+mkdir -p "$WS/.agent/projects.d"
+printf 'private_folder=~/proj-private\n' > "$WS/.agent/projects.d/demo"
+run "$PROJ" path
+check "project key, ~/ expanded" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/proj-private" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$PROJ/worktrees/inner" path
+check "a project worktree session uses the project's folder" "$([[ $RC -eq 0 && "$OUT" == "$FAKE_HOME/proj-private" ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'private_folder=proj-private\n' > "$WS/.agent/projects.d/demo"
+run "$PROJ" path
+check "relative value in projects.d refused" "$([[ $RC -eq 2 && "$OUT" == *"projects.d/demo is invalid"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$WS/.agent/projects.d/demo"
+mkdir -p "$SANDBOX/clash"
+echo "workspace single_project $SANDBOX/clash" >> "$WS/.agent/projects.local"
+run "$SANDBOX/clash" path
+check "a project named 'workspace' with the key unset is refused" "$([[ $RC -eq 2 && "$OUT" == *"set its own"* ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$WS" && HOME="$FAKE_HOME" bash "$PF" scan <<< "clean" 2>&1)" || RC=$?
+check "scan is not blocked by it (its default is the workspace's folder, read anyway)" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^workspace /d' "$WS/.agent/projects.local"
+
+echo "TEST: add and is-private"
+rm -f "$SETTINGS"
+LIST="$FAKE_HOME/.local/share/agent_workspace/private/workspace/private_list"
+rm -f "$LIST"
+run "$WS" add source example-source
+check "add source exits 0, prints nothing" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add source example-source
+run "$WS" add source Example-Source
+check "add is idempotent (one line, case ignored)" "$([[ "$(grep -c 'example-source' "$LIST")" == 1 ]]; echo $?)" "$(cat "$LIST")"
+check "list file mode 600" "$([[ "$(stat -c %a "$LIST")" == 600 ]]; echo $?)" "$(stat -c %a "$LIST")"
+run "$WS" add topic "example topic about boats"
+run "$WS" is-private example-source
+check "is-private: listed source exits 0, prints nothing" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" is-private "EXAMPLE TOPIC ABOUT BOATS"
+check "is-private: listed topic, case ignored" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private example-other
+check "is-private: unlisted exits 1" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" add source "two words"
+check "a source with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
+run "$WS" add other example-source
+check "an unknown kind is a usage error" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
+run "$SANDBOX/unrelated" add topic example-topic
+check "add outside every root refuses to run" "$([[ $RC -ne 0 && "$OUT" == *"refusing to run"* ]]; echo $?)" "rc=$RC out=$OUT"
+
+echo "TEST: scan: read-only, every root's list, line numbers only"
+SCAN_HOME="$SANDBOX/scanhome"
+mkdir -p "$SCAN_HOME"
+before="$(find "$SCAN_HOME" "$WS" -path "$WS/.git" -prune -o -print | sort)"
+RC=0; OUT="$(cd "$WS" && printf 'a\nexample-source\n' | HOME="$SCAN_HOME" bash "$PF" scan 2>&1)" || RC=$?
+check "no list: passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+check "no list: nothing created" "$([[ "$(find "$SCAN_HOME" "$WS" -path "$WS/.git" -prune -o -print | sort)" == "$before" ]]; echo $?)"
+# The source is private to the project 'demo'; the scan runs from the workspace.
+mkdir -p "$SCAN_HOME/.local/share/agent_workspace/private/demo"
+printf '# a comment\nsource example-source\ntopic example-topic\nnonsense-line example-hidden\n' \
+    > "$SCAN_HOME/.local/share/agent_workspace/private/demo/private_list"
+text=$'first line\nsecond line\nwe compared example-source today\nexample-topic is only a topic\nEXAMPLE-SOURCE again\nexample-sourceful is another word'
+RC=0; ERR="$SANDBOX/scan.err"
+OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>"$ERR")" || RC=$?
+check "a project's source is caught from the workspace: exit 1" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC out=$OUT"
+check "names lines 3 and 5" "$([[ "$OUT" == *"line 3"* && "$OUT" == *"line 5"* ]]; echo $?)" "$OUT"
+check "a topic is not matched (line 4), nor a longer word (line 6)" "$([[ "$OUT" != *"line 4"* && "$OUT" != *"line 6"* ]]; echo $?)" "$OUT"
+ALL="$OUT$(cat "$ERR")"
+check "never prints an entry, even from a bad list line" "$([[ "$ALL" != *example-source* && "$ALL" != *EXAMPLE* && "$ALL" != *example-hidden* ]]; echo $?)" "$ALL"
+check "a bad list line is warned about by number, on stderr" "$([[ "$(cat "$ERR")" == *"line 4 is neither"* ]]; echo $?)" "$(cat "$ERR")"
+RC=0; OUT="$(cd "$SANDBOX/unrelated" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>/dev/null)" || RC=$?
+check "scan needs no session root" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< $'clean\ntext' 2>/dev/null)" || RC=$?
+check "clean text passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+mkdir -p "$SCAN_HOME/.local/share/agent_workspace/private/workspace"
+printf 'source example.dotted\n' > "$SCAN_HOME/.local/share/agent_workspace/private/workspace/private_list"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< $'exampleXdotted\nsee inspiration_example.dotted_digest.md\nexample.dottedness' 2>/dev/null)" || RC=$?
+check "the workspace's list is read too; '.' in a name is literal; '_' is a boundary" "$([[ $RC -eq 1 && "$OUT" == "line 2" ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'not a registry line\n' >> "$WS/.agent/projects.local"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?
+check "a registry with errors: warned, and the valid roots' lists still read" "$([[ $RC -eq 1 && "$OUT" == *"has errors"* && "$OUT" == *"line 3"* ]]; echo $?)" "rc=$RC out=$OUT"
+sed -i '/^not a registry line$/d' "$WS/.agent/projects.local"
+printf 'private_folder=relative\n' > "$WS/.agent/projects.d/demo"
+RC=0; OUT="$(cd "$WS" && HOME="$SCAN_HOME" bash "$PF" scan <<< "$text" 2>&1)" || RC=$?
+check "an unreadable setting fails the scan closed (exit 2)" "$([[ $RC -eq 2 && "$OUT" == *"cannot read the setting of 'demo'"* ]]; echo $?)" "rc=$RC out=$OUT"
+rm -f "$WS/.agent/projects.d/demo"
+
+echo ""
+echo "test_private_folder: $PASS passed, $FAIL failed"
+[[ "$FAIL" -eq 0 ]]

@@ -63,6 +63,9 @@
 #         - repo-safety mismatch (gh would target the wrong remote)
 #         - AGENT_NAME / AGENT_MODEL unset when a body is provided and
 #           --no-signature was not passed
+#         - the title, the body or another argument names a private source
+#           of a private list on this machine, or the lists cannot be read
+#           (check_private_sources.sh --text; issue 729)
 #   3 - Missing dependencies (gh, jq)
 
 if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
@@ -186,6 +189,21 @@ fi
 GH_BODY_COPY=""
 trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
 gh_body_copy gh_pr_body.XXXXXX.md || exit 2
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The PR's title, body and every other argument (a --head branch name, say)
+# must not name a private source (.agent/knowledge/private_research.md).
+# Read-only; with no private list on this machine it passes.
+_PRIVATE_TEXT="$(mktemp -t gh_pr_private.XXXXXX)"
+trap 'rm -f "${GH_BODY_COPY:-}" "${_PRIVATE_TEXT:-}"' EXIT
+{
+    printf '%s\n' "${GH_ARGS[@]}"
+    [ -n "$GH_BODY_COPY" ] && cat -- "$GH_BODY_COPY"
+} > "$_PRIVATE_TEXT"
+if ! bash "$_UT_SCRIPT_DIR/check_private_sources.sh" --text "$_PRIVATE_TEXT" "the pull request's title, body or arguments"; then
+    echo "❌ Error: not creating the pull request (above)" >&2
+    exit 2
+fi
 
 # --- AI signature injection --------------------------------------------------
 # Append the canonical signature footer unless:

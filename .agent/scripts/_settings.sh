@@ -18,6 +18,9 @@
 #   background_max_items
 #               the done_not_closed check's cap on items judged per night
 #               (default 60; .agent/background_checks/done_not_closed)
+#   private_folder
+#               the workspace's private research folder (issue 729), read
+#               by private_folder.sh, which refuses a relative value
 #
 # The file is READ, never sourced: a value such as `$(cmd)` is returned as
 # text and never executed.

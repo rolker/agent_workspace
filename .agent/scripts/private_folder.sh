@@ -1,0 +1,327 @@
+#!/usr/bin/env bash
+# .agent/scripts/private_folder.sh
+# Summary: The private research folder of a session's root: its path, its private list, and the read-only scan for private sources (issue 729)
+#
+# Each root (the workspace and every registered project) has a private
+# folder for research and inspiration material that must not reach a
+# repository (docs/design.md, "Research and inspiration";
+# .agent/knowledge/private_research.md). This script is the one place its
+# path and its list are worked out.
+#
+# Usage:
+#   private_folder.sh path       [--dir <d>]
+#       Print the private folder of the session root of <d> (default: the
+#       current directory), creating it (umask 077) when missing.
+#   private_folder.sh is-private [--dir <d>] <name>
+#       Exit 0 when <name> is on the root's private list (as a source or a
+#       topic, letter case ignored), 1 when it is not. Prints nothing and
+#       creates nothing.
+#   private_folder.sh add        [--dir <d>] source|topic <name>
+#       Put `source <name>` or `topic <name>` on the root's list, once (a
+#       second add of the same entry changes nothing). Creates the folder
+#       and the list (umask 077). Prints nothing.
+#   private_folder.sh scan
+#       Read text on stdin and exit 1 when a line names a `source` entry of
+#       any root's list on this machine (the workspace's and every
+#       registered root's; letter case ignored, and a match is one no letter
+#       or digit touches), printing `line <n>` for each such line and
+#       never the entry. Read-only: creates nothing, needs no session root,
+#       and passes (exit 0) when there is no list (CI, a fresh machine).
+#       Topics are not matched (the rule for them is prose). A registry
+#       with errors gives a warning, and the lists of the workspace and of
+#       its valid lines are still read; a root whose setting cannot be read
+#       fails the scan (exit 2).
+# No subcommand prints the list.
+#
+# Where the folder is: the `private_folder` setting of the root, else
+# ~/.local/share/agent_workspace/private/<root name>/, where the root name
+# is `workspace` for the workspace and the registered name for a project.
+# The workspace's setting is in .agent/settings.local (_settings.sh; a
+# linked worktree reads the main checkout's), a project's in
+# .agent/projects.d/<name> (project_setting.sh set <name>
+# private_folder=<path>). A parent root has no settings file, so its
+# folder is always the default under its own name. The value is an
+# absolute path or starts with ~/; a relative value is refused from either
+# place. A project named `workspace` must set the key (its default would be
+# the workspace's folder).
+#
+# The folder must not lie in the workspace's repository or a registered
+# project's: `path` and `add` refuse a folder that resolves (pwd -P on its
+# nearest existing ancestor) under the workspace's top level or a
+# registered root's folder, or whose nearest existing ancestor is in the
+# same repository as the workspace or a registered root that is the top
+# level of its own repository (git's common dir compared, so a worktree of
+# either, wherever it lives, is refused too). A folder that is a git
+# repository of its own, a private one for example, or that is inside an
+# unrelated repository, is accepted. A separate repository nested inside
+# the workspace's work tree is refused by the path rule (`git add -A` there
+# would record it as a gitlink, naming the folder).
+#
+# The list, <folder>/private_list: one `source <name>` or `topic <text>`
+# per line; blank lines and lines starting with `#` are ignored. Any other
+# line is ignored with a warning on stderr that names the list and the line
+# number, never the line.
+#
+# Exit codes:
+#   0  done (path printed; is-private: listed; scan: no private source)
+#   1  is-private: not listed; scan: a line names a private source
+#   2  usage error, no session root, an unusable setting, or a refused
+#      folder (the reason on stderr)
+#
+# user-tier: path and add call registry_require_root before they create
+# anything; is-private and scan only read.
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# The main checkout, as session_root.sh finds it: a worktree has no
+# registry or settings of its own (both are gitignored).
+WS_ROOT="$({ git -C "$SCRIPT_DIR" worktree list --porcelain 2>/dev/null | head -n1 | sed 's/^worktree //'; } || true)"
+[[ -n "$WS_ROOT" ]] || WS_ROOT="$SCRIPT_DIR/../.."
+WS_ROOT="$(cd "$WS_ROOT" && pwd -P)"
+# shellcheck source=_project_registry.sh
+source "$SCRIPT_DIR/_project_registry.sh"
+# shellcheck source=_settings.sh
+source "$SCRIPT_DIR/_settings.sh"
+
+LIST_NAME="private_list"
+KEY="private_folder"
+
+usage() {
+    sed -n '/^# Usage:/,/^# No subcommand/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
+    exit 2
+}
+die() { echo "private_folder: $1" >&2; exit 2; }
+
+phys() { (cd "$1" 2>/dev/null && pwd -P); }
+
+# The pwd -P form of the git common dir <dir> is in; empty outside git.
+common_of() {
+    local c
+    c="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+    [[ -n "$c" ]] || return 0
+    phys "$c"
+}
+
+# True when <dir> is the top level of its own repository (a plain folder
+# inside another repository is not: that repository is not the root's).
+is_repo_top() {
+    local top
+    top="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" || return 1
+    [[ "$(phys "$top")" == "$(phys "$1")" ]]
+}
+
+# folder_of <workspace|project|parent> <name>: print the root's folder (an
+# absolute, normalized path), or print the reason on stderr and return 1.
+folder_of() {
+    local kind="$1" name="$2" value="" src rc=0
+    case "$kind" in
+        workspace)
+            value="$(settings_get "$WS_ROOT" "$KEY")" || value=""
+            src="$(settings_file "$WS_ROOT" || echo "$WS_ROOT/.agent/settings.local")"
+            ;;
+        project)
+            src="$(project_file_path "$WS_ROOT" "$name")"
+            value="$(project_file_get "$WS_ROOT" "$name" "$KEY" 2>/dev/null)" || rc=$?
+            if [[ "$rc" -eq 2 ]]; then
+                echo "private_folder: cannot read the setting of '$name': $src is invalid (run: project_setting.sh check $name)" >&2
+                return 1
+            fi
+            [[ "$rc" -eq 0 ]] || value=""
+            # project_file_get returns the text as written.
+            # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
+            [[ "$value" == "~/"* ]] && value="$HOME/${value#\~/}"
+            ;;
+        parent) ;;  # no settings file: always the default
+    esac
+    if [[ -n "$value" ]]; then
+        if [[ "$value" != /* ]]; then
+            echo "private_folder: the $KEY setting in $src must be an absolute path or start with ~/, got '$value'" >&2
+            return 1
+        fi
+        _registry_normpath "$value"
+        return 0
+    fi
+    if [[ "$kind" != workspace && "$name" == workspace ]]; then
+        echo "private_folder: the project named 'workspace' would share the workspace's default folder; set its own: project_setting.sh set workspace $KEY=<path>" >&2
+        return 1
+    fi
+    _registry_normpath "$HOME/.local/share/agent_workspace/private/$name"
+}
+
+# Every root on this machine, one per line: "<kind>\t<name>\t<abs path>".
+# Returns 1 when the registry has errors (after printing the roots it could
+# read: the workspace and every valid line).
+all_roots() {
+    local entries name type path rc=0
+    printf 'workspace\tworkspace\t%s\n' "$WS_ROOT"
+    entries="$(registry_entries "$WS_ROOT" 2>/dev/null)" || rc=1
+    [[ -n "$entries" ]] || return "$rc"
+    while IFS=$'\t' read -r name type path; do
+        [[ -n "$name" ]] || continue
+        if [[ "$type" == "$REGISTRY_PARENT_TYPE" ]]; then
+            printf 'parent\t%s\t%s\n' "$name" "$path"
+        else
+            printf 'project\t%s\t%s\n' "$name" "$path"
+        fi
+    done <<< "$entries"
+    return "$rc"
+}
+
+# The session root of <dir>: sets S_KIND and S_NAME, or dies.
+session_of() {
+    local out type project
+    out="$(bash "$SCRIPT_DIR/session_root.sh" --dir "$1")" || die "no session root for $1 (above)"
+    type="$(sed -n 's/^type=//p' <<< "$out")"
+    project="$(sed -n 's/^project=//p' <<< "$out")"
+    if [[ "$type" == workspace ]]; then
+        S_KIND=workspace; S_NAME=workspace
+    else
+        S_NAME="$project"
+        S_KIND=project
+        [[ "$(registry_lookup "$WS_ROOT" "$project" 2>/dev/null | cut -f1)" == "$REGISTRY_PARENT_TYPE" ]] && S_KIND=parent
+    fi
+}
+
+# Refuse a folder in the workspace's or a registered root's repository.
+check_location() {
+    local folder="$1" anc rest="" resolved acommon kind name path rp roots
+    anc="$folder"
+    while [[ ! -d "$anc" ]]; do
+        rest="/$(basename "$anc")$rest"
+        anc="$(dirname "$anc")"
+    done
+    anc="$(phys "$anc")" || die "cannot resolve $folder"
+    resolved="${anc%/}$rest"
+    [[ -n "$resolved" ]] || resolved=/
+    acommon="$(common_of "$anc")"
+    roots="$(all_roots)" || die "cannot parse $(registry_file "$WS_ROOT")"
+    while IFS=$'\t' read -r kind name path; do
+        [[ -n "$kind" ]] || continue
+        rp="$(phys "$path")" || rp="$(_registry_normpath "$path")"
+        local label="the workspace ($rp)"
+        [[ "$kind" == workspace ]] || label="the registered root '$name' ($rp)"
+        if _registry_path_under "$resolved" "$rp"; then
+            die "refusing the private folder $resolved: it lies inside $label, where a 'git add' could pick it up; set $KEY to a folder outside every repository of the workspace and its projects"
+        fi
+        if [[ -n "$acommon" && -d "$rp" ]] && is_repo_top "$rp" && [[ "$(common_of "$rp")" == "$acommon" ]]; then
+            die "refusing the private folder $resolved: it is in the repository of $label (a worktree of it, for example); set $KEY to a folder outside every repository of the workspace and its projects"
+        fi
+    done <<< "$roots"
+}
+
+# Print the entries of <list> as "<kind>\t<name>", warning on bad lines.
+read_list() {
+    local file="$1" n=0 line kind rest
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        n=$((n + 1))
+        line="${line%$'\r'}"
+        line="$(_project_file_trim "$line")"
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        kind="${line%%[[:blank:]]*}"
+        rest="$(_project_file_trim "${line#"$kind"}")"
+        if [[ ( "$kind" == source || "$kind" == topic ) && -n "$rest" ]]; then
+            printf '%s\t%s\n' "$kind" "$rest"
+        else
+            echo "private_folder: $file line $n is neither 'source <name>' nor 'topic <text>' (ignored)" >&2
+        fi
+    done < "$file"
+}
+
+CMD="${1:-}"
+[[ -n "$CMD" ]] || usage
+shift
+DIR="$PWD"
+if [[ "$CMD" != scan ]]; then
+    while [[ $# -gt 0 && "$1" == --dir ]]; do
+        [[ $# -ge 2 && -n "$2" ]] || usage
+        DIR="$2"; shift 2
+    done
+fi
+
+case "$CMD" in
+    path)
+        [[ $# -eq 0 ]] || usage
+        registry_require_root "$WS_ROOT" "$DIR" >/dev/null || exit 2
+        session_of "$DIR"
+        folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
+        check_location "$folder"
+        (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        printf '%s\n' "$folder"
+        ;;
+    is-private)
+        [[ $# -eq 1 && -n "$1" ]] || usage
+        session_of "$DIR"
+        folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
+        want="${1,,}"
+        while IFS=$'\t' read -r _kind name; do
+            [[ -n "$name" && "${name,,}" == "$want" ]] && exit 0
+        done < <(read_list "$folder/$LIST_NAME")
+        exit 1
+        ;;
+    add)
+        [[ $# -eq 2 ]] || usage
+        kind="$1"; name="$(_project_file_trim "$2")"
+        case "$kind" in source|topic) ;; *) usage ;; esac
+        [[ -n "$name" ]] || die "add $kind needs a name"
+        [[ "$name" != *[[:cntrl:]]* ]] || die "an entry must not contain control characters"
+        [[ "$name" != \#* ]] || die "an entry must not start with '#' (it would be read as a comment)"
+        if [[ "$kind" == source && "$name" == *[[:space:]]* ]]; then
+            die "a source is one word (its registry name), with no blanks"
+        fi
+        registry_require_root "$WS_ROOT" "$DIR" >/dev/null || exit 2
+        session_of "$DIR"
+        folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
+        check_location "$folder"
+        (umask 077 && mkdir -p "$folder") || die "cannot create $folder"
+        while IFS=$'\t' read -r k n; do
+            [[ "$k" == "$kind" && "${n,,}" == "${name,,}" ]] && exit 0
+        done < <(read_list "$folder/$LIST_NAME" 2>/dev/null)
+        (umask 077 && printf '%s %s\n' "$kind" "$name" >> "$folder/$LIST_NAME") \
+            || die "cannot write $folder/$LIST_NAME"
+        ;;
+    scan)
+        [[ $# -eq 0 ]] || usage
+        # A registry with errors still gives the workspace and its valid
+        # lines; the roots of its broken lines are not known, so say so.
+        roots="$(all_roots)" || echo "private_folder: $(registry_file "$WS_ROOT") has errors: only the private lists of the workspace and of its valid lines are read" >&2
+        sources=()
+        declare -A seen_folder=()
+        while IFS=$'\t' read -r kind name _path; do
+            [[ -n "$kind" ]] || continue
+            if ! folder="$(folder_of "$kind" "$name" 2>/dev/null)"; then
+                # A root named 'workspace' with no setting would share the
+                # workspace's folder, which is read anyway.
+                if [[ "$kind" != workspace && "$name" == workspace ]]; then
+                    get_rc=0
+                    project_file_get "$WS_ROOT" workspace "$KEY" >/dev/null 2>&1 || get_rc=$?
+                    [[ "$kind" == parent || "$get_rc" -eq 1 ]] && continue
+                fi
+                folder_of "$kind" "$name" >/dev/null
+                exit 2
+            fi
+            [[ -n "${seen_folder[$folder]:-}" ]] && continue
+            seen_folder[$folder]=1
+            while IFS=$'\t' read -r k n; do
+                [[ "$k" == source ]] && sources+=("$n")
+            done < <(read_list "$folder/$LIST_NAME")
+        done <<< "$roots"
+        if [[ ${#sources[@]} -eq 0 ]]; then
+            cat > /dev/null
+            exit 0
+        fi
+        # A name matches where no letter or digit touches it on either side
+        # ('_', '-', '.' and '/' are boundaries, so a digest file named
+        # inspiration_<name>_digest.md is caught; a longer word is not).
+        hits="$(LC_ALL=C grep -a -n -i -E -f <(printf '%s\n' "${sources[@]}" \
+            | sed -e 's/[][\.*^$+?(){}|]/\\&/g' -e 's/^/(^|[^[:alnum:]])(/' -e 's/$/)($|[^[:alnum:]])/') \
+            | cut -d: -f1)"
+        [[ -n "$hits" ]] || exit 0
+        sed 's/^/line /' <<< "$hits"
+        exit 1
+        ;;
+    -h|--help) usage ;;
+    *) usage ;;
+esac
+exit 0
