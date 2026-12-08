@@ -1302,6 +1302,29 @@ sit-rep's read of the results, and part (d) the nightly timer.
   runner and the previous result file stays. `status` reads the units, the time limits against the
   settings, the lingering setting and the timer's state, and writes nothing.
 
+## Research and inspiration
+
+**Now**
+
+Status: `decided`
+
+Two skills look at work outside the workspace and keep what they find in digests that agents read
+later.
+
+- `research` surveys a topic and adds an entry to a digest. The workspace digest is
+  `.agent/knowledge/research_digest.md`, written in a `--skill research` worktree. A project's digest
+  is `.agents/workspace-context/research_digest.md` in the project's own repository, written through a
+  project worktree. A project whose root is not a git repository has no digest: the entry is shown and
+  goes to the inbox instead. A project session writes to its project's digest by default
+  (`.claude/skills/research/SKILL.md`, Scope and Project digest).
+- `inspiration-tracker` follows external git repositories listed in
+  `.agent/knowledge/inspiration_registry.yml`. A fork is compared file by file and any other repository
+  is surveyed, with one digest per repository kept beside the list. It runs for the workspace only, in
+  a `--skill inspiration-tracker` worktree (`.claude/skills/inspiration-tracker/SKILL.md`).
+- Everything both skills write is public in the repository it is committed to; neither has a private
+  place.
+- The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`).
+
 ## Decision register
 
 **Now**
