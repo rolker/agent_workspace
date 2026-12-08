@@ -294,6 +294,6 @@ Suites (each on its own): test_check_private_sources 27 passed, 0 failed; test_p
 - [x] (must-fix) `add` appends to a list whose last line has no newline, merging two entries into one wrong line so both names stop matching (is-private and scan); add the newline when missing, and a test — `.agent/scripts/private_folder.sh` add
 - [x] (must-fix) scan fails open: a grep error (status 2) gives empty output, read as clean, and the pattern generator's status is lost in the process substitution; tell no-match (1) from error (>1) and exit 2 on error, with a test — `.agent/scripts/private_folder.sh` scan
 - [x] (suggestion) research: the private check runs before the scope is resolved, so `--scope workspace` from a project session reads and records the project's list and folder, not the workspace's; resolve the target root first (Adding research step 1, Ingesting a URL step 3) — `.claude/skills/research/SKILL.md:318`
-- [ ] (suggestion) inspiration-tracker's is-private comment omits exit 3 (public) — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) inspiration-tracker's is-private comment omits exit 3 (public) — `.claude/skills/inspiration-tracker/SKILL.md`
 - [x] (suggestion) with jq missing, gh_create_issue's `--recover` refusal says the file is not JSON; name jq instead — `.agent/scripts/_gh_create_args.sh` gh_private_check
 - [ ] (suggestion) the plan's leak test was recorded without running brainstorm or the owner-approval path for derived text; run and record both — `.agent/work-plans/issue-729/progress.md`

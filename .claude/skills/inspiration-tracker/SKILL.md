@@ -78,7 +78,7 @@ stays private:
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 "$WS_ROOT/.agent/scripts/private_folder.sh" path                  # the folder
-"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 1 no entry, 2 stop
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 3 public, 1 no entry, 2 stop
 "$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"   # record a private source
 ```
 
