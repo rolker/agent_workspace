@@ -1205,7 +1205,7 @@ This file describes the four layers an agent's instructions load in, and gives t
    `SessionStart` hook ([Sessions and roots](#sessions-and-roots)).
 2. Path-scoped. Rules that load only when the agent works on matching files. The workspace has none
    (`.claude/` holds `hooks`, `settings.json` and `skills`).
-3. Skill. A `SKILL.md` loads when its skill is invoked (24 skills in `.claude/skills/`).
+3. Skill. A `SKILL.md` loads when its skill is invoked (25 skills in `.claude/skills/`).
 4. On demand. Files an agent opens because a pointer sent it there: this file, the ADRs, the
    knowledge files. This file is not always loaded.
 
@@ -1694,7 +1694,8 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's own folder (issue 726, review round 3): `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, not the parent's folder. Worktrees grows by 1 line | #726 | 1736 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's `worktrees=` folder (issue 726, review round 4): it belongs to the parent root, so `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, as from the parent's own folder; the adapter's guard does not refuse a `worktrees=` folder under the workspace, so the sentence saying it does is dropped. Worktrees grows by 1 line | #726 | 1738 |
-| 2026-12-09 | Review loop and timeline | A timeline can be read from another ref, on request (issue 520, first part): `records_ref_file` and `records_ref_file.sh` copy an issue's plan or progress file read-only from origin's default branch or the base of its newest merged pull request, with exit 3 (on no ref) a normal answer and exit 4 (origin or GitHub not answering) a stop; nothing in the loop calls it yet. The section grows by 12 lines to 143, past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #520 | 1751 |
+| 2026-12-09 | Instruction layers | The skill count is 25: `run-issue-light`, the light-level trial skill (issue 739). No line added | #739 | 1739 |
+| 2026-12-09 | Review loop and timeline | A timeline can be read from another ref, on request (issue 520, first part): `records_ref_file` and `records_ref_file.sh` copy an issue's plan or progress file read-only from origin's default branch or the base of its newest merged pull request, with exit 3 (on no ref) a normal answer and exit 4 (origin or GitHub not answering) a stop; nothing in the loop calls it yet. The section grows by 12 lines to 143, past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #520 | 1752 |
 
 ## Glossary
 

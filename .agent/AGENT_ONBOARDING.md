@@ -65,7 +65,8 @@ Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 `review-code`, `brainstorm`, `design-discussion`, `research`,
 `audit-workspace`, `audit-project`, `gather-project-knowledge`,
 `onboard-project`, `brand-guidelines`,
-`triage-reviews`, `address-findings`, `run-issue`, `orchestrator`
+`triage-reviews`, `address-findings`, `run-issue`, `run-issue-light`
+(a trial, run only on an issue the owner names for it), `orchestrator`
 (its dispatching needs Claude Code; a Codex or Gemini host follows it
 by hand),
 `skill-importer`, `document-project`, `issue-triage`, `test-engineering`,
