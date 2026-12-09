@@ -530,3 +530,25 @@ Suites at 9c71f19f, each run on its own:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 15:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #744 at `d1cb76b7`
+**Sources**: 3 (Local Review @ `16e58650` Codex cold read, changes-requested, all items closed in the following Implementation entry; Local Review @ `9c71f19f` convergence check, approved, covers head via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments on the PR (no Copilot review requested, as usual), and no check-runs on the head: validate.yml runs on pushes to main only, so the workspace runs no CI on pull requests. d1cb76b7 differs from 9c71f19f only in this issue's progress.md (bookkeeping). `review_progress.sh sources` returned no open local findings and no dropped entries. The cold read's must-fix (failed `git ls-tree` read as absence) and its four taken suggestions (GIT_NO_REPLACE_OBJECTS, typed GraphQL check, plan step 1 wording, empty `--into`) are fixed and were confirmed by the convergence check at 9c71f19f; main merged in cleanly there. PR body says "Part of #520" (part 1 of 2) and carries a `## Decision summary`.
+
+### Findings
+- [x] (deferred, Local Review R2, suggestion) gh api graphql NOT_FOUND / null nodes reported as exit 4 rather than a definite answer — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands: loud exit 4 naming the gh error, no wrong answer; part 2's first caller takes it up.
+- [x] (deferred, Local Review R2, suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands: refusal is the safe side and names origin and the repository.
+- [x] (deferred, Local Review R2, suggestion) records-ref marker binds only the issue number, not the repository — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands for part 1; part 2 must take it up when it adds the package-worktree caller.
+- [x] (deferred, Local Review R1/R2 and Codex cold read, suggestion) fixture-run of `dispatch_phase.sh next` for the no-folder regression instead of a grep — `.agent/scripts/tests/test_records_ref_fallback.sh`. Deferral stands: part 2 routes `next` through the fallback and the test belongs with it.
+
+### False positives
+- (Local Review @ `16e58650`, Codex) must-fix 1, 2, 4 and 5 as must-fix — downgraded to suggestions by the lead with reasons recorded in that entry (each needs a deliberate local replace ref, a GitHub schema violation, a documented fork-safety order, or a non-mktemp `--into`); all four were fixed anyway, so nothing remains open.
