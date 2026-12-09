@@ -619,7 +619,7 @@ No pull-request reviews or conversation comments (no Copilot review requested; n
 
 ### Findings
 - [x] (suggestion, Local Review @ 2a2d5cf) Header comment (lines 70-72) and the in-loop comment (line 772) still say the term check is "letter case ignored"/"case ignored"; it now also folds Unicode composition and separators — `.agent/scripts/inspiration_sources.sh`
-- [ ] (suggestion, Local Review @ 2a2d5cf) python3 missing makes `is-private --within` exit 2 silently (stderr to /dev/null, `.agent/scripts/private_folder.sh:593-597`) and `searchable` then says "the private list ... cannot be read", misnaming the cause; no test covers that path. Print a python3 message before exit 2 and add a test with python3 hidden from PATH — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
+- [x] (suggestion, Local Review @ 2a2d5cf) python3 missing makes `is-private --within` exit 2 silently (stderr to /dev/null, `.agent/scripts/private_folder.sh:593-597`) and `searchable` then says "the private list ... cannot be read", misnaming the cause; no test covers that path. Print a python3 message before exit 2 and add a test with python3 hidden from PATH — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
 
 ### False positives
 
@@ -630,3 +630,18 @@ No pull-request reviews or conversation comments (no Copilot review requested; n
 **Decided-by**: host (two small open suggestions: a stale comment and a misleading error message; cheap to fix before the cold read)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 16:08 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**PR**: #746 at f6e45f7a
+**Addressed**: Integrated Review at `ee04c47` (2026-12-09 16:06 -05:00)
+**Commits**: f6e45f7
+
+### Actions
+- [x] Term-check comments now say case, Unicode composition and separators are ignored (NFKC, casefold, non-alphanumerics removed) — `.agent/scripts/inspiration_sources.sh` header and in-loop comment
+- [x] `is-private --within` prints one python3 line to stderr and exits 2 when python3 is missing or fails; `searchable` reports python3 as the cause — `.agent/scripts/private_folder.sh`, `.agent/scripts/inspiration_sources.sh`; tests with python3 hidden from PATH in `test_private_folder.sh` and `test_inspiration_sources.sh`
+
+Suites: test_private_folder 161 passed 0 failed; test_inspiration_sources 199 passed 0 failed; test_check_private_sources 46 passed 0 failed; test_skill_paths 321 passed 0 failed.
