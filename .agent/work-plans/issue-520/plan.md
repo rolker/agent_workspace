@@ -22,7 +22,7 @@ Part 1: read-only records fallback (first pull request)
 2. **Fail loudly** — an unreachable origin (fetch fails or times out) returns a distinct non-zero code and a message naming the remote; "neither ref has the folder" returns another code and says which refs were tried. Neither ever degrades to "no entries" (which routes to `review-issue`).
 3. **Write guard unchanged** — `records_path --write` and `issue_checkout_guard` keep refusing the materialised copy (it is in no issue checkout); tested explicitly. `progress_append.sh` never calls the fallback.
 4. **Readers opt in** — only read paths take the fallback: `dispatch_phase.sh next` (line ~980 `records_file`), `review_progress.sh round/sources/findings`, `progress_read.py` callers via `--progress <copy>`. Each prints `read from <ref> (not this branch)` once. The merge gate does not use it in part 1.
-5. **No route change yet** — in part 1 a found merged timeline still gives `next` row 3a/`checkpoint:plan`; to avoid a wrong start, `next` prints `reason=timeline read from <ref>; backport route not yet available` and exits with the existing non-action code `3`? (Decision at implementation: `next` returns the fallback read only to `--debug`/`records` queries in part 1 and keeps its old answer otherwise, so part 1 changes no run-issue behaviour.)
+5. **No route change in part 1** — `next` keeps its answers; the fallback read is available to `review_progress.sh round` and to a `next --progress <copy>` caller only, so part 1 changes no run-issue behaviour. The route that uses it is step 10.
 6. **Tests (part 1)** — `test_resolve_work_plans_dir.sh` and a new `test_records_ref_fallback.sh` (`chmod +x`), fixture repos with a bare origin: found on default branch; found only via merged-PR base (stub `gh` on PATH); stale `origin/<ref>` refreshed by the fetch; origin unreachable fails with the loud code; neither ref has it; write guard refuses the copy; no git-bug needed (ADR-0010). Run the suites that name `records_file`: `test_dispatch_phase.sh`, `test_records_write_gate.sh`, `test_merge_pr_gate.sh`, `test_review_progress*`.
 7. **Part 1 docs** — `docs/design.md#review-loop-and-timeline` (a timeline can be read from a ref other than the branch; read-only; fails loudly), `script_reference.md`, run-issue step 13 note, `docs/roadmap.md` line for #520 left open.
 
@@ -93,7 +93,6 @@ Yes. `docs/design.md#review-loop-and-timeline` (a timeline can be read from a re
 
 ## Open Questions
 
-- Step 5: how much of `next` changes in part 1 (decided at implementation: nothing visible, so part 1 changes no run-issue behaviour).
 - Step 12: whether the add/add conflict needs the distinct file name; settled by the fixture test, not by guess.
 - No question blocks part 1.
 
