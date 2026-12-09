@@ -726,36 +726,60 @@ Items with existing decisions are shown as a summary at the end.
 ### 7a. Suggest new sources
 
 Optional, and only in a run the owner started. The skill may look for sources
-related to the root's work: a web search on the interest areas of the entry
-just checked and of the root's registry, or sources the checked one links to.
-Each one it finds is a suggestion: a URL and a one-line reason. Nothing joins a
-registry or the private list in this step; that is step 11, on the owner's yes,
-one source at a time. A dispatched or unattended run lists suggestions in its
-summary and adds none, and never calls `register`.
+related to the root's work: a web search on the interest areas of a public
+source (the entry just checked, if public, and the entries of the root's
+public registry), or sources the checked one links to. Each one it finds is a
+suggestion: a URL and a one-line reason. Nothing joins a registry or the
+private list in this step; that is step 11, on the owner's yes, one source at
+a time. A dispatched or unattended run lists suggestions in its summary and
+adds none, and never calls `register`.
 
-Write each public suggestion under the checked source's digest's Pending
-Review (a run checks one source; a run that checked none, such as an `add`
-run, shows them in the summary only):
+A private source's name, URL and interest areas, and a private topic, never go
+into a web search or any other request that leaves this machine. Suggestions
+drawn from a private source come only from what the run already read: the
+links on its pages or in its repository, and its own text. An entry that
+`private_folder.sh is-private` does not answer as public (exit 3) or that is
+not in the public registry counts as private here; exit 2 stops this step.
+When in doubt, no search.
+
+A URL and a reason come from the web, so they never go on a command line,
+where a `$(...)` or a backtick in them would run. Write the URL to one file
+and the reason (one line) to another with the file-writing tool, in the
+session scratchpad, and pass the files. Write each public suggestion under the
+checked source's digest's Pending Review (a run checks one source; a run that
+checked none, such as an `add` run, shows them in the summary only):
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 "$WS_ROOT/.agent/scripts/inspiration_sources.sh" suggest --file "<digest>" \
-    --url "<url>" --reason "<one line>" \
-    --known "<home checkout or worktree>/<records>/inspiration_registry.yml" \
-    --known "<folder>/inspiration_registry.yml"
+    --url-file "<url file>" --reason-file "<reason file>" \
+    --known "<home checkout or worktree>/<records>/inspiration_registry.yml"
+rm -f "<url file>" "<reason file>"
 ```
 
 The line is `- [suggested source] <url> -- <reason> (suggested YYYY-MM-DD)`.
 `suggest` writes nothing, exit 4, for a URL the target already has (pending,
 added or declined before) or a registry already tracks, so a declined source is
-not suggested again. It refuses a registry or a private list as target. Pass
-the private registry as `--known` only when the owner asked for private
-sources (see Private sources); a source he tracks privately is otherwise left
-out of the run, and a duplicate suggestion of it is his to decline.
+not suggested again. It refuses a registry or a private list as target. A
+public suggestion is checked against the public registry only: a source the
+owner tracks privately is left out of a public run, and a duplicate
+suggestion of it is his to decline.
 
 A suggestion drawn from a private source or a private topic goes to
-`<folder>/suggestions.md` instead (the same command with `--file` set to it; it
-is created with Pending Review and Skipped sections), is shown in the
+`<folder>/suggestions.md` instead. `suggest` takes a `suggestions.md` only in
+the private folder of the root `--root` names (`private_folder.sh path`), and
+refuses one anywhere else:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+"$WS_ROOT/.agent/scripts/inspiration_sources.sh" suggest --file "<folder>/suggestions.md" \
+    --root "<root>" --url-file "<url file>" --reason-file "<reason file>" \
+    --known "<home checkout or worktree>/<records>/inspiration_registry.yml" \
+    --known "<folder>/inspiration_registry.yml"
+rm -f "<url file>" "<reason file>"
+```
+
+The file is created with Pending Review and Skipped sections, is shown in the
 conversation only, and is never committed. Its yes or no is settled there as in
 a digest: yes through step 11, the line removed from Pending Review; no moves
 the line under the file's `## Skipped` with the date.
@@ -880,7 +904,9 @@ follow (step 7). Only the owner's yes for that source, in this conversation,
 adds it; a dispatched or unattended run never reaches step 6 below.
 Called from a run's decisions, the flow uses that run's skill worktree (or,
 for a private source, the private folder), skips its own steps 7 and 8, and
-the run goes on with step 9.
+the run goes on with step 9. A run for a private source has no skill
+worktree: a public source added from it gets one from step 5 below, its
+registry commit is made there (step 6) and pushed by step 10.
 
 1. **Get the source**: If a URL is given, use it. Otherwise, ask:
    - Enter a repository, account or website URL (or a GitHub `owner/repo` slug)

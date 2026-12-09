@@ -233,19 +233,67 @@ run suggest --file "$T/inspiration_bare_digest.md" --url https://example.com/x -
 check "a digest with no Pending Review is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 run suggest --file "$T/notes.md" --url https://example.com/x --reason r
 check "any other file is refused" "$([[ $RC -eq 2 && ! -e "$T/notes.md" ]]; echo $?)"
-SG="$T/private/suggestions.md"
-run suggest --file "$SG" --url https://example.com/quiet --reason "a related forum" --date 2026-12-09
+# A private suggestions.md: a sandbox workspace (a git repository with the
+# scripts private_folder.sh needs) and a HOME of its own, so the root's
+# private folder is the default one under that HOME.
+WS="$T/ws"
+mkdir -p "$WS/.agent/scripts" "$WS/.agent/project_types" "$T/home"
+for f in private_folder.sh session_root.sh _project_registry.sh _settings.sh inspiration_sources.sh; do
+    cp "$SCRIPT_DIR/../$f" "$WS/.agent/scripts/"
+done
+cp -r "$SCRIPT_DIR/../../project_types/single_project" "$WS/.agent/project_types/"
+printf '.agent/projects.local\n.agent/projects.d/\n.agent/settings.local\n.agent/scratchpad/\nworktrees/\n' > "$WS/.gitignore"
+gitq() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+gitq -C "$WS" init --quiet && gitq -C "$WS" add -A && gitq -C "$WS" commit --quiet -m sandbox
+runp() {  # <dir> <args...>: run the sandbox's script from <dir>
+    local d="$1"; shift
+    RC=0
+    OUT="$(cd "$d" && HOME="$T/home" bash "$WS/.agent/scripts/inspiration_sources.sh" "$@" 2>"$T/err")" || RC=$?
+    ERR="$(cat "$T/err")"
+}
+PF="$(cd "$WS" && HOME="$T/home" bash "$WS/.agent/scripts/private_folder.sh" path)"
+SG="$PF/suggestions.md"
+runp "$WS" suggest --file "$SG" --url https://github.com/someone/tracked-repo --reason dup --known "$R"
+check "a duplicate leaves no new suggestions.md behind" "$([[ $RC -eq 4 && ! -e "$SG" ]]; echo $?)" "rc=$RC"
+runp "$WS" suggest --file "$SG" --url https://example.com/quiet --reason "a related forum" --date 2026-12-09
 check "suggest creates a private suggestions.md with Pending Review and Skipped" \
-    "$([[ $RC -eq 0 ]] && grep -qx '## Skipped' "$SG" && section "$SG" '## Pending Review' | grep -qF '[suggested source] https://example.com/quiet'; echo $?)" "$(cat "$SG" 2>/dev/null)"
+    "$([[ $RC -eq 0 ]] && grep -qx '## Skipped' "$SG" && section "$SG" '## Pending Review' | grep -qF '[suggested source] https://example.com/quiet'; echo $?)" "$ERR $(cat "$SG" 2>/dev/null)"
 check "the new suggestions.md is not readable by others" "$([[ "$(stat -c %a "$SG")" == 600 ]]; echo $?)"
+mkdir -p "$T/elsewhere"
+runp "$WS" suggest --file "$T/elsewhere/suggestions.md" --url https://example.com/x --reason r
+check "a suggestions.md outside the private folder is refused, not created" \
+    "$([[ $RC -eq 2 && ! -e "$T/elsewhere/suggestions.md" ]]; echo $?)" "rc=$RC $ERR"
+runp "$WS" suggest --file "$WS/suggestions.md" --url https://example.com/x --reason r
+check "a suggestions.md in the work tree is refused, not created" \
+    "$([[ $RC -eq 2 && ! -e "$WS/suggestions.md" ]]; echo $?)" "rc=$RC"
+runp "$T" suggest --file "$SG" --url https://example.com/x --reason r --root "$WS"
+check "--root names the root whose private folder is checked" "$RC" "$ERR"
+mkdir -p "$PF/sub"
+runp "$WS" suggest --file "$PF/sub/suggestions.md" --url https://example.com/x2 --reason r
+check "a suggestions.md in a folder below the private folder is refused" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
+: > "$T/elsewhere/suggestions.md"; cp "$SG" "$T/sg.keep"; rm -f "$SG"; ln -s "$T/elsewhere/suggestions.md" "$SG"
+runp "$WS" suggest --file "$SG" --url https://example.com/x3 --reason r
+check "a suggestions.md link that leads out of the private folder is refused" \
+    "$([[ $RC -eq 2 && ! -s "$T/elsewhere/suggestions.md" ]]; echo $?)" "rc=$RC"
+rm -f "$SG"; mv "$T/sg.keep" "$SG"
+printf '%s\n' 'https://example.com/web' > "$T/url.txt"
+printf '%s\n' 'a forum $(touch '"$T"'/pwned) and `touch '"$T"'/pwned2`' > "$T/reason.txt"
+runp "$WS" suggest --file "$SG" --url-file "$T/url.txt" --reason-file "$T/reason.txt"
+check "--url-file and --reason-file: the text is written as it is, nothing in it runs" \
+    "$([[ $RC -eq 0 && ! -e "$T/pwned" && ! -e "$T/pwned2" ]] && grep -qF -- "https://example.com/web -- a forum \$(touch $T/pwned) and \`touch $T/pwned2\`" "$SG"; echo $?)" "rc=$RC $ERR"
+runp "$WS" suggest --file "$SG" --url-file "$T/url.txt" --url https://example.com/z --reason r
+check "--url and --url-file together are refused" "$([[ $RC -eq 2 ]]; echo $?)"
+printf 'a\nb\n' > "$T/reason2.txt"
+runp "$WS" suggest --file "$SG" --url https://example.com/z --reason-file "$T/reason2.txt"
+check "a reason file of two lines is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 printf '%s\n' '# Suggested sources' '' '## Pending Review' '' '## Skipped' '' \
     '- [suggested source] https://example.com/declined -- no thanks (suggested 2026-11-01) -- no (2026-11-02)' > "$SG"
 cp "$SG" "$T/before"
-run suggest --file "$SG" --url https://example.com/declined --reason again
+runp "$WS" suggest --file "$SG" --url https://example.com/declined --reason again
 check "a source declined before (in Skipped) is not suggested again" "$([[ $RC -eq 4 ]] && cmp -s "$SG" "$T/before"; echo $?)"
-run suggest --file "$SG" --url 'https://example.com/a b' --reason r
+runp "$WS" suggest --file "$SG" --url 'https://example.com/a b' --reason r
 check "a URL with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
-run suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
+runp "$WS" suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
 check "a reason of two lines is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)"
 
 echo "TEST: clone-dir"

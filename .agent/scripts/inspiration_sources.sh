@@ -33,17 +33,22 @@
 #       starting `>` (a quote), a code fence or a heading, and a date the
 #       digest already has or one older than its newest visit, so a digest
 #       never becomes a copy of page text and stays newest last.
-#   inspiration_sources.sh suggest --file <target> --url <url> --reason <text>
-#                                  [--date <YYYY-MM-DD>] [--known <registry>]...
+#   inspiration_sources.sh suggest --file <target> (--url <url> | --url-file <file>)
+#                                  (--reason <text> | --reason-file <file>)
+#                                  [--date <YYYY-MM-DD>] [--root <dir>] [--known <registry>]...
 #       Append `- [suggested source] <url> -- <reason> (suggested <date>)`
 #       under the target's `## Pending Review` heading, changing nothing else
 #       in it. The target is a source's digest (`inspiration_<name>_digest.md`,
-#       which must have that heading) or a private `suggestions.md` (created
-#       with Pending Review and Skipped sections when missing). Refuses any
+#       which must have that heading) or a `suggestions.md` in the private
+#       folder of the root of <dir> (default: the current directory; see
+#       private_folder.sh path), created with Pending Review and Skipped
+#       sections when missing, after the dedupe below. Refuses any
 #       other target, and above all a registry (`inspiration_registry.yml`)
 #       or a private list (`private_list`), by name or through a link.
 #       Exit 4, writing nothing, when the target already has the URL (in any
 #       section, Skipped included) or a --known registry already tracks it.
+#       --url-file and --reason-file read the URL and the reason from a file
+#       (one line each): text found on the web never goes on a command line.
 #   inspiration_sources.sh clone-dir --host <host> --repo <owner/repo>
 #       Print the clone's path under the scratchpad: `inspiration/<owner/repo>`
 #       for github.com, `inspiration/<host>/<owner/repo>` for any other host.
@@ -406,17 +411,32 @@ cmd_record_visit() {
 }
 
 cmd_suggest() {
-    local target="" url="" reason="" date="" known=() k
+    local target="" url="" reason="" url_file="" reason_file="" date="" root="" known=() k
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --file) target="${2-}"; shift 2 || die "--file needs a value" ;;
             --url) url="${2-}"; shift 2 || die "--url needs a value" ;;
             --reason) reason="${2-}"; shift 2 || die "--reason needs a value" ;;
+            --url-file) url_file="${2-}"; shift 2 || die "--url-file needs a value" ;;
+            --reason-file) reason_file="${2-}"; shift 2 || die "--reason-file needs a value" ;;
             --date) date="${2-}"; shift 2 || die "--date needs a value" ;;
+            --root) root="${2-}"; shift 2 || die "--root needs a value" ;;
             --known) known+=("${2-}"); shift 2 || die "--known needs a value" ;;
             *) die "suggest: unknown argument '$1'" ;;
         esac
     done
+    # Text found on the web reaches this script in a file, never on a
+    # command line where a shell would run a `$(...)` or backtick in it.
+    if [[ -n "$url_file" ]]; then
+        [[ -z "$url" ]] || die "give --url or --url-file, not both"
+        need_file --url-file "$url_file"
+        url="$(cat -- "$url_file")"
+    fi
+    if [[ -n "$reason_file" ]]; then
+        [[ -z "$reason" ]] || die "give --reason or --reason-file, not both"
+        need_file --reason-file "$reason_file"
+        reason="$(cat -- "$reason_file")"
+    fi
     [[ -n "$target" ]] || die "--file is required"
     [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || die "--url must be one http(s) URL with no blanks"
     [[ -n "$reason" && "$reason" != *$'\n'* && ${#reason} -le 300 ]] || die "--reason must be one line of at most 300 characters"
@@ -444,12 +464,20 @@ cmd_suggest() {
     if [[ "$kind" == digest ]]; then
         need_file --file "$target"
         grep -qE '^## Pending Review[[:space:]]*$' "$target" || die "refused: $target has no '## Pending Review' heading"
-    elif [[ ! -e "$target" ]]; then
-        [[ -d "$(dirname -- "$target")" ]] || die "no folder for $target"
-        (umask 077; printf '# Suggested sources\n\n## Pending Review\n\n## Skipped\n' > "$target")
     else
-        need_file --file "$target"
-        grep -qE '^## Pending Review[[:space:]]*$' "$target" || die "refused: $target has no '## Pending Review' heading"
+        # A suggestions.md lives only in a root's private folder, never in
+        # a work tree where it could be committed.
+        local pf pf_real dir_real
+        pf="$("$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/private_folder.sh" path --dir "${root:-$PWD}")" \
+            || die "refused: no private folder for the root ${root:-$PWD}; a suggestions.md is written only there"
+        pf_real="$(readlink -f -- "$pf")" || die "refused: cannot resolve the private folder $pf"
+        dir_real="$(readlink -f -- "$(dirname -- "$real")" 2>/dev/null)" || dir_real=""
+        [[ -n "$dir_real" && "$dir_real" == "$pf_real" ]] \
+            || die "refused: $target is not in the private folder of the root ${root:-$PWD} ($pf)"
+        if [[ -e "$target" ]]; then
+            need_file --file "$target"
+            grep -qE '^## Pending Review[[:space:]]*$' "$target" || die "refused: $target has no '## Pending Review' heading"
+        fi
     fi
     # Already suggested or decided here, or already tracked: nothing to add.
     local nurl
@@ -458,7 +486,10 @@ cmd_suggest() {
     # under pipefail fails when grep stops early and the producer dies of
     # SIGPIPE, which would read as "not found" and let a duplicate through.
     local found_urls have
-    found_urls="$(grep -oE 'https?://[^[:space:]]+' "$target")" || [[ $? -eq 1 ]] || die "cannot read $target"
+    found_urls=""
+    if [[ -e "$target" ]]; then
+        found_urls="$(grep -oE 'https?://[^[:space:]]+' "$target")" || [[ $? -eq 1 ]] || die "cannot read $target"
+    fi
     have="$(while IFS= read -r u; do if [[ -n "$u" ]]; then norm_url "$u"; fi; done <<< "$found_urls")"
     if grep -qxF -- "$nurl" <<< "$have"; then
         echo "$PROG: $target already has $url (suggested or decided before); nothing written" >&2
@@ -478,6 +509,11 @@ cmd_suggest() {
     # shellcheck disable=SC2064
     trap "rm -f '$text'" EXIT
     printf -- '- [suggested source] %s -- %s (suggested %s)\n' "$url" "$reason" "$date" > "$text"
+    # A new suggestions.md is made only now, after every refusal and the
+    # dedupe, so a refused or duplicate suggestion leaves no file behind.
+    if [[ ! -e "$target" ]]; then
+        (umask 077; printf '# Suggested sources\n\n## Pending Review\n\n## Skipped\n' > "$target") || die "cannot create $target"
+    fi
     replace_with "$target" add_to_section "$target" "## Pending Review" "$text"
 }
 
