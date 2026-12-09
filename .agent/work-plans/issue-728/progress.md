@@ -64,3 +64,13 @@ issue: 728
 - [ ] Add an end-of-run summary step to both skills; keep private-drawn text out of any commit
 - [ ] Add an acceptance test: in a project session each skill commits only to that project's repository
 - [ ] Update `AGENTS.md` line 140 (owner approved 2026-12-09), `start-task` skill text, `worktree_create.sh` comments, and `docs/design.md` (Target to Now, Worktrees text, Decision register row)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 12:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (issue-actions: the six Actions are the issue's own "What to build" plus tests and dependent text; none changes scope)
+**After**: issue-actions
+**Decision**: proceed
+
+Read the Issue Review entry (verdict ready to plan, six open Actions). The AGENTS.md line 140 change was approved by the owner on 2026-12-09 ("yes" to reopening 728 and running it, including the AGENTS.md change to that rule).
