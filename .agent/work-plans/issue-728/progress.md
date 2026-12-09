@@ -340,3 +340,20 @@ Round-1 fixes checked: all five must-fix findings are fixed as described, with t
 - test_worktree_main_root.sh: test_worktree_main_root: 250 passed, 0 failed
 - test_records_sandbox.sh: test_records_sandbox: 143 passed, 0 failed
 - test_skill_paths.sh: test_skill_paths: 314 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 13:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-728 at `1650f905`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round-2 entry's two must-fix findings and the fix diff 1963fd9c..1650f905 (merge_pr.sh, inspiration-tracker SKILL.md, two test files). Both must-fix findings are fixed: a gh failure on the home with the number open in the workspace or the root now exits 1 naming --type workspace or --repo (tested both ways); a research/inspiration-tracker PR in the root's own repository is refused when PJ_HOME_ROOT or PJ_HOME_ERR is set, after the PJ_HOME_SAME branch so the same-origin home case still merges (tested for both). The case-insensitive slug match, the no-origin refusal's home error, the fetch-and-reset of a reused clone ((fetch && reset) || exit 1) and the new worktree_create test introduce no defect found. Rerun by the reviewer: test_merge_pr_skill 244/0, test_worktree_create 135/0, test_merge_pr 187/0; shellcheck --severity=warning merge_pr.sh clean.
+
+### Findings
+- [ ] (suggestion) When the number is open in both the workspace and the root and the home query fails, the refusal names only the workspace and suggests --type workspace; the PR is still refused, nothing merged, so message-only — `.agent/scripts/merge_pr.sh:718-723`
