@@ -388,6 +388,19 @@ printf '# Suggested sources\r\n\r\n## Pending Review\r\n\r\n## Skipped\r\n' > "$
 runp "$WS" suggest --file "$SG" --url https://example.com/crlf --reason r
 check "a CRLF Pending Review heading is found: no second one is written" \
     "$([[ $RC -eq 0 && "$(grep -c '^## Pending Review' "$SG")" -eq 1 ]] && grep -qF 'https://example.com/crlf' "$SG"; echo $?)" "rc=$RC $(cat -A "$SG")"
+# A target readlink cannot resolve is refused, never checked by its
+# unresolved path: here a dangling suggestions.md link in the private folder
+# leads out of it, and readlink fails on it.
+mkdir -p "$T/rl" "$T/elsewhere/new"
+real_readlink="$(command -v readlink)"
+printf '%s\n' '#!/usr/bin/env bash' "case \" \$* \" in *\"\$SHIM_MATCH\"*) exit 1 ;; esac" "exec \"$real_readlink\" \"\$@\"" > "$T/rl/readlink"
+chmod +x "$T/rl/readlink"
+mv "$SG" "$T/sg.keep"; ln -s "$T/elsewhere/new/suggestions.md" "$SG"
+RC=0; (cd "$WS" && HOME="$T/home" PATH="$T/rl:$PATH" SHIM_MATCH="-f -- $SG" \
+    bash "$WS/.agent/scripts/inspiration_sources.sh" suggest --file "$SG" --url https://example.com/rl --reason r 2>"$T/err") || RC=$?
+check "a target readlink cannot resolve is refused, nothing written through the link" \
+    "$([[ $RC -eq 2 && ! -e "$T/elsewhere/new/suggestions.md" ]]; echo $?)" "rc=$RC $(cat "$T/err")"
+rm -f "$SG"; mv "$T/sg.keep" "$SG"
 CK="$T/inspiration_ck_digest.md"
 printf '%s\n' '# Inspiration Digest: ck' '' '## Known Repositories  ' '' '- acct/alpha (first seen 2026-12-01)' '' '## Pending Review' > "$CK"
 printf 'acct/alpha\tfalse\tfalse\nacct/new\tfalse\tfalse\n' > "$T/ck.tsv"

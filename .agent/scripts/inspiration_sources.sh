@@ -644,7 +644,9 @@ cmd_suggest() {
     # The target, and where a link leads, is never a registry or a private list.
     local base real rbase
     base="$(basename -- "$target")"
-    real="$(readlink -f -- "$target" 2>/dev/null || printf '%s' "$target")"
+    # A target that cannot be resolved is refused: its unresolved path
+    # could pass the checks below while a link sends the write elsewhere.
+    real="$(readlink -f -- "$target")" || die "refused: cannot resolve $target"
     rbase="$(basename -- "$real")"
     for b in "$base" "$rbase"; do
         case "$b" in
