@@ -735,27 +735,23 @@ PROGRESS_FILE=""
 # (issue 728): the project's home repository, resolved now, before the
 # issue lookup and any gh call, so a refusal (naming home_repo) leaves
 # nothing behind. Asked from the calling directory when it is under the
-# root, so a root of several distros answers for the caller's distro (from
-# the root itself the adapter refuses, and so does the lookup), else from
-# the root. Every other project worktree reads the root (PROJECT_GIT_DIR is
+# root and of the root's own project, so a root of several distros answers
+# for the caller's distro (from the root itself the adapter refuses, and so
+# does the lookup), else from the root (wt_home_lookup_dir). Every other
+# project worktree reads the root (PROJECT_GIT_DIR is
 # PROJECT_DIR): its origin, slug and repository.
 SKILL_HOME=""
 PROJECT_GIT_DIR="${PROJECT_DIR:-}"
 if [ "$WORKTREE_TYPE" == "project" ] && [ -n "$SKILL_NAME" ] && skill_uses_home_repo "$SKILL_NAME"; then
     # shellcheck source=_resolve_work_plans_dir.sh
     source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
-    _SH_FROM="$PROJECT_DIR"
-    _SH_ROOT_P="$(cd "$PROJECT_DIR" && pwd -P)"
-    _SH_CALLER_P="$(cd "$CALLER_DIR" 2>/dev/null && pwd -P)" || _SH_CALLER_P=""
-    case "$_SH_CALLER_P/" in
-        "$_SH_ROOT_P"/*) _SH_FROM="$CALLER_DIR" ;;
-    esac
+    _SH_FROM="$(wt_home_lookup_dir "$PROJECT_DIR" "$CALLER_DIR")"
     if ! SKILL_HOME="$(records_home_root "$_SH_FROM")" || [ -z "$SKILL_HOME" ]; then
         echo "Error: --skill $SKILL_NAME --type project makes a worktree of the project's home repository, and the home lookup for '$PROJECT_NAME' refused (above). Nothing was made."
         exit 1
     fi
     PROJECT_GIT_DIR="$SKILL_HOME"
-    unset _SH_FROM _SH_ROOT_P _SH_CALLER_P
+    unset _SH_FROM
 fi
 
 # A project root that is not a git repository (issue 503): its repositories

@@ -8,7 +8,7 @@
 #
 # Sources _project_registry.sh. Holds the skill worktree allowlist
 # (is_allowed_skill, skill_worktree_types, skill_worktree_type_ok,
-# skill_uses_home_repo), wt_main_root (the main checkout
+# skill_uses_home_repo, wt_home_lookup_dir), wt_main_root (the main checkout
 # git names for a script's location, issue 585), worktree lookup
 # (find_worktree, find_worktree_by_issue, find_worktree_by_skill), the
 # .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
@@ -62,6 +62,34 @@ skill_uses_home_repo() {
         research|inspiration-tracker) return 0 ;;
     esac
     return 1
+}
+# wt_home_lookup_dir <root> <caller dir>: the directory a project's home
+# lookup (records_home_root) is asked from, printed: the caller's directory
+# when it is under <root> and belongs to <root>'s own project (a root of
+# several distros answers for the caller's distro there; from the root
+# itself the lookup refuses), else <root>. A caller inside a separately
+# registered project under <root> gets <root>, so an explicit --project
+# naming the outer root keeps its answer (issue 728). Needs records_owner
+# (_resolve_work_plans_dir.sh) loaded.
+wt_home_lookup_dir() {
+    local root="$1" caller="$2" rootp callerp owner opath
+    rootp="$(cd "$root" 2>/dev/null && pwd -P)" || rootp=""
+    callerp="$(cd "$caller" 2>/dev/null && pwd -P)" || callerp=""
+    if [ -n "$rootp" ] && [ -n "$callerp" ]; then
+        case "$callerp/" in
+            "$rootp"/*)
+                owner="$(records_owner "$callerp" 2>/dev/null)" || owner=""
+                if [ "${owner%%$'\t'*}" = project ]; then
+                    opath="$(cut -f4 <<< "$owner")"
+                    if [ "$(cd "$opath" 2>/dev/null && pwd -P)" = "$rootp" ]; then
+                        printf '%s\n' "$caller"
+                        return 0
+                    fi
+                fi
+                ;;
+        esac
+    fi
+    printf '%s\n' "$root"
 }
 # is_allowed_skill <name>: succeeds when <name> is on ALLOWED_SKILLS.
 is_allowed_skill() {

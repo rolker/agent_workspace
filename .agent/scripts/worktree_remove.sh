@@ -342,20 +342,18 @@ if [ -n "$PATH_ARG" ]; then
     # Not the root's own repository: for --type project, the project's home
     # repository may be another checkout (issue 728). Its lookup is asked
     # from the root, then from the worktree's own main checkout when that
-    # lies under the root: a root of several distros refuses the lookup
-    # from the root itself and answers from inside a distro's folder, and
-    # the home is always a main checkout under the root (records_home_root).
+    # lies under the root and is of its project (wt_home_lookup_dir): a
+    # root of several distros refuses the lookup from the root itself and
+    # answers from inside a distro's folder, and the home is always a main
+    # checkout under the root (records_home_root).
     # A refusal of both leaves the path refused below.
     if [ "$WORKTREE_TYPE" = "project" ] && { [ -z "$_p_want" ] || [ "$_p_have" != "$_p_want" ]; }; then
         # shellcheck source=_resolve_work_plans_dir.sh
         source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
         _p_froms=("$_p_repo")
-        _p_rootp="$(cd "$_p_repo" 2>/dev/null && pwd -P || true)"
-        if [ -n "$_p_rootp" ] && [ "$(basename "$_p_have")" = ".git" ]; then
-            _p_main="$(dirname "$_p_have")"
-            case "$_p_main" in
-                "$_p_rootp"/*) _p_froms+=("$_p_main") ;;
-            esac
+        if [ "$(basename "$_p_have")" = ".git" ]; then
+            _p_main="$(wt_home_lookup_dir "$_p_repo" "$(dirname "$_p_have")")"
+            [ "$_p_main" = "$_p_repo" ] || _p_froms+=("$_p_main")
         fi
         for _p_from in "${_p_froms[@]}"; do
             if _p_home="$(records_home_root "$_p_from" 2>/dev/null)" && [ -n "$_p_home" ]; then
@@ -368,7 +366,7 @@ if [ -n "$PATH_ARG" ]; then
                 fi
             fi
         done
-        unset _p_home _p_home_want _p_froms _p_from _p_rootp _p_main
+        unset _p_home _p_home_want _p_froms _p_from _p_main
     fi
     if [ -z "$_p_want" ] || [ "$_p_have" != "$_p_want" ]; then
         echo "Error: --path '$PATH_ARG' is not a worktree of the $WORKTREE_TYPE repository ($_p_repo)"

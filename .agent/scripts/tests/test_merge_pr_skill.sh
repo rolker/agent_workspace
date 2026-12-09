@@ -66,6 +66,8 @@ if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
     if [ "$jf" = "mergeable,mergeStateStatus" ]; then
         echo '{"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}'; exit 0
     fi
+    # A repository gh cannot ask (an auth failure): fail_<repo> marks it.
+    [ -f "$GH_FIXTURES_DIR/fail_$(sanitize "$repo")" ] && { echo "HTTP 401: Bad credentials" >&2; exit 1; }
     f="$GH_FIXTURES_DIR/pr_view_$(sanitize "$repo")_${num}.json"
     [ -f "$f" ] && { cat "$f"; exit 0; }
     echo "GraphQL: Could not resolve to a PullRequest with the number of '$num'." >&2
@@ -487,6 +489,127 @@ check "merged" grep -qF -- "pr merge $PR" "$sb/gh_calls.log"
 check "the skill worktree removed" test ! -e "$hwt"
 check "no cleanup warning" bash -c "! grep -q 'Worktree removal failed' <<<\"\$1\"" _ "$out"
 check "local branch deleted in the distro's home repository" bash -c "! git -C '$homeA' show-ref --verify --quiet 'refs/heads/$hbr'"
+
+# A git root with its own origin whose home_repo names another repository
+# under it (famhome, a nested repository with an origin of its own).
+make_git_root_with_home() {  # <sb>
+    local sb="$1"
+    make_home_proj "$sb"
+    make_repo_with_origin "$sb/projects/fam" premote
+    printf 'famhome/\nworktrees/\n' > "$sb/projects/fam/.git/info/exclude"
+    return 0
+}
+
+echo "TEST: a PR number open in the root's repository and in the home repository: refused, and --repo <home> merges the research PR as the project's"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+home="$sb/projects/fam/famhome"; hm_remote="$home.hremote.git"; pj_remote="$sb/projects/fam.premote.git"
+hbr="skill/research-20261209-101010-1"
+hwt="$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1"
+add_worktree "$home" "$hwt" "$hbr" push
+write_pr_fixture "$sb" "$hm_remote" "$hbr"
+write_pr_fixture "$sb" "$pj_remote" feature/issue-9
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 2" test "$rc" -eq 2
+check "says both project repositories" grep -q "is open in the project's repository and in its home repository" <<<"$out"
+check "names --repo" grep -q "Pass --repo <owner/repo>" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+rc=0; out="$(run_merge "$sb" --repo "$hm_remote" --no-roadmap-update 2>&1)" || rc=$?
+check "--repo <home>: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "--repo <home>: banner names the skill" grep -q "Merging PR #$PR (skill research)" <<<"$out"
+check "--repo <home>: merged" grep -qF -- "pr merge $PR -R $hm_remote" "$sb/gh_calls.log"
+check "--repo <home>: reads the project's ci_wait" grep -qF "ci_wait=wait (default: no ci_wait key in .agent/projects.d/fam)" <<<"$out"
+check "--repo <home>: the skill worktree removed" test ! -e "$hwt"
+check "--repo <home>: local branch deleted in the home repository" bash -c "! git -C '$home' show-ref --verify --quiet 'refs/heads/$hbr'"
+: > "$sb/gh_calls.log"
+write_pr_fixture "$sb" "$pj_remote" "$hbr"
+rc=0; out="$(run_merge "$sb" --repo "$pj_remote" --no-roadmap-update 2>&1)" || rc=$?
+check "--repo <the root's own> for a research branch while the home is another: still refused" test "$rc" -eq 1
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: a git root with no origin: a research PR of its home repository is still found and merged"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+git -C "$sb/projects/fam" remote remove origin
+home="$sb/projects/fam/famhome"; hm_remote="$home.hremote.git"
+hbr="skill/inspiration-tracker-20261209-101010-1"
+hwt="$sb/projects/fam/worktrees/skill-fam-inspiration-tracker-20261209-101010-1"
+add_worktree "$home" "$hwt" "$hbr" push
+write_pr_fixture "$sb" "$hm_remote" "$hbr"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "merged" grep -qF -- "pr merge $PR -R $hm_remote" "$sb/gh_calls.log"
+check "the skill worktree removed" test ! -e "$hwt"
+echo "TEST: a git root with no origin and no home of its own: still refused naming the missing origin"
+sb="$(make_sandbox)"
+make_repo_with_origin "$sb/projects/fam" premote
+git -C "$sb/projects/fam" remote remove origin
+echo "fam single_project $sb/projects/fam" >> "$sb/.agent/projects.local"
+write_pr_fixture "$sb" "${sb}.remote.git" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1" test "$rc" -eq 1
+check "names the missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
+
+echo "TEST: a home repository gh cannot ask does not stop a workspace skill PR's merge"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_home_proj "$sb"
+hm_remote="$sb/projects/fam/famhome.hremote.git"
+: > "$sb/gh_fixtures/fail_$(printf '%s' "$hm_remote" | tr '/' '_')"
+wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
+add_worktree "$sb" "$wt" "$SKILL_BR" push
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "warns the home repository was not asked" grep -q "The project's home repository (.*) could not be asked" <<<"$out"
+check "merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
+check "the workspace worktree removed" test ! -e "$wt"
+: > "$sb/gh_calls.log"
+write_pr_fixture "$sb" "$remote" feature/issue-1
+rm -f "$sb/gh_fixtures/pr_view_$(printf '%s' "$remote" | tr '/' '_')_${PR}.json"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "found nowhere: exit 1" test "$rc" -eq 1
+check "found nowhere: shows gh's error for the home repository" grep -q "Bad credentials" <<<"$out"
+
+echo "TEST: a home clone whose origin is the root's own: a research PR is found once and its worktree removed from the home clone"
+sb="$(make_sandbox)"
+make_repo_with_origin "$sb/projects/fam" premote
+pj_remote="$sb/projects/fam.premote.git"
+git clone --quiet "$pj_remote" "$sb/projects/fam/famhome"
+printf 'famhome/\nworktrees/\n' > "$sb/projects/fam/.git/info/exclude"
+mkdir -p "$sb/.agent/project_types/hometype" "$sb/.agent/projects.d"
+: > "$sb/.agent/project_types/hometype/adapter.sh"
+echo "fam hometype $sb/projects/fam" >> "$sb/.agent/projects.local"
+printf 'home_repo=famhome\n' > "$sb/.agent/projects.d/fam"
+printf '#!/usr/bin/env bash\ncase " $* " in *" repos "*) echo "famhome:%s"; exit 0 ;; esac\nexit 1\n' \
+    "$sb/projects/fam/famhome" > "$sb/.agent/scripts/adapter"
+chmod +x "$sb/.agent/scripts/adapter"
+home="$sb/projects/fam/famhome"
+hbr="skill/research-20261209-101010-1"
+hwt="$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1"
+add_worktree "$home" "$hwt" "$hbr" push
+write_pr_fixture "$sb" "$pj_remote" "$hbr"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "no collision" bash -c "! grep -q 'is open in the project' <<<\"\$1\"" _ "$out"
+check "asked once" test "$(grep -c "^pr view $PR -R $pj_remote --json state," "$sb/gh_calls.log")" -eq 1
+check "the skill worktree removed" test ! -e "$hwt"
+check "local branch deleted in the home clone" bash -c "! git -C '$home' show-ref --verify --quiet 'refs/heads/$hbr'"
+
+echo "TEST: wt_home_lookup_dir: the caller's directory only when it is of the root's own project"
+sb="$(make_sandbox)"
+make_home_proj "$sb"
+make_repo_with_origin "$sb/projects/fam/kid" kremote
+echo "kid single_project $sb/projects/fam/kid" >> "$sb/.agent/projects.local"
+lookup_dir() {  # <sb> <root> <caller>
+    (cd "$3" && source "$1/.agent/scripts/_worktree_helpers.sh" && source "$1/.agent/scripts/_resolve_work_plans_dir.sh" \
+        && wt_home_lookup_dir "$2" "$3")
+}
+check "a caller in the root's own home repository: the caller" \
+    test "$(lookup_dir "$sb" "$sb/projects/fam" "$sb/projects/fam/famhome")" = "$sb/projects/fam/famhome"
+check "a caller in a separately registered project under the root: the root" \
+    test "$(lookup_dir "$sb" "$sb/projects/fam" "$sb/projects/fam/kid")" = "$sb/projects/fam"
+check "a caller outside the root: the root" \
+    test "$(lookup_dir "$sb" "$sb/projects/fam" "$sb")" = "$sb/projects/fam"
 
 # ======================================================== other branches ===
 echo "TEST: a branch that is neither an issue nor a skill branch is refused"
