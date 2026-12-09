@@ -423,3 +423,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Checked: issue_re
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round-3 pre-push review approved, 0 must-fix, ship recommended)
+**After**: publish
+**Decision**: publish
+
+Publish part 1 (the read-only records fallback) as its own pull request; part 2 follows on the same issue (step 13).
