@@ -82,14 +82,20 @@ check_date() {  # <date>
     [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "--date must be YYYY-MM-DD, not '$1'"
 }
 
-# Write stdin over <file> through a temporary file beside it, so a failed
-# write leaves the file as it was.
-replace_file() {  # <file>
-    local f="$1" tmp
-    tmp="$(mktemp "$(dirname "$f")/.inspiration_sources.XXXXXX")"
-    if ! cat > "$tmp"; then rm -f "$tmp"; die "cannot write $f"; fi
+# Run <command...> into a temporary file beside <file> and move it over
+# <file> only when the command succeeded, so a failed producer leaves the
+# file as it was. A link is followed: its target is replaced, the link kept.
+replace_with() {  # <file> <command...>
+    local f tmp
+    f="$(readlink -f -- "$1")" || die "cannot resolve $1"
+    shift
+    tmp="$(mktemp "$(dirname -- "$f")/.inspiration_sources.XXXXXX")" || die "cannot write beside $f"
+    if ! "$@" > "$tmp"; then
+        rm -f "$tmp"
+        die "writing $f failed; it is left as it was"
+    fi
     if [[ -e "$f" ]]; then chmod --reference="$f" "$tmp" 2>/dev/null || true; fi
-    mv -f "$tmp" "$f"
+    mv -f "$tmp" "$f" || { rm -f "$tmp"; die "cannot replace $f"; }
 }
 
 # Validate a listing; print its lines (owner/repo TAB fork TAB archived).
@@ -278,7 +284,7 @@ cmd_record_known() {
     if [[ ! -s "$text" ]] && known_names "$digest" >/dev/null; then
         return 0   # nothing new, section present: nothing changes
     fi
-    add_to_section "$digest" "## Known Repositories" "$text" | replace_file "$digest"
+    replace_with "$digest" add_to_section "$digest" "## Known Repositories" "$text"
 }
 
 cmd_last_visit() {
@@ -341,7 +347,7 @@ cmd_record_visit() {
     # shellcheck disable=SC2064
     trap "rm -f '$text'" EXIT
     { printf '### %s\n\n' "$date"; sed -e '/./,$!d' "$summary" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'; } > "$text"
-    add_to_section "$digest" "## Visits" "$text" 1 | replace_file "$digest"
+    replace_with "$digest" add_to_section "$digest" "## Visits" "$text" 1
 }
 
 cmd_suggest() {
@@ -410,7 +416,7 @@ cmd_suggest() {
     # shellcheck disable=SC2064
     trap "rm -f '$text'" EXIT
     printf -- '- [suggested source] %s -- %s (suggested %s)\n' "$url" "$reason" "$date" > "$text"
-    add_to_section "$target" "## Pending Review" "$text" | replace_file "$target"
+    replace_with "$target" add_to_section "$target" "## Pending Review" "$text"
 }
 
 cmd_clone_dir() {
@@ -474,7 +480,11 @@ cmd_register() {
         }
     ' "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
     [[ "$fields" == ok ]] || die "the entry in $entry could not be read"
-    if [[ -e "$registry" ]]; then
+    # Whether the registry exists is decided once, here: every later step
+    # follows this answer, so nothing can see a file a step below creates.
+    local exists=false
+    if [[ -e "$registry" || -L "$registry" ]]; then
+        exists=true
         need_file --registry "$registry"
         grep -qE '^projects:[[:space:]]*$' "$registry" || die "refused: $registry has no 'projects:' key"
         if awk '/^projects:[[:space:]]*$/ { p = 1; next } p && /^[^ #]/ { found = 1 } END { exit !found }' "$registry"; then
@@ -486,19 +496,36 @@ cmd_register() {
     else
         [[ -d "$(dirname -- "$registry")" ]] || die "no folder for $registry"
     fi
-    {
-        if [[ -e "$registry" ]]; then
-            cat "$registry"
-            [[ -z "$(tail -c1 "$registry")" ]] || echo
-        else
-            echo "projects:"
-        fi
-        [[ ! -e "$registry" ]] || echo ""
-        printf '  %s:\n' "$name"
-        sed -e '/^[[:space:]]*$/d' -e 's/^/    /' "$entry"
-    } | {
-        if [[ -e "$registry" ]]; then replace_file "$registry"; else cat > "$registry"; fi
-    }
+    if [[ "$exists" == true ]]; then
+        replace_with "$registry" registry_text true "$registry" "$name" "$entry"
+        return 0
+    fi
+    # A new registry: written whole to a temporary file, then linked into
+    # place, which fails rather than replace a registry made meanwhile.
+    local tmp
+    tmp="$(mktemp "$(dirname -- "$registry")/.inspiration_sources.XXXXXX")" || die "cannot write beside $registry"
+    if ! registry_text false "$registry" "$name" "$entry" > "$tmp"; then
+        rm -f "$tmp"; die "writing $registry failed; nothing written"
+    fi
+    chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$tmp" 2>/dev/null || true
+    if ! ln -- "$tmp" "$registry" 2>/dev/null; then
+        rm -f "$tmp"; die "refused: $registry appeared while it was written; nothing written"
+    fi
+    rm -f "$tmp"
+}
+
+# Print the registry with the entry appended: the existing text (or a new
+# `projects:` key), a blank line, `  <name>:` and the entry's fields.
+registry_text() {  # <exists> <registry> <name> <entry>
+    if [[ "$1" == true ]]; then
+        cat -- "$2" || return 1
+        [[ -z "$(tail -c1 -- "$2")" ]] || echo
+        echo ""
+    else
+        echo "projects:"
+    fi
+    printf '  %s:\n' "$3"
+    sed -e '/^[[:space:]]*$/d' -e 's/^/    /' "$4" || return 1
 }
 
 # --- dispatch ----------------------------------------------------------------

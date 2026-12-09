@@ -98,6 +98,48 @@ run new-repos --digest "$D" --listing "$T/gl.tsv" --filter 'tool'
 check "a nested group path (path_with_namespace) is read and globbed by its last part" \
     "$([[ "$OUT" == "group/sub/tool" ]]; echo $?)" "rc=$RC out=$OUT err=$ERR"
 
+echo "TEST: a failing producer leaves the file as it was"
+# A shim on PATH that, for a call whose arguments hold $SHIM_MATCH, prints
+# the first line of the real tool's output and fails: partial output. With
+# SHIM_MODE=slow it waits 2 seconds, then runs the real tool.
+mkdir -p "$T/bin"
+for tool in awk sed; do
+    real="$(command -v "$tool")"
+    printf '%s\n' '#!/usr/bin/env bash' \
+        "case \" \$* \" in *\"\$SHIM_MATCH\"*)" \
+        "    if [[ \"\${SHIM_MODE:-}\" == slow ]]; then sleep 2; exec \"$real\" \"\$@\"; fi" \
+        "    \"$real\" \"\$@\" | head -n 1; exit 1 ;; esac" \
+        "exec \"$real\" \"\$@\"" > "$T/bin/$tool"
+    chmod +x "$T/bin/$tool"
+done
+shim_run() {  # <match> <args...>
+    local m="$1"; shift
+    RC=0
+    OUT="$(PATH="$T/bin:$PATH" SHIM_MATCH="$m" bash "$S" "$@" 2>"$T/err")" || RC=$?
+    ERR="$(cat "$T/err")"
+}
+cp "$D" "$T/before"
+printf 'acct/delta\tfalse\tfalse\n' > "$T/l2.tsv"
+shim_run textfile= record-known --digest "$D" --listing "$T/l2.tsv" --date 2026-12-10
+check "record-known: a failed producer exits non-zero and leaves the digest byte-identical" \
+    "$([[ $RC -ne 0 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC $(head -3 "$D")"
+shim_run textfile= suggest --file "$D" --url https://example.com/p --reason r
+check "suggest: a failed producer leaves the digest byte-identical" \
+    "$([[ $RC -ne 0 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+mkdir -p "$T/reg"
+printf '%s\n' 'projects:' '  one:' '    type: inspiration' '    repo: a/one' '    description: One' > "$T/reg/inspiration_registry.yml"
+printf '%s\n' 'kind: website' 'url: https://example.org/' 'description: A site' > "$T/reg/e.yml"
+cp "$T/reg/inspiration_registry.yml" "$T/before"
+shim_run 's/^/    /' register --registry "$T/reg/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
+check "register: a failed producer leaves the registry byte-identical" \
+    "$([[ $RC -ne 0 ]] && cmp -s "$T/reg/inspiration_registry.yml" "$T/before"; echo $?)" "rc=$RC"
+mkdir -p "$T/reg/new"
+shim_run 's/^/    /' register --registry "$T/reg/new/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
+check "register: a failed producer creates no registry" \
+    "$([[ $RC -ne 0 && ! -e "$T/reg/new/inspiration_registry.yml" ]]; echo $?)" "rc=$RC"
+check "no temporary file is left beside the targets" \
+    "$([[ -z "$(find "$T" -name '.inspiration_sources.*')" ]]; echo $?)"
+
 echo "TEST: last-visit and record-visit"
 W="$T/inspiration_site_digest.md"
 printf '%s\n' '# Inspiration Digest: site' '' 'Kind: website' 'URL: https://example.org/notes' \
@@ -214,6 +256,19 @@ check "a wrong --confirmed: refused, nothing written" "$([[ $RC -eq 2 && ! -e "$
 run register --registry "$NR_" --name acct --entry-file "$E" --confirmed acct
 check "--confirmed equal to --name: appended (registry created)" \
     "$([[ $RC -eq 0 ]] && grep -qx 'projects:' "$NR_" && grep -qx '  acct:' "$NR_" && grep -qx '      - review loops' "$NR_"; echo $?)" "$ERR"
+# While a new registry is being written it does not exist yet: it appears
+# whole or not at all, so no reader (and no second step of the same
+# write) can find it half made.
+mkdir -p "$T/slow"
+(PATH="$T/bin:$PATH" SHIM_MATCH='s/^/    /' SHIM_MODE=slow \
+    bash "$S" register --registry "$T/slow/inspiration_registry.yml" --name acct --entry-file "$E" --confirmed acct 2>/dev/null) &
+slow_pid=$!
+sleep 1
+early=1; [[ -e "$T/slow/inspiration_registry.yml" ]] || early=0
+wait "$slow_pid"; slow_rc=$?
+check "a new registry does not exist until it is written whole" "$early"
+check "the new registry then starts with projects: and holds the entry" \
+    "$([[ $slow_rc -eq 0 && "$(head -n 1 "$T/slow/inspiration_registry.yml")" == projects: ]] && grep -qx '  acct:' "$T/slow/inspiration_registry.yml"; echo $?)" "rc=$slow_rc"
 cp "$NR_" "$T/before"
 run register --registry "$NR_" --name acct --entry-file "$E" --confirmed acct
 check "a name the registry has is refused" "$([[ $RC -eq 2 ]] && cmp -s "$NR_" "$T/before"; echo $?)"
