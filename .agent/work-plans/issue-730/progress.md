@@ -501,3 +501,21 @@ Each must-fix is fixed by its fix: (1) ENTRY_AWK re-writes every value single-qu
 **Decision**: address
 
 Address round 3's two suggestions before publishing: searchable checks each private topic as a substring of each search term (case-insensitive), with tests; step 7a says suggest takes https only and what to do when it refuses an http:// result.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-730 at `0ccd41c5`
+**Addressed**: Local Review (Pre-Push) at `47abc2fc` (2026-12-09 15:52 -05:00)
+**Commits**: b40a7e65, 0ccd41c5
+
+### Actions
+- [x] `searchable` now finds a private topic or source contained anywhere in a search term, letter case ignored: new `private_folder.sh is-private --within <text>` (exit 0 when a source or topic of the root's list is a substring of the text; a public entry still needs the whole text for exit 3), used by `cmd_searchable` per term; `scan` still covers every root's sources as words. Rule text in `private_research.md` (Searching) updated. Tests: a topic inside a longer phrase, a topic in other case inside a word, a source name inside a longer word (all exit 1), and terms holding no whole topic or source still pass (exit 0); plus six `is-private --within` checks in test_private_folder.sh. The new checks fail on the old code (3 in test_inspiration_sources, 5 in test_private_folder) — `.agent/scripts/inspiration_sources.sh` cmd_searchable, `.agent/scripts/private_folder.sh` is-private
+- [x] Step 7a says `suggest` takes https URLs only (exit 2 for any other, `http://` included), that an `http://` search result is skipped, not upgraded to https, and that the run summary names it; the summary paragraph mentions it too — `.claude/skills/inspiration-tracker/SKILL.md` step 7a
+
+### Checks
+- `bash .agent/scripts/tests/test_inspiration_sources.sh`: `test_inspiration_sources: 196 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
+- `bash .agent/scripts/tests/test_private_folder.sh` (run because `private_folder.sh` changed, beyond the two suites the handoff named): `test_private_folder: 147 passed, 0 failed`
