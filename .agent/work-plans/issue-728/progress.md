@@ -242,3 +242,33 @@ Directions for implement, from the second Plan Review: (1) test that a package w
 - [x] (suggestion) The skill-block error still names $PROJECT_DIR and "its root's own repository" when the check ran on the home repository (Gemini) — `.agent/scripts/worktree_create.sh:963`
 - [x] (suggestion) Home dedup compares checkout paths only; a separate home clone with the root's own origin makes every project PR collide; compare slugs too (Gemini) — `.agent/scripts/merge_pr.sh:477`
 - [x] (suggestion) sitrep_root.sh does not read a project digest in its home repository (stated in design.md); open the follow-up issue so it is tracked (lead) — `.agent/scripts/sitrep_root.sh` (deferred: the host parked the sit-rep project-digest follow-up for the owner; no issue opened, noted in the Implementation entry)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 13:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-728 at `44ec64cd`
+**Addressed**: Local Review (Pre-Push) at `5bb90a81` (2026-12-09 13:01 -05:00)
+**Commits**: bc91c0d1, d2d6ff5f, 63f2c463, 071fcc0e, 4b9dfc6f, b005b4f5, 6ef0a39a, 44ec64cd
+
+### Actions
+- [x] (must-fix) worktree_remove.sh --path on a root of several distros: the home lookup is asked from the root, then from the worktree's own main checkout when it is under the root and of its project (wt_home_lookup_dir); two-distro tests for --path and for a merge from inside the distro (failed 4 checks before the fix) — `.agent/scripts/worktree_remove.sh`
+- [x] (must-fix) --repo for a home skill PR: under --repo a research or inspiration-tracker branch resolves the project and its home, and --repo naming the home's origin merges it as the project's skill PR, cleaned up in the home checkout; collision test then --repo <home> merge test; --repo <root's own> for such a branch while the home is another stays refused — `.agent/scripts/merge_pr.sh`
+- [x] (must-fix) gh_create_pr.sh accepts a repository whose main checkout is the home records_home_root names from it; a scratch clone under the root is still refused; tests from a worktree of a non-git root's home and the home checkout (failed before). The suite now runs the wrapper from an rs_make sandbox (it is a records script now; test_records_sandbox 143/0) — `.agent/scripts/gh_create_pr.sh`
+- [x] (must-fix) inspiration-tracker's shared clones keyed by the entry's owner/repo, and an existing clone whose origin is another repository stops the run; test_skill_paths asserts both and that no clone is keyed by <name> — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (must-fix) both skills run check_private_sources.sh with no file names (every staged file); test_check_private_sources adds a staged leftover caught that way; test_skill_paths asserts no named-files check remains — `.claude/skills/research/SKILL.md`, `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) caller directory vs an explicit --project <outer>: wt_home_lookup_dir uses the caller's directory only when records_owner names the root's own project (worktree_create, merge_pr, worktree_remove); unit test of the three cases — `.agent/scripts/_worktree_helpers.sh`
+- [x] (suggestion) a git root with no origin: the refusal waits until the home is known; a home PR there is merged (test), a root with no origin and no other home is still refused (test) — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) a home origin gh cannot ask no longer stops other merges: a warning when a PR is found elsewhere, gh's error in the not-found message (tests) — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) the merge steps say merge_pr.sh finds a distro's PR only from inside the distro's folder — research step 8, inspiration-tracker step 10
+- [x] (suggestion) inspiration-tracker gives the command that prints a project's home checkout for reading records before step 3; step 4 names the checkout it reads — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) step 8 points at the Committing check, the hook only in the workspace — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) the research chain adds the quoted worktree-relative digest path — `.claude/skills/research/SKILL.md`
+- [x] (suggestion) the skill-block error names the home repository when it was checked; no test (the lookup already checks the home is a repository's top, so the branch is not reachable from a test without a stub) — `.agent/scripts/worktree_create.sh`
+- [x] (suggestion) a home clone sharing the root's origin is asked once; such a skill's PR then runs on the home checkout (test) — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) sitrep_root.sh project digest — `.agent/scripts/sitrep_root.sh` (deferred: the host parked the follow-up for the owner; no issue opened)
+
+docs/design.md Merge gate updated for --repo and an unreachable home.
+
+Suites run, each with bash from the worktree: test_checkpoint_269 43 passed, 0 failed; test_check_private_sources 46/0; test_dispatch_phase 244/0; test_fresh_clone_no_project 26/0; test_gh_create_issue PASS: 98 FAIL: 0; test_gh_create_pr PASS: 131 FAIL: 0; test_merge_pr_gate 259/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 221/0; test_package_issue_loop 238/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_sandbox 143/0; test_records_write_gate 68/0; test_ros2_colcon 1924/0; test_script_tests_hook_scope 524/0; test_sitrep_checks 312/0; test_skill_paths 314/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0; test_worktree_create PASS: 134 FAIL: 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 151/0.
