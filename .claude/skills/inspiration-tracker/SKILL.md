@@ -763,10 +763,19 @@ suggested again), or left undecided (it stays in Pending Review).
 
 A source the owner adds as private (step 11, step 3) is named only in the
 private folder. A public digest records only that its item was settled: the
-line moves to Roadmapped marked "added" (a suggestion) or "followed" (a new
-repository), with the date and without the private name, never "added as
-<name>" or "followed as <name>". The commit check (Committing, step 9) would
-refuse a public digest that names it.
+line is replaced, in Roadmapped, by one of these, a suggestion's and a new
+repository's:
+
+```markdown
+- [suggested source] settled: added (YYYY-MM-DD)
+- [new repository] settled: followed (YYYY-MM-DD)
+```
+
+with the date and without the private name, never "added as <name>" or
+"followed as <name>". Its URL, repository and reason are dropped too, since
+any of them shows which source is tracked privately; a later public run may
+suggest it again, and declining that duplicate is the owner's (step 7a). The
+commit check (Committing, step 9) would refuse a public digest that names it.
 
 Items with existing decisions are shown as a summary at the end.
 
@@ -901,7 +910,7 @@ sections (Roadmapped, Skipped, or Deferred). A `[suggested source]` line or an
 account's new repository the owner said yes to goes through the add flow
 (step 11) first and moves to Roadmapped as "added as <name>" or "followed as
 <name>", or, for a source added as private, as "added" or "followed" with no
-name (step 7); a no moves it to Skipped with the date; an undecided one stays. Commit the update, with the roadmap
+name, URL or reason (the settled line of step 7); a no moves it to Skipped with the date; an undecided one stays. Commit the update, with the roadmap
 file when step 8 changed it (see Committing, below), with the message
 `docs: record inspiration-tracker decisions for <name>`.
 

@@ -477,6 +477,18 @@ printf '%s\n' 'projects:' '  qc:' '    kind: website' '    url: "https://example
 run suggest --file "$PU" --url https://example.com/qc --reason dup --known "$QC"
 check "a quoted registry url with an inline comment is found as tracked" "$([[ $RC -eq 4 ]] && cmp -s "$PU" "$T/before"; echo $?)" "rc=$RC"
 
+echo "TEST: a settled line of a private add"
+SD="$T/settled/inspiration_pub_digest.md"; mkdir -p "$T/settled"
+printf '%s\n' '# Inspiration Digest: pub' '' '## Pending Review' '' '## Roadmapped' '' \
+    '- [suggested source] settled: added (2026-12-09)' '- [new repository] settled: followed (2026-12-09)' '' '## Skipped' > "$SD"
+cp "$SD" "$T/before"
+printf '%s\n' 'https://example.org/fresh' > "$T/settled/u"; printf '%s\n' 'a reason' > "$T/settled/r"
+run suggest --file "$SD" --url-file "$T/settled/u" --reason-file "$T/settled/r" --date 2026-12-10
+check "suggest still adds a new URL beside settled lines" \
+    "$([[ $RC -eq 0 ]] && grep -qxF -- '- [suggested source] https://example.org/fresh -- a reason (suggested 2026-12-10)' "$SD"; echo $?)" "rc=$RC $ERR"
+check "the settled lines are kept as written, with no URL" \
+    "$([[ "$(grep -c 'settled: ' "$SD")" -eq 2 ]] && ! grep 'settled: ' "$SD" | grep -q 'https\?:'; echo $?)"
+
 echo "TEST: the skill passes web text in files"
 SKILL="$SCRIPT_DIR/../../../.claude/skills/inspiration-tracker/SKILL.md"
 check "SKILL.md never passes --url or --reason on a command line" \
@@ -520,6 +532,13 @@ check "Searching the web covers step 1 and step 11, and asks before searching th
     "$(grep -qF 'in this step, in the empty-registry menu (step 1) and in the add flow' "$SKILL" \
         && grep -qF 'Terms you chose always go through' "$SKILL" \
         && grep -qF 'search only when he says yes to searching them anyway' "$SKILL"; echo $?)"
+# A source added as private leaves a settled line with no URL or reason.
+SETTLED="$(grep -E '^- \[(suggested source|new repository)\] settled: ' "$SKILL")"
+check "the settled lines of a private add carry only the date" \
+    "$([[ "$(wc -l <<< "$SETTLED")" -eq 2 ]] && ! grep -qE 'https?:|<name>|<url>| -- ' <<< "$SETTLED" \
+        && grep -qxF -- '- [suggested source] settled: added (YYYY-MM-DD)' <<< "$SETTLED" \
+        && grep -qxF -- '- [new repository] settled: followed (YYYY-MM-DD)' <<< "$SETTLED"; echo $?)" "$SETTLED"
+check "the settled line drops the URL and reason" "$(grep -qF 'Its URL, repository and reason are dropped too' "$SKILL"; echo $?)"
 
 check "step 7a: only a run the owner started searches; a dispatched run makes no search" \
     "$(grep -qF 'unattended run makes no search' "$SKILL" && ! grep -qF 'Optional, and only in a run the owner started' "$SKILL"; echo $?)"
