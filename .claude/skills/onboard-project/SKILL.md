@@ -648,12 +648,17 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 ```
 
 Each line is `<name>:<path>`; offer only the names whose path is the top
-of its own git repository (`git -C <path> rev-parse --show-toplevel`
-prints `<path>` itself). On some roots `repos` also lists plain folders
-(a `ros2_colcon` root on the bootstrap route, set up from `bootstrap.yaml`
-rather than the manifest tool, lists every folder in a layer's `src`), and the home lookup refuses a name that resolves only to plain
-folders, so such a name is not offered; say which were left out and
-why. On other roots a plain folder is not listed at all, and a root of several distros lists only
+of its own git repository, compared as physical paths, as the home
+lookup compares them, so a path through a symbolic link is not wrongly
+left out: `(cd <path> && pwd -P)` and
+`(cd "$(git -C <path> rev-parse --show-toplevel)" && pwd -P)` print the
+same folder. `repos` can also list plain folders: a `ros2_colcon` root
+lists every folder in a layer's `src` that lies inside some git
+repository (the root's own, when the root is one), on either route (the
+tool route or the bootstrap route). The home lookup
+refuses a name that resolves only to plain folders, so such a name is
+not offered; say which were left out and why. A folder inside no git
+repository is not listed at all, and a root of several distros lists only
 the distro of the folder the command runs from (from the root itself
 the adapter refuses: run it from inside one distro's folder). When
 `repos` fails or lists nothing (the repositories are not cloned yet),

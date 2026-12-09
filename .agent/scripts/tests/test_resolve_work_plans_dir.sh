@@ -440,6 +440,13 @@ test_records_owner() {
         "$(cat "$skill")"
     assert_not_contains "onboard-project no longer cds before sourcing" \
         '(cd <distro-folder> && source "$WS_ROOT/' "$(cat "$skill")"
+    # Its offer of home_repo names compares physical paths, as
+    # _wpd_is_git_top does, so a path through a link is not left out.
+    assert_contains "onboard-project compares the top check's paths physically" \
+        '`(cd "$(git -C <path> rev-parse --show-toplevel)" && pwd -P)`' "$(cat "$skill")"
+    ln -s "$t/other" "$t/otherlink"
+    assert_eq "that check holds for a repository's top reached through a link" \
+        "$(cd "$t/otherlink" && pwd -P)" "$(cd "$(git -C "$t/otherlink" rev-parse --show-toplevel)" && pwd -P)"
 
     # An inherited GIT_DIR / GIT_WORK_TREE (the workspace's) does not
     # redirect the lookups' git calls, and stays set for the caller.
