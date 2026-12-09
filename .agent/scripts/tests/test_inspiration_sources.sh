@@ -69,6 +69,12 @@ check "a new repository is reported, a new fork and archived one are not" \
     "$([[ "$OUT" == "acct/gamma"$'\n'"acct/beta-two" ]]; echo $?)" "$OUT"
 run new-repos --digest "$D" --listing "$L" --filter 'beta-*'
 check "the glob matches the name after the owner" "$([[ "$OUT" == "acct/beta-two" ]]; echo $?)" "$OUT"
+mkdir -p "$T/cwd"; : > "$T/cwd/beta-file"; : > "$T/cwd/zzz"
+RC=0; OUT="$(cd "$T/cwd" && bash "$S" new-repos --digest "$D" --listing "$L" --filter 'beta-*' 2>"$T/err")" || RC=$?
+check "a glob is not expanded against the files of the cwd" "$([[ $RC -eq 0 && "$OUT" == "acct/beta-two" ]]; echo $?)" "rc=$RC out=$OUT"
+RC=0; OUT="$(cd "$T/cwd" && bash "$S" new-repos --digest "$D" --listing "$L" --filter '*' 2>"$T/err")" || RC=$?
+check "'*' in a folder holding files still matches every name" \
+    "$([[ $RC -eq 0 && "$OUT" == "acct/gamma"$'\n'"acct/beta-two" ]]; echo $?)" "rc=$RC out=$OUT"
 run new-repos --digest "$D" --listing "$L" --filter 'include-forks'
 check "include-forks reports the fork (not the archived one)" \
     "$([[ "$OUT" == *acct/fork2* && "$OUT" != *acct/arch2* ]]; echo $?)" "$OUT"

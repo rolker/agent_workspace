@@ -211,8 +211,11 @@ cmd_new_repos() {
     done
     [[ -n "$digest" ]] || die "--digest is required"
     need_file --listing "$listing"
-    local forks=false archived=false globs=()
-    for tok in $filter; do
+    local forks=false archived=false globs=() toks=()
+    # Split on blanks with read -a, never an unquoted expansion: a glob such
+    # as `beta-*` must reach the match below, not the files of the cwd.
+    read -r -a toks <<< "$filter"
+    for tok in "${toks[@]+"${toks[@]}"}"; do
         case "$tok" in
             include-forks) forks=true ;;
             include-archived) archived=true ;;
