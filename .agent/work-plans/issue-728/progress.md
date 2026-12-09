@@ -405,3 +405,33 @@ Earlier deferred suggestions listed in the PR body (home accepted only with a `.
 - [x] (suggestion) Home-repo acceptance assumes the common git dir is <main>/.git; a --separate-git-dir home passes records_home_root but is refused here (same assumption in worktree_remove.sh) — `.agent/scripts/gh_create_pr.sh:179` (deferred: a --separate-git-dir home is not a layout records_home_root's callers or worktree_create.sh make; out of this issue's scope)
 - [x] (suggestion) Two runs tracking the same repo share one scratchpad clone and can fetch/reset it under each other, so UPSTREAM_SHA may not match the surveyed tree — `.claude/skills/inspiration-tracker/SKILL.md:230` (deferred: two concurrent tracker runs on one repo is a rare race; serializing the shared clone needs a lock design of its own)
 - [x] (suggestion) Project digest name is inspiration_<name>_digest.md, the plan says inspiration_<name>.md; align the plan or the skill — `.claude/skills/inspiration-tracker/SKILL.md:83`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #741 at `d6380e40`
+**Addressed**: Local Review at `7377e01` (2026-12-09 13:48 -05:00)
+**Commits**: 59cca07a, 73f8d3e2, 07a56c93, d6380e40
+
+### Actions
+- [x] (must-fix) A refused home lookup no longer lets a workspace or root PR of the same number merge: it stops as a gh failure on the home does, naming --type workspace or --repo; a project with no home at all (records_home_root's "sets no home_repo" refusal) is exempt, and a malformed settings file stops the merge with exit 2 before any repository is asked. Tests: test_merge_pr_skill.sh (refused lookup on a distro root vs a workspace PR, adapter failure vs a root PR, home with no origin, no-home project still merges); test_merge_pr_gate.sh cw-project-bad now expects the settings refusal — `.agent/scripts/merge_pr.sh:706`
+- [x] (must-fix) worktree_enter.sh and worktree_remove.sh --skill take a research or inspiration-tracker project worktree only of the home repository the caller's directory resolves to (new wt_find_skill_worktree in _worktree_helpers.sh); when that lookup refuses and the worktrees are of several repositories, they refuse (exit 1, naming each). design.md's worktree section says so. Test: test_merge_pr_skill.sh, a two-distro root with distro B's worktree newer: enter/remove from distro A take A's, from the root they refuse, and with one repository's left they take it — `.agent/scripts/worktree_enter.sh:268`
+- [x] (must-fix) The clone origin check reads the origin with extract_gh_slug (host anchored) instead of the unanchored sed. Test: test_skill_paths.sh checks the block's text, that no unanchored `github\.com[:/]` strip is left, and that extract_gh_slug gives no slug for notgithub.com and github.com.evil.example URLs — `.claude/skills/inspiration-tracker/SKILL.md:223`
+- [x] (suggestion) --separate-git-dir home — `.agent/scripts/gh_create_pr.sh:179` (deferred: a --separate-git-dir home is not a layout records_home_root's callers or worktree_create.sh make; out of this issue's scope)
+- [x] (suggestion) Shared scratchpad clone race — `.claude/skills/inspiration-tracker/SKILL.md:230` (deferred: two concurrent tracker runs on one repo is a rare race; serializing the shared clone needs a lock design of its own)
+- [x] (suggestion) The plan now names the project digest inspiration_<name>_digest.md, as the skill does — `.agent/work-plans/issue-728/plan.md:23`
+
+### Suites run (each on its own, final state)
+- test_merge_pr_skill.sh: 276 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_merge_pr.sh: 187 passed, 0 failed
+- test_merge_pr_root_resolution.sh: 6 passed, 0 failed
+- test_worktree_remove.sh: 151 passed, 0 failed
+- test_worktree_enter_stderr.sh: 35 passed, 0 failed
+- test_worktree_create.sh: PASS 135, FAIL 0
+- test_worktree_main_root.sh: 250 passed, 0 failed
+- test_skill_paths.sh: 321 passed, 0 failed
+- test_project_registry.sh 429/0, test_dispatch_phase.sh 244/0, test_plan_correlation.sh 18/0, test_precommit_hook_path.sh 30/0, test_review_code_convergence.sh 54/0, test_ros2_colcon.sh 1924/0, test_script_tests_hook_scope.sh 524/0, test_sitrep_checks.sh 312/0, test_triage_reviews_integration.sh 70/0, test_user_tier_guard.sh 72/0, test_validate_workspace_stale.sh 126/0, test_project_documents.sh 204/0, test_records_sandbox.sh 143/0, test_package_issue_loop.sh 238/0, test_checkpoint_269.sh 43/0, test_records_write_gate.sh 68/0 (passed/failed)
+- The new tests were checked to fail against the pre-fix scripts (merge_pr.sh: 10 failures; worktree_enter.sh/worktree_remove.sh: 9 failures).
