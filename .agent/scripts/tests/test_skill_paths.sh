@@ -1070,14 +1070,13 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
 # command), the `Full pass:` record field, the step heading "The full pass
 # again", the trial worktree's name `trial-merge-issue`, and the
 # `**Addressed**: host full pass` form. dispatch_phase.sh's handoff is
-# pinned by test_dispatch_phase.sh. design.md's change log keeps its
-# history, so only the text before "## Change log" is read; its Review loop
-# and Merge gate are also pinned positively.
+# pinned by test_dispatch_phase.sh. design.md's Review loop and Merge
+# gate are also pinned positively.
 has "$WS_ROOT/docs/design.md" "design.md: the review loop and the merge gate say the host runs no local pass (issue 696)" \
     'The host runs no full local pre-commit pass, before the push or before the merge (owner, 2026-12-04, issue 696' \
     'The workspace is on `never` with no local pass before the merge (issue 696)'
 host_pass_markers() {  # <file>: prints the markers of the host's full pass it holds
-    sed '/^## Change log/,$d' "$1" | tr '\n' ' ' | tr -s ' ' \
+    tr '\n' ' ' < "$1" | tr -s ' ' \
         | grep -oE 'pre-commit run|\.venv/bin/pre-commit|Full pass:|The full pass again|trial-merge-issue|\*\*Addressed\*\*: host full pass' \
         | sort -u | paste -sd, -
 }
