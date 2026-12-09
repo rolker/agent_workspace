@@ -240,3 +240,13 @@ The revision answers the first review's findings 1, 2, 3, 6 and 7 at code level,
 - [ ] Settle the copy's read through `issue_checkout_guard` from a package worktree, and test it.
 - [ ] Give the merged-PR lookup `-R` and a defined outcome when there is no GitHub repository.
 - [ ] Use one output shape for `records_ref_file`. Fix the Prior Art and principle names.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review: part 1 is coherent and mergeable on its own; its must-fix is in part 2 only, which is planned again at the plan checkpoint after part 1 merges)
+**After**: plan
+**Decision**: proceed
+
+Implement part 1 only (plan steps 1-7), as the first pull request, "Part of #520". Directions for part 1 from the second Plan Review: (a) issue_checkout_guard refuses to read the copy from a package worktree: allow it or say so, with a test; (b) the merged-PR lookup through gh takes -R from issue_repo.sh, with a defined result when there is no GitHub repository; (c) records_ref_file prints one output shape; (d) fix the stale plan text (Prior Art's -x trailer claim, principle names in the self-check). Part 2's must-fix (every timeline writer still writes progress.md; the owner's merge is a Checkpoint, not a Merge entry) and its worktree-lookup should-fix are left for the part 2 plan revision.
