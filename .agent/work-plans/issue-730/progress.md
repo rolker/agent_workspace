@@ -145,3 +145,13 @@ Sound structure: entry kinds, the tested script and the suggestion step answer e
 - [ ] Fix the GitLab curl host to `<host>` and the probe count.
 - [ ] Regenerate `script_reference.md` with its generator; check the suite mapping.
 - [ ] State in the self-check what `register --confirmed` does and does not guarantee; pair private `register` with `private_folder.sh add source`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict needs-work, six must-fix; first host revise)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review, all six must-fix and the watch item. Host decisions, open to the owner's veto: (D10) new-repository reports leave out forks and archived repositories by default, an entry's filter can include them; (D11) no committed suggestions file: public suggestions in the run summary and the digest's Pending Review, private ones in the private folder's suggestions.md; (finding 3) a repository picked from a GitLab or Gitea/Forgejo account is surveyed through plain git (clone by its https URL, origin checked against the full URL, history and diffs from git), with no gh calls. Open with the owner: whether following an account on any other host as a website page is acceptable for the first version.
