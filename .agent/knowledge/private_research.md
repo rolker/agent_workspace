@@ -85,8 +85,19 @@ default; `brainstorm`'s context does not include it, and the sit-rep reads only 
 A private source's name, URL and interest areas, and a private topic, never go into a web search or
 any other request that leaves this machine. A search for new sources (the inspiration tracker's
 step 7a) uses only public entries; suggestions drawn from a private source come only from what the
-run already read of it. An item the private list does not record as public, and that is not in a
-public registry, counts as private here, and a list that cannot be read stops the search.
+run already read of it.
+
+This is the one definition of what counts as private for a search; the skills and the design refer
+to it. An entry counts as private when `private_folder.sh is-private` says so (exit 0) or does not
+answer it as public: an entry with no answer on the list (exit 1) is public only when the root's
+public registry has an entry of that name, since a public source's answer is its registry entry. An
+entry answered public (exit 3) is searchable. Exit 2 (a list that cannot be read) stops the search.
+The search terms themselves are checked too: a term that is a private topic or source, or that
+names a private source anywhere in it, stops the search. `inspiration_sources.sh searchable`
+applies this rule (exit 0 search, 1 counts as private, 2 stop); when in doubt, no search.
+
+A private website is fetched with `curl`, straight from this machine to the site, never through a
+hosted fetch tool, which would send its URL to a third party.
 
 ## Writing public text
 

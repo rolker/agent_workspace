@@ -57,6 +57,16 @@
 #       --url-file and --reason-file read the URL and the reason from a file
 #       (one line each): text found on the web never goes on a command line.
 #       The URL must pass the URL allowlist below.
+#   inspiration_sources.sh searchable [--root <dir>] [--registry <public registry> --name <name>] [--terms-file <file>]
+#       Whether a web search may use an entry or search terms, by the rule in
+#       .agent/knowledge/private_research.md (Searching): exit 0 it may, 1
+#       the entry or a term counts as private (no search), 2 stop (a private
+#       list that cannot be read). <name> by private_folder.sh is-private:
+#       0 private, 3 public, 1 (no answer) public only when the public
+#       registry has an entry named <name>, 2 stop. Each line of the terms
+#       file is checked with is-private (a private topic or source by name)
+#       and the whole file with private_folder.sh scan (a private source
+#       named anywhere in it).
 #   inspiration_sources.sh check-url --url-file <file>
 #       Exit 0 when the file's one line passes the URL allowlist, 2 when not:
 #       the check before the skill pastes a URL into a command.
@@ -91,8 +101,9 @@
 #   A value that passes is safe to paste into a command; the skill
 #   single-quotes it anyway.
 #
-# Exit: 0 done, 1 none found (last-visit), 2 a usage error or a refusal,
-#       4 already suggested or tracked (suggest), 10 baseline (new-repos).
+# Exit: 0 done, 1 none found (last-visit) or counts as private (searchable),
+#       2 a usage error, a refusal or a stop, 4 already suggested or tracked
+#       (suggest), 10 baseline (new-repos).
 #
 # Run the tests: bash .agent/scripts/tests/test_inspiration_sources.sh
 
@@ -699,6 +710,63 @@ cmd_suggest() {
     replace_with "$target" add_to_section "$target" "## Pending Review" "$text"
 }
 
+cmd_searchable() {
+    local registry="" name="" terms="" root="" pfs rc keys line
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --registry) registry="${2-}"; shift 2 || die "--registry needs a value" ;;
+            --name) name="${2-}"; shift 2 || die "--name needs a value" ;;
+            --terms-file) terms="${2-}"; shift 2 || die "--terms-file needs a value" ;;
+            --root) root="${2-}"; shift 2 || die "--root needs a value" ;;
+            *) die "searchable: unknown argument '$1'" ;;
+        esac
+    done
+    [[ -n "$name" || -n "$terms" ]] || die "give --name, --terms-file or both"
+    root="${root:-$PWD}"
+    pfs="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/private_folder.sh"
+    if [[ -n "$name" ]]; then
+        [[ -n "$registry" ]] || die "--name needs --registry (the root's public registry)"
+        rc=0; "$pfs" is-private --dir "$root" "$name" || rc=$?
+        case "$rc" in
+            0) echo "$PROG: $name counts as private: no search" >&2; exit 1 ;;
+            3) ;;
+            1)  # No answer on the list: public only by its public registry entry.
+                keys=""
+                if [[ -e "$registry" ]]; then
+                    need_file --registry "$registry"
+                    keys="$(registry_keys "$registry")" || die "cannot read $registry"
+                fi
+                if ! grep -qxF -- "$name" <<< "$keys"; then
+                    echo "$PROG: $name is neither answered public nor in the public registry: it counts as private, no search" >&2
+                    exit 1
+                fi ;;
+            *) die "the private list of $root cannot be read (is-private exit $rc): stop" ;;
+        esac
+    fi
+    if [[ -n "$terms" ]]; then
+        need_file --terms-file "$terms"
+        # Each term against the private topics (and sources) by name...
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            line="${line%$'\r'}"
+            [[ -n "${line//[[:space:]]/}" ]] || continue
+            rc=0; "$pfs" is-private --dir "$root" "$line" || rc=$?
+            case "$rc" in
+                0) echo "$PROG: a search term is on the private list: no search" >&2; exit 1 ;;
+                1|3) ;;
+                *) die "the private list of $root cannot be read (is-private exit $rc): stop" ;;
+            esac
+        done < "$terms"
+        # ...and against every private source named anywhere in a term.
+        rc=0; "$pfs" scan < "$terms" > /dev/null || rc=$?
+        case "$rc" in
+            0) ;;
+            1) echo "$PROG: a search term names a private source: no search" >&2; exit 1 ;;
+            *) die "the private lists cannot be read (scan exit $rc): stop" ;;
+        esac
+    fi
+    return 0
+}
+
 cmd_check_url() {
     local url_file="" url
     while [[ $# -gt 0 ]]; do
@@ -825,9 +893,10 @@ case "$sub" in
     last-visit) cmd_last_visit "$@" ;;
     record-visit) cmd_record_visit "$@" ;;
     suggest) cmd_suggest "$@" ;;
+    searchable) cmd_searchable "$@" ;;
     check-url) cmd_check_url "$@" ;;
     clone-dir) cmd_clone_dir "$@" ;;
     register) cmd_register "$@" ;;
     -h|--help) usage ;;
-    *) die "unknown subcommand '$sub' (new-repos, record-known, last-visit, record-visit, suggest, check-url, clone-dir, register)" ;;
+    *) die "unknown subcommand '$sub' (new-repos, record-known, last-visit, record-visit, suggest, searchable, check-url, clone-dir, register)" ;;
 esac

@@ -12,6 +12,7 @@
 # also reads the skill's step 7a, which must pass web text to `suggest` in
 # files, never inside quotes on a command line.
 # covers: .claude/skills/inspiration-tracker/SKILL.md
+# covers: .agent/knowledge/private_research.md docs/design.md
 #
 # Run: bash .agent/scripts/tests/test_inspiration_sources.sh
 
@@ -315,6 +316,39 @@ check "a URL with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 runp "$WS" suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
 check "a reason of two lines is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)"
 
+echo "TEST: searchable (what counts as private for a web search)"
+# The rule of .agent/knowledge/private_research.md, Searching: is-private 0
+# private, 3 public, 1 public only with a public registry entry, 2 stop;
+# search terms are checked against the private topics and sources.
+SR="$T/sr/inspiration_registry.yml"; mkdir -p "$T/sr"
+printf '%s\n' 'projects:' '  tracked:' "    url: 'https://example.org/t'" '  hush:' "    url: 'https://example.org/h'" > "$SR"
+printf '%s\n' 'source hush' 'topic secret plans' 'public openthing' > "$PF/private_list"
+for c in 'tracked 0 a public registry entry with no answer on the list' \
+         'hush 1 a public registry entry the list holds as private' \
+         'stray 1 an entry neither answered public nor in the public registry' \
+         'openthing 0 an entry the list answers as public'; do
+    read -r n want what <<< "$c"
+    runp "$WS" searchable --registry "$SR" --name "$n"
+    check "searchable: $what: exit $want" "$([[ $RC -eq $want ]]; echo $?)" "rc=$RC $ERR"
+done
+runp "$WS" searchable --registry "$T/sr/none/inspiration_registry.yml" --name tracked
+check "searchable: no public registry yet: an unanswered entry counts as private" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC $ERR"
+printf '%s\n' 'review loops' 'skills architecture' > "$T/terms"
+runp "$WS" searchable --terms-file "$T/terms"
+check "searchable: public search terms: exit 0" "$RC" "$ERR"
+printf '%s\n' 'review loops' 'Secret Plans' > "$T/terms"
+runp "$WS" searchable --terms-file "$T/terms"
+check "searchable: a term that is a private topic stops the search (exit 1)" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC $ERR"
+printf '%s\n' 'tools like hush for review' > "$T/terms"
+runp "$WS" searchable --terms-file "$T/terms"
+check "searchable: a term naming a private source stops the search (exit 1)" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC $ERR"
+check "searchable: the refusal does not print the private name" "$([[ "$ERR" != *hush* ]]; echo $?)" "$ERR"
+chmod 000 "$PF/private_list"
+runp "$WS" searchable --registry "$SR" --name tracked
+check "searchable: a list that cannot be read stops (exit 2)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC $ERR"
+chmod 600 "$PF/private_list"
+rm -f "$PF/private_list"
+
 printf '# Suggested sources\r\n\r\n## Pending Review\r\n\r\n## Skipped\r\n' > "$SG"
 runp "$WS" suggest --file "$SG" --url https://example.com/crlf --reason r
 check "a CRLF Pending Review heading is found: no second one is written" \
@@ -375,6 +409,18 @@ check "SKILL.md never passes --url or --reason on a command line" \
     "$(! grep -nE -- '--(url|reason) ' "$SKILL" >/dev/null; echo $?)" "$(grep -nE -- '--(url|reason) ' "$SKILL")"
 check "SKILL.md's suggest calls use --url-file and --reason-file" \
     "$([[ "$(grep -c -- 'suggest --file' "$SKILL")" -ge 2 && "$(grep -c -- '--url-file "<url file>" --reason-file "<reason file>"' "$SKILL")" -eq "$(grep -c -- 'suggest --file' "$SKILL")" ]]; echo $?)"
+
+echo "TEST: the private rules are stated once"
+DESIGN="$SCRIPT_DIR/../../../docs/design.md"
+PRK="$SCRIPT_DIR/../../knowledge/private_research.md"
+check "private_research.md defines what counts as private for a search" \
+    "$(grep -qF 'This is the one definition of what counts as private for a search' "$PRK"; echo $?)"
+check "SKILL.md step 7a refers to it and runs searchable, with no rule of its own" \
+    "$(grep -qF 'defined once, in `private_research.md` (Searching)' "$SKILL" && grep -qF 'inspiration_sources.sh" searchable' "$SKILL" \
+        && ! grep -qE 'does not answer as public|counts as private here' "$SKILL"; echo $?)"
+check "design.md refers to it" "$(grep -qF '`.agent/knowledge/private_research.md` (Searching)' "$DESIGN"; echo $?)"
+check "a private website is fetched only with curl (step 6a and private_research.md)" \
+    "$(grep -qF 'a private one only with `curl`' "$SKILL" && grep -qF 'A private website is fetched with `curl`' "$PRK"; echo $?)"
 
 echo "TEST: --help"
 run --help

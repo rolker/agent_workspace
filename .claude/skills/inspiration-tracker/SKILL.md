@@ -593,8 +593,19 @@ Auto-classify items matching `domain_patterns` as "domain-specific — probably 
 
 ### 6a. Website: a dated visit
 
-Website entries only. Fetch the page (the web-fetch tool, or `curl -fsS`) and
-read the previous visit:
+Website entries only. Fetch the page. A public website may be fetched with the
+web-fetch tool or `curl`; a private one only with `curl`, straight from this
+machine to the site, never through a hosted fetch tool, which would send its
+URL to a third party (`private_research.md`, Searching). The entry's `url`
+passed register's allowlist and is pasted single-quoted; `-L` follows a
+redirect:
+
+```bash
+PAGE="$(mktemp)"
+curl -fsSL --max-time 60 -o "$PAGE" '<url>' && echo "page: $PAGE" || { echo "STOP: the page did not load" >&2; rm -f "$PAGE"; }
+```
+
+Then read the previous visit:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
@@ -606,7 +617,8 @@ does not exist yet, or records no visit); exit 2 is an error and stops the
 check. Compare what
 the page shows now with that summary: new posts, releases, a change of
 direction, anything that bears on the entry's `interest_areas`. A page that
-fails to load stops the check; nothing is recorded.
+fails to load stops the check; nothing is recorded. The page file the block
+printed is removed once the summary is written.
 
 Write the new summary, a few plain sentences about what the page shows and
 what changed since the last visit, to a scratch file with the file-writing
@@ -759,10 +771,21 @@ adds none, and never calls `register`.
 A private source's name, URL and interest areas, and a private topic, never go
 into a web search or any other request that leaves this machine. Suggestions
 drawn from a private source come only from what the run already read: the
-links on its pages or in its repository, and its own text. An entry that
-`private_folder.sh is-private` does not answer as public (exit 3) or that is
-not in the public registry counts as private here; exit 2 stops this step.
-When in doubt, no search.
+links on its pages or in its repository, and its own text. What counts as
+private for a search is defined once, in `private_research.md` (Searching);
+`searchable` applies it. Before a search, check the entry whose interest
+areas it uses, and the search terms written one per line to a scratch file
+with the file-writing tool:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+"$WS_ROOT/.agent/scripts/inspiration_sources.sh" searchable --root "<root>" \
+    --registry "<home checkout or worktree>/<records>/inspiration_registry.yml" \
+    --name '<name>' --terms-file "<terms file>"
+```
+
+Exit 0: search with those terms. Exit 1: the entry or a term counts as
+private, so no search. Exit 2 stops this step. When in doubt, no search.
 
 A URL and a reason come from the web, so they never go on a command line,
 where a `$(...)` or a backtick in them would run. Write the URL to one file

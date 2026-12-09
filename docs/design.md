@@ -1404,9 +1404,9 @@ later.
   the private folder's `suggestions.md`, never committed). Nothing joins a tracked list without the
   owner's yes for that source: the registry is written only through the add flow, and a dispatched or
   unattended run adds none. A declined suggestion is kept as declined and not suggested again.
-  A web search for sources uses only public entries: a private source's name, URL and interest
-  areas never leave the machine, and its suggestions come only from what the run already read
-  (`.agent/knowledge/private_research.md`).
+  A web search for sources never carries a private item; what counts as private for a search, and
+  how a private source's suggestions are found without one, is defined in
+  `.agent/knowledge/private_research.md` (Searching).
 - **The owner gets summaries.** Agents read the digests. A run the owner starts, of either skill, ends
   with a summary for him, and he gets one whenever he asks: what is new and what it means for the
   root's work, not a list of sources. A summary that draws on a private item stays in the conversation
