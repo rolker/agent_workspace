@@ -2567,6 +2567,191 @@ test_worktree_create_package_root_outside_git_repo_not_git_refused() {
         "$(git -C "$proj/layers/main/l1_ws/src/pkg_a" worktree list --porcelain | grep -c '^worktree ')"
 }
 
+# ---- the home lookup, records_home_root (issue 726) ----
+
+# records_home_root <dir> in sandbox <sb>, with the records helper copied in
+# beside the dispatcher and the stub toolchain first on PATH.
+home_of() {  # <sb> <dir>
+    local sb="$1" dir="$2"
+    cp "$REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/.agent/scripts/"
+    # shellcheck disable=SC1091 # a sandbox copy, sourced in a subshell
+    (cd "$sb" && export ROS_ROOT_DIR="$sb/rosroot" && PATH="$sb/bin:$PATH" \
+        COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        && source "$sb/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$dir")
+}
+
+test_tool_records_home_root() {
+    echo "TEST: records_home_root on a distro-dirs tool root (make_tool_root fakefox): home_repo resolved through repos, every miss refused"
+    local sb root out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox)"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "unset on a non-git root: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names home_repo" "'toolsys' sets no home_repo" "$out"
+    assert_contains "the refusal says how to set it" "project_setting.sh set toolsys home_repo=<repo>" "$out"
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a from the root: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_a from the root: the core checkout" "$root/fakefox/core/src/pkg_a" "$out"
+    printf 'home_repo=pkg_x\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_x: refused (rc)" "1" "$rc"
+    assert_contains "the refusal lists the names repos printed" "lists: pkg_u pkg_a pkg_b pkg_c." "$out"
+    mkdir -p "$root/fakefox/core/src/pkg_x"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "a plain folder pkg_x is not listed: still refused (rc)" "1" "$rc"
+    assert_contains "the refusal says a non-repository folder is not listed" "A folder git does not see as a repository is not listed" "$out"
+}
+
+test_tool_records_home_root_two_distros() {
+    echo "TEST: records_home_root on a root of two distros (make_tool_root fakefox fakefox2): refused from the root, the calling directory's distro from inside one"
+    local sb root out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    root="$(make_tool_root "$sb" fakefox fakefox2)"
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/toolsys"
+    rc=0; out="$(home_of "$sb" "$root" 2>&1)" || rc=$?
+    assert_eq "from the root: refused (rc)" "1" "$rc"
+    assert_contains "the adapter's several-distros message is passed on" "holds several distros" "$out"
+    assert_contains "and the lookup's own line follows" "home_repo=pkg_a, but" "$out"
+    # list resolves from the root: the line cannot resolve there, and a
+    # second line points to the check from inside one distro's folder.
+    cp "$REAL_ROOT/.agent/scripts/project_setting.sh" "$sb/.agent/scripts/"
+    out="$(cd "$sb" && PATH="$sb/bin:$PATH" COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        bash "$sb/.agent/scripts/project_setting.sh" list toolsys 2>&1)" || true
+    assert_contains "list from the root: not resolved" "# home_repo: not resolved: " "$out"
+    assert_contains "list from the root: says why the line cannot resolve" \
+        "# home_repo: list resolves from the root, which holds several distros, so this line cannot resolve here" "$out"
+    assert_contains "list from the root: points to the check from a distro folder" \
+        "cd $root/<distro> && records_home_root" "$out"
+    rc=0; out="$(home_of "$sb" "$root/fakefox2" 2>&1)" || rc=$?
+    assert_eq "from inside fakefox2: exit 0" "0" "$rc"
+    assert_eq "from inside fakefox2: that distro's checkout" "$root/fakefox2/core/src/pkg_a" "$out"
+}
+
+test_records_home_root_bootstrap_route() {
+    echo "TEST: records_home_root on the bootstrap route (make_colcon_project): a name in two layers is refused with both paths; a unique one resolves"
+    local sb proj out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 --git pkg_c pkg_a
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a in two layers: refused (rc)" "1" "$rc"
+    assert_contains "names the count" "home_repo=pkg_a names 2 repositories" "$out"
+    assert_contains "lists the l1 path" "$proj/layers/main/l1_ws/src/pkg_a" "$out"
+    assert_contains "lists the l2 path" "$proj/layers/main/l2_ws/src/pkg_a" "$out"
+    printf 'home_repo=pkg_c\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_c: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_c: the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
+    # An inherited GIT_DIR (the sandbox's own repository) does not reach
+    # the adapter run or the lookup's git calls.
+    git -C "$sb" init --quiet
+    rc=0; out="$(export GIT_DIR="$sb/.git" GIT_WORK_TREE="$sb"; home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "with GIT_DIR set: exit 0" "0" "$rc"
+    assert_eq "with GIT_DIR set: still the l2 checkout" "$proj/layers/main/l2_ws/src/pkg_c" "$out"
+}
+
+test_records_home_root_plain_folder_not_counted() {
+    echo "TEST: records_home_root: a plain folder in one layer and a repository of the same name in another is the repository, not 'names 2'"
+    local sb proj out rc
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 pkg_a pkg_p
+    # A git-backed root: repos lists every folder inside it, plain ones too.
+    git -C "$proj" init --quiet
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_a, plain in l2: exit 0" "0" "$rc"
+    assert_eq "home_repo=pkg_a, plain in l2: the l1 repository" "$proj/layers/main/l1_ws/src/pkg_a" "$out"
+    printf 'home_repo=pkg_p\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_p, only a plain folder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is not a repository's top" \
+        "home_repo=pkg_p resolves to $proj/layers/main/l2_ws/src/pkg_p, which is not the top of its own git repository" "$out"
+    # Plain folders of the name in two layers: the refusal names each.
+    mkdir -p "$proj/layers/main/l1_ws/src/pkg_q" "$proj/layers/main/l2_ws/src/pkg_q"
+    printf 'home_repo=pkg_q\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "home_repo=pkg_q, plain in two layers: refused (rc)" "1" "$rc"
+    assert_contains "the refusal counts them" "home_repo=pkg_q names 2 folders, and none is the top of its own git repository" "$out"
+    assert_contains "the refusal names the l1 folder" "$proj/layers/main/l1_ws/src/pkg_q" "$out"
+    assert_contains "the refusal names the l2 folder" "$proj/layers/main/l2_ws/src/pkg_q" "$out"
+}
+
+test_records_home_root_adapter_failure_named() {
+    echo "TEST: records_home_root when repos fails (setup not run): the refusal repeats the adapter's reason, and project_setting.sh list shows it"
+    local sb out rc line
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    make_colcon_project "$sb" >/dev/null
+    printf 'home_repo=pkg_a\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$sb/projects/tiered" 2>&1)" || rc=$?
+    assert_eq "repos fails: refused (rc)" "1" "$rc"
+    line="$(grep -m1 '^ERROR: records_home_root: ' <<< "$out" || true)"
+    assert_contains "the refusal line says repos failed" "home_repo=pkg_a, but" "$line"
+    assert_contains "the refusal line carries the adapter's reason" "run: adapter setup" "$line"
+    cp "$REAL_ROOT/.agent/scripts/project_setting.sh" "$sb/.agent/scripts/"
+    out="$(cd "$sb" && PATH="$sb/bin:$PATH" COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        bash "$sb/.agent/scripts/project_setting.sh" list tiered 2>&1)" || true
+    line="$(grep -m1 '^# home_repo: ' <<< "$out" || true)"
+    assert_contains "list: not resolved" "# home_repo: not resolved: home_repo=pkg_a, but" "$line"
+    assert_contains "list: the adapter's reason is shown" "run: adapter setup" "$line"
+}
+
+test_records_home_root_symlink_outside_root_refused() {
+    echo "TEST: records_home_root: a repository in a layer's src that is a symbolic link to a checkout outside the root is refused"
+    local sb proj out rc ext
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    populate_layer "$proj" l2 --git pkg_c
+    ext="$sb/elsewhere/pkg_s"
+    mkdir -p "$ext"
+    git -C "$ext" init --quiet
+    ln -s "$ext" "$proj/layers/main/l2_ws/src/pkg_s"
+    printf 'home_repo=pkg_s\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a link to outside the root: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it lies outside the root" "outside the root" "$out"
+    assert_contains "the refusal names where it lies" "$(cd "$ext" && pwd -P)" "$out"
+    # A link that stays under the root is still the checkout it reaches.
+    ln -s "$proj/layers/main/l1_ws/src/pkg_b" "$proj/layers/main/l2_ws/src/pkg_l"
+    printf 'home_repo=pkg_l\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a link inside the root: exit 0" "0" "$rc"
+}
+
+test_records_home_root_linked_worktree_refused() {
+    echo "TEST: records_home_root: a linked worktree at the home_repo path is refused (the home is the repository's main checkout)"
+    local sb proj out rc src
+    sb="$(make_sandbox)"
+    make_toolchain_stubs "$sb"
+    proj="$(make_colcon_project "$sb")"
+    populate_layer "$proj" l1 --git pkg_a pkg_b
+    src="$proj/layers/main/l1_ws/src/pkg_b"
+    echo b > "$src/README.md"
+    git -C "$src" add README.md
+    git -C "$src" -c user.name=t -c user.email=t@t commit --quiet -m init
+    mkdir -p "$proj/layers/main/l2_ws/src"
+    git -C "$src" worktree add --quiet -b wt "$proj/layers/main/l2_ws/src/pkg_w"
+    printf 'home_repo=pkg_w\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "a linked worktree: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is a linked worktree" "which is a linked worktree" "$out"
+    printf 'home_repo=pkg_b\n' > "$sb/.agent/projects.d/tiered"
+    rc=0; out="$(home_of "$sb" "$proj" 2>&1)" || rc=$?
+    assert_eq "its main checkout: exit 0" "0" "$rc"
+    assert_eq "its main checkout: the path" "$src" "$out"
+}
+
 TOOL_SKIPPED=0
 LOCALE_SKIPPED=0
 
@@ -6281,6 +6466,11 @@ test_build_stops_on_failure
 test_test_continues_past_failures
 test_repos_lists_packages_across_layers
 test_repos_unconfigured_fails
+test_records_home_root_bootstrap_route
+test_records_home_root_plain_folder_not_counted
+test_records_home_root_adapter_failure_named
+test_records_home_root_symlink_outside_root_refused
+test_records_home_root_linked_worktree_refused
 test_scope_for_pr_nested_package
 test_worktree_repos_requires_qualified_issue
 test_worktree_repos_requires_layer_and_packages
@@ -6328,6 +6518,8 @@ mr_test test_tool_test_over_the_resolved_layers
 mr_test test_tool_validate
 mr_test test_tool_validate_pytest_timeout
 mr_test test_tool_repos_pin_and_worktree_verbs
+mr_test test_tool_records_home_root
+mr_test test_tool_records_home_root_two_distros
 mr_test test_worktree_env_names_unbuilt_lower_layers
 mr_test test_tool_package_worktree
 mr_test test_tool_layers_read_once_per_call

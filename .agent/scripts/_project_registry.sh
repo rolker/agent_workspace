@@ -108,7 +108,7 @@
 #   .agent/project_types/<type>/unused_settings (_project_type_unused_setting).
 #   Today ros2_colcon lists build and test (colcon owns them; it reads
 #   install), and single_project lists bootstrap_url, source, source_ref,
-#   source_path, pytest_timeout and test_layer_timeout.
+#   source_path, pytest_timeout, test_layer_timeout and home_repo.
 # - a key a project of the type can never be registered with (the type
 #   reads it, but its adapter refuses it) is refused by register_project.sh
 #   --set before anything is written: each type lists such keys with the
@@ -222,6 +222,19 @@
 #     test_suite_grace      seconds, 1 to 70, the command gets after TERM
 #                           before KILL. Unset: 10. Every type reads the
 #                           test_suite_* keys (the check, not the adapter).
+#     home_repo             the project's home repository (issue 726): the
+#                           repository that holds its project-wide records
+#                           (a research digest, say), named by its folder
+#                           name inside the project as `adapter repos`
+#                           lists it ([A-Za-z0-9][A-Za-z0-9._-]*; never
+#                           owner/repo or a URL). Checked for form only at
+#                           `set`. Set alone, outside the records keys; on
+#                           a parent root, per instance. Unset, the root's
+#                           own checkout is the home when the root is a git
+#                           repository and not a linked worktree. Resolved
+#                           by records_home_root
+#                           (_resolve_work_plans_dir.sh). single_project
+#                           never reads it (its checkout is its home).
 # - records combinations (docs/design.md, Worktrees Target): valid are
 #   (project, project), (project, untracked), (outside, untracked),
 #   (outside, repo); refused are (outside, project), (project, repo),
@@ -926,7 +939,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace home_repo "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1210,6 +1223,17 @@ _project_file_value_error() {
             [ "$key" = test_suite_grace ] && ts_max=70
             if ! [[ "$value" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$value" -gt "$ts_max" ]; then
                 echo "$key must be a whole number of seconds from 1 to $ts_max, got '$value'"
+                return 1
+            fi
+            ;;
+        home_repo)
+            # A repository's folder name inside the project, as `adapter
+            # repos` lists it: the registry's name grammar, so no '/', no
+            # '..' anywhere (as parent= and default_instance=), no leading
+            # '.', blank, owner/repo or URL. Checked for form only: the
+            # repositories may not be cloned yet (issue 726).
+            if ! _project_matches_in_c "$value" '^[A-Za-z0-9][A-Za-z0-9._-]*$' || [[ "$value" == *..* ]]; then
+                echo "home_repo must be the repository's folder name inside the project, as \`adapter repos\` lists it ([A-Za-z0-9][A-Za-z0-9._-]*: no '/', no '..', no owner/repo, no URL), got '$value'"
                 return 1
             fi
             ;;

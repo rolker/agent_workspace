@@ -631,6 +631,60 @@ user chose decide later for the roadmap in 3c this run. With
 `roadmap=none` there is none. When the lookup refuses the setting (exit
 2), there is none until it is fixed: say so.
 
+**d. Home repository** (`home_repo`) — "Which of this project's
+repositories holds its project-wide records (a research digest, say)?"
+Ask only when `<settings-name>`'s type is not `single_project` (its own
+checkout is its home, and `set` refuses the key there), its path is not a
+git repository's main checkout (not the top of a git repository, or a linked
+worktree), and `home_repo` has no recorded value. At a parent root
+`<settings-name>` is the chosen instance, as in b and c: the key is set
+per instance. A root that is itself a repository's main checkout is its
+own home while the key is unset, so the question is not asked there. First
+list the names:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+"$WS_ROOT/.agent/scripts/adapter" --project <settings-name> repos
+```
+
+Each line is `<name>:<path>`; offer only the names whose path is the top
+of its own git repository, compared as physical paths, as the home
+lookup compares them, so a path through a symbolic link is not wrongly
+left out: `(cd <path> && pwd -P)` and
+`(cd "$(git -C <path> rev-parse --show-toplevel)" && pwd -P)` print the
+same folder. `repos` can also list plain folders: a `ros2_colcon` root
+lists every folder in a layer's `src` that lies inside some git
+repository (the root's own, when the root is one), on either route (the
+tool route or the bootstrap route). The home lookup
+refuses a name that resolves only to plain folders, so such a name is
+not offered; say which were left out and why. A folder inside no git
+repository is not listed at all, and a root of several distros lists only
+the distro of the folder the command runs from (from the root itself
+the adapter refuses: run it from inside one distro's folder). When
+`repos` fails or lists nothing (the repositories are not cloned yet),
+say so and offer decide later; `set` still takes a name typed by the
+user, since it checks the form only.
+
+- **A name**: stored with
+  `"$WS_ROOT/.agent/scripts/project_setting.sh" set <settings-name> home_repo=<name>`.
+  `set` refuses anything but a folder name (no `/`, no `owner/repo`, no
+  URL) and says why; show its message as printed. Then run
+  `"$WS_ROOT/.agent/scripts/project_setting.sh" list <settings-name>` and
+  show its `# home_repo:` line: the resolved path, or why it is not
+  resolved (the name listed twice, say), with the reason as printed.
+  `list` resolves from the root, so on a root of several distros the line
+  always shows the adapter's refusal (the root holds several distros);
+  that says nothing about the name. There, run the lookup itself from
+  inside one distro's folder, and show what it prints: the resolved
+  path, or its refusal as printed (it refuses what `list` would, a
+  linked worktree or a link outside the root included). It sources the
+  helper before the `cd`, so a `$WS_ROOT` of `.` still names the
+  workspace's folder:
+  `(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && cd <distro-folder> && records_home_root)`.
+- **Decide later**: nothing stored; project-wide records have no home
+  for this project until it is set, and the question comes back on the
+  next run.
+
 When a setting changed, run the audit again (step 2's command): severities
 follow `instructions`, the records checks follow the records settings, and
 the roadmap's ignore check follows `roadmap`.

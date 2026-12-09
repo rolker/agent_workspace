@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/_resolve_work_plans_dir.sh
-# Summary: Resolve an issue's work-plans directory, and the records gate (records_path, records_dir) every records read and write passes
+# Summary: Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root)
 # Sourced: yes
 #
 # Source this file from other scripts:
@@ -95,6 +95,62 @@
 #     records_path --write.
 #   records_file <N> plan|progress [<dir>]
 #     records_dir + /plan.md or /progress.md, through records_path.
+#   records_owner [<dir>]
+#     THE ownership step (issue 726): which project, if any, owns <dir>
+#     (default .). The workspace is the scripts folder's grandparent (as
+#     the adapter dispatcher finds it, no git needed) and its registry is
+#     read from registry_main_checkout. In order:
+#       - <dir> under a registered root or its worktrees= folder
+#         (registry_resolve_session_dir; registered roots first, so a root
+#         inside the workspace tree, git or not, is the project's):
+#         prints "project\t<name>\t<type>\t<path>";
+#       - <dir> in a checkout sharing the scripts' git common dir:
+#         "workspace\t<dir's git top>";
+#       - a linked worktree whose main checkout git does not name
+#         (registry_main_checkout_fallback): refuses (1), saying no registry
+#         was found from it;
+#       - otherwise "none\t<dir's git top>" (not registered); refuses (1)
+#         when <dir> is not a directory or is in no git repository.
+#     Returns 2 when the registry has errors or its helpers are not loaded.
+#   records_home_root [<dir>]
+#     THE home lookup (issue 726): the checkout that holds project-wide
+#     records (a research digest, say) for <dir>. workspace or none: the
+#     git top records_owner printed. project: a parent root goes to its
+#     default instance (registry_default_instance, as the dispatcher does);
+#     the instance's home_repo setting (project_file_get) is resolved
+#     through `<main>/.agent/scripts/adapter --project <instance> --from
+#     <dir> repos` (--from the instance's root when <dir> belongs to the
+#     parent root: its path, a folder under it, or its worktrees= folder,
+#     so every such call gets the same answer): the one line of that
+#     name. A root of several distros uses the calling directory's
+#     checkout (from the root itself the adapter refuses, and so does
+#     this). Unset home_repo: the
+#     instance's path when it is the top of a git repository and not a
+#     linked worktree. A listed path that is not the top of its own
+#     repository (a plain folder) is not counted. Refuses (1,
+#     stderr naming home_repo and `project_setting.sh set <instance>
+#     home_repo=<repo>`), never falling back to the root: unset and the
+#     root not the top of a git repository, or a linked worktree (a
+#     single_project root there is told to register the repository's main
+#     checkout, since it never reads home_repo); the adapter fails; no
+#     line or several lines have the name; the path is not the top of its
+#     own repository (several such folders are each named); the adapter
+#     prints the name with no path;
+#     the path resolves (symbolic links followed) outside the root, or
+#     the root itself cannot be resolved for that comparison; the
+#     path is a linked worktree, not the repository's main checkout. When
+#     the adapter fails, its stderr is passed on and its first ERROR line
+#     is repeated in the refusal. The adapter run is the main checkout's
+#     (as background_checks.sh runs it), so a change made on a branch to
+#     an adapter (the settings it accepts included) is seen by this lookup
+#     only once it is merged into the main checkout.
+#     Returns 2 when the registry or the settings file is unreadable.
+#     The per-issue records_root is unchanged by it.
+#   Both run in a subshell with GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and
+#   GIT_COMMON_DIR unset (as _project_document_git does), so an inherited
+#   one does not redirect their git calls or the adapter run, and with
+#   CDPATH unset, so an exported one does not turn a relative <dir> into
+#   a folder elsewhere.
 # Callers: resolve_work_plans_dir (rules 2 and 2b), progress_append.sh,
 # review_progress.sh (round and persist build the path; sources, findings,
 # check, plan-sha and cold-read gate the path they are given),
@@ -331,8 +387,21 @@ _wpd_existing_dir() {
 }
 
 # The workspace's own scripts folder, for the refusal below to tell a
-# workspace issue's worktree command from a project issue's.
-_WPD_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+# workspace issue's worktree command from a project issue's. CDPATH is
+# unset for the cd: with it exported, a relative source path could go to a
+# folder of that name elsewhere, and cd would print it into the capture.
+_WPD_SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+
+# The registry helpers, for records_owner and records_home_root (issue 726).
+# Sourced only when not loaded yet (the guard _ci_wait_setting.sh uses), so
+# a caller that already sourced them does not read them twice; a copy of
+# this file without its neighbour (a test sandbox) still loads, and the two
+# functions then refuse.
+if ! declare -F registry_resolve_session_dir >/dev/null 2>&1 \
+        && [ -f "$_WPD_SCRIPT_DIR/_project_registry.sh" ]; then
+    # shellcheck source=_project_registry.sh
+    source "$_WPD_SCRIPT_DIR/_project_registry.sh"
+fi
 
 _wpd_checkout_is_issue() {
     local top="${1:-}" issue="${2:-}" branch="" def=""
@@ -531,6 +600,297 @@ records_file() {
     esac
     rdir=$(records_dir "$issue" "$dir") || return 1
     records_path "$rdir/$kind.md" "$dir"
+}
+
+# The workspace checkout these scripts belong to, found the way the adapter
+# dispatcher finds it (the scripts folder's grandparent, no git needed), and
+# the checkout that holds its registry (registry_main_checkout: the main
+# checkout of a linked worktree).
+_wpd_workspace_root() {
+    dirname "$(dirname "$_WPD_SCRIPT_DIR")"
+}
+
+# The two lookups below run with git's location variables cleared, as
+# _project_document_git does: an inherited GIT_DIR or GIT_WORK_TREE (set in
+# a git hook, say) would make every git call answer for that repository, and
+# records_owner would then say "workspace". Each runs in a subshell that
+# unsets them (GIT_INDEX_FILE and GIT_COMMON_DIR too), so the registry
+# helpers' git calls and the adapter run see none either; neither sets a
+# variable its caller reads. CDPATH is unset there too: with it exported,
+# `cd <relative dir>` can go to a folder of that name elsewhere and print
+# its path, which would land in the physical path captured from it.
+
+# THE ownership step (issue 726): which project, if any, owns <dir>.
+records_owner() (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR CDPATH
+    _wpd_records_owner "$@"
+)
+
+_wpd_records_owner() {
+    local dir="${1:-.}" abs ws main entry rc=0 fallback=0 top common scommon
+    if ! declare -F registry_resolve_session_dir >/dev/null 2>&1; then
+        echo "ERROR: records_owner: the registry helpers ($_WPD_SCRIPT_DIR/_project_registry.sh) are not loaded" >&2
+        return 2
+    fi
+    abs=$(cd "$dir" 2>/dev/null && pwd -P) || {
+        echo "ERROR: records_owner: '$dir' is not a directory" >&2
+        return 1
+    }
+    ws=$(_wpd_workspace_root)
+    main=$(registry_main_checkout "$ws")
+    registry_main_checkout_fallback "$ws" && fallback=1
+    # Registered roots first, as registry_derive_type_from_dir orders them:
+    # a root (git or not) inside the workspace tree is the project's.
+    if [ "$fallback" -eq 0 ]; then
+        entry=$(registry_resolve_session_dir "$main" "$abs") || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            echo "ERROR: records_owner: the registry $(registry_file "$main") has errors (above); fix it first" >&2
+            return 2
+        fi
+        if [ "$rc" -eq 0 ]; then
+            printf 'project\t%s\n' "$entry"
+            return 0
+        fi
+    fi
+    top=$(git -C "$abs" rev-parse --show-toplevel 2>/dev/null) || top=""
+    if [ -n "$top" ]; then
+        # An empty answer (git failed) is no common dir, never `cd ""`,
+        # which succeeds and stays put.
+        common=$(cd "$abs" && c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && cd "$c" 2>/dev/null && pwd -P) || common=""
+        scommon=$(cd "$_WPD_SCRIPT_DIR" && c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && cd "$c" 2>/dev/null && pwd -P) || scommon=""
+        if [ -n "$common" ] && [ "$common" = "$scommon" ]; then
+            printf 'workspace\t%s\n' "$top"
+            return 0
+        fi
+    fi
+    if [ "$fallback" -eq 1 ]; then
+        {
+            echo "ERROR: records_owner: no registry was found from this linked worktree ($ws): git names no main checkout for it (a linked worktree of a checkout made with git clone --separate-git-dir), so which project owns $abs cannot be told."
+            echo "  Run from the workspace's main checkout."
+        } >&2
+        return 1
+    fi
+    if [ -z "$top" ]; then
+        echo "ERROR: records_owner: '$abs' is under no registered project root, not in the workspace, and in no git repository" >&2
+        return 1
+    fi
+    printf 'none\t%s\n' "$top"
+}
+
+# The refusal records_home_root prints: what went wrong, then how to set it.
+_wpd_home_refuse() {
+    local inst="$1"
+    shift
+    {
+        echo "ERROR: records_home_root: $*"
+        echo "  Name the project's home repository (the folder name \`adapter --project $inst repos\` lists):"
+        echo "    .agent/scripts/project_setting.sh set $inst home_repo=<repo>"
+    } >&2
+    return 1
+}
+
+# Whether <path> is the top of its own git repository (physical paths).
+_wpd_is_git_top() {
+    local p top
+    p=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+    top=$(git -C "$p" rev-parse --show-toplevel 2>/dev/null) || return 1
+    top=$(cd "$top" 2>/dev/null && pwd -P) || return 1
+    [ "$top" = "$p" ]
+}
+
+# Whether <path> is a linked worktree: its git dir is not its common dir
+# (physical paths). A main checkout, also one made with
+# `git clone --separate-git-dir`, is not. 0 linked, 1 not linked, 2 when
+# git cannot tell (a caller refuses then: a failure never reads as "not
+# linked"). The two dirs are resolved from inside <path> without
+# --path-format, which git older than 2.31 lacks: either may print
+# relative to <path>. An empty answer is a failure, never `cd ""`.
+_wpd_is_linked_worktree() {
+    local gitdir common
+    gitdir=$(cd "$1" 2>/dev/null && git rev-parse --git-dir 2>/dev/null) && [ -n "$gitdir" ] &&
+        gitdir=$(cd "$1" && cd "$gitdir" 2>/dev/null && pwd -P) &&
+        common=$(cd "$1" && git rev-parse --git-common-dir 2>/dev/null) && [ -n "$common" ] &&
+        common=$(cd "$1" && cd "$common" 2>/dev/null && pwd -P) || return 2
+    [ "$gitdir" != "$common" ]
+}
+
+# THE home lookup (issue 726): the checkout that holds project-wide records.
+records_home_root() (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR CDPATH
+    _wpd_records_home_root "$@"
+)
+
+_wpd_records_home_root() {
+    local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
+    local repo out line lname lpath names="" paths="" count=0 hit="" plain="" nplain=0
+    local errf err why hitp rootp lrc from
+    owner=$(_wpd_records_owner "$dir") || return $?
+    kind=${owner%%$'\t'*}
+    if [ "$kind" != project ]; then
+        printf '%s\n' "${owner#*$'\t'}"
+        return 0
+    fi
+    IFS=$'\t' read -r kind name type path <<< "$owner"
+    abs=$(cd "$dir" 2>/dev/null && pwd -P) || abs="$dir"
+    ws=$(_wpd_workspace_root)
+    main=$(registry_main_checkout "$ws")
+    # A parent root goes to its default instance, as the dispatcher does.
+    inst=$(registry_default_instance "$main" "$name") || return $?
+    if [ "$inst" != "$name" ]; then
+        ientry=$(registry_lookup "$main" "$inst") || rc=$?
+        [ "$rc" -eq 2 ] && return 2
+        [ "$rc" -eq 0 ] || { echo "ERROR: records_home_root: instance '$inst' of '$name' is not registered" >&2; return 1; }
+        type=$(cut -f1 <<< "$ientry")
+        path=$(cut -f2 <<< "$ientry")
+    fi
+    rc=0
+    repo=$(project_file_get "$main" "$inst" home_repo) || rc=$?
+    if [ "$rc" -eq 2 ]; then
+        echo "ERROR: records_home_root: the settings file $(project_file_path "$main" "$inst") is invalid (run: project_setting.sh check $inst)" >&2
+        return 2
+    fi
+    if [ "$rc" -ne 0 ]; then
+        # Unset, the root stands in when it is a repository's main
+        # checkout: the top of a git repository and not a linked worktree
+        # (the home is never a linked worktree, whether home_repo names it
+        # or the root stands in for it).
+        if _wpd_is_git_top "$path"; then
+            lrc=0
+            _wpd_is_linked_worktree "$path" || lrc=$?
+            if [ "$lrc" -eq 1 ]; then
+                printf '%s\n' "$path"
+                return 0
+            fi
+            if [ "$lrc" -eq 2 ]; then
+                echo "ERROR: records_home_root: git could not tell whether the root $path of '$inst' is a linked worktree (git rev-parse --git-dir / --git-common-dir failed there), so it cannot stand in as the home repository" >&2
+                return 1
+            fi
+            # A single_project project never reads home_repo (and set
+            # refuses it there), so its refusal says what it can do instead.
+            if [ "$type" = single_project ]; then
+                echo "ERROR: records_home_root: '$inst' is registered at $path, a linked worktree; a single_project project's home is its own checkout, and it must be the repository's main checkout. home_repo is not read for a single_project project: register the project at its main checkout instead." >&2
+                return 1
+            fi
+            _wpd_home_refuse "$inst" "'$inst' sets no home_repo, and its root $path is a linked worktree, not the repository's main checkout, so it cannot stand in as the home repository"
+            return
+        fi
+        if [ "$type" = single_project ]; then
+            echo "ERROR: records_home_root: '$inst' is registered at $path, which is not the top of a git repository; a single_project project's home is its own checkout, and it must be a repository's main checkout. home_repo is not read for a single_project project: register the project at the top of its git repository instead (or make $path one with git init)." >&2
+            return 1
+        fi
+        _wpd_home_refuse "$inst" "'$inst' sets no home_repo, and its root $path is not the top of a git repository, so it has no home repository"
+        return
+    fi
+    # Name to path through the adapter's repos verb (the layout is the
+    # adapter's), run from the main checkout as background_checks.sh does,
+    # with --from the calling directory: a root of several distros uses
+    # the calling directory's, and from the root itself the adapter
+    # refuses. Called from any folder that belongs to a parent root (its
+    # path, a folder under it outside every instance, or its worktrees=
+    # folder: records_owner named the parent, not an instance), --from is
+    # the default instance's root instead, so every such call gets the
+    # answer for the instance this lookup went to. The adapter's own guard
+    # (registry_require_root) would not refuse a worktrees= folder under
+    # the workspace, so the switch is what keeps that answer the
+    # instance's. The adapter's stderr is
+    # passed on, and its first ERROR line is repeated in the refusal, so a
+    # caller that keeps only the refusal (project_setting.sh list) still
+    # says what went wrong. It is the main checkout's adapter: a change to
+    # the adapter on a branch is seen here only after it is merged.
+    errf=$(mktemp) || { echo "ERROR: records_home_root: cannot make a temporary file" >&2; return 2; }
+    rc=0
+    from=$abs
+    # inst differs from name only when records_owner named a parent root.
+    # A folder inside an instance's registered path never switches: paths
+    # are matched first, and the longest wins. An instance's worktrees=
+    # folder that lies inside the parent's path is named the parent, so it
+    # switches too: registry_resolve_session_dir matches registered paths
+    # before any worktrees= folder. That order is the registry's, older
+    # than this lookup.
+    if [ "$inst" != "$name" ]; then
+        from=$path
+    fi
+    out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$from" repos 2>"$errf") || rc=$?
+    err=$(cat "$errf")
+    rm -f "$errf"
+    [ -z "$err" ] || printf '%s\n' "$err" >&2
+    if [ "$rc" -ne 0 ]; then
+        why=$(grep -m1 '^ERROR: ' <<< "$err" || grep -m1 . <<< "$err" || true)
+        why=${why#ERROR: }
+        _wpd_home_refuse "$inst" "home_repo=$repo, but \`adapter --project $inst repos\` failed (exit $rc), so the repository cannot be found: ${why:-it printed no reason}"
+        return
+    fi
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        lname=${line%%:*}
+        lpath=${line#*:}
+        names="$names $lname"
+        [ "$lname" = "$repo" ] || continue
+        # A line of that name with no path (no ':' or nothing after it) is
+        # a malformed adapter answer: refused, never checked as the current
+        # directory (_wpd_is_git_top "" would inspect it).
+        if [[ "$line" != *:* ]] || [ -z "$lpath" ]; then
+            _wpd_home_refuse "$inst" "home_repo=$repo, but \`adapter --project $inst repos\` printed the line '$line', which gives no path for it"
+            return
+        fi
+        # A listed path that is not the top of its own repository (a plain
+        # folder, which repos lists in a git-backed root) is not counted, so
+        # a plain pkg_a in one layer and a real pkg_a in another is the real
+        # one, not "names 2".
+        if ! _wpd_is_git_top "$lpath"; then
+            nplain=$((nplain + 1))
+            plain="$plain"$'\n'"    $lpath"
+            continue
+        fi
+        count=$((count + 1))
+        hit=$lpath
+        paths="$paths"$'\n'"    $lpath"
+    done <<< "$out"
+    if [ "$count" -eq 0 ] && [ "$nplain" -eq 1 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to ${plain#$'\n'    }, which is not the top of its own git repository"
+        return
+    fi
+    if [ "$count" -eq 0 ] && [ "$nplain" -gt 1 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo names $nplain folders, and none is the top of its own git repository:$plain"
+        return
+    fi
+    if [ "$count" -eq 0 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo is not among the repositories \`adapter --project $inst repos\` lists:${names:- none}. A folder git does not see as a repository is not listed"
+        return
+    fi
+    if [ "$count" -gt 1 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo names $count repositories, so which one is the home cannot be told:$paths"
+        return
+    fi
+    # The home is a checkout under the root: a symbolic link in a layer's
+    # src that leads elsewhere is refused, compared on physical paths.
+    hitp=$(cd "$hit" 2>/dev/null && pwd -P) || hitp=""
+    rootp=$(cd "$path" 2>/dev/null && pwd -P) || rootp=""
+    # An unresolvable root would make the pattern "/*", which every
+    # absolute path matches.
+    if [ -z "$rootp" ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, but the root $path cannot be resolved (gone, or not readable), so whether the repository lies under it cannot be told"
+        return
+    fi
+    case "$hitp" in
+        "$rootp"/*) ;;
+        *)
+            _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which lies at ${hitp:-an unresolvable path}, outside the root $path (a symbolic link?); the home repository is a checkout under the root"
+            return
+            ;;
+    esac
+    # The home is the repository's main checkout, never a linked worktree.
+    lrc=0
+    _wpd_is_linked_worktree "$hit" || lrc=$?
+    if [ "$lrc" -eq 0 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, which is a linked worktree; the home repository is the repository's main checkout"
+        return
+    fi
+    if [ "$lrc" -eq 2 ]; then
+        _wpd_home_refuse "$inst" "home_repo=$repo resolves to $hit, but git could not tell whether it is a linked worktree (git rev-parse --git-dir / --git-common-dir failed there)"
+        return
+    fi
+    printf '%s\n' "$hit"
 }
 
 resolve_work_plans_dir() {

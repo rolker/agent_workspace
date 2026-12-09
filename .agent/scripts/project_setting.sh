@@ -15,6 +15,7 @@
 #                                                   holds, e.g. a misspelt one)
 #   project_setting.sh list  <name>                 stored keys, then the
 #                                                   resolved records settings
+#                                                   and home repository
 #   project_setting.sh check <name>                 validate the file and its
 #                                                   records settings
 #   project_setting.sh doc   <name> <goals|design|roadmap>
@@ -64,6 +65,18 @@
 # gets after TERM (1 to 70, absent 10). Unset test_suite_command skips the
 # project; the contract is in .agent/knowledge/background_checks.md.
 #
+# home_repo (issue 726) names the project's home repository, which holds its
+# project-wide records: the repository's folder name as `adapter --project
+# <name> repos` lists it (never owner/repo or a URL). `set` checks the form
+# only, since the repositories may not be cloned yet; `list` prints the
+# resolved path (`# home_repo: <path>`) or why it is not resolved
+# (records_home_root in _resolve_work_plans_dir.sh). `list` resolves from
+# the project's root, so on a root of several distros the line cannot
+# resolve (the adapter refuses there, whatever the name) and a second line
+# points to the check from inside one distro's folder, as onboard-project
+# runs it. Set per instance under a parent root; a single_project project
+# never reads it.
+#
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
 # records lookup lands (#393) only the default combination (project,
@@ -110,6 +123,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=_project_registry.sh
 source "$SCRIPT_DIR/_project_registry.sh"
+# records_home_root, for list's home_repo line (issue 726).
+# shellcheck source=_resolve_work_plans_dir.sh
+source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
 
 usage() {
     sed -n '/^# Usage:/,/^# Records keys/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
@@ -294,6 +310,37 @@ case "$CMD" in
         _project_file_value_of "$ENTRIES" tracking >/dev/null || _note="$_note (tracking: default, provisional)"
         echo "# records: location=$_loc tracking=$_track${_lpath:+ location_path=$_lpath}$_note"
         [ "$_RC" -eq 3 ] && echo "# records: not yet honoured ($PROJECT_RECORDS_LOOKUP_ISSUE)"
+        # The home repository, resolved from the project's own folder: its
+        # path, or why it cannot be resolved (the lookup's own refusal line,
+        # else the first line it printed). One run: stdout, stderr and the
+        # status are all taken from it.
+        _RC=0
+        _PDIR="$(cut -f2 <<< "$ENTRY")"
+        _ERRF="$(mktemp)" || { echo "ERROR: list: cannot make a temporary file" >&2; exit 2; }
+        _HOME="$(records_home_root "$_PDIR" 2>"$_ERRF")" || _RC=$?
+        _ERRS="$(cat "$_ERRF")"
+        rm -f "$_ERRF"
+        if [ "$_RC" -eq 0 ]; then
+            echo "# home_repo: $_HOME"
+        else
+            _WHY="$(grep -m1 '^ERROR: records_home_root: ' <<< "$_ERRS" || head -n1 <<< "$_ERRS")"
+            _WHY="${_WHY#ERROR: records_home_root: }"
+            echo "# home_repo: not resolved: ${_WHY#ERROR: }"
+            # From the root of several distros the adapter refuses whatever
+            # home_repo says, so the line above says nothing about the name:
+            # point to the check from inside one distro's folder.
+            # The match is on the ros2_colcon adapter's refusal text, not a
+            # status of its own, and that is enough: ros2_colcon is the only
+            # project type with distros, so no other adapter refuses this
+            # way; the hint is an extra line, and a miss only drops it (the
+            # line above still says why); and test_ros2_colcon.sh runs list
+            # with the real adapter on a root of two distros, so a change to
+            # that wording fails there. A distinct exit status would need the
+            # adapter contract (ADR-0011) and records_home_root to carry it.
+            if grep -q 'holds several distros' <<< "$_ERRS"; then
+                echo "# home_repo: list resolves from the root, which holds several distros, so this line cannot resolve here; check from inside one distro's folder (as onboard-project does): (source .agent/scripts/_resolve_work_plans_dir.sh && cd $_PDIR/<distro> && records_home_root)"
+            fi
+        fi
         exit 0
         ;;
     doc)

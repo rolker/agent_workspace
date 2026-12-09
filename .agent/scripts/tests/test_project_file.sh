@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace home_repo" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1818,6 +1818,75 @@ test_background_checks_key() {
     assert_eq "ros2_colcon accepts it" "0" "$rc"
 }
 
+test_home_repo_key() {
+    echo "TEST: home_repo (issue 726): a folder name accepted, any other form refused, single_project refuses it, set and unset alone, list shows where it resolves"
+    local sb dir rc_dir out rc kv
+    sb="$(make_sandbox)"
+    dir="$(make_project "$sb" alpha)"
+    rc_dir="$(mktemp -d -p "$SANDBOX")/rc"
+    mkdir -p "$rc_dir"
+    echo "beta ros2_colcon $rc_dir" >> "$sb/.agent/projects.local"
+
+    rc=0; out="$(ps_run "$sb" set beta home_repo=unh_marine_autonomy 2>&1)" || rc=$?
+    assert_eq "a folder name is accepted" "0" "$rc"
+    assert_eq "get prints it" "unh_marine_autonomy" "$(ps_run "$sb" get beta home_repo)"
+    for kv in "home_repo=a/b" "home_repo=.." "home_repo=pkg..core" "home_repo=a.." "home_repo=.x" "home_repo=owner/repo" \
+        "home_repo=https://example.invalid/o/r" "home_repo=a b" "home_repo=a"$'\t'"b" "home_repo=-x"; do
+        rc=0; out="$(ps_run "$sb" set beta "$kv" 2>&1)" || rc=$?
+        assert_eq "refused: '$kv'" "2" "$rc"
+        assert_contains "the refusal names the form: '$kv'" "home_repo must be the repository's folder name" "$out"
+    done
+    rc=0; out="$(ps_run "$sb" set beta "home_repo= " 2>&1)" || rc=$?
+    assert_eq "a blank value is refused" "2" "$rc"
+    assert_eq "the refusals left the stored value" "unh_marine_autonomy" "$(ps_run "$sb" get beta home_repo)"
+
+    rc=0; out="$(ps_run "$sb" set alpha home_repo=alpha 2>&1)" || rc=$?
+    assert_eq "single_project refuses it: exit 1" "1" "$rc"
+    assert_contains "single_project says why" "its own checkout is its home repository" "$out"
+    printf 'home_repo=alpha\n' > "$(pfile "$sb" alpha)"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written one on single_project fails check: exit 2" "2" "$rc"
+    assert_contains "check names the key" "home_repo" "$out"
+    rm -f "$(pfile "$sb" alpha)"
+
+    # Set and removed alone, apart from the records keys.
+    ps_run "$sb" set beta location=project tracking=project >/dev/null
+    rc=0; ps_run "$sb" unset beta home_repo >/dev/null 2>&1 || rc=$?
+    assert_eq "unset home_repo alone: exit 0" "0" "$rc"
+    assert_eq "the records keys stay" "project" "$(ps_run "$sb" get beta location)"
+    rc=0; ps_run "$sb" get beta home_repo >/dev/null 2>&1 || rc=$?
+    assert_eq "home_repo is gone" "1" "$rc"
+
+    # list: a single_project git root is its own home; a non-git root with
+    # it unset says why; a parent root prints no home_repo line.
+    out="$(ps_run "$sb" list alpha 2>&1)"
+    assert_contains "list alpha: the root is its home" "# home_repo: $dir" "$out"
+    out="$(ps_run "$sb" list beta 2>&1)"
+    assert_contains "list beta: unset on a non-git root is not resolved" "# home_repo: not resolved: 'beta' sets no home_repo" "$out"
+    # list runs the lookup once, the refusal included: a wrapper appended
+    # to the sandbox's helper counts the runs.
+    local count_log="$sb/.agent/scratchpad/home_runs"
+    mkdir -p "$sb/.agent/scratchpad"
+    cp "$sb/.agent/scripts/_resolve_work_plans_dir.sh" "$sb/rwpd.orig"
+    cat >> "$sb/.agent/scripts/_resolve_work_plans_dir.sh" <<EOF
+eval "_counted_\$(declare -f records_home_root)"
+records_home_root() { echo run >> "$count_log"; _counted_records_home_root "\$@"; }
+EOF
+    : > "$count_log"
+    out="$(ps_run "$sb" list beta 2>&1)"
+    assert_contains "list beta, counted: still not resolved" "# home_repo: not resolved: 'beta' sets no home_repo" "$out"
+    assert_eq "list beta: the lookup ran once" "1" "$(wc -l < "$count_log" | tr -d ' ')"
+    : > "$count_log"
+    out="$(ps_run "$sb" list alpha 2>&1)"
+    assert_contains "list alpha, counted: resolved" "# home_repo: $dir" "$out"
+    assert_eq "list alpha: the lookup ran once" "1" "$(wc -l < "$count_log" | tr -d ' ')"
+    mv "$sb/rwpd.orig" "$sb/.agent/scripts/_resolve_work_plans_dir.sh"
+    mkdir -p "$sb/parent/inst"
+    printf 'fam project %s\nfam-a ros2_colcon %s parent=fam\n' "$sb/parent" "$sb/parent/inst" >> "$sb/.agent/projects.local"
+    out="$(ps_run "$sb" list fam 2>&1)"
+    assert_not_contains "list on a parent root prints no home_repo line" "home_repo" "$out"
+}
+
 # The private_folder key (issue 729): an absolute or ~/ path on either type;
 # a relative one refused at set and by check.
 test_private_folder_key() {
@@ -2166,6 +2235,7 @@ test_source_keys
 test_background_checks_key
 test_private_folder_key
 test_test_suite_keys
+test_home_repo_key
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="

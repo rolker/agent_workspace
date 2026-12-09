@@ -511,6 +511,8 @@ Status: `decided`
   `repos-manifest init` and the `unset`; on the tool route `validate` names them as a second record;
   their removal is a line of the workspace's manifest roadmap), the records
   settings `location`, `location_path` and `tracking` (see [Worktrees](#worktrees), Target),
+  `home_repo`, the project's home repository for project-wide records (#726, per instance; see
+  [Worktrees](#worktrees), Target),
   `instructions`, `goals`, `design` and `roadmap`, where it keeps those documents (#551, see
   [Documentation layers](#documentation-layers)), `ci_wait`, whether its merges wait for CI
   ([Merge gate](#merge-gate); absent is `wait`; per machine like every key here, so a machine without
@@ -533,12 +535,19 @@ Status: `decided`
   project's type never reads is refused the same way: each type lists such keys in
   `.agent/project_types/<type>/unused_settings` (`ros2_colcon`: `build` and `test`, which colcon
   owns; `single_project`: `bootstrap_url`, `source`, `source_ref`, `source_path`, `pytest_timeout`
-  and `test_layer_timeout`, since its `test` command runs unbounded as given), so no setting
+  and `test_layer_timeout`, since its `test` command runs unbounded as given, and `home_repo`, since
+  its own checkout is its home), so no setting
   is stored and silently ignored. A second list, `.agent/project_types/<type>/registration_refused`
   in the same grammar, names the keys a project of the type can never be registered with (`ros2_colcon`:
   `source`, `source_ref` and `source_path`, which its adapter refuses at use): `register_project.sh`
   refuses one before it writes anything, given with `--set` or set by a settings file kept from an
   earlier registration, and `validate_adapter.sh` checks both lists.
+  Which project owns a directory is one step, `records_owner` in `_resolve_work_plans_dir.sh` (#726):
+  registered roots and their `worktrees=` folders first, read from the main checkout's registry, then
+  the workspace by its git common dir, else the directory's git top as not registered; a linked
+  worktree whose main checkout git does not name is refused, since no registry can be read from it.
+  The home lookup reads `home_repo` through it, and the per-issue records lookup is to read the
+  records settings through it (#393, second pull request).
   The settings file is a project's only source of commands and URLs (#265 part 4): the legacy `projects.d/<name>.sh` and the shared `.agent/project_config.sh` are
   read by no adapter. A `ros2_colcon` project's distro comes from `distro=` on its registry line or
   its manifest (on the tool route below, from the directory the call comes from), and `ROS_ROOT_DIR` (the underlay root, default `/opt/ros`) from the process
@@ -882,6 +891,29 @@ Three mechanisms would do it, each built by #393:
    timeline, and losing the directory loses the history. That is the cost of the combination.
 
 One rule: when records exist in two places, the setting names the source of truth.
+
+Project-wide records, which belong to no one issue (a research digest, #723; #728's runs), go to the
+project's home repository; a record about one repository may go to that one instead, the caller's
+choice. Built in #726: the home repository is the setting `home_repo`, the repository's folder name as
+`adapter repos` lists it (never `owner/repo` or a URL, so no forge is assumed), set per instance under a
+parent root and never on a `single_project` project, whose own checkout is its home. Unset, the root's
+own checkout is the home when the root is a git repository and not a linked worktree. `records_home_root` in
+`_resolve_work_plans_dir.sh` answers with the home repository's checkout: it finds the owning project
+through `records_owner` and turns the name into a path through the main checkout's `adapter repos`,
+called with `--from` the calling directory, so a root of several distros uses the calling directory's
+checkout and from the root itself is refused, as the adapter refuses; called from any folder that belongs
+to a parent root (its own folder, a folder under it, or its `worktrees=` folder), it goes to the default
+instance with `--from` that instance's root, so every such call gets the same answer. Being the main
+checkout's adapter, it sees a branch's change to an adapter (the settings it accepts included) only after
+the merge. Every other miss is refused,
+naming the setting: unset on a root that is not the top of a git repository or is a linked worktree (a
+`single_project` root there is told to register its repository's main checkout), a name `repos` does not
+list, a name listed twice, a path that is not the top of its own repository, a path that resolves outside
+the root (a symbolic link), a linked worktree. It never falls back to the root or the inbox. The home checkout
+of a `ros2_colcon` root lies under the root (`_rc_layer_dir`), so writing there needs no exception to "a
+session works only under its root". The answer is the home repository's main checkout; how a caller
+commits there (a branch and a pull request, never the default branch directly) is the caller's. The
+records of one issue stay where `records_root` puts them.
 
 Acceptance test for this Target: a colleague's project, by shape only: a single-repository web app
 developed in a different style, with no GitHub issues or pull requests, and records where its developer
@@ -1365,8 +1397,10 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
     of the project's repositories when the item is about that one;
   - private entries go to the root's private folder (Now, above).
 
-  Which repository is a project's home repository is decided in #726. Until that
-  lands, a project whose root is not a git repository keeps no public digest. Comparing files applies
+  A project's home repository is its `home_repo` setting, the repository's folder name as `adapter
+  repos` lists it, or, unset, the root's own checkout when the root is a git repository and
+  not a linked worktree; `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target). Until the research
+  skill writes there (#728), a project whose root is not a git repository keeps no public digest. Comparing files applies
   only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
 - **Public text about others' work is diplomatic.** It describes what their work does and what can be
   learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
@@ -1644,6 +1678,10 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Change log | Main merged into issue 724's branch after #723 landed (pull request 732): the rows of both sides are kept, #723's (already on main) before #724's, and their line counts are each side's own file at the time; this row's count is the merged file's | #724 | 1690 |
 | 2026-12-08 | Worktrees | The records lookup exists (issue 393, first pull request): mechanism 1 of the Target says `records_root`, with `records_dir` and `records_file`, is the one place that names an issue's records path and lists the scripts that ask it, that its answer is still the checkout's top until the settings are read (the second pull request), and that `merge_pr.sh` reads the committed copy inside the pull request's checkout; the Records bullet lists `worktree_create.sh --workflow`'s scaffold among the paths through the records gate instead of among those it does not cover. Worktrees grows by five lines and stays past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #393 | 1696 |
 | 2026-12-08 | Research and inspiration | Issue 729 builds the private folder: the private-folder and private-stays-private bullets move from Target to Now, "Proposed:" dropped (the default path, the private list in the folder); the Now bullet that both skills have no private place is rewritten; Now names `private_folder.sh`, the `check-private-sources` hook and the `gh_create_pr.sh` and `gh_create_issue.sh` checks, and their limits (sources only, workspace commits only); a parent root's folder is the `private_folder=` field of its registry line, since it has no settings file; the folder lookup's refusals are named (a folder in a root's repository, a folder holding a checkout of one, a folder another root uses, a link into a checkout or to a folder holding one). Section is 74 lines, past the 60-line prompt: the detail is in `.agent/knowledge/private_research.md` and the skills, and the rest of the Target is for #726, #728 and #730, so it stays | #729 | 1700 |
+| 2026-12-08 | Worktrees, Registry and adapters, Research and inspiration | A project's home repository (issue 726): the Worktrees Target gains the rule that project-wide records go to the home repository (or a record about one repository to that one, the caller's choice), the setting `home_repo` and `records_home_root`, which resolves it through `adapter repos` with `--from` the calling directory (the main checkout's adapter, so a branch's adapter change is seen only after the merge) and refuses every miss naming the setting, a link outside the root and a linked worktree included; the home checkout of a `ros2_colcon` root is under the root, and how a caller commits there is the caller's. Registry and adapters lists `home_repo` among the settings and in `single_project`'s unused list, and names `records_owner` as the one step that says which project owns a directory. Research and inspiration's "decided in #726" becomes the rule, and "keeps no public digest" now waits on the research skill writing there (#728). Worktrees grows by 20 lines, Registry and adapters by 9 and Research and inspiration by 2, all three already past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #726 | 1728 |
+| 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
+| 2026-12-08 | Worktrees | The home lookup from a parent root's own folder (issue 726, review round 3): `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, not the parent's folder. Worktrees grows by 1 line | #726 | 1736 |
+| 2026-12-08 | Worktrees | The home lookup from a parent root's `worktrees=` folder (issue 726, review round 4): it belongs to the parent root, so `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, as from the parent's own folder; the adapter's guard does not refuse a `worktrees=` folder under the workspace, so the sentence saying it does is dropped. Worktrees grows by 1 line | #726 | 1738 |
 
 ## Glossary
 

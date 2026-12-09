@@ -340,6 +340,310 @@ test_records_lookup() {
         "$pkg/lib/.agent/work-plans/issue-77" "$out"
 }
 
+# ---- Test: the ownership step and the home lookup (issue 726) ----
+# A sandbox workspace (a git repository holding copies of the helper, the
+# registry helpers and the project types, with its own projects.local),
+# a linked worktree of it, and a linked worktree of a --separate-git-dir
+# clone of it (git names no main checkout for that one; the fixture of
+# test_worktree_main_root.sh).
+# shellcheck disable=SC1090 # the helpers are sandbox copies, sourced in subshells
+test_records_owner() {
+    echo "TEST: records_owner / records_home_root (issue 726)"
+
+    local t ws wt sep sepwt reg out rc
+    t=$(cd "$TMP_ROOT" && pwd -P)/own
+    ws="$t/ws"
+    mkdir -p "$ws/.agent/scripts"
+    git init -q -b main "$ws"
+    cp "$HELPER" "${SCRIPT_DIR}/../_project_registry.sh" "$ws/.agent/scripts/"
+    cp -R "${SCRIPT_DIR}/../../project_types" "$ws/.agent/"
+    git -C "$ws" add -A
+    git -C "$ws" -c user.name=t -c user.email=t@example.invalid commit -q -m init
+    wt="$ws/worktrees/workspace/issue-workspace-5"
+    git -C "$ws" worktree add -q -b feature/issue-5 "$wt" main
+    sep="$t/sepclone"
+    git clone -q --separate-git-dir="$t/sep.git" "$ws" "$sep"
+    sepwt="$sep/wt"
+    git -C "$sep" worktree add -q -b feature/issue-6 "$sepwt" main
+
+    # Registered: a single_project git root; a parent root with one
+    # non-git instance; a non-git root inside the workspace tree.
+    git init -q -b main "$t/sp"
+    mkdir -p "$t/sp/sub" "$t/fam/a/deep" "$ws/inner/x"
+    git init -q -b main "$t/other"
+    mkdir -p "$t/other/sub" "$t/plain"
+    reg="$ws/.agent/projects.local"
+    {
+        printf 'sp single_project %s\n' "$t/sp"
+        printf 'fam project %s\n' "$t/fam"
+        printf 'fam-a ros2_colcon %s parent=fam\n' "$t/fam/a"
+        printf 'inws ros2_colcon %s\n' "$ws/inner"
+    } > "$reg"
+    local H="$ws/.agent/scripts/_resolve_work_plans_dir.sh"
+    local HW="$wt/.agent/scripts/_resolve_work_plans_dir.sh"
+    local HS="$sepwt/.agent/scripts/_resolve_work_plans_dir.sh"
+
+    out=$( source "$H" && records_owner "$ws/.agent" )
+    assert_eq "a workspace folder is the workspace's" "$(printf 'workspace\t%s' "$ws")" "$out"
+    out=$( source "$H" && records_owner "$wt" )
+    assert_eq "a linked worktree of the workspace is the workspace's" "$(printf 'workspace\t%s' "$wt")" "$out"
+    out=$( source "$H" && records_owner "$t/sp/sub" )
+    assert_eq "a registered root's subfolder is the project's" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
+    out=$( source "$HW" && records_owner "$t/sp" )
+    assert_eq "from a linked worktree's scripts the main checkout's registry is read" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
+    out=$( source "$H" && records_owner "$t/fam/a/deep" )
+    assert_eq "an instance under a parent root is the instance's" \
+        "$(printf 'project\tfam-a\tros2_colcon\t%s' "$t/fam/a")" "$out"
+    out=$( source "$H" && records_owner "$t/fam" )
+    assert_eq "the parent root itself is the parent's" \
+        "$(printf 'project\tfam\tproject\t%s' "$t/fam")" "$out"
+    out=$( source "$H" && records_owner "$ws/inner/x" )
+    assert_eq "a registered non-git root inside the workspace tree is the project's" \
+        "$(printf 'project\tinws\tros2_colcon\t%s' "$ws/inner")" "$out"
+    out=$( source "$H" && records_owner "$t/other/sub" )
+    assert_eq "an unregistered git repository is none, with its top" "$(printf 'none\t%s' "$t/other")" "$out"
+    rc=0; out=$( source "$H" && records_owner "$t/plain" 2>&1 ) || rc=$?
+    assert_eq "a folder in no repository and no root is refused (rc)" "1" "$rc"
+    assert_contains "the refusal says why" "in no git repository" "$out"
+    rc=0; out=$( source "$H" && records_owner "$t/nope" 2>&1 ) || rc=$?
+    assert_eq "a missing folder is refused (rc)" "1" "$rc"
+    rc=0; out=$( source "$HS" && records_owner "$t/other" 2>&1 ) || rc=$?
+    assert_eq "from a separate-git-dir clone's linked worktree, outside it, refused (rc)" "1" "$rc"
+    assert_contains "the refusal names the missing registry" "no registry was found from this linked worktree" "$out"
+    out=$( source "$HS" && records_owner "$sepwt" )
+    assert_eq "that worktree itself is still the workspace's" "$(printf 'workspace\t%s' "$sepwt")" "$out"
+
+    # Home lookup.
+    out=$( source "$H" && records_home_root "$ws/.agent" )
+    assert_eq "records_home_root of a workspace folder is its top" "$ws" "$out"
+    out=$( source "$H" && records_home_root "$t/other/sub" )
+    assert_eq "records_home_root of an unregistered repository is its top" "$t/other" "$out"
+    out=$( source "$H" && records_home_root "$t/sp/sub" )
+    assert_eq "a single_project root with home_repo unset is its own home" "$t/sp" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/fam" 2>&1 ) || rc=$?
+    assert_eq "a parent root goes to its instance, non-git and unset: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names the instance's setting" "project_setting.sh set fam-a home_repo=<repo>" "$out"
+    assert_contains "the refusal names home_repo" "sets no home_repo" "$out"
+
+    # onboard-project question d's command: with WS_ROOT's "." fallback
+    # (run from the workspace), the helper is sourced before the cd, so
+    # the relative path still finds it, and the lookup answers for the
+    # folder the cd went to.
+    out=$( cd "$ws" && WS_ROOT=. && source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" \
+        && cd "$t/sp/sub" && records_home_root 2>&1 ) || true
+    assert_eq "sourced with a relative path, then cd: the lookup answers for the new folder" "$t/sp" "$out"
+    local skill="${SCRIPT_DIR}/../../../.claude/skills/onboard-project/SKILL.md"
+    assert_contains "onboard-project sources the helper before the cd" \
+        '(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && cd <distro-folder> && records_home_root)' \
+        "$(cat "$skill")"
+    assert_not_contains "onboard-project no longer cds before sourcing" \
+        '(cd <distro-folder> && source "$WS_ROOT/' "$(cat "$skill")"
+    # Its offer of home_repo names compares physical paths, as
+    # _wpd_is_git_top does, so a path through a link is not left out.
+    assert_contains "onboard-project compares the top check's paths physically" \
+        '`(cd "$(git -C <path> rev-parse --show-toplevel)" && pwd -P)`' "$(cat "$skill")"
+    ln -s "$t/other" "$t/otherlink"
+    assert_eq "that check holds for a repository's top reached through a link" \
+        "$(cd "$t/otherlink" && pwd -P)" "$(cd "$(git -C "$t/otherlink" rev-parse --show-toplevel)" && pwd -P)"
+
+    # An inherited GIT_DIR / GIT_WORK_TREE (the workspace's) does not
+    # redirect the lookups' git calls, and stays set for the caller.
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other/sub" )
+    assert_eq "with GIT_DIR set: an unregistered repository is still none, with its top" \
+        "$(printf 'none\t%s' "$t/other")" "$out"
+    rc=0; out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/plain" 2>&1 ) || rc=$?
+    assert_eq "with GIT_DIR set: a folder in no repository is still refused (rc)" "1" "$rc"
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_home_root "$t/other/sub" )
+    assert_eq "with GIT_DIR set: records_home_root of an unregistered repository is its top" "$t/other" "$out"
+    out=$( export GIT_DIR="$ws/.git" GIT_WORK_TREE="$ws"; source "$H" && records_owner "$t/other" >/dev/null; printf '%s' "$GIT_DIR" )
+    assert_eq "the caller's GIT_DIR is left as it was" "$ws/.git" "$out"
+
+    # An exported CDPATH naming a folder that also holds "sub" does not
+    # send a relative <dir> there (cd would also print the path it took).
+    out=$( cd "$t/sp" && export CDPATH="$t/other"; source "$H" && records_owner sub 2>/dev/null ) || true
+    assert_eq "with CDPATH set: a relative folder is still the current directory's" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
+    out=$( cd "$t/sp" && export CDPATH="$t/other"; source "$H" && records_home_root sub 2>/dev/null ) || true
+    assert_eq "with CDPATH set: records_home_root of a relative folder is still its root's" "$t/sp" "$out"
+    # Sourced by a relative path with CDPATH exported, naming a decoy that
+    # also holds .agent/scripts: the helper still finds its own folder.
+    mkdir -p "$t/decoy/.agent/scripts"
+    out=$( cd "$ws" && export CDPATH="$t/decoy"; source .agent/scripts/_resolve_work_plans_dir.sh \
+        && records_owner "$t/sp" 2>&1 ) || true
+    assert_eq "sourced by a relative path with CDPATH set: the registry is still found" \
+        "$(printf 'project\tsp\tsingle_project\t%s' "$t/sp")" "$out"
+
+    # A root registered at a linked worktree with home_repo unset is refused,
+    # as a home_repo naming a linked worktree is: the home is a main checkout.
+    git -C "$t/other" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+    git -C "$t/other" worktree add -q -b wt-sp "$t/spwt"
+    git -C "$t/other" worktree add -q -b wt-rc "$t/rcwt"
+    {
+        printf 'spwt single_project %s\n' "$t/spwt"
+        printf 'rcwt ros2_colcon %s\n' "$t/rcwt"
+    } >> "$reg"
+    rc=0; out=$( source "$H" && records_home_root "$t/spwt" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a linked worktree: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is a linked worktree" "a linked worktree" "$out"
+    assert_contains "the refusal says to register the main checkout" "register the project at its main checkout" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/rcwt" 2>&1 ) || rc=$?
+    assert_eq "a ros2_colcon root at a linked worktree, home_repo unset: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names home_repo" "'rcwt' sets no home_repo, and its root $t/rcwt is a linked worktree" "$out"
+    assert_contains "the refusal says how to set it" "project_setting.sh set rcwt home_repo=<repo>" "$out"
+    out=$( source "$H" && records_home_root "$t/sp/sub" )
+    assert_eq "a main checkout root is still its own home" "$t/sp" "$out"
+
+    # A git without --path-format (older than 2.31) still tells a linked
+    # worktree; a git that cannot answer at all is a refusal, never "not
+    # linked". Two wrappers on PATH stand in for those gits.
+    local realgit
+    realgit=$(command -v git)
+    mkdir -p "$t/oldgit" "$t/failgit"
+    printf '#!/bin/bash\nfor a; do [ "$a" = --path-format=absolute ] && { echo "fatal: unknown option" >&2; exit 128; }; done\nexec %q "$@"\n' \
+        "$realgit" > "$t/oldgit/git"
+    printf '#!/bin/bash\nfor a; do [ "$a" = --git-common-dir ] && { echo "fatal: failed" >&2; exit 128; }; done\nexec %q "$@"\n' \
+        "$realgit" > "$t/failgit/git"
+    chmod +x "$t/oldgit/git" "$t/failgit/git"
+    rc=0; out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/rcwt" 2>&1 ) || rc=$?
+    assert_eq "git without --path-format: a linked-worktree root is still refused (rc)" "1" "$rc"
+    assert_contains "that refusal says it is a linked worktree" "its root $t/rcwt is a linked worktree" "$out"
+    rc=0; out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/spwt" 2>&1 ) || rc=$?
+    assert_eq "git without --path-format: a single_project linked worktree is still refused (rc)" "1" "$rc"
+    out=$( export PATH="$t/oldgit:$PATH"; source "$H" && records_home_root "$t/sp/sub" )
+    assert_eq "git without --path-format: a main checkout root is still its own home" "$t/sp" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$t/sp/sub" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: the root is refused, not taken (rc)" "1" "$rc"
+    assert_contains "that refusal says git could not tell" "git could not tell whether the root $t/sp of 'sp' is a linked worktree" "$out"
+    # records_owner: a git failing on --git-common-dir gives no common dir,
+    # never `cd ""`, which stays put. From the helper's own folder both
+    # sides would then be that folder and match, so the workspace check
+    # would pass on no answer; it must fall through to none with the top.
+    # A bash that refuses `cd ""` (5.3 says "null directory") passes this
+    # without the guard too; the guard is for one that accepts it.
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_owner "$ws/.agent/scripts" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: records_owner exit 0" "0" "$rc"
+    assert_eq "git failing on --git-common-dir: none with the top, not the workspace" "$(printf 'none\t%s' "$ws")" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$ws/.agent/scripts" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: records_home_root exit 0" "0" "$rc"
+    assert_eq "git failing on --git-common-dir: the home is that top" "$ws" "$out"
+
+    # A single_project root that is not a repository's top (a plain folder,
+    # or a subfolder of a repository) is told what it can do: never to set
+    # home_repo, which set refuses for single_project.
+    mkdir -p "$t/spplain" "$t/other/spsub" "$t/rcsub"
+    git init -q -b main "$t/rcsub"
+    mkdir -p "$t/rcsub/in"
+    {
+        printf 'spplain single_project %s\n' "$t/spplain"
+        printf 'spsub single_project %s\n' "$t/other/spsub"
+        printf 'rcin ros2_colcon %s\n' "$t/rcsub/in"
+    } >> "$reg"
+    rc=0; out=$( source "$H" && records_home_root "$t/spplain" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a plain folder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says it is not a repository's top" \
+        "'spplain' is registered at $t/spplain, which is not the top of a git repository" "$out"
+    assert_contains "the refusal says to register the repository's top" "register the project at the top of its git repository" "$out"
+    assert_not_contains "no home_repo hint for single_project" "home_repo=<repo>" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/other/spsub" 2>&1 ) || rc=$?
+    assert_eq "a single_project root at a repository's subfolder: refused (rc)" "1" "$rc"
+    assert_contains "the refusal names the root" "'spsub' is registered at $t/other/spsub, which is not the top of a git repository" "$out"
+    assert_not_contains "no home_repo hint there either" "home_repo=<repo>" "$out"
+    rc=0; out=$( source "$H" && records_home_root "$t/rcsub/in" 2>&1 ) || rc=$?
+    assert_eq "a ros2_colcon root at a repository's subfolder, unset: refused (rc)" "1" "$rc"
+    assert_contains "that refusal says it is not a repository's top" "its root $t/rcsub/in is not the top of a git repository" "$out"
+    assert_contains "and how to set home_repo" "project_setting.sh set rcin home_repo=<repo>" "$out"
+
+    # A root that cannot be resolved by the time the path is compared with
+    # it is refused: an empty root would make the containment pattern "/*",
+    # which a checkout outside the root matches. A stub adapter removes the
+    # root as it runs and lists a repository outside it.
+    mkdir -p "$t/gone" "$ws/.agent/projects.d"
+    git init -q -b main "$t/ext"
+    printf 'gone ros2_colcon %s\n' "$t/gone" >> "$reg"
+    printf 'home_repo=ext\n' > "$ws/.agent/projects.d/gone"
+    printf '#!/bin/bash\nrmdir %q\necho "ext:%s"\n' "$t/gone" "$t/ext" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    rc=0; out=$( cd "$t" && source "$H" && records_home_root "$t/gone" 2>&1 ) || rc=$?
+    assert_eq "a root gone before the comparison: refused (rc)" "1" "$rc"
+    assert_contains "the refusal says the root cannot be resolved" "the root $t/gone cannot be resolved" "$out"
+    assert_not_contains "the outside checkout is not the answer" "$(printf '\n%s' "$t/ext")" "$(printf '\n%s' "$out")"
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/gone"
+
+    # home_repo set: a git that cannot tell whether the named checkout is a
+    # linked worktree is a refusal, never "not linked". A stub adapter
+    # lists the one repository.
+    mkdir -p "$t/hrroot"
+    git init -q -b main "$t/hrroot/hrrepo"
+    printf 'hr ros2_colcon %s\n' "$t/hrroot" >> "$reg"
+    printf 'home_repo=hrrepo\n' > "$ws/.agent/projects.d/hr"
+    printf '#!/bin/bash\necho "hrrepo:%s"\n' "$t/hrroot/hrrepo" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    out=$( source "$H" && records_home_root "$t/hrroot" )
+    assert_eq "home_repo set: the named checkout is the home" "$t/hrroot/hrrepo" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$t/hrroot" 2>&1 ) || rc=$?
+    assert_eq "home_repo set, git failing on --git-common-dir: refused (rc)" "1" "$rc"
+    assert_contains "that refusal says git could not tell" \
+        "home_repo=hrrepo resolves to $t/hrroot/hrrepo, but git could not tell whether it is a linked worktree" "$out"
+    # A malformed adapter line of that name, with no path, is refused,
+    # never checked as the current directory (run from inside a repository
+    # top, which an empty path would have passed as).
+    for bad in 'hrrepo:' 'hrrepo'; do
+        printf '#!/bin/bash\necho %q\n' "$bad" > "$ws/.agent/scripts/adapter"
+        rc=0; out=$( cd "$t/hrroot/hrrepo" && source "$H" && records_home_root "$t/hrroot" 2>&1 ) || rc=$?
+        assert_eq "adapter line '$bad' (no path): refused (rc)" "1" "$rc"
+        assert_contains "adapter line '$bad': the refusal says it gives no path" \
+            "printed the line '$bad', which gives no path for it" "$out"
+    done
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/hr"
+
+    # From a parent root's own folder, home_repo set on its instance: the
+    # adapter runs for the instance with --from the instance's root, not
+    # the parent's folder; from inside the instance, --from is that folder.
+    # The stub adapter records its arguments.
+    git init -q -b main "$t/fam/a/famrepo"
+    printf 'home_repo=famrepo\n' > "$ws/.agent/projects.d/fam-a"
+    printf '#!/bin/bash\nprintf "%%s\\n" "$*" > %q\necho "famrepo:%s"\n' \
+        "$t/adapter-args" "$t/fam/a/famrepo" > "$ws/.agent/scripts/adapter"
+    chmod +x "$ws/.agent/scripts/adapter"
+    out=$( source "$H" && records_home_root "$t/fam" )
+    assert_eq "from the parent root: the instance's home_repo is the home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from the parent root: --from is the instance's root" \
+        "--project fam-a --from $t/fam/a repos" "$(cat "$t/adapter-args")"
+    out=$( source "$H" && records_home_root "$t/fam/a/deep" )
+    assert_eq "from inside the instance: the same home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from inside the instance: --from is the calling folder" \
+        "--project fam-a --from $t/fam/a/deep repos" "$(cat "$t/adapter-args")"
+    # From the parent's worktrees= folder outside its path (under the
+    # workspace, which the real adapter's guard accepts): it belongs to the
+    # parent root, so --from is the instance's root, as from the parent's
+    # own folder, and the answer is the same.
+    cp "$reg" "$reg.bak"
+    mkdir -p "$ws/famwt/w1"
+    sed -i "s|^fam project $t/fam\$|fam project $t/fam worktrees=$ws/famwt|" "$reg"
+    grep -qx "fam project $t/fam worktrees=$ws/famwt" "$reg" || { echo "  FAIL: setup: the fam line did not take worktrees="; FAIL=$((FAIL + 1)); }
+    out=$( source "$H" && records_owner "$ws/famwt/w1" )
+    assert_eq "the parent's worktrees= folder is the parent's" \
+        "$(printf 'project\tfam\tproject\t%s' "$t/fam")" "$out"
+    out=$( source "$H" && records_home_root "$ws/famwt/w1" )
+    assert_eq "from the parent's worktrees= folder: the instance's home_repo is the home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from the parent's worktrees= folder: --from is the instance's root" \
+        "--project fam-a --from $t/fam/a repos" "$(cat "$t/adapter-args")"
+    mv "$reg.bak" "$reg"
+    rm -rf "$ws/famwt"
+    rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/fam-a" "$t/adapter-args"
+
+    # A malformed registry is 2, never a guess.
+    cp "$reg" "$reg.bak"
+    printf 'bad line with too many = tokens x\n' >> "$reg"
+    rc=0; out=$( source "$H" && records_owner "$t/sp" 2>&1 ) || rc=$?
+    assert_eq "a malformed registry returns 2" "2" "$rc"
+    rc=0; out=$( source "$H" && records_home_root "$t/sp" 2>&1 ) || rc=$?
+    assert_eq "records_home_root passes the 2 on" "2" "$rc"
+    mv "$reg.bak" "$reg"
+}
+
 # ---- Test: direct execution errors out ----
 test_direct_execution_refused() {
     echo "TEST: running the helper directly errors out"
@@ -366,6 +670,7 @@ test_rule2b_refuses_outside_worktree
 test_rule2b_number_boundary
 test_mismatched_env_still_refuses_in_matching_dir
 test_records_lookup
+test_records_owner
 test_direct_execution_refused
 
 echo ""
