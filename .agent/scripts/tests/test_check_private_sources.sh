@@ -289,6 +289,30 @@ run --text "$SANDBOX/clean.txt" "the pull request"
 check "a registry with errors: exit 2, the reason on stderr" "$([[ $RC -eq 2 && "$OUT" == *"has errors"* && "$OUT" == *"not checked"* ]]; echo $?)" "rc=$RC out=$OUT"
 rm -f "$WS/.agent/projects.local"
 
+echo "TEST: research and inspiration-tracker's check in a project's repository (issue 728)"
+# No hook runs there: the skills stage their files, then run the script on
+# them and --text on the commit message, from the project's worktree.
+PROJ="$SANDBOX/projhome"
+gitq init --quiet "$PROJ"
+gitq -C "$PROJ" commit --quiet --allow-empty -m init
+mkdir -p "$PROJ/.agents/workspace-context"
+printf '# Research Digest\n\n## A topic\n\nSee example-source for it.\n' > "$PROJ/.agents/workspace-context/research_digest.md"
+gitq -C "$PROJ" add .agents/workspace-context/research_digest.md
+RC=0; OUT="$(cd "$PROJ" && HOME="$H" bash "$CHK" .agents/workspace-context/research_digest.md 2>&1)" || RC=$?
+ALL_OUT+="$OUT"$'\n'
+check "a staged digest naming a private source in a project repository: exit 1" "$([[ $RC -eq 1 && "$OUT" == *"research_digest.md:5"* ]]; echo $?)" "rc=$RC out=$OUT"
+printf '# Research Digest\n\n## A topic\n\nGeneric text.\n' > "$PROJ/.agents/workspace-context/research_digest.md"
+gitq -C "$PROJ" add .agents/workspace-context/research_digest.md
+RC=0; OUT="$(cd "$PROJ" && HOME="$H" bash "$CHK" .agents/workspace-context/research_digest.md 2>&1)" || RC=$?
+check "a clean staged digest passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'research: about example-source\n' > "$SANDBOX/msg728"
+RC=0; OUT="$(cd "$PROJ" && HOME="$H" bash "$CHK" --text "$SANDBOX/msg728" "commit message" 2>&1)" || RC=$?
+ALL_OUT+="$OUT"$'\n'
+check "a commit message naming it: exit 1, as 'commit message line 1'" "$([[ $RC -eq 1 && "$OUT" == *"commit message line 1"* ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'research: a topic\n' > "$SANDBOX/msg728"
+RC=0; OUT="$(cd "$PROJ" && HOME="$H" bash "$CHK" --text "$SANDBOX/msg728" "commit message" 2>&1)" || RC=$?
+check "a clean commit message passes" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+
 echo "TEST: no list passes, and creates nothing"
 rm -rf "$H/.local"
 before="$(find "$H" | sort)"

@@ -323,6 +323,119 @@ check "exit 1" test "$rc" -eq 1
 check "names the missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
 check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
 
+# ============================================ project home repository (728) ===
+# research and inspiration-tracker make a project's skill worktree in the
+# project's home repository (records_home_root). <sb>/projects/fam is a
+# root that is not a git repository, of a type of its own whose adapter is
+# a stub answering `repos` (all the home lookup asks); its home repository
+# famhome is under it, with an origin, named by home_repo.
+make_home_proj() {  # <sb> [home_repo value, "" for unset]
+    local sb="$1" hr="${2-famhome}"
+    mkdir -p "$sb/projects/fam" "$sb/.agent/project_types/hometype" "$sb/.agent/projects.d"
+    : > "$sb/.agent/project_types/hometype/adapter.sh"
+    make_repo_with_origin "$sb/projects/fam/famhome" hremote
+    echo "fam hometype $sb/projects/fam" >> "$sb/.agent/projects.local"
+    [[ -n "$hr" ]] && printf 'home_repo=%s\n' "$hr" > "$sb/.agent/projects.d/fam"
+    printf '#!/usr/bin/env bash\ncase " $* " in *" repos "*) echo "famhome:%s"; exit 0 ;; esac\nexit 1\n' \
+        "$sb/projects/fam/famhome" > "$sb/.agent/scripts/adapter"
+    chmod +x "$sb/.agent/scripts/adapter"
+    return 0
+}
+
+for hsk in research inspiration-tracker; do
+    echo "TEST: a $hsk skill PR in a non-git root's home repository is found without --repo, merged, and its worktree removed from the home repository"
+    sb="$(make_sandbox)"
+    make_home_proj "$sb"
+    home="$sb/projects/fam/famhome"; hm_remote="$home.hremote.git"
+    hbr="skill/$hsk-20261209-101010-1"
+    hwt="$sb/projects/fam/worktrees/skill-fam-$hsk-20261209-101010-1"
+    add_worktree "$home" "$hwt" "$hbr" push
+    write_pr_fixture "$sb" "$hm_remote" "$hbr"
+    rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+    check "$hsk: exit 0" test "$rc" -eq 0
+    check "$hsk: banner names the skill" grep -q "Merging PR #$PR (skill $hsk)" <<<"$out"
+    check "$hsk: looked up in the home repository" grep -qF -- "pr view $PR -R $hm_remote" "$sb/gh_calls.log"
+    check "$hsk: merged there" grep -qF -- "pr merge $PR" "$sb/gh_calls.log"
+    check "$hsk: reads the project's ci_wait (the registered root)" grep -qF "ci_wait=wait (default: no ci_wait key in .agent/projects.d/fam)" <<<"$out"
+    check "$hsk: the skill worktree removed" test ! -e "$hwt"
+    check "$hsk: local branch deleted in the home repository" bash -c "! git -C '$home' show-ref --verify --quiet 'refs/heads/$hbr'"
+    check "$hsk: remote branch deleted in the home repository" bash -c "! git -C '$hm_remote' show-ref --verify --quiet 'refs/heads/$hbr'"
+    check "$hsk: the home checkout synced" grep -q "Project synced" <<<"$out"
+    check "$hsk: banner: merged, cleaned up, and synced" grep -q "merged, cleaned up, and synced" <<<"$out"
+done
+
+echo "TEST: an issue PR in a non-git root's home repository keeps its behaviour: refused without --repo, naming it, nothing merged"
+sb="$(make_sandbox)"
+make_home_proj "$sb"
+home="$sb/projects/fam/famhome"; hm_remote="$home.hremote.git"
+pkg_wt="$sb/projects/fam/worktrees/issue-fam-5"
+add_worktree "$home" "$pkg_wt" feature/issue-5 push
+write_pr_fixture "$sb" "$hm_remote" feature/issue-5
+rc=0; out="$(run_merge "$sb" --no-roadmap-update --report-only 2>&1)" || rc=$?
+check "exit 1" test "$rc" -eq 1
+check "says only a research or inspiration-tracker PR is merged from there" grep -q "only a research or inspiration-tracker" <<<"$out"
+check "names --repo" grep -q "Pass --repo .* to merge it as a" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+check "its worktree untouched" test -d "$pkg_wt"
+check "its branch untouched on origin" has_ref "$hm_remote" feature/issue-5
+# With --repo the home lookup is not made: the PR is the package PR it was.
+rc=0; out="$(run_merge "$sb" --repo "$hm_remote" --no-roadmap-update --report-only 2>&1)" || rc=$?
+check "with --repo: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "with --repo: not refused as a home-repository PR" bash -c "! grep -q 'only a research or inspiration-tracker' <<<\"\$1\"" _ "$out"
+check "with --repo: merged" grep -q '^pr merge' "$sb/gh_calls.log"
+: > "$sb/gh_calls.log"
+write_pr_fixture "$sb" "$hm_remote" skill/onboard-project-20261209-101010-1
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "an onboard-project branch there: exit 1 (its worktrees are of the root's own repository)" test "$rc" -eq 1
+check "an onboard-project branch there: refused the same way" grep -q "only a research or inspiration-tracker" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: the same PR number open in the workspace and the home repository asks for --type"
+write_pr_fixture "$sb" "${sb}.remote.git" "$SKILL_BR"
+write_pr_fixture "$sb" "$hm_remote" "skill/research-20261209-101010-1"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 2" test "$rc" -eq 2
+check "says both" grep -q "is open in BOTH repos" <<<"$out"
+check "names the home repository" grep -q "(the project's home repository)" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: home_repo unset on a non-git root: a research PR there is not found, and the message names home_repo"
+sb="$(make_sandbox)"
+make_home_proj "$sb" ""
+home="$sb/projects/fam/famhome"; hm_remote="$home.hremote.git"
+add_worktree "$home" "$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1" "skill/research-20261209-101010-1" push
+write_pr_fixture "$sb" "$hm_remote" "skill/research-20261209-101010-1"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1" test "$rc" -eq 1
+check "not found" grep -q "not open in either workspace or project" <<<"$out"
+check "says the home repository was not asked" grep -q "The project's home repository, where a research or inspiration-tracker" <<<"$out"
+check "names home_repo" grep -q "project_setting.sh set fam home_repo=<repo>" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: a workspace skill PR merges as before with a non-git project registered (its home repository has no such PR)"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_home_proj "$sb"
+wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
+add_worktree "$sb" "$wt" "$SKILL_BR" push
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0" test "$rc" -eq 0
+check "banner names the skill" grep -q "Merging PR #$PR (skill research)" <<<"$out"
+check "the workspace worktree removed" test ! -e "$wt"
+check "main synced" grep -q "Workspace synced" <<<"$out"
+
+echo "TEST: worktree_remove.sh --path --type project takes a worktree of a non-git root's home repository"
+sb="$(make_sandbox)"
+make_home_proj "$sb"
+home="$sb/projects/fam/famhome"
+add_worktree "$home" "$sb/projects/fam/worktrees/skill-h" "skill/research-20261209-101010-1"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --path "$sb/projects/fam/worktrees/skill-h" --type project --project fam 2>&1)" || rc=$?
+check "removed (rc=$rc)" test "$rc" -eq 0 -a ! -e "$sb/projects/fam/worktrees/skill-h"
+add_worktree "$sb" "$sb/worktrees/workspace/skill-w" "$SKILL_BR"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --path "$sb/worktrees/workspace/skill-w" --type project --project fam 2>&1)" || rc=$?
+check "a workspace worktree as --type project: still refused" test "$rc" -eq 1
+check "the workspace worktree still there" test -d "$sb/worktrees/workspace/skill-w"
+
 # ======================================================== other branches ===
 echo "TEST: a branch that is neither an issue nor a skill branch is refused"
 sb="$(make_sandbox)"; remote="${sb}.remote.git"
@@ -353,10 +466,6 @@ write_pr_fixture "$sb" "$remote" "skill/onboard-project-20261115-090000-1"
 rc=0; out="$(run_merge "$sb" --type workspace --no-roadmap-update 2>&1)" || rc=$?
 check "onboard-project on the workspace: exit 1" test "$rc" -eq 1
 check "onboard-project on the workspace: says why" grep -q "'onboard-project' makes project worktrees only" <<<"$out"
-write_pr_fixture "$sb" "$pj_remote" "$SKILL_BR"
-rc=0; out="$(run_merge "$sb" --type project --no-roadmap-update 2>&1)" || rc=$?
-check "research on the project: exit 1" test "$rc" -eq 1
-check "research on the project: says why" grep -q "'research' makes workspace worktrees only" <<<"$out"
 write_pr_fixture "$sb" "$remote" "$SKILL_BR"
 fx="$sb/gh_fixtures/pr_view_$(printf '%s' "$remote" | tr '/' '_')_${PR}.json"
 jq -c '. + {isCrossRepository: true}' "$fx" > "$fx.new" && mv "$fx.new" "$fx"

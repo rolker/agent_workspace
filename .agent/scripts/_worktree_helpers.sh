@@ -7,7 +7,8 @@
 #   source "$SCRIPT_DIR/_worktree_helpers.sh"
 #
 # Sources _project_registry.sh. Holds the skill worktree allowlist
-# (is_allowed_skill, skill_worktree_type), wt_main_root (the main checkout
+# (is_allowed_skill, skill_worktree_types, skill_worktree_type_ok,
+# skill_uses_home_repo), wt_main_root (the main checkout
 # git names for a script's location, issue 585), worktree lookup
 # (find_worktree, find_worktree_by_issue, find_worktree_by_skill), the
 # .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
@@ -31,13 +32,36 @@ unset _WT_HELPERS_DIR
 # merge_pr.sh takes a skill/<name>-... branch as a skill PR only for a name
 # on it (issue 478), so a hand-named skill branch is not merged as one.
 ALLOWED_SKILLS=("research" "inspiration-tracker" "onboard-project")
-# The one worktree type each is for: the living-document skills keep
-# workspace documents; onboard-project changes a project's repository.
-skill_worktree_type() {
+# The worktree types each is for (issue 728): research and
+# inspiration-tracker keep the documents of the root they run for, so they
+# make workspace worktrees for the workspace and project worktrees for a
+# project; onboard-project changes a project's repository only.
+# skill_worktree_types <name>: the types, space-separated, for messages.
+skill_worktree_types() {
     case "$1" in
         onboard-project) echo project ;;
-        *) echo workspace ;;
+        *) echo "workspace project" ;;
     esac
+}
+# skill_worktree_type_ok <name> <type>: succeeds when <name> makes <type>
+# worktrees.
+skill_worktree_type_ok() {
+    case " $(skill_worktree_types "$1") " in
+        *" $2 "*) return 0 ;;
+    esac
+    return 1
+}
+# skill_uses_home_repo <name>: succeeds for a skill whose project worktree
+# is of the project's home repository (records_home_root, issue 726; the
+# root's own repository when the root is one and home_repo names no
+# other), issue 728: research and inspiration-tracker, whose digests are
+# project-wide records. onboard-project's is always of the root's own
+# repository.
+skill_uses_home_repo() {
+    case "$1" in
+        research|inspiration-tracker) return 0 ;;
+    esac
+    return 1
 }
 # is_allowed_skill <name>: succeeds when <name> is on ALLOWED_SKILLS.
 is_allowed_skill() {
