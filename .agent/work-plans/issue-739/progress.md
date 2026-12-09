@@ -39,3 +39,18 @@ Not checked: the skill has not been run on an issue yet. Its first use is the tr
 - [ ] (suggestion) Steps 3 and 7 give no command shape: git push -u origin HEAD, gh_create_pr.sh --title/--body-file (file under .agent/scratchpad), progress_append.sh <N> with entry on stdin and --title; the counts comment template lacks the AGENTS.md signature block, which gh issue comment does not add — `.claude/skills/run-issue-light/SKILL.md:60-65,101-118`
 - [ ] (suggestion) Test commands use "<changed files>" without saying how to list them (git diff --name-only main...HEAD) and step 5 should cover files changed in both passes — `.claude/skills/run-issue-light/SKILL.md:59,75`
 - [ ] (suggestion) The skill_workflows.md row omits "Claude Code only" though the skill uses the Agent tool, as the run-issue row says — `.agent/knowledge/skill_workflows.md:33`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+The one fix pass for the review at 1a6fac5b (3 must-fix). Not reviewed again, per the light level.
+
+- M1: an Identity section, so every command chain that commits or writes to GitHub sources the agent identity; step 4 lists what the review sub-agent's prompt carries (worktree, identity, SKIP for its progress commit, no push, no post, no fix). Commit 9eaf110c.
+- M2: a Failing suites section. A failure after the change is fixed before publish, or before the merge question. One that also fails on main, unchanged, is named in the entry and the merge question. Commit 9eaf110c.
+- M3: docs/design.md counts 25 skills, with a change-log row; AGENT_ONBOARDING.md lists the skill as a trial. Commit 350e2172.
+
+Suggestions S1 to S7 are not fixed; they go to the owner with the merge question.
+
+Suites: `run_script_tests.sh --files` on the three changed files ran 76 suites. 75 passed. `test_done_not_closed_unit.sh` failed, and fails the same way on main at f9422c0b, unchanged (8 failures; git 2.43, issue 731).
