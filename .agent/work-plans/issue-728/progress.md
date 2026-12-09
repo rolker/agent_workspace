@@ -135,3 +135,11 @@ Approach and scope are right and match the host's decision on where a project's 
 **Decision**: revise
 
 Revise per the Plan Review: both must-fix items (worktree_create.sh and merge_pr.sh for a root that is not a git repository, with tests), the should-fix items, and the minor ones. Record the tracker location (.agents/workspace-context/ in the home repository) as decided by the host, open to the owner's veto.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 13:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-728/plan.md` at `e8b2b960`
+
+Revision answering the latest Plan Review. worktree_create.sh now names each place that reads the home checkout (ROOT_NOT_GIT test, origin/GH_REPO_SLUG, skill+project block and REPO_LINES, worktree add, exclusion); merge_pr.sh resolves PJ_REPO_ROOT through records_home_root for a non-git root, with a test_merge_pr_skill.sh case. Skills run check_private_sources.sh before a project-repo commit (tested); design text keeps the "another repository" clause in Target and rewrites the Now research bullet; worktree_enter/remove stated unchanged; Serves names README.md#quality-of-the-work; AGENTS.md change adds no line. Host decision recorded: a project's tracker list and digests live in .agents/workspace-context/ in the home repository (open to owner veto).
