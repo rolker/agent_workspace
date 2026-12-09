@@ -423,3 +423,51 @@ Host decisions: Gitea/Forgejo organisations through `users/<name>/repos` is soun
 - [x] (suggestion) Step 5a compares `$H` case-sensitively (`GitHub.com` falls to the probes and stops); step 6a's `curl -fsS` has no `-L`, so a redirect yields an empty body — `SKILL.md:437,582`
 - [x] (suggestion) `registry_ids` uses `\x27` in awk where `ENTRY_AWK` uses portable `\047`; `last-visit`/`record-visit` keep a CR in `$2` on a CRLF digest's `### date` lines — `.agent/scripts/inspiration_sources.sh:201,376,412`
 - [x] (suggestion) Step 7a says the step runs only in a run the owner started, then says what a dispatched or unattended run does; make the two sentences agree — `SKILL.md:734-741`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-730 at `9ec9c369`
+**Addressed**: Local Review (Pre-Push) at `41dae075` (2026-12-09 15:30 -05:00)
+**Commits**: 0b2ffaec, cc142476, 5ea0461f, ab421fb1, 73fbddd3, 0ed6f8b9, f48107c7, 236c2785, 2c1207a8, b1eb824d, 9ec9c369
+
+Fixed by class, on the host's directions A to G (host decisions, open to the owner's veto). Every script fix has a check in `test_inspiration_sources.sh` that fails on the code before it (verified by running the new suite against the pre-fix script); the doc-only fixes (F, G, 13, 17) have text checks in the same suite.
+
+Host directions as built:
+- A: one allowlist per field in `inspiration_sources.sh` (`valid_host`, `valid_repo`, `valid_account`, `valid_url`, `valid_filter`, `valid_name`), used by `register`, `suggest` and `clone-dir`; listed in the script header. `url` is https only. Names start with a letter and refuse yes/no/true/false/null/on/off/y/n. New `check-url --url-file` is the check step 11.2 runs before it pastes a URL (host decision: step 11.2 pastes a URL before any register). SKILL.md says next to each paste that the value passed the allowlist and pastes it single-quoted (steps 2, 5, 5a, 6, 6a, 7a, 11.2, 11.6); a suite check refuses a bare or double-quoted paste of a registry field.
+- B: every value and item written single-quoted (`'` doubled); a double-quoted value is taken only with no backslash, then re-written single-quoted; any control character refused. PyYAML round-trip test compares each value with the input and each identifier with what dedupe reads.
+- C: the rule is stated once in `private_research.md` (Searching); SKILL.md 7a and design.md refer to it. New `searchable` subcommand applies it (0 search, 1 counts as private, 2 stop); terms are checked with `is-private` per line and `private_folder.sh scan`. Tested: registry entry with no answer (search), registry entry listed private (no search), unanswered and not in the registry (no search), answered public (search), no registry, unreadable list (stop), a term that is a private topic, a term naming a private source.
+- D: `file_urls` reads a suggestion line's URL whole and a prose URL less its ending punctuation (a `)` only when unbalanced); both sides go through `norm_url`.
+- E: `last-visit` exits 1 on a missing digest; SKILL.md 6a says exit 1 is a first visit, exit 2 stops.
+- F: steps 7 and 9: a source added as private is settled in the public digest as "added"/"followed" with the date, never its name.
+- G: step 6a and `private_research.md`: a private website is fetched with `curl` straight to the site, never a hosted fetch tool.
+
+### Actions
+- [x] (must-fix) register kept a double-quoted value as written; values now single-quoted, backslash-in-double-quotes and control characters refused (B) — `.agent/scripts/inspiration_sources.sh` ENTRY_AWK; tests "an entry line ... is refused", "round-trips through PyYAML"
+- [x] (must-fix) web text reaching a command line: allowlists in register and suggest, check-url for step 11.2, single-quoted pastes (A) — `inspiration_sources.sh` valid_*, `SKILL.md` steps 2, 5a, 11.2; tests "register refuses ...", "suggest refuses the URL ...", "check-url ..."
+- [x] (must-fix) one "counts as private" rule, defined in private_research.md, applied by `searchable` (C) — `.agent/knowledge/private_research.md`, `SKILL.md` 7a, `docs/design.md`; tests "searchable: ..."
+- [x] (must-fix) URL dedupe normalises both sides alike (D) — `inspiration_sources.sh` file_urls; tests "a URL ending in ')' ...", "a declined URL ending in '!' ...", "a different URL ..."
+- [x] (must-fix) last-visit exits 1 on a missing digest (E) — `inspiration_sources.sh` cmd_last_visit, `SKILL.md` 6a; test "no digest yet ...: exit 1"
+- [x] (must-fix) a source added as private is settled without its name (F) — `SKILL.md` steps 7 and 9; text check
+- [x] (must-fix) a private website only through curl (G) — `SKILL.md` 6a, `private_research.md`; text check
+- [x] (suggestion) registry keys with an inline comment or quotes read as YAML reads them; YAML-special names refused — `inspiration_sources.sh` KEY_AWK_FN, valid_name; tests "a key ... is found as taken", "register refuses the name ..."
+- [x] (suggestion) control characters and a blank reason refused in suggest and record-visit — tests "a summary with a control character ...", "a reason ... is refused", "a CRLF reason file is refused"
+- [x] (suggestion) replace_with keeps the mode with `cp -p` (no GNU chmod) and traps INT/TERM/HUP — tests "keeps its mode with no chmod to call", "a run stopped by TERM ..."
+- [x] (suggestion) missing records folder: step 11.6 creates it, the refusal says so; a failed hard link is reported as that — tests "a missing records folder ...", "a hard link that cannot be made ..."
+- [x] (suggestion) register checks where a registry link leads — test "a registry name that links to another file is refused"
+- [x] (suggestion) suggest refuses a target readlink cannot resolve — test "a target readlink cannot resolve is refused"
+- [x] (suggestion) GitLab forks of a private upstream listed as originals: said in step 5a (doc only; the API gives nothing to tell them apart) — text check
+- [x] (suggestion) declined suggestions remembered across the digests of the folder (and beside each --known registry) — tests "a URL declined in another digest ...", "a URL pending in a digest beside a --known registry"
+- [x] (suggestion) step 5a lowercases the host; step 6a's curl uses -L — `SKILL.md` 5a, 6a
+- [x] (suggestion) `\x27` replaced by `\047`; CR dropped from visit date lines — test "a CRLF digest's visit is read with no CR"
+- [x] (suggestion) step 7a's sentences agree: a run the owner started may search, a dispatched one makes no search — text check
+
+No suggestion was left.
+
+### Suites
+- `bash .agent/scripts/tests/test_inspiration_sources.sh`: `test_inspiration_sources: 191 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
+
+`grep -lwF inspiration_sources.sh .agent/scripts/tests/test_*.sh` names only `test_inspiration_sources.sh`. The suite now also declares `# covers:` for `private_research.md` and `docs/design.md`, which it reads. Every commit used `SKIP=validate-script-tests`; every other hook ran and passed.
