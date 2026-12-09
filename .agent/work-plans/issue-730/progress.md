@@ -694,3 +694,22 @@ Codex (EXIT=0) read the final diff cold; each must-fix was checked against the c
 - test_private_folder: 161 passed, 0 failed
 - test_check_private_sources: 46 passed, 0 failed
 - test_skill_paths: 321 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 16:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #746 at `70db29ed`
+**Depth**: Deep (reason: narrow convergence check on the cold read's findings and the fix diff b19b3e40..70db29ed, per handoff; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (convergence check, per handoff). The four must-fix fixes and two suggestion fixes were read against the code: every web search in SKILL.md (step 1 menu, step 7a, step 11) goes through `searchable`, agent terms refused on exit 1 and owner-typed terms searched only after his yes; a private add leaves `- [suggested source] settled: added (date)` / `- [new repository] settled: followed (date)` with no URL, repository or reason (the account's Known Repositories list names every repository, so it identifies none; `file_urls` reads `settled:` as a non-URL, harmless and tested); `register` refuses a list under kind, type, description, host, repo, account, url, filter and passes list items through the allowlists in values mode (only register uses values mode); URL_TAIL_RE drops `[` `]` and every curl in the skill has `-g`; `ls-remote --exit-code`; the same-day visit refusal is stated. No new defect found. shellcheck on inspiration_sources.sh: clean.
+
+Old-code check: the head suite run against inspiration_sources.sh and SKILL.md from b19b3e40 (scratch copy) gives 193 passed, 31 failed. 20 failures are the new checks: 7 SKILL.md text checks (search names searchable x2, settled lines x2, curl -g, ls-remote --exit-code, same-day visit), 4 bracket URL checks (suggest and check-url, `a[1-2]` and `?q=[x]`), 1 register bracket url, 8 list checks (filter x2, repo x2, host, account, url, refusal message). The other 11 (10 name refusals and `{a,b}`) are knock-on: the old code wrote the bracketed url entry `v`, so later checks against the same registry saw changed bytes.
+
+Suites at the head, each on its own: test_inspiration_sources 224 passed, 0 failed; test_private_folder 161 passed, 0 failed; test_check_private_sources 46 passed, 0 failed; test_skill_paths 321 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
