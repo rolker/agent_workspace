@@ -989,6 +989,19 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `proceed` is offered only for a plan unchanged since its review that names a part not yet delivered.
   `--pr merged` (row 1, `done`) is given only by hand. The last part's `Closes #N` closes the issue on
   the default branch; elsewhere the owner closes it; the loop never does (`run-issue/SKILL.md` step 13).
+- **A timeline can be read from another ref, on request** (issue 520, first part). A branch with no
+  records folder of its own, such as a second branch a merged fix must also reach, can read the issue's
+  timeline through `records_ref_file` (`_resolve_work_plans_dir.sh`; the command `records_ref_file.sh`).
+  It answers the checkout's own file when there is one. Otherwise it fetches by name the one branch it
+  reads and copies the file, read-only, from origin's default branch, or from the base of the issue's
+  newest merged pull request closing it (asked of `gh` for the repository `issue_repo.sh` names; an origin
+  that is another repository, a fork, is refused), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
+  3), and so is a checkout that names no GitHub repository after the default branch was searched; origin
+  or GitHub not answering is a loud stop (exit 4), never "no records", and when `gh` cannot say which
+  repository owns the issue nothing is read at all, since origin may be a fork. The records gate refuses a write
+  to the copy and allows a read of it from a package worktree. It is available, not routed: `next`, the
+  handoff and `--check-exit` still read only the branch's own `progress.md`, and nothing in the loop
+  calls it until the backport route, the issue's second part, lands.
 - **Each phase but `publish` and `merge` runs in a fresh sub-agent**, except that a repeat of a phase in
   the same drive may resume the earlier agent (`run-issue/SKILL.md` 4a), and a failed phase the owner
   hands to the host runs in the host (`mode=inline`, step 5). The host does the push and the merge

@@ -13,3 +13,552 @@ issue: 520
 **Mode**: enforce, --force-unreviewed
 **Scope**: workspace
 **Conditions**: no progress.md for issue #520 in an open worktree (looked for /home/roland/agent_workspace/worktrees/workspace/issue-workspace-520);no "## Decision summary" heading in the PR body or a PR comment
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner merged PR #716 (the roadmap line "A backport is a short kind of work of its own") by hand on 2026-12-08, with --force-unreviewed. Recorded on his answer of 2026-12-09: "Record + restart (Recommended)", to the question whether to record that merge as his and restart the loop at issue review.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: restart
+
+"shelve it and open the backport fix issue" / "start working on 520 while we wait" (owner, 2026-12-09). Then, to the question how to proceed: "Record + restart (Recommended)".
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-09 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #520
+
+### Scope Assessment
+
+**Well-scoped?** Not yet as one pull request. The issue's "Wanted" is two pieces: (a) the records lookup falls back to a ref when the issue's folder is not on the current branch, and (b) a backport as its own short operation with its own records. They can ship in order (a, then b), each as its own pull request on one timeline (run-issue step 13). The plan should say so.
+**Right repo?** Yes. The routing and gate scripts (`dispatch_phase.sh`, `merge_pr.sh`, `_resolve_work_plans_dir.sh`), `run-issue` and ADR-0013 are all workspace infrastructure. The mechanism text names no project (owner's rule); marine_control#13 is the test case only.
+**Serves**: Quality of the work (a fix reaches every branch that needs it with a check and a recorded merge); Trust, control and information (the owner's merge is recorded); Easy to use (a distro-branch project does not leave the loop for each fix) — `docs/design.md#review-loop-and-timeline`, `docs/design.md#merge-gate`.
+**Design picture?** Changes `docs/design.md#review-loop-and-timeline` (a timeline can be read from a ref other than the current branch; a new short kind of work) and `docs/design.md#merge-gate` (what the gate reads for a backport pull request). The owner's decision on the roadmap line (PR 716) covers the "CI plus owner's merge, no second review" point; it does not cover where the entries live or the new entry type, so those go to him (see the Action below).
+**Dependencies**: Records lookup #393 (done: `records_root`/`records_dir`/`records_file` are the one place to change). #727 shelved, so no dependency on it. `docs/roadmap.md` line `gh-issue 520 closed` waits on this issue.
+
+What the source shows (checked in this worktree):
+- `records_root` answers only `git rev-parse --show-toplevel`; `records_path` and `records_file` then hand a file path to every reader (`progress_read.py`, `review_progress.sh round`, the gate). A ref fallback therefore cannot just return another path: it has to materialise `git show <ref>:.agent/work-plans/issue-N/progress.md` into a read-only scratch copy (or the readers take stdin), and the write guard (`records_path --write`, `issue_checkout_guard`) must keep refusing writes to it.
+- `dispatch_phase.sh next` row 4 answers `review-issue` when the file is absent. Even with the fallback, a found merge entry gives row 3a (`checkpoint:plan`), the start of a full second round. The backport needs its own route (a short plan-less path), or the first fallback read gives the wrong next step.
+- "The ref that has it" is not fixed: origin's default branch holds the timeline only if part 1 merged there; "the branch the earlier part merged into" needs `gh pr list --state merged` (network) or a recorded base. The read needs a fetch first, a stale `origin/<ref>` is a stale timeline, and an unreachable origin must fail loudly, not fall back to "no entries" (a silent route to `review-issue`).
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | The change alters how the parts fit (timeline read from another ref, a backport kind of work, the gate's read for a backport pull request). Update `docs/design.md#review-loop-and-timeline` and `#merge-gate` in the same change (ADR-0017), and bring the open question to the owner: where the backport's entries are written (see Recommendations). |
+| Ask about what matters, and show how much | Action needed | The open point (where entries live) is a design choice with a trade-off the owner should see: (1) entries only on the backport branch, in their own file, with the merged timeline read-only from the ref; (2) entries only on the branch that holds the timeline, which needs a push to a branch the backport does not own; (3) a copy of `progress.md` on the backport branch (the divergence the issue names). The plan should recommend (1) and ask. |
+| Workspace improves itself | OK | The trial's failure report is the evidence; the test case is real. |
+| A safeguard has to earn its cost | Watch | The gate's "no review to read" refusal is right for code; the backport path should replace it with its own reading (CI result plus the recorded source PR and commits), not weaken it for everything. A backport entry that names the source pull request and verifies the cherry-picks match its merged commits (`git cherry-pick -x` trailers) earns it. |
+| Only what's needed | Watch | Do not generalise to arbitrary cross-branch records; one read-only fallback plus one short entry type is enough. |
+| Enforcement over documentation | Watch | The route and the gate acceptance should be code in `dispatch_phase.sh`/`merge_pr.sh` with suite tests, not skill prose only. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| 0013 progress.md entry-type vocabulary | Yes | A backport entry type (and the checkpoint/merge entries it uses) is a vocabulary change: an addendum per ADR-0008 style, plus `progress_read.py`'s type table and `dispatch_phase.sh`'s row table. |
+| 0017 design document is the current picture | Yes | Design sections above change in the same change. |
+| 0002 worktree isolation | Yes | The backport runs in its own worktree of the issue's checkout on the target base; `worktree_create.sh` already takes a pinned base for package issues (check it covers a workspace-side backport). |
+| 0010 git-bug is optional | Watch | The fallback read must not need git-bug; it reads git refs and `gh`. |
+| 0011 / 0012 adapter contracts | Watch | Only if a project adapter owns the branch layout; a distro-branch project is a repo-level fact, not an adapter one. |
+
+### Consequences
+
+- Tests: `test_dispatch_phase.sh` (new row or route), the records-lookup suite (fallback read, write refusal, stale or unreachable origin), `merge_pr.sh` gate tests for a backport pull request.
+- `run-issue` step 13 and its action-token table, the `docs/roadmap.md` line for #520, `.agent/knowledge/script_reference.md`, and the design change-log entry.
+- The lookup change touches every reader of `records_file`; run the suites that name it.
+
+### Recommendations
+
+- Split the delivery on one timeline: part 1, the read-only records fallback with its tests (fails loudly when origin does not answer, fetches before reading, never writes); part 2, the backport operation (script that cherry-picks a named merged pull request with `-x` onto a pinned base, opens the pull request, records the source and the owner's merge) and the gate/route changes.
+- Write the backport's entries only on the backport branch, in a progress.md that holds only backport entries (a `## Backport` entry naming the source pull request, its commits and the base), and read the merged timeline from the ref as context only. Raise as the owner's question in the plan with the alternatives above; check the add/add conflict if the two branches are later merged into each other (rolling into jazzy), and if it arises pick a file name that cannot collide.
+- Give `dispatch_phase.sh next` an explicit backport route so a fallback read does not start a full second plan/review round; the backport's check is CI plus the owner's merge (settled by the PR 716 roadmap line), and the gate accepts the backport entry in place of a code review only when the commits match the source pull request's merged commits.
+- Define how the fallback ref is found (origin's default branch first, then the base of the merged pull request from `gh`), and what is reported when neither has the folder.
+- Add ADR-0013 addendum text for the new entry type and update `docs/design.md#review-loop-and-timeline` and `#merge-gate` in the same pull request as the behaviour.
+- Use the marine_control#13 case as the acceptance test shape (a merged part on one branch, a second pinned branch with no records folder) in a fixture repo; no project name in script or skill text.
+
+### Actions
+- [ ] The change alters how the parts fit (timeline read from another ref, a backport kind of work, the gate's read for a backport pull request). Update `docs/design.md#review-loop-and-timeline` and `#merge-gate` in the same change (ADR-0017), and bring the open question to the owner: where the backport's entries are written (see Recommendations).
+- [ ] The open point (where entries live) is a design choice with a trade-off the owner should see: (1) entries only on the backport branch, in their own file, with the merged timeline read-only from the ref; (2) entries only on the branch that holds the timeline, which needs a push to a branch the backport does not own; (3) a copy of `progress.md` on the backport branch (the divergence the issue names). The plan should recommend (1) and ask.
+- [ ] Split the delivery on one timeline: part 1, the read-only records fallback with its tests (fails loudly when origin does not answer, fetches before reading, never writes); part 2, the backport operation (script that cherry-picks a named merged pull request with `-x` onto a pinned base, opens the pull request, records the source and the owner's merge) and the gate/route changes.
+- [ ] Write the backport's entries only on the backport branch, in a progress.md that holds only backport entries (a `## Backport` entry naming the source pull request, its commits and the base), and read the merged timeline from the ref as context only. Raise as the owner's question in the plan with the alternatives above; check the add/add conflict if the two branches are later merged into each other (rolling into jazzy), and if it arises pick a file name that cannot collide.
+- [ ] Give `dispatch_phase.sh next` an explicit backport route so a fallback read does not start a full second plan/review round; the backport's check is CI plus the owner's merge (settled by the PR 716 roadmap line), and the gate accepts the backport entry in place of a code review only when the commits match the source pull request's merged commits.
+- [ ] Define how the fallback ref is found (origin's default branch first, then the base of the merged pull request from `gh`), and what is reported when neither has the folder.
+- [ ] Add ADR-0013 addendum text for the new entry type and update `docs/design.md#review-loop-and-timeline` and `#merge-gate` in the same pull request as the behaviour.
+- [ ] Use the marine_control#13 case as the acceptance test shape (a merged part on one branch, a second pinned branch with no records folder) in a fixture repo; no project name in script or skill text.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (issue-actions: the eight Actions keep the issue's scope; the split into two pull requests and where the backport's entries go are mechanism, decided and listed for the owner's veto)
+**After**: issue-actions
+**Decision**: proceed
+
+Decided by the host, open to the owner's veto: the backport's entries are written only on the backport branch, in a progress.md holding only backport entries, with the merged timeline read from the ref as context (the review's option 1). Delivery in two parts on this timeline: (1) the read-only fallback in the records lookup, (2) the backport operation with its own route in next and its gate entry.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 14:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `f96c2f56`
+
+Two parts on this timeline. Part 1 (steps 1-7): read-only records fallback (fetch, default branch then merged-PR base, loud on unreachable origin, write guard unchanged), changing no run-issue behaviour. Part 2 (steps 8-14): `backport.sh`, a `## Backport` entry (ADR-0013 addendum), its own `next` route, and a merge-gate acceptance only on a one-to-one match with the source PR's merged commits plus CI. Entries live only on the backport branch (host-decided, open to the owner's veto); the add/add conflict is settled by the fixture test. Design sections review-loop-and-timeline and merge-gate update with each part.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 13:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `f96c2f56`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (goals exist in README.md#workspace-goals; both anchors exist in docs/design.md)
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests on one timeline, as the issue review asked. |
+| Issue alignment | Needs work | All eight issue-review actions are addressed on paper; the host decisions (backport-only entries on the backport branch, two parts) are carried. Part 1's routing promise is contradicted inside the plan (finding 1). |
+| File targeting | Needs work | Part 1 names `dispatch_phase.sh` but not which of its three `records_file` calls (lines 554, 705, 980) change; part 2 omits where the backport branch is named and how `next`/the gate find its worktree (finding 5). |
+| Consequences | Needs work | Missed: the source PR's commits carry the records folder, so a whole-PR cherry-pick copies the timeline (finding 2); add/add is certain, not an open question (finding 4). |
+| Principle alignment | Needs work | "A safeguard has to earn its cost": the commit-match rule as written is satisfiable by a conflict-resolved, changed diff and by a repo with no CI (finding 3). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002 worktree, 0010 no git-bug all addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment / must-fix]** Step 4 lists `dispatch_phase.sh next` line ~980 (`records_file`) as a reader that takes the fallback; step 5 says `next` keeps its answers and the fallback reaches it only via `next --progress <copy>`. If the default read at 980 falls back, part 1 changes routing (a backport branch reads a merged timeline and lands on row 3a `checkpoint:plan`), and every new issue's first `next` (no folder anywhere, row 4, the normal start) runs a fetch plus `gh` and, by step 2, exits with "neither ref has the folder" or fails offline. Settle: part 1 wires no default read; name the opt-in interface (for example `--from-ref` on `review_progress.sh round` and a helper that prints the copy for `next --progress`); and make "not on any ref" a reported, non-error outcome for callers that route, distinct from "origin unreachable".
+2. **[Consequences / must-fix]** `merge_pr.sh` merges with `--merge` (line 2542), so a source PR's commits include the records commits (plan.md, progress.md entries; many are records-only, some mixed). Step 8's `cherry-pick -x` of all merged commits copies the full timeline onto the backport branch: the rejected option 3, and it breaks the host decision that the branch's file holds only backport entries. The plan must say the picks exclude `.agent/work-plans/issue-N/` (skip records-only commits, strip records paths from mixed ones), and define the gate's one-to-one match over the non-records commits and diff.
+3. **[Principle alignment / must-fix]** Step 11's match ("git cherry / the -x trailers equal the merged commits") is not enough: a trailer survives a hand-resolved conflict, so a changed diff would pass with no review. Require per-pick patch equality (`git patch-id --stable` over non-records paths, or diff equality) and refuse otherwise, with the route that a non-matching backport takes (normal review, not `backport-ci`). Also: define or refuse a source PR merged by squash or rebase (hand merges, like PR 716's, bypass `merge_pr.sh`'s `--merge`); and since CI is the backport's only check, the acceptance must refuse when the CI wait reports "no CI configured" (line 2340) or under `ci_wait=never`, not count them as green.
+4. **[Consequences / must-fix, settle before part 2]** The add/add conflict is not an open question for a fixture to record: two branches that each add `.agent/work-plans/issue-N/progress.md` with different contents always conflict add/add when one later merges into the other (rolling into jazzy). Decide the backport file name now (per base, so two backports of one issue do not collide either, e.g. `backport-<base>.md` in the issue folder), because the ADR-0013 addendum, `progress_read.py`, the fallback trigger (the folder then exists on the backport branch while `progress.md` does not) and the gate all read that name. This changes the host's "a progress.md of backport entries only" wording, so list it for the owner's veto with the reason.
+5. **[File targeting / should-fix]** Step 8 does not name the backport branch. `feature/issue-N` may still exist as the source branch, and the gate and `next` find the worktree by issue and branch. Name the branch pattern (for example `feature/issue-N-backport-<base>`) and say how `worktree_create.sh`, `next` and `merge_pr.sh`'s worktree lookup resolve it; add that to the tests.
+6. **[Approach / should-fix]** The materialised copy: a script cannot know the Claude session scratchpad, so use `mktemp -d` under `TMPDIR`; keep the path shape `<tmp>/.agent/work-plans/issue-N/progress.md` so `review_progress.sh sources` does not drop to "unverifiable" (line 507) and path-derived issue checks still hold; say who removes it when the function only prints a path.
+7. **[Approach / should-fix]** The merged-PR-base lookup: say which PR wins when several merged PRs close N with different bases (newest merged), and confirm the match with `closingIssuesReferences` rather than the search text alone.
+8. **[Scope / note]** Part 1 alone is safe to merge once finding 1 is settled (read-only, no routing, write guard unchanged since `progress_append.sh` goes through `records_path --write` at line 101), but it has no caller in the loop until part 2; the design text should describe it as available, not as routing.
+
+### Summary
+
+The split, the host decisions and part 1's failure modes are mostly sound, but part 1's routing promise contradicts itself and would break new issues if the default read falls back, and part 2's commit-matching rule misses that the source commits carry the records folder and that trailers survive a changed diff. The add/add conflict is certain and should be settled in the plan before part 2. Revise before implementation.
+
+### Recommended Actions
+
+- [ ] Settle step 4 vs step 5: no default fallback in part 1, a named opt-in, and "not on any ref" as a non-error outcome for routing callers.
+- [ ] Exclude `.agent/work-plans/issue-N/` from the picks and define the gate's one-to-one match over non-records commits and diff.
+- [ ] Require patch-id (or diff) equality per pick, name the route for a non-matching backport, handle or refuse squash/rebase-merged sources, and refuse acceptance when no CI ran.
+- [ ] Decide the backport file name (per base) now and list it for the owner's veto with the add/add reason.
+- [ ] Name the backport branch pattern and how the worktree, `next` and the gate find it.
+- [ ] Specify the copy's location, path shape and cleanup, and the merged-PR selection rule.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict revise with four must-fix findings; first host revise)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review: all four must-fix and the three should-fix findings. Host decision on finding 4, open to the owner's veto: the backport's entries go in a file named per base (for example backport-<base>.md) in the issue's folder on the backport branch, not in a progress.md, so a later merge between the branches cannot conflict.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `78afcf75`
+
+Revision answering the plan review's seven findings. Part 1 wires no default read (the three records_file calls in dispatch_phase.sh stay); opt-in `round --from-ref` and a wrapper; exit 3 "not on any ref" is a normal outcome, exit 4 unreachable origin is loud; the copy is `mktemp -d` under TMPDIR keeping the issue-N/progress.md shape, removed by the caller's trap; merged-PR base confirmed by closingIssuesReferences, newest merged wins. Part 2: picks exclude `.agent/work-plans/issue-N/`; gate matches per pick by `git patch-id --stable` over non-records paths, a non-match takes normal review, squash/rebase-merged sources refused, acceptance refused with no CI or `ci_wait=never`; branch `feature/issue-N-backport-<base>` found by issue and branch. Host decision (owner's veto open): entries in `backport-<base>.md`, not a progress.md, so rolling merged into jazzy cannot conflict add/add.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `78afcf75`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (both goals exist under README.md#workspace-goals; both anchors exist in docs/design.md, lines 924 and 1055)
+
+Second plan review, after the revision answering the first one. Part 1 (steps 1-7) is coherent and mergeable on its own: it changes no routing (the three `records_file` calls in `dispatch_phase.sh` at 554, 705, 980 stay), the write guard refuses the copy (`_wpd_write_guard`: "it is in no git checkout"), and it has no caller in the loop until part 2. The must-fix below is part 2's and must be settled in the plan before part 2 starts; part 1 can go ahead with the should-fix items.
+
+### Earlier findings, checked against the code
+
+| # | Finding | Answered? |
+|---|---|---|
+| 1 | Default read vs routing | Yes. Step 4 leaves the three `records_file` calls; opt-in only; exit 3 normal, exit 4 loud. |
+| 2 | Picks carry the records folder | Yes. Step 8 skips records-only commits and strips `.agent/work-plans/issue-N/` from mixed ones. |
+| 3 | Trailer is not proof; no CI | Yes. Per-pick `git patch-id --stable` over non-records paths; `no-ci` (merge_pr.sh 2322/2340) and `ci_wait=never` refused; squash/rebase source refused; non-match takes normal review. Bookkeeping already covers the whole issue folder (`_bookkeeping.sh` 239), so the backport file's commits are not "extra". |
+| 4 | Add/add conflict | The file name is settled (`backport-<base>.md`), but the writers are not: see new finding 1. |
+| 5 | Branch and worktree lookup | Partly: branch named; the lookup change is put in the wrong places (finding 2). |
+| 6 | Copy location and cleanup | Yes (`--into`, caller's trap, path shape kept). One gap: finding 3. |
+| 7 | Merged-PR selection | Yes (`closingIssuesReferences`, newest `mergedAt`). One gap: finding 4. |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests on one timeline; part 1 stands alone. |
+| Issue alignment | Good | All eight issue-review actions are carried; host decisions kept. |
+| File targeting | Needs work | Part 2 names `merge_pr.sh` for a branch lookup it already has and misses the worktree directory name and `find_worktree_by_issue` (finding 2); the writers that must learn `backport-<base>.md` are missing (finding 1). |
+| Consequences | Concern | Every existing timeline writer targets `progress.md`, so the backport branch would still get a `progress.md` (finding 1). |
+| Principle alignment | Needs work | The merged-PR lookup is GitHub-only with no stated outcome off GitHub ("Use the main tool fully; keep the work tool-neutral"; finding 4). Self-check names principles no longer in docs/principles.md (finding 6). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002 worktree, 0010 no git-bug. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences / must-fix, before part 2]** Every timeline writer writes `progress.md`, so the backport branch still gets a `progress.md` and the add/add conflict comes back. `records_file` takes only `plan|progress` (`_resolve_work_plans_dir.sh` 592-603). `progress_append.sh` writes `records_file ... progress` (line 100). The run-issue checkpoints, including the owner's `checkpoint:merge` decision, go through `progress_append.sh` (run-issue SKILL.md 216, 305). `merge_pr.sh` records `## Merge (report-only|unreviewed)` with `progress_append.sh -C "$_gate_wt"` (line 1505). `dispatch_phase.sh check-exit` reads `progress.md` (705). The plan's "the owner's merge is recorded by the existing `## Merge` entry" is also wrong: an enforced pass records no `## Merge` entry (only the report-only and unreviewed forms exist, `progress_read.py` CANONICAL_TYPES 77-78; merge_pr.sh 965-976). His merge is a `## Checkpoint` (After: merge) in `progress.md`. Fix: say how writes on a backport branch reach `backport-<base>.md`, for example a `backport` kind in `records_file` chosen when the branch is `feature/issue-N-backport-<base>`, used by `progress_append.sh`, `review_progress.sh persist`, check-exit and the gate's read and record (merge_pr.sh 1100-1141, 1505). Add files and tests for each, and have the acceptance test assert that no `progress.md` appears on the backport branch after a full route (backport, checkpoint, merge).
+2. **[File targeting / should-fix, part 2]** The worktree lookup change is in the wrong places. `merge_pr.sh` already finds the worktree by branch (`find_worktree_for_branch`, 334, 1021), and it parses `feature/issue-520-backport-jazzy` as issue 520 (634). The actual collisions: (a) `worktree_create.sh` names the directory `issue-<slug>-<N>` (989) and refuses when it exists (1001), so a backport worktree cannot be made while the source worktree is open; (b) `dispatch_phase.sh resolve_worktree` (293) uses `find_worktree_by_issue`, which globs `issue-*-<N>` (`_worktree_helpers.sh` 393), so `next --issue N` would not find a differently named backport directory, or would find the source one; (c) `worktree_enter.sh` and `worktree_remove.sh --issue` go by the same name. Name the backport directory (for example `issue-<slug>-<N>-backport-<base>`; the branch rule in `_wpd_checkout_is_issue` still matches `feature/issue-N-backport-<base>` through `(-|$)`, but the folder fallback `issue-*-N` would not). Say how `next`, enter and remove pick it (by branch, or a `--branch`/`--base` argument), and test with both worktrees open.
+3. **[Approach / should-fix, part 1]** A read of the copy goes through `records_path` (`next --progress` 958, `round` 170, `sources` 457), and `issue_checkout_guard` refuses it when the caller's cwd is in a package worktree. The copy has no git toplevel, so the guard falls back to the cwd's `.worktree-repos` and refuses because the copy's top is not the issue checkout (`_resolve_work_plans_dir.sh` 281-323). A distro-branch project may well use a package worktree. Either let the guard accept a read-only copy made by `records_ref_file`, or say that reads from a package worktree are refused, and test that case.
+4. **[Principle alignment / should-fix, part 1]** The merged-PR-base lookup asks `gh` with no named repository and no outcome when there is no GitHub repository. Use `-R` from `issue_repo.sh`, and give exits 4 and 5 (no GitHub repository, or `gh` cannot answer) a defined result: exit 3 with the reason, or a forge-neutral search of origin's fetched branches for the path. The owner's direction is away from GitHub-only mechanisms.
+5. **[Approach / note]** The output contract has two shapes: a local hit prints only the path (step 1), while a ref hit prints `<ref>` and the copy path (step 2), and `--into` is required even when nothing gets copied. Fix one output form (for example always `<ref or "local">` then the path) so the wrapper and `round --from-ref` parse one shape. `round` already takes `--progress <file>` (review_progress.sh 11, 160), so `--from-ref` is a convenience; keep it only if the wrapper is not enough.
+6. **[Principle alignment / note]** Stale text. Prior Art still says "`git cherry-pick -x` trailers and `git cherry` give the commit match", which step 11 rejects. The self-check names "A safeguard has to earn its cost" and "Enforcement over documentation", neither of which is in `docs/principles.md`; the current names are "Enforce what matters, as simply as possible", "Test what breaks" and "Use the main tool fully; keep the work tool-neutral".
+
+### Summary
+
+The revision answers the first review's findings 1, 2, 3, 6 and 7 at code level, and part 1 is coherent and safe to merge once findings 3 and 4 are settled. Part 2's per-base file name is undermined because every existing writer (checkpoints, merge records, check-exit) targets `progress.md`, and the worktree change is aimed at code that already works by branch instead of at the directory name and `find_worktree_by_issue`. Revise part 2's steps before part 2 begins.
+
+### Recommended Actions
+
+- [ ] Say how every write on a backport branch (progress_append, persist, run-issue checkpoints, merge_pr records, check-exit read) goes to `backport-<base>.md`. Correct the "`## Merge` entry records the owner's merge" claim. Add an acceptance assertion that no `progress.md` appears on the backport branch.
+- [ ] Name the backport worktree directory and the `find_worktree_by_issue` / enter / remove disambiguation, and drop the `merge_pr.sh` lookup change it already has.
+- [ ] Settle the copy's read through `issue_checkout_guard` from a package worktree, and test it.
+- [ ] Give the merged-PR lookup `-R` and a defined outcome when there is no GitHub repository.
+- [ ] Use one output shape for `records_ref_file`. Fix the Prior Art and principle names.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review: part 1 is coherent and mergeable on its own; its must-fix is in part 2 only, which is planned again at the plan checkpoint after part 1 merges)
+**After**: plan
+**Decision**: proceed
+
+Implement part 1 only (plan steps 1-7), as the first pull request, "Part of #520". Directions for part 1 from the second Plan Review: (a) issue_checkout_guard refuses to read the copy from a package worktree: allow it or say so, with a test; (b) the merged-PR lookup through gh takes -R from issue_repo.sh, with a defined result when there is no GitHub repository; (c) records_ref_file prints one output shape; (d) fix the stale plan text (Prior Art's -x trailer claim, principle names in the self-check). Part 2's must-fix (every timeline writer still writes progress.md; the owner's merge is a Checkpoint, not a Merge entry) and its worktree-lookup should-fix are left for the part 2 plan revision.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `21f44878`
+
+Part 1 only (plan steps 1-7); part 2 not started.
+
+- `records_ref_file <N> plan|progress --into <dir> [<from-dir>]` in `_resolve_work_plans_dir.sh`, and the wrapper `records_ref_file.sh` (kind defaults to progress). One output line `<source><TAB><path>`: `local` when the checkout has the file (nothing fetched), else `origin/<ref>` and a 0444 copy at `<into>/.agent/work-plans/issue-N/<kind>.md` with a marker `<into>/.agent/records-ref`. Lookup: ls-remote for origin's default branch, fetch of every branch (no stale ref read), origin/<default>, then the base of the newest merged PR closing N (`gh pr list -R github.com/<issue_repo.sh N>`, confirmed by closingIssuesReferences). Exit 3 on no ref (normal; also when no GitHub repository, saying only the default branch was searched, no gh call); exit 4 when origin or gh does not answer; exit 1 usage or a refusal. `--into` is the caller's (mktemp -d, in no git checkout, removed by its own trap).
+- Direction (a): `issue_checkout_guard` accepts a read of a copy marked for the same issue from a package worktree; an unmarked copy or one marked for another issue is still refused. `records_path --write` still refuses the copy (in no git checkout).
+- Direction (b): gh takes `-R` from `issue_repo.sh`; no GitHub repository gives exit 3 with the reason, gh not answering gives exit 4.
+- Direction (c): one output shape. Plan step 4's `round --from-ref` dropped: `round`, `next` and `progress_read.py` already take the copy's path (second review, note 5).
+- Direction (d): plan's Prior Art (-x trailer) and self-check principle names fixed; plan part 1 text updated to what was built.
+- `dispatch_phase.sh` and `review_progress.sh` unchanged (no default read, no routing change).
+- Docs: `docs/design.md` Review loop and timeline bullet (available, not routed) and change-log row; run-issue step 13 note; script reference regenerated. `test_records_sandbox.sh` counts `records_ref_file` as a records lookup. Roadmap line for #520 left open.
+
+Suites run (each with bash, all exit 0):
+- test_records_ref_fallback.sh (new): === Results: 54 passed, 0 failed ===
+- test_records_sandbox.sh: 144 passed, 0 failed
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_cross_model_review.sh: === Results: 891 passed, 0 failed ===
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_project_file.sh: === Results: 954 passed, 0 failed ===
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 14:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `c10614fd`
+**Base**: origin/main
+**Depth**: Deep (reason: records gate in `_resolve_work_plans_dir.sh`, a network fetch and gh lookup; 9 files, +1086 -6)
+**Must-fix**: 4 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Part 1 only (part 2 deliberately absent, not flagged). Merge c10614fd checked: the design.md change-log keeps both 2026-12-09 rows; the 520 row's 1752 matches `wc -l`, and the section's 143 lines match. shellcheck clean; test_records_ref_fallback.sh 54/0 and test_resolve_work_plans_dir.sh 113/0 rerun here. Cross-model: Gemini and Codex both ran and found substance. Dismissed: Gemini's set -e claim (a failing non-last command of an && list does not trip errexit) and its records_home_root concern (records_root is the toplevel of <from-dir>, the same `top`).
+
+### Findings
+- [x] (must-fix) The fetch `+refs/heads/*:refs/remotes/origin/*` takes every branch: it ignores the clone's refspec (a single-branch or shallow clone gains origin/* refs a normal fetch never updates again), pays for all branches under the 60 s bound (a slow fetch is a false exit 4), runs before the no-HEAD check, and has no prune, so a base branch deleted on origin is still read from a stale ref with exit 0, against the "no stale origin/<ref>" claim. Fetch only `$def`, then only `$base`, by name, and check `$base` against ls-remote's heads (gone = exit 3); test with a single-branch clone and a deleted base (Claude adversarial, Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:764`
+- [x] (must-fix) A gh answer that is JSON but not a list (`null`, `{"message":...}`) is treated as no PRs and gives exit 3, not 4; reject non-list with exit 2, and test it (all three reviewers; the adversarial reviewer reproduced it) — `.agent/scripts/_resolve_work_plans_dir.sh:825`
+- [x] (must-fix) `gh pr list --search "<N>" --limit 100` is a free-text search: PRs linked only in the sidebar, or a closing PR pushed past 100 hits (small issue numbers), give a false exit 3 or an older PR's base. Ask the issue's closing PRs directly (e.g. `closedByPullRequestsReferences`), or treat a full page with no match as inconclusive (exit 4) (Codex, Gemini, Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:806`
+- [x] (must-fix) In a package worktree issue_repo.sh names the manifest's repository, which origin may only be a fork of; the base is still read from origin, so a fork's stale or missing branch is copied as `origin/<base>` with exit 0, or gives a false exit 3. Check that origin's slug is `$repo` and refuse or say so otherwise, with a test (lead, Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:780`
+- [x] (suggestion) The marker is trusted from any non-git ancestor and for any path under it, and from any caller's package worktree. Require `<dir>` under `<root>/.agent/work-plans/issue-<N>` — `.agent/scripts/_resolve_work_plans_dir.sh:666,335`
+- [x] (suggestion) `--into` under a package worktree's root (a manifest, no git) is accepted, but every read of the copy is then refused. Refuse it up front, check "already holds a copy" before any network call, and use `cd --` — `.agent/scripts/_resolve_work_plans_dir.sh:715`
+- [x] (suggestion) A failed `git show` leaves a half-written copy, so a retry with the same folder says "already holds a copy". Remove the file, and check that the path is a blob, not a tree — `.agent/scripts/_resolve_work_plans_dir.sh:871`
+- [x] (suggestion) The origin URL is printed verbatim in errors and may carry HTTPS credentials. Print the remote name or strip the userinfo — `.agent/scripts/_resolve_work_plans_dir.sh:753`
+- [x] (suggestion) It returns 1 with no message when `<from-dir>` is in no git checkout — `.agent/scripts/_resolve_work_plans_dir.sh:731`
+- [x] (suggestion) Untested paths: issue_repo.sh exit 5, a base equal to the default branch, a base gone from origin, an origin with no HEAD. Plan step 6's runtime `next` row-4 check is only a grep, and `stat -c` is GNU-only — `.agent/scripts/tests/test_records_ref_fallback.sh:134,240`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `8d9e4f8e`
+**Addressed**: Local Review (Pre-Push) at `c10614fd` (2026-12-09 14:03 -05:00)
+**Commits**: 070b1238, 326e87c1, 50c36afd, b610b3ce, c2770687, 5db3f27f, 6370f477, 8d9e4f8e
+
+### Actions
+- [x] (must-fix) Fetch only what is read: ls-remote names the default branch and its tip (no HEAD: exit 4 before any fetch), that one branch is fetched by name with no destination (the clone's refspec decides which origin/* refs move), and the file is read at the tip ls-remote gave; the base is checked with ls-remote (gone on origin: exit 3, even with a stale origin/<base>), then fetched the same way. Tests: single-branch clone keeps its refspec, deleted base with stale ref, no-HEAD origin leaves no FETCH_HEAD — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_rrf_fetch`)
+- [x] (must-fix) gh JSON of another shape (null, an object, a string, `[]` now, a null issue or nodes) is exit 4; tested — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (must-fix) The base comes from the issue's own `closedByPullRequestsReferences` (gh api graphql, includeClosedPrs, checked live against issue 696), not a text search: only a merged PR of the issue's repository counts, newest mergedAt wins, a further page is exit 4. Tests: unmerged and other-repository PRs ignored, a further page is exit 4, gh asked with no --search. Plan step 1 and step 6 text updated — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (must-fix) issue_repo.sh is now asked before anything is read; when origin's slug is not that repository (a fork in a package worktree) nothing is read (exit 1, naming both). issue_repo.sh exit 4/5 still read the default branch; step 3 then says why it stops. Tests: fork origin with gh resolving acme/lib (refused, nothing fetched, no PR lookup), and gh resolving the fork (refused through issue_repo.sh exit 2) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) The marker is trusted only for the copy root itself and its `.agent/work-plans/issue-<N>` folder; tested with records nested elsewhere under a copy root. The "any caller's package worktree" half is left: the copy is in no checkout, so the caller's package worktree is the only context there is, and writes stay refused — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_ref_copy_root`)
+- [x] (suggestion) `--into` under a package worktree's root, or already holding a copy, is refused before any network call; `cd --`; tested — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) The copy and marker are written beside their places and moved there (marker last), removed on failure; a folder at the records path is not a file (`cat-file -t` blob). Tests: tree at the path is exit 3, a failed write leaves nothing and a retry into the same folder succeeds — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_rrf_copy`, `_wpd_rrf_has_file`)
+- [x] (suggestion) A URL's user:password part is dropped before any message; tested with a token in an unreachable HTTPS origin — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) A message when `<from-dir>` is in no checkout: records_file already says "is not inside a git repository" in that case; a message was added for the `rev-parse` step too, and a test pins the message — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) Untested paths now tested: issue_repo.sh exit 5 (default branch still read, otherwise exit 4), base equal to the default branch, base gone from origin, origin with no HEAD; file modes read with Python, not GNU `stat -c`. Left: a runtime `next` row-4 check with a fetch probe — `test_dispatch_phase.sh` already runs `next` on a missing progress.md (row 4), and that it fetches nothing follows from dispatch_phase.sh not calling records_ref_file, which the suite checks — `.agent/scripts/tests/test_records_ref_fallback.sh`
+
+Also: `records_ref_file.sh` header (exit 1 now covers a fork's origin; the fetch wording) and `docs/design.md` (the records-fallback bullet, same line count) brought in line.
+
+### Suites run (each on its own)
+- `test_records_ref_fallback.sh`: === Results: 101 passed, 0 failed ===
+- `test_resolve_work_plans_dir.sh`: === Results: 113 passed, 0 failed ===
+- `test_records_write_gate.sh`: test_records_write_gate: 68 passed, 0 failed
+- `test_records_sandbox.sh`: test_records_sandbox: 144 passed, 0 failed
+- `test_dispatch_phase.sh`: test_dispatch_phase: 244 passed, 0 failed
+- `test_package_issue_loop.sh`: test_package_issue_loop: 238 passed, 0 failed
+- `test_project_file.sh`: === Results: 954 passed, 0 failed ===
+- `test_merge_pr_skill.sh`: test_merge_pr_skill: 138 passed, 0 failed
+- `test_merge_pr_gate.sh`: test_merge_pr_gate: 259 passed, 0 failed
+- `test_merge_pr.sh`: === Results: 187 passed, 0 failed ===
+- `test_worktree_create.sh`: === Summary === PASS: 120, FAIL: 0
+- `test_ros2_colcon.sh`: === Results: 1924 passed, 0 failed, 0 skipped ===
+- `test_cross_model_review.sh`: === Results: 891 passed, 0 failed ===
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 14:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `ec96a378`
+**Base**: origin/main
+**Depth**: Deep (reason: records gate in `_resolve_work_plans_dir.sh`, a network fetch and gh lookup; whole-diff classification, fix round)
+**Must-fix**: 2 | **Suggestions**: 7
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 4), not rising; fix and ship rather than another full round
+
+Part 1 only (part 2 deliberately absent, not flagged). Round-1 fixes checked against their findings: the named-branch fetch with ls-remote tips (single-branch refspec respected, deleted base is exit 3, force-push between ask and fetch is exit 4), non-list gh JSON as exit 4, closedByPullRequestsReferences through gh api graphql (-F number is Int; hasNextPage is exit 4; includeClosedPrs returns merged PRs, checked live by the adversarial reviewer), the atomic copy-then-marker write with cleanup, and the narrowed marker trust (its one caller can only return 0 early, so narrowing cannot turn a refusal into an allowance) all hold. The fork check holds for issue_repo.sh exit 0 but not exit 5 (must-fix 1). shellcheck clean; test_records_ref_fallback.sh 101/0 rerun here. Cross-model: Gemini and Codex both ran and found substance; all three reviewers found the stale header. Dropped: the git-stderr token leak (speculative, git anonymizes URLs), Bash 3.2 `${,,}`, CDPATH in `_wpd_ref_copy_root`, a bare repository as --into, and a kill between the two moves (callers use a fresh mktemp -d).
+
+### Findings
+- [x] (must-fix) issue_repo.sh exit 5 skips the fork check: exit 5 happens exactly when gh must disambiguate (a fork origin with an upstream remote, or a package worktree whose header repository differs from origin's slug), and the default branch of that possibly-fork origin is then read and returned with exit 0; the suite pins it (`test_records_ref_fallback.sh:305-316`, origin plus upstream other/lib, gh down, exit 0). Return 4 on irc=5 before any fetch, update that test, the design bullet and the header (Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:795`
+- [x] (must-fix) The function's header still describes the round-1 design: "every branch fetched", `gh pr list --search` with closingIssuesReferences, "gh pr list fails" for exit 4; it omits exit 4 for a further page and exit 1 for a fork origin or a package-worktree --into (Claude adversarial, Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:104-129`
+- [x] (suggestion) A pull-request number or a nonexistent issue makes gh api graphql exit 1 with a NOT_FOUND error on stdout, reported as exit 4 "GitHub could not be asked"; parse stdout on a gh failure and give a definite answer (exit 1 or 3) for NOT_FOUND on the issue; skip null nodes (inaccessible cross-repository PRs) the same way (Claude adversarial, Gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:847-870` (deferred: NOT_FOUND parsing changes the exit contract for a rare input (exit 4 is loud and names the gh error); left for the backport route part, which is its first caller)
+- [x] (suggestion) issue_repo.sh's `gh repo view` now runs before the default-branch read with no timeout, so a default-branch hit can hang on GitHub; bound it like the GraphQL call (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:785`
+- [x] (suggestion) `_wpd_rrf_has_file` accepts a symlink entry (mode 120000 is a blob), copying the link target as the file; check the tree entry's mode with ls-tree (Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:977`
+- [x] (suggestion) Every cat-file failure reads as "no file": a partial clone whose lazy blob fetch fails gives exit 3, not 4 (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:977` (deferred: a partial clone's failed lazy fetch is rare and the ls-tree read now fails only on a missing tree; not worth a new path in the last pass)
+- [x] (suggestion) In a package worktree an SSH-alias origin of the right repository (issue_repo.sh exit 0 through gh, extract_gh_slug empty) is refused as "may be a fork's"; accept it or name the alias in the message (Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:791` (deferred: refusing an SSH-alias origin is the safe side (exit 1 names origin and the repository); accepting aliases needs alias resolution beyond this part)
+- [x] (suggestion) The marker binds only the issue number: a copy for acme/lib#10 passes the read guard from a package worktree for acme/other#10; consider recording and checking the repository (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:334` (deferred: binding the marker to the repository changes the marker format and the guard; follow-up with the backport route, which is the caller that reads copies from package worktrees)
+- [x] (suggestion) The no-folder `next` regression (plan step 6) is still a grep of dispatch_phase.sh; run `next` on a fixture and assert row 4 with no remote call (Gemini, Codex; left in round 1 with a reason) — `.agent/scripts/tests/test_records_ref_fallback.sh:388` (deferred: already left in round 1 with a reason: a fixture-run of next needs the dispatch_phase.sh fixture harness, out of scope for this part)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `122035bb`
+**Addressed**: Local Review (Pre-Push) at `ec96a378` (2026-12-09 14:41 -05:00)
+**Commits**: 428f5173, c9a97069, 122035bb
+
+### Actions
+- [x] (must-fix) issue_repo.sh exit 5 now returns 4 before any fetch ("origin may be a fork's"); the suite's exit-5 case now expects 4, nothing copied, nothing fetched; design bullet updated; header in c9a97069 — `.agent/scripts/_resolve_work_plans_dir.sh:795`
+- [x] (must-fix) Function header rewritten for the current design (issue_repo.sh first, ls-remote then named-branch fetch, gh api graphql closedByPullRequestsReferences, exit 4 for a further page or gh not naming the repository, exit 1 for a fork origin or bad --into) — `.agent/scripts/_resolve_work_plans_dir.sh:104-129`
+- [x] (suggestion) NOT_FOUND / null nodes from gh api graphql — `.agent/scripts/_resolve_work_plans_dir.sh:847-870` (deferred: changes the exit contract for a rare input; exit 4 is loud and names the gh error; left for the backport route, its first caller)
+- [x] (suggestion) issue_repo.sh now runs under `timeout -k 5 $(wt_fetch_limit)`; a hang maps to exit 4 "timed out", tested with a sleeping gh stub (commit 428f5173) — `.agent/scripts/_resolve_work_plans_dir.sh:785`
+- [x] (suggestion) `_wpd_rrf_has_file` reads the tree entry's mode with ls-tree: a symbolic link or submodule at the records path is refused (exit 1, mode named), not copied; new suite case; records_ref_file.sh exit-1 doc updated — `.agent/scripts/_resolve_work_plans_dir.sh:977`
+- [x] (suggestion) partial-clone lazy blob fetch — `.agent/scripts/_resolve_work_plans_dir.sh:977` (deferred: the file check now reads only the tree via ls-tree, so a failed lazy blob fetch surfaces in the copy step as exit 1 with a message, not exit 3; no further path added in the last pass)
+- [x] (suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh:791` (deferred: refusing is the safe side and the message names origin and the repository; alias resolution is beyond this part)
+- [x] (suggestion) marker binds only the issue number — `.agent/scripts/_resolve_work_plans_dir.sh:334` (deferred: changes the marker format and guard; belongs with the backport route, the caller that reads copies from package worktrees)
+- [x] (suggestion) fixture-run of `next` for the no-folder regression — `.agent/scripts/tests/test_records_ref_fallback.sh:388` (deferred: left in round 1 with the same reason; needs the dispatch_phase.sh fixture harness, out of scope for this part)
+
+### Suites (each run on its own)
+- test_records_ref_fallback.sh: Results: 108 passed, 0 failed
+- test_resolve_work_plans_dir.sh: Results: 113 passed, 0 failed
+- test_cross_model_review.sh: Results: 891 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_merge_pr.sh: Results: 187 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_project_file.sh: Results: 954 passed, 0 failed
+- test_records_sandbox.sh: 144 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: Results: 1924 passed, 0 failed, 0 skipped
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `4e6d5504`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; both round-2 must-fix items fixed and tested
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked: issue_repo.sh exit 5 (and a timeout, 124/137 mapped to 5) returns 4 before any ls-remote or fetch, suite asserts exit 4, nothing copied, no FETCH_HEAD (428f5173); records_ref_file header rewritten for the current design (c9a97069); ls-tree mode check refuses 120000/160000 with exit 1, folder stays exit 3, new symlink case (122035bb). Merge 4e6d5504 takes main's dropped Change log; no conflict residue. shellcheck clean; test_records_ref_fallback.sh 108/0, test_resolve_work_plans_dir.sh 113/0 (run one at a time).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round-3 pre-push review approved, 0 must-fix, ship recommended)
+**After**: publish
+**Decision**: publish
+
+Publish part 1 (the read-only records fallback) as its own pull request; part 2 follows on the same issue (step 13).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 14:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #744 at `16e58650`
+**Sources**: 2 (Local Review (Pre-Push) @ `4e6d5504` round 3, approved, covers head via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments on the PR (no Copilot review requested, as usual), and no check-runs on the head (the workspace runs no CI on pull requests). `review_progress.sh sources` returned no open local findings and no dropped entries: rounds 1 and 2's must-fix items are all ticked in their fix entries and round 3 approved with 0 findings. PR body says "Part of #520" (part 1 of 2) and carries a `## Decision summary`.
+
+### Findings
+- [x] (deferred, Local Review R2, suggestion) gh api graphql NOT_FOUND / null nodes reported as exit 4 rather than a definite answer — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted: exit 4 is loud and names the gh error, no silent wrong answer; belongs with part 2's first caller.
+- [x] (addressed in part, Local Review R2, suggestion) partial-clone lazy blob fetch read as "no file" — `.agent/scripts/_resolve_work_plans_dir.sh`. The ls-tree check reads only the tree, so a failed blob fetch now fails the copy step with exit 1 and a message, not a false exit 3.
+- [x] (deferred, Local Review R2, suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted: refusal is the safe side and the message names origin and the repository.
+- [x] (deferred, Local Review R2, suggestion) records-ref marker binds only the issue number, not the repository — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted for part 1: no caller reads copies from package worktrees until part 2; part 2 must take it up when it adds that caller.
+- [x] (deferred, Local Review R1/R2, suggestion) fixture-run of `next` for the no-folder regression instead of a grep — `.agent/scripts/tests/test_records_ref_fallback.sh`. Deferral accepted: dispatch_phase.sh does not call records_ref_file in part 1 and test_dispatch_phase.sh already covers row 4; revisit when part 2 routes `next` through the fallback.
+
+### False positives
+- (Gemini, R1) `set -e` trips on a failing non-last command of an && list — errexit ignores it there, dismissed in R1 with that reason.
+- (Gemini, R1) records_home_root mismatch — records_root is the toplevel of <from-dir>, the same `top`, dismissed in R1.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 14:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #744 at `16e58650`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+Cold read by Codex alone, on the PR's title, URL and diff (no earlier entries or findings given). The first launch was refused by cross_model_review.sh (the part-1 body has no closing keyword); re-run with `--issue 520`. Each finding below was checked against the code at `16e58650` by the lead; Codex's must-fix 1, 2, 4 and 5 are downgraded to suggestions with the reason given.
+
+### Findings
+- [x] (must-fix) A failed `git ls-tree` (corrupt or unfetchable tree) is read as "file absent", so the lookup moves on and can end in exit 3, which the contract reserves for confirmed absence; propagate it as exit 4 — `.agent/scripts/_resolve_work_plans_dir.sh:1005`
+- [x] (suggestion) Object reads (`cat-file`, `ls-tree`, `git show`) honour local `refs/replace`, so the copy could hold replaced content while the marker names origin's commit; set `GIT_NO_REPLACE_OBJECTS=1` for them (downgraded: needs a deliberate local replace ref) — `.agent/scripts/_resolve_work_plans_dir.sh:987`
+- [x] (suggestion) The GraphQL check accepts `nodes: [{}]` or `hasNextPage: null` and can answer exit 3; validate `merged`, `mergedAt`, `baseRefName` and a boolean `hasNextPage` as exit 4 (downgraded: GitHub's schema makes these non-null) — `.agent/scripts/_resolve_work_plans_dir.sh:893`
+- [x] (suggestion) `issue_repo.sh` (which may call `gh repo view`) runs before the default-branch read, so a gh outage stops with exit 4 even when the default branch has the file; this is the documented fork-safety trade in design.md, but plan step 1's "gh only when the default branch lacks the file" reads otherwise: align the plan wording or the order (downgraded: documented, fails loud, no wrong data) — `.agent/scripts/_resolve_work_plans_dir.sh:802`
+- [x] (suggestion) `--into` is checked only for an existing copy; a symlinked `<into>/.agent` would be written through. Require an empty directory (downgraded: the caller makes it with mktemp -d) — `.agent/scripts/_resolve_work_plans_dir.sh:982`
+- [x] (suggestion) "no default read goes through the fallback" is a grep of dispatch_phase.sh plus a direct records_file call; run `dispatch_phase.sh next` on the no-folder fixture and assert `review-issue` with no fetch or gh call, as plan step 6 lists — `.agent/scripts/tests/test_records_ref_fallback.sh:401` (deferred: part 2 routes next through the fallback; the next-on-a-fixture test belongs with it)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #744 at `fc83a179`
+**Addressed**: Local Review at `16e58650` (2026-12-09 14:53 -05:00)
+**Commits**: f93b84eb, 850d4917, ca9635cb, baa34bbb, fc83a179
+
+### Actions
+- [x] (must-fix) A failed `git ls-tree` is now exit 4 with the reason, never "file not there" (exit 3); tested directly (missing object answers 4, a readable tree without the file 1) and end to end (ls-tree failing in a lookup: exit 4, nothing copied) — `.agent/scripts/_resolve_work_plans_dir.sh` `_wpd_rrf_has_file`
+- [x] (suggestion) `GIT_NO_REPLACE_OBJECTS=1` on the cat-file, ls-tree and show reads; tested with a local `git replace` of the file's blob: the copy holds the commit's own content — `.agent/scripts/_resolve_work_plans_dir.sh` `_wpd_rrf_copy`
+- [x] (suggestion) GitHub's answer needs each node's `merged` (boolean), `baseRefName` (string), `mergedAt` (string or null), `repository.nameWithOwner` (string) and a boolean `hasNextPage`, else exit 4; tested with `nodes:[{}]`, `hasNextPage` null and "false", and `merged` as a string — `.agent/scripts/_resolve_work_plans_dir.sh` GraphQL check
+- [x] (suggestion) `issue_repo.sh` order: plan step 1 now says it is asked before any ref is read (the fork-safety choice design.md records), so a gh outage is exit 4 even when the default branch has the file; order unchanged — `.agent/work-plans/issue-520/plan.md`
+- [x] (suggestion) `--into` must be an empty folder (refused 1 otherwise, before origin is asked); a failed write now removes the folders it made, so a retry into the same folder works; tested with an `.agent` symbolic link (nothing written through), another file, and a stubbed failing chmod (folder empty again, retry succeeds); header comments in both scripts updated — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/records_ref_file.sh`
+- [x] (suggestion) `dispatch_phase.sh next` on the no-folder fixture — `.agent/scripts/tests/test_records_ref_fallback.sh` (deferred: part 2 routes next through the fallback; the next-on-a-fixture test belongs with it)
+
+### Suites run
+- test_records_ref_fallback.sh: === Results: 125 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+- test_records_sandbox.sh: test_records_sandbox: 144 passed, 0 failed
+- test_dispatch_phase.sh: test_dispatch_phase: 244 passed, 0 failed
+- test_project_file.sh: === Results: 954 passed, 0 failed ===
+- test_package_issue_loop.sh: test_package_issue_loop: 238 passed, 0 failed
+- test_merge_pr_skill.sh: test_merge_pr_skill: 138 passed, 0 failed
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_merge_pr_gate.sh: test_merge_pr_gate: 259 passed, 0 failed
+- test_cross_model_review.sh: === Results: 891 passed, 0 failed ===
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
+records_ref_file.sh has no suite of its own beyond test_records_ref_fallback.sh (its only change is a header comment).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #744 at `9c71f19f`
+**Depth**: Deep (reason: narrow convergence check on the cold read's must-fix and the fix diff since 39eb6a64, per handoff; no cross-model reviewers, no second cold read)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked: `_wpd_rrf_has_file` captures git ls-tree's status and returns 4 with the reason; both callers map hf=4 to return 4 (default branch and merged-PR base). GIT_NO_REPLACE_OBJECTS=1 is on the cat-file, ls-tree and show reads. The GraphQL check needs typed `merged`, `baseRefName`, `mergedAt`, `repository.nameWithOwner` and a boolean `hasNextPage`, else exit 4; the selection loop's direct indexing is safe behind it. `--into` is resolved with `pwd -P` (an existing directory) and refused unless `ls -A` is empty and readable; the failed-write cleanup removes only `$dest` (refused up front if present), its own `.part.$$` files, and with `rmdir` (empty folders only) the three folders under `<into>`, never `<into>` itself, so it cannot remove anything it did not create. Plan step 1 wording matches the code order. Merge 9c71f19f: `git diff-tree --cc` empty, files changed versus 144cded8 equal main's since the merge base, and every one but docs/design.md is identical to main; design.md's merge hunks equal main's. shellcheck --severity=warning clean on the three changed scripts.
+
+Suites at 9c71f19f, each run on its own:
+- test_records_ref_fallback.sh: === Results: 125 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 15:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #744 at `d1cb76b7`
+**Sources**: 3 (Local Review @ `16e58650` Codex cold read, changes-requested, all items closed in the following Implementation entry; Local Review @ `9c71f19f` convergence check, approved, covers head via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments on the PR (no Copilot review requested, as usual), and no check-runs on the head: validate.yml runs on pushes to main only, so the workspace runs no CI on pull requests. d1cb76b7 differs from 9c71f19f only in this issue's progress.md (bookkeeping). `review_progress.sh sources` returned no open local findings and no dropped entries. The cold read's must-fix (failed `git ls-tree` read as absence) and its four taken suggestions (GIT_NO_REPLACE_OBJECTS, typed GraphQL check, plan step 1 wording, empty `--into`) are fixed and were confirmed by the convergence check at 9c71f19f; main merged in cleanly there. PR body says "Part of #520" (part 1 of 2) and carries a `## Decision summary`.
+
+### Findings
+- [x] (deferred, Local Review R2, suggestion) gh api graphql NOT_FOUND / null nodes reported as exit 4 rather than a definite answer — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands: loud exit 4 naming the gh error, no wrong answer; part 2's first caller takes it up.
+- [x] (deferred, Local Review R2, suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands: refusal is the safe side and names origin and the repository.
+- [x] (deferred, Local Review R2, suggestion) records-ref marker binds only the issue number, not the repository — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral stands for part 1; part 2 must take it up when it adds the package-worktree caller.
+- [x] (deferred, Local Review R1/R2 and Codex cold read, suggestion) fixture-run of `dispatch_phase.sh next` for the no-folder regression instead of a grep — `.agent/scripts/tests/test_records_ref_fallback.sh`. Deferral stands: part 2 routes `next` through the fallback and the test belongs with it.
+
+### False positives
+- (Local Review @ `16e58650`, Codex) must-fix 1, 2, 4 and 5 as must-fix — downgraded to suggestions by the lead with reasons recorded in that entry (each needs a deliberate local replace ref, a GitHub schema violation, a documented fork-safety order, or a non-mktemp `--into`); all four were fixed anyway, so nothing remains open.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"Yes" (owner, 2026-12-09, to "Merge the backport-fix part 1 pull request (#744) into main?"). Part 1 of issue 520; the issue stays open for part 2.

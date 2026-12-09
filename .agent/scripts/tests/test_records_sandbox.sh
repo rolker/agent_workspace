@@ -25,7 +25,7 @@
 #      that a `)` closes before more words). The records scripts are the list below and every
 #      script in .agent/scripts that calls a records lookup function
 #      (records_root, records_dir, records_file, records_owner,
-#      records_home_root, records_path, resolve_work_plans_dir), so a new
+#      records_home_root, records_path, records_ref_file, resolve_work_plans_dir), so a new
 #      caller is covered without an edit here;
 #   3. each suite moved onto the sandbox sources the helper;
 #   4. the scan itself, on synthetic lines.
@@ -267,7 +267,7 @@ out="$(rs_register "$RS_ROOT/outside/ws/../ws" x single_project /nowhere 2>&1)";
 STATIC=(progress_append.sh review_progress.sh dispatch_phase.sh merge_pr.sh _resolve_work_plans_dir.sh
     cross_model_review.sh worktree_create.sh project_setting.sh register_project.sh dashboard.sh
     registration_verify.sh project_integration_audit.sh)
-LOOKUP_RE='(^|[^A-Za-z0-9_])(records_root|records_dir|records_file|records_owner|records_home_root|records_path|resolve_work_plans_dir)([^A-Za-z0-9_]|$)'
+LOOKUP_RE='(^|[^A-Za-z0-9_])(records_root|records_dir|records_file|records_owner|records_home_root|records_path|records_ref_file|resolve_work_plans_dir)([^A-Za-z0-9_]|$)'
 
 echo "TEST: the records scripts"
 for s in "${STATIC[@]}"; do

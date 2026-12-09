@@ -1353,6 +1353,17 @@ owner`, his words in the body). A `restart` is no remedy there: it starts
 the rounds over but draws no boundary, so `sources` would still list the
 merged part's reviews.
 
+**A second branch of the same repository** (a merged fix that another
+base also needs) has no records folder of its own, so `next` there answers
+`review-issue`. The loop has no backport route yet (issue 520, second
+part). To read the merged timeline from such a branch, ask for it:
+`records_ref_file.sh <N> --into <dir>` (a folder you made with `mktemp -d`
+and remove yourself) prints `local` or `origin/<ref>`, a tab, and the path
+to pass as `next --progress <path>` or `review_progress.sh round
+--progress <path>`. Exit 3 means the timeline is on no ref; exit 4 means
+origin or GitHub did not answer: stop, never read it as "no records". The
+copy is read-only and the records gate refuses a write to it.
+
 ## Action tokens
 
 `next`'s full vocabulary (`review-issue`, `plan-task`, `review-plan`,
