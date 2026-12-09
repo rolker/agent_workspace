@@ -26,7 +26,8 @@
 #       when missing. A second run with the same listing changes nothing.
 #   inspiration_sources.sh last-visit --digest <file>
 #       Print the newest `### YYYY-MM-DD` entry of the `## Visits` section
-#       (its date line, then its text). Exit 1 when there is none.
+#       (its date line, then its text). Exit 1 when there is none, the
+#       digest not existing yet included (a first visit).
 #   inspiration_sources.sh record-visit --digest <file> --date <YYYY-MM-DD> --summary-file <file>
 #       Append one dated entry to `## Visits` (created as for record-known).
 #       Refuses an empty summary, one over 1200 characters, one with a line
@@ -472,8 +473,16 @@ cmd_last_visit() {
             *) die "last-visit: unknown argument '$1'" ;;
         esac
     done
+    [[ -n "$digest" ]] || die "--digest is required"
+    # No digest yet is a first visit, as is a digest with no visit.
+    if [[ ! -e "$digest" && ! -L "$digest" ]]; then
+        echo "$PROG: $digest does not exist yet: no recorded visit" >&2
+        exit 1
+    fi
     need_file --digest "$digest"
+    # A CR (a CRLF digest) is dropped from every line before it is read.
     awk '
+        { sub(/\r$/, "") }
         /^## / { insec = ($0 ~ /^## Visits[[:space:]]*$/); cur = ""; next }
         !insec { next }
         /^### [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$/ {
@@ -512,6 +521,7 @@ cmd_record_visit() {
     if grep -qE '^[[:space:]]*#' "$summary"; then die "the summary has a heading line: plain sentences only"; fi
     local newest
     newest="$(awk '
+        { sub(/\r$/, "") }
         /^## / { insec = ($0 ~ /^## Visits[[:space:]]*$/); next }
         insec && /^### [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$/ { if ($2 > m) m = $2 }
         END { print m }

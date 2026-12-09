@@ -601,7 +601,9 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="
 "$WS_ROOT/.agent/scripts/inspiration_sources.sh" last-visit --digest "<digest>"
 ```
 
-It prints the newest dated summary, or exits 1 on a first visit. Compare what
+It prints the newest dated summary, or exits 1 on a first visit (the digest
+does not exist yet, or records no visit); exit 2 is an error and stops the
+check. Compare what
 the page shows now with that summary: new posts, releases, a change of
 direction, anything that bears on the entry's `interest_areas`. A page that
 fails to load stops the check; nothing is recorded.

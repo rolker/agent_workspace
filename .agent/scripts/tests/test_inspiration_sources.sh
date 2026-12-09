@@ -152,6 +152,19 @@ printf '%s\n' '# Inspiration Digest: site' '' 'Kind: website' 'URL: https://exam
     '' '## Pending Review' '' '## Roadmapped' '' '## Skipped' '' '## Deferred' > "$W"
 run last-visit --digest "$W"
 check "no visit yet: exit 1" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" "rc=$RC"
+run last-visit --digest "$T/inspiration_nosuch_digest.md"
+check "no digest yet (step 6a runs before the first is written): exit 1, as a first visit" \
+    "$([[ $RC -eq 1 && -z "$OUT" && ! -e "$T/inspiration_nosuch_digest.md" ]]; echo $?)" "rc=$RC $ERR"
+CR="$T/inspiration_crlf_digest.md"
+printf '# Inspiration Digest: crlf\r\n\r\n## Visits\r\n\r\n### 2026-11-01\r\n\r\nOld page.\r\n\r\n## Pending Review\r\n' > "$CR"
+run last-visit --digest "$CR"
+check "a CRLF digest's visit is read with no CR" \
+    "$([[ $RC -eq 0 && "$OUT" == "### 2026-11-01"$'\n'"Old page." ]]; echo $?)" "rc=$RC $(printf '%q' "$OUT")"
+printf 'Again.\n' > "$T/s0"
+cp "$CR" "$T/before"
+run record-visit --digest "$CR" --date 2026-11-01 --summary-file "$T/s0"
+check "a CRLF digest's visit date is compared with no CR: the same date is refused" \
+    "$([[ $RC -eq 2 ]] && cmp -s "$CR" "$T/before"; echo $?)" "rc=$RC"
 printf 'The page lists two new posts on review loops.\n' > "$T/s1"
 run record-visit --digest "$W" --date 2026-11-01 --summary-file "$T/s1"
 check "record-visit: exit 0" "$RC" "$ERR"
