@@ -509,6 +509,18 @@ test_records_owner() {
     rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$t/sp/sub" 2>&1 ) || rc=$?
     assert_eq "git failing on --git-common-dir: the root is refused, not taken (rc)" "1" "$rc"
     assert_contains "that refusal says git could not tell" "git could not tell whether the root $t/sp of 'sp' is a linked worktree" "$out"
+    # records_owner: a git failing on --git-common-dir gives no common dir,
+    # never `cd ""`, which stays put. From the helper's own folder both
+    # sides would then be that folder and match, so the workspace check
+    # would pass on no answer; it must fall through to none with the top.
+    # A bash that refuses `cd ""` (5.3 says "null directory") passes this
+    # without the guard too; the guard is for one that accepts it.
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_owner "$ws/.agent/scripts" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: records_owner exit 0" "0" "$rc"
+    assert_eq "git failing on --git-common-dir: none with the top, not the workspace" "$(printf 'none\t%s' "$ws")" "$out"
+    rc=0; out=$( export PATH="$t/failgit:$PATH"; source "$H" && records_home_root "$ws/.agent/scripts" 2>&1 ) || rc=$?
+    assert_eq "git failing on --git-common-dir: records_home_root exit 0" "0" "$rc"
+    assert_eq "git failing on --git-common-dir: the home is that top" "$ws" "$out"
 
     # A single_project root that is not a repository's top (a plain folder,
     # or a subfolder of a repository) is told what it can do: never to set
