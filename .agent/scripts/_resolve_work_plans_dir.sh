@@ -751,6 +751,31 @@ _wpd_records_ref_file() {
         echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not in $top, and there is no origin remote to read it from." >&2
         return 4
     fi
+    # The repository that owns issue <N>, from issue_repo.sh, asked before
+    # anything is read: in a package worktree it is the manifest's
+    # repository, which origin may only be a fork of, and a fork's branches
+    # are not that repository's records. Origin must be it (case ignored),
+    # or nothing is read. No GitHub repository (exit 4) or gh not answering
+    # (exit 5): the default branch is still read, and step 3 says why it
+    # stops there.
+    local repo="" irc=0 ierr="" errf oslug=""
+    errf=$(mktemp) || return 1
+    repo=$(cd -- "$top" && bash "$_WPD_SCRIPT_DIR/issue_repo.sh" "$issue" 2>"$errf") || irc=$?
+    ierr=$(cat "$errf"); rm -f "$errf"
+    case "$irc" in
+        0)
+            # shellcheck source=_issue_helpers.sh
+            oslug=$(source "$_WPD_SCRIPT_DIR/_issue_helpers.sh" && extract_gh_slug "$url") || oslug=""
+            if [ "${oslug,,}" != "${repo,,}" ]; then
+                echo "ERROR: records_ref_file: issue #${issue} belongs to $repo, but this checkout's origin ($url) is ${oslug:-not that repository}; its branches may be a fork's, so issue #${issue}'s $kind.md was not looked up. Run it from a checkout whose origin is $repo." >&2
+                return 1
+            fi ;;
+        4|5) repo="" ;;
+        *)
+            [ -n "$ierr" ] && printf '%s\n' "$ierr" >&2
+            echo "ERROR: records_ref_file: issue_repo.sh refused (exit $irc), so issue #${issue}'s $kind.md was not looked up." >&2
+            return 1 ;;
+    esac
     err=$(wt_bounded_git -C "$top" ls-remote --symref origin HEAD 2>&1) || rc=$?
     if [ "$rc" -ne 0 ]; then
         why=$(wt_fetch_why "$rc" "$err")
@@ -777,25 +802,16 @@ _wpd_records_ref_file() {
     fi
 
     # 3. The base of issue <N>'s merged pull request, asked of GitHub with
-    # the repository issue_repo.sh names. No GitHub repository: only the
+    # the repository issue_repo.sh named. No GitHub repository: only the
     # default branch was searched (exit 3, saying so). gh cannot answer:
     # exit 4.
-    local repo="" irc=0 ierr="" errf
-    errf=$(mktemp) || return 1
-    repo=$(cd "$top" && bash "$_WPD_SCRIPT_DIR/issue_repo.sh" "$issue" 2>"$errf") || irc=$?
-    ierr=$(cat "$errf"); rm -f "$errf"
     case "$irc" in
-        0) ;;
         4)
             echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}; this checkout names no GitHub repository, so no merged pull request's base was looked up." >&2
             return 3 ;;
         5)
             echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub could not be asked for its merged pull request: ${ierr}" >&2
             return 4 ;;
-        *)
-            [ -n "$ierr" ] && printf '%s\n' "$ierr" >&2
-            echo "ERROR: records_ref_file: issue_repo.sh refused (exit $irc), so issue #${issue}'s merged pull request was not looked up." >&2
-            return 1 ;;
     esac
     # The pull requests GitHub records as closing issue <N> (a closing
     # keyword or a link in the sidebar), asked of the issue itself, not

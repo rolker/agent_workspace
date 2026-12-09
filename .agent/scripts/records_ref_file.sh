@@ -22,7 +22,8 @@
 #
 # Exit codes:
 #   0  found (stdout as above)
-#   1  usage, or the records gate or issue_repo.sh refused (stderr says why)
+#   1  usage, or the records gate or issue_repo.sh refused, or origin is
+#      not the repository that owns the issue (a fork): stderr says why
 #   3  the file is on no ref tried: a normal outcome (stderr names the refs)
 #   4  origin or GitHub could not be asked: a stop, never "no records"
 #

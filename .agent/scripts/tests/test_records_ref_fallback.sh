@@ -43,6 +43,8 @@ cat > "$T/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_STUB_LOG"
 [ -n "${GH_STUB_ERR:-}" ] && { echo "$GH_STUB_ERR" >&2; exit 1; }
+# gh repo view: the repository gh resolves here (GH_STUB_REPO).
+[ "${1:-}" = repo ] && [ "${2:-}" = view ] && { echo "${GH_STUB_REPO:-}"; exit 0; }
 cat "$GH_STUB_JSON"
 STUB
 chmod +x "$T/bin/gh"
@@ -264,6 +266,66 @@ D=$(newdir)
 RC=0
 OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
 check "the default branch is still read with no GitHub repository" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+
+# ---- a package worktree whose issue checkout's origin is a fork ----
+echo "TEST: origin is a fork of the repository that owns the issue"
+FORK="$T/fake_remotes/github.com/fork/lib.git"
+git clone -q --bare "$ORIGIN" "$FORK" 2>/dev/null
+PKGF="$T/pkgfork"
+mkdir -p "$PKGF"
+git clone -q -b jazzy "$FORK" "$PKGF/lib" 2>/dev/null
+git -C "$PKGF/lib" checkout -q -b feature/issue-20
+printf '# worktree-repos issue=acme/lib#20 base=main\norigin\tlib\tfeature/issue-20\n' > "$PKGF/.worktree-repos"
+# gh resolves acme/lib there, as after `gh repo set-default acme/lib`.
+export GH_STUB_REPO=acme/lib
+check "fixture: issue_repo.sh names the manifest's acme/lib there" \
+    [ "$(cd "$PKGF/lib" && bash "$S/issue_repo.sh" 20 2>/dev/null)" = "acme/lib" ]
+pr_json <<'EOF'
+6 rolling 2026-02-01T00:00:00Z acme/lib
+EOF
+: > "$GH_STUB_LOG"
+D=$(newdir)
+RC=0
+OUT=$(cd "$PKGF/lib" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "fork origin: refused (1), not a copy of the fork's branch" [ "$RC" = 1 ]
+check "fork origin: names both repositories" bash -c 'grep -q "belongs to acme/lib" <<<"$1" && grep -q "is fork/lib" <<<"$1"' _ "$ERR"
+check "fork origin: nothing copied" [ ! -e "$D/.agent" ]
+check "fork origin: gh asked only which repository this is (no pull request lookup)" \
+    bash -c '[ "$(cut -d" " -f1-2 "$1" | sort -u)" = "repo view" ]' _ "$GH_STUB_LOG"
+check "fork origin: nothing fetched" [ ! -e "$PKGF/lib/.git/FETCH_HEAD" ]
+D=$(newdir)
+RC=0
+(cd "$PKGF/lib" && source "$HELPER" && GH_STUB_REPO=fork/lib records_ref_file 20 progress --into "$D" >/dev/null 2>&1) || RC=$?
+check "fork origin, gh resolving the fork: refused (1) through issue_repo.sh" [ "$RC" = 1 ]
+unset GH_STUB_REPO
+
+# ---- issue_repo.sh cannot ask gh (exit 5): default branch read, then exit 4 ----
+echo "TEST: gh must be asked for the repository and cannot answer"
+WK5="$T/wk5"
+git clone -q -b jazzy "$ORIGIN" "$WK5" 2>/dev/null
+git -C "$WK5" remote add upstream "$T/fake_remotes/github.com/other/lib.git"
+check "fixture: issue_repo.sh exits 5 there" \
+    bash -c 'cd "$1" && GH_STUB_ERR="not logged in" bash "$2" 20 >/dev/null 2>&1; [ $? = 5 ]' _ "$WK5" "$S/issue_repo.sh"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK5" && source "$HELPER" && GH_STUB_ERR="not logged in" records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
+check "issue_repo.sh exit 5: the default branch is still read (0, origin/main)" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK5" && source "$HELPER" && GH_STUB_ERR="not logged in" records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+check "issue_repo.sh exit 5 and not on the default branch: exit 4" [ "$RC" = 4 ]
+check "issue_repo.sh exit 5: says GitHub could not be asked" grep -q "GitHub could not be asked" "$T/err"
+
+# ---- the base is the default branch ----
+echo "TEST: the newest merged pull request's base is the default branch"
+pr_json <<'EOF'
+6 main 2026-02-01T00:00:00Z acme/lib
+EOF
+D=$(newdir)
+run_rrf "$D" 20 progress
+check "base = default branch: exit 3" [ "$RC" = 3 ]
+check "base = default branch: says it is the base of its newest merged pull request" grep -q "the base of its newest merged pull request" <<<"$ERR"
 
 # ---- unreachable: loud, exit 4 ----
 echo "TEST: origin or GitHub cannot be asked"
