@@ -300,3 +300,43 @@ Round-1 fixes checked: all five must-fix findings are fixed as described, with t
 - [x] (suggestion) --repo <home> for a skill PR when the project cannot be resolved (several registered, no --project) or its home lookup refuses ends in the generic package-repository refusal; say why the home was not recognised (Gemini) — `.agent/scripts/merge_pr.sh:618` (deferred: message-only improvement across several resolution paths; the refusal is safe as is; left for a follow-up)
 - [x] (suggestion) The root-and-home collision tells the user to pass --repo, but --repo <root's own> merges the root's PR as a package PR (no project lookup under --repo) and refuses an onboard-project PR; say so or resolve the project there too (Gemini) — `.agent/scripts/merge_pr.sh:708-716`
 - [x] (suggestion) No worktree_create test for a git root whose home_repo names a different repository (merge_pr's suite has one) (Gemini) — `.agent/scripts/tests/test_worktree_create.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 13:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-728 at `433cc086`
+**Addressed**: Local Review (Pre-Push) at `2eaf44be` (2026-12-09 13:33 -05:00)
+**Commits**: 59f927be, 465eca46, b9b058b7, 433cc086
+
+### Actions
+- [x] (must-fix) A gh failure on the home repository with the PR number open in the workspace or the root's repository now refuses (exit 1, nothing merged), showing gh's error and naming --type workspace (a workspace PR) or --repo (the root's own, merged then as a package PR); tests: a workspace PR refused then merged with --type workspace, a root PR refused naming --repo — `.agent/scripts/merge_pr.sh` (home query in auto-detection)
+- [x] (must-fix) Without --repo, a research or inspiration-tracker PR in the root's own repository is refused when the home is another repository (names it) or the home lookup refused (shows its error), as the --repo path does; tests for both — `.agent/scripts/merge_pr.sh` (after the branch classifier)
+- [x] (suggestion) Slugs compared without case: same_remote and the --repo matches against the workspace, root and home remotes (new remote_is_repo); test: --repo org/famhome for an Org/FamHome home merges the research PR as the project's — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) A git root with no origin whose home lookup refused now shows the lookup's error in the refusal; test — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) The root-and-home collision message says --repo <root's own> merges a package pull request (cleanup only through a .worktree-repos manifest; an onboard-project PR refused there) — `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) A reused inspiration-tracker clone is reset to the fetched upstream tip (fetch --depth=1 origin HEAD, reset --hard FETCH_HEAD), so UPSTREAM_SHA is current — `.claude/skills/inspiration-tracker/SKILL.md`
+- [x] (suggestion) worktree_create test for a git root whose home_repo names another repository: the research worktree is of the home, draft PR slug the home's, no skill branch in the root — `.agent/scripts/tests/test_worktree_create.sh`
+- [x] (suggestion) home accepted only when basename(git-common-dir) is .git — `.agent/scripts/gh_create_pr.sh:178`, `.agent/scripts/worktree_remove.sh:354` (deferred: larger, two scripts, for a layout no current project uses; follow-up)
+- [x] (suggestion) clone re-key notes (old inspiration/<name>/ clones, HAVE trailing slash/case, MAIN_ROOT empty) — `.claude/skills/inspiration-tracker/SKILL.md` (deferred: several doc items, partly speculative; follow-up)
+- [x] (suggestion) find_worktree_by_skill picks another distro's worktree — `.agent/scripts/_worktree_helpers.sh` (deferred: larger, needs a home-aware filter in the helper and both callers; rare case; follow-up)
+- [x] (suggestion) skills' relative WS_ROOT fallback before cd — research and inspiration-tracker SKILL.md (deferred: fails closed today; wider idiom change than this last pass)
+- [x] (suggestion) --repo <home> refusal does not say why the home was not recognised — `.agent/scripts/merge_pr.sh:618` (deferred: message-only, several paths, refusal already safe; follow-up)
+
+### Suites run
+- test_merge_pr_skill.sh: test_merge_pr_skill: 244 passed, 0 failed
+- test_worktree_create.sh: PASS: 135, FAIL: 0
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_merge_pr_gate.sh: test_merge_pr_gate: 259 passed, 0 failed
+- test_merge_pr_root_resolution.sh: === Results: 6 passed, 0 failed ===
+- test_checkpoint_269.sh: test_checkpoint_269: 43 passed, 0 failed
+- test_dispatch_phase.sh: test_dispatch_phase: 244 passed, 0 failed
+- test_package_issue_loop.sh: test_package_issue_loop: 238 passed, 0 failed
+- test_project_documents.sh: test_project_documents: 204 passed, 0 failed
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+- test_user_tier_guard.sh: test_user_tier_guard: 72 passed, 0 failed
+- test_project_registry.sh: === Results: 429 passed, 0 failed ===
+- test_worktree_main_root.sh: test_worktree_main_root: 250 passed, 0 failed
+- test_records_sandbox.sh: test_records_sandbox: 143 passed, 0 failed
+- test_skill_paths.sh: test_skill_paths: 314 passed, 0 failed
