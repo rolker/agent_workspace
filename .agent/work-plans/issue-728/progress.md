@@ -82,3 +82,46 @@ Read the Issue Review entry (verdict ready to plan, six open Actions). The AGENT
 **Plan**: `.agent/work-plans/issue-728/plan.md` at `c6601482`
 
 Single PR: let research and inspiration-tracker take a project worktree in the project's home repository (types per skill and root in `_worktree_helpers.sh`, `worktree_create.sh`, `merge_pr.sh`), rewrite the research Project digest and the tracker for project sessions, add an end-of-run summary to both (private-drawn text never committed), and update AGENTS.md (owner-approved), start-task and design.md. Tests cover worktree creation, skill-PR classification and a project-only commit acceptance case. Open question: tracker registry location in a project (assumed `.agents/workspace-context/` of the home repository).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 12:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #728 — Research and inspiration-tracker run for projects as well as the workspace
+**Plan**: `.agent/work-plans/issue-728/plan.md` at `c6601482`
+**Branch**: `feature/issue-728`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, nine files plus two tests; the split fallback (tracker apart) is named. 730 pieces stay out. |
+| Issue alignment | Good | All six Issue Review Actions map to plan steps. Serves: "The workspace goal that agents learn from outside work and keep what they find: `docs/design.md#research-and-inspiration` (and `docs/design.md#worktrees`)". Both anchors exist; the goal is paraphrased rather than named (closest is `README.md#quality-of-the-work`, "Agents learn from what's already there"). Host decision on the open question (`.agents/workspace-context/` in the home repository for the tracker's project list and digests) matches the plan's assumption; record it as decided. |
+| File targeting | Needs work | The non-git-root route reaches past the files and lines named: `worktree_create.sh` ~909-916 (skill+project refuses a root that is not a git top), ~744-750 (origin and `GH_REPO_SLUG` read from `$PROJECT_DIR`), and `merge_pr.sh` ~414/435 (`PJ_REPO_ROOT` is the registered root, `PJ_REMOTE` its origin). `worktree_enter.sh`/`worktree_remove.sh` are in step 2 but not the Files table. |
+| Consequences | Needs work | A skill PR from a non-git root's home repository cannot be merged by `merge_pr.sh` as planned (finding 2). Design Now bullet for `research` (design.md ~1351-1356, "has no digest ... inbox") must be rewritten, not only the Target sentence. |
+| Principle alignment | Needs work | "Private stays private": commits in a project's repository are not covered by the `check-private-sources` hook (design.md ~1385, "rely on the rule alone"), yet the plan claims tests assert no private name reaches the public registry, with no mechanism a test could exercise. "Keep one current design": the Target sub-clause "or to another of the project's repositories when the item is about that one" is not built here and must not move to Now. |
+| ADR compliance | Good | ADR-0017 (design + register row), ADR-0013, ADR-0016 (`$WS_ROOT` with `|| echo .`) addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[File targeting]** must-fix — Step 2 resolves the home checkout with `records_home_root`, but `worktree_create.sh` still reads the origin/`GH_REPO_SLUG` from `$PROJECT_DIR` (~744-750) and the skill+project block (~909-916) checks and builds `REPO_LINES` from `$PROJECT_DIR`. Name each place that must take the home checkout instead (repo check, `REPO_LINES` first field, origin/slug for the push and any draft PR, `wt_ensure_exclusion`), keep `onboard-project` on the root, and cover the non-git root with `home_repo` set in `test_worktree_create.sh` including the slug.
+2. **[Consequences]** must-fix — `merge_pr.sh` finds a project PR through `PJ_REPO_ROOT`/`PJ_REMOTE` from `wt_resolve_project_repo_root` (the registered root). For a non-git root `PJ_REMOTE` is empty, so the home repository's skill PR is reachable only via `--repo`, which classes it `package` and refuses skill PRs (~768); the skill-worktree cleanup (~2811) also looks in `PJ_REPO_ROOT`. Plan the home-repository route (e.g. resolve the project side through `records_home_root` for skill PRs) and add a `test_merge_pr_skill.sh` case for a non-git root's home-repo skill PR.
+3. **[Principle alignment]** should-fix — Private sources in a project's committed tracker list or digests are not caught by any hook. Have the tracker (and research) run `check_private_sources.sh` on the files before a project-repo commit, or drop the "tests assert" claim and say the rule alone holds, matching design.md ~1385.
+4. **[Consequences]** should-fix — When moving "One set of skills for every root" to Now, keep "or to another of the project's repositories when the item is about that one" in Target (not built), and rewrite the Now `research` bullet that still says a non-git root's entry goes to the inbox.
+5. **[File targeting]** minor — List `worktree_enter.sh`/`worktree_remove.sh` in Files to Change, or state no change is needed (neither checks a skill's type today; `find_worktree_by_skill` keys on `REPO_SLUG`).
+6. **[Issue alignment]** minor — Name the goal section in Serves (`README.md#quality-of-the-work`) instead of a paraphrase; replace the Open Question with the host's decision (`.agents/workspace-context/` in the home repository). `AGENTS.md` is at exactly 200 lines: the replacement sentence must not add a line.
+
+### Summary
+
+Approach and scope are right and match the host's decision on where a project's tracker records live. The non-git-root case, which is the point of step 2, is not carried through `worktree_create.sh`'s remote detection or `merge_pr.sh`'s project resolution, so a skill PR from such a root could be made but not merged. Revise those two before implementing.
+
+### Recommended Actions
+
+- [ ] Name every `worktree_create.sh` place that must read the home checkout (repo check, `REPO_LINES`, origin/slug) and test the non-git root with `home_repo`
+- [ ] Plan `merge_pr.sh`'s route for a skill PR in a non-git root's home repository, with a test
+- [ ] Decide how private names are kept out of a project-repo commit (script check, or state rule-only)
+- [ ] Keep the "another of the project's repositories" clause in Target; rewrite the Now research bullet
+- [ ] List or rule out `worktree_enter.sh`/`worktree_remove.sh`; name the README goal; record the host's decision on the open question
