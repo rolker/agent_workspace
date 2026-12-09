@@ -53,8 +53,13 @@ What the folder holds:
   the item is not asked about again) per line, `#` for comments. No script prints it.
 - `research_digest.md`: private research entries, in the public digest's format.
 - `inspiration_registry.yml`: private tracked sources, in the public registry's schema.
-- `inspiration_<name>_digest.md`: the digest of a private source.
-- `clones/<name>/`: the clone of a private source.
+- `inspiration_<name>_digest.md`: the digest of a private source; for a private website it holds the
+  dated summaries of its visits, for a private account its known repositories.
+- `clones/<name>/`: the clone of a private repository source. A private account or website has no
+  clone.
+- `suggestions.md`: sources the inspiration tracker suggested from a private source or topic, under
+  Pending Review until the owner says yes (the add flow) or no (moved to Skipped, not suggested
+  again). Written by `inspiration_sources.sh suggest`, never committed.
 
 Nothing in the folder is in a repository of the workspace or a project, so a private write needs no
 worktree, issue, branch or pull request.

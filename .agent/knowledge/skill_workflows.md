@@ -50,7 +50,7 @@ The steps before implementation are optional: simple issues can skip straight to
 | `document-project` | After audit-project flags doc gaps | Generate or update project README and API docs from source |
 | `issue-triage` | Periodically | Cross-repo issue scanning, categorization, and stale issue detection |
 | `test-engineering` | After audit-project flags test gaps | Test scaffolding, debugging, and coverage analysis |
-| `inspiration-tracker` | Periodically | Track external projects for portable enhancements and patterns |
+| `inspiration-tracker` | Periodically | Track external sources (git repositories on any host, forge accounts, websites) for portable enhancements and patterns; suggests new sources without adding them |
 | `orchestrator` | When the owner asks to run, drive or orchestrate issues (its dispatching needs Claude Code; a Codex or Gemini host follows it by hand) | Interim: runs issues through `/run-issue` with the owner at goal level, answers a checkpoint itself only where its table allows, under [`host_standing_rules.md`](host_standing_rules.md), and lists each decision for his veto |
 
 ### Makefile skills
