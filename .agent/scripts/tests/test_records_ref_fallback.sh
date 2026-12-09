@@ -171,6 +171,58 @@ run_rrf "$D" 20 progress
 check "a search hit not closing 20 is ignored: exit 3" [ "$RC" = 3 ]
 check "exit 3 says no merged pull request closes it" grep -q "no merged pull request" <<<"$ERR"
 
+# ---- only the branches needed are fetched, by name ----
+echo "TEST: the fetch takes only the default branch and the base, by name"
+SB="$T/wk-single"
+git clone -q --single-branch -b jazzy "$ORIGIN" "$SB" 2>/dev/null
+D=$(newdir)
+pr_json <<'EOF'
+6 rolling 2026-02-01T00:00:00Z 20
+EOF
+RC=0
+OUT=$(cd "$SB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+check "single-branch clone: found at origin/rolling (exit 0)" [ "$RC:${OUT%%$'\t'*}" = "0:origin/rolling" ]
+check "single-branch clone: the copy is rolling's newest (v2)" grep -q "rolling v2" "$D/.agent/work-plans/issue-20/progress.md"
+check "single-branch clone: its refspec is kept (no origin/main, origin/rolling or origin/stable made)" \
+    [ -z "$(git -C "$SB" for-each-ref --format='%(refname)' refs/remotes/origin/main refs/remotes/origin/rolling refs/remotes/origin/stable)" ]
+SBT=$(git -C "$WK" for-each-ref --format='%(refname)' refs/remotes/origin/)
+D=$(newdir)
+run_rrf "$D" 10 progress
+check "a default-branch hit leaves the clone's remote-tracking refs as they were" \
+    [ "$(git -C "$WK" for-each-ref --format='%(refname)' refs/remotes/origin/)" = "$SBT" ]
+
+echo "TEST: a base branch deleted on origin is gone, even with a stale origin/<base>"
+git -C "$SEED" checkout -q -b doomed jazzy
+mkdir -p "$SEED/.agent/work-plans/issue-30"
+printf '# Issue 30 timeline on doomed\n' > "$SEED/.agent/work-plans/issue-30/progress.md"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 30 records"
+git -C "$SEED" push -q origin doomed 2>/dev/null
+git -C "$WK" fetch -q origin 2>/dev/null
+git -C "$SEED" push -q origin --delete doomed 2>/dev/null
+check "the clone still holds a stale origin/doomed" git -C "$WK" show-ref --verify --quiet refs/remotes/origin/doomed
+D=$(newdir)
+pr_json <<'EOF'
+8 doomed 2026-02-01T00:00:00Z 30
+EOF
+run_rrf "$D" 30 progress
+check "deleted base: exit 3, not a copy from the stale ref" [ "$RC" = 3 ]
+check "deleted base: says origin has no such branch" grep -q "origin has no branch 'doomed'" <<<"$ERR"
+check "deleted base: nothing copied" [ ! -e "$D/.agent" ]
+
+echo "TEST: an origin with no default branch is refused before any fetch"
+NOHEAD="$T/fake_remotes/github.com/acme/nohead.git"
+git clone -q --bare "$ORIGIN" "$NOHEAD" 2>/dev/null
+WK3="$T/wk3"
+git clone -q -b jazzy "$NOHEAD" "$WK3" 2>/dev/null
+git -C "$NOHEAD" symbolic-ref HEAD refs/heads/no-such-branch
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK3" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "no HEAD: exit 4" [ "$RC" = 4 ]
+check "no HEAD: says origin names no default branch" grep -q "names no default branch" <<<"$ERR"
+check "no HEAD: nothing was fetched (no FETCH_HEAD)" [ ! -e "$WK3/.git/FETCH_HEAD" ]
+
 # ---- not on any ref: a normal outcome ----
 echo "TEST: not on any ref"
 D=$(newdir)

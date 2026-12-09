@@ -739,10 +739,13 @@ _wpd_records_ref_file() {
         source "$_WPD_SCRIPT_DIR/_worktree_helpers.sh"
     fi
 
-    # 2. Origin, asked now: its default branch, then every branch fetched,
-    # so no stale origin/<ref> is read. Unreachable is exit 4, never "not
-    # found".
-    local url="" err="" rc=0 why="" def="" line
+    # 2. Origin, asked now: ls-remote names its default branch and that
+    # branch's tip, the one branch is fetched by name (no other branch, so
+    # the clone's own refspec decides which origin/* refs a fetch updates),
+    # and the file is read at the tip ls-remote gave, never at a local
+    # origin/<ref>, which may be stale or name a branch origin deleted.
+    # Unreachable is exit 4, never "not found".
+    local url="" err="" rc=0 why="" def="" defsha="" line
     url=$(git -C "$top" remote get-url origin 2>/dev/null) || url=""
     if [ -z "$url" ]; then
         echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not in $top, and there is no origin remote to read it from." >&2
@@ -757,23 +760,19 @@ _wpd_records_ref_file() {
     while IFS= read -r line; do
         if [[ "$line" =~ ^ref:\ refs/heads/([^[:space:]]+)[[:space:]]+HEAD$ ]]; then
             def="${BASH_REMATCH[1]}"
-            break
+        elif [[ "$line" =~ ^([0-9a-f]{40,64})[[:space:]]+HEAD$ ]]; then
+            defsha="${BASH_REMATCH[1]}"
         fi
     done <<< "$err"
-    rc=0
-    err=$(wt_bounded_git -C "$top" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' 2>&1 >/dev/null) || rc=$?
-    if [ "$rc" -ne 0 ]; then
-        why=$(wt_fetch_why "$rc" "$err")
-        echo "ERROR: records_ref_file: fetching from origin ($url) failed: $why. Issue #${issue}'s $kind.md was not looked up on any ref." >&2
-        return 4
-    fi
-    if [ -z "$def" ]; then
+    # No default branch: nothing is fetched.
+    if [ -z "$def" ] || [ -z "$defsha" ]; then
         echo "ERROR: records_ref_file: origin ($url) names no default branch (HEAD), so its records were not looked up." >&2
         return 4
     fi
+    _wpd_rrf_fetch "$top" "$def" "$defsha" "$url" "$issue" "$kind" || return 4
     local -a tried=("origin/$def")
-    if git -C "$top" cat-file -e "refs/remotes/origin/$def:$rel" 2>/dev/null; then
-        _wpd_rrf_copy "$top" "$def" "$rel" "$issue" "$into"
+    if git -C "$top" cat-file -e "$defsha:$rel" 2>/dev/null; then
+        _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"
         return
     fi
 
@@ -845,28 +844,64 @@ if best and best.get("baseRefName"):
         return 3
     fi
     tried+=("origin/$base")
-    if ! git -C "$top" rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/null; then
+    # The base's tip, asked of origin now: a branch origin deleted is gone
+    # (exit 3) even when this clone still holds a stale origin/<base>.
+    local basesha="" want="refs/heads/$base"
+    rc=0
+    err=$(wt_bounded_git -C "$top" ls-remote origin "$want" 2>&1) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        why=$(wt_fetch_why "$rc" "$err")
+        echo "ERROR: records_ref_file: origin ($url) could not be asked for branch '$base': $why. Issue #${issue}'s $kind.md is not on origin/$def; origin/$base was not looked up." >&2
+        return 4
+    fi
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^([0-9a-f]{40,64})[[:space:]]+(.+)$ ]] && [ "${BASH_REMATCH[2]}" = "$want" ]; then
+            basesha="${BASH_REMATCH[1]}"
+        fi
+    done <<< "$err"
+    if [ -z "$basesha" ]; then
         echo "records_ref_file: issue #${issue}'s $kind.md is not on origin/$def, and origin has no branch '$base' (the base of its newest merged pull request)." >&2
         return 3
     fi
-    if git -C "$top" cat-file -e "refs/remotes/origin/$base:$rel" 2>/dev/null; then
-        _wpd_rrf_copy "$top" "$base" "$rel" "$issue" "$into"
+    _wpd_rrf_fetch "$top" "$base" "$basesha" "$url" "$issue" "$kind" || return 4
+    if git -C "$top" cat-file -e "$basesha:$rel" 2>/dev/null; then
+        _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"
         return
     fi
     echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}." >&2
     return 3
 }
 
-# Write the copy at <into>/<rel>, read-only, with the marker at <into>, and
-# print "origin/<ref><TAB><copy>". Refuses an <into> that already holds one.
+# Fetch origin's branch <branch> by name, so the commit <sha> ls-remote
+# gave is here to read. No destination is given: the clone's own refspec
+# decides whether a remote-tracking ref is updated (a single-branch clone
+# gains no origin/* ref for another branch). Returns 1 with the reason on
+# stderr when the fetch fails or <sha> is still missing (origin moved the
+# branch to a commit that does not hold it, between the two asks).
+_wpd_rrf_fetch() {
+    local top="$1" branch="$2" sha="$3" url="$4" issue="$5" kind="$6" err rc=0 why
+    err=$(wt_bounded_git -C "$top" fetch --quiet --no-tags origin "refs/heads/$branch" 2>&1 >/dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        why=$(wt_fetch_why "$rc" "$err")
+        echo "ERROR: records_ref_file: fetching branch '$branch' from origin ($url) failed: $why. Issue #${issue}'s $kind.md was not looked up on origin/$branch." >&2
+        return 1
+    fi
+    if ! git -C "$top" cat-file -e "$sha^{commit}" 2>/dev/null; then
+        echo "ERROR: records_ref_file: origin's branch '$branch' moved while it was read (commit $sha is no longer on it); try again." >&2
+        return 1
+    fi
+}
+
+# Write the copy at <into>/<rel> from commit <sha> of origin/<ref>,
+# read-only, with the marker at <into>, and print "origin/<ref><TAB><copy>".
+# Refuses an <into> that already holds one.
 _wpd_rrf_copy() {
-    local top="$1" ref="$2" rel="$3" issue="$4" into="$5" dest sha
+    local top="$1" ref="$2" sha="$3" rel="$4" issue="$5" into="$6" dest
     dest="$into/$rel"
     if [ -e "$dest" ] || [ -e "$into/$_WPD_REF_MARKER" ]; then
         echo "ERROR: records_ref_file: $into already holds a copy; pass a new folder (mktemp -d)." >&2
         return 1
     fi
-    sha=$(git -C "$top" rev-parse --verify --quiet "refs/remotes/origin/$ref^{commit}") || return 1
     mkdir -p "$(dirname "$dest")" || return 1
     git -C "$top" show "$sha:$rel" > "$dest" || {
         echo "ERROR: records_ref_file: git show $sha:$rel failed" >&2

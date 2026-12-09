@@ -26,8 +26,10 @@
 #   3  the file is on no ref tried: a normal outcome (stderr names the refs)
 #   4  origin or GitHub could not be asked: a stop, never "no records"
 #
-# user-tier: inert -- reads only: it fetches origin's branches into
-# origin/* and writes the copy only into the folder the caller gives.
+# user-tier: inert -- reads only: it fetches origin's default branch and
+# the base it needs, by name (the clone's refspec decides which origin/*
+# refs that updates), and writes the copy only into the folder the caller
+# gives.
 
 set -uo pipefail
 
