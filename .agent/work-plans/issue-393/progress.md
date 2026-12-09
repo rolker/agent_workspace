@@ -596,3 +596,11 @@ Owner answered "Merge" for PR #733 (part 1 of 2). Issue #393 stays open for part
 **Decision**: revise
 
 Refresh the plan for the second pull request: honour location, tracking and location_path; the registry read and its refusals; the write rule (F1-F5 as directions, owner 2026-12-08); merge_pr.sh moves onto the lookup; and use #726's records_owner (now on main, in _resolve_work_plans_dir.sh) as the one step that says which project owns a folder, rather than a helper of its own. #729's private_folder key and #726's home_repo key are now in the per-project key list.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 06:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `b9cd92a3`
+
+Revised for the second pull request (pull request 1, #733, marked done). records_root reads the records settings through #726's records_owner (no ownership helper of its own) and project_records_check; (project, untracked) records go to records_home_root's checkout, outside ones to location_path; registry, settings and home refusals refuse, and a non-default combination in a package worktree is refused. The write rule keeps _wpd_checkout_is_issue on the caller's checkout when the records root is elsewhere (F1); committers act per tracking, tracking=repo commits with the exported identity (F4) after check_private_sources.sh (#729's hook does not run in a records clone); merge_pr.sh takes its path from the lookup and refuses non-default records citing #727; the settings are honoured (refusal, exit 3 and the constant removed); records-two-places checks the home checkout and its worktrees by file list (F5); suites run sandbox copies of the scripts (F2). Open for the owner: what to do with a non-default combination on a multi-repository instance.
