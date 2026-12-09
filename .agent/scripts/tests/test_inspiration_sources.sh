@@ -200,6 +200,22 @@ run suggest --file "$D" --url https://github.com/someone/tracked-repo --reason d
 check "a repository a registry tracks: exit 4" "$([[ $RC -eq 4 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
 run suggest --file "$D" --url https://www.example.net/notes --reason dup --known "$R"
 check "a website a registry tracks: exit 4" "$([[ $RC -eq 4 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+# A match early in a long list: an early-exit `grep -q` at the end of a
+# pipe under pipefail would read the producer's SIGPIPE as "not found".
+BIG="$T/inspiration_big_digest.md"
+{ printf '%s\n' '# Inspiration Digest: big' '' '## Pending Review' '' \
+    '- [suggested source] https://example.com/early -- first (suggested 2026-12-01)'
+  for i in $(seq 1 20000); do printf -- '- [suggested source] https://example.com/n%s -- r (suggested 2026-12-01)\n' "$i"; done
+} > "$BIG"
+cp "$BIG" "$T/before"
+run suggest --file "$BIG" --url https://example.com/early --reason again
+check "a URL early in a long digest: exit 4, nothing written" "$([[ $RC -eq 4 ]] && cmp -s "$BIG" "$T/before"; echo $?)" "rc=$RC"
+BR="$T/big/inspiration_registry.yml"; mkdir -p "$T/big"
+{ printf '%s\n' 'projects:' '  first:' '    kind: website' '    url: https://example.com/tracked-early' '    description: d'
+  for i in $(seq 1 20000); do printf '  s%s:\n    kind: website\n    url: https://example.com/s%s\n    description: d\n' "$i" "$i"; done
+} > "$BR"
+run suggest --file "$BIG" --url https://example.com/tracked-early --reason dup --known "$BR"
+check "a source early in a long registry: exit 4, nothing written" "$([[ $RC -eq 4 ]] && cmp -s "$BIG" "$T/before"; echo $?)" "rc=$RC"
 run suggest --file "$R" --url https://example.com/x --reason r
 check "a registry as target is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 run suggest --file "$P" --url https://example.com/x --reason r

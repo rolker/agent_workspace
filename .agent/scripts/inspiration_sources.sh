@@ -399,14 +399,21 @@ cmd_suggest() {
     # Already suggested or decided here, or already tracked: nothing to add.
     local nurl
     nurl="$(norm_url "$url")"
-    if grep -oE 'https?://[^[:space:]]+' "$target" | while IFS= read -r u; do norm_url "$u"; done | grep -qxF -- "$nurl"; then
+    # Each list is read whole before it is searched: a `producer | grep -q`
+    # under pipefail fails when grep stops early and the producer dies of
+    # SIGPIPE, which would read as "not found" and let a duplicate through.
+    local found_urls have
+    found_urls="$(grep -oE 'https?://[^[:space:]]+' "$target")" || [[ $? -eq 1 ]] || die "cannot read $target"
+    have="$(while IFS= read -r u; do if [[ -n "$u" ]]; then norm_url "$u"; fi; done <<< "$found_urls")"
+    if grep -qxF -- "$nurl" <<< "$have"; then
         echo "$PROG: $target already has $url (suggested or decided before); nothing written" >&2
         exit 4
     fi
     for k in "${known[@]+"${known[@]}"}"; do
         [[ -e "$k" ]] || continue
         need_file --known "$k"
-        if registry_ids "$k" | grep -qxF -- "$nurl"; then
+        have="$(registry_ids "$k")" || die "cannot read the registry $k"
+        if grep -qxF -- "$nurl" <<< "$have"; then
             echo "$PROG: $url is already tracked in a registry; nothing written" >&2
             exit 4
         fi
