@@ -35,9 +35,9 @@
 # taken from git's -z lists, never from a diff header, which quotes them. Topics are not
 # matched (the rule for them is prose), and only
 # workspace commits run this hook, never a project repository's: there,
-# research and inspiration-tracker run this script themselves on the files
-# they staged and, with --text, on the commit message, before they commit
-# (issue 728); any other commit in a project's repository relies on the
+# research and inspiration-tracker run this script themselves with no file
+# names (every staged file, as `git commit` commits the whole index) and,
+# with --text, on the commit message, before they commit (issue 728); any other commit in a project's repository relies on the
 # rule alone.
 #
 # Exit codes: 0 nothing private found; 1 a private source is named; 2 the

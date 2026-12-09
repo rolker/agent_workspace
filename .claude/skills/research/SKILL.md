@@ -350,23 +350,26 @@ say it in generic terms or leave it out.
    so an identity sourced in an earlier call (or only in step 7's) leaves the
    commit with the default author. No hook checks a project repository's
    commit for private sources (the workspace's `check-private-sources` hooks run
-   only on workspace commits), so the chain runs the same check itself, on the
-   staged digest and on the commit message, and commits nothing when either
-   finds one: remove the name, or ask the owner (see Private research).
+   only on workspace commits), so the chain runs the same check itself, on
+   every staged file (no file names: `git commit` commits the whole index, so
+   a leftover staged in a resumed worktree is checked too) and on the commit
+   message, and commits nothing when either finds one: remove the name, or
+   ask the owner (see Private research).
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
    m="$(mktemp)"; printf '%s\n' "research: <topic>" > "$m"
    cd "<worktree path>" && \
    source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \
-   git add <digest path> && \
-   "$WS_ROOT/.agent/scripts/check_private_sources.sh" <digest path> && \
+   git add "<digest path>" && \
+   "$WS_ROOT/.agent/scripts/check_private_sources.sh" && \
    "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \
    git commit -F "$m"; rc=$?
    rm -f "$m"; [ "$rc" -eq 0 ]
    ```
-   The digest path is `<worktree path>/.agent/knowledge/research_digest.md`
+   The digest is `<worktree path>/.agent/knowledge/research_digest.md`
    (workspace) or `<worktree path>/.agents/workspace-context/research_digest.md`
-   (project); the message, like the PR title, is your own wording, with no `$`,
+   (project); `<digest path>` is that path without the `<worktree path>/`
+   prefix (the chain has changed into the worktree), quoted as shown; the message, like the PR title, is your own wording, with no `$`,
    backtick or quote in it. The exit status is the chain's: a non-zero one
    means nothing was committed, so say so.
 7. Push and create the PR with the wrapper, which adds the AI signature and

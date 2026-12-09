@@ -1320,9 +1320,9 @@ has "$RES" "research: the worktree path is carried, not a sourced cd" \
     '"$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill research --type project --print-path' \
     'chain every command after `cd "<worktree path>" &&`'
 has "$RES" "research: the digest commit sources the identity in its own chain" \
-    'source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \ git add <digest path> && \'
-has "$RES" "research: a project-repository commit checks the staged digest and the message for private sources (#728)" \
-    '"$WS_ROOT/.agent/scripts/check_private_sources.sh" <digest path> && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
+    'source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \ git add "<digest path>" && \'
+has "$RES" "research: a project-repository commit checks every staged file and the message for private sources (#728)" \
+    'git add "<digest path>" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
 has "$RES" "research: a run ends with a summary for the owner, private-drawn text never committed (#728)" \
     '### End-of-run summary' \
     'what is new since the last run, and what it means for the root'"'"'s work' \
@@ -1356,8 +1356,8 @@ has "$TRK" "inspiration-tracker: a skill worktree per root, a project's of its h
     '| project | `--skill inspiration-tracker --type project`, of the project'"'"'s home repository | `.agents/workspace-context/` |'
 has "$TRK" "inspiration-tracker: private-folder calls name the root" \
     '"$WS_ROOT/.agent/scripts/private_folder.sh" is-private --dir "<root>" "<name>"'
-has "$TRK" "inspiration-tracker: commits check the staged files and the message for private sources" \
-    '"$WS_ROOT/.agent/scripts/check_private_sources.sh" <files> && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
+has "$TRK" "inspiration-tracker: commits check every staged file and the message for private sources" \
+    'git add <files> && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
 has "$TRK" "inspiration-tracker: the PR goes through the signing wrapper" \
     '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --title "Update inspiration digest: <name>" --body-file "$b"'
 has "$TRK" "inspiration-tracker: a run ends with a summary for the owner, private-drawn text never committed" \
@@ -1371,6 +1371,13 @@ if grep -nF 'scratchpad/inspiration/<name>' "$TRK" >/dev/null; then
     fail "inspiration-tracker still keys a shared clone by <name>"
 else
     pass "inspiration-tracker keys no shared clone by <name>"
+fi
+# The check runs on every staged file (git commit commits the whole index),
+# never on named files only (#728).
+if grep -nE 'check_private_sources\.sh" <' "$RES" "$TRK" >/dev/null; then
+    fail "research or inspiration-tracker checks only named files before a commit"
+else
+    pass "research and inspiration-tracker check every staged file before a commit"
 fi
 if grep -nE '^[[:space:]]*gh pr create' "$TRK" >/dev/null; then
     fail "inspiration-tracker still opens its PR with a bare gh pr create"

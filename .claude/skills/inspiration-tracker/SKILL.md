@@ -429,8 +429,10 @@ file when step 8 changed it (see Committing, below), with the message
 Every commit of this skill is made in the skill worktree, with the identity
 sourced in the same chain, and checked for private sources before it is made.
 In the workspace the `check-private-sources` hooks check it; no hook does in a
-project's repository, so the chain runs the same check itself, on the staged
-files and on the message, and commits nothing when either finds one (remove
+project's repository, so the chain runs the same check itself, on every
+staged file (no file names: `git commit` commits the whole index, so a
+leftover staged in a resumed worktree is checked too) and on the message,
+and commits nothing when either finds one (remove
 the name, or ask the owner; see Private sources). Running it in the workspace
 too is harmless. The message, your own wording, has no `$`, backtick or quote
 in it; web text goes in the PR body, not the message.
@@ -441,7 +443,7 @@ m="$(mktemp)"; printf '%s\n' "<message>" > "$m"
 cd "<worktree path>" && \
 source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \
 git add <files> && \
-"$WS_ROOT/.agent/scripts/check_private_sources.sh" <files> && \
+"$WS_ROOT/.agent/scripts/check_private_sources.sh" && \
 "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \
 git commit -F "$m"; rc=$?
 rm -f "$m"; [ "$rc" -eq 0 ]
