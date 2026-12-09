@@ -802,3 +802,13 @@ The fifth review's must-fixes and the owner's split are taken; Part 3's file/dis
 - [ ] Finding 2: move `run-issue` 409/698/1068 and `address-findings` 97 onto the lookup, with a `test_skill_paths.sh` check.
 - [ ] Finding 3: `set` and registration refuse the workspace-repository case; test it.
 - [ ] Suggestions 4-8 as the planner sees fit.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 08:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner answered "Start Part 2, revise Part 3 later": implement Part 2 only (the test-sandbox move, tests only, no behaviour change), taking the third plan review's must-fix 1 as a direction: the guard covers cross_model_review.sh and worktree_create.sh, checks every test suite (not only the moved ones), and test_script_tests_hook_scope.sh's allowlist and test_* scan cover the new helper; take the review's sandbox suggestions (correct the run-in-place / own-sandbox classes; copy .agent/project_types/). Part 3 is not implemented in this pull request. On Part 3 the owner answered "No: settle #727 first": Part 3 waits until the #727 design discussion (whether a project's timeline lives off the code branch, and what the merge gate reads) has an answer; its plan is then revised (must-fixes 2 and 3 of this review) and reviewed again.
