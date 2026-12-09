@@ -15,6 +15,8 @@
 #      failed or empty `mktemp -d` stops the suite, and the trap removes
 #      nothing outside the temporary parent; the helper drops
 #      inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR;
+#      rs_register, rs_settings and rs_worktree refuse a folder outside
+#      $RS_ROOT, the real root included;
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
 #      names a records script through the real scripts folder, except to
 #      copy it (`cp`). The records scripts are the list below and every
@@ -222,6 +224,32 @@ ws_line="$(grep '^ws:' <<< "$out")"
         && -z "$(git -C "$HOST" worktree list | sed 1d)" ]] \
     && pass "the inherited repository gets no commit, branch or worktree" \
     || fail "the inherited repository was changed: $(git -C "$HOST" log --oneline | head -3)"
+
+echo "TEST: the registry helpers refuse a folder outside \$RS_ROOT"
+before=""
+[[ -f "$RS_REAL_ROOT/.agent/projects.local" ]] && before="$(cksum < "$RS_REAL_ROOT/.agent/projects.local")"
+out="$(rs_register "$RS_REAL_ROOT" x single_project /nowhere 2>&1)"; rc=$?
+after=""
+[[ -f "$RS_REAL_ROOT/.agent/projects.local" ]] && after="$(cksum < "$RS_REAL_ROOT/.agent/projects.local")"
+[[ "$rc" -ne 0 && "$out" == *"not a sandbox workspace"* && "$before" == "$after" ]] \
+    && pass "rs_register: refuses the real root and leaves its registry as it was" \
+    || fail "rs_register on the real root (rc=$rc out=$out)"
+# A folder shaped like a sandbox (it has .agent/projects.local) but outside
+# the calling suite's $RS_ROOT: this suite's, seen from a child's helper.
+OUTSIDE="$(rs_make "$RS_ROOT/outside/ws")"
+out="$(bash -c 'source "$1/_records_sandbox.sh"
+    rs_register "$2" x single_project /nowhere; echo "rc_reg=$?"
+    rs_settings "$2" x a=b; echo "rc_set=$?"
+    rs_worktree "$2" 9; echo "rc_wt=$?"' _ "$SCRIPT_DIR" "$OUTSIDE" 2>&1)"
+[[ "$out" == *"rc_reg=1"* && "$out" == *"rc_set=1"* && "$out" == *"rc_wt=1"* \
+        && ! -s "$OUTSIDE/.agent/projects.local" && ! -e "$OUTSIDE/.agent/projects.d/x" \
+        && ! -e "$OUTSIDE/worktrees/workspace/issue-workspace-9" ]] \
+    && pass "rs_register, rs_settings, rs_worktree: refuse a sandbox-shaped folder outside \$RS_ROOT" \
+    || fail "registry helpers outside \$RS_ROOT (out=$out)"
+out="$(rs_register "$RS_ROOT/outside/ws/../ws" x single_project /nowhere 2>&1)"; rc=$?
+[[ "$rc" -eq 0 && "$(cat "$OUTSIDE/.agent/projects.local")" == "x single_project /nowhere" ]] \
+    && pass "rs_register: a path with .. that resolves under \$RS_ROOT is accepted" \
+    || fail "rs_register with a .. path (rc=$rc out=$out)"
 
 # ------------------------------------------------------------------ scan ---
 # The records scripts: the plan's list, and every script that calls a

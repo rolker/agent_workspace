@@ -45,6 +45,8 @@
 #       sandboxes this replaces. When this checkout's main checkout has a
 #       .venv, the sandbox gets a symlink to it, so a copied script that
 #       finds the venv through git's common dir finds the same one.
+# rs_register, rs_settings and rs_worktree refuse a <ws> that is not an
+# rs_make sandbox below $RS_ROOT.
 #   rs_register <ws> <name> <type> <root> [<key=value>...]
 #       Add a line to <ws>'s registry, as register_project.sh would write it.
 #   rs_settings <ws> <name> <key=value>...
@@ -117,9 +119,11 @@ rs_make() {  # [<dir>]
     printf '%s\n' "$ws"
 }
 
-_rs_need_ws() {  # <fn> <ws>
-    if [[ -z "${2:-}" || ! -f "$2/.agent/projects.local" ]]; then
-        echo "$1: '${2:-}' is not a sandbox workspace made by rs_make" >&2
+_rs_need_ws() {  # <fn> <ws>: <ws> is an rs_make sandbox under $RS_ROOT
+    local p=""
+    [[ -n "${2:-}" ]] && p="$(cd "$2" 2>/dev/null && pwd -P)"
+    if ! _rs_under "$p" "$RS_ROOT" || [[ ! -f "$p/.agent/projects.local" ]]; then
+        echo "$1: '${2:-}' is not a sandbox workspace made by rs_make under \$RS_ROOT" >&2
         return 1
     fi
 }
