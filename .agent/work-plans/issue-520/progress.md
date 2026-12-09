@@ -457,3 +457,23 @@ No pull-request reviews or conversation comments on the PR (no Copilot review re
 ### False positives
 - (Gemini, R1) `set -e` trips on a failing non-last command of an && list — errexit ignores it there, dismissed in R1 with that reason.
 - (Gemini, R1) records_home_root mismatch — records_root is the toplevel of <from-dir>, the same `top`, dismissed in R1.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 14:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #744 at `16e58650`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+Cold read by Codex alone, on the PR's title, URL and diff (no earlier entries or findings given). The first launch was refused by cross_model_review.sh (the part-1 body has no closing keyword); re-run with `--issue 520`. Each finding below was checked against the code at `16e58650` by the lead; Codex's must-fix 1, 2, 4 and 5 are downgraded to suggestions with the reason given.
+
+### Findings
+- [ ] (must-fix) A failed `git ls-tree` (corrupt or unfetchable tree) is read as "file absent", so the lookup moves on and can end in exit 3, which the contract reserves for confirmed absence; propagate it as exit 4 — `.agent/scripts/_resolve_work_plans_dir.sh:1005`
+- [ ] (suggestion) Object reads (`cat-file`, `ls-tree`, `git show`) honour local `refs/replace`, so the copy could hold replaced content while the marker names origin's commit; set `GIT_NO_REPLACE_OBJECTS=1` for them (downgraded: needs a deliberate local replace ref) — `.agent/scripts/_resolve_work_plans_dir.sh:987`
+- [ ] (suggestion) The GraphQL check accepts `nodes: [{}]` or `hasNextPage: null` and can answer exit 3; validate `merged`, `mergedAt`, `baseRefName` and a boolean `hasNextPage` as exit 4 (downgraded: GitHub's schema makes these non-null) — `.agent/scripts/_resolve_work_plans_dir.sh:893`
+- [ ] (suggestion) `issue_repo.sh` (which may call `gh repo view`) runs before the default-branch read, so a gh outage stops with exit 4 even when the default branch has the file; this is the documented fork-safety trade in design.md, but plan step 1's "gh only when the default branch lacks the file" reads otherwise: align the plan wording or the order (downgraded: documented, fails loud, no wrong data) — `.agent/scripts/_resolve_work_plans_dir.sh:802`
+- [ ] (suggestion) `--into` is checked only for an existing copy; a symlinked `<into>/.agent` would be written through. Require an empty directory (downgraded: the caller makes it with mktemp -d) — `.agent/scripts/_resolve_work_plans_dir.sh:982`
+- [ ] (suggestion) "no default read goes through the fallback" is a grep of dispatch_phase.sh plus a direct records_file call; run `dispatch_phase.sh next` on the no-folder fixture and assert `review-issue` with no fetch or gh call, as plan step 6 lists — `.agent/scripts/tests/test_records_ref_fallback.sh:401`
