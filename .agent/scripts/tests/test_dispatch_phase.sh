@@ -10,18 +10,23 @@
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DP="$SCRIPT_DIR/../dispatch_phase.sh"
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+DP="$RS_WS/.agent/scripts/dispatch_phase.sh"
 PASS=0
 FAIL=0
 pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
-# One sandbox for the whole run, created at top level (not inside $()) so
-# the trap actually fires — see issue #297. mk_sandbox() carves per-test
-# directories out of it with `mktemp -d -p "$SANDBOX"`, which needs no
-# shared state and so survives being called as `sb="$(mk_sandbox 1)"`.
-# $TMPD (the fixture scratch dir) is just a subdirectory of it.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# One sandbox for the whole run, created at top level (not inside $()) under
+# $RS_ROOT, so _records_sandbox.sh's trap removes it — see issue #297.
+# mk_sandbox() and the hand-made sandboxes below carve per-test directories
+# out of $RS_ROOT (rs_make) or $SANDBOX (`mktemp -d -p "$SANDBOX"`), which
+# needs no shared state and so survives being called as
+# `sb="$(mk_sandbox 1)"`. $TMPD (the fixture scratch dir) is just a
+# subdirectory of it.
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 TMPD="$SANDBOX/fixtures"
 mkdir -p "$TMPD"
 unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT AGENT_NAME AGENT_EMAIL
@@ -29,19 +34,14 @@ unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT AGENT_N
 NOW="2026-09-17 10:00 -04:00"
 
 # ---------------------------------------------------------------- sandbox ---
-# A workspace sandbox: the sandbox root is the main tree (ROOT_DIR resolves
-# to it via `git worktree list`), with worktrees/workspace/issue-workspace-<N>
-# as the issue's worktree — same shape merge_pr_gate's tests use.
+# A workspace sandbox (rs_make): the sandbox root is the main tree (ROOT_DIR
+# resolves to it via `git worktree list`), with
+# worktrees/workspace/issue-workspace-<N> as the issue's worktree — same
+# shape merge_pr_gate's tests use.
 mk_sandbox() {  # <issue-num>
     local n="$1" sb
-    sb="$(mktemp -d -p "$SANDBOX")"
-    git -C "$sb" init -q -b main
-    git -C "$sb" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-    mkdir -p "$sb/.agent/scripts" "$sb/worktrees/workspace"
-    for f in dispatch_phase.sh progress_read.py pr_start.py review_progress.sh _worktree_helpers.sh _project_registry.sh _resolve_default_branch.sh _resolve_work_plans_dir.sh; do
-        cp "$SCRIPT_DIR/../$f" "$sb/.agent/scripts/"
-    done
-    git -C "$sb" worktree add -q "$sb/worktrees/workspace/issue-workspace-$n" -b "feature/issue-$n" >/dev/null 2>&1
+    sb="$(rs_make)" || return 1
+    rs_worktree "$sb" "$n" >/dev/null || return 1
     echo "$sb"
 }
 
@@ -1330,20 +1330,12 @@ out=$(cd "$SBX" && bash .agent/scripts/dispatch_phase.sh --check-exit --issue 9 
 mk_project_sandbox() {  # <issue-num> <project-name>... -- first name owns the issue worktree
     local n="$1"; shift
     local sb first="$1" name
-    sb="$(mktemp -d -p "$SANDBOX")"
-    git -C "$sb" init -q -b main
-    git -C "$sb" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-    mkdir -p "$sb/.agent/scripts" "$sb/worktrees/workspace" "$sb/.agent/project_types"
-    cp -r "$SCRIPT_DIR/../../project_types/single_project" "$sb/.agent/project_types/"
-    for f in dispatch_phase.sh progress_read.py pr_start.py _worktree_helpers.sh _project_registry.sh _resolve_default_branch.sh _resolve_work_plans_dir.sh; do
-        cp "$SCRIPT_DIR/../$f" "$sb/.agent/scripts/"
-    done
-    : > "$sb/.agent/projects.local"
+    sb="$(rs_make)" || return 1
     for name in "$@"; do
         mkdir -p "$sb/roots/$name"
         git -C "$sb/roots/$name" init -q -b main
         git -C "$sb/roots/$name" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-        echo "$name single_project $sb/roots/$name" >> "$sb/.agent/projects.local"
+        rs_register "$sb" "$name" single_project "$sb/roots/$name" || return 1
     done
     # The issue's worktree for the FIRST named project, at that project's
     # own registry-resolved worktree dir (<root>/worktrees).

@@ -29,6 +29,14 @@
 #   - shell suffix-stripping parameter expansion, shortest or longest
 #     match, e.g. `${SCRIPT_DIR%/.agent/scripts/tests}`, `${common%/.git}`
 #     or `${SCRIPT_DIR%%/.agent/*}`
+#   - `$RS_REAL_ROOT` / `$RS_REAL_SCRIPTS`, the real root and scripts folder
+#     the shared records sandbox helper (_records_sandbox.sh, issue 393)
+#     derives for the suites that source it
+#
+# The scan reads every test_*.sh and test_*.py suite and every sourced
+# helper (_*.sh) in this directory: a helper that derives the real root
+# (_records_sandbox.sh) needs its own ROOT_READERS entry, checked through
+# the suites that source it.
 #
 # This is a heuristic match on known idioms, not a semantic read-detector:
 # it cannot see a root reached through a variable indirection, a pathspec,
@@ -163,10 +171,10 @@ assert_not_covered() {  # <label> <path>
 }
 
 # --- Detect every suite that derives a real repository root ---
-IDIOM_REGEX='(\.\./){2,}|dirname "\$\(dirname "\$\(dirname|rev-parse --show-(toplevel|cdup)|\.parent\.parent|parents\[|\$\{[A-Za-z_]+%{1,2}/[^}]*\}|os\.path\.dirname\(os\.path\.dirname'
+IDIOM_REGEX='(\.\./){2,}|dirname "\$\(dirname "\$\(dirname|rev-parse --show-(toplevel|cdup)|\.parent\.parent|parents\[|\$\{[A-Za-z_]+%{1,2}/[^}]*\}|os\.path\.dirname\(os\.path\.dirname|RS_REAL_(ROOT|SCRIPTS)'
 
 mapfile -t ROOT_DERIVING < <(
-    cd "$SCRIPT_DIR" && grep -lE "$IDIOM_REGEX" test_*.sh test_*.py 2>/dev/null \
+    cd "$SCRIPT_DIR" && grep -lE "$IDIOM_REGEX" test_*.sh test_*.py _*.sh 2>/dev/null \
         | grep -v '^test_script_tests_hook_scope\.sh$' \
         | sort
 )
@@ -264,6 +272,13 @@ declare -A ROOT_READERS=(
     # workspace; its rev-parse --show-toplevel calls are on sandbox checkouts.
     [test_package_issue_loop.sh]=".agent/scripts .agent/project_types .claude/skills"
     [test_progress_read.py]=".agent/scripts"
+    # The shared records sandbox (issue 393): rs_make copies the real
+    # scripts and project types into each sandbox workspace. Not a suite:
+    # check (b) reads it through the suites that source it.
+    [_records_sandbox.sh]=".agent/scripts .agent/project_types"
+    # Copies the real scripts into its sandbox workspace, from the real root
+    # _records_sandbox.sh derives (issue 393).
+    [test_records_write_gate.sh]=".agent/scripts"
     # Imports and runs the real review_viewer.py (issue #545).
     [test_review_viewer.py]=".agent/scripts"
     # Copies the real scripts, project types, user-tier list, .claude and
@@ -553,6 +568,15 @@ for idiom_case in 'ROOT="${SCRIPT_DIR%/.agent/scripts/tests}"' 'ROOT="${SCRIPT_D
         pass "root-derivation scan: suffix-stripping idiom detected: $idiom_case"
     else
         fail "root-derivation scan: suffix-stripping idiom NOT detected: $idiom_case"
+    fi
+done
+# The records sandbox helper's real root (issue 393) is an idiom too, so a
+# suite that copies from $RS_REAL_ROOT still declares what it reads.
+for idiom_case in 'REAL_ROOT="$RS_REAL_ROOT"' 'cp "$RS_REAL_SCRIPTS/x.sh" "$sb/"'; do
+    if printf '%s\n' "$idiom_case" | grep -qE "$IDIOM_REGEX"; then
+        pass "root-derivation scan: records sandbox idiom detected: $idiom_case"
+    else
+        fail "root-derivation scan: records sandbox idiom NOT detected: $idiom_case"
     fi
 done
 if printf '%s\n' 'cd "${SCRIPT_DIR}"' | grep -qE "$IDIOM_REGEX"; then

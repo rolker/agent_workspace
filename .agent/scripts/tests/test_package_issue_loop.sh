@@ -23,7 +23,11 @@
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REAL_AGENT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# Issue 393: the real root and the one EXIT trap come from
+# _records_sandbox.sh; the records scripts run from this suite's own sandbox
+# copies, never in place.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+REAL_AGENT="$RS_REAL_ROOT/.agent"
 PASS=0
 FAIL=0
 pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
@@ -32,9 +36,9 @@ check() {  # <label> <condition-exit-status> [detail]
     if [[ "$2" -eq 0 ]]; then pass "$1"; else fail "$1${3:+ ($3)}"; fi
 }
 
-# One sandbox for the whole run, created at top level so the trap fires.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# One sandbox for the whole run, created at top level under $RS_ROOT so
+# _records_sandbox.sh's trap removes it.
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 
 unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT
 export GIT_CONFIG_GLOBAL="$SANDBOX/gitconfig" GIT_CONFIG_NOSYSTEM=1

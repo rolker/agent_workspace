@@ -23,7 +23,11 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REAL_ROOT="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"
+# Issue 393: the real root and the one EXIT trap come from
+# _records_sandbox.sh; the records scripts run from this suite's own sandbox
+# copies, never in place.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+REAL_ROOT="$RS_REAL_ROOT"
 
 PASS=0
 FAIL=0
@@ -56,12 +60,11 @@ assert_contains() {
 
 # ---- Sandbox helpers ----
 
-# One sandbox for the whole run, created at top level (not inside $()) so
-# the trap actually fires — see issue #297. Helpers carve per-test
+# One sandbox for the whole run, created at top level (not inside $()) under
+# $RS_ROOT, so _records_sandbox.sh's trap removes it — see issue #297. Helpers carve per-test
 # directories out of it with `mktemp -d -p "$SANDBOX"`, which needs no
 # shared state and so survives being called as `sb="$(make_merge_sandbox)"`.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 
 # A fixture-driven `gh` stub: `pr view` and `pr list` answer from files
 # under $GH_FIXTURES_DIR (written by the tests), keyed by repo+number or

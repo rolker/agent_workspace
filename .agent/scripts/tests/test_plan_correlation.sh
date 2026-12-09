@@ -17,14 +17,17 @@
 set -u
 unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RP="$SCRIPT_DIR/../review_progress.sh"
-PR="$SCRIPT_DIR/../progress_read.py"
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+RP="$RS_WS/.agent/scripts/review_progress.sh"
+PR="$RS_WS/.agent/scripts/progress_read.py"
 PASS=0
 FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
-TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+TMPD="$(mktemp -d -p "$RS_ROOT")"
 export AGENT_NAME="Test Agent"
 export AGENT_EMAIL="test+agent@example.com"
 
