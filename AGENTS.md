@@ -137,7 +137,7 @@ full `owner/repo#NNN` syntax for cross-repo references.
 ### Skill Worktree Exception
 
 Skills maintaining living documents (and `onboard-project`, below) may use `--skill <name>` instead of `--issue <N>`.
-**Allowed skills**: `research`, `inspiration-tracker`, `onboard-project` (enforced by allowlist in `worktree_create.sh`). `onboard-project` uses it with `--type project --project <name>` for a project that uses no issues: a worktree of the project root's own repository. Each allowlisted skill has one worktree type: `research` and `inspiration-tracker` make workspace worktrees only, `onboard-project` project worktrees only.
+**Allowed skills**: `research`, `inspiration-tracker`, `onboard-project` (enforced by allowlist in `worktree_create.sh`). `onboard-project` uses it with `--type project --project <name>` for a project that uses no issues: a worktree of the project root's own repository. `research` and `inspiration-tracker` use `--type workspace` for the workspace and `--type project --project <name>` for a project (a worktree of its home repository), `onboard-project` project worktrees only.
 
 Branch naming: `skill/{name}-{YYYYMMDD-HHMMSS}`.
 

@@ -31,6 +31,8 @@ source .agent/scripts/worktree_enter.sh --issue 42 --type project
 .agent/scripts/worktree_create.sh --skill research --type workspace
 source .agent/scripts/worktree_enter.sh --skill research --type workspace
 .agent/scripts/worktree_remove.sh --skill research --type workspace
+# research and inspiration-tracker also take --type project (a project's home
+# repository, under the project root's worktrees/); onboard-project is project-only
 
 # List active worktrees
 .agent/scripts/worktree_list.sh
