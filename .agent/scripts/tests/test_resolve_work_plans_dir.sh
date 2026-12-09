@@ -567,6 +567,16 @@ test_records_owner() {
     assert_eq "home_repo set, git failing on --git-common-dir: refused (rc)" "1" "$rc"
     assert_contains "that refusal says git could not tell" \
         "home_repo=hrrepo resolves to $t/hrroot/hrrepo, but git could not tell whether it is a linked worktree" "$out"
+    # A malformed adapter line of that name, with no path, is refused,
+    # never checked as the current directory (run from inside a repository
+    # top, which an empty path would have passed as).
+    for bad in 'hrrepo:' 'hrrepo'; do
+        printf '#!/bin/bash\necho %q\n' "$bad" > "$ws/.agent/scripts/adapter"
+        rc=0; out=$( cd "$t/hrroot/hrrepo" && source "$H" && records_home_root "$t/hrroot" 2>&1 ) || rc=$?
+        assert_eq "adapter line '$bad' (no path): refused (rc)" "1" "$rc"
+        assert_contains "adapter line '$bad': the refusal says it gives no path" \
+            "printed the line '$bad', which gives no path for it" "$out"
+    done
     rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/hr"
 
     # From a parent root's own folder, home_repo set on its instance: the

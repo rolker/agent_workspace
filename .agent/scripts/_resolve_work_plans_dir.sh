@@ -134,7 +134,8 @@
 #     single_project root there is told to register the repository's main
 #     checkout, since it never reads home_repo); the adapter fails; no
 #     line or several lines have the name; the path is not the top of its
-#     own repository (several such folders are each named);
+#     own repository (several such folders are each named); the adapter
+#     prints the name with no path;
 #     the path resolves (symbolic links followed) outside the root, or
 #     the root itself cannot be resolved for that comparison; the
 #     path is a linked worktree, not the repository's main checkout. When
@@ -820,6 +821,13 @@ _wpd_records_home_root() {
         lpath=${line#*:}
         names="$names $lname"
         [ "$lname" = "$repo" ] || continue
+        # A line of that name with no path (no ':' or nothing after it) is
+        # a malformed adapter answer: refused, never checked as the current
+        # directory (_wpd_is_git_top "" would inspect it).
+        if [[ "$line" != *:* ]] || [ -z "$lpath" ]; then
+            _wpd_home_refuse "$inst" "home_repo=$repo, but \`adapter --project $inst repos\` printed the line '$line', which gives no path for it"
+            return
+        fi
         # A listed path that is not the top of its own repository (a plain
         # folder, which repos lists in a git-backed root) is not counted, so
         # a plain pkg_a in one layer and a real pkg_a in another is the real
