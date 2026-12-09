@@ -490,7 +490,7 @@ Each must-fix is fixed by its fix: (1) ENTRY_AWK re-writes every value single-qu
 
 ### Findings
 - [x] (suggestion) `searchable` matches a private topic only as a whole term (`is-private` compares the full line; `scan` covers sources only), so a term holding a private topic inside a longer phrase passes; check topics as a substring of each term as well — `.agent/scripts/inspiration_sources.sh` cmd_searchable
-- [ ] (suggestion) `suggest` now takes https only, but step 7a does not say so or what to do on its exit 2 (an http:// search result is refused); say it in 7a — `.claude/skills/inspiration-tracker/SKILL.md` step 7a
+- [x] (suggestion) `suggest` now takes https only, but step 7a does not say so or what to do on its exit 2 (an http:// search result is refused); say it in 7a — `.claude/skills/inspiration-tracker/SKILL.md` step 7a
 
 ## Checkpoint
 **Status**: complete

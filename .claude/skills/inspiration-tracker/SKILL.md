@@ -816,6 +816,10 @@ rm -f "<url file>" "<reason file>"
 ```
 
 The line is `- [suggested source] <url> -- <reason> (suggested YYYY-MM-DD)`.
+`suggest` takes https URLs only: it refuses any other URL, an `http://` one
+included, with exit 2 and writes nothing. A search result at an `http://` URL
+is skipped, not rewritten to `https://` (that would suggest a page nobody
+checked), and the run summary names it as skipped for that reason.
 `suggest` writes nothing, exit 4, for a URL the target already has (pending,
 added or declined before), one another digest or `suggestions.md` in the
 target's folder or beside a `--known` registry has as a suggestion line, or one
@@ -1068,7 +1072,8 @@ or the project's), with the decisions taken. It is not a list of sources, files
 or items; name one only where the point needs it. For an account, say what its
 new repositories are about; for a website, what changed on the page; and give
 the run's suggested sources, each with its URL and reason, saying that none was
-added unless he said yes to it. A first check of an account or a first
+added unless he said yes to it, and any result skipped for an `http://` URL
+(step 7a). A first check of an account or a first
 survey after rewritten history says so.
 
 A summary that draws on a private source stays in the conversation, or goes to
