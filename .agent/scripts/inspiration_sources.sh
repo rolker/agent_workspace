@@ -190,17 +190,29 @@ valid_name() {  # <name>
 # Run <command...> into a temporary file beside <file> and move it over
 # <file> only when the command succeeded, so a failed producer leaves the
 # file as it was. A link is followed: its target is replaced, the link kept.
+# The temporary file starts as a copy of <file> (`cp -p`, POSIX), so it has
+# <file>'s mode before the producer's output replaces its text, and it is
+# removed when the run is interrupted (INT, TERM, HUP).
 replace_with() {  # <file> <command...>
     local f tmp
     f="$(readlink -f -- "$1")" || die "cannot resolve $1"
     shift
     tmp="$(mktemp "$(dirname -- "$f")/.inspiration_sources.XXXXXX")" || die "cannot write beside $f"
+    # shellcheck disable=SC2064  # the path is fixed now, quoted with %q
+    trap "rm -f -- $(printf '%q' "$tmp"); exit 130" INT
+    # shellcheck disable=SC2064
+    trap "rm -f -- $(printf '%q' "$tmp"); exit 143" TERM
+    # shellcheck disable=SC2064
+    trap "rm -f -- $(printf '%q' "$tmp"); exit 129" HUP
+    if [[ -e "$f" ]] && ! cp -p -- "$f" "$tmp"; then
+        rm -f "$tmp"; die "cannot copy $f to keep its mode; it is left as it was"
+    fi
     if ! "$@" > "$tmp"; then
         rm -f "$tmp"
         die "writing $f failed; it is left as it was"
     fi
-    if [[ -e "$f" ]]; then chmod --reference="$f" "$tmp" 2>/dev/null || true; fi
     mv -f "$tmp" "$f" || { rm -f "$tmp"; die "cannot replace $f"; }
+    trap - INT TERM HUP
 }
 
 # Validate a listing; print its lines (owner/repo TAB fork TAB archived).

@@ -146,6 +146,29 @@ check "register: a failed producer creates no registry" \
     "$([[ $RC -ne 0 && ! -e "$T/reg/new/inspiration_registry.yml" ]]; echo $?)" "rc=$RC"
 check "no temporary file is left beside the targets" \
     "$([[ -z "$(find "$T" -name '.inspiration_sources.*')" ]]; echo $?)"
+# The replaced file keeps its mode without GNU `chmod --reference`: here
+# every chmod fails, as that option does on macOS.
+mkdir -p "$T/mode" "$T/nochmod"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$T/nochmod/chmod"; chmod +x "$T/nochmod/chmod"
+digest "$T/mode/inspiration_m_digest.md"; chmod 644 "$T/mode/inspiration_m_digest.md"
+RC=0; PATH="$T/nochmod:$PATH" bash "$S" record-known --digest "$T/mode/inspiration_m_digest.md" --listing "$T/l2.tsv" --date 2026-12-10 2>"$T/err" || RC=$?
+check "a replaced file keeps its mode with no chmod to call" \
+    "$([[ $RC -eq 0 && "$(stat -c %a "$T/mode/inspiration_m_digest.md")" == 644 ]] && grep -qF 'acct/delta' "$T/mode/inspiration_m_digest.md"; echo $?)" \
+    "rc=$RC mode=$(stat -c %a "$T/mode/inspiration_m_digest.md") $(cat "$T/err")"
+# Interrupted while the producer runs: the temporary file is removed and
+# the digest is left as it was.
+mkdir -p "$T/intr"
+digest "$T/intr/inspiration_i_digest.md"; cp "$T/intr/inspiration_i_digest.md" "$T/before"
+(PATH="$T/bin:$PATH" SHIM_MATCH='textfile=' SHIM_MODE=slow \
+    exec bash "$S" record-known --digest "$T/intr/inspiration_i_digest.md" --listing "$T/l2.tsv" --date 2026-12-10 2>/dev/null) &
+intr_pid=$!
+sleep 1
+kill -TERM "$intr_pid" 2>/dev/null
+wait "$intr_pid"; intr_rc=$?
+sleep 2   # the producer, left running, finishes
+check "a run stopped by TERM leaves no temporary file and the digest as it was" \
+    "$([[ $intr_rc -ne 0 && -z "$(find "$T/intr" -name '.inspiration_sources.*')" ]] && cmp -s "$T/intr/inspiration_i_digest.md" "$T/before"; echo $?)" \
+    "rc=$intr_rc $(ls -A "$T/intr")"
 
 echo "TEST: last-visit and record-visit"
 W="$T/inspiration_site_digest.md"
