@@ -182,3 +182,61 @@ Revise per the Plan Review: all four must-fix and the three should-fix findings.
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `78afcf75`
 
 Revision answering the plan review's seven findings. Part 1 wires no default read (the three records_file calls in dispatch_phase.sh stay); opt-in `round --from-ref` and a wrapper; exit 3 "not on any ref" is a normal outcome, exit 4 unreachable origin is loud; the copy is `mktemp -d` under TMPDIR keeping the issue-N/progress.md shape, removed by the caller's trap; merged-PR base confirmed by closingIssuesReferences, newest merged wins. Part 2: picks exclude `.agent/work-plans/issue-N/`; gate matches per pick by `git patch-id --stable` over non-records paths, a non-match takes normal review, squash/rebase-merged sources refused, acceptance refused with no CI or `ci_wait=never`; branch `feature/issue-N-backport-<base>` found by issue and branch. Host decision (owner's veto open): entries in `backport-<base>.md`, not a progress.md, so rolling merged into jazzy cannot conflict add/add.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 13:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `78afcf75`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (both goals exist under README.md#workspace-goals; both anchors exist in docs/design.md, lines 924 and 1055)
+
+Second plan review, after the revision answering the first one. Part 1 (steps 1-7) is coherent and mergeable on its own: it changes no routing (the three `records_file` calls in `dispatch_phase.sh` at 554, 705, 980 stay), the write guard refuses the copy (`_wpd_write_guard`: "it is in no git checkout"), and it has no caller in the loop until part 2. The must-fix below is part 2's and must be settled in the plan before part 2 starts; part 1 can go ahead with the should-fix items.
+
+### Earlier findings, checked against the code
+
+| # | Finding | Answered? |
+|---|---|---|
+| 1 | Default read vs routing | Yes. Step 4 leaves the three `records_file` calls; opt-in only; exit 3 normal, exit 4 loud. |
+| 2 | Picks carry the records folder | Yes. Step 8 skips records-only commits and strips `.agent/work-plans/issue-N/` from mixed ones. |
+| 3 | Trailer is not proof; no CI | Yes. Per-pick `git patch-id --stable` over non-records paths; `no-ci` (merge_pr.sh 2322/2340) and `ci_wait=never` refused; squash/rebase source refused; non-match takes normal review. Bookkeeping already covers the whole issue folder (`_bookkeeping.sh` 239), so the backport file's commits are not "extra". |
+| 4 | Add/add conflict | The file name is settled (`backport-<base>.md`), but the writers are not: see new finding 1. |
+| 5 | Branch and worktree lookup | Partly: branch named; the lookup change is put in the wrong places (finding 2). |
+| 6 | Copy location and cleanup | Yes (`--into`, caller's trap, path shape kept). One gap: finding 3. |
+| 7 | Merged-PR selection | Yes (`closingIssuesReferences`, newest `mergedAt`). One gap: finding 4. |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests on one timeline; part 1 stands alone. |
+| Issue alignment | Good | All eight issue-review actions are carried; host decisions kept. |
+| File targeting | Needs work | Part 2 names `merge_pr.sh` for a branch lookup it already has and misses the worktree directory name and `find_worktree_by_issue` (finding 2); the writers that must learn `backport-<base>.md` are missing (finding 1). |
+| Consequences | Concern | Every existing timeline writer targets `progress.md`, so the backport branch would still get a `progress.md` (finding 1). |
+| Principle alignment | Needs work | The merged-PR lookup is GitHub-only with no stated outcome off GitHub ("Use the main tool fully; keep the work tool-neutral"; finding 4). Self-check names principles no longer in docs/principles.md (finding 6). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002 worktree, 0010 no git-bug. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences / must-fix, before part 2]** Every timeline writer writes `progress.md`, so the backport branch still gets a `progress.md` and the add/add conflict comes back. `records_file` takes only `plan|progress` (`_resolve_work_plans_dir.sh` 592-603). `progress_append.sh` writes `records_file ... progress` (line 100). The run-issue checkpoints, including the owner's `checkpoint:merge` decision, go through `progress_append.sh` (run-issue SKILL.md 216, 305). `merge_pr.sh` records `## Merge (report-only|unreviewed)` with `progress_append.sh -C "$_gate_wt"` (line 1505). `dispatch_phase.sh check-exit` reads `progress.md` (705). The plan's "the owner's merge is recorded by the existing `## Merge` entry" is also wrong: an enforced pass records no `## Merge` entry (only the report-only and unreviewed forms exist, `progress_read.py` CANONICAL_TYPES 77-78; merge_pr.sh 965-976). His merge is a `## Checkpoint` (After: merge) in `progress.md`. Fix: say how writes on a backport branch reach `backport-<base>.md`, for example a `backport` kind in `records_file` chosen when the branch is `feature/issue-N-backport-<base>`, used by `progress_append.sh`, `review_progress.sh persist`, check-exit and the gate's read and record (merge_pr.sh 1100-1141, 1505). Add files and tests for each, and have the acceptance test assert that no `progress.md` appears on the backport branch after a full route (backport, checkpoint, merge).
+2. **[File targeting / should-fix, part 2]** The worktree lookup change is in the wrong places. `merge_pr.sh` already finds the worktree by branch (`find_worktree_for_branch`, 334, 1021), and it parses `feature/issue-520-backport-jazzy` as issue 520 (634). The actual collisions: (a) `worktree_create.sh` names the directory `issue-<slug>-<N>` (989) and refuses when it exists (1001), so a backport worktree cannot be made while the source worktree is open; (b) `dispatch_phase.sh resolve_worktree` (293) uses `find_worktree_by_issue`, which globs `issue-*-<N>` (`_worktree_helpers.sh` 393), so `next --issue N` would not find a differently named backport directory, or would find the source one; (c) `worktree_enter.sh` and `worktree_remove.sh --issue` go by the same name. Name the backport directory (for example `issue-<slug>-<N>-backport-<base>`; the branch rule in `_wpd_checkout_is_issue` still matches `feature/issue-N-backport-<base>` through `(-|$)`, but the folder fallback `issue-*-N` would not). Say how `next`, enter and remove pick it (by branch, or a `--branch`/`--base` argument), and test with both worktrees open.
+3. **[Approach / should-fix, part 1]** A read of the copy goes through `records_path` (`next --progress` 958, `round` 170, `sources` 457), and `issue_checkout_guard` refuses it when the caller's cwd is in a package worktree. The copy has no git toplevel, so the guard falls back to the cwd's `.worktree-repos` and refuses because the copy's top is not the issue checkout (`_resolve_work_plans_dir.sh` 281-323). A distro-branch project may well use a package worktree. Either let the guard accept a read-only copy made by `records_ref_file`, or say that reads from a package worktree are refused, and test that case.
+4. **[Principle alignment / should-fix, part 1]** The merged-PR-base lookup asks `gh` with no named repository and no outcome when there is no GitHub repository. Use `-R` from `issue_repo.sh`, and give exits 4 and 5 (no GitHub repository, or `gh` cannot answer) a defined result: exit 3 with the reason, or a forge-neutral search of origin's fetched branches for the path. The owner's direction is away from GitHub-only mechanisms.
+5. **[Approach / note]** The output contract has two shapes: a local hit prints only the path (step 1), while a ref hit prints `<ref>` and the copy path (step 2), and `--into` is required even when nothing gets copied. Fix one output form (for example always `<ref or "local">` then the path) so the wrapper and `round --from-ref` parse one shape. `round` already takes `--progress <file>` (review_progress.sh 11, 160), so `--from-ref` is a convenience; keep it only if the wrapper is not enough.
+6. **[Principle alignment / note]** Stale text. Prior Art still says "`git cherry-pick -x` trailers and `git cherry` give the commit match", which step 11 rejects. The self-check names "A safeguard has to earn its cost" and "Enforcement over documentation", neither of which is in `docs/principles.md`; the current names are "Enforce what matters, as simply as possible", "Test what breaks" and "Use the main tool fully; keep the work tool-neutral".
+
+### Summary
+
+The revision answers the first review's findings 1, 2, 3, 6 and 7 at code level, and part 1 is coherent and safe to merge once findings 3 and 4 are settled. Part 2's per-base file name is undermined because every existing writer (checkpoints, merge records, check-exit) targets `progress.md`, and the worktree change is aimed at code that already works by branch instead of at the directory name and `find_worktree_by_issue`. Revise part 2's steps before part 2 begins.
+
+### Recommended Actions
+
+- [ ] Say how every write on a backport branch (progress_append, persist, run-issue checkpoints, merge_pr records, check-exit read) goes to `backport-<base>.md`. Correct the "`## Merge` entry records the owner's merge" claim. Add an acceptance assertion that no `progress.md` appears on the backport branch.
+- [ ] Name the backport worktree directory and the `find_worktree_by_issue` / enter / remove disambiguation, and drop the `merge_pr.sh` lookup change it already has.
+- [ ] Settle the copy's read through `issue_checkout_guard` from a package worktree, and test it.
+- [ ] Give the merged-PR lookup `-R` and a defined outcome when there is no GitHub repository.
+- [ ] Use one output shape for `records_ref_file`. Fix the Prior Art and principle names.
