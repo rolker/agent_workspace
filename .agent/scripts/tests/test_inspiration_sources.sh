@@ -458,6 +458,10 @@ check "SKILL.md never passes --url or --reason on a command line" \
 check "SKILL.md's suggest calls use --url-file and --reason-file" \
     "$([[ "$(grep -c -- 'suggest --file' "$SKILL")" -ge 2 && "$(grep -c -- '--url-file "<url file>" --reason-file "<reason file>"' "$SKILL")" -eq "$(grep -c -- 'suggest --file' "$SKILL")" ]]; echo $?)"
 
+check "SKILL.md pastes registry fields single-quoted, never bare or double-quoted" \
+    "$(! grep -nE -- '-R <repo>|="<(repo|host|account|url)>"|"https://<host>|--(filter|name|confirmed) "<' "$SKILL" >/dev/null; echo $?)" \
+    "$(grep -nE -- '-R <repo>|="<(repo|host|account|url)>"|"https://<host>|--(filter|name|confirmed) "<' "$SKILL")"
+
 echo "TEST: the private rules are stated once"
 DESIGN="$SCRIPT_DIR/../../../docs/design.md"
 PRK="$SCRIPT_DIR/../../knowledge/private_research.md"

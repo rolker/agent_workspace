@@ -395,21 +395,22 @@ repositories (step 5a), a website's its dated visits (step 6a).
 For a repository on GitHub, of either type, query the upstream repo for
 activity. A repository on another host skips this step: its issues and merge
 requests are not read (say so in step 7's Upstream Activity); an account or a
-website goes to step 5a or 6a.
+website goes to step 5a or 6a. `<repo>` is the entry's, which passed
+register's allowlist, pasted single-quoted.
 
 ```bash
 # Open issues (most recent 20)
-gh issue list -R <repo> --limit 20 --json number,title,labels,updatedAt
+gh issue list -R '<repo>' --limit 20 --json number,title,labels,updatedAt
 
 # Recently closed issues (last 30 days)
-gh issue list -R <repo> --state closed --json number,title,labels,updatedAt \
+gh issue list -R '<repo>' --state closed --json number,title,labels,updatedAt \
   | jq '[.[] | select(.updatedAt > "YYYY-MM-DDT00:00:00Z")]'
 
 # Open PRs
-gh pr list -R <repo> --json number,title,labels,updatedAt,headRefName
+gh pr list -R '<repo>' --json number,title,labels,updatedAt,headRefName
 
 # Recently merged PRs (last 30 days)
-gh pr list -R <repo> --state merged --json number,title,labels,updatedAt \
+gh pr list -R '<repo>' --state merged --json number,title,labels,updatedAt \
   | jq '[.[] | select(.updatedAt > "YYYY-MM-DDT00:00:00Z")]'
 ```
 
@@ -573,7 +574,7 @@ Auto-classify items matching `domain_patterns` as "domain-specific — probably 
 **Subsequent runs** (digest exists): Changelog mode.
 - Use the GitHub compare API to see what changed since the last-checked SHA:
   ```bash
-  gh api repos/<owner>/<repo>/compare/<last-sha>...<current-sha> \
+  gh api 'repos/<owner>/<repo>/compare/<last-sha>...<current-sha>' \
     --jq '{commits: [.commits[].commit.message], files: [.files[].filename]}'
   ```
 - For a repository on another host there is no compare API: history and
