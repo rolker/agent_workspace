@@ -901,10 +901,11 @@ own checkout is the home when the root is a git repository and not a linked work
 `_resolve_work_plans_dir.sh` answers with the home repository's checkout: it finds the owning project
 through `records_owner` and turns the name into a path through the main checkout's `adapter repos`,
 called with `--from` the calling directory, so a root of several distros uses the calling directory's
-checkout and from the root itself is refused, as the adapter refuses; called from a parent root's own
-folder, it goes to the default instance with `--from` that instance's root. Being the main checkout's adapter,
-it sees a branch's change to an adapter (the settings it accepts included) only after the merge. A
-`worktrees=` folder outside the root is refused by the adapter's own guard. Every other miss is refused,
+checkout and from the root itself is refused, as the adapter refuses; called from any folder that belongs
+to a parent root (its own folder, a folder under it, or its `worktrees=` folder), it goes to the default
+instance with `--from` that instance's root, so every such call gets the same answer. Being the main
+checkout's adapter, it sees a branch's change to an adapter (the settings it accepts included) only after
+the merge. Every other miss is refused,
 naming the setting: unset on a root that is not the top of a git repository or is a linked worktree (a
 `single_project` root there is told to register its repository's main checkout), a name `repos` does not
 list, a name listed twice, a path that is not the top of its own repository, a path that resolves outside
@@ -1680,6 +1681,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Worktrees, Registry and adapters, Research and inspiration | A project's home repository (issue 726): the Worktrees Target gains the rule that project-wide records go to the home repository (or a record about one repository to that one, the caller's choice), the setting `home_repo` and `records_home_root`, which resolves it through `adapter repos` with `--from` the calling directory (the main checkout's adapter, so a branch's adapter change is seen only after the merge) and refuses every miss naming the setting, a link outside the root and a linked worktree included; the home checkout of a `ros2_colcon` root is under the root, and how a caller commits there is the caller's. Registry and adapters lists `home_repo` among the settings and in `single_project`'s unused list, and names `records_owner` as the one step that says which project owns a directory. Research and inspiration's "decided in #726" becomes the rule, and "keeps no public digest" now waits on the research skill writing there (#728). Worktrees grows by 20 lines, Registry and adapters by 9 and Research and inspiration by 2, all three already past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #726 | 1728 |
 | 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's own folder (issue 726, review round 3): `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, not the parent's folder. Worktrees grows by 1 line | #726 | 1736 |
+| 2026-12-08 | Worktrees | The home lookup from a parent root's `worktrees=` folder (issue 726, review round 4): it belongs to the parent root, so `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, as from the parent's own folder; the adapter's guard does not refuse a `worktrees=` folder under the workspace, so the sentence saying it does is dropped. Worktrees grows by 1 line | #726 | 1738 |
 
 ## Glossary
 

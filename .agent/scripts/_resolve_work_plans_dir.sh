@@ -119,11 +119,12 @@
 #     default instance (registry_default_instance, as the dispatcher does);
 #     the instance's home_repo setting (project_file_get) is resolved
 #     through `<main>/.agent/scripts/adapter --project <instance> --from
-#     <dir> repos` (--from the instance's root when <dir> is the parent
-#     root's): the one line of that name. A root of several distros
-#     uses the calling directory's checkout (from the root itself the
-#     adapter refuses, and so does this); a worktrees= folder outside the
-#     root is refused by the adapter's guard. Unset home_repo: the
+#     <dir> repos` (--from the instance's root when <dir> belongs to the
+#     parent root: its path, a folder under it, or its worktrees= folder,
+#     so every such call gets the same answer): the one line of that
+#     name. A root of several distros uses the calling directory's
+#     checkout (from the root itself the adapter refuses, and so does
+#     this). Unset home_repo: the
 #     instance's path when it is the top of a git repository and not a
 #     linked worktree. A listed path that is not the top of its own
 #     repository (a plain folder) is not counted. Refuses (1,
@@ -719,7 +720,7 @@ records_home_root() (
 _wpd_records_home_root() {
     local dir="${1:-.}" owner kind name type path abs ws main inst ientry rc=0
     local repo out line lname lpath names="" paths="" count=0 hit="" plain="" nplain=0
-    local errf err why hitp rootp lrc from ppath
+    local errf err why hitp rootp lrc from
     owner=$(_wpd_records_owner "$dir") || return $?
     kind=${owner%%$'\t'*}
     if [ "$kind" != project ]; then
@@ -732,9 +733,6 @@ _wpd_records_home_root() {
     main=$(registry_main_checkout "$ws")
     # A parent root goes to its default instance, as the dispatcher does.
     inst=$(registry_default_instance "$main" "$name") || return $?
-    # The parent's own path, physical, kept before path becomes the
-    # instance's: --from below switches only for a call from inside it.
-    ppath=$(cd "$path" 2>/dev/null && pwd -P) || ppath=$path
     if [ "$inst" != "$name" ]; then
         ientry=$(registry_lookup "$main" "$inst") || rc=$?
         [ "$rc" -eq 2 ] && return 2
@@ -784,12 +782,14 @@ _wpd_records_home_root() {
     # adapter's), run from the main checkout as background_checks.sh does,
     # with --from the calling directory: a root of several distros uses
     # the calling directory's, and from the root itself the adapter
-    # refuses. Called from a parent root's own folder (its path or a folder
-    # under it, outside every instance), --from is the default instance's
-    # root instead, so the adapter answers for the instance this lookup
-    # went to. Called from the parent's worktrees= folder outside its path,
-    # --from stays the calling folder, which the adapter's own guard
-    # (registry_require_root) refuses. The adapter's stderr is
+    # refuses. Called from any folder that belongs to a parent root (its
+    # path, a folder under it outside every instance, or its worktrees=
+    # folder: records_owner named the parent, not an instance), --from is
+    # the default instance's root instead, so every such call gets the
+    # answer for the instance this lookup went to. The adapter's own guard
+    # (registry_require_root) would not refuse a worktrees= folder under
+    # the workspace, so the switch is what keeps that answer the
+    # instance's. The adapter's stderr is
     # passed on, and its first ERROR line is repeated in the refusal, so a
     # caller that keeps only the refusal (project_setting.sh list) still
     # says what went wrong. It is the main checkout's adapter: a change to
@@ -797,7 +797,9 @@ _wpd_records_home_root() {
     errf=$(mktemp) || { echo "ERROR: records_home_root: cannot make a temporary file" >&2; return 2; }
     rc=0
     from=$abs
-    if [ "$inst" != "$name" ] && { [ "$abs" = "$ppath" ] || [[ "$abs" == "$ppath/"* ]]; }; then
+    # inst differs from name only when records_owner named a parent root,
+    # which it does for no folder inside an instance (the longest match).
+    if [ "$inst" != "$name" ]; then
         from=$path
     fi
     out=$("$main/.agent/scripts/adapter" --project "$inst" --from "$from" repos 2>"$errf") || rc=$?

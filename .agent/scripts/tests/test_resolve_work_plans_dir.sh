@@ -586,9 +586,10 @@ test_records_owner() {
     assert_eq "from inside the instance: the same home" "$t/fam/a/famrepo" "$out"
     assert_eq "from inside the instance: --from is the calling folder" \
         "--project fam-a --from $t/fam/a/deep repos" "$(cat "$t/adapter-args")"
-    # From the parent's worktrees= folder outside its path: --from stays
-    # the calling folder (the real adapter's guard refuses it there), not
-    # the instance's root.
+    # From the parent's worktrees= folder outside its path (under the
+    # workspace, which the real adapter's guard accepts): it belongs to the
+    # parent root, so --from is the instance's root, as from the parent's
+    # own folder, and the answer is the same.
     cp "$reg" "$reg.bak"
     mkdir -p "$ws/famwt/w1"
     sed -i "s|^fam project $t/fam\$|fam project $t/fam worktrees=$ws/famwt|" "$reg"
@@ -597,8 +598,9 @@ test_records_owner() {
     assert_eq "the parent's worktrees= folder is the parent's" \
         "$(printf 'project\tfam\tproject\t%s' "$t/fam")" "$out"
     out=$( source "$H" && records_home_root "$ws/famwt/w1" )
-    assert_eq "from the parent's worktrees= folder: --from is the calling folder" \
-        "--project fam-a --from $ws/famwt/w1 repos" "$(cat "$t/adapter-args")"
+    assert_eq "from the parent's worktrees= folder: the instance's home_repo is the home" "$t/fam/a/famrepo" "$out"
+    assert_eq "from the parent's worktrees= folder: --from is the instance's root" \
+        "--project fam-a --from $t/fam/a repos" "$(cat "$t/adapter-args")"
     mv "$reg.bak" "$reg"
     rm -rf "$ws/famwt"
     rm -f "$ws/.agent/scripts/adapter" "$ws/.agent/projects.d/fam-a" "$t/adapter-args"
