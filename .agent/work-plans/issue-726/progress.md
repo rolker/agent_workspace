@@ -580,3 +580,28 @@ Checked: records_owner/registry_resolve_session_dir (path match, longest wins, b
 - [ ] (suggestion) the list hint keys on the adapter's "holds several distros" text; the end-to-end test with the real adapter guards it, so this is adequate; a distinct adapter exit status or marker would be sturdier if a second adapter ever refuses that way — `.agent/scripts/project_setting.sh:332`
 - [ ] (suggestion) bf4a7ccd has no test; the failgit shim (test line ~499) could pin it. With git failing, records_owner now prints `none <top>` rather than refusing; records_home_root's answer is the same top either way — `.agent/scripts/_resolve_work_plans_dir.sh:658`
 - [ ] (suggestion) the onboard-project parenthetical ties plain folders to the bootstrap route, but adapter_repos lists any src folder where `git rev-parse --git-dir` succeeds (a layer inside a git repository, either route); also compare physical paths in the top check — `.claude/skills/onboard-project/SKILL.md:650`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-08 22:55 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #735 at `e15f96d4`
+**Sources**: 1 (Local Review @ `e15f96d4`; no PR reviews, no conversation comments, no CI check-runs on the head)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, hardening, in this PR's code) onboard-project note and top check: the note ties plain folders to the bootstrap route, but `adapter repos` also lists any `src` folder inside a git repository on either route; reword it, and compare physical paths (`pwd -P` on both sides, as `_wpd_is_git_top` does) so a symlinked path is not wrongly left out — `.claude/skills/onboard-project/SKILL.md:650`
+- [ ] (suggestion, hardening, in this PR's code) bf4a7ccd has no test; the `failgit` stub (test file lines 496-509) can pin that a git failure gives `none <top>` from records_owner and the same home from records_home_root — `.agent/scripts/_resolve_work_plans_dir.sh:655`
+- [ ] (suggestion, hardening, in this PR's code) the `list` hint keys on the adapter's text "holds several distros"; the end-to-end test with the real adapter guards it today, a distinct exit status would be sturdier only if a second adapter refuses that way; optional — `.agent/scripts/project_setting.sh:332`
+- [ ] (suggestion, pre-existing layout, comment is this PR's) a parent root under the workspace whose instance's `worktrees=` folder lies inside the parent's path: `registry_resolve_session_dir` matches paths before `worktrees=`, so the folder is named the parent and the 57b8afe1 comment ("no folder inside an instance") is wrong for that layout. Narrow the comment (holds for instance paths only); the registry behaviour is not this PR's — `.agent/scripts/_resolve_work_plans_dir.sh:803`
+
+### False positives
+- none
+
+### Out of scope (not this PR's code)
+- (codex, earlier round) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks; pre-existing registry code — `.agent/scripts/_project_registry.sh:883-898`
+- (earlier round) an unreadable registry file reads as empty; pre-existing registry behaviour, not changed by this PR
+- (this round) the registry accepting a `worktrees=` folder inside its parent's path is pre-existing; only the wording of this PR's comment is in scope
