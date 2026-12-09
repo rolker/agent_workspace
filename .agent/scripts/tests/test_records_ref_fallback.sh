@@ -366,6 +366,19 @@ D=$(newdir)
 run_rrf "$D" 10 progress
 run_rrf "$D" 10 progress
 check "--into already holding a copy: refused (1)" [ "$RC" = 1 ]
+git -C "$WK" remote set-url origin "$T/fake_remotes/github.com/acme/gone.git"
+run_rrf "$D" 20 progress
+git -C "$WK" remote set-url origin "$ORIGIN"
+check "--into already holding a copy is refused before origin is asked (1, not 4)" [ "$RC" = 1 ]
+mkdir -p "$PKGF/copyhere"
+run_rrf "$PKGF/copyhere" 20 progress
+check "--into inside a package worktree's root: refused (1) up front" [ "$RC" = 1 ]
+check "--into inside a package worktree's root: says why" grep -q "inside the package worktree" <<<"$ERR"
+check "--into inside a package worktree's root: nothing copied" [ ! -e "$PKGF/copyhere/.agent" ]
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK" && source "$HELPER" && records_ref_file 20 progress "$T" --into "$D" 2>"$T/err") || RC=$?
+check "<from-dir> in no git checkout: refused (1) with a message" bash -c '[ "$1" = 1 ] && grep -qE "is in no git checkout|is not inside a git repository" "$2"' _ "$RC" "$T/err"
 D=$(newdir)
 run_rrf "$D" 10 plan
 check "plan kind: not on any ref (exit 3)" [ "$RC" = 3 ]

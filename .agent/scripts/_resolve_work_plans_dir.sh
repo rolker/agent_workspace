@@ -719,7 +719,7 @@ _wpd_records_ref_file() {
         *) _wpd_rrf_usage "the kind must be plan or progress (got '$kind')"; return 1 ;;
     esac
     [ -n "$into" ] || { _wpd_rrf_usage "--into <dir> is required: the caller makes it (mktemp -d) and removes it"; return 1; }
-    into=$(cd "$into" 2>/dev/null && pwd -P) || {
+    into=$(cd -- "$into" 2>/dev/null && pwd -P) || {
         echo "ERROR: records_ref_file: --into '$into' is not a directory" >&2
         return 1
     }
@@ -727,15 +727,27 @@ _wpd_records_ref_file() {
         echo "ERROR: records_ref_file: --into $into is inside a git checkout; a copy there would read as that checkout's records. Use a folder made by mktemp -d." >&2
         return 1
     fi
-
+    local wtroot=""
+    if wtroot=$(_wpd_enclosing_manifest "$into"); then
+        echo "ERROR: records_ref_file: --into $into is inside the package worktree $wtroot; the records gate would refuse every read of a copy there. Use a folder made by mktemp -d." >&2
+        return 1
+    fi
     local rel=".agent/work-plans/issue-$issue/$kind.md" local_path top
+    if [ -e "$into/$rel" ] || [ -e "$into/$_WPD_REF_MARKER" ]; then
+        echo "ERROR: records_ref_file: $into already holds a copy; pass a new folder (mktemp -d)." >&2
+        return 1
+    fi
+
     # 1. This checkout has the file: nothing is fetched.
     local_path=$(records_file "$issue" "$kind" "$from") || return 1
     if [ -f "$local_path" ]; then
         printf 'local\t%s\n' "$local_path"
         return 0
     fi
-    top=$(git -C "$from" rev-parse --show-toplevel 2>/dev/null) || return 1
+    top=$(git -C "$from" rev-parse --show-toplevel 2>/dev/null) || {
+        echo "ERROR: records_ref_file: $from is in no git checkout, so there is no origin to read issue #${issue}'s $kind.md from." >&2
+        return 1
+    }
 
     if ! declare -F wt_bounded_git >/dev/null 2>&1; then
         if [ ! -f "$_WPD_SCRIPT_DIR/_worktree_helpers.sh" ]; then
