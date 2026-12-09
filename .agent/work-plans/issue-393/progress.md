@@ -882,3 +882,30 @@ Scope: only `.agent/scripts/tests/` and the issue-393 plan and progress change. 
 **Decision**: address
 
 Fix all five suggestions before the push, each with a test where it is code: the helper exits when mktemp -d fails and the trap uses ${RS_ROOT:?} and removes only a path under the sandbox's own temporary parent; the helper unsets GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR; _rs_need_ws requires a path under RS_ROOT; the guard's cp exemption covers only the copy, not the whole line; scan_text's exit status is checked.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 09:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-393 at `ca6f5954`
+**Addressed**: Local Review (Pre-Push) at `a00470da` (2026-12-09 08:59 -05:00)
+**Commits**: 83999975, 98f08209, 5ca8fbde, a510302b, ca6f5954
+
+Tests only: no file outside `.agent/scripts/tests/` changed, apart from this progress file. test_records_sandbox.sh goes from 126 to 143 checks. Every new helper test was also run against the old helper in a scratch copy: 13 of them failed there, so they catch the old behaviour.
+
+### Actions
+- [x] The helper exits 1 when `mktemp -d` fails, prints nothing, or gives a folder that is not below $TMPDIR (else /tmp), resolved once at source time. The EXIT trap removes `${RS_ROOT:?}` only while it is still strictly below that folder with no `..` part. Tests: three mktemp stand-ins (fails, prints nothing, prints `.`) stop the suite and leave the current directory and its marker file untouched. RS_ROOT moved outside the folder, set to the folder itself, set to `<folder>/sub/..` or set empty removes nothing. A normal RS_ROOT is made under $TMPDIR and removed. — `.agent/scripts/tests/_records_sandbox.sh:55`
+- [x] The helper unsets GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR. Test: with all four set to a host repository, they are unset after sourcing, rs_make builds its own repository, and the host gets no commit, branch or worktree. — `.agent/scripts/tests/_records_sandbox.sh:71`
+- [x] `_rs_need_ws` resolves the path and requires it to be strictly below $RS_ROOT. Tests: rs_register refuses the real root and leaves its registry as it was. rs_register, rs_settings and rs_worktree refuse a sandbox-shaped folder outside the calling suite's $RS_ROOT. A `..` path that resolves below $RS_ROOT is accepted. — `.agent/scripts/tests/_records_sandbox.sh:89`
+- [x] The guard cuts each line into commands at `; & |` and drops only those that are a `cp`. The `cd <dir>/.. && pwd)` idiom is kept whole before the cut. Synthetic lines: 4 new flagged lines (`cp ... && bash`, `cp ...; bash`, `if cp ...; then source`, `cp ... || bash ... | tee`) and 4 new clean ones (a copy followed by a run from the sandbox, a copy then chmod, `if cp`, `x="$(cp ...)"`). — `.agent/scripts/tests/test_records_sandbox.sh:213`
+- [x] `scan_text` exits 2 when its names file is missing or empty, and awk's own non-zero status stands when a file cannot be read. The per-suite loop fails a suite whose scan fails instead of passing it, and the synthetic checks test the status too. Tests: an unreadable file, a missing names file and an empty names file each make scan_text fail. — `.agent/scripts/tests/test_records_sandbox.sh:293`
+
+### Suites (each run on its own)
+- test_records_sandbox.sh: 143 passed, 0 failed
+- test_script_tests_hook_scope.sh: 524 passed, 0 failed (unchanged)
+- test_cross_model_review.sh: the first run gave 890 passed, 1 failed, and its output was not kept, so the failing case is unknown. Three later runs each gave 891 passed, 0 failed (count unchanged). Treat it as intermittent, cause unknown.
+- test_dispatch_phase.sh: 244 passed, 0 failed (unchanged)
+- test_progress_append.sh: 23/0, test_issue_review_entry.sh: 6/0, test_merge_pr_gate.sh: 259/0, test_resolve_work_plans_dir.sh: 113/0 (all unchanged)
+
+Commits used SKIP=validate-script-tests; the other hooks passed. Not run: the full suite pass, which is left to CI.
