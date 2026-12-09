@@ -622,3 +622,11 @@ No pull-request reviews or conversation comments (no Copilot review requested; n
 - [ ] (suggestion, Local Review @ 2a2d5cf) python3 missing makes `is-private --within` exit 2 silently (stderr to /dev/null, `.agent/scripts/private_folder.sh:593-597`) and `searchable` then says "the private list ... cannot be read", misnaming the cause; no test covers that path. Print a python3 message before exit 2 and add a test with python3 hidden from PATH — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 16:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two small open suggestions: a stale comment and a misleading error message; cheap to fix before the cold read)
+**After**: findings
+**Decision**: address
