@@ -1003,3 +1003,13 @@ Publish Part 2 (the test-sandbox move) as its own pull request, "Part of #393" (
 
 ### False positives
 (none)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 10:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge" on PR #738 (Part 2, the test-sandbox move). #393 stays open for Part 3, which waits for #727.
