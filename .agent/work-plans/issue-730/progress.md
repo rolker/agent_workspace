@@ -209,3 +209,13 @@ The revision answers every earlier finding and fits the host decisions. Four new
 - [ ] State the history fetch for a non-GitHub repository clone and key its clone by host; update the shallow-clone guideline.
 - [ ] Replace the GitLab version probe with an unauthenticated endpoint (or accept 401) and add the user-then-group fallback.
 - [ ] Define the digest a suggestion goes to, its line form and resolution in Pending Review, and when it is committed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review: four new must-fix; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+Revise per the second Plan Review's four must-fix: the Serves line names a real README goal; history depth for repositories off GitHub, with a first-survey fallback, and copies filed by host; the GitLab probe uses /api/v4/projects?per_page=1 and the listing tries the group path after a user-path 404; suggestions placed in an existing digest (or the private folder), marked and settled through Pending Review (yes goes through the add flow, no to Skipped), and when a public suggestion line is committed.
