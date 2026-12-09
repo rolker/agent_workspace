@@ -163,3 +163,49 @@ Revise per the Plan Review, all six must-fix and the watch item. Host decisions,
 **Plan**: `.agent/work-plans/issue-730/plan.md` at `9701a0da`
 
 Revision answering the first Plan Review (six must-fix, one watch) and the host checkpoint. Forks and archived repositories are dropped from new-repository reports by default (listing carries fork/archived columns, `filter` words include them, both tested). No committed suggestions file: `suggest` writes to a digest's Pending Review or a private `suggestions.md`, never a registry or private list. A non-GitHub repository entry gains `host` and is surveyed through plain git (https clone, full-URL origin check, no gh). Paging spelled out for GitLab and Gitea/Forgejo with failure recording nothing; GitLab row uses `<host>`; the unknown-host probe is up to two requests. `script_reference.md` is regenerated, not edited; suite mapping is checked via `suites_for_files.sh --dump` (a `# covers:` line in the test if needed). The self-check says `register --confirmed` only stops an accidental append and pairs private `register` with `private_folder.sh add source`. One open question remains: following an account on any other host as a website page.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #730 — Inspiration tracker: forge accounts, websites and suggested sources
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `9701a0da`
+**Branch**: `feature/issue-730`
+
+Second review. Checked against the tracker as PR 741 leaves it (`origin/feature/issue-728`) and the host decisions (forks/archived excluded by default; no committed suggestions file; non-GitHub repository through plain git; account listing for GitHub, GitLab, Gitea/Forgejo, other hosts as websites, still open with the owner).
+
+### Earlier findings
+
+All seven are answered in the text: suggestions go to a digest's Pending Review or a private `suggestions.md`, never a registry or private list, with the test reworked (1); listing carries fork/archived columns, `filter` words defined and tested (2); non-GitHub repository gets `host` and plain git (3, but see new finding 2); paging loops for GitLab and Gitea with failure recording nothing (4); GitLab row uses `<host>`, probe is up to two requests (5); `script_reference.md` regenerated, suite selection checked with `--dump` (6); self-check states what `--confirmed` does not guarantee and pairs private `register` with `add source` (7).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One skill, one script with its test, design and knowledge docs: one PR. |
+| Issue alignment | Needs work | Serves: "Research and inspiration (README workspace goals), `docs/design.md#research-and-inspiration`". The design anchor exists (`docs/design.md` line 1342); the goal does not: README's goal sections are Quality of the work, Trust control and information, Flexibility, Modular, Light touch on projects, Easy to use, The long view (finding 1). Suggestions' target digest is undefined for the search step (finding 4). |
+| File targeting | Good | Files match the approach; generated reference handled by its generator. |
+| Consequences | Needs work | The clone location and shallow-clone history of 728's step 2 are consequences of the new `host` field not carried through (finding 2). |
+| Principle alignment | Needs work | "Verify before claiming": the GitLab probe as written fails on every GitLab instance (finding 3). |
+| ADR compliance | Good | 0017, 0016, 0018, 0003 handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment / Serves]** "Research and inspiration" is not a section of `README.md#workspace-goals`. Name the goal(s) the work serves, by section name (for example Quality of the work, "agents learn from ... what the field considers good practice", and Flexibility for hosts beyond GitHub), keeping `docs/design.md#research-and-inspiration`.
+2. **[Consequences]** Non-GitHub repository history: 728's step 2 clones `--depth=1` and the guideline "Shallow clones for reading, GitHub API for history" takes history from `gh api .../compare`. The plan's "history and diffs come from `git log` and `git diff` in the clone" has no `<last-sha>` in a depth-1 clone. State the fetch for such an entry (for example a clone without `--depth`, or deepen/`--shallow-since=<Last checked>` until the last SHA is present, falling back to a first-run survey when it is unreachable, say on a force-push) and update that guideline. Also key its clone `.agent/scratchpad/inspiration/<host>/<repo>/`: the scratchpad is keyed by `owner/repo` today, so a GitLab `a/b` and a GitHub `a/b` would share a directory and the whole-URL origin check would stop the run.
+3. **[Principle alignment]** GitLab detection and namespace. `GET https://gitlab.com/api/v4/version` returns 401 unauthenticated (checked); with `curl -fsS` the probe fails for every self-hosted GitLab, which would then go silently to the website route. Probe a public endpoint (`/api/v4/projects?per_page=1` returned 200) or treat a 401 on `/api/v4/version` as GitLab. And `users/<group>/projects` returns 404 for a group (`gitlab-org` checked), which Approach 3 treats as "not found, stop": state the user-then-group fallback (Codeberg's `users/<org>/repos` returns 200, so Gitea needs none; GitHub `users/<org>/repos` lists an organisation's public repositories too).
+4. **[Issue alignment]** Suggestions in Pending Review: (a) "the root's digest of the run" does not exist in 728 (one digest per source, no root digest), and step 11a's web search on interest areas is not prompted by one source; say which digest gets them (the checked source's, since a run checks one) and what happens with none (summary only). (b) Step 7 prompts every Pending Review item as Roadmap/Skip/Defer; define how a suggested-source line is marked so it is not roadmapped as a finding, and how it resolves (yes goes through step 11, no to Skipped). (c) A public digest line is committed: place step 11a before the step 9 commit in the skill worktree, or say it makes its own commit there.
+
+### Summary
+
+The revision answers every earlier finding and fits the host decisions. Four new gaps remain before implementation (which waits for PR 741 anyway): the Serves goal name, shallow-clone history and clone keying for non-GitHub repositories, a GitLab probe that fails as written, and where and how a suggestion sits in Pending Review.
+
+### Recommended Actions
+
+- [ ] Name a real README goal section in `## Serves`.
+- [ ] State the history fetch for a non-GitHub repository clone and key its clone by host; update the shallow-clone guideline.
+- [ ] Replace the GitLab version probe with an unauthenticated endpoint (or accept 401) and add the user-then-group fallback.
+- [ ] Define the digest a suggestion goes to, its line form and resolution in Pending Review, and when it is committed.
