@@ -986,3 +986,20 @@ Suites, each run on its own: test_records_sandbox.sh 143 passed, 0 failed; test_
 **Decision**: publish
 
 Publish Part 2 (the test-sandbox move) as its own pull request, "Part of #393" (Part 3 waits for #727, so the issue stays open).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 10:00 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #738 at `83e098b`
+**Sources**: 1 (local timeline; the round-3 pre-push review approved with no findings, nothing open at this head; no PR reviews or comments exist)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+(none)
+
+### False positives
+(none)
