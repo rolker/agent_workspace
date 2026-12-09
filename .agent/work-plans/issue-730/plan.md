@@ -27,6 +27,16 @@ that suggests sources.
      `https://<host>/<repo>.git`, the origin check compares the whole URL (not only a stripped
      `github.com`), and history and diffs come from `git log` and `git diff` in the clone. Issues and pull
      requests are not read off GitHub (step 5's `gh issue/pr/api` calls are skipped for such an entry).
+     History depth: 728's step 2 clones one commit deep and reads history through `gh api .../compare`, which
+     does not exist off GitHub. For a non-GitHub entry the first clone is `--filter=blob:none` (full history,
+     file contents fetched on demand) and a later run fetches `origin` normally. If the digest's last-checked
+     commit is not reachable after the fetch (a force-push or rewritten history), the run is a first survey,
+     says so in the digest and the summary, and does not report the whole history as new. The guideline
+     "Shallow clones for reading, GitHub API for history" is reworded: the one-commit clone is for GitHub
+     entries; other hosts keep history in the clone.
+     Clone location: `.agent/scratchpad/inspiration/<host>/<owner>/<repo>/` for a non-GitHub entry, so a
+     GitLab `a/b` and a GitHub `a/b` never share a folder (GitHub entries keep 728's
+     `inspiration/<owner>/<repo>/`; step 2's `CLONE_DIR` line gains the host segment for other hosts only).
    - account: `host` (hostname), `account`, optional `filter`, `interest_areas`, `description`.
      `filter` is a space-separated list of tokens: a name glob (default `*`), and the words
      `include-forks` and `include-archived`. A listing's forks and archived repositories are left out of
@@ -47,13 +57,15 @@ that suggests sources.
    | Host | Listing |
    |---|---|
    | github.com | `gh api --paginate users/<account>/repos` (an organisation: `orgs/<account>/repos`), `--jq '.[] | [.name, .fork, .archived] | @tsv'` |
-   | `<host>` whose `/api/v4/version` answers (gitlab.com included) | `curl -fsS "https://<host>/api/v4/users/<account>/projects?per_page=100&page=<n>"` (a group: `groups/<account>/projects`), n from 1 until a page has under 100 items; jq `[.path, (.forked_from_project != null), .archived]` |
+   | `<host>` whose `/api/v4/projects?per_page=1` answers 200 (gitlab.com included; `/api/v4/version` returns 401 without a login, so it is not the probe) | `curl -fsS "https://<host>/api/v4/users/<account>/projects?per_page=100&page=<n>"`, n from 1 until a page has under 100 items; a 404 on the user path is retried once as `groups/<account>/projects` (subgroups not descended) before the check stops as not found; jq `[.path, (.forked_from_project != null), .archived]` |
    | `<host>` whose `/api/v1/version` answers as Gitea or Forgejo (codeberg.org included) | `curl -fsS "https://<host>/api/v1/users/<account>/repos?limit=50&page=<n>"` (an organisation: `orgs/<account>/repos`), n from 1 until a page has under 50 items (the server may cap `limit` lower, so the loop stops on a short page against the page size the first page shows); jq `[.name, .fork, .archived]` |
    | any other host (sourcehut, a bare git host, an instance whose probes fail) | route as a website: record the account's public page URL as a `kind: website` entry; each visit summarises the page. No refusal. |
    The host is read from the URL given to `add`. github.com and gitlab.com are taken by name; any other
-   host is probed with up to two requests (`/api/v4/version`, then `/api/v1/version`); both failing sends
-   the account to the website route and says so. Fetch failures (not found, rate limit) stop that check
-   with the message; nothing is recorded.
+   host is probed with up to two requests (`/api/v4/projects?per_page=1`, then `/api/v1/version`); both failing sends
+   the account to the website route and says so. Fetch failures (not found after the group retry, rate limit) stop that check
+   with the message; nothing is recorded. GitHub's `users/<account>/repos` also lists an organisation's
+   public repositories, and Gitea/Forgejo `users/<org>/repos` answers for an organisation, so neither
+   needs the retry.
 4. **Script `.agent/scripts/inspiration_sources.sh`** (testable parts; no network, no `gh`). Subcommands:
    - `new-repos --digest <file> --listing <file> [--filter <tokens>]`: prints names in the listing not in
      the digest's Known Repositories, matching the glob, and dropping forks and archived ones unless the
@@ -71,12 +83,23 @@ that suggests sources.
      `suggestions.md`. It refuses a target that is, or names the same path as, an
      `inspiration_registry.yml` or a private source list (the file `private_folder.sh` names), and a
      digest without a Pending Review heading. There is no committed suggestions file.
+   - `clone-dir --host <h> --repo <owner/repo>`: prints the scratchpad-relative clone path (Approach 1).
    - `register --registry <file> --name <n> --entry-file <file> --confirmed <n>`: the single appender to a
      registry; refuses unless `--confirmed` equals `--name`.
-   Where suggestions go: public ones are shown in the run summary (step 12) and written with `suggest` to
-   the digest of the source that prompted them (or the root's digest of the run) under Pending Review;
-   ones drawn from a private source or topic go to `<folder>/suggestions.md`, never committed. `suggest`
-   never writes to a registry or the private list.
+   Where suggestions go: 728 keeps one digest per source and no per-run root digest, so a suggestion goes
+   to the digest of the source this run checked (a run checks one). Public ones are shown in the run
+   summary (step 12) and written with `suggest` under that digest's Pending Review; a run that checked no
+   source shows them in the summary only. Ones drawn from a private source or topic go to
+   `<folder>/suggestions.md`, never committed. `suggest` never writes to a registry or the private list.
+   Line form: `- [suggested source] <url> -- <reason> (suggested YYYY-MM-DD)`. The marker tells step 7's
+   Roadmap/Skip/Defer prompt to offer the line as "add this source" or "no" instead of roadmapping it as a
+   finding. Settling (step 9): yes goes through step 11's add flow (public or private asked, then
+   `register --confirmed`) and the line moves to Roadmapped as "added as <name>"; no moves it to Skipped
+   with the date (11a reads Skipped lines so it does not suggest the same source again); undecided stays in
+   Pending Review. Commit: 11a runs after step 7's checkpoint commit, and a public suggestion line is
+   committed by step 9's commit (`docs: record inspiration-tracker decisions for <name>`); if the run
+   stops before step 9, 11a makes its own commit through the Committing block. A private suggestion is
+   never committed.
 5. **Test `.agent/scripts/tests/test_inspiration_sources.sh`** (`chmod +x`, hermetic under `mktemp -d`,
    neutral names): new repo reported; known repo not reported; glob filter applied; a fork and an
    archived repository are dropped by default and reported with `include-forks` / `include-archived`
@@ -84,7 +107,8 @@ that suggests sources.
    last-visit returns the newest of several; record-visit refuses a quote line, a fence and an over-long
    text; suggest to a digest changes only the Pending Review section (diff of the rest empty) and leaves a
    registry and private list byte-identical (checksummed); suggest refuses a registry, a private list and
-   a digest with no Pending Review as target, and writes a `suggestions.md`; register refuses with no or a
+   a digest with no Pending Review as target, and writes a `suggestions.md`; suggest writes the marked line form; clone-dir gives a different path for a GitLab `a/b` and a
+   GitHub `a/b`, and the 728 form for github.com; register refuses with no or a
    wrong `--confirmed` and appends with it. Suite selection: the derived map in `suites_for_files.sh`
    already maps a test that names the script and SKILL.md paths; the implementer runs
    `suites_for_files.sh --dump` and, if the new suite is not selected for SKILL.md and the script, adds a
@@ -103,7 +127,7 @@ that suggests sources.
 7. **Suggestion step** (11a). After a run the owner started, the skill may look for sources related to the
    root's work (web search on its interest areas) and lists each as a suggestion with URL and one-line
    reason, written with `suggest` as in Approach 4 and shown to the owner. Nothing joins a registry or the
-   private list there. The owner's yes, one source at a time, goes through step 11, which asks public or
+   private list there. Suggestions are placed and settled as in Approach 4 (a marked line in a digest's Pending Review). The owner's yes, one source at a time, goes through step 11, which asks public or
    private and calls `register --confirmed`. A dispatched or unattended run lists suggestions and adds none,
    and never calls `register`.
 8. **Page text is data.** The skill says: a fetched page is summarised in a few plain sentences about what
