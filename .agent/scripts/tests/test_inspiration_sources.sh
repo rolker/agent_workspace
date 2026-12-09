@@ -422,6 +422,10 @@ check "design.md refers to it" "$(grep -qF '`.agent/knowledge/private_research.m
 check "a private website is fetched only with curl (step 6a and private_research.md)" \
     "$(grep -qF 'a private one only with `curl`' "$SKILL" && grep -qF 'A private website is fetched with `curl`' "$PRK"; echo $?)"
 
+check "a source added as private is settled in a public digest without its name (steps 7 and 9)" \
+    "$(grep -qF 'with the date and without the private name, never "added as' "$SKILL" \
+        && grep -qF 'for a source added as private, as "added" or "followed" with no' "$SKILL"; echo $?)"
+
 echo "TEST: --help"
 run --help
 check "--help prints the whole usage: register's description and the exit codes" \

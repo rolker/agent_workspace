@@ -755,6 +755,13 @@ the item moves to Roadmapped as "followed as <name>"), skip, or defer. A
 "added as <name>"), **no** (it moves to Skipped with the date, and is not
 suggested again), or left undecided (it stays in Pending Review).
 
+A source the owner adds as private (step 11, step 3) is named only in the
+private folder. A public digest records only that its item was settled: the
+line moves to Roadmapped marked "added" (a suggestion) or "followed" (a new
+repository), with the date and without the private name, never "added as
+<name>" or "followed as <name>". The commit check (Committing, step 9) would
+refuse a public digest that names it.
+
 Items with existing decisions are shown as a summary at the end.
 
 ### 7a. Suggest new sources
@@ -872,7 +879,8 @@ Update the digest to move items from "Pending Review" to their final
 sections (Roadmapped, Skipped, or Deferred). A `[suggested source]` line or an
 account's new repository the owner said yes to goes through the add flow
 (step 11) first and moves to Roadmapped as "added as <name>" or "followed as
-<name>"; a no moves it to Skipped with the date; an undecided one stays. Commit the update, with the roadmap
+<name>", or, for a source added as private, as "added" or "followed" with no
+name (step 7); a no moves it to Skipped with the date; an undecided one stays. Commit the update, with the roadmap
 file when step 8 changed it (see Committing, below), with the message
 `docs: record inspiration-tracker decisions for <name>`.
 
