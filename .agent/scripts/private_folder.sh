@@ -20,8 +20,12 @@
 #       over public. Prints nothing and creates nothing.
 #   private_folder.sh is-private [--dir <d>] --within <text>
 #       As above, and exit 0 also when a source or topic of the list is
-#       contained anywhere in <text> (a substring, letter case ignored):
-#       the check of a search term (inspiration_sources.sh searchable).
+#       contained anywhere in <text>: the check of a search term
+#       (inspiration_sources.sh searchable). Both are compared after
+#       Unicode NFKC and case folding (the same in any locale) with every
+#       character that is no letter or digit removed, so any separator
+#       between a topic's words, or none, still matches; an entry that
+#       folds to nothing is skipped. Exit 2 when python3 cannot run.
 #   private_folder.sh add        [--dir <d>] source|topic|public <name>
 #       Put `source <name>`, `topic <name>` or `public <name>` on the root's
 #       list, once (a second add of the same entry changes nothing; a
@@ -127,6 +131,30 @@ usage() {
     exit 2
 }
 die() { echo "private_folder: $1" >&2; exit 2; }
+
+# is-private --within, in python3 -I: stdin is the text, a NUL, then the
+# list as read_list prints it (`<kind><TAB><name>` lines). Exit 0 when a
+# source or topic, folded, is in the folded text; 1 when none is. Folding
+# is NFKC, case folding (locale-independent) and NFKC again, then removing
+# every character that is no letter or digit; the bytes are read as UTF-8
+# whatever the locale (an invalid byte folds to nothing).
+WITHIN_PY='
+import sys, unicodedata
+def fold(s):
+    s = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", s).casefold())
+    return "".join(c for c in s if c.isalnum())
+data = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
+text, _, entries = data.partition("\0")
+text = fold(text)
+for line in entries.split("\n"):
+    kind, _, name = line.partition("\t")
+    if kind not in ("source", "topic"):
+        continue
+    name = fold(name)
+    if name and name in text:
+        sys.exit(0)
+sys.exit(1)
+'
 
 phys() { (cd "$1" 2>/dev/null && pwd -P); }
 
@@ -552,14 +580,26 @@ case "$CMD" in
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
         want="${1,,}"
         entries="$(read_list "$folder/$LIST_NAME")" || exit 2
+        # --within: a private entry anywhere in the text makes it private;
+        # public still needs the whole. Both sides are compared folded
+        # (NFKC, case folded, the same in any locale) and with every
+        # character that is no letter or digit removed, so a topic matches
+        # whatever separates its words (blanks, a tab, a hyphen, an
+        # underscore, a non-breaking space, or nothing) and fails closed. An
+        # entry that folds to nothing is skipped. The list reaches python3
+        # on stdin, never on its command line or in its environment.
+        if [[ $within -eq 1 ]]; then
+            rc=0
+            printf '%s\0%s' "$1" "$entries" | python3 -I -c "$WITHIN_PY" 2>/dev/null || rc=$?
+            case "$rc" in
+                0) exit 0 ;;
+                1) ;;
+                *) exit 2 ;;
+            esac
+        fi
         answer=1
         while IFS=$'\t' read -r kind name; do
             [[ -n "$name" ]] || continue
-            # --within: a private entry anywhere in the text (as a substring,
-            # case ignored) makes it private; public still needs the whole.
-            if [[ $within -eq 1 && "$kind" != public && "$want" == *"${name,,}"* ]]; then
-                exit 0
-            fi
             [[ "${name,,}" == "$want" ]] || continue
             [[ "$kind" == public ]] || exit 0
             answer=3
