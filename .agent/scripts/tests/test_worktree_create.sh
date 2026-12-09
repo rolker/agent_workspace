@@ -1802,6 +1802,40 @@ if [[ "$RC" -ne 0 && "$OUT" == *"is not the top of one"* \
 else
     fail "--skill onboard-project, a non-git root: rc=$RC out=${OUT:0:800}"
 fi
+# A git root with its own origin whose home_repo names another repository
+# (famhome, nested under it with an origin of its own): the research
+# worktree is of the home repository, not the root's, and its draft PR
+# targets the home's slug.
+G728="$SANDBOX/gitroot728"
+gitq init -q -b main "$G728"
+gitq -C "$G728" commit -q --allow-empty -m "root init"
+make_refusing_origin "$G728" "$SANDBOX/fake_remotes/github.com/acme/gitroot728.git"
+gitq init -q -b main "$G728/famhome"
+gitq -C "$G728/famhome" commit -q --allow-empty -m "home init"
+make_refusing_origin "$G728/famhome" "$SANDBOX/fake_remotes/github.com/acme/gitroothome728.git"
+printf 'famhome/\nworktrees/\n' > "$G728/.git/info/exclude"
+printf 'gfam728 hometype %s\n' "$G728" >> "$SB728/.agent/projects.local"
+printf 'home_repo=famhome\n' > "$SB728/.agent/projects.d/gfam728"
+cat > "$SB728/.agent/scripts/adapter" <<ADAPTER728G
+#!/usr/bin/env bash
+case " \$* " in
+    *" --project gfam728 "*" repos "*) echo "famhome:$G728/famhome"; exit 0 ;;
+    *" repos "*) echo "famhome:$R728/famhome"; exit 0 ;;
+esac
+exec "$SB728/.agent/scripts/adapter.real" "\$@"
+ADAPTER728G
+chmod +x "$SB728/.agent/scripts/adapter"
+run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" \
+    --skill research --type project --project gfam728 --plan-file "$PLAN11"
+WT728="$(find "$G728/worktrees" -maxdepth 1 -type d -name "skill-gfam728-research-*" 2>/dev/null | head -n1)"
+if [[ "$RC" -eq 0 && -n "$WT728" \
+      && "$(common_of "$WT728")" == "$(cd "$G728/famhome/.git" && pwd -P)" \
+      && "$OUT" == *"--draft -R acme/gitroothome728 "* \
+      && -z "$(git -C "$G728" for-each-ref --format='%(refname)' 'refs/heads/skill/')" ]]; then
+    pass "--skill research --type project, a git root whose home_repo names another repository: a worktree of the home repository, draft PR slug acme/gitroothome728"
+else
+    fail "--skill research, a git root with another home: rc=$RC wt=${WT728:-none} out=${OUT:0:1500}"
+fi
 
 echo
 echo "=== Summary ==="
