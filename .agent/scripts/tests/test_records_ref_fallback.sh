@@ -496,6 +496,28 @@ check "a link at the path on the default branch: refused (1)" [ "$RC" = 1 ]
 check "a link at the path: says it is not a regular file" grep -q "is not a regular file (mode 120000" <<<"$ERR"
 check "a link at the path: nothing copied" [ ! -e "$D/.agent" ]
 
+echo "TEST: a tree that cannot be read is exit 4, not \"no file\""
+MAINSHA=$(git -C "$WK" rev-parse refs/remotes/origin/main)
+RC=0; (cd "$WK" && source "$HELPER" && _wpd_rrf_has_file "$WK" "$MAINSHA" .agent/work-plans/issue-99/progress.md main 2>/dev/null) || RC=$?
+check "fixture: a readable tree without the file answers 1" [ "$RC" = 1 ]
+RC=0; ERR=$(cd "$WK" && source "$HELPER" && _wpd_rrf_has_file "$WK" "$(printf '0%.0s' {1..40})" .agent/work-plans/issue-10/progress.md main 2>&1) || RC=$?
+check "git ls-tree failing (missing object): 4, not 1" [ "$RC" = 4 ]
+check "git ls-tree failing: says the tree could not be read" grep -q "could not be read (git ls-tree exit" <<<"$ERR"
+# End to end: the fetched commit's tree object goes missing after the fetch.
+LTD=$(newdir)
+mkdir -p "$LTD/bin"
+REALGIT=$(command -v git)
+cat > "$LTD/bin/git" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do [ "\$a" = ls-tree ] && { echo "fatal: bad tree object" >&2; exit 128; }; done
+exec "$REALGIT" "\$@"
+EOF
+chmod +x "$LTD/bin/git"
+D=$(newdir)
+PATH="$LTD/bin:$PATH" run_rrf "$D" 10 progress
+check "ls-tree failing in a lookup: exit 4, not 3" [ "$RC" = 4 ]
+check "ls-tree failing in a lookup: nothing copied" [ ! -e "$D/.agent" ]
+
 echo "TEST: a failed write leaves no half copy"
 if [ "$(id -u)" != 0 ]; then
     D=$(newdir)

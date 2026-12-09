@@ -847,6 +847,7 @@ _wpd_records_ref_file() {
     case "$hf" in
         0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"; return ;;
         2) return 1 ;;
+        4) return 4 ;;
     esac
 
     # 3. The base of issue <N>'s merged pull request, asked of GitHub with
@@ -944,6 +945,7 @@ if best:
     case "$hf" in
         0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"; return ;;
         2) return 1 ;;
+        4) return 4 ;;
     esac
     echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}." >&2
     return 3
@@ -999,10 +1001,17 @@ _wpd_rrf_copy() {
 # Whether <rel> is a regular file at commit <sha> of origin/<ref>, by its
 # tree entry's mode: 0 a file (100644 or 100755), 1 none (or a folder),
 # 2 a symbolic link (120000) or a submodule, refused with the reason on
-# stderr rather than copied as the file its target names.
+# stderr rather than copied as the file its target names, 4 the tree could
+# not be read (a missing or corrupt object): never read as "none", which
+# would end in exit 3, the answer for a file confirmed absent.
 _wpd_rrf_has_file() {
-    local entry mode
-    entry=$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null) || entry=""
+    local entry mode err rc=0
+    entry=$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        err=$(git -C "$1" ls-tree "$2" -- "$3" 2>&1 >/dev/null) || true
+        echo "ERROR: records_ref_file: the tree of origin/$4 at $2 could not be read (git ls-tree exit $rc${err:+: ${err%%$'\n'*}}), so whether it holds $3 is unknown." >&2
+        return 4
+    fi
     [ -n "$entry" ] || return 1
     mode="${entry%% *}"
     case "$mode" in
