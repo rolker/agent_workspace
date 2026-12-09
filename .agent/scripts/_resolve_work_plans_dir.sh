@@ -102,31 +102,43 @@
 #     shape on success (exit 0), one line "<source><TAB><path>":
 #       - the checkout at <from-dir> (default .) has the file:
 #         "local<TAB><records_file's path>", nothing fetched or copied;
-#       - otherwise origin is asked (ls-remote for its default branch,
-#         then every branch fetched with wt_bounded_git, so no stale
-#         origin/<ref> is read) and the file looked up at
-#         origin/<default>, then at origin/<base> of issue <N>'s newest
-#         merged pull request (gh pr list -R github.com/<issue_repo.sh N>
-#         --state merged --search N gives candidates; one counts only when
-#         its closingIssuesReferences hold issue N of that repository;
-#         newest mergedAt wins). Found: "origin/<ref><TAB><copy>", the copy
-#         at <into>/.agent/work-plans/issue-<N>/<kind>.md (mode 0444) beside
+#       - otherwise issue_repo.sh <N> names the repository that owns the
+#         issue, and origin must be that repository (case ignored), or
+#         nothing is read (exit 1: a fork's branches are not its records).
+#         Then origin is asked now: ls-remote --symref names its default
+#         branch and that branch's tip, the one branch is fetched by name
+#         with wt_bounded_git (the clone's own refspec decides which
+#         origin/* refs that updates), and the file is read at the tip
+#         ls-remote gave, never at a local origin/<ref>. Not there: GitHub
+#         is asked (gh api graphql, bounded by wt_fetch_limit) for the
+#         issue's closedByPullRequestsReferences; the newest merged one of
+#         that repository gives a base, whose tip ls-remote gives and which
+#         is fetched by name and read the same way. Found:
+#         "origin/<ref><TAB><copy>", the copy at
+#         <into>/.agent/work-plans/issue-<N>/<kind>.md (mode 0444) beside
 #         a marker <into>/.agent/records-ref ("issue=<N> ref=origin/<ref>
-#         commit=<sha>", mode 0444).
+#         commit=<sha>", mode 0444), each written whole.
 #     <into> is required and is the caller's: made by mktemp -d, in no git
-#     checkout (refused otherwise), removed in the caller's own EXIT trap;
-#     this function removes nothing. An <into> that already holds a copy
-#     is refused.
+#     checkout and in no package worktree (refused otherwise), removed in
+#     the caller's own EXIT trap; this function removes nothing. An <into>
+#     that already holds a copy is refused.
 #     Exit 3, a normal outcome (a new issue's records are on no ref): the
 #     file is on none of the refs tried, which the message on stderr
-#     names; also when this checkout names no GitHub repository
-#     (issue_repo.sh exit 4), so only the default branch was searched, and
-#     the message says so. Exit 4, loud: no origin remote, origin cannot
-#     be reached or fetched (timed out included), origin names no default
-#     branch, or gh cannot answer (issue_repo.sh exit 5, gh pr list fails
-#     or prints no JSON). A caller that routes takes 3 as "no records" and
-#     4 as a stop, never as "no records". Exit 1: usage, the records gate
-#     refusing <from-dir>, or issue_repo.sh refusing the checkout.
+#     names (no merged closing pull request, its base is the default
+#     branch, or origin has no such branch); also when this checkout
+#     names no GitHub repository (issue_repo.sh exit 4), so only the
+#     default branch was searched, and the message says so. Exit 4, loud:
+#     no origin remote, origin cannot be reached or fetched (timed out
+#     included), origin names no default branch or moves a branch while it
+#     is read, gh cannot say which repository owns the issue
+#     (issue_repo.sh exit 5 or timed out: nothing is read, origin may be a
+#     fork), the GraphQL call fails or answers with unexpected JSON, or
+#     more than 100 pull requests are linked to the issue (a further page
+#     is not read as complete). A caller that routes takes 3 as "no
+#     records" and 4 as a stop, never as "no records". Exit 1: usage, a
+#     bad --into, <from-dir> in no git checkout, the records gate refusing
+#     <from-dir>, issue_repo.sh refusing the checkout, or an origin that
+#     is not the issue's repository (a fork).
 #     The copy's path shape keeps the readers' path-derived issue checks
 #     (review_progress.sh sources), and issue_checkout_guard accepts it
 #     from a package worktree by its marker; records_path --write refuses
