@@ -586,3 +586,13 @@ No open findings. Earlier Local Review entries at 369ba21 and 1e9ed95 are stale 
 **Decision**: merge
 
 Owner answered "Merge" for PR #733 (part 1 of 2). Issue #393 stays open for part 2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 06:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the reviewed plan predates #726, whose records_owner the second part is to use, so it is refreshed, not proceeded)
+**After**: plan
+**Decision**: revise
+
+Refresh the plan for the second pull request: honour location, tracking and location_path; the registry read and its refusals; the write rule (F1-F5 as directions, owner 2026-12-08); merge_pr.sh moves onto the lookup; and use #726's records_owner (now on main, in _resolve_work_plans_dir.sh) as the one step that says which project owns a folder, rather than a helper of its own. #729's private_folder key and #726's home_repo key are now in the per-project key list.
