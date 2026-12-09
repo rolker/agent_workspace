@@ -31,7 +31,8 @@
 #   inspiration_sources.sh record-visit --digest <file> --date <YYYY-MM-DD> --summary-file <file>
 #       Append one dated entry to `## Visits` (created as for record-known).
 #       Refuses an empty summary, one over 1200 characters, one with a line
-#       starting `>` (a quote), a code fence or a heading, and a date the
+#       starting `>` (a quote), a code fence, a heading or a control
+#       character (a tab or a CR too), and a date the
 #       digest already has or one older than its newest visit, so a digest
 #       never becomes a copy of page text and stays newest last.
 #   inspiration_sources.sh suggest --file <target> (--url <url> | --url-file <file>)
@@ -56,6 +57,8 @@
 #       without the punctuation that ends it.
 #       --url-file and --reason-file read the URL and the reason from a file
 #       (one line each): text found on the web never goes on a command line.
+#       The reason is one line of at most 300 characters, not only blanks,
+#       with no control character (a tab or a CR too).
 #       The URL must pass the URL allowlist below.
 #   inspiration_sources.sh searchable [--root <dir>] [--registry <public registry> --name <name>] [--terms-file <file>]
 #       Whether a web search may use an entry or search terms, by the rule in
@@ -143,6 +146,10 @@ HOST_RE="^${LABEL}(\\.${LABEL})*(:[0-9]{1,5})?\$"
 URL_TAIL_RE='^([/?#][]A-Za-z0-9._~:/?#@!&()*+,;=%[-]*)?$'
 FILTER_RE='^[]A-Za-z0-9._*?[ -]*$'
 
+has_cntrl() {  # <text>: true when it holds a control character
+    local LC_ALL=C
+    [[ "$1" == *[[:cntrl:]]* ]]
+}
 valid_host() {  # <host>: a DNS name, an optional :port
     local LC_ALL=C
     [[ "$1" =~ $HOST_RE ]]
@@ -570,6 +577,7 @@ cmd_record_visit() {
     if grep -qE '^[[:space:]]*>' "$summary"; then die "the summary has a quoted line ('>'): summarise, never quote"; fi
     if grep -qE '^[[:space:]]*(```|~~~)' "$summary"; then die "the summary has a code fence: summarise, never copy"; fi
     if grep -qE '^[[:space:]]*#' "$summary"; then die "the summary has a heading line: plain sentences only"; fi
+    if LC_ALL=C grep -q '[[:cntrl:]]' "$summary"; then die "the summary has a control character (a tab or a CR too): plain sentences only"; fi
     local newest
     newest="$(awk '
         { sub(/\r$/, "") }
@@ -617,7 +625,8 @@ cmd_suggest() {
     fi
     [[ -n "$target" ]] || die "--file is required"
     valid_url "$url" || die "--url must be one https URL of plain URL characters (no blank, quote, backtick, \$ or backslash)"
-    [[ -n "$reason" && "$reason" != *$'\n'* && ${#reason} -le 300 ]] || die "--reason must be one line of at most 300 characters"
+    [[ -n "${reason//[[:space:]]/}" && "$reason" != *$'\n'* && ${#reason} -le 300 ]] || die "--reason must be one line of at most 300 characters"
+    ! has_cntrl "$reason" || die "--reason has a control character (a tab or a CR too)"
     [[ -n "$date" ]] || date="$(date +%F)"
     check_date "$date"
     # The target, and where a link leads, is never a registry or a private list.

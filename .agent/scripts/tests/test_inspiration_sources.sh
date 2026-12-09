@@ -187,6 +187,11 @@ check "a quoted line is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; 
 printf 'Code:\n```\nraw\n```\n' > "$T/f"
 run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/f"
 check "a code fence is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "$ERR"
+for cc in $'a line\r## Skipped' $'a\tb' $'crlf\r'; do
+    printf '%s\n' "$cc" > "$T/cc"
+    run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/cc"
+    check "a summary with a control character $(printf '%q' "$cc") is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "rc=$RC"
+done
 head -c 1201 /dev/zero | tr '\0' 'a' > "$T/long"
 run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/long"
 check "a summary over 1200 characters is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "$ERR"
@@ -315,6 +320,13 @@ runp "$WS" suggest --file "$SG" --url 'https://example.com/a b' --reason r
 check "a URL with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 runp "$WS" suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
 check "a reason of two lines is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)"
+for rs in $'a lone CR\r## Skipped' $'a\ttab' '   '; do
+    runp "$WS" suggest --file "$SG" --url https://example.com/y --reason "$rs"
+    check "a reason $(printf '%q' "$rs") is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)" "rc=$RC"
+done
+printf 'a reason\r\n' > "$T/reason_crlf"
+runp "$WS" suggest --file "$SG" --url https://example.com/y --reason-file "$T/reason_crlf"
+check "a CRLF reason file is refused (its CR would stay)" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)" "rc=$RC"
 
 echo "TEST: searchable (what counts as private for a web search)"
 # The rule of .agent/knowledge/private_research.md, Searching: is-private 0
