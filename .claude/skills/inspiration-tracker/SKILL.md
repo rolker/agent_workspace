@@ -1023,7 +1023,9 @@ registry commit is made there (step 6) and pushed by step 10.
      listing it once (step 5a).
    - A URL on any other host whose path ends in a repository: a repository
      with `host: <host>` and `repo: <path>`; check it with
-     `git ls-remote 'https://<host>/<path>.git' HEAD`, not `gh`.
+     `git ls-remote --exit-code 'https://<host>/<path>.git' HEAD`, not
+     `gh` (`--exit-code` fails, exit 2, for a repository with no `HEAD`, an
+     empty one, which plain `ls-remote` passes with no output).
    - A URL on another host that names an account (a user or a group page):
      probe the host as step 5a does. A GitLab, Gitea or Forgejo host gives an
      account entry, checked by listing it once. Any other host (sourcehut, a
