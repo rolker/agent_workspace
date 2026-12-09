@@ -462,8 +462,11 @@ fi
 # directory when it is under the root and of the root's own project (a
 # root of several distros answers for the caller's distro; from the root
 # itself the lookup refuses), else from the root (wt_home_lookup_dir). A
-# refusal of the lookup is kept (PJ_HOME_ERR) and shown only when no
-# repository has the PR open. Skipped for --type workspace; with --repo
+# refusal of the lookup is kept (PJ_HOME_ERR): when the PR is open in the
+# workspace or the root's repository it stops the merge, as a gh failure
+# on the home does (the home was not asked), unless the project has no
+# home at all (PJ_HOME_NONE); when no repository has the PR open, it is
+# shown in the not-found message. Skipped for --type workspace; with --repo
 # it is made only for a research or inspiration-tracker branch (below).
 # A separate home checkout whose origin is the root's own (PJ_HOME_SAME)
 # is not asked again: a PR found in the root's repository is the same
@@ -472,6 +475,7 @@ PJ_PROJECT_ROOT="$PJ_REPO_ROOT"
 PJ_HOME_ROOT=""
 PJ_HOME_REMOTE=""
 PJ_HOME_ERR=""
+PJ_HOME_NONE=false
 PJ_HOME_SAME=false
 PR_FROM_HOME=false
 # same_remote <url> <url>: the two name one repository (equal URLs, or
@@ -497,11 +501,21 @@ remote_is_repo() {
 # PJ_REMOTE (empty when it has none). The home is left unset when it is
 # the root's own checkout.
 resolve_project_home() {
-    local root="$1" rootp from home errf
+    local root="$1" rootp from home errf rc=0
     rootp="$(cd "$root" 2>/dev/null && pwd -P)" || rootp=""
     from="$(wt_home_lookup_dir "$root" "$PWD")"
     errf="$(mktemp)"
-    if home="$(records_home_root "$from" 2>"$errf")" && [[ -n "$home" ]]; then
+    home="$(records_home_root "$from" 2>"$errf")" || rc=$?
+    if [[ $rc -eq 2 ]]; then
+        # A malformed settings file (or registry) stops the merge whatever
+        # repository the PR is in, as a malformed registry does above: the
+        # home cannot be told, and the merge would read the same file.
+        cat "$errf" >&2
+        rm -f "$errf"
+        echo "  Nothing was pushed or merged." >&2
+        exit 2
+    fi
+    if [[ $rc -eq 0 ]] && [[ -n "$home" ]]; then
         if [[ "$(cd "$home" 2>/dev/null && pwd -P)" != "$rootp" ]]; then
             PJ_HOME_ROOT="$home"
             PJ_HOME_REMOTE=$(git -C "$home" remote get-url origin 2>/dev/null || echo "")
@@ -513,6 +527,14 @@ resolve_project_home() {
         fi
     else
         PJ_HOME_ERR="$(cat "$errf")"
+        # The project names no home repository and its root cannot stand
+        # in for one (records_home_root's "sets no home_repo" refusal):
+        # worktree_create.sh then makes no research or inspiration-tracker
+        # worktree of it, so no home holds a PR to rule out (PJ_HOME_NONE).
+        # Any other refusal leaves a home that could not be asked.
+        if grep -q "sets no home_repo" <<< "$PJ_HOME_ERR"; then
+            PJ_HOME_NONE=true
+        fi
     fi
     rm -f "$errf"
 }
@@ -667,6 +689,25 @@ if [[ -n "$REPO_ARG" ]]; then
         exit 1
     fi
 else
+    # stop_home_not_asked <what the home is>: PR_NUMBER is open in the
+    # workspace or the root's own repository (WS_HIT / PJ_HIT) while the
+    # project's home repository was not asked (PJ_HOME_ERR says why), so a
+    # PR of the same number there is not ruled out. Exits 1.
+    stop_home_not_asked() {
+        echo "ERROR: PR #${PR_NUMBER} is open in the $($WS_HIT && echo workspace || echo "project's") repository, but the project's home" >&2
+        echo "  repository $1, where a research or inspiration-tracker pull request" >&2
+        echo "  of the project is, could not be asked, so a PR of the same number there was not ruled out:" >&2
+        sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
+        if $WS_HIT; then
+            echo "  Pass --type workspace to merge the workspace's PR, or --repo <owner/repo> to name another." >&2
+        else
+            echo "  Pass --repo <owner/repo> to name the one to merge (the root's own pull request is then" >&2
+            echo "  merged as a package pull request: its worktree is cleaned up only through a" >&2
+            echo "  .worktree-repos manifest)." >&2
+        fi
+        echo "  Nothing was merged." >&2
+        exit 1
+    }
     WS_HIT=false; WS_BRANCH=""; WS_TITLE=""; WS_CROSS=false
     PJ_HIT=false; PJ_BRANCH=""; PJ_TITLE=""; PJ_CROSS=false
     HM_HIT=false; HM_BRANCH=""; HM_TITLE=""; HM_CROSS=false
@@ -702,7 +743,8 @@ else
     # class that rule guards against. --repo (or --type workspace for a
     # workspace PR, which does not ask the home) names the one to merge.
     # When the number is open nowhere else, the error is kept in
-    # PJ_HOME_ERR and shown in the not-found message.
+    # PJ_HOME_ERR and shown in the not-found message. A refused home
+    # lookup (no PJ_HOME_REMOTE to ask) stops the same way (issue 728).
     if [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "project" ]] && [[ -n "$PJ_HOME_REMOTE" ]] && [[ "$PJ_HOME_SAME" != true ]]; then
         _hm_errf="$(mktemp)"
         _hm_rc=0
@@ -715,24 +757,18 @@ else
         elif [[ $_hm_rc -eq 2 ]]; then
             PJ_HOME_ERR="$(cat "$_hm_errf")"
             if $WS_HIT || $PJ_HIT; then
-                echo "ERROR: PR #${PR_NUMBER} is open in the $($WS_HIT && echo workspace || echo "project's") repository, but the project's home" >&2
-                echo "  repository ($PJ_HOME_REMOTE), where a research or inspiration-tracker pull request" >&2
-                echo "  of the project is, could not be asked, so a PR of the same number there was not ruled out:" >&2
-                sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
-                if $WS_HIT; then
-                    echo "  Pass --type workspace to merge the workspace's PR, or --repo <owner/repo> to name another." >&2
-                else
-                    echo "  Pass --repo <owner/repo> to name the one to merge (the root's own pull request is then" >&2
-                    echo "  merged as a package pull request: its worktree is cleaned up only through a" >&2
-                    echo "  .worktree-repos manifest)." >&2
-                fi
-                echo "  Nothing was merged." >&2
                 rm -f "$_hm_errf"
-                exit 1
+                stop_home_not_asked "($PJ_HOME_REMOTE)"
             fi
         fi
         rm -f "$_hm_errf"
         unset _hm_errf _hm_rc
+    elif [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "project" ]] && [[ -n "$PJ_HOME_ERR" ]] \
+        && [[ "$PJ_HOME_NONE" != true ]] && { $WS_HIT || $PJ_HIT; }; then
+        # The home lookup refused (a root of several distros asked from
+        # the root itself, an adapter failure) or the home has no origin:
+        # the home was never asked, the same gap as a gh failure there.
+        stop_home_not_asked "(not resolved)"
     fi
 
     if $PJ_HIT && $HM_HIT; then

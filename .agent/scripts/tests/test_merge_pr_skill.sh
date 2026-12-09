@@ -545,7 +545,8 @@ printf '#!/usr/bin/env bash\necho "ERROR: repos failed" >&2\nexit 1\n' > "$sb/.a
 : > "$sb/gh_calls.log"
 rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
 check "exit 1 (rc=$rc)" test "$rc" -eq 1
-check "says the home could not be resolved" grep -q "could not be resolved" <<<"$out"
+check "says the home could not be asked" grep -q "could not be asked" <<<"$out"
+check "shows the lookup's error" grep -q "repos failed" <<<"$out"
 check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
 
 echo "TEST: a git root with no origin: a research PR of its home repository is still found and merged"
@@ -635,6 +636,55 @@ check "exit 1 (rc=$rc)" test "$rc" -eq 1
 check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
 check "names --repo and the package-PR cleanup" grep -q "merged as a package pull request" <<<"$out"
 check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: a refused home lookup (a root of several distros asked from outside a distro) stops a workspace PR of the number, and --type workspace merges it"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_distro_proj "$sb"
+wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
+add_worktree "$sb" "$wt" "$SKILL_BR" push
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
+check "shows the lookup's refusal" grep -q "this root holds several distros" <<<"$out"
+check "names --type workspace" grep -q "Pass --type workspace" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+check "the workspace worktree kept" test -d "$wt"
+rc=0; out="$(run_merge "$sb" --type workspace --no-roadmap-update 2>&1)" || rc=$?
+check "--type workspace: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "--type workspace: merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
+
+echo "TEST: a refused home lookup stops a PR of the number in the root's own repository, naming --repo"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+pj_remote="$sb/projects/fam.premote.git"
+printf '#!/usr/bin/env bash\necho "ERROR: repos failed" >&2\nexit 1\n' > "$sb/.agent/scripts/adapter"
+write_pr_fixture "$sb" "$pj_remote" feature/issue-9
+rc=0; out="$(run_merge "$sb" --no-roadmap-update --report-only 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
+check "names --repo" grep -q "Pass --repo <owner/repo>" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: a home repository with no origin stops a workspace PR of the number"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_home_proj "$sb"
+git -C "$sb/projects/fam/famhome" remote remove origin
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "names the home's missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
+echo "TEST: a project with no home repository at all (home_repo unset on a non-git root): a workspace PR still merges"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_home_proj "$sb" ""
+wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
+add_worktree "$sb" "$wt" "$SKILL_BR" push
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
 
 echo "TEST: a home clone whose origin is the root's own: a research PR is found once and its worktree removed from the home clone"
 sb="$(make_sandbox)"

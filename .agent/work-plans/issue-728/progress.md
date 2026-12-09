@@ -399,7 +399,7 @@ Earlier deferred suggestions listed in the PR body (home accepted only with a `.
 **Must-fix**: 3 | **Suggestions**: 3
 
 ### Findings
-- [ ] (must-fix) A refused home lookup (e.g. merge run from a multi-distro root) leaves PJ_HOME_REMOTE empty, so a workspace or root PR of the same number is merged without the home being ruled out; treat it like the gh-failure case and require --repo/--type — `.agent/scripts/merge_pr.sh:706`
+- [x] (must-fix) A refused home lookup (e.g. merge run from a multi-distro root) leaves PJ_HOME_REMOTE empty, so a workspace or root PR of the same number is merged without the home being ruled out; treat it like the gh-failure case and require --repo/--type — `.agent/scripts/merge_pr.sh:706`
 - [ ] (must-fix) Skill worktree lookup (find_worktree_by_skill, used by worktree_enter.sh and worktree_remove.sh --skill) picks the newest skill-<project>-<skill>-* under the root regardless of home repository, so with a multi-distro root a run can enter or remove another distro's worktree; filter by the resolved home repository — `.agent/scripts/worktree_enter.sh:268`
 - [ ] (must-fix) Clone origin check strips through 'github.com[:/]' unanchored, so an origin like notgithub.com/org/repo passes as org/repo before fetch+reset; anchor the host (or use extract_gh_slug) — `.claude/skills/inspiration-tracker/SKILL.md:223`
 - [ ] (suggestion) Home-repo acceptance assumes the common git dir is <main>/.git; a --separate-git-dir home passes records_home_root but is refused here (same assumption in worktree_remove.sh) — `.agent/scripts/gh_create_pr.sh:179`
