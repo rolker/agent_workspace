@@ -645,3 +645,26 @@ No pull-request reviews or conversation comments (no Copilot review requested; n
 - [x] `is-private --within` prints one python3 line to stderr and exits 2 when python3 is missing or fails; `searchable` reports python3 as the cause — `.agent/scripts/private_folder.sh`, `.agent/scripts/inspiration_sources.sh`; tests with python3 hidden from PATH in `test_private_folder.sh` and `test_inspiration_sources.sh`
 
 Suites: test_private_folder 161 passed 0 failed; test_inspiration_sources 199 passed 0 failed; test_check_private_sources 46 passed 0 failed; test_skill_paths 321 passed 0 failed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 16:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #746 at `b19b3e40`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 4 | **Suggestions**: 5
+
+Codex (EXIT=0) read the final diff cold; each must-fix was checked against the code by the lead. The f6e45f7a fix (python3-missing message, term-check comments, tests) drew no finding from Codex and reads correct.
+
+### Findings
+- [ ] (must-fix) The add flow's "Search the web for sources" (and the empty-registry seed menu) never runs `searchable`, so agent-chosen terms can carry a private topic into a web search; route every search through the step 7a check (owner-typed terms arguably his call) — `.claude/skills/inspiration-tracker/SKILL.md:978`, `:258`
+- [ ] (must-fix) A public suggestion added as private moves to Roadmapped as "added" but keeps its URL and reason, so the public digest still shows which source is tracked privately; drop the URL from the settled line (dedup of private sources is already left to the owner) — `.claude/skills/inspiration-tracker/SKILL.md:762`, `:889`
+- [ ] (must-fix) `register` checks allowlists only on scalar values: a list-valued `filter` or `repo` (`- beta;rm`, `- a b c`) is accepted and written (reproduced, exit 0); reject list form for scalar fields per kind — `.agent/scripts/inspiration_sources.sh:443`
+- [ ] (must-fix) URL_TAIL_RE admits `[` `]`, and the website fetch and account probe call curl without `-g`/`--globoff`, so a bracketed query is globbed into ranges — `.claude/skills/inspiration-tracker/SKILL.md:610`, `:445`
+- [ ] (suggestion) Concurrent `register` on one registry can lose an entry (no lock around read and rename); downgraded from must-fix: public registries are per skill worktree and writes are one owner yes at a time, so only two simultaneous private adds could race — `.agent/scripts/inspiration_sources.sh:891`
+- [ ] (suggestion) Non-GitHub clone dirs nest by path (`a/tools` vs `a/tools/widget`); downgraded: GitLab forbids a project and subgroup of one path, and the clash fails loudly at clone — `.claude/skills/inspiration-tracker/SKILL.md:340`
+- [ ] (suggestion) `norm_url` lowercases whole URLs and strips `.git` for websites, so case-only distinct pages dedupe as one; downgraded: only an optional suggestion is withheld, `add <url>` still works — `.agent/scripts/inspiration_sources.sh:296`
+- [ ] (suggestion) `git ls-remote ... HEAD` exits 0 with no match (empty repo); use `--exit-code` or require output — `.claude/skills/inspiration-tracker/SKILL.md:999`
+- [ ] (suggestion) A second website visit on the same day is refused (`new visit must be dated after`); say whether it replaces the day's summary or is skipped — `.agent/scripts/inspiration_sources.sh:602`
