@@ -595,3 +595,11 @@ Scope: commit be866f51 (`is-private --within` folds both sides in `python3 -I`).
 ### Findings
 - [ ] (suggestion) Header comment still says the term check is "letter case ignored"; it now also ignores Unicode composition and separators — `.agent/scripts/inspiration_sources.sh:70-72`
 - [ ] (suggestion) No test covers python3 missing (exit 2) for `is-private --within`, and `searchable` then reports "the private list ... cannot be read", which misnames the cause — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 16:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 5 approved, 0 must-fix; its two suggestions are a comment and an error message's wording on a fail-closed path, left for the cold read's triage)
+**After**: publish
+**Decision**: publish
