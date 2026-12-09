@@ -24,7 +24,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/_project_registry.sh` | Per-machine project registry and settings-file helpers: registry parsing, settings keys and their grammar, the root guard **(source)** |
 | `.agent/scripts/_real_case_path.sh` | real_case_relpath: an existing path's stored on-disk spelling, for case-insensitive filesystems **(source)** |
 | `.agent/scripts/_resolve_default_branch.sh` | resolve_default_branch: a repository's default branch as a ref usable for `git diff <ref>...HEAD` **(source)** |
-| `.agent/scripts/_resolve_work_plans_dir.sh` | Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root) **(source)** |
+| `.agent/scripts/_resolve_work_plans_dir.sh` | Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root), and a read-only copy of an issue's records from a ref of origin (records_ref_file) **(source)** |
 | `.agent/scripts/_roadmap_issue_rows.sh` | roadmap_issue_rows and roadmap_unread_table_lines: the one grammar for a roadmap's status-table rows **(source)** |
 | `.agent/scripts/_settings.sh` | Machine-local settings reader for .agent/settings.local (settings_get, settings_file, settings_path) **(source)** |
 | `.agent/scripts/_status_line_scope.sh` | The optional status line's one scope rule (status_line_in_scope) and its opt-in file **(source)** |
@@ -70,6 +70,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/progress_read.py` | Extract entries from a work-plan ``progress.md`` as JSON. |
 | `.agent/scripts/project_integration_audit.sh` | Read-only integration audit of a registered project: one finding per line, or --facts for /audit-project |
 | `.agent/scripts/project_setting.sh` | Read and write a registered project's settings file `.agent/projects.d/<name>` (get, set, unset, list, check, doc) |
+| `.agent/scripts/records_ref_file.sh` | Print where to read an issue's plan or progress file: this checkout's, or a read-only copy from a ref of origin (issue 520) |
 | `.agent/scripts/register_project.sh` | Register a project with this workspace (registry line, settings file, checks, build and test), or remove one |
 | `.agent/scripts/register_session_root.sh` | Register the folder this session was started in, from that session, through register_project.sh --skip-run |
 | `.agent/scripts/registration_verify.sh` | Read-only static gate for a registered project: entry, type, settings file, adapter validate, and the user tier |
