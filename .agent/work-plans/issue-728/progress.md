@@ -187,3 +187,13 @@ The revision answers both earlier must-fix items at the code level, and the shou
 - [ ] Read `PROJECT_GH_SLUG` from `$SKILL_HOME` for the two skills and assert it in the test
 - [ ] Leave `wt_ensure_exclusion` on the root; list it unchanged
 - [ ] Check the commit message with `--text`, or state it is rule-only
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 12:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (second plan review verdict ready, no must-fix; its five findings go to the implement pass as directions)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement, from the second Plan Review: (1) test that a package worktree's pull request on a non-git root keeps its present behaviour under the merge_pr.sh home swap; (2) rewrite research SKILL.md's Project scope worktree text (lines 279-295); (3) PROJECT_GH_SLUG in worktree_create.sh comes from the home repository, checked in the test; (4) wt_ensure_exclusion stays on the root; (5) run check_private_sources.sh --text on the commit message before a project-repository commit.
