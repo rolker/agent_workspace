@@ -30,6 +30,8 @@
 #                    suite stops (exit 1) when `mktemp -d` gives no new
 #                    folder under $TMPDIR (else /tmp), and the trap removes
 #                    $RS_ROOT only while it is still below that folder.
+# It unsets GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR, so a
+# suite run from a git hook cannot reach the caller's repository.
 #
 # Functions (each prints nothing but its result; returns non-zero with a
 # message on stderr when it cannot do what it says):
@@ -79,6 +81,11 @@ if ! _rs_under "$RS_ROOT" "$_RS_TMP_PARENT"; then
 fi
 unset _rs_tmp
 trap '_rs_under "${RS_ROOT:-}" "$_RS_TMP_PARENT" && rm -rf "${RS_ROOT:?}"' EXIT
+
+# A suite run straight from a git hook inherits the caller's repository
+# through these; the copied scripts and every `git -C` here would then act on
+# it. run_script_tests.sh unsets them too; a suite run on its own needs this.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 
 rs_make() {  # [<dir>]
     local ws common venv

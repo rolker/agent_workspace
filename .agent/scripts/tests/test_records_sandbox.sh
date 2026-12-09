@@ -13,7 +13,8 @@
 #      there, and a project registered only in it resolves; rs_settings and
 #      rs_worktree do what the helper says; the trap removes $RS_ROOT, a
 #      failed or empty `mktemp -d` stops the suite, and the trap removes
-#      nothing outside the temporary parent;
+#      nothing outside the temporary parent; the helper drops
+#      inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR;
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
 #      names a records script through the real scripts folder, except to
 #      copy it (`cp`). The records scripts are the list below and every
@@ -199,6 +200,28 @@ rm -rf "$FAKETMP/sub" "$FAKETMP/marker"
 leftover="$(TMPDIR="$FAKETMP" bash -c 'source "$1/_records_sandbox.sh"; printf "%s\n" "$RS_ROOT"' _ "$SCRIPT_DIR")"
 [[ "$leftover" == "$(cd "$FAKETMP" && pwd -P)"/* && ! -e "$leftover" ]] \
     && pass "trap: RS_ROOT is made under \$TMPDIR and removed at exit" || fail "trap under TMPDIR (root=$leftover)"
+
+echo "TEST: the helper drops an inherited git repository"
+HOST="$RS_ROOT/host-repo"
+git init -q -b main "$HOST"
+git -C "$HOST" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+out="$(GIT_DIR="$HOST/.git" GIT_WORK_TREE="$HOST" GIT_INDEX_FILE="$HOST/.git/index" GIT_COMMON_DIR="$HOST/.git" \
+    bash -c 'source "$1/_records_sandbox.sh"
+        printf "vars:%s|%s|%s|%s\n" "${GIT_DIR-unset}" "${GIT_WORK_TREE-unset}" "${GIT_INDEX_FILE-unset}" "${GIT_COMMON_DIR-unset}"
+        ws="$(rs_make)" || exit 3
+        wt="$(rs_worktree "$ws" 7)" || exit 4
+        printf "top:%s\n" "$(git -C "$ws" rev-parse --show-toplevel)"
+        printf "ws:%s\n" "$ws"' _ "$SCRIPT_DIR" 2>&1)"; rc=$?
+ws_line="$(grep '^ws:' <<< "$out")"
+[[ "$rc" -eq 0 && "$out" == *"vars:unset|unset|unset|unset"* ]] \
+    && pass "GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR are unset" \
+    || fail "inherited git variables (rc=$rc out=$out)"
+[[ -n "$ws_line" && "$out" == *"top:${ws_line#ws:}"* ]] \
+    && pass "rs_make with inherited git variables builds its own repository" || fail "rs_make's repository (out=$out)"
+[[ "$(git -C "$HOST" rev-list --count HEAD)" == 1 && -z "$(git -C "$HOST" branch --list feature/issue-7)" \
+        && -z "$(git -C "$HOST" worktree list | sed 1d)" ]] \
+    && pass "the inherited repository gets no commit, branch or worktree" \
+    || fail "the inherited repository was changed: $(git -C "$HOST" log --oneline | head -3)"
 
 # ------------------------------------------------------------------ scan ---
 # The records scripts: the plan's list, and every script that calls a
