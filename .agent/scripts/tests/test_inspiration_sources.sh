@@ -544,6 +544,8 @@ NOGLOB="$(grep -nE '(^|[^-])\bcurl -' "$SKILL" | grep -vE 'curl -g' || true)"
 check "every curl the skill runs has -g (--globoff)" "$([[ -z "$NOGLOB" && "$(grep -cE '\bcurl -g' "$SKILL")" -ge 4 ]]; echo $?)" "$NOGLOB"
 check "a repository on another host is checked with ls-remote --exit-code" \
     "$(grep -qF "git ls-remote --exit-code 'https://<host>/<path>.git' HEAD" "$SKILL" && ! grep -qE 'git ls-remote [^-]' "$SKILL"; echo $?)"
+check "step 6a says what a second visit on the same day does" \
+    "$(grep -qF 'A second visit on the same day is' "$SKILL" && grep -qF "the day's first summary stands" "$SKILL"; echo $?)"
 
 check "step 7a: only a run the owner started searches; a dispatched run makes no search" \
     "$(grep -qF 'unattended run makes no search' "$SKILL" && ! grep -qF 'Optional, and only in a run the owner started' "$SKILL"; echo $?)"

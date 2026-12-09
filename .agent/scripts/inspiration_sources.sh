@@ -34,7 +34,9 @@
 #       starting `>` (a quote), a code fence, a heading or a control
 #       character (a tab or a CR too), and a date the
 #       digest already has or one older than its newest visit, so a digest
-#       never becomes a copy of page text and stays newest last.
+#       never becomes a copy of page text and stays newest last. A second
+#       visit on one day is refused, not merged: the day's first summary
+#       stands.
 #   inspiration_sources.sh suggest --file <target> (--url <url> | --url-file <file>)
 #                                  (--reason <text> | --reason-file <file>)
 #                                  [--date <YYYY-MM-DD>] [--root <dir>] [--known <registry>]...
@@ -607,7 +609,7 @@ cmd_record_visit() {
         END { print m }
     ' "$digest")"
     if [[ -n "$newest" && ! "$date" > "$newest" ]]; then
-        die "the digest already has a visit on $newest; a new visit must be dated after it"
+        die "the digest already has a visit on $newest; a new visit must be dated after it (a second visit on one day is not recorded: the day's first summary stands)"
     fi
     local text
     text="$(mktemp)"

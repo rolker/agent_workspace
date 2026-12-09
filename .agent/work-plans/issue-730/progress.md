@@ -667,4 +667,4 @@ Codex (EXIT=0) read the final diff cold; each must-fix was checked against the c
 - [ ] (suggestion) Non-GitHub clone dirs nest by path (`a/tools` vs `a/tools/widget`); downgraded: GitLab forbids a project and subgroup of one path, and the clash fails loudly at clone — `.claude/skills/inspiration-tracker/SKILL.md:340`
 - [ ] (suggestion) `norm_url` lowercases whole URLs and strips `.git` for websites, so case-only distinct pages dedupe as one; downgraded: only an optional suggestion is withheld, `add <url>` still works — `.agent/scripts/inspiration_sources.sh:296`
 - [x] (suggestion) `git ls-remote ... HEAD` exits 0 with no match (empty repo); use `--exit-code` or require output — `.claude/skills/inspiration-tracker/SKILL.md:999`
-- [ ] (suggestion) A second website visit on the same day is refused (`new visit must be dated after`); say whether it replaces the day's summary or is skipped — `.agent/scripts/inspiration_sources.sh:602`
+- [x] (suggestion) A second website visit on the same day is refused (`new visit must be dated after`); say whether it replaces the day's summary or is skipped — `.agent/scripts/inspiration_sources.sh:602`
