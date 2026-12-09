@@ -27,7 +27,11 @@
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# Issue 393: the real root and the one EXIT trap come from
+# _records_sandbox.sh; the records scripts run from this suite's own sandbox
+# copies, never in place.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+REAL_ROOT="$RS_REAL_ROOT"
 PASS=0
 FAIL=0
 pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
@@ -36,10 +40,10 @@ check() {  # <label> <command...>: pass when the command succeeds
     local label="$1"; shift
     if "$@"; then pass "$label"; else fail "$label"; fi
 }
-# One sandbox for the whole run, created at top level so the trap fires
-# (issue #297); helpers carve per-test directories out of it.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# One sandbox for the whole run, created at top level under $RS_ROOT so
+# _records_sandbox.sh's trap removes it (issue #297); helpers carve per-test
+# directories out of it.
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 export AGENT_NAME="Test Agent"
 export AGENT_EMAIL="test+agent@example.com"
 unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT

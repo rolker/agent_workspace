@@ -21,7 +21,11 @@
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# Issue 393: the real root and the one EXIT trap come from
+# _records_sandbox.sh; the records scripts run from this suite's own sandbox
+# copies, never in place.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+REAL_ROOT="$RS_REAL_ROOT"
 PASS=0
 FAIL=0
 pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
@@ -31,12 +35,11 @@ tail_of() {  # <text> <n>: the last n characters (all of a shorter text)
     (( ${#t} > n )) && t="${t:${#t}-n}"
     printf '%s' "$t"
 }
-# One sandbox for the whole run, created at top level (not inside $()) so
-# the trap actually fires — see issue #297. make_sandbox() carves per-test
+# One sandbox for the whole run, created at top level (not inside $()) under
+# $RS_ROOT, so _records_sandbox.sh's trap removes it — see issue #297. make_sandbox() carves per-test
 # directories out of it with `mktemp -d -p "$SANDBOX"`, which needs no
 # shared state and so survives being called as `sb="$(make_sandbox)"`.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 export AGENT_NAME="Test Agent"
 export AGENT_EMAIL="test+agent@example.com"
 unset WORKTREE_ISSUE WORK_PLANS_DIR_OVERRIDE PROGRESS_PERSISTENCE_STRICT

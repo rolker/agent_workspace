@@ -23,23 +23,17 @@ PASS=0
 FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
-TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+source "$SCRIPT_DIR/_records_sandbox.sh"
+TMPD="$(mktemp -d -p "$RS_ROOT")"
 export AGENT_NAME="Test Agent"
 export AGENT_EMAIL="test+agent@example.com"
 
 # A workspace-shaped sandbox whose cwd is issue 42's worktree, so the strict
 # resolver accepts the write (mirrors test_plan_correlation.sh).
-SB="$TMPD/ws"
-mkdir -p "$SB/.agent/scripts"
-for f in review_progress.sh progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh _worktree_helpers.sh _resolve_default_branch.sh progress_read.py; do
-    cp "$SCRIPT_DIR/../$f" "$SB/.agent/scripts/"
-done
-git -C "$SB" init -q -b main
-git -C "$SB" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-WT="$SB/worktrees/workspace/issue-workspace-42"
-mkdir -p "$SB/worktrees/workspace"
-git -C "$SB" worktree add -q "$WT" -b feature/issue-42 >/dev/null 2>&1
+SB="$(rs_make "$TMPD/ws")" || exit 1
+WT="$(rs_worktree "$SB" 42)" || exit 1
 
 # The comment body exactly as step 7 posts it (minus signature), minus the
 # "## Review" line, plus the derived Actions — i.e. what step 8 appends.

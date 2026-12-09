@@ -6,7 +6,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HELPER="${SCRIPT_DIR}/../_resolve_work_plans_dir.sh"
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+HELPER="${RS_WS}/.agent/scripts/_resolve_work_plans_dir.sh"
 
 PASS=0
 FAIL=0
@@ -173,15 +177,14 @@ test_rule3_mismatch_message() {
 # No commits needed: `git branch --show-current` reports unborn branches.
 # TMP_ROOT is created eagerly in the parent shell: make_temp_repo runs
 # inside $(...) subshells, so any assignment there would not persist and
-# the EXIT trap would miss it.
-TMP_ROOT=$(mktemp -d)
+# the EXIT trap (_records_sandbox.sh's) would miss it.
+TMP_ROOT=$(mktemp -d -p "$RS_ROOT")
 make_temp_repo() {
     local base="$1" branch="$2"
     local repo="${TMP_ROOT}/$base"
     git init -q -b "$branch" "$repo"
     echo "$repo"
 }
-trap 'rm -rf "$TMP_ROOT"' EXIT
 
 # ---- Test: rule-2b resolves from worktree dir name when env unset (issue #224) ----
 test_rule2b_dir_name_match() {

@@ -9,19 +9,24 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT_UNDER_TEST="${SCRIPT_DIR}/../cross_model_review.sh"
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+# The function bodies some cases read come from the same copy.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+SCRIPT_UNDER_TEST="${RS_WS}/.agent/scripts/cross_model_review.sh"
 
 PASS=0
 FAIL=0
 TMPDIR_BASE=""
 
-# One sandbox for the whole run, created at top level (not inside $()) so
-# the trap actually fires — see issue #297. No hardcoded /tmp template:
-# `mktemp -d` honors TMPDIR, so the run stays inside whatever temp root the
-# caller set. Each test's setup/teardown still carves and drops its own
-# TMPDIR_BASE under it; the trap is the backstop for an abort.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+# One sandbox for the whole run, created at top level (not inside $()) under
+# $RS_ROOT, so _records_sandbox.sh's trap removes it — see issue #297. No
+# hardcoded /tmp template: `mktemp -d` honors TMPDIR, so the run stays inside
+# whatever temp root the caller set. Each test's setup/teardown still carves
+# and drops its own TMPDIR_BASE under it; the trap is the backstop for an
+# abort.
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 
 setup() {
     TMPDIR_BASE=$(mktemp -d -p "$SANDBOX")
@@ -3923,7 +3928,7 @@ test_job_finished_without_proc() {
         echo 'set -uo pipefail'
         # Force the /proc branch to be unavailable.
         echo 'proc_state() { return 1; }'
-        sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_DIR}/../cross_model_review.sh"
+        sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_UNDER_TEST}"
         cat << 'PROBE_EOF'
 sleep 30 &
 live=$!
@@ -3969,8 +3974,8 @@ test_job_finished_proc_comm_with_space() {
         echo '#!/usr/bin/env bash'
         echo 'set -uo pipefail'
         echo 'jobs() { :; }'
-        sed -n '/^proc_state() {$/,/^}$/p' "${SCRIPT_DIR}/../cross_model_review.sh"
-        sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_DIR}/../cross_model_review.sh"
+        sed -n '/^proc_state() {$/,/^}$/p' "${SCRIPT_UNDER_TEST}"
+        sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_UNDER_TEST}"
         echo "run_fifo='${run_fifo}'; zombie_fifo='${zombie_fifo}'"
         echo "run_mark='${TMPDIR_BASE}/run.mark'; ran_mark='${TMPDIR_BASE}/ran.mark'"
         echo "pidfile='${TMPDIR_BASE}/zombie.pid'"
@@ -4661,7 +4666,7 @@ test_run_agent_job_trap_adopts_launch_window() {
     echo "TEST: run_agent_job's TERM trap adopts a helper launched but not yet recorded (#363)"
     setup
     local trap_line probe ec case_name
-    trap_line=$(grep -m1 -E "^    trap 'if \[\[ -z \"\\\$child\"" "${SCRIPT_DIR}/../cross_model_review.sh" || true)
+    trap_line=$(grep -m1 -E "^    trap 'if \[\[ -z \"\\\$child\"" "${SCRIPT_UNDER_TEST}" || true)
     if [[ -z "$trap_line" ]]; then
         echo "  FAIL: run_agent_job's adopting TERM trap not found"; FAIL=$((FAIL + 1))
         teardown; return
@@ -4710,10 +4715,10 @@ test_cleanup_jobs_adopts_launch_window() {
         probe="${TMPDIR_BASE}/probe-cleanup-${case_name}.sh"
         {
             echo 'set -u'
-            sed -n '/^proc_state() {$/,/^}$/p' "${SCRIPT_DIR}/../cross_model_review.sh"
-            sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_DIR}/../cross_model_review.sh"
+            sed -n '/^proc_state() {$/,/^}$/p' "${SCRIPT_UNDER_TEST}"
+            sed -n '/^job_finished() {$/,/^}$/p' "${SCRIPT_UNDER_TEST}"
             for fn in group_running kill_tree await_killed cleanup_jobs; do
-                sed -n "/^${fn}() {\$/,/^}\$/p" "${SCRIPT_DIR}/../cross_model_review.sh"
+                sed -n "/^${fn}() {\$/,/^}\$/p" "${SCRIPT_UNDER_TEST}"
             done
             echo 'KILLED_ROOTS=(); KILLED_PIDS=(); KILLED_GROUPS=()'
             echo 'declare -A AGENT_PID=()'

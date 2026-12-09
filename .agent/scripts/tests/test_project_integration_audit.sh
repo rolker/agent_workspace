@@ -45,7 +45,11 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REAL_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# Issue 393: the real root and the one EXIT trap come from
+# _records_sandbox.sh; the records scripts run from this suite's own sandbox
+# copies, never in place.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+REAL_ROOT="$RS_REAL_ROOT"
 
 PASS=0
 FAIL=0
@@ -59,8 +63,7 @@ check() { # <label> <command...>
 
 command -v jq >/dev/null 2>&1 || { echo "FATAL: jq is required" >&2; exit 1; }
 
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
 SANDBOX="$(cd "$SANDBOX" && pwd -P)"
 
 # No global git configuration or ignore file of the machine running the

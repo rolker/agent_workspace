@@ -13,15 +13,18 @@
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PA="$SCRIPT_DIR/../progress_append.sh"
+# Issue 393: the records scripts run from a sandbox workspace's copy, never
+# in place, so they read the sandbox's registry (see _records_sandbox.sh).
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+PA="$RS_WS/.agent/scripts/progress_append.sh"
 TEST_PASS=0
 TEST_FAIL=0
 
 pass() { echo "PASS: $1"; TEST_PASS=$((TEST_PASS + 1)); }
 fail() { echo "FAIL: $1"; TEST_FAIL=$((TEST_FAIL + 1)); }
 
-TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+TMPD="$(mktemp -d -p "$RS_ROOT")"
 REPO="$TMPD/repo"
 mkdir -p "$REPO"
 # The fixture is issue 7's checkout (branch feature/issue-7): progress_append.sh
