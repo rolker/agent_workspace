@@ -89,3 +89,11 @@ issue: 730
 **Decision**: proceed
 
 Direction for the plan: do not narrow "forge means any git host" to GitHub only (the owner is moving away from GitHub-only mechanisms). Name the hosts whose account listing the first version supports, and give every other host a working route rather than a refusal where one exists (for example, following the account's public page as a website source); any remaining narrowing is listed for the owner as a question, not decided. Implementation waits until PR 741 (issue 728) merges and this branch merges main.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 14:14 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `2149af0c`
+
+Written against the tracker as PR 741 (issue 728) leaves it; implementation starts only after PR 741 merges and this branch merges main. Adds `kind: repository|account|website` entries, a tested `inspiration_sources.sh` (known-list comparison, last-visit lookup, suggestions that write to no list, a register that needs the owner's yes), and a suggestion step. Account listing: GitHub, GitLab and Gitea/Forgejo hosts; any other host is followed as a website (no refusal). Public website summaries live in the source's digest in `<records>`. Open questions for the owner: further hosts, forks/archived default, committed suggestions place.
