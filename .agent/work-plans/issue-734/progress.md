@@ -23,3 +23,20 @@ Not checked or not changed:
 - `.agent/scripts/tests/test_sitrep_checks.sh` builds a synthetic design file with a `## Change log` heading to test that the register parse stops at the next section; a fixture, left as is.
 - Old work plans and progress entries that mention change-log rows are history, not edited.
 - No length report was added to the sit-rep or the audit (the issue's D2 part), per option B.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 14:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #743 at `63efc1e2`
+**Depth**: Standard (reason: governance-touching text: design document, a skill, the review guide, one test)
+
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) design.md line 53 says `git log -p docs/design.md` is the history, but that omits patches of merge commits (edits made in merges, e.g. c725c334); `git log --full-history --diff-merges=separate -p -- docs/design.md` shows them (codex; checked) — `docs/design.md:53`
+- [ ] (suggestion) the removed section's about-60-lines prompt (move detail next to the code) is neither moved nor retired in words; the issue left the length question to the owner, so say so or leave (gemini) — `docs/design.md:1493`
+
+Outside reviewers: gemini ran, complete; codex ran, complete. Claude adversarial pass done inline by the lead, not a fresh subagent. No remaining reference to a design change-log row or `#change-log` found; the moved ADR-0017 rule is faithful; test_skill_paths.sh (298 pass) and test_design_anchors.sh (82 pass) still check what they should.
