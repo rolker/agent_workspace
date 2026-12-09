@@ -307,4 +307,42 @@ Part 1 only (part 2 deliberately absent, not flagged). Merge c10614fd checked: t
 - [x] (suggestion) A failed `git show` leaves a half-written copy, so a retry with the same folder says "already holds a copy". Remove the file, and check that the path is a blob, not a tree — `.agent/scripts/_resolve_work_plans_dir.sh:871`
 - [x] (suggestion) The origin URL is printed verbatim in errors and may carry HTTPS credentials. Print the remote name or strip the userinfo — `.agent/scripts/_resolve_work_plans_dir.sh:753`
 - [x] (suggestion) It returns 1 with no message when `<from-dir>` is in no git checkout — `.agent/scripts/_resolve_work_plans_dir.sh:731`
-- [ ] (suggestion) Untested paths: issue_repo.sh exit 5, a base equal to the default branch, a base gone from origin, an origin with no HEAD. Plan step 6's runtime `next` row-4 check is only a grep, and `stat -c` is GNU-only — `.agent/scripts/tests/test_records_ref_fallback.sh:134,240`
+- [x] (suggestion) Untested paths: issue_repo.sh exit 5, a base equal to the default branch, a base gone from origin, an origin with no HEAD. Plan step 6's runtime `next` row-4 check is only a grep, and `stat -c` is GNU-only — `.agent/scripts/tests/test_records_ref_fallback.sh:134,240`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `8d9e4f8e`
+**Addressed**: Local Review (Pre-Push) at `c10614fd` (2026-12-09 14:03 -05:00)
+**Commits**: 070b1238, 326e87c1, 50c36afd, b610b3ce, c2770687, 5db3f27f, 6370f477, 8d9e4f8e
+
+### Actions
+- [x] (must-fix) Fetch only what is read: ls-remote names the default branch and its tip (no HEAD: exit 4 before any fetch), that one branch is fetched by name with no destination (the clone's refspec decides which origin/* refs move), and the file is read at the tip ls-remote gave; the base is checked with ls-remote (gone on origin: exit 3, even with a stale origin/<base>), then fetched the same way. Tests: single-branch clone keeps its refspec, deleted base with stale ref, no-HEAD origin leaves no FETCH_HEAD — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_rrf_fetch`)
+- [x] (must-fix) gh JSON of another shape (null, an object, a string, `[]` now, a null issue or nodes) is exit 4; tested — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (must-fix) The base comes from the issue's own `closedByPullRequestsReferences` (gh api graphql, includeClosedPrs, checked live against issue 696), not a text search: only a merged PR of the issue's repository counts, newest mergedAt wins, a further page is exit 4. Tests: unmerged and other-repository PRs ignored, a further page is exit 4, gh asked with no --search. Plan step 1 and step 6 text updated — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (must-fix) issue_repo.sh is now asked before anything is read; when origin's slug is not that repository (a fork in a package worktree) nothing is read (exit 1, naming both). issue_repo.sh exit 4/5 still read the default branch; step 3 then says why it stops. Tests: fork origin with gh resolving acme/lib (refused, nothing fetched, no PR lookup), and gh resolving the fork (refused through issue_repo.sh exit 2) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) The marker is trusted only for the copy root itself and its `.agent/work-plans/issue-<N>` folder; tested with records nested elsewhere under a copy root. The "any caller's package worktree" half is left: the copy is in no checkout, so the caller's package worktree is the only context there is, and writes stay refused — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_ref_copy_root`)
+- [x] (suggestion) `--into` under a package worktree's root, or already holding a copy, is refused before any network call; `cd --`; tested — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) The copy and marker are written beside their places and moved there (marker last), removed on failure; a folder at the records path is not a file (`cat-file -t` blob). Tests: tree at the path is exit 3, a failed write leaves nothing and a retry into the same folder succeeds — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_rrf_copy`, `_wpd_rrf_has_file`)
+- [x] (suggestion) A URL's user:password part is dropped before any message; tested with a token in an unreachable HTTPS origin — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) A message when `<from-dir>` is in no checkout: records_file already says "is not inside a git repository" in that case; a message was added for the `rev-parse` step too, and a test pins the message — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) Untested paths now tested: issue_repo.sh exit 5 (default branch still read, otherwise exit 4), base equal to the default branch, base gone from origin, origin with no HEAD; file modes read with Python, not GNU `stat -c`. Left: a runtime `next` row-4 check with a fetch probe — `test_dispatch_phase.sh` already runs `next` on a missing progress.md (row 4), and that it fetches nothing follows from dispatch_phase.sh not calling records_ref_file, which the suite checks — `.agent/scripts/tests/test_records_ref_fallback.sh`
+
+Also: `records_ref_file.sh` header (exit 1 now covers a fork's origin; the fetch wording) and `docs/design.md` (the records-fallback bullet, same line count) brought in line.
+
+### Suites run (each on its own)
+- `test_records_ref_fallback.sh`: === Results: 101 passed, 0 failed ===
+- `test_resolve_work_plans_dir.sh`: === Results: 113 passed, 0 failed ===
+- `test_records_write_gate.sh`: test_records_write_gate: 68 passed, 0 failed
+- `test_records_sandbox.sh`: test_records_sandbox: 144 passed, 0 failed
+- `test_dispatch_phase.sh`: test_dispatch_phase: 244 passed, 0 failed
+- `test_package_issue_loop.sh`: test_package_issue_loop: 238 passed, 0 failed
+- `test_project_file.sh`: === Results: 954 passed, 0 failed ===
+- `test_merge_pr_skill.sh`: test_merge_pr_skill: 138 passed, 0 failed
+- `test_merge_pr_gate.sh`: test_merge_pr_gate: 259 passed, 0 failed
+- `test_merge_pr.sh`: === Results: 187 passed, 0 failed ===
+- `test_worktree_create.sh`: === Summary === PASS: 120, FAIL: 0
+- `test_ros2_colcon.sh`: === Results: 1924 passed, 0 failed, 0 skipped ===
+- `test_cross_model_review.sh`: === Results: 891 passed, 0 failed ===
