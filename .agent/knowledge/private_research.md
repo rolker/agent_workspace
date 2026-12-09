@@ -80,6 +80,14 @@ The private folder is read only when the owner's request asks for it. No skill o
 default; `brainstorm`'s context does not include it, and the sit-rep reads only the tracked
 `.agent/knowledge/research_digest.md`, so private entries never reach it.
 
+## Searching
+
+A private source's name, URL and interest areas, and a private topic, never go into a web search or
+any other request that leaves this machine. A search for new sources (the inspiration tracker's
+step 7a) uses only public entries; suggestions drawn from a private source come only from what the
+run already read of it. An item the private list does not record as public, and that is not in a
+public registry, counts as private here, and a list that cannot be read stops the search.
+
 ## Writing public text
 
 A public write that draws on a private item (a digest, a roadmap line, an issue, a comment, a commit
