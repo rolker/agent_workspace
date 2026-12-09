@@ -820,8 +820,10 @@ try:
     prs = json.load(sys.stdin)
 except ValueError:
     sys.exit(2)
+if not isinstance(prs, list):
+    sys.exit(2)
 best = None
-for pr in prs if isinstance(prs, list) else []:
+for pr in prs:
     for ref in pr.get("closingIssuesReferences") or []:
         r = ref.get("repository") or {}
         name = "{}/{}".format((r.get("owner") or {}).get("login", ""), r.get("name", "")).lower()
@@ -832,7 +834,7 @@ for pr in prs if isinstance(prs, list) else []:
 if best and best.get("baseRefName"):
     print(best["baseRefName"])
 ') || {
-        echo "ERROR: records_ref_file: gh pr list for $repo gave output that is not JSON." >&2
+        echo "ERROR: records_ref_file: gh pr list for $repo gave output that is not a JSON list of pull requests." >&2
         return 4
     }
     if [ -z "$base" ]; then

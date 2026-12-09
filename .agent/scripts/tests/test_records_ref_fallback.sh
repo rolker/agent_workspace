@@ -270,6 +270,12 @@ D=$(newdir)
 echo 'not json' > "$GH_STUB_JSON"
 run_rrf "$D" 20 progress
 check "gh printing no JSON: exit 4" [ "$RC" = 4 ]
+for shape in 'null' '{"message":"API rate limit exceeded"}' '"text"'; do
+    D=$(newdir)
+    printf '%s\n' "$shape" > "$GH_STUB_JSON"
+    run_rrf "$D" 20 progress
+    check "gh answering JSON that is not a list ($shape): exit 4, not 3" [ "$RC" = 4 ]
+done
 echo '[]' > "$GH_STUB_JSON"
 
 # ---- usage and --into ----
