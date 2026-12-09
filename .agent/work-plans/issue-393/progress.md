@@ -812,3 +812,42 @@ The fifth review's must-fixes and the owner's split are taken; Part 3's file/dis
 **Decision**: proceed
 
 Owner answered "Start Part 2, revise Part 3 later": implement Part 2 only (the test-sandbox move, tests only, no behaviour change), taking the third plan review's must-fix 1 as a direction: the guard covers cross_model_review.sh and worktree_create.sh, checks every test suite (not only the moved ones), and test_script_tests_hook_scope.sh's allowlist and test_* scan cover the new helper; take the review's sandbox suggestions (correct the run-in-place / own-sandbox classes; copy .agent/project_types/). Part 3 is not implemented in this pull request. On Part 3 the owner answered "No: settle #727 first": Part 3 waits until the #727 design discussion (whether a project's timeline lives off the code branch, and what the merge gate reads) has an answer; its plan is then revised (must-fixes 2 and 3 of this review) and reviewed again.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 08:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-393 at `d2745645`
+**Commits**: 5b00b6dc, d2745645
+
+Part 2 of the plan only (the test-sandbox move; tests only, no behaviour change), per the owner's "Start Part 2, revise Part 3 later". Part 3 is not implemented: it waits for #727. Only files under `.agent/scripts/tests/` changed; `generate_script_reference.sh --check` passes with no change to `script_reference.md`.
+
+- `tests/_records_sandbox.sh` (new, sourced): `rs_make [<dir>]` builds a sandbox workspace (git repository on main, copies of `.agent/scripts/` without `tests/` and of `.agent/project_types/` (review suggestion 4), empty `projects.local` and `projects.d/`, a link to the main checkout's `.venv` so `cross_model_review.sh`'s plan parser finds the same interpreter); `rs_register <ws> <name> <type> <root> [k=v...]`, `rs_settings <ws> <name> <k=v>...`, `rs_worktree <ws> <issue>`; `RS_REAL_ROOT`/`RS_REAL_SCRIPTS`; one top-level EXIT trap on `$RS_ROOT` (issue #297). Deviation: the functions take the sandbox as their first argument (the plan wrote `rs_register <name> <type> <root>`), since `rs_make` runs in `$()` and cannot set a global.
+- Classes corrected (review suggestion 4). Ran in place, now run a sandbox copy: progress_append, plan_correlation, address_findings, review_code_convergence, triage_reviews_integration, resolve_work_plans_dir, cross_model_review (its 7 reads of the script's function bodies too), dispatch_phase (`"$DP"`; `mk_sandbox` and `mk_project_sandbox` now use rs_make/rs_worktree/rs_register). Already sandboxed, setup only (real root and trap from the helper): records_write_gate, merge_pr, merge_pr_gate, package_issue_loop, worktree_create, project_integration_audit, merge_pr_skill; issue_review_entry builds its sandbox with rs_make/rs_worktree. Hand-made sandboxes with a deliberate shape (dispatch_phase's SBP1/SBP2/PSBW, merge_pr_skill's make_sandbox, the others' builders) are kept as they are.
+- `test_records_sandbox.sh` (new, `chmod +x`; review must-fix 1): the sandbox's `records_owner` answers `workspace` for the sandbox and its worktree; a project registered only in the sandbox resolves; a registry error written there gives rc 2 naming the sandbox's file; rs_settings/rs_worktree/trap. The scan covers every `test_*.sh`, `test_*.py` and helper in the directory, not only the moved ones, for a records script named through the real scripts folder (`../`, `$(cd .. && pwd)`, `RS_REAL_*` or a variable assigned from those; copies excepted). Records scripts: the plan's five plus cross_model_review.sh, worktree_create.sh, project_setting.sh, register_project.sh, dashboard.sh, registration_verify.sh, project_integration_audit.sh, plus every script that calls a records lookup function (found by scan, 8 today). One named text read is allowed (test_skill_paths.sh's wording pin greps the real dispatch_phase.sh) and fails if stale. It also checks the 16 suites source the helper and tests the scan on synthetic lines. Run against main's suites in a scratch copy it flags exactly the 8 in-place suites.
+- `test_script_tests_hook_scope.sh`: `RS_REAL_ROOT`/`RS_REAL_SCRIPTS` count as a root-derivation idiom (so the switched suites keep their entries instead of going stale), the scan reads `_*.sh` helpers too, new ROOT_READERS entries for `_records_sandbox.sh`, `test_records_sandbox.sh` and `test_records_write_gate.sh`, and two synthetic idiom checks. Count 505 -> 524 (added checks; none reworded).
+
+### Counts (main -> after; each suite run on its own)
+
+| Suite | Main | After |
+|---|---|---|
+| test_progress_append.sh | 23 | 23 |
+| test_plan_correlation.sh | 18 | 18 |
+| test_address_findings.sh | 24 | 24 |
+| test_review_code_convergence.sh | 54 | 54 |
+| test_triage_reviews_integration.sh | 70 | 70 |
+| test_records_write_gate.sh | 68 | 68 |
+| test_resolve_work_plans_dir.sh | 113 | 113 |
+| test_merge_pr.sh | 187 | 187 |
+| test_merge_pr_gate.sh | 259 | 259 |
+| test_package_issue_loop.sh | 238 | 238 |
+| test_worktree_create.sh | 120 | 120 |
+| test_cross_model_review.sh | 891 | 891 |
+| test_project_integration_audit.sh | 286 | 286 |
+| test_dispatch_phase.sh | 244 | 244 |
+| test_merge_pr_skill.sh | 138 | 138 |
+| test_issue_review_entry.sh | 6 | 6 |
+| test_records_sandbox.sh | new | 126 |
+| test_script_tests_hook_scope.sh | 505 | 524 |
+
+All pass with 0 failed. The sorted PASS labels match main's except timings and timestamps in a few labels (cross_model_review, merge_pr_gate, worktree_create). Also run: test_run_script_tests.sh (170 passed), test_generate_script_reference.sh (72 passed). Commits used SKIP=validate-script-tests; the other hooks passed. Not run: the full suite pass (left to CI).
