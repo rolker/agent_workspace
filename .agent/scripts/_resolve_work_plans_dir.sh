@@ -766,6 +766,9 @@ _wpd_records_ref_file() {
     # Unreachable is exit 4, never "not found".
     local url="" err="" rc=0 why="" def="" defsha="" line
     url=$(git -C "$top" remote get-url origin 2>/dev/null) || url=""
+    # Shown in messages: a URL's user and password part (an HTTPS token) is
+    # dropped. extract_gh_slug reads the slug without it.
+    url=$(printf '%s' "$url" | sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1#')
     if [ -z "$url" ]; then
         echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not in $top, and there is no origin remote to read it from." >&2
         return 4
@@ -815,7 +818,7 @@ _wpd_records_ref_file() {
     fi
     _wpd_rrf_fetch "$top" "$def" "$defsha" "$url" "$issue" "$kind" || return 4
     local -a tried=("origin/$def")
-    if git -C "$top" cat-file -e "$defsha:$rel" 2>/dev/null; then
+    if _wpd_rrf_has_file "$top" "$defsha" "$rel"; then
         _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"
         return
     fi
@@ -915,7 +918,7 @@ if best:
         return 3
     fi
     _wpd_rrf_fetch "$top" "$base" "$basesha" "$url" "$issue" "$kind" || return 4
-    if git -C "$top" cat-file -e "$basesha:$rel" 2>/dev/null; then
+    if _wpd_rrf_has_file "$top" "$basesha" "$rel"; then
         _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"
         return
     fi
@@ -954,13 +957,25 @@ _wpd_rrf_copy() {
         return 1
     fi
     mkdir -p "$(dirname "$dest")" || return 1
-    git -C "$top" show "$sha:$rel" > "$dest" || {
-        echo "ERROR: records_ref_file: git show $sha:$rel failed" >&2
+    # Each file is written beside its place and moved there whole, the
+    # copy before the marker the records gate trusts, so a failure leaves
+    # no half-written copy for a retry to refuse as "already holds a copy".
+    local tmp="$dest.part.$$" mtmp="$into/$_WPD_REF_MARKER.part.$$"
+    if ! git -C "$top" show "$sha:$rel" > "$tmp" \
+        || ! printf 'issue=%s ref=origin/%s commit=%s\n' "$issue" "$ref" "$sha" > "$mtmp" \
+        || ! chmod 0444 "$tmp" "$mtmp" \
+        || ! mv -f "$tmp" "$dest" \
+        || ! mv -f "$mtmp" "$into/$_WPD_REF_MARKER"; then
+        rm -f "$tmp" "$mtmp" "$dest"
+        echo "ERROR: records_ref_file: writing the copy of $rel at $sha into $into failed." >&2
         return 1
-    }
-    printf 'issue=%s ref=origin/%s commit=%s\n' "$issue" "$ref" "$sha" > "$into/$_WPD_REF_MARKER" || return 1
-    chmod 0444 "$dest" "$into/$_WPD_REF_MARKER" || return 1
+    fi
     printf 'origin/%s\t%s\n' "$ref" "$dest"
+}
+
+# True when <rel> is a file (a blob, not a folder) at commit <sha>.
+_wpd_rrf_has_file() {
+    [ "$(git -C "$1" cat-file -t "$2:$3" 2>/dev/null)" = blob ]
 }
 
 # The workspace checkout these scripts belong to, found the way the adapter

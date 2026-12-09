@@ -137,7 +137,9 @@ COPY="$D/.agent/work-plans/issue-10/progress.md"
 check "exit 0" [ "$RC" = 0 ]
 check "prints origin/main<TAB><copy>" [ "$OUT" = "$(printf 'origin/main\t%s' "$COPY")" ]
 check "copy has main's content" grep -q "Issue 10 timeline on main" "$COPY"
-check "copy is read-only (0444)" [ "$(stat -c %a "$COPY")" = 444 ]
+mode_of() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$1"; }
+check "copy is read-only (0444)" [ "$(mode_of "$COPY")" = 444 ]
+check "marker is read-only (0444)" [ "$(mode_of "$D/.agent/records-ref")" = 444 ]
 check "marker names the issue and ref" grep -q "^issue=10 ref=origin/main commit=" "$D/.agent/records-ref"
 check "gh not asked when the default branch has it" [ ! -s "$GH_STUB_LOG" ]
 
@@ -463,6 +465,44 @@ check "sources exits 0" [ "$RC" = 0 ]
 check "the review at an ancestor with only records changes counts (not unverifiable)" \
     python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if len(d["local_findings"]) == 1 else 1)' "$OUT"
 check "no 'only an exact head-SHA match' warning" bash -c '! grep -q "only an exact head-SHA match" "$1"' _ "$T/err"
+
+# ---- the copy is a file, written whole ----
+echo "TEST: a folder at the records path is not a copy"
+git -C "$SEED" checkout -q main
+mkdir -p "$SEED/.agent/work-plans/issue-40/progress.md"
+echo x > "$SEED/.agent/work-plans/issue-40/progress.md/x"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 40: a folder named progress.md"
+git -C "$SEED" push -q origin main 2>/dev/null
+pr_json </dev/null
+D=$(newdir)
+run_rrf "$D" 40 progress
+check "a folder at the path on the default branch: not found (3)" [ "$RC" = 3 ]
+check "a folder at the path: nothing copied" [ ! -e "$D/.agent" ]
+
+echo "TEST: a failed write leaves no half copy"
+if [ "$(id -u)" != 0 ]; then
+    D=$(newdir)
+    mkdir -p "$D/.agent/work-plans/issue-10"
+    chmod 0555 "$D/.agent/work-plans/issue-10"
+    run_rrf "$D" 10 progress
+    chmod 0755 "$D/.agent/work-plans/issue-10"
+    check "the write fails: exit 1" [ "$RC" = 1 ]
+    check "the write fails: no copy, no marker, no part file left" \
+        bash -c '[ -z "$(ls -A "$1/.agent/work-plans/issue-10")" ] && [ ! -e "$1/.agent/records-ref" ] && ! ls "$1/.agent" | grep -q part' _ "$D"
+    run_rrf "$D" 10 progress
+    check "a retry into the same folder succeeds" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+else
+    echo "  SKIP: a read-only folder does not stop root"
+fi
+
+echo "TEST: no credentials in messages"
+D=$(newdir)
+git -C "$WK" remote set-url origin "https://someone:s3cr3t-token@127.0.0.1:1/acme/lib.git"
+GIT_TERMINAL_PROMPT=0 run_rrf "$D" 20 progress
+git -C "$WK" remote set-url origin "$ORIGIN"
+check "an unreachable HTTPS origin with a token: exit 4" [ "$RC" = 4 ]
+check "the message names the host" grep -q "https://127.0.0.1:1/acme/lib.git" <<<"$ERR"
+check "the message does not print the token" bash -c '! grep -q "s3cr3t" <<<"$1"' _ "$ERR"
 
 # ---- the wrapper ----
 echo "TEST: records_ref_file.sh"
