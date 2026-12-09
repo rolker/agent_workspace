@@ -353,7 +353,11 @@ echo 'not json' > "$GH_STUB_JSON"
 run_rrf "$D" 20 progress
 check "gh printing no JSON: exit 4" [ "$RC" = 4 ]
 for shape in 'null' '[]' '{"message":"API rate limit exceeded"}' '"text"' '{"data":{"repository":{"issue":null}}}' \
-    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":null}}}}}'; do
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":null}}}}}' \
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":[{}]}}}}}' \
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":null},"nodes":[]}}}}}' \
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":"false"},"nodes":[]}}}}}' \
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":[{"number":6,"baseRefName":"rolling","merged":"true","mergedAt":null,"repository":{"nameWithOwner":"acme/lib"}}]}}}}}'; do
     D=$(newdir)
     printf '%s\n' "$shape" > "$GH_STUB_JSON"
     run_rrf "$D" 20 progress

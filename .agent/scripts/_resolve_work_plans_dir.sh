@@ -889,15 +889,27 @@ try:
     more = refs["pageInfo"]["hasNextPage"]
 except (TypeError, KeyError):
     sys.exit(2)
-if not isinstance(nodes, list) or not all(isinstance(pr, dict) for pr in nodes):
+def node_ok(pr):
+    # The fields GitHub always gives: anything else is not its answer.
+    if not isinstance(pr, dict):
+        return False
+    repo_obj = pr.get("repository")
+    return (isinstance(pr.get("merged"), bool)
+            and isinstance(pr.get("baseRefName"), str)
+            and (pr.get("mergedAt") is None or isinstance(pr.get("mergedAt"), str))
+            and isinstance(repo_obj, dict)
+            and isinstance(repo_obj.get("nameWithOwner"), str))
+if not isinstance(nodes, list) or not all(node_ok(pr) for pr in nodes):
+    sys.exit(2)
+if not isinstance(more, bool):
     sys.exit(2)
 if more:
     sys.exit(5)
 best = None
 for pr in nodes:
-    name = ((pr.get("repository") or {}).get("nameWithOwner") or "").lower()
-    if pr.get("merged") is True and name == repo and pr.get("baseRefName"):
-        if best is None or (pr.get("mergedAt") or "") > (best.get("mergedAt") or ""):
+    name = pr["repository"]["nameWithOwner"].lower()
+    if pr["merged"] and name == repo and pr["baseRefName"]:
+        if best is None or (pr["mergedAt"] or "") > (best["mergedAt"] or ""):
             best = pr
 if best:
     print(best["baseRefName"])
@@ -908,7 +920,7 @@ if best:
             echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and more than 100 pull requests of $repo are linked to issue #${issue}; the newest merged one cannot be told from the first page." >&2
             return 4 ;;
         *)
-            echo "ERROR: records_ref_file: GitHub's answer for issue #${issue}'s closing pull requests in $repo is not the expected JSON (no issue, or not a list of pull requests)." >&2
+            echo "ERROR: records_ref_file: GitHub's answer for issue #${issue}'s closing pull requests in $repo is not the expected JSON (no issue, a pull request without its fields, or no true/false for a further page)." >&2
             return 4 ;;
     esac
     if [ -z "$base" ]; then
