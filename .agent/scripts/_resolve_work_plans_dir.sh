@@ -1,6 +1,6 @@
 #!/bin/bash
 # .agent/scripts/_resolve_work_plans_dir.sh
-# Summary: Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root)
+# Summary: Resolve an issue's work-plans directory, the records gate (records_path, records_dir) every records read and write passes, and which project owns a directory and its home repository (records_owner, records_home_root), and a read-only copy of an issue's records from a ref of origin (records_ref_file)
 # Sourced: yes
 #
 # Source this file from other scripts:
@@ -95,6 +95,42 @@
 #     records_path --write.
 #   records_file <N> plan|progress [<dir>]
 #     records_dir + /plan.md or /progress.md, through records_path.
+#   records_ref_file <N> plan|progress --into <dir> [<from-dir>]
+#     The records fallback (issue 520): a read-only copy of the file from a
+#     ref of origin, for a caller that asks for it. Nothing calls it by
+#     default; records_file and its callers are unchanged. One output
+#     shape on success (exit 0), one line "<source><TAB><path>":
+#       - the checkout at <from-dir> (default .) has the file:
+#         "local<TAB><records_file's path>", nothing fetched or copied;
+#       - otherwise origin is asked (ls-remote for its default branch,
+#         then every branch fetched with wt_bounded_git, so no stale
+#         origin/<ref> is read) and the file looked up at
+#         origin/<default>, then at origin/<base> of issue <N>'s newest
+#         merged pull request (gh pr list -R github.com/<issue_repo.sh N>
+#         --state merged --search N gives candidates; one counts only when
+#         its closingIssuesReferences hold issue N of that repository;
+#         newest mergedAt wins). Found: "origin/<ref><TAB><copy>", the copy
+#         at <into>/.agent/work-plans/issue-<N>/<kind>.md (mode 0444) beside
+#         a marker <into>/.agent/records-ref ("issue=<N> ref=origin/<ref>
+#         commit=<sha>", mode 0444).
+#     <into> is required and is the caller's: made by mktemp -d, in no git
+#     checkout (refused otherwise), removed in the caller's own EXIT trap;
+#     this function removes nothing. An <into> that already holds a copy
+#     is refused.
+#     Exit 3, a normal outcome (a new issue's records are on no ref): the
+#     file is on none of the refs tried, which the message on stderr
+#     names; also when this checkout names no GitHub repository
+#     (issue_repo.sh exit 4), so only the default branch was searched, and
+#     the message says so. Exit 4, loud: no origin remote, origin cannot
+#     be reached or fetched (timed out included), origin names no default
+#     branch, or gh cannot answer (issue_repo.sh exit 5, gh pr list fails
+#     or prints no JSON). A caller that routes takes 3 as "no records" and
+#     4 as a stop, never as "no records". Exit 1: usage, the records gate
+#     refusing <from-dir>, or issue_repo.sh refusing the checkout.
+#     The copy's path shape keeps the readers' path-derived issue checks
+#     (review_progress.sh sources), and issue_checkout_guard accepts it
+#     from a package worktree by its marker; records_path --write refuses
+#     it (it is in no git checkout). records_ref_file.sh wraps it.
 #   records_owner [<dir>]
 #     THE ownership step (issue 726): which project, if any, owns <dir>
 #     (default .). The workspace is the scripts folder's grandparent (as
@@ -156,7 +192,8 @@
 # check, plan-sha and cold-read gate the path they are given),
 # dispatch_phase.sh (resolve_issue_dir, the handoff's implement task and
 # exit contract, the review-code round count, --check-exit and `next`),
-# worktree_create.sh's --workflow scaffold, and merge_pr.sh's gate lookup
+# worktree_create.sh's --workflow scaffold, records_ref_file (records_file
+# for the local answer; records_ref_file.sh wraps it), and merge_pr.sh's gate lookup
 # (records_path; it reads the committed copy by its repository-relative
 # path, so it meets only records inside the PR's own checkout).
 # The ones that change a timeline pass the file to records_path --write:
@@ -182,7 +219,11 @@
 #     never this directly. Looks for the manifest enclosing <dir>'s
 #     toplevel, then <dir>, then <from-dir> (default $PWD), the last only
 #     when <dir> is in no repository or <from-dir> has the same toplevel:
-#     an unrelated repository's checkout says nothing about <dir>.
+#     an unrelated repository's checkout says nothing about <dir>. A <dir>
+#     in no repository and under no manifest that lies in a copy
+#     records_ref_file made for issue <N> (its .agent/records-ref marker)
+#     is accepted without the <from-dir> look: a read of that copy from a
+#     package worktree is allowed (issue 520).
 #   _wpd_checkout_is_issue <toplevel> <N>
 #     Whether the checkout at <toplevel> is issue <N>'s: refused on its
 #     default branch (origin/HEAD's, else main or master); on a branch
@@ -286,6 +327,12 @@ issue_checkout_guard() {
     fi
     if [ -z "$wt" ]; then
         wt=$(_wpd_enclosing_manifest "$dir") || wt=""
+    fi
+    # A read-only copy records_ref_file made for this issue (issue 520) is
+    # in no checkout, so the caller's package worktree says nothing about
+    # it. Writes stay refused by records_path --write (no git checkout).
+    if [ -z "$wt" ] && [ -z "$top" ] && _wpd_ref_copy_root "$dir" "$issue" >/dev/null; then
+        return 0
     fi
     if [ -z "$wt" ]; then
         local otop=""
@@ -600,6 +647,234 @@ records_file() {
     esac
     rdir=$(records_dir "$issue" "$dir") || return 1
     records_path "$rdir/$kind.md" "$dir"
+}
+
+# The records fallback (issue 520): a read-only copy of issue <N>'s plan or
+# progress file from a ref of origin, for a caller that asks for it. No
+# default read goes through it: records_file and every caller of it are
+# unchanged. Runs in a subshell with git's location variables and CDPATH
+# unset, as records_owner does.
+records_ref_file() (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR CDPATH
+    _wpd_records_ref_file "$@"
+)
+
+# The marker a copy's root holds, so the records gate can tell a copy made
+# here from a stray folder (issue_checkout_guard reads it).
+_WPD_REF_MARKER=".agent/records-ref"
+
+# The root of a copy made by records_ref_file for issue <N> that encloses
+# <dir> (a directory in no git checkout): the nearest directory at or above
+# it holding the marker, whose issue field is <N>. Prints it, or returns 1.
+_wpd_ref_copy_root() {
+    local p issue="${2:-}" line
+    p=$(cd "${1:-}" 2>/dev/null && pwd -P) || return 1
+    while :; do
+        if [ -f "$p/$_WPD_REF_MARKER" ]; then
+            line=$(head -n1 "$p/$_WPD_REF_MARKER" 2>/dev/null) || return 1
+            case " $line " in
+                *" issue=$issue "*) echo "$p"; return 0 ;;
+            esac
+            return 1
+        fi
+        [ "$p" = "/" ] && return 1
+        p=$(dirname "$p")
+    done
+}
+
+_wpd_rrf_usage() {
+    echo "ERROR: records_ref_file: usage: records_ref_file <N> plan|progress --into <dir> [<from-dir>]${1:+ ($1)}" >&2
+    return 1
+}
+
+_wpd_records_ref_file() {
+    local issue="" kind="" into="" from="." pos=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --into)
+                [ $# -ge 2 ] || { _wpd_rrf_usage "--into needs a directory"; return 1; }
+                into="$2"; shift 2 ;;
+            -*) _wpd_rrf_usage "unknown option $1"; return 1 ;;
+            *)
+                pos=$((pos + 1))
+                case "$pos" in
+                    1) issue="$1" ;;
+                    2) kind="$1" ;;
+                    3) from="$1" ;;
+                    *) _wpd_rrf_usage "too many arguments"; return 1 ;;
+                esac
+                shift ;;
+        esac
+    done
+    [[ "$issue" =~ ^[1-9][0-9]*$ ]] || { _wpd_rrf_usage "a numeric issue number is required (got '$issue')"; return 1; }
+    case "$kind" in
+        plan|progress) ;;
+        *) _wpd_rrf_usage "the kind must be plan or progress (got '$kind')"; return 1 ;;
+    esac
+    [ -n "$into" ] || { _wpd_rrf_usage "--into <dir> is required: the caller makes it (mktemp -d) and removes it"; return 1; }
+    into=$(cd "$into" 2>/dev/null && pwd -P) || {
+        echo "ERROR: records_ref_file: --into '$into' is not a directory" >&2
+        return 1
+    }
+    if git -C "$into" rev-parse --show-toplevel >/dev/null 2>&1; then
+        echo "ERROR: records_ref_file: --into $into is inside a git checkout; a copy there would read as that checkout's records. Use a folder made by mktemp -d." >&2
+        return 1
+    fi
+
+    local rel=".agent/work-plans/issue-$issue/$kind.md" local_path top
+    # 1. This checkout has the file: nothing is fetched.
+    local_path=$(records_file "$issue" "$kind" "$from") || return 1
+    if [ -f "$local_path" ]; then
+        printf 'local\t%s\n' "$local_path"
+        return 0
+    fi
+    top=$(git -C "$from" rev-parse --show-toplevel 2>/dev/null) || return 1
+
+    if ! declare -F wt_bounded_git >/dev/null 2>&1; then
+        if [ ! -f "$_WPD_SCRIPT_DIR/_worktree_helpers.sh" ]; then
+            echo "ERROR: records_ref_file: $_WPD_SCRIPT_DIR/_worktree_helpers.sh is missing" >&2
+            return 1
+        fi
+        # shellcheck source=_worktree_helpers.sh
+        source "$_WPD_SCRIPT_DIR/_worktree_helpers.sh"
+    fi
+
+    # 2. Origin, asked now: its default branch, then every branch fetched,
+    # so no stale origin/<ref> is read. Unreachable is exit 4, never "not
+    # found".
+    local url="" err="" rc=0 why="" def="" line
+    url=$(git -C "$top" remote get-url origin 2>/dev/null) || url=""
+    if [ -z "$url" ]; then
+        echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not in $top, and there is no origin remote to read it from." >&2
+        return 4
+    fi
+    err=$(wt_bounded_git -C "$top" ls-remote --symref origin HEAD 2>&1) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        why=$(wt_fetch_why "$rc" "$err")
+        echo "ERROR: records_ref_file: origin ($url) could not be reached: $why. Issue #${issue}'s $kind.md was not looked up on any ref." >&2
+        return 4
+    fi
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^ref:\ refs/heads/([^[:space:]]+)[[:space:]]+HEAD$ ]]; then
+            def="${BASH_REMATCH[1]}"
+            break
+        fi
+    done <<< "$err"
+    rc=0
+    err=$(wt_bounded_git -C "$top" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' 2>&1 >/dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        why=$(wt_fetch_why "$rc" "$err")
+        echo "ERROR: records_ref_file: fetching from origin ($url) failed: $why. Issue #${issue}'s $kind.md was not looked up on any ref." >&2
+        return 4
+    fi
+    if [ -z "$def" ]; then
+        echo "ERROR: records_ref_file: origin ($url) names no default branch (HEAD), so its records were not looked up." >&2
+        return 4
+    fi
+    local -a tried=("origin/$def")
+    if git -C "$top" cat-file -e "refs/remotes/origin/$def:$rel" 2>/dev/null; then
+        _wpd_rrf_copy "$top" "$def" "$rel" "$issue" "$into"
+        return
+    fi
+
+    # 3. The base of issue <N>'s merged pull request, asked of GitHub with
+    # the repository issue_repo.sh names. No GitHub repository: only the
+    # default branch was searched (exit 3, saying so). gh cannot answer:
+    # exit 4.
+    local repo="" irc=0 ierr="" errf
+    errf=$(mktemp) || return 1
+    repo=$(cd "$top" && bash "$_WPD_SCRIPT_DIR/issue_repo.sh" "$issue" 2>"$errf") || irc=$?
+    ierr=$(cat "$errf"); rm -f "$errf"
+    case "$irc" in
+        0) ;;
+        4)
+            echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}; this checkout names no GitHub repository, so no merged pull request's base was looked up." >&2
+            return 3 ;;
+        5)
+            echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub could not be asked for its merged pull request: ${ierr}" >&2
+            return 4 ;;
+        *)
+            [ -n "$ierr" ] && printf '%s\n' "$ierr" >&2
+            echo "ERROR: records_ref_file: issue_repo.sh refused (exit $irc), so issue #${issue}'s merged pull request was not looked up." >&2
+            return 1 ;;
+    esac
+    local json="" grc=0 gerr="" base=""
+    local -a bound=()
+    command -v timeout >/dev/null 2>&1 && bound=(timeout -k 5 "$(wt_fetch_limit)")
+    errf=$(mktemp) || return 1
+    json=$(GH_PROMPT_DISABLED=1 ${bound[@]+"${bound[@]}"} gh pr list -R "github.com/$repo" \
+        --state merged --search "$issue" --limit 100 \
+        --json number,baseRefName,mergedAt,closingIssuesReferences </dev/null 2>"$errf") || grc=$?
+    gerr=$(cat "$errf"); rm -f "$errf"
+    if [ "$grc" -ne 0 ]; then
+        gerr="${gerr%%$'\n'*}"
+        echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and gh pr list for $repo failed (exit $grc${gerr:+: $gerr})." >&2
+        return 4
+    fi
+    # A search hit counts only when its closingIssuesReferences hold issue
+    # <N> of this repository; the newest merged one wins.
+    base=$(printf '%s' "$json" | REPO="$repo" ISSUE="$issue" python3 -I -c '
+import json, os, sys
+repo = os.environ["REPO"].lower()
+issue = int(os.environ["ISSUE"])
+try:
+    prs = json.load(sys.stdin)
+except ValueError:
+    sys.exit(2)
+best = None
+for pr in prs if isinstance(prs, list) else []:
+    for ref in pr.get("closingIssuesReferences") or []:
+        r = ref.get("repository") or {}
+        name = "{}/{}".format((r.get("owner") or {}).get("login", ""), r.get("name", "")).lower()
+        if ref.get("number") == issue and (not r or name == repo):
+            if best is None or (pr.get("mergedAt") or "") > (best.get("mergedAt") or ""):
+                best = pr
+            break
+if best and best.get("baseRefName"):
+    print(best["baseRefName"])
+') || {
+        echo "ERROR: records_ref_file: gh pr list for $repo gave output that is not JSON." >&2
+        return 4
+    }
+    if [ -z "$base" ]; then
+        echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and no merged pull request of $repo closes issue #${issue}." >&2
+        return 3
+    fi
+    if [ "$base" = "$def" ]; then
+        echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, the base of its newest merged pull request." >&2
+        return 3
+    fi
+    tried+=("origin/$base")
+    if ! git -C "$top" rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/null; then
+        echo "records_ref_file: issue #${issue}'s $kind.md is not on origin/$def, and origin has no branch '$base' (the base of its newest merged pull request)." >&2
+        return 3
+    fi
+    if git -C "$top" cat-file -e "refs/remotes/origin/$base:$rel" 2>/dev/null; then
+        _wpd_rrf_copy "$top" "$base" "$rel" "$issue" "$into"
+        return
+    fi
+    echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}." >&2
+    return 3
+}
+
+# Write the copy at <into>/<rel>, read-only, with the marker at <into>, and
+# print "origin/<ref><TAB><copy>". Refuses an <into> that already holds one.
+_wpd_rrf_copy() {
+    local top="$1" ref="$2" rel="$3" issue="$4" into="$5" dest sha
+    dest="$into/$rel"
+    if [ -e "$dest" ] || [ -e "$into/$_WPD_REF_MARKER" ]; then
+        echo "ERROR: records_ref_file: $into already holds a copy; pass a new folder (mktemp -d)." >&2
+        return 1
+    fi
+    sha=$(git -C "$top" rev-parse --verify --quiet "refs/remotes/origin/$ref^{commit}") || return 1
+    mkdir -p "$(dirname "$dest")" || return 1
+    git -C "$top" show "$sha:$rel" > "$dest" || {
+        echo "ERROR: records_ref_file: git show $sha:$rel failed" >&2
+        return 1
+    }
+    printf 'issue=%s ref=origin/%s commit=%s\n' "$issue" "$ref" "$sha" > "$into/$_WPD_REF_MARKER" || return 1
+    chmod 0444 "$dest" "$into/$_WPD_REF_MARKER" || return 1
+    printf 'origin/%s\t%s\n' "$ref" "$dest"
 }
 
 # The workspace checkout these scripts belong to, found the way the adapter

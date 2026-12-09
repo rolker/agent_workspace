@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+# Tests for the records fallback (issue 520): records_ref_file in
+# _resolve_work_plans_dir.sh and its wrapper records_ref_file.sh.
+#
+# Fixture: a bare origin (under fake_remotes/github.com/, which
+# extract_gh_slug reads as a GitHub repository, so issue_repo.sh answers
+# with no gh call) with branches main (issue 10's records), rolling (issue
+# 20's), stable (an older issue 20 timeline) and jazzy (no records); a clone
+# checked out on jazzy; a stub gh on PATH that logs its calls. A second,
+# plain origin names no GitHub repository.
+#
+# Run: bash .agent/scripts/tests/test_records_ref_fallback.sh
+
+# shellcheck disable=SC1090 # the helper is the sandbox copy, sourced in subshells
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/_records_sandbox.sh"
+RS_WS="$(rs_make)" || exit 1
+S="$RS_WS/.agent/scripts"
+HELPER="$S/_resolve_work_plans_dir.sh"
+WRAP="$S/records_ref_file.sh"
+
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+check() {  # <label> <command...>
+    local label="$1"; shift
+    if "$@"; then pass "$label"; else fail "$label"; fi
+}
+
+T="$(mktemp -d -p "$RS_ROOT")"
+T="$(cd "$T" && pwd -P)"
+unset GH_REPO GH_HOST
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+export WT_FETCH_TIMEOUT=20
+
+# ---- stub gh ----
+mkdir -p "$T/bin"
+cat > "$T/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_STUB_LOG"
+[ -n "${GH_STUB_ERR:-}" ] && { echo "$GH_STUB_ERR" >&2; exit 1; }
+cat "$GH_STUB_JSON"
+STUB
+chmod +x "$T/bin/gh"
+export PATH="$T/bin:$PATH"
+export GH_STUB_LOG="$T/gh.log" GH_STUB_JSON="$T/gh.json"
+: > "$GH_STUB_LOG"
+echo '[]' > "$GH_STUB_JSON"
+
+# ---- origin ----
+ORIGIN="$T/fake_remotes/github.com/acme/lib.git"
+mkdir -p "$(dirname "$ORIGIN")"
+git init -q --bare -b main "$ORIGIN"
+SEED="$T/seed"
+git clone -q "$ORIGIN" "$SEED" 2>/dev/null
+git -C "$SEED" checkout -q -b main
+echo code > "$SEED/code.txt"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m base
+git -C "$SEED" branch jazzy
+mkdir -p "$SEED/.agent/work-plans/issue-10"
+printf '# Issue 10 timeline on main\n' > "$SEED/.agent/work-plans/issue-10/progress.md"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 10 records"
+git -C "$SEED" checkout -q -b rolling jazzy
+mkdir -p "$SEED/.agent/work-plans/issue-20"
+printf '# Issue 20 timeline on rolling v1\n' > "$SEED/.agent/work-plans/issue-20/progress.md"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 20 records"
+git -C "$SEED" checkout -q -b stable jazzy
+mkdir -p "$SEED/.agent/work-plans/issue-20"
+printf '# Issue 20 timeline on stable\n' > "$SEED/.agent/work-plans/issue-20/progress.md"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 20 records, stable"
+git -C "$SEED" push -q origin main jazzy rolling stable 2>/dev/null
+git -C "$ORIGIN" symbolic-ref HEAD refs/heads/main
+
+# The checkout a backport would run in: jazzy, no records folder.
+WK="$T/wk"
+git clone -q -b jazzy "$ORIGIN" "$WK" 2>/dev/null
+
+# Stale origin/rolling: origin moves on after the clone fetched it.
+git -C "$SEED" checkout -q rolling
+printf '# Issue 20 timeline on rolling v2\n' > "$SEED/.agent/work-plans/issue-20/progress.md"
+git -C "$SEED" commit -q -am "issue 20 records v2"
+git -C "$SEED" push -q origin rolling 2>/dev/null
+STALE_BEFORE=$(git -C "$WK" show refs/remotes/origin/rolling:.agent/work-plans/issue-20/progress.md)
+
+pr_json() {  # writes the stub's answer: lines "<number> <base> <mergedAt> <closes>"
+    local first=1 n b m c
+    {
+        printf '['
+        while read -r n b m c; do
+            [ -z "$n" ] && continue
+            [ "$first" = 1 ] || printf ','
+            first=0
+            printf '{"number":%s,"baseRefName":"%s","mergedAt":"%s","closingIssuesReferences":[{"number":%s,"repository":{"name":"lib","owner":{"login":"acme"}}}]}' "$n" "$b" "$m" "$c"
+        done
+        printf ']\n'
+    } > "$GH_STUB_JSON"
+}
+
+run_rrf() {  # <into> <args...>: records_ref_file from $WK; sets OUT ERR RC
+    local into="$1"; shift
+    RC=0
+    OUT=$(cd "$WK" && source "$HELPER" && records_ref_file "$@" --into "$into" 2>"$T/err") || RC=$?
+    ERR=$(cat "$T/err")
+}
+
+newdir() { mktemp -d -p "$T"; }
+
+echo "=== records_ref_file (issue 520) ==="
+
+# ---- local hit: nothing fetched ----
+echo "TEST: the checkout has the file"
+D=$(newdir)
+git -C "$SEED" checkout -q main
+RC=0
+OUT=$(cd "$SEED" && git remote set-url origin "$T/nowhere.git" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>"$T/err") || RC=$?
+git -C "$SEED" remote set-url origin "$ORIGIN"
+check "local hit exits 0 with origin unreachable (nothing fetched)" [ "$RC" = 0 ]
+check "local hit prints local<TAB><path>" [ "$OUT" = "$(printf 'local\t%s' "$SEED/.agent/work-plans/issue-10/progress.md")" ]
+check "local hit copies nothing" [ -z "$(ls -A "$D")" ]
+
+# ---- found on the default branch ----
+echo "TEST: found on origin's default branch"
+D=$(newdir)
+: > "$GH_STUB_LOG"
+run_rrf "$D" 10 progress
+COPY="$D/.agent/work-plans/issue-10/progress.md"
+check "exit 0" [ "$RC" = 0 ]
+check "prints origin/main<TAB><copy>" [ "$OUT" = "$(printf 'origin/main\t%s' "$COPY")" ]
+check "copy has main's content" grep -q "Issue 10 timeline on main" "$COPY"
+check "copy is read-only (0444)" [ "$(stat -c %a "$COPY")" = 444 ]
+check "marker names the issue and ref" grep -q "^issue=10 ref=origin/main commit=" "$D/.agent/records-ref"
+check "gh not asked when the default branch has it" [ ! -s "$GH_STUB_LOG" ]
+
+# ---- found via the merged pull request's base; stale ref refreshed ----
+echo "TEST: found at the newest merged pull request's base"
+D=$(newdir)
+: > "$GH_STUB_LOG"
+pr_json <<'EOF'
+5 stable 2026-01-01T00:00:00Z 20
+6 rolling 2026-02-01T00:00:00Z 20
+7 other 2026-03-01T00:00:00Z 21
+EOF
+run_rrf "$D" 20 progress
+COPY="$D/.agent/work-plans/issue-20/progress.md"
+check "exit 0" [ "$RC" = 0 ]
+check "prints origin/rolling (newest merged PR closing 20; a newer hit closing 21 ignored)" \
+    [ "$OUT" = "$(printf 'origin/rolling\t%s' "$COPY")" ]
+check "the clone's origin/rolling was stale (v1) before the lookup" grep -q "rolling v1" <<<"$STALE_BEFORE"
+check "the stale origin/rolling was refreshed (v2 read)" grep -q "rolling v2" "$COPY"
+check "gh asked with -R from issue_repo.sh" grep -q -- "-R github.com/acme/lib" "$GH_STUB_LOG"
+check "gh asked for merged pull requests with closingIssuesReferences" \
+    grep -q -- "--state merged.*closingIssuesReferences" "$GH_STUB_LOG"
+
+D=$(newdir)
+pr_json <<'EOF'
+5 stable 2026-04-01T00:00:00Z 20
+6 rolling 2026-02-01T00:00:00Z 20
+EOF
+run_rrf "$D" 20 progress
+check "with stable merged later, stable wins" [ "${OUT%%$'\t'*}" = "origin/stable" ]
+
+D=$(newdir)
+pr_json <<'EOF'
+7 rolling 2026-03-01T00:00:00Z 21
+EOF
+run_rrf "$D" 20 progress
+check "a search hit not closing 20 is ignored: exit 3" [ "$RC" = 3 ]
+check "exit 3 says no merged pull request closes it" grep -q "no merged pull request" <<<"$ERR"
+
+# ---- not on any ref: a normal outcome ----
+echo "TEST: not on any ref"
+D=$(newdir)
+echo '[]' > "$GH_STUB_JSON"
+run_rrf "$D" 99 progress
+check "exit 3" [ "$RC" = 3 ]
+check "names the refs tried" grep -q "origin/main" <<<"$ERR"
+check "prints nothing on stdout" [ -z "$OUT" ]
+check "copies nothing" [ ! -e "$D/.agent" ]
+
+# ---- no GitHub repository: exit 3, gh not asked ----
+echo "TEST: an origin that names no GitHub repository"
+PLAIN="$T/plain/lib.git"
+mkdir -p "$T/plain"
+git clone -q --bare "$ORIGIN" "$PLAIN" 2>/dev/null
+WK2="$T/wk2"
+git clone -q -b jazzy "$PLAIN" "$WK2" 2>/dev/null
+D=$(newdir)
+: > "$GH_STUB_LOG"
+RC=0
+OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "exit 3" [ "$RC" = 3 ]
+check "says only the default branch was searched" grep -q "names no GitHub repository" <<<"$ERR"
+check "gh not asked" [ ! -s "$GH_STUB_LOG" ]
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
+check "the default branch is still read with no GitHub repository" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+
+# ---- unreachable: loud, exit 4 ----
+echo "TEST: origin or GitHub cannot be asked"
+D=$(newdir)
+git -C "$WK" remote set-url origin "$T/fake_remotes/github.com/acme/gone.git"
+run_rrf "$D" 20 progress
+git -C "$WK" remote set-url origin "$ORIGIN"
+check "unreachable origin: exit 4" [ "$RC" = 4 ]
+check "names the remote" grep -q "gone.git" <<<"$ERR"
+D=$(newdir)
+RC=0
+GH_STUB_ERR="error connecting to api.github.com" run_rrf "$D" 20 progress
+check "gh failing: exit 4, not 3" [ "$RC" = 4 ]
+check "quotes gh's error" grep -q "error connecting" <<<"$ERR"
+D=$(newdir)
+echo 'not json' > "$GH_STUB_JSON"
+run_rrf "$D" 20 progress
+check "gh printing no JSON: exit 4" [ "$RC" = 4 ]
+echo '[]' > "$GH_STUB_JSON"
+
+# ---- usage and --into ----
+echo "TEST: usage and --into"
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_file 20 progress) >/dev/null 2>&1 || RC=$?
+check "no --into: refused (1)" [ "$RC" = 1 ]
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_file 20 notes --into "$T") >/dev/null 2>&1 || RC=$?
+check "unknown kind: refused (1)" [ "$RC" = 1 ]
+mkdir -p "$WK/inside"
+run_rrf "$WK/inside" 20 progress
+check "--into inside a git checkout: refused (1)" [ "$RC" = 1 ]
+D=$(newdir)
+run_rrf "$D" 10 progress
+run_rrf "$D" 10 progress
+check "--into already holding a copy: refused (1)" [ "$RC" = 1 ]
+D=$(newdir)
+run_rrf "$D" 10 plan
+check "plan kind: not on any ref (exit 3)" [ "$RC" = 3 ]
+
+# ---- dispatch_phase.sh's default reads are unchanged ----
+echo "TEST: no default read goes through the fallback"
+check "dispatch_phase.sh does not call records_ref_file" \
+    bash -c '! grep -q records_ref_file "$1"' _ "$S/dispatch_phase.sh"
+check "records_file still answers the missing local path, no fetch" \
+    [ "$(cd "$WK" && source "$HELPER" && records_file 20 progress)" = "$WK/.agent/work-plans/issue-20/progress.md" ]
+
+# ---- the copy through the records gate ----
+echo "TEST: the records gate and the copy"
+D=$(newdir)
+run_rrf "$D" 10 progress
+COPY="$D/.agent/work-plans/issue-10/progress.md"
+RC=0; ERR=$(cd "$WK" && source "$HELPER" && records_path --write "$COPY" 2>&1 >/dev/null) || RC=$?
+check "records_path --write refuses the copy" [ "$RC" = 1 ]
+check "the refusal says it is in no git checkout" grep -q "in no git checkout" <<<"$ERR"
+RC=0; (cd "$WK" && "$S/review_progress.sh" check --progress "$COPY" --index 0 >/dev/null 2>&1) || RC=$?
+check "review_progress.sh check (a write) refuses the copy (4)" [ "$RC" = 4 ]
+RC=0; OUT=$(cd "$WK" && "$S/review_progress.sh" round --branch feature/issue-10 --progress "$COPY" 2>&1) || RC=$?
+check "review_progress.sh round reads the copy" [ "$RC:${OUT%%$'\n'*}" = "0:round=1" ]
+
+# A package worktree: the caller's cwd in its issue checkout or a sibling.
+PKG="$T/pkgwt"
+mkdir -p "$PKG"
+git init -q -b main "$PKG"
+git init -q -b feature/issue-10 "$PKG/lib"
+git init -q -b feature/lib-issue-10 "$PKG/sib"
+printf '# worktree-repos issue=acme/lib#10 base=main\norigin\tlib\tfeature/issue-10\norigin\tsib\tfeature/lib-issue-10\n' > "$PKG/.worktree-repos"
+for where in lib sib; do
+    RC=0; (cd "$PKG/$where" && source "$HELPER" && records_path "$COPY" >/dev/null 2>&1) || RC=$?
+    check "a read of the copy from the package worktree's $where checkout is allowed" [ "$RC" = 0 ]
+done
+STRAY="$(newdir)/.agent/work-plans/issue-10"
+mkdir -p "$STRAY" && cp "$COPY" "$STRAY/progress.md"
+RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$STRAY/progress.md" >/dev/null 2>&1) || RC=$?
+check "a stray copy with no marker is still refused from the package worktree" [ "$RC" = 1 ]
+OTHER="$(newdir)"
+mkdir -p "$OTHER/.agent/work-plans/issue-10"
+cp "$COPY" "$OTHER/.agent/work-plans/issue-10/progress.md"
+echo "issue=11 ref=origin/main commit=0" > "$OTHER/.agent/records-ref"
+RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$OTHER/.agent/work-plans/issue-10/progress.md" >/dev/null 2>&1) || RC=$?
+check "a marker for another issue does not let the read through" [ "$RC" = 1 ]
+
+# review_progress.sh sources: the path shape keeps coverage checks working.
+echo "TEST: review_progress.sh sources reads the copy's path shape"
+REVIEWED=$(git -C "$WK" rev-parse HEAD)
+mkdir -p "$WK/.agent/work-plans/issue-20"
+echo bookkeeping > "$WK/.agent/work-plans/issue-20/notes.md"
+git -C "$WK" add -A && git -C "$WK" commit -q -m "records only"
+HEADSHA=$(git -C "$WK" rev-parse HEAD)
+SRCD=$(newdir)
+mkdir -p "$SRCD/.agent/work-plans/issue-20"
+cat > "$SRCD/.agent/work-plans/issue-20/progress.md" <<EOF
+# Issue #20
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 10:00 -05:00
+**By**: t (m)
+**Verdict**: changes-requested
+
+**PR**: #70 at \`${REVIEWED:0:7}\`
+**Depth**: Standard
+**Must-fix**: 1 | **Suggestions**: 0
+
+### Findings
+- [ ] (must-fix) a finding — \`code.txt:1\`
+EOF
+echo "issue=20 ref=origin/rolling commit=0" > "$SRCD/.agent/records-ref"
+echo "{\"pr\": 70, \"repo\": \"acme/lib\", \"head_sha\": \"$HEADSHA\", \"reviews\": [], \"ci_checks\": [], \"conversation_comments\": []}" > "$T/reviews.json"
+RC=0
+OUT=$(cd "$WK" && "$S/review_progress.sh" sources --progress "$SRCD/.agent/work-plans/issue-20/progress.md" \
+    --head "$HEADSHA" --reviews "$T/reviews.json" 2>"$T/err") || RC=$?
+check "sources exits 0" [ "$RC" = 0 ]
+check "the review at an ancestor with only records changes counts (not unverifiable)" \
+    python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if len(d["local_findings"]) == 1 else 1)' "$OUT"
+check "no 'only an exact head-SHA match' warning" bash -c '! grep -q "only an exact head-SHA match" "$1"' _ "$T/err"
+
+# ---- the wrapper ----
+echo "TEST: records_ref_file.sh"
+CALLER="$T/caller.sh"
+cat > "$CALLER" <<'EOF'
+#!/usr/bin/env bash
+# A caller that owns its copy: makes the folder, removes it on exit.
+d=$(mktemp -d) || exit 1
+trap 'rm -rf "$d"' EXIT
+echo "$d" > "$1"
+"$2" 10 --into "$d"
+EOF
+chmod +x "$CALLER"
+RC=0
+OUT=$(cd "$WK" && TMPDIR="$T" "$CALLER" "$T/caller.dir" "$WRAP" 2>/dev/null) || RC=$?
+CD=$(cat "$T/caller.dir")
+check "wrapper exits 0, kind defaults to progress" [ "$RC" = 0 ]
+check "wrapper prints one line origin/main<TAB><copy>" \
+    [ "$OUT" = "$(printf 'origin/main\t%s' "$(cd "$(dirname "$CD")" && pwd -P)/$(basename "$CD")/.agent/work-plans/issue-10/progress.md")" ]
+check "the caller's trap removed the copy" [ ! -e "$CD" ]
+RC=0; (cd "$WK" && "$WRAP" 10 >/dev/null 2>&1) || RC=$?
+check "wrapper without --into: usage (1)" [ "$RC" = 1 ]
+D=$(newdir)
+RC=0; (cd "$WK" && "$WRAP" 99 --into "$D" >/dev/null 2>&1) || RC=$?
+check "wrapper passes exit 3 through" [ "$RC" = 3 ]
+
+echo ""
+echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
+[[ $FAIL -eq 0 ]]
