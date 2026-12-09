@@ -663,8 +663,34 @@ Codex (EXIT=0) read the final diff cold; each must-fix was checked against the c
 - [x] (must-fix) A public suggestion added as private moves to Roadmapped as "added" but keeps its URL and reason, so the public digest still shows which source is tracked privately; drop the URL from the settled line (dedup of private sources is already left to the owner) — `.claude/skills/inspiration-tracker/SKILL.md:762`, `:889`
 - [x] (must-fix) `register` checks allowlists only on scalar values: a list-valued `filter` or `repo` (`- beta;rm`, `- a b c`) is accepted and written (reproduced, exit 0); reject list form for scalar fields per kind — `.agent/scripts/inspiration_sources.sh:443`
 - [x] (must-fix) URL_TAIL_RE admits `[` `]`, and the website fetch and account probe call curl without `-g`/`--globoff`, so a bracketed query is globbed into ranges — `.claude/skills/inspiration-tracker/SKILL.md:610`, `:445`
-- [ ] (suggestion) Concurrent `register` on one registry can lose an entry (no lock around read and rename); downgraded from must-fix: public registries are per skill worktree and writes are one owner yes at a time, so only two simultaneous private adds could race — `.agent/scripts/inspiration_sources.sh:891`
-- [ ] (suggestion) Non-GitHub clone dirs nest by path (`a/tools` vs `a/tools/widget`); downgraded: GitLab forbids a project and subgroup of one path, and the clash fails loudly at clone — `.claude/skills/inspiration-tracker/SKILL.md:340`
-- [ ] (suggestion) `norm_url` lowercases whole URLs and strips `.git` for websites, so case-only distinct pages dedupe as one; downgraded: only an optional suggestion is withheld, `add <url>` still works — `.agent/scripts/inspiration_sources.sh:296`
+- [x] (suggestion) Concurrent `register` on one registry can lose an entry (no lock around read and rename); downgraded from must-fix: public registries are per skill worktree and writes are one owner yes at a time, so only two simultaneous private adds could race — `.agent/scripts/inspiration_sources.sh:891` (deferred: downgraded by the review: public registries are per skill worktree and writes are one owner yes at a time; only two simultaneous private adds could race)
+- [x] (suggestion) Non-GitHub clone dirs nest by path (`a/tools` vs `a/tools/widget`); downgraded: GitLab forbids a project and subgroup of one path, and the clash fails loudly at clone — `.claude/skills/inspiration-tracker/SKILL.md:340` (deferred: downgraded by the review: GitLab forbids a project and a subgroup of one path, and a clash fails loudly at clone)
+- [x] (suggestion) `norm_url` lowercases whole URLs and strips `.git` for websites, so case-only distinct pages dedupe as one; downgraded: only an optional suggestion is withheld, `add <url>` still works — `.agent/scripts/inspiration_sources.sh:296` (deferred: downgraded by the review: only an optional suggestion is withheld; add <url> still works)
 - [x] (suggestion) `git ls-remote ... HEAD` exits 0 with no match (empty repo); use `--exit-code` or require output — `.claude/skills/inspiration-tracker/SKILL.md:999`
 - [x] (suggestion) A second website visit on the same day is refused (`new visit must be dated after`); say whether it replaces the day's summary or is skipped — `.agent/scripts/inspiration_sources.sh:602`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 16:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #746 at `8e28f754`
+**Addressed**: Local Review at `b19b3e40` (2026-12-09 16:11 -05:00)
+**Commits**: d0e6cc93 24740ca9 ef8af863 27c0505a 998b1176 8e28f754
+
+### Actions
+- [x] Every web search runs its terms through `searchable`: the seed menu (step 1) and the add flow (step 11) point to a new "Searching the web" rule in step 7a. Host decision, open to the owner's veto: terms the agent chooses always go through it (exit 1, no search); terms the owner typed are searched as he typed them, but are checked too and on exit 1 he is warned and asked before searching. Suite check: every "search the web" line in SKILL.md names `searchable` within four lines — `.claude/skills/inspiration-tracker/SKILL.md:259`, `:820`, `:1005`
+- [x] A public suggestion added as private leaves only `- [suggested source] settled: added (YYYY-MM-DD)` (or `- [new repository] settled: followed (YYYY-MM-DD)`) in Roadmapped, no URL, repository or reason; text check on the two template lines, and a script test that `suggest` still adds a new URL beside settled lines — `.claude/skills/inspiration-tracker/SKILL.md:772`, `:920`
+- [x] `register` refuses a list under a one-value field (kind, type, description, host, repo, account, url, filter) and passes every list item through its field's allowlist; tests with `- beta;rm`, `- a b c` and others under filter, repo, host, account, url, and free text under interest_areas still taken — `.agent/scripts/inspiration_sources.sh:395`, `:871`
+- [x] Every curl in the skill has `-g`, and URL_TAIL_RE refuses `[` `]`; tests that check-url, suggest and register refuse bracketed URLs, and a text check that every `curl -` line in SKILL.md has `-g` — `.agent/scripts/inspiration_sources.sh:148`, `.claude/skills/inspiration-tracker/SKILL.md:446`, `:614`
+- [x] (suggestion) another host's repository is checked with `git ls-remote --exit-code`; text check — `.claude/skills/inspiration-tracker/SKILL.md:1030`
+- [x] (suggestion) a second same-day website visit is refused, not merged, and the day's first summary stands, stated in step 6a, the script header and its refusal message; text check (the refusal itself was already tested) — `.claude/skills/inspiration-tracker/SKILL.md:644`
+- [x] (suggestion) concurrent `register` race — `.agent/scripts/inspiration_sources.sh:891` (deferred: downgraded by the review: per-worktree public registries, one owner yes at a time)
+- [x] (suggestion) nested non-GitHub clone dirs — `.claude/skills/inspiration-tracker/SKILL.md:340` (deferred: downgraded by the review: GitLab forbids the clash, which fails loudly at clone)
+- [x] (suggestion) `norm_url` case folding — `.agent/scripts/inspiration_sources.sh:296` (deferred: downgraded by the review: only an optional suggestion is withheld; `add <url>` still works)
+
+### Suites
+- test_inspiration_sources: 224 passed, 0 failed
+- test_private_folder: 161 passed, 0 failed
+- test_check_private_sources: 46 passed, 0 failed
+- test_skill_paths: 321 passed, 0 failed
