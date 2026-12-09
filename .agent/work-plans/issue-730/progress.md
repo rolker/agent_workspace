@@ -491,3 +491,13 @@ Each must-fix is fixed by its fix: (1) ENTRY_AWK re-writes every value single-qu
 ### Findings
 - [ ] (suggestion) `searchable` matches a private topic only as a whole term (`is-private` compares the full line; `scan` covers sources only), so a term holding a private topic inside a longer phrase passes; check topics as a substring of each term as well — `.agent/scripts/inspiration_sources.sh` cmd_searchable
 - [ ] (suggestion) `suggest` now takes https only, but step 7a does not say so or what to do on its exit 2 (an http:// search result is refused); say it in 7a — `.claude/skills/inspiration-tracker/SKILL.md` step 7a
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, but its suggestion 1 is a privacy leak, not a nit: a private topic inside a longer search term reaches a web search)
+**After**: publish
+**Decision**: address
+
+Address round 3's two suggestions before publishing: searchable checks each private topic as a substring of each search term (case-insensitive), with tests; step 7a says suggest takes https only and what to do when it refuses an http:// result.
