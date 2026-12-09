@@ -572,3 +572,11 @@ No pull-request reviews or conversation comments on the PR (no Copilot review re
 **Decision**: revise
 
 Revise part 2: every timeline writer still writes progress.md; the owner's merge is recorded as a Checkpoint. Also take up what part 1 deferred to part 2: the marker names the repository, not only the issue number; a NOT_FOUND from the closing-PR query gives a definite answer; the next-on-a-fixture test of the no-folder route.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `abe734eb`
+
+Part 2 revision after part 1 merged (PR 744, marked delivered). Every timeline writer still writes progress.md: on a feature/issue-N-backport-<base> branch records_dir names issue-N/backport-<base>/, so writers follow without change (merge_pr.sh's hand-built _gate_rel and cross_model_review.sh's override move to records_dir), and none writes the read-only copy. The owner's merge is a Checkpoint, not a Merge entry. Part 1 deferrals: the marker carries repo= and the guard and next --read-from check it; an issue-level NOT_FOUND with the repository resolved is exit 3, everything else stays exit 4; run-issue runs records_ref_file before next (next keeps no gh call) and next is tested on fixtures; the SSH-alias refusal stays, with an owner question. Backport worktree directory and --backport lookup answer the second review's finding 2.
