@@ -70,8 +70,12 @@
 # <name> repos` lists it (never owner/repo or a URL). `set` checks the form
 # only, since the repositories may not be cloned yet; `list` prints the
 # resolved path (`# home_repo: <path>`) or why it is not resolved
-# (records_home_root in _resolve_work_plans_dir.sh). Set per instance under
-# a parent root; a single_project project never reads it.
+# (records_home_root in _resolve_work_plans_dir.sh). `list` resolves from
+# the project's root, so on a root of several distros the line cannot
+# resolve (the adapter refuses there, whatever the name) and a second line
+# points to the check from inside one distro's folder, as onboard-project
+# runs it. Set per instance under a parent root; a single_project project
+# never reads it.
 #
 # Records keys (location, location_path, tracking) are set and removed
 # together, e.g. `set <name> location=project tracking=project`. Until the
@@ -322,6 +326,12 @@ case "$CMD" in
             _WHY="$(grep -m1 '^ERROR: records_home_root: ' <<< "$_ERRS" || head -n1 <<< "$_ERRS")"
             _WHY="${_WHY#ERROR: records_home_root: }"
             echo "# home_repo: not resolved: ${_WHY#ERROR: }"
+            # From the root of several distros the adapter refuses whatever
+            # home_repo says, so the line above says nothing about the name:
+            # point to the check from inside one distro's folder.
+            if grep -q 'holds several distros' <<< "$_ERRS"; then
+                echo "# home_repo: list resolves from the root, which holds several distros, so this line cannot resolve here; check from inside one distro's folder (as onboard-project does): (source .agent/scripts/_resolve_work_plans_dir.sh && cd $_PDIR/<distro> && records_home_root)"
+            fi
         fi
         exit 0
         ;;

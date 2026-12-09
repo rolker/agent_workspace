@@ -2615,6 +2615,16 @@ test_tool_records_home_root_two_distros() {
     assert_eq "from the root: refused (rc)" "1" "$rc"
     assert_contains "the adapter's several-distros message is passed on" "holds several distros" "$out"
     assert_contains "and the lookup's own line follows" "home_repo=pkg_a, but" "$out"
+    # list resolves from the root: the line cannot resolve there, and a
+    # second line points to the check from inside one distro's folder.
+    cp "$REAL_ROOT/.agent/scripts/project_setting.sh" "$sb/.agent/scripts/"
+    out="$(cd "$sb" && PATH="$sb/bin:$PATH" COLCON_LOG="$sb/colcon.log" VCS_LOG="$sb/vcs.log" \
+        bash "$sb/.agent/scripts/project_setting.sh" list toolsys 2>&1)" || true
+    assert_contains "list from the root: not resolved" "# home_repo: not resolved: " "$out"
+    assert_contains "list from the root: says why the line cannot resolve" \
+        "# home_repo: list resolves from the root, which holds several distros, so this line cannot resolve here" "$out"
+    assert_contains "list from the root: points to the check from a distro folder" \
+        "cd $root/<distro> && records_home_root" "$out"
     rc=0; out="$(home_of "$sb" "$root/fakefox2" 2>&1)" || rc=$?
     assert_eq "from inside fakefox2: exit 0" "0" "$rc"
     assert_eq "from inside fakefox2: that distro's checkout" "$root/fakefox2/core/src/pkg_a" "$out"
