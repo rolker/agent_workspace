@@ -331,6 +331,39 @@ printf '%s\n' '# Inspiration Digest: punct' '' '## Pending Review' '' '- an item
 cp "$PU" "$T/before"
 run suggest --file "$PU" --url https://example.com/paren --reason again
 check "a URL followed by ')' and '.' in the text is found as already there" "$([[ $RC -eq 4 ]] && cmp -s "$PU" "$T/before"; echo $?)" "rc=$RC"
+# Both sides of the compare are read the same way: a suggestion line's URL
+# whole, a URL in prose less the punctuation that ends it.
+UD="$T/ud"; mkdir -p "$UD"
+UG="$UD/inspiration_u_digest.md"
+printf '%s\n' '# Inspiration Digest: u' '' '## Pending Review' '' '- see https://example.com/wiki/Baz_(qux).' '' '## Skipped' '' \
+    '- [suggested source] https://example.com/topic! -- r (suggested 2026-11-01) -- no (2026-11-02)' > "$UG"
+run suggest --file "$UG" --url 'https://example.com/wiki/Foo_(bar)' --reason r --date 2026-12-09
+cp "$UG" "$T/before"
+run suggest --file "$UG" --url 'https://example.com/wiki/Foo_(bar)' --reason again
+check "a URL ending in ')' suggested again: exit 4, not written twice" \
+    "$([[ $RC -eq 4 ]] && cmp -s "$UG" "$T/before" && [[ "$(grep -c 'Foo_(bar)' "$UG")" -eq 1 ]]; echo $?)" "rc=$RC"
+run suggest --file "$UG" --url 'https://example.com/wiki/Baz_(qux)' --reason again
+check "a URL with balanced brackets in prose, then '.', is found" "$([[ $RC -eq 4 ]] && cmp -s "$UG" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$UG" --url 'https://example.com/topic!' --reason again
+check "a declined URL ending in '!' is found as declined" "$([[ $RC -eq 4 ]] && cmp -s "$UG" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$UG" --url 'https://example.com/topic' --reason other
+check "a different URL that a declined one ends with '!' after is not taken for it" \
+    "$([[ $RC -eq 0 ]] && grep -qF -- '- [suggested source] https://example.com/topic -- other' "$UG"; echo $?)" "rc=$RC $ERR"
+# A suggestion declined in one digest is not suggested again to another.
+UG2="$UD/inspiration_u2_digest.md"
+printf '%s\n' '# Inspiration Digest: u2' '' '## Pending Review' '' '## Skipped' > "$UG2"
+cp "$UG2" "$T/before"
+run suggest --file "$UG2" --url 'https://example.com/topic!' --reason again
+check "a URL declined in another digest of the folder: exit 4, nothing written" "$([[ $RC -eq 4 ]] && cmp -s "$UG2" "$T/before"; echo $?)" "rc=$RC"
+UK="$T/uk"; mkdir -p "$UK"
+printf '%s\n' '# Inspiration Digest: k' '' '## Pending Review' '' '## Skipped' > "$UK/inspiration_k_digest.md"
+cp "$UK/inspiration_k_digest.md" "$T/before"
+run suggest --file "$UK/inspiration_k_digest.md" --url 'https://example.com/wiki/Foo_(bar)' --reason again --known "$UD/inspiration_registry.yml"
+check "a URL pending in a digest beside a --known registry: exit 4" \
+    "$([[ $RC -eq 4 ]] && cmp -s "$UK/inspiration_k_digest.md" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$UK/inspiration_k_digest.md" --url 'https://example.com/wiki/Baz_(qux)' --reason r --known "$UD/inspiration_registry.yml"
+check "a URL only in another digest's prose is not taken as suggested" "$RC" "$ERR"
+cp "$PU" "$T/before"
 QC="$T/qc/inspiration_registry.yml"; mkdir -p "$T/qc"
 printf '%s\n' 'projects:' '  qc:' '    kind: website' '    url: "https://example.com/qc" # a note' '    description: d' > "$QC"
 run suggest --file "$PU" --url https://example.com/qc --reason dup --known "$QC"

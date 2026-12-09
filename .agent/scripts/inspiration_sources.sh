@@ -47,7 +47,13 @@
 #       other target, and above all a registry (`inspiration_registry.yml`)
 #       or a private list (`private_list`), by name or through a link.
 #       Exit 4, writing nothing, when the target already has the URL (in any
-#       section, Skipped included) or a --known registry already tracks it.
+#       section, Skipped included), another digest or suggestions.md in the
+#       target's folder or a --known registry's folder has it as a
+#       `[suggested source]` line (pending, added or declined there), or a
+#       --known registry already tracks it. Both sides of each compare are
+#       normalised the same way (no scheme, `www.`, trailing `/` or `.git`;
+#       lower case); a suggestion line's URL is read whole, a URL in prose
+#       without the punctuation that ends it.
 #       --url-file and --reason-file read the URL and the reason from a file
 #       (one line each): text found on the web never goes on a command line.
 #       The URL must pass the URL allowlist below.
@@ -261,6 +267,40 @@ norm_url() {
     while [[ "$u" == */ ]]; do u="${u%/}"; done
     u="${u%.git}"
     printf '%s\n' "$u"
+}
+
+# Print the URLs a digest or suggestions.md holds, as written, one per line.
+# A `[suggested source]` line's URL field is taken whole (a `)` or `!` at
+# its end is part of it). With <prose> 1, a URL anywhere else in the text is
+# taken too, less what ends it in a sentence: `.,;:!?"'>]`, and a `)` that
+# closes no `(` in the URL, so `(see https://x/a).` gives https://x/a and
+# `https://x/Foo_(bar).` gives https://x/Foo_(bar).
+file_urls() {  # <file> <prose 0|1>
+    awk -v prose="$2" '
+        function trimmed(u,   c, x, o) {
+            while (u != "") {
+                c = substr(u, length(u), 1)
+                if (index(".,;:!?\"\047>]", c)) { u = substr(u, 1, length(u) - 1); continue }
+                if (c == ")") {
+                    x = u; o = gsub(/\(/, "", x); x = u
+                    if (o < gsub(/\)/, "", x)) { u = substr(u, 1, length(u) - 1); continue }
+                }
+                break
+            }
+            return u
+        }
+        { sub(/\r$/, ""); rest = $0 }
+        /^- \[suggested source\] [^[:space:]]/ {
+            u = substr($0, 22); sub(/[[:space:]].*$/, "", u); print u
+            rest = substr($0, 22 + length(u))
+        }
+        prose {
+            while (match(rest, /https?:\/\/[^[:space:]]+/)) {
+                u = trimmed(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH)
+                if (u != "") print u
+            }
+        }
+    ' "$1"
 }
 
 # awk: the key of a registry entry line (`  <name>:`), with an inline
@@ -607,25 +647,34 @@ cmd_suggest() {
         fi
     fi
     # Already suggested or decided here, or already tracked: nothing to add.
+    # Both sides of every compare go through norm_url, the new URL as given.
     local nurl
     nurl="$(norm_url "$url")"
     # Each list is read whole before it is searched: a `producer | grep -q`
     # under pipefail fails when grep stops early and the producer dies of
     # SIGPIPE, which would read as "not found" and let a duplicate through.
-    local found_urls have
-    found_urls=""
+    local found_urls="" more have
     if [[ -e "$target" ]]; then
-        found_urls="$(grep -oE 'https?://[^[:space:]]+' "$target")" || [[ $? -eq 1 ]] || die "cannot read $target"
+        found_urls="$(file_urls "$target" 1)" || die "cannot read $target"
     fi
-    # A URL in running text ends before a closing bracket or a sentence's
-    # punctuation: `(see https://example.com/x).` names https://example.com/x.
-    local tail_re='[])>.,;:!?"'\'']$'
+    # A suggestion pending or declined in another digest (or suggestions.md)
+    # of the target's folder, or of a --known registry's folder, is not
+    # suggested again either: its `[suggested source]` lines are read.
+    local dirs=() d f
+    dirs+=("$(dirname -- "$real")")
+    for k in "${known[@]+"${known[@]}"}"; do dirs+=("$(dirname -- "$k")"); done
+    for d in "${dirs[@]}"; do
+        for f in "$d"/inspiration_*_digest.md "$d"/suggestions.md; do
+            [[ -f "$f" && "$(readlink -f -- "$f")" != "$real" ]] || continue
+            more="$(file_urls "$f" 0)" || die "cannot read $f"
+            found_urls+=$'\n'"$more"
+        done
+    done
     have="$(while IFS= read -r u; do
-        while [[ "$u" =~ $tail_re ]]; do u="${u%?}"; done
         if [[ -n "$u" ]]; then norm_url "$u"; fi
     done <<< "$found_urls")"
     if grep -qxF -- "$nurl" <<< "$have"; then
-        echo "$PROG: $target already has $url (suggested or decided before); nothing written" >&2
+        echo "$PROG: $url was suggested or decided before (in $target or a digest beside it); nothing written" >&2
         exit 4
     fi
     for k in "${known[@]+"${known[@]}"}"; do

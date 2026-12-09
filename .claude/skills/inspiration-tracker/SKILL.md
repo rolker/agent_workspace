@@ -781,8 +781,10 @@ rm -f "<url file>" "<reason file>"
 
 The line is `- [suggested source] <url> -- <reason> (suggested YYYY-MM-DD)`.
 `suggest` writes nothing, exit 4, for a URL the target already has (pending,
-added or declined before) or a registry already tracks, so a declined source is
-not suggested again. It refuses a registry or a private list as target. A
+added or declined before), one another digest or `suggestions.md` in the
+target's folder or beside a `--known` registry has as a suggestion line, or one
+a registry already tracks, so a declined source is not suggested again by a
+run for any source of the root. It refuses a registry or a private list as target. A
 public suggestion is checked against the public registry only: a source the
 owner tracks privately is left out of a public run, and a duplicate
 suggestion of it is his to decline.
