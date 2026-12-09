@@ -1,0 +1,66 @@
+---
+issue: 728
+---
+
+# Issue #728 — Research and inspiration-tracker run for projects as well as the workspace
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-09 12:19 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #728
+
+### Scope Assessment
+
+**Well-scoped?** Mostly, with one sizing watch. The issue lists five pieces: the inspiration-tracker project route, the research home-repository route, the worktree allowlist and `AGENTS.md` rule, the end-of-run summaries, and the design Target-to-Now move. Checked against main now: `research` already supports project sessions (`$WS_ROOT`, `session_root.sh`, a Project digest section, private-folder calls with `--dir`) but still sends a project whose root is not a git repository to the inbox (SKILL.md Project digest, lines ~208-222), and does not call `records_home_root`. `inspiration-tracker` has `$WS_ROOT` and private-folder handling for the workspace, but its worktree step is `--skill inspiration-tracker --type workspace` and it reads and writes `.agent/knowledge/inspiration_*` only. `ALLOWED_SKILLS` / `skill_worktree_type` in `_worktree_helpers.sh` return `workspace` for both skills. Neither skill has an end-of-run summary step. It is one PR if the two skill rewrites are kept to the route and summary changes; if the tracker's per-root list and digests grow large, split the tracker from the research half.
+**Right repo?** Yes. Skills, `worktree_create.sh`, `_worktree_helpers.sh`, `AGENTS.md` and `docs/design.md` are workspace files.
+**Serves**: the workspace's goal that agents learn from outside work and keep what they find (README Workspace goals; the Research and inspiration section) — `docs/design.md#research-and-inspiration`; the worktree change also touches `docs/design.md#worktrees`.
+**Design picture?** Changes `docs/design.md#research-and-inspiration` (the Target bullets move to Now; Status `decided, not built` is revised) and the skill-worktree text in `#worktrees`. The owner decided the design on #723 (2026-12-08); no new design question.
+**Dependencies**: #726 (home repository) merged as PR #735 and #729 (private folder per root) merged as PR #736, so the dependency is met. `records_home_root` exists (`_resolve_work_plans_dir.sh`, used by `project_setting.sh`). #730 (sources beyond git repositories) and #378 (diplomatic public digests) are adjacent, not blockers.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | OK | The issue names the design update (Target to Now) and the owner decided the Target on #723. Record the Now text in the same PR (ADR-0017), including the Decision register row. |
+| Put each thing at the level it applies to | OK | Public entries go to the root's own repository, private ones to the root's private folder; matches the Target. |
+| Ask first for instruction files | OK | The `AGENTS.md` change was approved by the owner on 2026-12-09 ("yes" to reopening #728 and running it, including the AGENTS.md change to that rule). Limit the edit to the skill-worktree line (`AGENTS.md` line 140) and the allowlist sentence; the file has a 200-line budget hook. |
+| Enforcement over documentation | Watch | The "one type per skill" rule is enforced in code (`skill_worktree_type`). Change the code and the `AGENTS.md` sentence together, and extend the tests that name the allowlist (`test_merge_pr_skill.sh` line 344 and any worktree_create test of `--skill research --type project`). |
+| Private stays private | Watch | The tracker's per-root list and digests for a project must keep private sources out of the public registry and out of any public summary. The end-of-run summary is for the owner: say in each skill that a summary drawing on a private item stays in the conversation or the private folder and is not committed. |
+| Only what's needed | Watch | Do not build #730 pieces (forge accounts, websites, suggestions) here. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0017 (design document) | Yes | `docs/design.md` Research and inspiration section and Worktrees skill text change with the behavior. |
+| ADR-0013 (progress timeline) | Yes | This review is the entry. |
+| ADR-0016 (user-tier install, `$WS_ROOT`) | Yes | The tracker's project-session support uses the `$WS_ROOT` idiom with the `|| echo .` fallback, as `research` does. |
+| ADR-0022 (parts with own design) | No | No part-level design involved. |
+
+### Consequences
+
+- `worktree_create.sh` header comment (line 24), `--help` text and `_worktree_helpers.sh` comment on "one type per skill" change with the allowlist.
+- `.claude/skills/start-task/SKILL.md` line 265 (skill allowlist description) and any `/start-task --skill` handling of `--type`.
+- `AGENTS.md` line 140 (owner-approved), and the `merge_pr.sh` skill-PR text and its test (`test_merge_pr_skill.sh` line 344) if the allowlist names change.
+- `docs/design.md`: Now/Target of Research and inspiration, the "Until the research skill writes there (#728)" sentence, the Worktrees skill text and a Decision register row.
+- `sitrep_root.sh` reads the workspace digest's dates; a project digest in a home repository may want the same read (check, or file a follow-up).
+- Skill-worktree branch naming `skill/{name}-{timestamp}` for a project worktree: confirm `worktree_create.sh --skill ... --type project --project <name>` already works for `onboard-project` and reuse that path.
+
+### Recommendations
+
+- Have `skill_worktree_type` accept a type for `research` and `inspiration-tracker` per root (workspace root: workspace worktree; project root: project worktree of the home repository from `records_home_root`), reusing the `onboard-project` route, and add a test for each skill with `--type project --project <name>`.
+- In `research`, replace the inbox fallback for a root that is not a git repository with a write to the home repository's `.agents/workspace-context/research_digest.md` through `records_home_root`, and keep the inbox only when `records_home_root` itself fails (say so, as the skill does for a failed inbox write).
+- In `inspiration-tracker`, keep the per-root tracked list and digests in the root's records place (home repository for a project, `.agent/knowledge/` for the workspace), with a project's private list in its private folder as today for the workspace.
+- Add an end-of-run summary step to both skills: what is new and what it means for the root's work, written for the owner; a run that drew on a private item keeps that text out of any commit.
+- Acceptance check to add to the PR: in a project session each skill commits only to that project's repository and nothing to the workspace's (a dry-run or script test, not only a skill read-through).
+- Update `AGENTS.md` line 140 only on the approved change, and note the approval date in the commit message.
+
+### Actions
+- [ ] In `research`, replace the inbox fallback for a root that is not a git repository with a write to the home repository's digest through `records_home_root`
+- [ ] Let `skill_worktree_type` (and `worktree_create.sh`) give `research` and `inspiration-tracker` a project worktree for a project root, reusing the `onboard-project` route, with tests
+- [ ] In `inspiration-tracker`, keep the per-root tracked list and digests in the root's records place; project-session support (`$WS_ROOT`, `session_root.sh`)
+- [ ] Add an end-of-run summary step to both skills; keep private-drawn text out of any commit
+- [ ] Add an acceptance test: in a project session each skill commits only to that project's repository
+- [ ] Update `AGENTS.md` line 140 (owner approved 2026-12-09), `start-task` skill text, `worktree_create.sh` comments, and `docs/design.md` (Target to Now, Worktrees text, Decision register row)
