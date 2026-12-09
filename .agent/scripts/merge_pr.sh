@@ -19,8 +19,14 @@
 #   - issue branches: feature/issue-<N> (owning repo) or
 #     feature/<repo>-issue-<N> (package-worktree sibling repo, ADR-0012)
 #   - skill branches (issue 478): skill/<name>-<YYYYMMDD>-<HHMMSS>[-<n>],
-#     the research / inspiration-tracker (workspace) and onboard-project
-#     (project repo) worktrees. A skill PR has no issue and so no timeline:
+#     the research / inspiration-tracker (workspace, or a project's home
+#     repository, issue 728) and onboard-project (project repo) worktrees.
+#     A project's home repository (records_home_root) that is another
+#     checkout than the root's (a root that is not a git repository, or a
+#     home_repo naming another) is asked too; only such a skill PR is
+#     merged from it, any other is refused naming --repo. --repo naming
+#     the home repository merges such a skill PR as the project's too.
+#     A skill PR has no issue and so no timeline:
 #     the gate is report-only for it (owner's G1), condition (a) is always
 #     unmet, and the `## Merge (report-only)` record goes on the PR as a
 #     comment. The roadmap step is a stated no-op. Step 4 removes the
@@ -407,7 +413,10 @@ PJ_REPO_ROOT=""
 # main-tree guards in front of the gate's ancestry check and its Step 1.5
 # record commit, and the cleanup. It is set whenever WORKTREE_TYPE ends up
 # `project`: an explicit --type project exits below when it is not, and an
-# auto-detected project PR needs PJ_REMOTE, read from it.
+# auto-detected project PR needs PJ_REMOTE, read from it. For a skill PR
+# found in the project's home repository (issue 728, below) it becomes
+# that home checkout once the PR is classified; PJ_PROJECT_ROOT keeps the
+# registered root.
 if [[ -z "$REPO_ARG" ]]; then
     _pj_root_err="$(mktemp)"
     _pj_root_rc=0
@@ -431,14 +440,119 @@ if [[ -z "$REPO_ARG" ]]; then
     rm -f "$_pj_root_err"
     unset _pj_root_err _pj_root_rc
 fi
+# A git root with no origin is refused below, once the home repository is
+# known: a research or inspiration-tracker PR of its home repository (issue
+# 728) is still found when that one has an origin.
+PJ_NO_ORIGIN=false
 if [[ -n "$PJ_REPO_ROOT" ]] && [[ -e "$PJ_REPO_ROOT/.git" ]]; then
     PJ_REMOTE=$(git -C "$PJ_REPO_ROOT" remote get-url origin 2>/dev/null || echo "")
     if [[ -z "$REPO_ARG" ]] && [[ -z "$PJ_REMOTE" ]] && [[ "$WORKTREE_TYPE" != "workspace" ]]; then
-        echo "ERROR: $PJ_REPO_ROOT has no 'origin' remote configured." >&2
-        echo "  Cannot resolve project PRs. Configure the remote, or pass" >&2
-        echo "  --type workspace if this is intentionally workspace-only." >&2
-        exit 1
+        PJ_NO_ORIGIN=true
     fi
+fi
+
+# --- The project's home repository (issue 728) ---
+# research and inspiration-tracker make a project's skill worktree in the
+# project's home repository (records_home_root, issue 726; worktree_create.sh),
+# which is another checkout than PJ_REPO_ROOT when the root is not a git
+# repository, or when its home_repo names another. Its origin is then asked
+# too (PJ_HOME_REMOTE), and a PR found there is merged only as such a
+# skill's PR: any other is refused after the branch is classified (below),
+# naming --repo, the way it was merged before. Asked from the calling
+# directory when it is under the root and of the root's own project (a
+# root of several distros answers for the caller's distro; from the root
+# itself the lookup refuses), else from the root (wt_home_lookup_dir). A
+# refusal of the lookup is kept (PJ_HOME_ERR): when the PR is open in the
+# workspace or the root's repository it stops the merge, as a gh failure
+# on the home does (the home was not asked), unless the project has no
+# home at all (PJ_HOME_NONE); when no repository has the PR open, it is
+# shown in the not-found message. Skipped for --type workspace; with --repo
+# it is made only for a research or inspiration-tracker branch (below).
+# A separate home checkout whose origin is the root's own (PJ_HOME_SAME)
+# is not asked again: a PR found in the root's repository is the same
+# one, and such a skill's PR then runs on the home checkout.
+PJ_PROJECT_ROOT="$PJ_REPO_ROOT"
+PJ_HOME_ROOT=""
+PJ_HOME_REMOTE=""
+PJ_HOME_ERR=""
+PJ_HOME_NONE=false
+PJ_HOME_MALFORMED=false
+PJ_HOME_SAME=false
+PR_FROM_HOME=false
+# same_remote <url> <url>: the two name one repository (equal URLs, or
+# equal GitHub slugs; GitHub owner and repository names ignore case).
+same_remote() {
+    [[ -n "$1" && -n "$2" ]] || return 1
+    [[ "$1" == "$2" ]] && return 0
+    local a b
+    a="$(extract_gh_slug "$1")"; b="$(extract_gh_slug "$2")"
+    [[ -n "$a" && "${a,,}" == "${b,,}" ]]
+}
+# remote_is_repo <url> <--repo value>: the remote is the repository --repo
+# names (its URL, or its GitHub slug, case ignored).
+remote_is_repo() {
+    [[ -n "$1" && -n "$2" ]] || return 1
+    [[ "$1" == "$2" ]] && return 0
+    local a
+    a="$(extract_gh_slug "$1")"
+    [[ -n "$a" && "${a,,}" == "${2,,}" ]]
+}
+# resolve_project_home <root>: sets PJ_HOME_ROOT, PJ_HOME_REMOTE,
+# PJ_HOME_ERR and PJ_HOME_SAME for the project at <root>, whose origin is
+# PJ_REMOTE (empty when it has none). The home is left unset when it is
+# the root's own checkout.
+resolve_project_home() {
+    local root="$1" rootp from home errf rc=0
+    rootp="$(cd "$root" 2>/dev/null && pwd -P)" || rootp=""
+    from="$(wt_home_lookup_dir "$root" "$PWD")"
+    errf="$(mktemp)"
+    home="$(records_home_root "$from" 2>"$errf")" || rc=$?
+    if [[ $rc -eq 2 ]]; then
+        # A malformed settings file (or registry): the home cannot be told.
+        # Kept as a refused lookup (PJ_HOME_MALFORMED), not a stop here: a
+        # workspace PR's merge never reads the project's settings, so it is
+        # stopped only as any refused home lookup stops it (the home was not
+        # asked; --type workspace is the way around it). A PR of the root's
+        # own repository stops on it with exit 2, below: its merge reads the
+        # same file (ci_wait).
+        PJ_HOME_MALFORMED=true
+    fi
+    if [[ $rc -eq 0 ]] && [[ -n "$home" ]]; then
+        if [[ "$(cd "$home" 2>/dev/null && pwd -P)" != "$rootp" ]]; then
+            PJ_HOME_ROOT="$home"
+            PJ_HOME_REMOTE=$(git -C "$home" remote get-url origin 2>/dev/null || echo "")
+            if [[ -z "$PJ_HOME_REMOTE" ]]; then
+                PJ_HOME_ERR="the project's home repository $home has no 'origin' remote configured"
+            elif same_remote "$PJ_HOME_REMOTE" "$PJ_REMOTE"; then
+                PJ_HOME_SAME=true
+            fi
+        fi
+    else
+        PJ_HOME_ERR="$(cat "$errf")"
+        # The project names no home repository and its root cannot stand
+        # in for one (records_home_root's "sets no home_repo" refusal):
+        # worktree_create.sh then makes no research or inspiration-tracker
+        # worktree of it, so no home holds a PR to rule out (PJ_HOME_NONE).
+        # Any other refusal leaves a home that could not be asked.
+        if grep -q "sets no home_repo" <<< "$PJ_HOME_ERR"; then
+            PJ_HOME_NONE=true
+        fi
+    fi
+    rm -f "$errf"
+}
+if [[ -z "$REPO_ARG" ]] && [[ -n "$PJ_REPO_ROOT" ]] && [[ "$WORKTREE_TYPE" != "workspace" ]]; then
+    resolve_project_home "$PJ_REPO_ROOT"
+fi
+if [[ "$PJ_NO_ORIGIN" == true ]] && { [[ -z "$PJ_HOME_REMOTE" ]] || [[ "$PJ_HOME_SAME" == true ]]; }; then
+    echo "ERROR: $PJ_REPO_ROOT has no 'origin' remote configured." >&2
+    echo "  Cannot resolve project PRs. Configure the remote, or pass" >&2
+    echo "  --type workspace if this is intentionally workspace-only." >&2
+    if [[ -n "$PJ_HOME_ERR" ]]; then
+        echo "  The project's home repository, where a research or inspiration-tracker" >&2
+        echo "  pull request of the project is, was not found either:" >&2
+        sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
+    fi
+    exit 1
 fi
 
 # --- Resolve which repo owns the PR (collision-safe) ---
@@ -523,12 +637,46 @@ if [[ -n "$REPO_ARG" ]]; then
         # project's remote is a package repo (REPO_KIND=package): it is only
         # ever cleaned up through a matching .worktree-repos manifest, never
         # through the single-repo path.
-        if [[ -n "$WS_REMOTE" ]] && [[ "$(extract_gh_slug "$WS_REMOTE")" == "$REPO_ARG" ]]; then
+        if [[ -n "$WS_REMOTE" ]] && _ws_slug="$(extract_gh_slug "$WS_REMOTE")" && [[ "${_ws_slug,,}" == "${REPO_ARG,,}" ]]; then
             REPO_KIND="workspace"
-        elif [[ -n "$PJ_REMOTE" ]] && [[ "$(extract_gh_slug "$PJ_REMOTE")" == "$REPO_ARG" ]]; then
+        elif [[ -n "$PJ_REMOTE" ]] && _pj_slug="$(extract_gh_slug "$PJ_REMOTE")" && [[ "${_pj_slug,,}" == "${REPO_ARG,,}" ]]; then
             REPO_KIND="project"
         else
             REPO_KIND="package"
+        fi
+        # A research or inspiration-tracker branch (issue 728) in the
+        # project's home repository, named with --repo (as the collision of
+        # the root's and the home's PR numbers asks): the project is
+        # resolved as without --repo, and when --repo is its home
+        # repository's origin the PR is that project's skill PR, cleaned up
+        # in the home checkout. Anything else stays a package PR.
+        if [[ "$REPO_KIND" == "package" ]] && [[ "$PR_CROSS_REPO" != true ]] \
+            && [[ "$PR_BRANCH" =~ ^skill/([A-Za-z0-9_.-]+)-[0-9]{8}-[0-9]{6}(-[0-9]+)?$ ]] \
+            && skill_uses_home_repo "${BASH_REMATCH[1]}"; then
+            if _rh_root="$(wt_resolve_project_repo_root "$ROOT_DIR" "$PROJECT_ARG" 2>/dev/null)" && [[ -n "$_rh_root" ]]; then
+                PJ_REMOTE=""
+                [[ -e "$_rh_root/.git" ]] && PJ_REMOTE=$(git -C "$_rh_root" remote get-url origin 2>/dev/null || echo "")
+                resolve_project_home "$_rh_root"
+                if [[ -n "$PJ_HOME_ROOT" ]] && remote_is_repo "$PJ_HOME_REMOTE" "$REPO_ARG"; then
+                    REPO_KIND="project"
+                    PJ_REPO_ROOT="$_rh_root"
+                    PJ_PROJECT_ROOT="$_rh_root"
+                    PR_FROM_HOME=true
+                elif [[ -z "$PJ_HOME_ROOT" ]] && [[ -n "$PJ_REMOTE" ]] && [[ -z "$PJ_HOME_ERR" ]] \
+                    && remote_is_repo "$PJ_REMOTE" "$REPO_ARG"; then
+                    # The root is its own home repository.
+                    REPO_KIND="project"
+                    PJ_REPO_ROOT="$_rh_root"
+                    PJ_PROJECT_ROOT="$_rh_root"
+                elif [[ "$PJ_HOME_MALFORMED" == true ]]; then
+                    # --repo names the repository, so the merge goes on;
+                    # whether it is the project's home cannot be told.
+                    sed 's/^/WARNING: /' <<< "$PJ_HOME_ERR" >&2
+                    echo "  The project's home repository could not be told, so $REPO_ARG's PR is merged" >&2
+                    echo "  as a package pull request (its worktree is cleaned up only through a .worktree-repos manifest)." >&2
+                fi
+            fi
+            unset _rh_root
         fi
         if [[ -n "$WORKTREE_TYPE" ]] && [[ "$WORKTREE_TYPE" != "$REPO_KIND" ]]; then
             echo "ERROR: --type $WORKTREE_TYPE conflicts with --repo $REPO_ARG (which is the $REPO_KIND repo)." >&2
@@ -549,8 +697,28 @@ if [[ -n "$REPO_ARG" ]]; then
         exit 1
     fi
 else
+    # stop_home_not_asked <what the home is>: PR_NUMBER is open in the
+    # workspace or the root's own repository (WS_HIT / PJ_HIT) while the
+    # project's home repository was not asked (PJ_HOME_ERR says why), so a
+    # PR of the same number there is not ruled out. Exits 1.
+    stop_home_not_asked() {
+        echo "ERROR: PR #${PR_NUMBER} is open in the $($WS_HIT && echo workspace || echo "project's") repository, but the project's home" >&2
+        echo "  repository $1, where a research or inspiration-tracker pull request" >&2
+        echo "  of the project is, could not be asked, so a PR of the same number there was not ruled out:" >&2
+        sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
+        if $WS_HIT; then
+            echo "  Pass --type workspace to merge the workspace's PR, or --repo <owner/repo> to name another." >&2
+        else
+            echo "  Pass --repo <owner/repo> to name the one to merge (the root's own pull request is then" >&2
+            echo "  merged as a package pull request: its worktree is cleaned up only through a" >&2
+            echo "  .worktree-repos manifest)." >&2
+        fi
+        echo "  Nothing was merged." >&2
+        exit 1
+    }
     WS_HIT=false; WS_BRANCH=""; WS_TITLE=""; WS_CROSS=false
     PJ_HIT=false; PJ_BRANCH=""; PJ_TITLE=""; PJ_CROSS=false
+    HM_HIT=false; HM_BRANCH=""; HM_TITLE=""; HM_CROSS=false
 
     if [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "workspace" ]] && [[ -n "$WS_REMOTE" ]]; then
         if query_pr "$WS_REMOTE"; then
@@ -576,10 +744,71 @@ else
         fi
     fi
 
-    if $WS_HIT && $PJ_HIT; then
+    # The home repository is asked last. A gh failure there stops the
+    # merge when the PR number is open elsewhere, as a failure on the
+    # workspace or the root does (issue #173): the PR meant may be the
+    # home's, and merging the other one of the same number is the bug
+    # class that rule guards against. --repo (or --type workspace for a
+    # workspace PR, which does not ask the home) names the one to merge.
+    # When the number is open nowhere else, the error is kept in
+    # PJ_HOME_ERR and shown in the not-found message. A refused home
+    # lookup (no PJ_HOME_REMOTE to ask) stops the same way (issue 728).
+    if [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "project" ]] && [[ -n "$PJ_HOME_REMOTE" ]] && [[ "$PJ_HOME_SAME" != true ]]; then
+        _hm_errf="$(mktemp)"
+        _hm_rc=0
+        query_pr "$PJ_HOME_REMOTE" 2>"$_hm_errf" || _hm_rc=$?
+        if [[ $_hm_rc -eq 0 ]]; then
+            HM_HIT=true
+            HM_BRANCH="$QUERY_BRANCH"
+            HM_TITLE="$QUERY_TITLE"
+            HM_CROSS="$QUERY_CROSS"
+        elif [[ $_hm_rc -eq 2 ]]; then
+            PJ_HOME_ERR="$(cat "$_hm_errf")"
+            if $WS_HIT || $PJ_HIT; then
+                rm -f "$_hm_errf"
+                stop_home_not_asked "($PJ_HOME_REMOTE)"
+            fi
+        fi
+        rm -f "$_hm_errf"
+        unset _hm_errf _hm_rc
+    elif [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "project" ]] && [[ -n "$PJ_HOME_ERR" ]] \
+        && [[ "$PJ_HOME_NONE" != true ]] && { $WS_HIT || $PJ_HIT; }; then
+        if $PJ_HIT && [[ "$PJ_HOME_MALFORMED" == true ]]; then
+            # A malformed settings file (or registry) and a PR of the
+            # root's own repository, whose merge reads that file: the file
+            # is the error to fix.
+            cat <<< "$PJ_HOME_ERR" >&2
+            $WS_HIT && echo "  (PR #${PR_NUMBER} is open in the workspace too: --type workspace merges that one.)" >&2
+            echo "  Nothing was pushed or merged." >&2
+            exit 2
+        fi
+        # The home lookup refused (a root of several distros asked from
+        # the root itself, an adapter failure, a malformed settings file)
+        # or the home has no origin: the home was never asked, the same gap
+        # as a gh failure there.
+        stop_home_not_asked "(not resolved)"
+    fi
+
+    if $PJ_HIT && $HM_HIT; then
+        # Both are project repositories, so --type cannot tell them apart.
+        echo "ERROR: PR #${PR_NUMBER} is open in the project's repository and in its home repository:" >&2
+        echo "  project: $PJ_TITLE" >&2
+        echo "  home:    $HM_TITLE ($(extract_gh_slug "$PJ_HOME_REMOTE"))" >&2
+        $WS_HIT && echo "  (and in the workspace: $WS_TITLE)" >&2
+        echo "  Pass --repo <owner/repo> to name the one to merge: a research or inspiration-tracker" >&2
+        echo "  pull request of the home repository is still merged as the project's, while the root's" >&2
+        echo "  own pull request is merged as a package pull request (its worktree is cleaned up only" >&2
+        echo "  through a .worktree-repos manifest; an onboard-project pull request is refused there)." >&2
+        echo "  Nothing was merged." >&2
+        exit 2
+    elif $WS_HIT && { $PJ_HIT || $HM_HIT; }; then
         echo "ERROR: PR #${PR_NUMBER} is open in BOTH repos:" >&2
         echo "  workspace: $WS_TITLE" >&2
-        echo "  project:   $PJ_TITLE" >&2
+        if $PJ_HIT; then
+            echo "  project:   $PJ_TITLE" >&2
+        else
+            echo "  project:   $HM_TITLE (the project's home repository)" >&2
+        fi
         echo "  Pass --type workspace or --type project to disambiguate." >&2
         exit 2
     elif $WS_HIT; then
@@ -599,11 +828,26 @@ else
         PR_CROSS_REPO="$PJ_CROSS"
         GH_REPO_ARGS=("-R" "$PJ_REMOTE")
         PR_REPO_SLUG="$(extract_gh_slug "$PJ_REMOTE")"
+    elif $HM_HIT; then
+        WORKTREE_TYPE="project"
+        PR_BRANCH="$HM_BRANCH"
+        PR_CROSS_REPO="$HM_CROSS"
+        PR_FROM_HOME=true
+        GH_REPO_ARGS=("-R" "$PJ_HOME_REMOTE")
+        PR_REPO_SLUG="$(extract_gh_slug "$PJ_HOME_REMOTE")"
     else
         if [[ -n "$WORKTREE_TYPE" ]]; then
             echo "ERROR: PR #${PR_NUMBER} not open in $WORKTREE_TYPE repo." >&2
         else
             echo "ERROR: PR #${PR_NUMBER} not open in either workspace or project." >&2
+        fi
+        if [[ -n "$PJ_HOME_ERR" ]]; then
+            # A research or inspiration-tracker PR of a project is in its
+            # home repository, which could not be asked (issue 728): its
+            # lookup refused, it has no origin, or gh failed there.
+            echo "  The project's home repository, where a research or inspiration-tracker" >&2
+            echo "  pull request of the project is, was not asked:" >&2
+            sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
         fi
         exit 1
     fi
@@ -625,24 +869,25 @@ if [[ -z "$ISSUE_NUM" ]]; then
     # one list, in _worktree_helpers.sh): a hand-named skill/<other>-...
     # branch is no skill worktree's, and taking it as one would skip the
     # gate a workspace PR has enforced.
-    # It must also be in the repository that skill makes worktrees of
-    # (skill_worktree_type: onboard-project the project, the others the
-    # workspace), and not from a fork: a fork's branch is no worktree here.
+    # It must also be in a repository that skill makes worktrees of
+    # (skill_worktree_types: onboard-project the project, research and
+    # inspiration-tracker the workspace or a project, issue 728), and not
+    # from a fork: a fork's branch is no worktree here.
     if [[ "$PR_BRANCH" =~ ^skill/([A-Za-z0-9_.-]+)-([0-9]{8}-[0-9]{6})(-[0-9]+)?$ ]] \
         && is_allowed_skill "${BASH_REMATCH[1]}"; then
         SKILL_NAME="${BASH_REMATCH[1]}"
-        _sk_type="$(skill_worktree_type "$SKILL_NAME")"
+        _sk_types="$(skill_worktree_types "$SKILL_NAME" | sed 's/ / or /g')"
         if [[ "$PR_CROSS_REPO" == true ]]; then
             echo "ERROR: PR #${PR_NUMBER} ('$PR_BRANCH') is from a fork; a skill pull request is merged only from a" >&2
-            echo "  skill worktree's branch in the ${_sk_type} repository itself. Nothing was merged." >&2
+            echo "  skill worktree's branch in the ${_sk_types} repository itself. Nothing was merged." >&2
             exit 1
         fi
-        if [[ "${WORKTREE_TYPE:-}" != "$_sk_type" ]]; then
+        if ! skill_worktree_type_ok "$SKILL_NAME" "${WORKTREE_TYPE:-package}"; then
             echo "ERROR: PR #${PR_NUMBER} ('$PR_BRANCH') is in the ${WORKTREE_TYPE:-package} repository, but skill" >&2
-            echo "  '$SKILL_NAME' makes ${_sk_type} worktrees only; it is not merged as a skill PR. Nothing was merged." >&2
+            echo "  '$SKILL_NAME' makes ${_sk_types} worktrees only; it is not merged as a skill PR. Nothing was merged." >&2
             exit 1
         fi
-        unset _sk_type
+        unset _sk_types
         SKILL_PR=true
     else
         echo "ERROR: Could not extract issue number from branch '$PR_BRANCH'" >&2
@@ -652,6 +897,45 @@ if [[ -z "$ISSUE_NUM" ]]; then
         echo "  (<name> is one of the skill worktree allowlist: ${ALLOWED_SKILLS[*]})" >&2
         exit 1
     fi
+fi
+# A PR found in the project's home repository alone (issue 728): only a
+# research or inspiration-tracker PR is merged from there, and every later
+# project step (the gate's worktree lookup, the cleanup, the branch delete
+# and the sync) then runs on the home checkout. Any other PR there is
+# refused before anything runs, as it was before the home repository was
+# asked (it was not found then): its repository is named with --repo, and
+# it is merged as a package PR.
+if [[ "$PR_FROM_HOME" == true ]]; then
+    if [[ "$SKILL_PR" != true ]] || ! skill_uses_home_repo "$SKILL_NAME"; then
+        echo "ERROR: PR #${PR_NUMBER} ('$PR_BRANCH') is in ${PR_REPO_SLUG:-$PJ_HOME_REMOTE}, the project's home repository ($PJ_HOME_ROOT)," >&2
+        echo "  not the project root's own repository; from there only a research or inspiration-tracker" >&2
+        echo "  skill pull request is merged without --repo. Pass --repo ${PR_REPO_SLUG:-<owner/repo>} to merge it as a" >&2
+        echo "  package pull request. Nothing was merged." >&2
+        exit 1
+    fi
+    PJ_REPO_ROOT="$PJ_HOME_ROOT"
+elif [[ "$PJ_HOME_SAME" == true ]] && [[ "$WORKTREE_TYPE" == "project" ]] \
+    && [[ "$SKILL_PR" == true ]] && skill_uses_home_repo "$SKILL_NAME"; then
+    # The home checkout shares the root's origin, so the PR found there is
+    # the home's too, and its worktree is of the home checkout.
+    PJ_REPO_ROOT="$PJ_HOME_ROOT"
+elif [[ "$WORKTREE_TYPE" == "project" ]] && [[ "$SKILL_PR" == true ]] && skill_uses_home_repo "$SKILL_NAME" \
+    && { [[ -n "$PJ_HOME_ROOT" ]] || [[ -n "$PJ_HOME_ERR" ]]; }; then
+    # A research or inspiration-tracker PR in the root's own repository
+    # while the project's home is another repository, or its lookup
+    # refused: such a skill's worktrees are made only in the home
+    # (worktree_create.sh), so this branch is no worktree of it. The
+    # --repo path refuses the same case.
+    echo "ERROR: PR #${PR_NUMBER} ('$PR_BRANCH') is in the project root's own repository, but a $SKILL_NAME" >&2
+    echo "  worktree of the project is made only in its home repository, so it is not merged as a skill PR." >&2
+    if [[ -n "$PJ_HOME_ERR" ]]; then
+        echo "  The project's home repository could not be resolved:" >&2
+        sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
+    else
+        echo "  The project's home repository: $PJ_HOME_ROOT" >&2
+    fi
+    echo "  Nothing was merged." >&2
+    exit 1
 fi
 
 echo "========================================"
@@ -792,8 +1076,9 @@ elif [[ "$WORKTREE_TYPE" == "workspace" ]]; then
 elif [[ "$WORKTREE_TYPE" == "project" ]]; then
     if [[ -n "$_PROJECT_SEL" ]]; then
         _ciw_name="$_PROJECT_SEL"
-    elif [[ -n "$PJ_REPO_ROOT" ]]; then
-        _ciw_name="$(ci_wait_project_of_root "$ROOT_DIR" "$PJ_REPO_ROOT" 2>/dev/null)" || _ciw_name=""
+    elif [[ -n "$PJ_PROJECT_ROOT" ]]; then
+        # The registered root, also for a PR of its home repository.
+        _ciw_name="$(ci_wait_project_of_root "$ROOT_DIR" "$PJ_PROJECT_ROOT" 2>/dev/null)" || _ciw_name=""
     fi
     if [[ -n "$_ciw_name" ]]; then
         _ciw_kind=project

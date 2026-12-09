@@ -6,7 +6,7 @@
 #   ./worktree_create.sh --issue <number> --type workspace|project [--branch <name>] [--plan-file <path>]
 #   ./worktree_create.sh --issue <owner/repo#N> --type project --layer <l> --package-repos <a,b> [--base <branch>]
 #   ./worktree_create.sh --skill <name> --type workspace
-#   ./worktree_create.sh --skill onboard-project --type project --project <name>
+#   ./worktree_create.sh --skill <name> --type project --project <name>
 #
 # Worktree Types:
 #   workspace - For infrastructure work (.agent/, docs/, skills/)
@@ -21,13 +21,24 @@
 #               Draft PRs target the project repo (-R <project-remote>)
 #
 # Skill worktrees (--skill, no issue): branch skill/<name>-<timestamp>.
-# Each allowlisted skill has one type: research and inspiration-tracker
-# --type workspace, onboard-project --type project.
-# With --type project (onboard-project, for a project that uses no
-# issues, #332), the worktree is of the project root's own repository
-# alone: the adapter's worktree_repos manifest is keyed to an issue, so it
-# is not asked, and a root that is not the top of a git repository is
-# refused.
+# Types per skill (skill_worktree_types): research and inspiration-tracker
+# take --type workspace for the workspace and --type project for a project
+# (issue 728); onboard-project takes --type project only.
+# With --type project the worktree is of one repository alone, the
+# adapter's worktree_repos manifest being keyed to an issue, so it is not
+# asked: for onboard-project (a project that uses no issues, #332) the
+# project root's own repository, and a root that is not the top of a git
+# repository is refused; for research and inspiration-tracker the
+# project's home repository (records_home_root, issue 726: the root's own
+# repository when the root is one and home_repo names no other), so a
+# root that is not a git repository works when home_repo is set, and a
+# refusal of the home lookup (naming home_repo) stops creation before
+# anything is made. The origin, its GitHub slug and the draft PR's target
+# are then the home repository's; the worktree still goes under the
+# root's worktrees/ (or worktrees=), named by the project, so
+# worktree_enter.sh and worktree_remove.sh --skill find it as before, and
+# the root's own exclusion of that folder (wt_ensure_exclusion) is
+# unchanged.
 #
 # Checks before anything is made: a project root need only be a directory,
 # but each repo the worktree is made of must be the top of a git repository
@@ -225,7 +236,8 @@ done
 unset _arg
 
 # Skills allowed to create worktrees without a GitHub issue: ALLOWED_SKILLS,
-# is_allowed_skill and skill_worktree_type come from _worktree_helpers.sh
+# is_allowed_skill, skill_worktree_types, skill_worktree_type_ok and
+# skill_uses_home_repo come from _worktree_helpers.sh
 # (the one list, shared with merge_pr.sh's skill-branch classifier, issue 478).
 
 show_usage() {
@@ -271,6 +283,7 @@ show_usage() {
     echo "  $0 --issue 123 --type workspace"
     echo "  $0 --issue 123 --type project --workflow collaborative"
     echo "  $0 --skill research --type workspace"
+    echo "  $0 --skill research --type project --project <name>"
     echo "  WT=\$($0 --issue 123 --type workspace --print-path-only)"
 }
 
@@ -463,8 +476,8 @@ if [ "$WORKTREE_TYPE" != "workspace" ] && [ "$WORKTREE_TYPE" != "project" ]; the
     echo "Error: --type must be 'workspace' or 'project'"
     exit 1
 fi
-if [ -n "$SKILL_NAME" ] && [ "$WORKTREE_TYPE" != "$(skill_worktree_type "$SKILL_NAME")" ]; then
-    echo "Error: --skill $SKILL_NAME is for --type $(skill_worktree_type "$SKILL_NAME") worktrees, not --type $WORKTREE_TYPE"
+if [ -n "$SKILL_NAME" ] && ! skill_worktree_type_ok "$SKILL_NAME" "$WORKTREE_TYPE"; then
+    echo "Error: --skill $SKILL_NAME is for --type $(skill_worktree_types "$SKILL_NAME" | sed 's/ / or --type /g') worktrees, not --type $WORKTREE_TYPE"
     exit 1
 fi
 
@@ -718,6 +731,29 @@ wf_progress_gate() {
 }
 PROGRESS_FILE=""
 
+# The repository a research or inspiration-tracker project worktree is of
+# (issue 728): the project's home repository, resolved now, before the
+# issue lookup and any gh call, so a refusal (naming home_repo) leaves
+# nothing behind. Asked from the calling directory when it is under the
+# root and of the root's own project, so a root of several distros answers
+# for the caller's distro (from the root itself the adapter refuses, and so
+# does the lookup), else from the root (wt_home_lookup_dir). Every other
+# project worktree reads the root (PROJECT_GIT_DIR is
+# PROJECT_DIR): its origin, slug and repository.
+SKILL_HOME=""
+PROJECT_GIT_DIR="${PROJECT_DIR:-}"
+if [ "$WORKTREE_TYPE" == "project" ] && [ -n "$SKILL_NAME" ] && skill_uses_home_repo "$SKILL_NAME"; then
+    # shellcheck source=_resolve_work_plans_dir.sh
+    source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+    _SH_FROM="$(wt_home_lookup_dir "$PROJECT_DIR" "$CALLER_DIR")"
+    if ! SKILL_HOME="$(records_home_root "$_SH_FROM")" || [ -z "$SKILL_HOME" ]; then
+        echo "Error: --skill $SKILL_NAME --type project makes a worktree of the project's home repository, and the home lookup for '$PROJECT_NAME' refused (above). Nothing was made."
+        exit 1
+    fi
+    PROJECT_GIT_DIR="$SKILL_HOME"
+    unset _SH_FROM
+fi
+
 # A project root that is not a git repository (issue 503): its repositories
 # are resolved and checked now, before the issue lookup and any gh call, so
 # a single-repository project (its one repository is the root) is refused
@@ -725,7 +761,9 @@ PROGRESS_FILE=""
 # since no repository of the root names the issue's.
 REPO_LINES=""
 ROOT_NOT_GIT=false
-if [ "$WORKTREE_TYPE" == "project" ] && ! git -C "$PROJECT_DIR" rev-parse --git-dir &>/dev/null; then
+# A skill worktree of the home repository reads that repository instead, a
+# git repository whenever the lookup answered: ROOT_NOT_GIT is false then.
+if [ "$WORKTREE_TYPE" == "project" ] && ! git -C "$PROJECT_GIT_DIR" rev-parse --git-dir &>/dev/null; then
     ROOT_NOT_GIT=true
     if [ -z "$SKILL_NAME" ]; then
         resolve_worktree_repos
@@ -736,8 +774,8 @@ fi
 if [ -z "$REPO_SLUG" ]; then
     REMOTE_URL=""
 
-    if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_DIR" ]; then
-        REMOTE_URL=$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || echo "")
+    if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_GIT_DIR" ]; then
+        REMOTE_URL=$(git -C "$PROJECT_GIT_DIR" remote get-url origin 2>/dev/null || echo "")
     fi
 
     if [ -n "$PROJECT_NAME" ]; then
@@ -770,8 +808,8 @@ if [ -z "$REPO_SLUG" ]; then
 else
     # --repo-slug given; still auto-detect GH_REPO_SLUG for gh CLI
     GH_REPO_SLUG=""
-    if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_DIR" ]; then
-        _URL=$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || echo "")
+    if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_GIT_DIR" ]; then
+        _URL=$(git -C "$PROJECT_GIT_DIR" remote get-url origin 2>/dev/null || echo "")
         GH_REPO_SLUG=$(extract_gh_slug "$_URL")
     elif git -C "$ROOT_DIR" remote get-url origin &>/dev/null; then
         _URL=$(git -C "$ROOT_DIR" remote get-url origin)
@@ -781,9 +819,11 @@ else
 fi
 
 # --- Determine project GH slug for PR targeting ---
+# The home repository's for a research or inspiration-tracker worktree
+# (PROJECT_GIT_DIR), so its draft PR goes there.
 PROJECT_GH_SLUG=""
-if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_DIR" ]; then
-    _PROJ_URL=$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || echo "")
+if [ "$WORKTREE_TYPE" == "project" ] && [ -d "$PROJECT_GIT_DIR" ]; then
+    _PROJ_URL=$(git -C "$PROJECT_GIT_DIR" remote get-url origin 2>/dev/null || echo "")
     PROJECT_GH_SLUG=$(extract_gh_slug "$_PROJ_URL")
 fi
 
@@ -908,14 +948,22 @@ fi
 # that itself, and never checks the project type.
 if [ "$WORKTREE_TYPE" == "project" ] && [ -n "$SKILL_NAME" ]; then
     # A skill worktree has no issue to key the manifest to: it is a
-    # worktree of the project root's own repository, on the skill branch.
-    _SK_TOP="$(git -C "$PROJECT_DIR" rev-parse --show-toplevel 2>/dev/null)" || _SK_TOP=""
+    # worktree of one repository, on the skill branch: the project root's
+    # own (onboard-project), or the home repository (research,
+    # inspiration-tracker; PROJECT_GIT_DIR, which the lookup already
+    # checked to be a repository's top). The one "." entry writes no
+    # .worktree-repos: the worktree itself names its repository.
+    _SK_TOP="$(git -C "$PROJECT_GIT_DIR" rev-parse --show-toplevel 2>/dev/null)" || _SK_TOP=""
     _SK_TOP="$(cd "$_SK_TOP" 2>/dev/null && pwd -P)" || _SK_TOP=""
-    if [ -z "$_SK_TOP" ] || [ "$_SK_TOP" != "$(cd "$PROJECT_DIR" && pwd -P)" ]; then
-        echo "Error: a skill worktree of a project is a worktree of its root's own repository, and $PROJECT_DIR is not the top of one"
+    if [ -z "$_SK_TOP" ] || [ "$_SK_TOP" != "$(cd "$PROJECT_GIT_DIR" && pwd -P)" ]; then
+        if [ -n "$SKILL_HOME" ]; then
+            echo "Error: a --skill $SKILL_NAME worktree of a project is a worktree of its home repository, and $PROJECT_GIT_DIR is not the top of one"
+        else
+            echo "Error: a skill worktree of a project is a worktree of its root's own repository, and $PROJECT_DIR is not the top of one"
+        fi
         exit 1
     fi
-    REPO_LINES="$(printf '%s\t.\t%s' "$PROJECT_DIR" "$BRANCH_NAME")"
+    REPO_LINES="$(printf '%s\t.\t%s' "$PROJECT_GIT_DIR" "$BRANCH_NAME")"
     unset _SK_TOP
 elif [ "$WORKTREE_TYPE" == "project" ]; then
     # Already resolved, before the issue lookup, for a root that is not a

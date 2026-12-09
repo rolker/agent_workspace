@@ -166,6 +166,30 @@ if [ -z "$GH_REPO" ]; then
         _REPO_OK=true
     fi
 
+    # A registered project's home repository (records_home_root, issue 726)
+    # that is not itself a registered root (issue 728): research and
+    # inspiration-tracker push a project's digest from a worktree of it.
+    # Accepted when the repository's main checkout is the home repository
+    # the lookup names when asked from that checkout (a root of several
+    # distros answers there for that distro). A scratch clone under a root
+    # is no project's home, so it is still refused.
+    if [ "$_REPO_OK" = false ]; then
+        _HOME_COMMON="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+        _HOME_COMMON="$( [ -n "$_HOME_COMMON" ] && cd "$_HOME_COMMON" 2>/dev/null && pwd -P || true)"
+        if [ -n "$_HOME_COMMON" ] && [ "$(basename "$_HOME_COMMON")" = ".git" ]; then
+            _HOME_MAIN="$(dirname "$_HOME_COMMON")"
+            # shellcheck source=_resolve_work_plans_dir.sh
+            source "$_UT_SCRIPT_DIR/_resolve_work_plans_dir.sh"
+            _HOME_OWNER="$(records_owner "$_HOME_MAIN" 2>/dev/null || true)"
+            if [ "${_HOME_OWNER%%$'\t'*}" = project ] \
+                && _HOME_ROOT="$(records_home_root "$_HOME_MAIN" 2>/dev/null)" \
+                && [ -n "$_HOME_ROOT" ] \
+                && [ "$(cd "$_HOME_ROOT" 2>/dev/null && pwd -P)" = "$_HOME_MAIN" ]; then
+                _REPO_OK=true
+            fi
+        fi
+    fi
+
     if [ "$_REPO_OK" = false ]; then
         echo "❌ Error: gh would target '${_CURRENT_SLUG}', which is not the workspace or project repo." >&2
         echo "   Workspace repo: ${_WS_SLUG:-<not detected>}" >&2

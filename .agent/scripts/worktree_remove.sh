@@ -13,7 +13,10 @@
 # be a linked single-repository git worktree (its own top folder, not a main
 # checkout, not a package worktree's container or one of its entries) of
 # the repository --type names: the workspace checkout, or the project's own
-# repository (--project picks it when several are registered).
+# repository (--project picks it when several are registered), or, for
+# --type project, the project's home repository (records_home_root, issue
+# 726) when that is another checkout, where research and
+# inspiration-tracker make a project's skill worktree (issue 728).
 #
 # Examples:
 #   ./worktree_remove.sh --issue 123 --type workspace
@@ -325,9 +328,46 @@ if [ -n "$PATH_ARG" ]; then
         echo "Error: could not resolve the project repository for --path '$PATH_ARG'${PROJECT_REPO:+ (--project $PROJECT_REPO)}"
         exit 1
     fi
-    _p_want="$(git -C "$_p_repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-    _p_want="$( [ -n "$_p_want" ] && cd "$_p_want" 2>/dev/null && pwd -P || true)"
+    # The repository is the one whose top _p_repo is: a project root that
+    # is a plain folder inside an enclosing repository (the workspace's, for
+    # a root inside the workspace tree) has none of its own, and the
+    # enclosing one's worktrees are not its.
+    _p_want=""
+    _p_top="$(git -C "$_p_repo" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [ -n "$_p_top" ] && [ "$(cd "$_p_top" 2>/dev/null && pwd -P)" = "$(cd "$_p_repo" 2>/dev/null && pwd -P)" ]; then
+        _p_want="$(git -C "$_p_repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+        _p_want="$( [ -n "$_p_want" ] && cd "$_p_want" 2>/dev/null && pwd -P || true)"
+    fi
     _p_have="$(cd "$_p_common" 2>/dev/null && pwd -P || true)"
+    # Not the root's own repository: for --type project, the project's home
+    # repository may be another checkout (issue 728). Its lookup is asked
+    # from the root, then from the worktree's own main checkout when that
+    # lies under the root and is of its project (wt_home_lookup_dir): a
+    # root of several distros refuses the lookup from the root itself and
+    # answers from inside a distro's folder, and the home is always a main
+    # checkout under the root (records_home_root).
+    # A refusal of both leaves the path refused below.
+    if [ "$WORKTREE_TYPE" = "project" ] && { [ -z "$_p_want" ] || [ "$_p_have" != "$_p_want" ]; }; then
+        # shellcheck source=_resolve_work_plans_dir.sh
+        source "$SCRIPT_DIR/_resolve_work_plans_dir.sh"
+        _p_froms=("$_p_repo")
+        if [ "$(basename "$_p_have")" = ".git" ]; then
+            _p_main="$(wt_home_lookup_dir "$_p_repo" "$(dirname "$_p_have")")"
+            [ "$_p_main" = "$_p_repo" ] || _p_froms+=("$_p_main")
+        fi
+        for _p_from in "${_p_froms[@]}"; do
+            if _p_home="$(records_home_root "$_p_from" 2>/dev/null)" && [ -n "$_p_home" ]; then
+                _p_home_want="$(git -C "$_p_home" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+                _p_home_want="$( [ -n "$_p_home_want" ] && cd "$_p_home_want" 2>/dev/null && pwd -P || true)"
+                if [ -n "$_p_home_want" ] && [ "$_p_have" = "$_p_home_want" ]; then
+                    _p_want="$_p_home_want"
+                    _p_repo="$_p_home"
+                    break
+                fi
+            fi
+        done
+        unset _p_home _p_home_want _p_froms _p_from _p_main
+    fi
     if [ -z "$_p_want" ] || [ "$_p_have" != "$_p_want" ]; then
         echo "Error: --path '$PATH_ARG' is not a worktree of the $WORKTREE_TYPE repository ($_p_repo)"
         exit 1
@@ -341,7 +381,24 @@ fi
 if [ -n "$PATH_ARG" ]; then
     :
 elif [ -n "$SKILL_NAME" ]; then
-    if [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_skill "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG"); then
+    # A research or inspiration-tracker project worktree is taken only from
+    # the home repository the caller's directory resolves to
+    # (wt_find_skill_worktree, issue 728): a root of several distros keeps
+    # every distro's in one worktrees folder, and another distro's is never
+    # removed for it.
+    _sk_root=""
+    if [ "$WORKTREE_TYPE" = "project" ] && [ -n "$PROJECT_REPO" ]; then
+        _sk_root="$(wt_resolve_project_repo_root "$ROOT_DIR" "$PROJECT_REPO" 2>/dev/null)" || _sk_root=""
+    fi
+    _sk_rc=0
+    if [ -n "$NEW_BASE" ]; then
+        FOUND=$(wt_find_skill_worktree "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG" "$WORKTREE_TYPE" "$_sk_root" "$PWD") || _sk_rc=$?
+    else
+        _sk_rc=1
+    fi
+    if [ "$_sk_rc" -eq 2 ]; then
+        exit 1
+    elif [ "$_sk_rc" -eq 0 ]; then
         WORKTREE_DIR="$FOUND"
     else
         echo "Error: No $WORKTREE_TYPE worktree found for skill '$SKILL_NAME'"

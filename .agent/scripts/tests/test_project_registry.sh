@@ -937,17 +937,14 @@ test_worktree_create_skill_project() {
     assert_eq "remove --skill exit 0" "0" "$rc"
     assert_eq "the worktree is gone" "no" "$([ -d "$wtp" ] && echo yes || echo no)"
 
-    echo "TEST: worktree_create --skill: a skill not on the allowlist is refused; a root that is not the top of a repo is refused"
+    echo "TEST: worktree_create --skill: a skill not on the allowlist is refused; onboard-project is project-only; a root that is not the top of a repo is refused"
     rc=0
     out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/worktree_create.sh" --skill plan-task --type project --project alpha 2>&1)" || rc=$?
     assert_eq "plan-task: exit 1" "1" "$rc"
     assert_contains "says the allowlist" "is not in the allowlist" "$out"
-    rc=0
-    out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" \
-        "$sb/.agent/scripts/worktree_create.sh" --skill research --type project --project alpha 2>&1)" || rc=$?
-    assert_eq "research --type project: exit 1" "1" "$rc"
-    assert_contains "says research is for workspace worktrees" "--skill research is for --type workspace worktrees, not --type project" "$out"
+    # research takes --type project too since issue 728 (its cases are in
+    # test_worktree_create.sh); onboard-project is still project-only.
     rc=0
     out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" \
         "$sb/.agent/scripts/worktree_create.sh" --skill onboard-project --type workspace 2>&1)" || rc=$?

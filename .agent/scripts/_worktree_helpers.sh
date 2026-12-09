@@ -7,9 +7,11 @@
 #   source "$SCRIPT_DIR/_worktree_helpers.sh"
 #
 # Sources _project_registry.sh. Holds the skill worktree allowlist
-# (is_allowed_skill, skill_worktree_type), wt_main_root (the main checkout
+# (is_allowed_skill, skill_worktree_types, skill_worktree_type_ok,
+# skill_uses_home_repo, wt_home_lookup_dir), wt_main_root (the main checkout
 # git names for a script's location, issue 585), worktree lookup
-# (find_worktree, find_worktree_by_issue, find_worktree_by_skill), the
+# (find_worktree, find_worktree_by_issue, find_worktree_by_skill,
+# wt_find_skill_worktree), the
 # .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
 # wt_set_manifest_base, wt_is_package_worktree), branch checks and bounded
 # fetches (wt_valid_branch_name, wt_check_named_base, wt_fetch_named_branch,
@@ -31,13 +33,64 @@ unset _WT_HELPERS_DIR
 # merge_pr.sh takes a skill/<name>-... branch as a skill PR only for a name
 # on it (issue 478), so a hand-named skill branch is not merged as one.
 ALLOWED_SKILLS=("research" "inspiration-tracker" "onboard-project")
-# The one worktree type each is for: the living-document skills keep
-# workspace documents; onboard-project changes a project's repository.
-skill_worktree_type() {
+# The worktree types each is for (issue 728): research and
+# inspiration-tracker keep the documents of the root they run for, so they
+# make workspace worktrees for the workspace and project worktrees for a
+# project; onboard-project changes a project's repository only.
+# skill_worktree_types <name>: the types, space-separated, for messages.
+skill_worktree_types() {
     case "$1" in
         onboard-project) echo project ;;
-        *) echo workspace ;;
+        *) echo "workspace project" ;;
     esac
+}
+# skill_worktree_type_ok <name> <type>: succeeds when <name> makes <type>
+# worktrees.
+skill_worktree_type_ok() {
+    case " $(skill_worktree_types "$1") " in
+        *" $2 "*) return 0 ;;
+    esac
+    return 1
+}
+# skill_uses_home_repo <name>: succeeds for a skill whose project worktree
+# is of the project's home repository (records_home_root, issue 726; the
+# root's own repository when the root is one and home_repo names no
+# other), issue 728: research and inspiration-tracker, whose digests are
+# project-wide records. onboard-project's is always of the root's own
+# repository.
+skill_uses_home_repo() {
+    case "$1" in
+        research|inspiration-tracker) return 0 ;;
+    esac
+    return 1
+}
+# wt_home_lookup_dir <root> <caller dir>: the directory a project's home
+# lookup (records_home_root) is asked from, printed: the caller's directory
+# when it is under <root> and belongs to <root>'s own project (a root of
+# several distros answers for the caller's distro there; from the root
+# itself the lookup refuses), else <root>. A caller inside a separately
+# registered project under <root> gets <root>, so an explicit --project
+# naming the outer root keeps its answer (issue 728). Needs records_owner
+# (_resolve_work_plans_dir.sh) loaded.
+wt_home_lookup_dir() {
+    local root="$1" caller="$2" rootp callerp owner opath
+    rootp="$(cd "$root" 2>/dev/null && pwd -P)" || rootp=""
+    callerp="$(cd "$caller" 2>/dev/null && pwd -P)" || callerp=""
+    if [ -n "$rootp" ] && [ -n "$callerp" ]; then
+        case "$callerp/" in
+            "$rootp"/*)
+                owner="$(records_owner "$callerp" 2>/dev/null)" || owner=""
+                if [ "${owner%%$'\t'*}" = project ]; then
+                    opath="$(cut -f4 <<< "$owner")"
+                    if [ "$(cd "$opath" 2>/dev/null && pwd -P)" = "$rootp" ]; then
+                        printf '%s\n' "$caller"
+                        return 0
+                    fi
+                fi
+                ;;
+        esac
+    fi
+    printf '%s\n' "$root"
 }
 # is_allowed_skill <name>: succeeds when <name> is on ALLOWED_SKILLS.
 is_allowed_skill() {
@@ -1050,14 +1103,26 @@ _wt_add_repo() {
     return 1
 }
 
+# _wt_common_dir <path>: the physical git common dir of the checkout at
+# <path> (the repository it is a worktree of), printed; empty when git
+# cannot tell.
+_wt_common_dir() {
+    local d
+    d="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+    [ -n "$d" ] && (cd "$d" 2>/dev/null && pwd -P) || true
+}
+
 # Find the most recent skill worktree matching a skill name.
 # Skill worktree dirs are named: skill-{REPO_SLUG}-{SKILL}-{TIMESTAMP}
-# Usage: path=$(find_worktree_by_skill "$base_dir" "$skill_name" ["$repo_slug"])
-# Optional repo_slug filters to a specific repository.
+# Usage: path=$(find_worktree_by_skill "$base_dir" "$skill_name" ["$repo_slug"] ["$common_dir"])
+# Optional repo_slug filters to a specific repository. Optional common_dir
+# (a physical git common dir) keeps only the worktrees of that repository
+# (wt_find_skill_worktree, issue 728).
 find_worktree_by_skill() {
     local base_dir="$1"
     local skill="$2"
     local repo_slug="${3:-}"
+    local want_common="${4:-}"
 
     local matches=()
     # Use an array for the glob to avoid word-splitting issues
@@ -1070,6 +1135,9 @@ find_worktree_by_skill() {
     for path in "${glob_patterns[@]}"; do
         # When glob doesn't match, bash returns the literal pattern
         if [ -d "$path" ]; then
+            if [ -n "$want_common" ] && [ "$(_wt_common_dir "$path")" != "$want_common" ]; then
+                continue
+            fi
             matches+=( "$path" )
         fi
     done
@@ -1098,4 +1166,75 @@ find_worktree_by_skill() {
 
     echo "$latest_path"
     return 0
+}
+
+# wt_find_skill_worktree <base_dir> <skill> <repo_slug> <type> <root> <caller dir>:
+# the skill worktree worktree_enter.sh and worktree_remove.sh --skill act
+# on, printed. A research or inspiration-tracker project worktree is of
+# the project's home repository, and a root of several distros has one
+# home per distro, each with worktrees in the one worktrees folder (issue
+# 728): the newest skill-<project>-<skill>-* folder could be another
+# distro's. So only the worktrees of the home that worktree_create.sh
+# would use from <caller dir> are taken (wt_home_lookup_dir, then
+# records_home_root). When that lookup refuses (asked from the root of
+# several distros itself), the worktrees found are taken only when they
+# are all of one repository; worktrees of several repositories are
+# refused (exit 2, naming each and the lookup's error), never guessed. A
+# worktree git cannot read counts as a repository of its own.
+# Every other skill and type is find_worktree_by_skill's answer as before.
+# Exit 1: none found.
+wt_find_skill_worktree() {
+    local base="$1" skill="$2" slug="$3" type="$4" root="$5" caller="$6"
+    if [ "$type" != project ] || [ -z "$root" ] || ! skill_uses_home_repo "$skill"; then
+        find_worktree_by_skill "$base" "$skill" "$slug"
+        return
+    fi
+    local helpers_dir home errf err want path c commons="" n=0 listing=""
+    helpers_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    errf="$(mktemp)" || return 1
+    # A subshell: worktree_enter.sh is sourced into the caller's shell, so
+    # the lookup's helpers are not left behind there.
+    if home="$( source "$helpers_dir/_resolve_work_plans_dir.sh" \
+            && records_home_root "$(wt_home_lookup_dir "$root" "$caller")" 2>"$errf")" \
+        && [ -n "$home" ]; then
+        rm -f "$errf"
+        want="$(_wt_common_dir "$home")"
+        if [ -z "$want" ]; then
+            echo "Error: git cannot read the project's home repository $home" >&2
+            return 2
+        fi
+        find_worktree_by_skill "$base" "$skill" "$slug" "$want"
+        return
+    fi
+    err="$(cat "$errf")"
+    rm -f "$errf"
+    local -a glob_patterns
+    if [ -n "$slug" ]; then
+        glob_patterns=( "$base"/skill-"${slug}"-"${skill}"-* )
+    else
+        glob_patterns=( "$base"/skill-*-"${skill}"-* )
+    fi
+    for path in "${glob_patterns[@]}"; do
+        [ -d "$path" ] || continue
+        c="$(_wt_common_dir "$path")"
+        listing="$listing"$'\n'"    $path (${c:-repository unknown})"
+        # A worktree git cannot read counts as a repository of its own
+        # (a sentinel no common dir can equal), so it is never taken for
+        # another candidate's repository and the refusal is not skipped.
+        [ -n "$c" ] || c="?unreadable:$path"
+        case $'\n'"$commons"$'\n' in
+            *$'\n'"$c"$'\n'*) ;;
+            *) commons="$commons${commons:+$'\n'}$c"; n=$((n + 1)) ;;
+        esac
+    done
+    if [ "$n" -gt 1 ]; then
+        {
+            echo "Error: the $skill worktrees of this project are of $n repositories, and the project's home"
+            echo "  repository could not be resolved from here, so which one is meant cannot be told:$listing"
+            sed 's/^/    /' <<< "$err"
+            echo "  Run from inside the distro (or home repository) whose worktree is meant, or use --path."
+        } >&2
+        return 2
+    fi
+    find_worktree_by_skill "$base" "$skill" "$slug"
 }

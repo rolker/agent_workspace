@@ -3897,7 +3897,10 @@ for cw_proj in 'ci_wait=sometimes' 'ci_wait=never'; do
         if [[ $rc -eq 2 ]] && ! merged_called "$sb" && [[ "$tip_after" == "$tip_before" ]] \
             && [[ "$out" != *"Roadmap updated"* ]] \
             && [[ "$out" == *"$sb/.agent/projects.d/proj_x"* ]] \
-            && [[ "$out" == *"Allowed values: wait (the default) or never"*"Nothing was pushed or merged."* ]]; then
+            && [[ "$out" == *"is invalid (run: project_setting.sh check proj_x)"*"Nothing was pushed or merged."* ]]; then
+            # The project's home lookup reads the same settings file first
+            # (issue 728); with the PR found in the root's own repository
+            # it stops on it, before Step 1.
             pass "(cw-project-bad) project PR, invalid ci_wait: exit 2 before Step 1, project origin unchanged, no merge"
         else
             fail "(cw-project-bad) (rc=$rc out=${out:0:700})"

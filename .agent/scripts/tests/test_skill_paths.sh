@@ -168,7 +168,7 @@ fi
 # typo in the field name would silently drop a skill from the user tier.
 for name in start-task plan-task review-plan review-code triage-reviews \
             test-engineering sitrep run-issue review-issue address-findings \
-            orchestrator research brainstorm; do
+            orchestrator research brainstorm inspiration-tracker; do
     f="$SKILLS/$name/SKILL.md"
     [[ -f "$f" ]] || { fail "expected skill is missing: $name"; continue; }
     [[ "$(scope_of "$f")" == "both" ]] \
@@ -1278,16 +1278,19 @@ else
 fi
 
 # --- research runs in a project session (#331) --------------------------
-# The default scope comes from session_root.sh; a project digest needs a
-# project issue (no --skill research --type project); a workspace-digest
-# write from a project session hands back through capture.sh; and the
-# project lessons (rules check, generic queries, pending sources) stay.
+# The default scope comes from session_root.sh; a project digest goes to the
+# project's home repository through a --skill research --type project
+# worktree, and to the inbox only when the home lookup refuses (#728); a
+# workspace-digest write from a project session hands back through
+# capture.sh; and the project lessons (rules check, generic queries, pending
+# sources) stay.
 RES="$SKILLS/research/SKILL.md"
 has "$RES" "research: default scope from the session root" \
     '"$WS_ROOT/.agent/scripts/session_root.sh"' \
     "No \`--scope\` means the digest of the session's root"
-has "$RES" "research: --skill research is for workspace worktrees only" \
-    '`--skill research` is for workspace worktrees only: `worktree_create.sh` rejects `--skill research --type project`'
+has "$RES" "research: a project digest goes through a --skill research project worktree of the home repository (#728)" \
+    '"$WS_ROOT/.agent/scripts/worktree_create.sh" --skill research --type project' \
+    '`.agents/workspace-context/research_digest.md` in the project'"'"'s home repository'
 has "$RES" "research: a workspace-digest write from a project session hands back" \
     'a workspace-digest **write** from a project session does not create a workspace worktree' \
     "cat > \"\$f\" <<'RESEARCH_TEXT_END' research for the workspace digest:" \
@@ -1313,24 +1316,101 @@ has "$RES" "research: hand-back snippets keep the script's exit status and check
     'git push -u origin HEAD && \'
 has "$RES" "research: the worktree path is carried, not a sourced cd" \
     '"$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill research --type workspace --print-path' \
-    '"$WS_ROOT/.agent/scripts/worktree_enter.sh" --issue <N> --type project --print-path' \
+    '"$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill research --type project --print-path' \
     'chain every command after `cd "<worktree path>" &&`'
 has "$RES" "research: the digest commit sources the identity in its own chain" \
-    'source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \ git add <digest path> && \ git commit'
+    'source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \ git add "<digest path>" && \'
+has "$RES" "research: a project-repository commit checks every staged file and the message for private sources (#728)" \
+    'git add "<digest path>" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
+has "$RES" "research: a run ends with a summary for the owner, private-drawn text never committed (#728)" \
+    '### End-of-run summary' \
+    'what is new since the last run, and what it means for the root'"'"'s work' \
+    'It is never committed, and never put in a pull request, an issue or a comment.'
 has "$RES" "research: adding research hands back after the survey, instead of steps 5 to 8" \
     'run steps 2 to 4 (step 4 against `$WS_ROOT/.agent/knowledge/research_digest.md` for the workspace digest), then hand the drafted entry back instead of steps 5 to 8'
 has "$RES" "research: an ingest hand-back follows Project rules and checks the digest first" \
     'Before handing back, follow Project rules for the hand-back text and check the target digest for related entries'
-has "$RES" "research: a project root that is not a git repository has no project digest" \
-    'such a project has no project digest: do not pick one of its clones' \
-    '`research for the <project> project digest (root is not a git repository):`'
+has "$RES" "research: a project with no home repository hands the entry back to the inbox (#728)" \
+    'never pick one of the clones by hand' \
+    '`research for the <project> project digest (no home repository):`'
 has "$RES" "research: ingest decides the scope before setting anything up" \
     'Decide the scope before anything is set up' \
     'a workspace-digest write from a project session hands back (see Scope) and stops here'
 has "$RES" "research: a workspace refresh from a project session hands back" \
     'A refresh of the workspace digest from a project session reads and re-surveys but writes nothing'
 has "$RES" "research: the PR is opened through the signing wrapper" \
-    '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --title' '`Closes #<N>` for a project digest'
+    '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --title' 'A `--skill research` worktree, workspace or project, has no issue, so the body names none.'
+# --- inspiration-tracker runs for every root (#728) ----------------------
+# The root comes from session_root.sh; the skill worktree is of the root's
+# type, a project's in its home repository; records go to the root's
+# <records> folder; a project-repository commit checks the staged files and
+# the message for private sources; the PR goes through the signing wrapper;
+# and a run ends with a summary for the owner.
+TRK="$SKILLS/inspiration-tracker/SKILL.md"
+has "$TRK" "inspiration-tracker: the root comes from session_root.sh" \
+    '"$WS_ROOT/.agent/scripts/session_root.sh"'
+has "$TRK" "inspiration-tracker: a skill worktree per root, a project's of its home repository" \
+    '"$WS_ROOT/.agent/scripts/worktree_create.sh" --skill inspiration-tracker --type workspace' \
+    '"$WS_ROOT/.agent/scripts/worktree_create.sh" --skill inspiration-tracker --type project' \
+    '| project | `--skill inspiration-tracker --type project`, of the project'"'"'s home repository | `.agents/workspace-context/` |'
+has "$TRK" "inspiration-tracker: private-folder calls name the root" \
+    '"$WS_ROOT/.agent/scripts/private_folder.sh" is-private --dir "<root>" "<name>"'
+has "$TRK" "inspiration-tracker: commits check every staged file and the message for private sources" \
+    'git add <files> && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" && \ "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \ git commit -F "$m"; rc=$?'
+has "$TRK" "inspiration-tracker: the PR goes through the signing wrapper" \
+    '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --title "Update inspiration digest: <name>" --body-file "$b"'
+has "$TRK" "inspiration-tracker: a run ends with a summary for the owner, private-drawn text never committed" \
+    '### 12. End-of-run summary' \
+    'It is never committed, and never put in a pull request, an issue or a comment.'
+has "$TRK" "inspiration-tracker: shared public clones are keyed by the entry's repository and checked against it (#728)" \
+    'CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"' \
+    'if [ "$HAVE" != "$REPO" ]; then' \
+    'never by `<name>`'
+# The clone's origin is read by extract_gh_slug, whose host is anchored:
+# an unanchored strip through 'github.com[:/]' let notgithub.com/org/repo
+# pass as org/repo before the fetch and reset (#728).
+has "$TRK" "inspiration-tracker: a shared clone's origin is read with the anchored extract_gh_slug (#728)" \
+    'source "$WS_ROOT/.agent/scripts/_issue_helpers.sh" # extract_gh_slug' \
+    'HAVE=$(extract_gh_slug "$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null)")'
+if grep -nF 'github\.com[:/]' "$TRK" >/dev/null; then
+    fail "inspiration-tracker still strips an origin through an unanchored github.com[:/]"
+else
+    pass "inspiration-tracker strips no origin through an unanchored host"
+fi
+_slug_of() { (source "$WS_ROOT/.agent/scripts/_issue_helpers.sh" && extract_gh_slug "$1"); }
+for _u in https://notgithub.com/org/repo.git git@notgithub.com:org/repo.git https://github.com.evil.example/org/repo; do
+    if [ -z "$(_slug_of "$_u")" ]; then
+        pass "extract_gh_slug gives no slug for $_u"
+    else
+        fail "extract_gh_slug gives '$(_slug_of "$_u")' for $_u"
+    fi
+done
+for _u in https://github.com/org/repo.git git@github.com:org/repo.git; do
+    if [ "$(_slug_of "$_u")" = org/repo ]; then
+        pass "extract_gh_slug gives org/repo for $_u"
+    else
+        fail "extract_gh_slug gives '$(_slug_of "$_u")' for $_u"
+    fi
+done
+unset _u
+if grep -nF 'scratchpad/inspiration/<name>' "$TRK" >/dev/null; then
+    fail "inspiration-tracker still keys a shared clone by <name>"
+else
+    pass "inspiration-tracker keys no shared clone by <name>"
+fi
+# The check runs on every staged file (git commit commits the whole index),
+# never on named files only (#728).
+if grep -nE 'check_private_sources\.sh" <' "$RES" "$TRK" >/dev/null; then
+    fail "research or inspiration-tracker checks only named files before a commit"
+else
+    pass "research and inspiration-tracker check every staged file before a commit"
+fi
+if grep -nE '^[[:space:]]*gh pr create' "$TRK" >/dev/null; then
+    fail "inspiration-tracker still opens its PR with a bare gh pr create"
+else
+    pass "inspiration-tracker opens no PR with a bare gh pr create"
+fi
+
 # The one sentence that names it (to say why not) is filtered out by
 # itself, so a real command on any other line still fails.
 bare_fill="$(grep -nF 'gh pr create --fill' "$RES" 2>/dev/null \
