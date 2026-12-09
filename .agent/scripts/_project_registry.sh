@@ -37,6 +37,13 @@
 #                              ([a-z0-9_]+, the same rule ros2_colcon applies)
 #     default_instance=<name>  parent lines only: the instance used when the
 #                              parent is selected without --project
+#     private_folder=<path>    parent lines only: the parent root's private
+#                              research folder (issue 729; a parent has no
+#                              .agent/projects.d file, so its per-machine
+#                              setting is on its line). An absolute path or
+#                              one starting with ~/, kept as written;
+#                              private_folder.sh reads it. A project sets
+#                              its own in .agent/projects.d/<name>.
 #
 # See .agent/projects.local.example for a commented template.
 #
@@ -170,6 +177,15 @@
 #                           background_checks.sh (the runner), so every type
 #                           reads it; a parent root's file is not read (its
 #                           instances are the roots checks run for).
+#     private_folder        where this root's private research folder is
+#                           (issue 729): an absolute path, or one starting
+#                           with ~/ (a relative path is refused). Unset:
+#                           ~/.local/share/agent_workspace/private/<name>/.
+#                           Read by private_folder.sh (the research and
+#                           inspiration-tracker skills), so every type
+#                           reads it; a parent root's file is not read (a
+#                           parent sets private_folder= on its registry
+#                           line instead).
 #     pytest_timeout        <seconds> | none        the time limit of one
 #                           pytest test under `adapter test` (issue 643),
 #                           a positive whole number, at most 31536000
@@ -239,7 +255,7 @@
 REGISTRY_PARENT_TYPE="project"
 
 # Keys accepted as trailing fields.
-_REGISTRY_KEYS=" parent worktrees role distro default_instance "
+_REGISTRY_KEYS=" parent worktrees role distro default_instance private_folder "
 
 # Print the registry file path for a workspace root.
 # Usage: file=$(registry_file "$root")
@@ -350,6 +366,14 @@ registry_entries_full() {
                     esac
                     value="$(_registry_normpath "$value")"
                     ;;
+                private_folder)
+                    # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
+                    if [[ "$value" != /* && "$value" != "~/"* ]]; then
+                        echo "ERROR: ${file}:${lineno}: private_folder '$value' for '$name' must be an absolute path or start with ~/" >&2
+                        bad=1
+                        break
+                    fi
+                    ;;
             esac
             fields="${fields:+$fields }$key=$value"
         done
@@ -415,6 +439,10 @@ registry_entries_full() {
                 echo "ERROR: ${file}:${lno}: parent '$ref' of '$lname' is type '$reftype', not '$REGISTRY_PARENT_TYPE'" >&2
                 rc=2; continue
             fi
+        fi
+        if _registry_field_of "$lfields" private_folder >/dev/null && [ "$ltype" != "$REGISTRY_PARENT_TYPE" ]; then
+            echo "ERROR: ${file}:${lno}: private_folder is only valid on a '$REGISTRY_PARENT_TYPE' line ('$lname' is '$ltype'; set it with: project_setting.sh set $lname private_folder=<path>)" >&2
+            rc=2; continue
         fi
         ref="$(_registry_field_of "$lfields" default_instance)"
         if [ -n "$ref" ]; then
@@ -898,7 +926,7 @@ registry_repo_slugs() {
 # The file .agent/projects.d/<name>; grammar and keys in the header above.
 
 # Keys the per-project file accepts.
-_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
+_PROJECT_FILE_KEYS=" build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace "
 # The records keys, which are set and validated together.
 _PROJECT_RECORDS_KEYS=" location location_path tracking "
 # Characters refused in a command value: anything that needs them is a script.
@@ -1130,6 +1158,17 @@ _project_file_value_error() {
                     return 1
                 fi
             done
+            ;;
+        private_folder)
+            # shellcheck disable=SC2088  # a literal "~/" prefix is what we look for
+            if [[ "$value" != /* ]] && [[ "$value" != "~/"* ]]; then
+                echo "private_folder must be an absolute path or start with ~/ (a relative path would depend on the directory it is read from), got '$value'"
+                return 1
+            fi
+            if [[ "$value" == *[[:cntrl:]]* ]]; then
+                echo "private_folder must not contain control characters (tabs included)"
+                return 1
+            fi
             ;;
         test_suite_command)
             # After the build/test refusals above (no shell characters, no
@@ -2906,6 +2945,14 @@ _project_file_set_locked() {
     ptype="$(cut -f1 <<< "$entry")"
     if [ "$ptype" = "$REGISTRY_PARENT_TYPE" ]; then
         echo "ERROR: '$name' is a parent root (no adapter of its own); settings belong to its instances" >&2
+        # Its one setting of its own, the private folder (issue 729), is a
+        # field of its registry line.
+        for arg in "$@"; do
+            if [[ "$arg" == private_folder || "$arg" == private_folder=* || "$arg" == -private_folder ]]; then
+                echo "       its own private_folder is a field of its line in $(registry_file "$root"): add private_folder=<path> there" >&2
+                break
+            fi
+        done
         return 1
     fi
     for arg in "$@"; do

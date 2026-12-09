@@ -38,6 +38,13 @@
 #                   default_instance=<name>  parent lines only: the instance
 #                                            used when the parent is
 #                                            selected without --project
+#                   private_folder=<path>    parent lines only: the parent
+#                                            root's private research folder
+#                                            (issue 729), an absolute or ~/
+#                                            path; unset, it is
+#                                            ~/.local/share/agent_workspace/private/<name>/.
+#                                            A project sets its own with
+#                                            project_setting.sh (below)
 #
 # Register a project with `.agent/scripts/register_project.sh <path>` from
 # the workspace's main checkout (issue #332): it writes the line here and
@@ -131,6 +138,13 @@
 #                         blanks (each a file in .agent/background_checks/),
 #                         or 'none'. Unset is off. Every type reads it; a
 #                         parent root's instances carry it, not the parent.
+#   private_folder        (optional) this project's private research
+#                         folder (issue 729; .agent/scripts/private_folder.sh):
+#                         an absolute or ~/ path, outside the workspace's
+#                         and every registered project's repository. Unset:
+#                         ~/.local/share/agent_workspace/private/<name>/.
+#                         Every type reads it; a parent root sets
+#                         private_folder= on its registry line instead.
 #   pytest_timeout        <seconds> | none  (optional; ros2_colcon only):
 #                         the limit of one pytest test under `make test`;
 #                         absent is 1200. Needs python3-pytest-timeout.

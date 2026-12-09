@@ -454,7 +454,11 @@ for args in "--recover|r.json|--body|B" "--recover|r.json|--body-file|$PLAINF"; 
         fail "${argv[0]} with ${argv[2]}: rc=$RC gh_called=$(gh_called && echo yes || echo no)"
     fi
 done
-run --title T --recover r.json --no-signature
+# The recovered file must exist and be JSON: its text is checked for
+# private sources (issue 729) before gh runs.
+RECOVER_JSON="$SANDBOX/recover.json"
+printf '{"Title":"T","Body":"B"}\n' > "$RECOVER_JSON"
+run --title T --recover "$RECOVER_JSON" --no-signature
 if [[ "$RC" -eq 0 ]] && argv_has "--recover"; then
     pass "--recover --no-signature: the explicit opt-out"
 else
@@ -513,7 +517,9 @@ R295="$SANDBOX/r295"
 WS295="$R295/ws"
 mkdir -p "$WS295/.agent/scripts"
 cp "$SCRIPT_DIR/../gh_create_issue.sh" "$SCRIPT_DIR/../_project_registry.sh" \
-    "$SCRIPT_DIR/../_gh_create_args.sh" "$WS295/.agent/scripts/"
+    "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
+    "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
+    "$SCRIPT_DIR/../_settings.sh" "$WS295/.agent/scripts/"
 git -C "$WS295" init -q -b main
 git -C "$WS295" remote add origin https://github.com/ws-owner/ws.git
 DEMO295="$R295/demo"
@@ -566,11 +572,13 @@ fi
 
 # A registry with a parse error: registry_repo_slugs prints nothing and
 # returns 0 under set -e, so a run from the workspace checkout itself
-# (the guard does not read the registry there) still completes.
+# (the guard does not read the registry there) gets past the slug lookup.
+# The private-source check after it then fails closed (issue 729: the
+# private lists of the broken lines cannot be found), so gh is not run.
 echo "bad name with spaces=" > "$WS295/.agent/projects.local"
 run295 "$WS295"
-if [[ "$RC295" -eq 0 && -f "$ARGV_LOG" ]]; then
-    pass295 "registry parse error: a workspace run is not broken by the slug lookup"
+if [[ "$RC295" -eq 2 && ! -f "$ARGV_LOG" && "$OUT295" == *"has errors"* && "$OUT295" == *"not creating the issue"* ]]; then
+    pass295 "registry parse error: past the slug lookup, stopped by the private-source check"
 else
     fail295 "registry parse error: rc=$RC295 out=${OUT295:0:300}"
 fi
@@ -596,7 +604,9 @@ R503="$SANDBOX/r503"
 WS503="$R503/ws"
 mkdir -p "$WS503/.agent/scripts"
 cp "$SCRIPT_DIR/../gh_create_issue.sh" "$SCRIPT_DIR/../_project_registry.sh" \
-    "$SCRIPT_DIR/../_gh_create_args.sh" "$WS503/.agent/scripts/"
+    "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
+    "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
+    "$SCRIPT_DIR/../_settings.sh" "$WS503/.agent/scripts/"
 printf '{"labels": ["bug", "enhancement"]}\n' > "$WS503/.agent/github_metadata.json"
 git -C "$WS503" init -q -b main
 git -C "$WS503" remote add origin https://github.com/ws-owner/ws.git
@@ -772,6 +782,110 @@ if [[ "$RC503" -eq 0 ]] && gh_called && [[ "$OUT503" == *"Labels will be validat
 else
     fail "outside git, workspace origin an SSH alias: rc=$RC503 out=${OUT503:0:300}"
 fi
+
+echo
+echo "=== A private source is refused in the title, body, arguments or --recover file (issue 729) ==="
+# A private list on this (sandbox) machine: the workspace's default folder
+# under a sandbox HOME. Neutral name only. Run from the 503 root, outside
+# git, with -R: the check needs no repository.
+H729="$R503/home729"
+mkdir -p "$H729/.local/share/agent_workspace/private/workspace"
+printf 'source example-source\n' > "$H729/.local/share/agent_workspace/private/workspace/private_list"
+run729() {  # <args...>: sets OUT729, RC729
+    rm -f "$ARGV_LOG"
+    OUT729=$(cd "$ROOT503" && env -u WORKTREE_ISSUE TMPDIR="$R503" HOME="$H729" \
+        bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg "$@" 2>&1)
+    RC729=$?
+}
+check729() {  # <label>: refused before gh, the name never printed
+    if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" != *xample-*ource* ]]; then
+        pass "$1: refused before gh, the name not printed"
+    else
+        fail "$1: rc=$RC729 out=${OUT729:0:300}"
+    fi
+}
+run729 --title "compare example-source" --body b
+check729 "a private source in the title"
+printf 'Summary\n\nBased on Example-Source notes\n' > "$R503/body729.md"
+run729 --title t --body-file "$R503/body729.md"
+check729 "a private source in a --body-file"
+run729 --title t --body b --label example-source
+check729 "a private source in another argument"
+printf '{"Title":"t","Body":"Summary\\nexample-source notes"}\n' > "$R503/recover729.json"
+run729 --recover "$R503/recover729.json" --no-signature
+check729 "a private source in a --recover file (after an escaped newline)"
+GITBUG_CREATE=1 run729 --title "about example-source" --body b
+check729 "the git-bug path is checked too (the check comes before it)"
+# The text checked is the text that goes out: the signature and the parent
+# reference are added first, so a name they carry is refused too.
+OUT729=$(cd "$ROOT503" && rm -f "$ARGV_LOG" && env TMPDIR="$R503" HOME="$H729" \
+    AGENT_NAME="example-source agent" AGENT_MODEL=m \
+    bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg --title t --body b 2>&1)
+RC729=$?
+check729 "a private source in the added signature"
+OUT729=$(cd "$ROOT503" && rm -f "$ARGV_LOG" && env TMPDIR="$R503" HOME="$H729" \
+    WORKTREE_ISSUE="example-source/pkg#5" \
+    bash "$WS503/.agent/scripts/gh_create_issue.sh" -R pkg-owner/pkg --title t --body b --no-signature 2>&1)
+RC729=$?
+# The wrapper's "Auto-added parent reference" note quotes the reference,
+# so it is printed only after the check passes: a refusal prints neither.
+if [[ "$RC729" -eq 2 ]] && ! gh_called && [[ "$OUT729" == *"not creating the issue"* && "$OUT729" == *"line "* \
+    && "$OUT729" != *"Auto-added parent"* && "$OUT729" != *xample-*ource* ]]; then
+    pass "a private source in the added parent reference: refused before gh, the note not printed"
+else
+    fail "a private source in the added parent reference: rc=$RC729 out=${OUT729:0:300}"
+fi
+run729 --title "clean title" --body "clean body"
+if [[ "$RC729" -eq 0 ]] && gh_called; then
+    pass "clean text with a private list present: gh reached"
+else
+    fail "clean: rc=$RC729 out=${OUT729:0:300}"
+fi
+
+# With jq missing, a --recover file cannot be decoded: the refusal names
+# jq, not the file. The wrappers need jq before they get here, so the
+# shared check is called directly, on a PATH without jq.
+NOJQ729="$R503/nojq729"
+mkdir -p "$NOJQ729"
+for t in bash mktemp cat rm dirname; do ln -s "$(command -v "$t")" "$NOJQ729/$t"; done
+OUT729=$(cd "$R503" && TMPDIR="$R503" HOME="$H729" PATH="$NOJQ729" \
+    "$NOJQ729/bash" -c 'source "$1"; gh_create_parse issue --title t --recover "$2"; gh_private_check "the issue"' \
+    _ "$WS503/.agent/scripts/_gh_create_args.sh" "$R503/recover729.json" 2>&1)
+RC729=$?
+if [[ "$RC729" -eq 2 && "$OUT729" == *"jq is not installed"* && "$OUT729" != *"as JSON"* ]]; then
+    pass "jq missing: the --recover refusal names jq"
+else
+    fail "jq missing: rc=$RC729 out=${OUT729:0:300}"
+fi
+
+# A short write to the scanned text (a full TMPDIR) fails closed: a mktemp
+# shim gives the check a file whose every write fails (a link to
+# /dev/full), so nothing reaches the scan and nothing may pass.
+FULL729="$R503/full729"
+mkdir -p "$FULL729"
+REAL_MKTEMP="$(command -v mktemp)"
+cat > "$FULL729/mktemp" <<SHIM
+#!/usr/bin/env bash
+case "\$*" in
+    *gh_private*) ln -sf /dev/full "$R503/gh_private.full" && echo "$R503/gh_private.full" ;;
+    *) exec "$REAL_MKTEMP" "\$@" ;;
+esac
+SHIM
+chmod +x "$FULL729/mktemp"
+if [[ -w /dev/full ]]; then
+    OUT729=$(cd "$R503" && TMPDIR="$R503" HOME="$H729" PATH="$FULL729:$PATH" \
+        bash -c 'source "$1"; gh_create_parse issue --title t --body b; gh_private_check "the issue"' \
+        _ "$WS503/.agent/scripts/_gh_create_args.sh" 2>&1)
+    RC729=$?
+    if [[ "$RC729" -eq 2 && "$OUT729" == *"could not write the text to check"* && ! -e "$R503/gh_private.full" ]]; then
+        pass "a write to the scanned text that fails (a full TMPDIR): refused, never a pass"
+    else
+        fail "full TMPDIR: rc=$RC729 out=${OUT729:0:300}"
+    fi
+else
+    echo "  SKIP: no writable /dev/full here, so the full-TMPDIR check did not run"
+fi
+rm -f "$R503/gh_private.full"
 
 echo
 echo "=== Summary ==="

@@ -199,7 +199,7 @@ test_grammar_errors() {
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
     assert_eq "unknown key: exit 2" "2" "$rc"
     assert_contains "unknown key named with file:line" "$f:2: unknown key 'buld'" "$out"
-    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
+    assert_contains "known keys listed" "known keys: build test install bootstrap_url source source_ref source_path location location_path tracking instructions goals design roadmap ci_wait background_checks private_folder pytest_timeout test_layer_timeout test_suite_command test_suite_repo test_suite_branch test_suite_timeout test_suite_grace" "$out"
 
     printf 'build=make\nbuild=make all\n' | write_pfile "$sb" alpha
     rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
@@ -1241,6 +1241,11 @@ test_set_refusals() {
     rc=0; out="$(ps_run "$sb" set fam build=make 2>&1)" || rc=$?
     assert_eq "parent root: exit 1" "1" "$rc"
     assert_contains "settings belong to instances" "settings belong to its instances" "$out"
+    assert_not_contains "build: no private_folder pointer" "its own private_folder" "$out"
+    rc=0; out="$(ps_run "$sb" set fam private_folder=/srv/fam-private 2>&1)" || rc=$?
+    assert_eq "parent root private_folder: exit 1" "1" "$rc"
+    assert_contains "parent root private_folder: points to its registry line" "its own private_folder is a field of its line in $sb/.agent/projects.local" "$out"
+    assert_eq "parent root private_folder: no file written" "absent" "$([ -e "$(pfile "$sb" fam)" ] && echo present || echo absent)"
 }
 
 test_set_refuses_non_default_records() {
@@ -1517,6 +1522,13 @@ test_parent_root_settings_file_is_flagged() {
     rc=0; out="$(ps_run "$sb" get fam build 2>&1)" || rc=$?
     assert_eq "no file: get exits 1 (not set)" "1" "$rc"
     assert_contains "no file: get says settings belong to the instances" "(build is not set: 'fam' is a parent root; settings belong to its instances (fam-a))" "$out"
+    rc=0; out="$(ps_run "$sb" get fam private_folder 2>&1)" || rc=$?
+    assert_eq "parent private_folder unset: get exits 1" "1" "$rc"
+    assert_contains "parent private_folder unset: names its registry line" "(private_folder is not set on the line of 'fam' in $sb/.agent/projects.local)" "$out"
+    sed -i "s|^fam project \(.*\) default_instance=fam-a\$|fam project \1 default_instance=fam-a private_folder=/srv/fam-private|" "$sb/.agent/projects.local"
+    rc=0; out="$(ps_run "$sb" get fam private_folder 2>&1)" || rc=$?
+    assert_eq "parent private_folder set: get prints the registry field" "0:/srv/fam-private" "$rc:$out"
+    sed -i "s| private_folder=/srv/fam-private\$||" "$sb/.agent/projects.local"
     assert_not_contains "no file: list reports no records for a parent" "# records:" "$out"
     out="$(cd "$sb" && PATH="$sb/nogh:$PATH" "$sb/.agent/scripts/dashboard.sh" --quick 2>&1 || true)"
     assert_not_contains "no file: the dashboard does not warn" "parent root 'fam' has a settings file" "$out"
@@ -1803,6 +1815,34 @@ test_background_checks_key() {
     # A ros2_colcon project reads it too (not in its unused_settings).
     echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
     rc=0; out="$(ps_run "$sb" set beta background_checks=done_check 2>&1)" || rc=$?
+    assert_eq "ros2_colcon accepts it" "0" "$rc"
+}
+
+# The private_folder key (issue 729): an absolute or ~/ path on either type;
+# a relative one refused at set and by check.
+test_private_folder_key() {
+    echo "TEST: private_folder: absolute or ~/ accepted on both types, relative refused"
+    local sb out rc f v
+    sb="$(make_sandbox)"
+    make_project "$sb" alpha >/dev/null
+    f="$(pfile "$sb" alpha)"
+    rc=0; ps_run "$sb" set alpha "private_folder=~/private/alpha" >/dev/null 2>&1 || rc=$?
+    assert_eq "a home-relative path accepted" "0" "$rc"
+    # shellcheck disable=SC2088  # the literal "~/" text is what is stored
+    assert_eq "get returns it as written" "~/private/alpha" "$(ps_run "$sb" get alpha private_folder)"
+    rc=0; ps_run "$sb" set alpha "private_folder=$SANDBOX/private alpha" >/dev/null 2>&1 || rc=$?
+    assert_eq "absolute path accepted" "0" "$rc"
+    for v in "private/alpha" "./private" "~other/private" "~"; do
+        rc=0; out="$(ps_run "$sb" set alpha "private_folder=$v" 2>&1)" || rc=$?
+        assert_eq "refused: '$v'" "2" "$rc"
+        assert_contains "refusal says why: '$v'" "private_folder must be an absolute path or start with ~/" "$out"
+    done
+    printf 'private_folder=relative/dir\n' > "$f"
+    rc=0; out="$(ps_run "$sb" check alpha 2>&1)" || rc=$?
+    assert_eq "a hand-written relative value fails check: exit 2" "2" "$rc"
+    assert_contains "named with file:line" "$f:1: private_folder must be an absolute path" "$out"
+    echo "beta ros2_colcon $SANDBOX/nowhere-beta" >> "$sb/.agent/projects.local"
+    rc=0; ps_run "$sb" set beta "private_folder=~/private/beta" >/dev/null 2>&1 || rc=$?
     assert_eq "ros2_colcon accepts it" "0" "$rc"
 }
 
@@ -2124,6 +2164,7 @@ test_settings_command_gets_no_config_environment
 test_bootstrap_url_precedence
 test_source_keys
 test_background_checks_key
+test_private_folder_key
 test_test_suite_keys
 
 echo ""
