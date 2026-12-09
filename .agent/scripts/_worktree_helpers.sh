@@ -10,7 +10,8 @@
 # (is_allowed_skill, skill_worktree_types, skill_worktree_type_ok,
 # skill_uses_home_repo, wt_home_lookup_dir), wt_main_root (the main checkout
 # git names for a script's location, issue 585), worktree lookup
-# (find_worktree, find_worktree_by_issue, find_worktree_by_skill), the
+# (find_worktree, find_worktree_by_issue, find_worktree_by_skill,
+# wt_find_skill_worktree), the
 # .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
 # wt_set_manifest_base, wt_is_package_worktree), branch checks and bounded
 # fetches (wt_valid_branch_name, wt_check_named_base, wt_fetch_named_branch,
@@ -1102,14 +1103,26 @@ _wt_add_repo() {
     return 1
 }
 
+# _wt_common_dir <path>: the physical git common dir of the checkout at
+# <path> (the repository it is a worktree of), printed; empty when git
+# cannot tell.
+_wt_common_dir() {
+    local d
+    d="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+    [ -n "$d" ] && (cd "$d" 2>/dev/null && pwd -P) || true
+}
+
 # Find the most recent skill worktree matching a skill name.
 # Skill worktree dirs are named: skill-{REPO_SLUG}-{SKILL}-{TIMESTAMP}
-# Usage: path=$(find_worktree_by_skill "$base_dir" "$skill_name" ["$repo_slug"])
-# Optional repo_slug filters to a specific repository.
+# Usage: path=$(find_worktree_by_skill "$base_dir" "$skill_name" ["$repo_slug"] ["$common_dir"])
+# Optional repo_slug filters to a specific repository. Optional common_dir
+# (a physical git common dir) keeps only the worktrees of that repository
+# (wt_find_skill_worktree, issue 728).
 find_worktree_by_skill() {
     local base_dir="$1"
     local skill="$2"
     local repo_slug="${3:-}"
+    local want_common="${4:-}"
 
     local matches=()
     # Use an array for the glob to avoid word-splitting issues
@@ -1122,6 +1135,9 @@ find_worktree_by_skill() {
     for path in "${glob_patterns[@]}"; do
         # When glob doesn't match, bash returns the literal pattern
         if [ -d "$path" ]; then
+            if [ -n "$want_common" ] && [ "$(_wt_common_dir "$path")" != "$want_common" ]; then
+                continue
+            fi
             matches+=( "$path" )
         fi
     done
@@ -1150,4 +1166,70 @@ find_worktree_by_skill() {
 
     echo "$latest_path"
     return 0
+}
+
+# wt_find_skill_worktree <base_dir> <skill> <repo_slug> <type> <root> <caller dir>:
+# the skill worktree worktree_enter.sh and worktree_remove.sh --skill act
+# on, printed. A research or inspiration-tracker project worktree is of
+# the project's home repository, and a root of several distros has one
+# home per distro, each with worktrees in the one worktrees folder (issue
+# 728): the newest skill-<project>-<skill>-* folder could be another
+# distro's. So only the worktrees of the home that worktree_create.sh
+# would use from <caller dir> are taken (wt_home_lookup_dir, then
+# records_home_root). When that lookup refuses (asked from the root of
+# several distros itself), the worktrees found are taken only when they
+# are all of one repository; worktrees of several repositories are
+# refused (exit 2, naming each and the lookup's error), never guessed.
+# Every other skill and type is find_worktree_by_skill's answer as before.
+# Exit 1: none found.
+wt_find_skill_worktree() {
+    local base="$1" skill="$2" slug="$3" type="$4" root="$5" caller="$6"
+    if [ "$type" != project ] || [ -z "$root" ] || ! skill_uses_home_repo "$skill"; then
+        find_worktree_by_skill "$base" "$skill" "$slug"
+        return
+    fi
+    local helpers_dir home errf err want path c commons="" n=0 listing=""
+    helpers_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    errf="$(mktemp)" || return 1
+    # A subshell: worktree_enter.sh is sourced into the caller's shell, so
+    # the lookup's helpers are not left behind there.
+    if home="$( source "$helpers_dir/_resolve_work_plans_dir.sh" \
+            && records_home_root "$(wt_home_lookup_dir "$root" "$caller")" 2>"$errf")" \
+        && [ -n "$home" ]; then
+        rm -f "$errf"
+        want="$(_wt_common_dir "$home")"
+        if [ -z "$want" ]; then
+            echo "Error: git cannot read the project's home repository $home" >&2
+            return 2
+        fi
+        find_worktree_by_skill "$base" "$skill" "$slug" "$want"
+        return
+    fi
+    err="$(cat "$errf")"
+    rm -f "$errf"
+    local -a glob_patterns
+    if [ -n "$slug" ]; then
+        glob_patterns=( "$base"/skill-"${slug}"-"${skill}"-* )
+    else
+        glob_patterns=( "$base"/skill-*-"${skill}"-* )
+    fi
+    for path in "${glob_patterns[@]}"; do
+        [ -d "$path" ] || continue
+        c="$(_wt_common_dir "$path")"
+        listing="$listing"$'\n'"    $path (${c:-repository unknown})"
+        case $'\n'"$commons"$'\n' in
+            *$'\n'"$c"$'\n'*) ;;
+            *) commons="$commons${commons:+$'\n'}$c"; n=$((n + 1)) ;;
+        esac
+    done
+    if [ "$n" -gt 1 ]; then
+        {
+            echo "Error: the $skill worktrees of this project are of $n repositories, and the project's home"
+            echo "  repository could not be resolved from here, so which one is meant cannot be told:$listing"
+            sed 's/^/    /' <<< "$err"
+            echo "  Run from inside the distro (or home repository) whose worktree is meant, or use --path."
+        } >&2
+        return 2
+    fi
+    find_worktree_by_skill "$base" "$skill" "$slug"
 }

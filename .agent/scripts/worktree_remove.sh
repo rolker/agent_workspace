@@ -381,7 +381,24 @@ fi
 if [ -n "$PATH_ARG" ]; then
     :
 elif [ -n "$SKILL_NAME" ]; then
-    if [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_skill "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG"); then
+    # A research or inspiration-tracker project worktree is taken only from
+    # the home repository the caller's directory resolves to
+    # (wt_find_skill_worktree, issue 728): a root of several distros keeps
+    # every distro's in one worktrees folder, and another distro's is never
+    # removed for it.
+    _sk_root=""
+    if [ "$WORKTREE_TYPE" = "project" ] && [ -n "$PROJECT_REPO" ]; then
+        _sk_root="$(wt_resolve_project_repo_root "$ROOT_DIR" "$PROJECT_REPO" 2>/dev/null)" || _sk_root=""
+    fi
+    _sk_rc=0
+    if [ -n "$NEW_BASE" ]; then
+        FOUND=$(wt_find_skill_worktree "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG" "$WORKTREE_TYPE" "$_sk_root" "$PWD") || _sk_rc=$?
+    else
+        _sk_rc=1
+    fi
+    if [ "$_sk_rc" -eq 2 ]; then
+        exit 1
+    elif [ "$_sk_rc" -eq 0 ]; then
         WORKTREE_DIR="$FOUND"
     else
         echo "Error: No $WORKTREE_TYPE worktree found for skill '$SKILL_NAME'"

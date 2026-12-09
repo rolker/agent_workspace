@@ -114,7 +114,7 @@ make_sandbox() {
     local sb f
     sb="$(mktemp -d -p "$SANDBOX")"
     mkdir -p "$sb/.agent/scripts" "$sb/stubbin" "$sb/gh_fixtures"
-    for f in _bookkeeping.sh merge_pr.sh _ci_wait_setting.sh ci_wait.sh worktree_remove.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
+    for f in _bookkeeping.sh merge_pr.sh _ci_wait_setting.sh ci_wait.sh worktree_remove.sh worktree_enter.sh worktree_list.sh _worktree_helpers.sh _issue_helpers.sh _project_registry.sh _resolve_default_branch.sh progress_read.py progress_append.sh _progress_entry.sh _resolve_work_plans_dir.sh update_roadmap.sh _real_case_path.sh; do
         cp "$REAL_ROOT/.agent/scripts/$f" "$sb/.agent/scripts/"
     done
     printf '#!/usr/bin/env bash\nexit 1\n' > "$sb/stubbin/git-bug"; chmod +x "$sb/stubbin/git-bug"
@@ -489,6 +489,36 @@ check "merged" grep -qF -- "pr merge $PR" "$sb/gh_calls.log"
 check "the skill worktree removed" test ! -e "$hwt"
 check "no cleanup warning" bash -c "! grep -q 'Worktree removal failed' <<<\"\$1\"" _ "$out"
 check "local branch deleted in the distro's home repository" bash -c "! git -C '$homeA' show-ref --verify --quiet 'refs/heads/$hbr'"
+
+echo "TEST: a root of several distros: worktree_enter.sh and worktree_remove.sh --skill take the caller's distro's worktree, never another distro's newer one"
+sb="$(make_sandbox)"
+make_distro_proj "$sb"
+homeA="$sb/projects/fam/dA/famhome"; homeB="$sb/projects/fam/dB/famhome"
+wtA="$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1"
+wtB="$sb/projects/fam/worktrees/skill-fam-research-20261209-202020-1"
+add_worktree "$homeA" "$wtA" "skill/research-20261209-101010-1"
+add_worktree "$homeB" "$wtB" "skill/research-20261209-202020-1"
+rc=0; out="$(cd "$homeA" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
+check "enter from distro A: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "enter from distro A: distro A's worktree" test "$(tail -n 1 <<<"$out")" = "$wtA"
+rc=0; out="$(cd "$homeB" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
+check "enter from distro B: distro B's worktree" test "$(tail -n 1 <<<"$out")" = "$wtB"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
+check "enter where the lookup refuses: exit 1 (rc=$rc)" test "$rc" -eq 1
+check "enter where the lookup refuses: says which cannot be told" grep -q "of 2 repositories" <<<"$out"
+check "enter where the lookup refuses: shows the lookup's error" grep -q "this root holds several distros" <<<"$out"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --skill research --type project --project fam 2>&1)" || rc=$?
+check "remove where the lookup refuses: exit 1 (rc=$rc)" test "$rc" -eq 1
+check "remove where the lookup refuses: both kept" test -d "$wtA" -a -d "$wtB"
+rc=0; out="$(cd "$homeA" && "$sb/.agent/scripts/worktree_remove.sh" --skill research --type project --project fam 2>&1)" || rc=$?
+check "remove from distro A: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "remove from distro A: distro A's removed" test ! -e "$wtA"
+check "remove from distro A: distro B's newer one kept" test -d "$wtB"
+rc=0; out="$(cd "$homeA" && "$sb/.agent/scripts/worktree_remove.sh" --skill research --type project --project fam 2>&1)" || rc=$?
+check "remove from distro A again: none found, exit 1 (rc=$rc)" test "$rc" -eq 1
+check "remove from distro A again: distro B's kept" test -d "$wtB"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
+check "one repository's worktrees left: taken even where the lookup refuses (rc=$rc)" test "$(tail -n 1 <<<"$out")" = "$wtB"
 
 # A git root with its own origin whose home_repo names another repository
 # under it (famhome, a nested repository with an origin of its own).

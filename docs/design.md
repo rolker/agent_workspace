@@ -728,7 +728,10 @@ Status: `decided`
   (ADR-0002). There are two kinds, and the worktree scripts take `--type workspace|project`, derived
   from the cwd when it is omitted (`worktree_create.sh`, `worktree_enter.sh`, `worktree_remove.sh`; see
   [Registry and adapters](#registry-and-adapters), Table 1).
-  `worktree_remove.sh` finds the worktree by `--issue` or `--skill` (the newest of that name), or takes
+  `worktree_remove.sh` finds the worktree by `--issue` or `--skill` (the newest of that name; for a
+  research or inspiration-tracker project worktree, as for `worktree_enter.sh --skill`, the newest of
+  the home repository the caller's directory resolves to, and a refusal when that lookup refuses and
+  the worktrees are of several repositories, issue 728), or takes
   its path with `--path`, which accepts only a linked single-repository worktree's top folder (never a
   package worktree's entry) of the repository `--type` names (for `--type project`, the project root's
   own repository, which must be the top of one, or its home repository);
