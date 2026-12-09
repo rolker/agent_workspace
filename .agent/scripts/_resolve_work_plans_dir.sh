@@ -777,13 +777,21 @@ _wpd_records_ref_file() {
     # anything is read: in a package worktree it is the manifest's
     # repository, which origin may only be a fork of, and a fork's branches
     # are not that repository's records. Origin must be it (case ignored),
-    # or nothing is read. No GitHub repository (exit 4) or gh not answering
-    # (exit 5): the default branch is still read, and step 3 says why it
-    # stops there.
+    # or nothing is read. No GitHub repository (exit 4): the default branch
+    # is still read, and step 3 says why it stops there. gh not answering
+    # (exit 5, which happens exactly when gh must tell which repository
+    # this is, as for a fork origin with an upstream remote) or timing out:
+    # nothing is read, since origin may be a fork (exit 4).
     local repo="" irc=0 ierr="" errf oslug=""
+    local -a ibound=()
+    command -v timeout >/dev/null 2>&1 && ibound=(timeout -k 5 "$(wt_fetch_limit)")
     errf=$(mktemp) || return 1
-    repo=$(cd -- "$top" && bash "$_WPD_SCRIPT_DIR/issue_repo.sh" "$issue" 2>"$errf") || irc=$?
+    repo=$(cd -- "$top" && ${ibound[@]+"${ibound[@]}"} bash "$_WPD_SCRIPT_DIR/issue_repo.sh" "$issue" 2>"$errf") || irc=$?
     ierr=$(cat "$errf"); rm -f "$errf"
+    if [ "$irc" -eq 124 ] || [ "$irc" -eq 137 ]; then
+        irc=5
+        ierr="issue_repo.sh timed out after $(wt_fetch_limit)s asking gh which repository this checkout is"
+    fi
     case "$irc" in
         0)
             # shellcheck source=_issue_helpers.sh
@@ -792,7 +800,10 @@ _wpd_records_ref_file() {
                 echo "ERROR: records_ref_file: issue #${issue} belongs to $repo, but this checkout's origin ($url) is ${oslug:-not that repository}; its branches may be a fork's, so issue #${issue}'s $kind.md was not looked up. Run it from a checkout whose origin is $repo." >&2
                 return 1
             fi ;;
-        4|5) repo="" ;;
+        4) repo="" ;;
+        5)
+            echo "ERROR: records_ref_file: GitHub could not be asked which repository owns issue #${issue} (${ierr:-gh gave no answer}); origin ($url) may be a fork's, so issue #${issue}'s $kind.md was not looked up on any ref." >&2
+            return 4 ;;
         *)
             [ -n "$ierr" ] && printf '%s\n' "$ierr" >&2
             echo "ERROR: records_ref_file: issue_repo.sh refused (exit $irc), so issue #${issue}'s $kind.md was not looked up." >&2
@@ -825,16 +836,11 @@ _wpd_records_ref_file() {
 
     # 3. The base of issue <N>'s merged pull request, asked of GitHub with
     # the repository issue_repo.sh named. No GitHub repository: only the
-    # default branch was searched (exit 3, saying so). gh cannot answer:
-    # exit 4.
-    case "$irc" in
-        4)
-            echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}; this checkout names no GitHub repository, so no merged pull request's base was looked up." >&2
-            return 3 ;;
-        5)
-            echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub could not be asked for its merged pull request: ${ierr}" >&2
-            return 4 ;;
-    esac
+    # default branch was searched (exit 3, saying so).
+    if [ "$irc" -eq 4 ]; then
+        echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}; this checkout names no GitHub repository, so no merged pull request's base was looked up." >&2
+        return 3
+    fi
     # The pull requests GitHub records as closing issue <N> (a closing
     # keyword or a link in the sidebar), asked of the issue itself, not
     # found by a text search: only a merged one of this repository counts,

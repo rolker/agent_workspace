@@ -986,7 +986,8 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   newest merged pull request closing it (asked of `gh` for the repository `issue_repo.sh` names; an origin
   that is another repository, a fork, is refused), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
   3), and so is a checkout that names no GitHub repository after the default branch was searched; origin
-  or GitHub not answering is a loud stop (exit 4), never "no records". The records gate refuses a write
+  or GitHub not answering is a loud stop (exit 4), never "no records", and when `gh` cannot say which
+  repository owns the issue nothing is read at all, since origin may be a fork. The records gate refuses a write
   to the copy and allows a read of it from a package worktree. It is available, not routed: `next`, the
   handoff and `--check-exit` still read only the branch's own `progress.md`, and nothing in the loop
   calls it until the backport route, the issue's second part, lands.

@@ -42,6 +42,7 @@ mkdir -p "$T/bin"
 cat > "$T/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_STUB_LOG"
+[ -n "${GH_STUB_SLEEP:-}" ] && sleep "$GH_STUB_SLEEP"
 [ -n "${GH_STUB_ERR:-}" ] && { echo "$GH_STUB_ERR" >&2; exit 1; }
 # gh repo view: the repository gh resolves here (GH_STUB_REPO).
 [ "${1:-}" = repo ] && [ "${2:-}" = view ] && { echo "${GH_STUB_REPO:-}"; exit 0; }
@@ -302,7 +303,7 @@ RC=0
 check "fork origin, gh resolving the fork: refused (1) through issue_repo.sh" [ "$RC" = 1 ]
 unset GH_STUB_REPO
 
-# ---- issue_repo.sh cannot ask gh (exit 5): default branch read, then exit 4 ----
+# ---- issue_repo.sh cannot ask gh (exit 5): nothing read, exit 4 ----
 echo "TEST: gh must be asked for the repository and cannot answer"
 WK5="$T/wk5"
 git clone -q -b jazzy "$ORIGIN" "$WK5" 2>/dev/null
@@ -311,13 +312,18 @@ check "fixture: issue_repo.sh exits 5 there" \
     bash -c 'cd "$1" && GH_STUB_ERR="not logged in" bash "$2" 20 >/dev/null 2>&1; [ $? = 5 ]' _ "$WK5" "$S/issue_repo.sh"
 D=$(newdir)
 RC=0
-OUT=$(cd "$WK5" && source "$HELPER" && GH_STUB_ERR="not logged in" records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
-check "issue_repo.sh exit 5: the default branch is still read (0, origin/main)" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+OUT=$(cd "$WK5" && source "$HELPER" && GH_STUB_ERR="not logged in" records_ref_file 10 progress --into "$D" 2>"$T/err") || RC=$?
+check "issue_repo.sh exit 5: exit 4 even for a file on the default branch (origin may be a fork)" [ "$RC" = 4 ]
+check "issue_repo.sh exit 5: nothing copied" [ ! -e "$D/.agent" ]
+check "issue_repo.sh exit 5: nothing fetched" [ ! -e "$WK5/.git/FETCH_HEAD" ]
+check "issue_repo.sh exit 5: says GitHub could not be asked and origin may be a fork's" \
+    bash -c 'grep -q "GitHub could not be asked which repository owns issue #10" "$1" && grep -q "may be a fork" "$1"' _ "$T/err"
 D=$(newdir)
 RC=0
-OUT=$(cd "$WK5" && source "$HELPER" && GH_STUB_ERR="not logged in" records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
-check "issue_repo.sh exit 5 and not on the default branch: exit 4" [ "$RC" = 4 ]
-check "issue_repo.sh exit 5: says GitHub could not be asked" grep -q "GitHub could not be asked" "$T/err"
+(cd "$WK5" && source "$HELPER" && WT_FETCH_TIMEOUT=1 GH_STUB_SLEEP=8 records_ref_file 10 progress --into "$D" >/dev/null 2>"$T/err") || RC=$?
+check "issue_repo.sh's gh hanging: bounded, exit 4" [ "$RC" = 4 ]
+check "issue_repo.sh's gh hanging: says it timed out" grep -q "timed out" "$T/err"
+check "issue_repo.sh's gh hanging: nothing fetched" [ ! -e "$WK5/.git/FETCH_HEAD" ]
 
 # ---- the base is the default branch ----
 echo "TEST: the newest merged pull request's base is the default branch"
