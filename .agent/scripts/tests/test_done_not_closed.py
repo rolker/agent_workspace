@@ -1570,8 +1570,11 @@ class WrapperTest(Base):
         )  # fmt: skip
         g = rx.argv_grep(a, s, "frob")
         self.assertEqual(g[g.index("-e") + 1], "frob")
-        self.assertLess(g.index("--no-textconv"), g.index("--end-of-options"))
-        self.assertEqual(g[g.index("--end-of-options") + 1], s)
+        # git 2.43's grep refuses --end-of-options after -e (issue 731):
+        # the resolved sha comes bare, then -- with no pathspec after it.
+        self.assertNotIn("--end-of-options", g)
+        self.assertEqual(g[-2:], [s, "--"])
+        self.assertTrue(all(x.startswith("-") for x in g[4 : g.index("-e")]), "options first")
         log = rx.argv_log(a, s, 40, since="2020-01-01T00:00:00Z", pattern="frob")
         self.assertIn("--grep=frob", log)
         self.assertNotIn("-e", log)
