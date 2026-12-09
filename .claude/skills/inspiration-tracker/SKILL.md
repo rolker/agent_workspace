@@ -1,6 +1,7 @@
 ---
 name: inspiration-tracker
-description: Track external projects for portable enhancements and interesting patterns. Supports fork-style file diffs and inspiration-style surveys with per-project digests.
+description: Track external projects for portable enhancements and interesting patterns. Supports fork-style file diffs and inspiration-style surveys with per-project digests. Runs for the session's root, the workspace or a project; a run the owner starts ends with a summary for him.
+session_scope: both
 ---
 
 # Inspiration Tracker
@@ -19,18 +20,81 @@ description: Track external projects for portable enhancements and interesting p
 **Lifecycle position**: Utility — run periodically to discover portable
 enhancements and interesting patterns from tracked external projects.
 
-Maintains a registry of external projects (`.agent/knowledge/inspiration_registry.yml`)
-and per-project digests that track what's been reviewed, ported, skipped, or deferred.
-Supports two project types with different comparison strategies:
+Maintains a registry of external projects and per-project digests that track
+what's been reviewed, ported, skipped, or deferred, for the session's root (see
+Root and records place). Supports two project types with different comparison
+strategies:
 
 - **fork**: File-level diff for repos with shared structure (e.g., the original
   workspace this repo was forked from)
 - **inspiration**: Structured survey + changelog for unrelated projects with
   interesting patterns
 
+## Workspace root
+
+This skill can run in a **project** session, a session started in a project
+checkout, not in the workspace. There, `.agent/scripts/...` does not resolve:
+those paths belong to the workspace, and the cwd is somewhere else entirely.
+Every workspace path below is therefore written `$WS_ROOT/.agent/...`. Resolve
+`$WS_ROOT` at the head of each command chain, because shell state does not
+persist between tool calls:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+"$WS_ROOT/.agent/scripts/<script>" ...
+```
+
+`~/.claude/agent-workspace-root` is written by
+`.agent/scripts/user_tier_install.sh` (ADR-0016). The `|| echo .` fallback keeps
+a workspace session on a machine without the user tier working; the
+`WS_ROOT="${WS_ROOT:-.}"` after it covers a file that exists but is empty.
+
+## Root and records place
+
+Run this before anything else:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+if [ -x "$WS_ROOT/.agent/scripts/session_root.sh" ]; then
+    "$WS_ROOT/.agent/scripts/session_root.sh"
+else
+    echo "no workspace scripts under $WS_ROOT: stop" >&2; false
+fi
+```
+
+It prints `root=`, `type=workspace|project` and `project=` (exit 1: this
+directory is no session's root; stop and report its message). When it says
+there are no workspace scripts, stop and tell the user to install the user tier
+(`user_tier_install.sh`, run in the workspace checkout): without it `$WS_ROOT`
+falls back to `.`, the project directory.
+
+The run is for that root, and changes only that root's places (a session
+changes only its own root; `docs/design.md`, "Sessions and roots"). Its public
+records live in one place per root, `<records>`, a folder of the skill
+worktree (see step 3):
+
+<!-- skill-paths: patterns-not-commands -->
+| Root | Skill worktree | `<records>` |
+|---|---|---|
+| workspace | `--skill inspiration-tracker --type workspace`, of the workspace repository | `.agent/knowledge/` |
+| project | `--skill inspiration-tracker --type project`, of the project's home repository | `.agents/workspace-context/` |
+
+The registry is `<records>/inspiration_registry.yml` and each source's digest
+`<records>/inspiration_<name>_digest.md`. A project's home repository is the
+one the workspace's home lookup (`records_home_root`) names: the root's own
+repository when the root is a git repository and its `home_repo` setting names
+no other; for a root that is not a git repository, the repository `home_repo`
+names. `worktree_create.sh` asks the lookup; when it refuses (no `home_repo` on
+a root that is not a git repository, say), it names the setting and makes
+nothing, and a public run stops there: tell the owner the refusal and the
+setting (`project_setting.sh set <name> home_repo=<repo>`). Reading is no write:
+the registry and digests can be read from the home checkout itself before any
+worktree exists.
+
 ## Registry
 
-The project registry lives at `.agent/knowledge/inspiration_registry.yml` (git-tracked).
+The project registry lives at `<records>/inspiration_registry.yml` (git-tracked;
+see Root and records place).
 
 ```yaml
 projects:
@@ -70,16 +134,17 @@ projects:
 ## Private sources
 
 A tracked source can be private; the owner decides which. The rule is in
-`.agent/knowledge/private_research.md`: read it before the first private
+`$WS_ROOT/.agent/knowledge/private_research.md`: read it before the first private
 source of a session. A private source is listed in the root's private folder,
 never in the public registry, so even which sources are tracked privately
-stays private:
+stays private. Each root has its own folder and list: pass the session's
+`root=` to every call as `--dir`:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
-"$WS_ROOT/.agent/scripts/private_folder.sh" path                  # the folder
-"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 3 public, 1 no entry, 2 stop
-"$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"   # record a private source
+"$WS_ROOT/.agent/scripts/private_folder.sh" path --dir "<root>"                  # the folder
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private --dir "<root>" "<name>"   # 0 private, 3 public, 1 no entry, 2 stop
+"$WS_ROOT/.agent/scripts/private_folder.sh" add --dir "<root>" source "<name>"   # record a private source
 ```
 
 For a private source, `<folder>/inspiration_registry.yml` (the public
@@ -87,12 +152,14 @@ registry's schema) holds its entry, `<folder>/clones/<name>/` its clone and
 `<folder>/inspiration_<name>_digest.md` its digest. Nothing in a repository
 changes, so a run for a private source creates no worktree and makes no
 commit, push or pull request (steps 3, the commits of 7 and 9, and 10 do not
-apply). A source on no list is asked about once (private or public), and a
+apply; step 12, the summary, does). A source on no list is asked about once (private or public), and a
 private answer recorded with `add source`; with no one to ask (a dispatched
 phase, an unattended run), it is private. A roadmap line, issue or comment
 that draws on a private source is shown to the owner first and written only
-on his yes for that text, and never names the source; the commit hook,
-`gh_create_pr.sh` and `gh_create_issue.sh` refuse a text that names it. A
+on his yes for that text, and never names the source; the commit hook (in the
+workspace), the skill's own check before a commit in a project's repository
+(Committing, step 9), `gh_create_pr.sh` and `gh_create_issue.sh` refuse a text
+that names it. A
 public source's answer is recorded by its entry in the public registry. Exit
 2 from `is-private` (a list it cannot read, say) stops the run. `<name>` is one word with no
 blanks (the registry key).
@@ -110,7 +177,7 @@ blanks (the registry key).
   registry (`<folder>/inspiration_registry.yml`) is read, and its sources
   listed, only when the owner asks for private sources (see Private sources).
 
-**`<name>`**: Run `private_folder.sh is-private "<name>"` first (see
+**`<name>`**: Run `private_folder.sh is-private --dir "<root>" "<name>"` first (see
 Private sources). On 0 (private), look it up in the private registry
 (`<folder>/inspiration_registry.yml`) and follow Private sources from step 2;
 on 2, stop. Otherwise look it up in the public registry and proceed to
@@ -123,13 +190,16 @@ step 2.
 ### 2. Ensure local copy
 
 A private source's clone lives at `<folder>/clones/<name>/` instead (see
-Private sources); every other clone lives in the **main tree's** scratchpad at
-`<MAIN_ROOT>/.agent/scratchpad/inspiration/<name>/` (gitignored). Using the
-main tree instead of the worktree means clones persist across skill worktree
-lifecycles, avoiding re-cloning on every run.
+Private sources); every other clone lives in the workspace main tree's
+scratchpad at `$WS_ROOT/.agent/scratchpad/inspiration/<name>/` (gitignored), for
+a project's run too: a clone is a working copy, never a record, and the
+scratchpad is outside every project repository. Using the main tree instead of
+the worktree means clones persist across skill worktree lifecycles, avoiding
+re-cloning on every run.
 
 ```bash
-MAIN_ROOT=$(git worktree list --porcelain | head -1 | sed 's/^worktree //')
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+MAIN_ROOT=$(git -C "$WS_ROOT" worktree list --porcelain | head -1 | sed 's/^worktree //')
 CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/<name>"
 if [ -d "$CLONE_DIR/.git" ]; then
     cd "$CLONE_DIR" && git fetch origin
@@ -141,19 +211,32 @@ UPSTREAM_SHA=$(cd "$CLONE_DIR" && git rev-parse HEAD)
 
 ### 3. Create skill worktree
 
-Create and enter a skill worktree for the digest commit. This gives the
-skill a branch to commit to throughout the run.
+Create a skill worktree for the digest commit, of the type the root's row in
+Root and records place names. This gives the skill a branch to commit to
+throughout the run.
 
 ```bash
-.agent/scripts/worktree_create.sh --skill inspiration-tracker --type workspace
-source .agent/scripts/worktree_enter.sh --skill inspiration-tracker
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+# workspace session:
+"$WS_ROOT/.agent/scripts/worktree_create.sh" --skill inspiration-tracker --type workspace
+"$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill inspiration-tracker --type workspace --print-path
+# project session (the project is the one the cwd is in):
+"$WS_ROOT/.agent/scripts/worktree_create.sh" --skill inspiration-tracker --type project
+"$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill inspiration-tracker --type project --print-path
 ```
 
-If a skill worktree already exists (from a previous incomplete run), enter it.
+The last command prints the worktree's path. A `cd` does not carry from one
+tool call to the next, so every later step that touches the worktree names
+files by their path under it and chains its commands after
+`cd "<worktree path>" &&` (after the `$WS_ROOT` line), so a failed `cd` runs
+none of them in the wrong checkout. For a root of several distros, run the
+project commands from inside the distro's folder: from the root itself the
+home lookup refuses. If a skill worktree already exists (from a previous
+incomplete run), use its path.
 
 ### 4. Load digest state
 
-Read `.agent/knowledge/inspiration_<name>_digest.md` (for a private source,
+Read `<records>/inspiration_<name>_digest.md` (for a private source,
 `<folder>/inspiration_<name>_digest.md`; if it exists) to check
 which items have already been reviewed and what decisions were made (ported,
 skipped, deferred). The digest also records the last-checked commit SHA,
@@ -186,8 +269,11 @@ Present a summary: "What's happening in `<name>`" — grouped by theme
 
 #### Fork type — file-level diff
 
-Compare these categories between the local clone and this workspace:
+Compare these categories between the local clone and the root (the
+workspace; for a project, the project's repository the source shares its layout
+with, comparing the folders the registry entry's `categories` name):
 
+<!-- skill-paths: patterns-not-commands -->
 | Category | Path pattern | Method |
 |----------|-------------|--------|
 | Scripts | `.agent/scripts/` | File listing diff + content diff for shared files |
@@ -239,7 +325,7 @@ Present all findings to the user, then **commit the digest checkpoint**
 before asking for decisions. This preserves the research even if the
 conversation ends before the user triages all items.
 
-Write/update `.agent/knowledge/inspiration_<name>_digest.md` with:
+Write/update `<worktree path>/<records>/inspiration_<name>_digest.md` with:
 
 ```markdown
 # Inspiration Digest: <name>
@@ -275,14 +361,10 @@ Repo: <owner>/<repo> @ <commit-sha>
 ```
 
 For a private source the digest is `<folder>/inspiration_<name>_digest.md`
-and is not committed. Otherwise commit the digest in the skill worktree:
-
-```bash
-git add .agent/knowledge/inspiration_<name>_digest.md
-git commit -m "docs: update inspiration digest for <name>
-
-Research checkpoint — findings gathered, decisions pending."
-```
+and is not committed. Otherwise commit the digest in the skill worktree (see
+Committing, step 9), with the message
+`docs: update inspiration digest for <name>` (research checkpoint: findings
+gathered, decisions pending).
 
 Then, for each **new or changed** item not already decided in the digest,
 ask the user to choose:
@@ -295,8 +377,14 @@ Items with existing decisions are shown as a summary at the end.
 
 ### 8. Act on decisions
 
-**Add to roadmap**: Append items to the "To Consider" section of `docs/roadmap.md`,
-grouped under a heading for this project and date. Do NOT create GitHub issues —
+**Add to roadmap**: Append items to the "To Consider" section of the root's
+roadmap, grouped under a heading for this project and date: `docs/roadmap.md`
+for the workspace; for a project, the file
+`"$WS_ROOT/.agent/scripts/project_setting.sh" doc <project> roadmap` names, when
+it is a file of the skill worktree's repository (edited at its path under the
+worktree). When it is not (a project that keeps no roadmap, or one in another
+of its repositories), record the item in the digest under Roadmapped as
+"proposed" and tell the owner where it would go. Do NOT create GitHub issues —
 issues are created later when work is ready to begin, typically during a
 `/brainstorm` session that reviews the roadmap.
 
@@ -319,40 +407,73 @@ worktree of its own. The commit hook refuses a line that names a listed source.
 ### 9. Update digest with decisions
 
 Update the digest to move items from "Pending Review" to their final
-sections (Roadmapped, Skipped, or Deferred). Commit the update:
+sections (Roadmapped, Skipped, or Deferred). Commit the update, with the roadmap
+file when step 8 changed it (see Committing, below), with the message
+`docs: record inspiration-tracker decisions for <name>`.
+
+#### Committing
+
+Every commit of this skill is made in the skill worktree, with the identity
+sourced in the same chain, and checked for private sources before it is made.
+In the workspace the `check-private-sources` hooks check it; no hook does in a
+project's repository, so the chain runs the same check itself, on the staged
+files and on the message, and commits nothing when either finds one (remove
+the name, or ask the owner; see Private sources). Running it in the workspace
+too is harmless. The message, your own wording, has no `$`, backtick or quote
+in it; web text goes in the PR body, not the message.
 
 ```bash
-git add .agent/knowledge/inspiration_<name>_digest.md
-git commit -m "docs: record inspiration-tracker decisions for <name>"
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+m="$(mktemp)"; printf '%s\n' "<message>" > "$m"
+cd "<worktree path>" && \
+source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \
+git add <files> && \
+"$WS_ROOT/.agent/scripts/check_private_sources.sh" <files> && \
+"$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \
+git commit -F "$m"; rc=$?
+rm -f "$m"; [ "$rc" -eq 0 ]
 ```
+
+`<files>` are paths relative to the worktree (`<records>/inspiration_<name>_digest.md`,
+the registry, the roadmap file). A non-zero exit status means nothing was
+committed: say so.
 
 ### 10. Push and create PR
 
-Push the skill branch and create a PR for the digest update.
+Push the skill branch and create a PR for the digest update with the signing
+wrapper, which adds the AI signature, checks the target repo and refuses a text
+that names a private source. Run it from the worktree, so the PR goes to the
+repository the digest was committed in (the workspace's, or the project's home
+repository).
 
 ```bash
-git push -u origin HEAD
-
-BODY_FILE=$(mktemp /tmp/gh_body.XXXXXX.md)
-cat << 'EOF' > "$BODY_FILE"
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+b="$(mktemp)"
+cat > "$b" <<'TRACKER_TEXT_END'
 ## Inspiration Tracker: <name>
 
 <Brief summary of findings and decisions>
-
----
-**Authored-By**: `$AGENT_NAME`
-**Model**: `$AGENT_MODEL`
-EOF
-gh pr create --title "Update inspiration digest: <name>" --body-file "$BODY_FILE"
-rm -f "$BODY_FILE"
+TRACKER_TEXT_END
+cd "<worktree path>" && \
+source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \
+git push -u origin HEAD && \
+"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --title "Update inspiration digest: <name>" --body-file "$b"; rc=$?
+rm -f "$b"; [ "$rc" -eq 0 ]
 ```
 
+The body is written through a quoted heredoc, so a `$` or backtick in text taken
+from the web stays text; check no line of it is `TRACKER_TEXT_END`. A body that
+draws on a private source is shown to the owner first (see Private sources).
+
 Leave the worktree in place. Once the owner says to merge, the PR is merged,
-and the worktree cleaned up, by `.agent/scripts/merge_pr.sh --pr <N>` (never
+and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>` (never
 `gh pr merge --delete-branch` from the worktree): it removes the worktree on
-the PR's branch and deletes its branches. A skill PR has no issue timeline, so
+the PR's branch and deletes its branches; for a project it finds the PR in the
+project's home repository. A skill PR has no issue timeline, so
 the merge gate is report-only for it and records a `## Merge (report-only)`
 comment on the PR.
+
+Then end the run with a summary for the owner (step 12).
 
 ### 11. Interactive add flow
 
@@ -366,7 +487,7 @@ When invoked with `add` or `add <url>`:
 2. **Validate**: Check the repo exists via `gh repo view -R <repo>`.
 
 3. **Choose type**: Ask fork or inspiration. Ask too whether the source is
-   private, unless `private_folder.sh is-private <name>` already says so; a
+   private, unless `private_folder.sh is-private --dir "<root>" <name>` already says so; a
    private source skips step 5, and step 6 appends it to
    `<folder>/inspiration_registry.yml` with no commit (see Private sources).
 
@@ -375,15 +496,14 @@ When invoked with `add` or `add <url>`:
    - Inspiration: ask which interest areas to focus on
 
 5. **Create/enter skill worktree**: The registry is git-tracked, so edits
-   must go through a PR. Create (or enter) the skill worktree before writing:
-   ```bash
-   .agent/scripts/worktree_create.sh --skill inspiration-tracker --type workspace
-   source .agent/scripts/worktree_enter.sh --skill inspiration-tracker
-   ```
-   If a skill worktree already exists (from a previous run), just enter it.
+   must go through a PR. Create the skill worktree before writing, of the
+   type the root's row in Root and records place names, as in step 3. If a
+   skill worktree already exists (from a previous run), use its path.
 
-6. **Add to registry**: Append the new entry to `inspiration_registry.yml`
-   and commit in the skill worktree.
+6. **Add to registry**: Append the new entry to
+   `<worktree path>/<records>/inspiration_registry.yml` (create it with a
+   `projects:` key when the root has none yet) and commit it in the skill
+   worktree (see Committing, step 9).
 
 7. **Optionally run first check**: Offer to immediately check the newly added
    project (reuses the skill worktree created in step 5). If the user declines,
@@ -392,19 +512,36 @@ When invoked with `add` or `add <url>`:
    if taken, writes to the private folder only, and declining it leaves
    nothing to push.
 
+8. **End the run** with a summary for the owner (step 12).
+
+### 12. End-of-run summary
+
+Every run the owner starts ends with a summary for him, and so does any time
+he asks for one. Agents read the digests; the summary is for the owner. Write
+it in the conversation, in a few plain sentences: what is new in the source
+since the last check, and what it means for the root's work (the workspace's
+or the project's), with the decisions taken. It is not a list of sources, files
+or items; name one only where the point needs it.
+
+A summary that draws on a private source stays in the conversation, or goes to
+the root's private folder when the owner wants it kept (`<folder>/summaries.md`),
+and never names the source in anything public. It is never committed, and
+never put in a pull request, an issue or a comment.
+
 ## Guidelines
 
 - **Interactive, not autonomous** — always present findings and let the user
   decide. Never add to roadmap without confirmation.
-- **Workspace digests are project-agnostic** (issue #217) — digests in
-  `.agent/knowledge/`, registry comments, and `docs/roadmap.md` entries assess
+- **Workspace digests are project-agnostic** (issue #217) — the workspace's
+  digests (its `<records>`), registry comments, and `docs/roadmap.md` entries assess
   **workspace relevance** (agent infrastructure: skills, scripts,
   governance, worktrees) and never name or depend on a specific managed
   project. Use "the project repo" / "this workspace" phrasing. A finding
   that only matters to a specific project belongs in that project's own
-  inspiration digest in the project repo (mirroring the research skill's
-  workspace/project digest split), recorded there via a project-type
-  worktree — not in the workspace digest.
+  registry and digests (`.agents/workspace-context/` in its home repository),
+  recorded by a run in that project's session, not in the workspace digest.
+  A workspace session does not write a project's records (a session changes
+  only its own root): it tells the owner, or records an inbox line.
 - **Discovery, not implementation** — this skill identifies and triages
   enhancements. Findings go to the roadmap's "To Consider" section. GitHub
   issues are created later (during `/brainstorm`) when work is ready to begin.
@@ -417,9 +554,9 @@ When invoked with `add` or `add <url>`:
 - **Commit early, update later** — the digest is committed after research
   (step 7) and updated after decisions (step 9). This preserves research
   even if the conversation is interrupted.
-- **Scratchpad clones use the main tree** — all clones live in the main
-  tree's `.agent/scratchpad/inspiration/<name>/` (gitignored), not the
-  worktree. This avoids re-cloning on every skill worktree run. Registry
+- **Scratchpad clones use the main tree** — all public clones live in the
+  workspace main tree's `.agent/scratchpad/inspiration/<name>/` (gitignored),
+  not the worktree, for a project's run too. This avoids re-cloning on every skill worktree run. Registry
   and digests are git-tracked and portable across machines.
 - **Shallow clones for reading, GitHub API for history** — local clones use
   `--depth=1` for speed; changelog tracking uses the GitHub compare API

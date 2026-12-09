@@ -1,6 +1,6 @@
 ---
 name: research
-description: Survey external sources on a topic and maintain living research digests. The workspace digest lives in the workspace repo; a project digest lives in the project's own repo. The default scope is the session's root.
+description: Survey external sources on a topic and maintain living research digests. The workspace digest lives in the workspace repo; a project digest lives in the project's home repository. The default scope is the session's root. A run the owner starts ends with a summary for him.
 session_scope: both
 ---
 
@@ -207,29 +207,27 @@ Topics relevant to any project using this workspace:
 
 ### Project digest
 
-**Location**: `.agents/workspace-context/research_digest.md` in the project's own
-repo, git-tracked, committed there through a project worktree. This is the default
-for every project type. When the workspace gains a per-project setting for where
-such files live, the skill reads the path through that setting and falls back to
-this default when it is unset.
+**Location**: `.agents/workspace-context/research_digest.md` in the project's
+home repository, git-tracked, committed there through a `--skill research`
+project worktree (see Worktree setup). This is the default for every project
+type.
 
-"The project's own repo" is the git repository at the project's root (the
-`root=` that `session_root.sh` prints, or the registered root of `--project
-<name>`). A project whose root is not a git repository (a plain directory
-holding several clones) has no such repo, and `worktree_create.sh --issue <N>
---type project` refuses there. Until the per-project setting above names a
-place, such a project has no project digest: do not pick one of its clones.
-Show the drafted entry in full in the conversation and record it in the inbox
-as in Scope step 2, with the text starting `research for the <project> project
-digest (root is not a git repository):`, then stop. Check before setting up a
-worktree:
+The home repository is the one the workspace's home lookup (`records_home_root`)
+names for the project (the `root=` that `session_root.sh` prints, or the
+registered root of `--project <name>`): the root's own repository when the root
+is a git repository and its `home_repo` setting names no other; for a root that
+is not a git repository (a plain directory holding several clones), the
+repository its `home_repo` setting names. `worktree_create.sh --skill research
+--type project` asks the lookup and makes the worktree in that repository; never
+pick one of the clones by hand.
 
-```bash
-root="<root>"
-top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)"
-[ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ] \
-    && echo "root is a git repository" || echo "root is not a git repository"
-```
+When the lookup refuses (a root that is not a git repository with no
+`home_repo` set, for one), `worktree_create.sh` says why, names the setting and
+makes nothing. The project then has no place for a digest yet. Show the drafted
+entry in full in the conversation, record it in the inbox as in Scope step 2,
+with the text starting `research for the <project> project digest (no home
+repository):`, tell the owner the refusal and the setting it names
+(`project_setting.sh set <name> home_repo=<repo>`), and stop.
 
 Topics specific to the project domain (varies by project).
 
@@ -284,17 +282,20 @@ The worktree type depends on the scope:
   "$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill research --type workspace --print-path
   ```
 
-- **Project scope**: the project digest lives in the project repo, so a project
-  digest update needs a project issue and a project worktree. `--skill research` is
-  for workspace worktrees only: `worktree_create.sh` rejects
-  `--skill research --type project`.
+- **Project scope**: the project digest lives in the project's home repository
+  (see Project digest), so use a `--skill research --type project` worktree, no
+  issue needed. `worktree_create.sh` resolves the home repository, makes the
+  worktree under the root's `worktrees/` folder on a `skill/research-...` branch of
+  that repository, and refuses, making nothing, when the lookup refuses (see
+  Project digest for what to do then).
   ```bash
   WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
-  "$WS_ROOT/.agent/scripts/worktree_create.sh" --issue <N> --type project
-  "$WS_ROOT/.agent/scripts/worktree_enter.sh" --issue <N> --type project --print-path
+  "$WS_ROOT/.agent/scripts/worktree_create.sh" --skill research --type project
+  "$WS_ROOT/.agent/scripts/worktree_enter.sh" --skill research --type project --print-path
   ```
   In a project session the project is the one the cwd is in; from a workspace
-  session add `--project <name>`.
+  session add `--project <name>` to both. For a root of several distros, run them
+  from inside the distro's folder: from the root itself the lookup refuses.
 
 The last command prints the worktree's path. A `cd`, and a `source`d
 `worktree_enter.sh`'s `cd` with it, does not carry from one tool call to the
@@ -326,12 +327,13 @@ say it in generic terms or leave it out.
    2 to 4 against `<folder>/research_digest.md`, step 5 writes it there, and
    steps 6 to 8 do not apply. For a public entry, two cases write no digest and set up no
    worktree: a workspace-digest write from a project session, and a project
-   digest whose root is not a git repository (see Project digest). In both,
+   digest whose worktree `worktree_create.sh` refused because the home lookup
+   refused (see Project digest). In both,
    follow Project rules now, run steps 2 to 4 (step 4 against
    `$WS_ROOT/.agent/knowledge/research_digest.md` for the workspace digest),
    then hand the drafted entry back instead of steps 5 to 8: as in Scope steps
-   1 to 3 for the workspace digest, as Project digest says for a root that is
-   not a git repository. Otherwise set up the worktree for it (see Worktree
+   1 to 3 for the workspace digest, as Project digest says for a project with
+   no home repository. Otherwise set up the worktree for it (see Worktree
    setup), and for a project digest follow Project rules now, before anything
    is drafted or edited
 2. Search the web for current information on the topic, with generic queries
@@ -342,26 +344,36 @@ say it in generic terms or leave it out.
 5. Append or update the entry in the appropriate digest (set both `Added` and
    `Last verified` to today for new entries; update `Last verified` for existing)
 6. Commit in the correct repo: workspace digest commits go in the workspace
-   repo; project digest commits go in the project repo (not the workspace),
-   holding to the project rules read in step 1. Source the identity in the
+   repo; project digest commits go in the project's home repository (not the
+   workspace), holding to the project rules read in step 1. Source the identity in the
    same chain as the commit: shell state does not carry between tool calls,
    so an identity sourced in an earlier call (or only in step 7's) leaves the
-   commit with the default author.
+   commit with the default author. No hook checks a project repository's
+   commit for private sources (the workspace's `check-private-sources` hooks run
+   only on workspace commits), so the chain runs the same check itself, on the
+   staged digest and on the commit message, and commits nothing when either
+   finds one: remove the name, or ask the owner (see Private research).
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+   m="$(mktemp)"; printf '%s\n' "research: <topic>" > "$m"
    cd "<worktree path>" && \
    source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model-id>" && \
    git add <digest path> && \
-   git commit -m "research: <topic>"
+   "$WS_ROOT/.agent/scripts/check_private_sources.sh" <digest path> && \
+   "$WS_ROOT/.agent/scripts/check_private_sources.sh" --text "$m" "commit message" && \
+   git commit -F "$m"; rc=$?
+   rm -f "$m"; [ "$rc" -eq 0 ]
    ```
    The digest path is `<worktree path>/.agent/knowledge/research_digest.md`
    (workspace) or `<worktree path>/.agents/workspace-context/research_digest.md`
-   (project); the message, like the PR title, is your own wording.
+   (project); the message, like the PR title, is your own wording, with no `$`,
+   backtick or quote in it. The exit status is the chain's: a non-zero one
+   means nothing was committed, so say so.
 7. Push and create the PR with the wrapper, which adds the AI signature and
    checks the target repo (a bare `gh pr create --fill` does neither). Run it
    from the worktree, so the PR goes to the repo the digest was committed in.
-   The body names the issue: `Closes #<N>` for a project digest (its project
-   issue); a workspace `--skill research` worktree has no issue and names none.
+   A `--skill research` worktree, workspace or project, has no issue, so the body
+   names none.
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
    cd "<worktree path>" && \
@@ -374,8 +386,10 @@ say it in generic terms or leave it out.
    heredoc (`<<'RESEARCH_TEXT_END'`) as in Scope.
 8. Leave the worktree in place: once the owner says to merge, the PR is
    merged, and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>`
-   (never `gh pr merge --delete-branch` from the worktree). It removes the
+   (never `gh pr merge --delete-branch` from the worktree); for a project digest it
+   finds the PR in the project's home repository. It removes the
    worktree on the PR's branch and its branches; until then review fixes land there.
+9. End the run with a summary for the owner (see End-of-run summary).
 
 ### Ingesting a URL (`/research --ingest <url>`)
 
@@ -389,7 +403,7 @@ say it in generic terms or leave it out.
    `<folder>/research_digest.md`, and steps 4 and 6 do not apply
 4. Apply that scope as Adding research step 1 does: a workspace-digest write
    from a project session hands back (see Scope) and stops here, and so does
-   a project digest whose root is not a git repository (see Project digest).
+   a project digest whose home lookup refused (see Project digest).
    Before handing back, follow Project rules for the hand-back text and check
    the target digest for related entries (for the workspace,
    `$WS_ROOT/.agent/knowledge/research_digest.md`), so the drafted entry
@@ -399,6 +413,7 @@ say it in generic terms or leave it out.
 5. Check the digest for related entries, then append or update (dates as in
    Adding research step 5)
 6. Commit, push and create the PR as in Adding research steps 6 and 7; it is merged, and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>`
+7. End the run with a summary for the owner (see End-of-run summary)
 
 ### Refreshing (`/research --refresh`)
 
@@ -420,6 +435,21 @@ say it in generic terms or leave it out.
    - Mark as stale or remove if no longer relevant
 5. Update the top-level `Last full refresh` timestamp to today
 6. Commit, push and create the PR as in Adding research steps 6 and 7; it is merged, and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>`
+7. End the run with a summary for the owner (see End-of-run summary)
+
+### End-of-run summary
+
+Every run the owner starts ends with a summary for him, and so does any time he
+asks for one. Agents read the digest; the summary is for the owner. Write it in
+the conversation, in a few plain sentences: what is new since the last run, and
+what it means for the root's work (the workspace's or the project's). It is not
+a list of sources or entries; name a source only where the point needs it. A
+run that handed back instead of writing (Scope, Project digest) says that too.
+
+A summary that draws on a private item stays in the conversation, or goes to the
+root's private folder when the owner wants it kept (`<folder>/summaries.md`,
+where `<folder>` is what `private_folder.sh path --dir "<target root>"` prints).
+It is never committed, and never put in a pull request, an issue or a comment.
 
 ## Guidelines
 
