@@ -390,7 +390,9 @@ say it in generic terms or leave it out.
 8. Leave the worktree in place: once the owner says to merge, the PR is
    merged, and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>`
    (never `gh pr merge --delete-branch` from the worktree); for a project digest it
-   finds the PR in the project's home repository. It removes the
+   finds the PR in the project's home repository (for a root of several
+   distros, only when run from inside the distro's folder, as for the worktree
+   commands). It removes the
    worktree on the PR's branch and its branches; until then review fixes land there.
 9. End the run with a summary for the owner (see End-of-run summary).
 

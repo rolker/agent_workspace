@@ -89,7 +89,17 @@ a root that is not a git repository, say), it names the setting and makes
 nothing, and a public run stops there: tell the owner the refusal and the
 setting (`project_setting.sh set <name> home_repo=<repo>`). Reading is no write:
 the registry and digests can be read from the home checkout itself before any
-worktree exists.
+worktree exists (steps 1 and 4). For the workspace that checkout is `$WS_ROOT`;
+for a project, the lookup prints it (from inside the distro's folder for a
+root of several distros, as in step 3), and a refusal is handled as above:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && cd "<root, or the distro's folder>" && records_home_root)
+```
+
+Before step 3, `<records>` is read under that checkout; from step 3 on, under
+`<worktree path>`.
 
 ## Registry
 
@@ -249,7 +259,8 @@ incomplete run), use its path.
 
 ### 4. Load digest state
 
-Read `<records>/inspiration_<name>_digest.md` (for a private source,
+Read `<home checkout>/<records>/inspiration_<name>_digest.md`, or
+`<worktree path>/<records>/...` once step 3 has made it (for a private source,
 `<folder>/inspiration_<name>_digest.md`; if it exists) to check
 which items have already been reviewed and what decisions were made (ported,
 skipped, deferred). The digest also records the last-checked commit SHA,
@@ -413,7 +424,9 @@ in a private note instead, `<folder>/roadmap_notes.md`, in the template above;
 the note is not committed. A public roadmap line that draws on it is a public
 write of its own (see Private sources): its text is shown to the owner first,
 names no private source, and is written only on his yes for that text, in a
-worktree of its own. The commit hook refuses a line that names a listed source.
+worktree of its own. The check before every commit (Committing, step 9)
+refuses a line that names a listed source; in the workspace the commit hook
+does too.
 
 **Skip/Defer**: Record in digest only.
 
@@ -484,7 +497,8 @@ Leave the worktree in place. Once the owner says to merge, the PR is merged,
 and the worktree cleaned up, by `$WS_ROOT/.agent/scripts/merge_pr.sh --pr <N>` (never
 `gh pr merge --delete-branch` from the worktree): it removes the worktree on
 the PR's branch and deletes its branches; for a project it finds the PR in the
-project's home repository. A skill PR has no issue timeline, so
+project's home repository (for a root of several distros, only when run from
+inside the distro's folder, as for the worktree commands in step 3). A skill PR has no issue timeline, so
 the merge gate is report-only for it and records a `## Merge (report-only)`
 comment on the PR.
 
