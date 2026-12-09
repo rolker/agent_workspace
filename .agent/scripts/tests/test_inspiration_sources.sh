@@ -474,6 +474,11 @@ check "a source added as private is settled in a public digest without its name 
     "$(grep -qF 'with the date and without the private name, never "added as' "$SKILL" \
         && grep -qF 'for a source added as private, as "added" or "followed" with no' "$SKILL"; echo $?)"
 
+check "step 7a: only a run the owner started searches; a dispatched run makes no search" \
+    "$(grep -qF 'unattended run makes no search' "$SKILL" && ! grep -qF 'Optional, and only in a run the owner started' "$SKILL"; echo $?)"
+check "step 5a says a GitLab fork of a private upstream is listed as an original" \
+    "$(grep -qF 'so a fork of a private repository is listed as an original' "$SKILL"; echo $?)"
+
 echo "TEST: --help"
 run --help
 check "--help prints the whole usage: register's description and the exit codes" \

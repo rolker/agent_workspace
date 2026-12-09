@@ -494,7 +494,11 @@ repositories too, as Gitea and Forgejo's `users/<org>/repos` does, so neither
 needs a second path. On GitLab a user path that answers 404 is tried once as a
 group (`groups/<account>/projects`), only when the first page answers 404;
 subgroups are not descended, and each
-repository is named by its `path_with_namespace`. A Gitea or Forgejo server may
+repository is named by its `path_with_namespace`. GitLab hides
+`forked_from_project` from an anonymous request when the upstream is
+private, so a fork of a private repository is listed as an original and is
+reported even without `include-forks`; say so when such a repository's
+README or description shows it is a fork. A Gitea or Forgejo server may
 cap `limit` below 50, so a page shorter than the first page's size ends the
 listing. Shell state does not carry to the next tool call, so the later
 commands name the file the block printed (`<listing>`). When the check stops
@@ -766,14 +770,15 @@ Items with existing decisions are shown as a summary at the end.
 
 ### 7a. Suggest new sources
 
-Optional, and only in a run the owner started. The skill may look for sources
-related to the root's work: a web search on the interest areas of a public
-source (the entry just checked, if public, and the entries of the root's
-public registry), or sources the checked one links to. Each one it finds is a
-suggestion: a URL and a one-line reason. Nothing joins a registry or the
-private list in this step; that is step 11, on the owner's yes, one source at
-a time. A dispatched or unattended run lists suggestions in its summary and
-adds none, and never calls `register`.
+Optional. A run the owner started may look for sources related to the root's
+work: a web search on the interest areas of a public source (the entry just
+checked, if public, and the entries of the root's public registry), or
+sources the checked one links to. Each one it finds is a suggestion: a URL and
+a one-line reason. Nothing joins a registry or the private list in this step;
+that is step 11, on the owner's yes, one source at a time. A dispatched or
+unattended run makes no search: a source it comes across in what it already
+read goes in its summary as a suggestion, and it adds none and never calls
+`register`.
 
 A private source's name, URL and interest areas, and a private topic, never go
 into a web search or any other request that leaves this machine. Suggestions
