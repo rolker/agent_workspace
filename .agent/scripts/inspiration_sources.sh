@@ -67,9 +67,10 @@
 #       list that cannot be read). <name> by private_folder.sh is-private:
 #       0 private, 3 public, 1 (no answer) public only when the public
 #       registry has an entry named <name>, 2 stop. Each line of the terms
-#       file is checked with is-private (a private topic or source by name)
-#       and the whole file with private_folder.sh scan (a private source
-#       named anywhere in it).
+#       file is checked with is-private --within (a private topic or source
+#       of the root's list contained anywhere in the term, letter case
+#       ignored) and the whole file with private_folder.sh scan (a private
+#       source of any root's list named as a word in it).
 #   inspiration_sources.sh check-url --url-file <file>
 #       Exit 0 when the file's one line passes the URL allowlist, 2 when not:
 #       the check before the skill pastes a URL into a command.
@@ -768,18 +769,19 @@ cmd_searchable() {
     fi
     if [[ -n "$terms" ]]; then
         need_file --terms-file "$terms"
-        # Each term against the private topics (and sources) by name...
+        # Each term against the root's private topics and sources, each
+        # one contained anywhere in the term (case ignored)...
         while IFS= read -r line || [[ -n "$line" ]]; do
             line="${line%$'\r'}"
             [[ -n "${line//[[:space:]]/}" ]] || continue
-            rc=0; "$pfs" is-private --dir "$root" "$line" || rc=$?
+            rc=0; "$pfs" is-private --dir "$root" --within "$line" || rc=$?
             case "$rc" in
                 0) echo "$PROG: a search term is on the private list: no search" >&2; exit 1 ;;
                 1|3) ;;
                 *) die "the private list of $root cannot be read (is-private exit $rc): stop" ;;
             esac
         done < "$terms"
-        # ...and against every private source named anywhere in a term.
+        # ...and against every root's private sources, named as a word.
         rc=0; "$pfs" scan < "$terms" > /dev/null || rc=$?
         case "$rc" in
             0) ;;

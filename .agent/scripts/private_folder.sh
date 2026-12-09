@@ -18,6 +18,10 @@
 #       (a `public` entry: the owner answered public, so it is not asked
 #       about again), 1 when the list has no entry for it. Private wins
 #       over public. Prints nothing and creates nothing.
+#   private_folder.sh is-private [--dir <d>] --within <text>
+#       As above, and exit 0 also when a source or topic of the list is
+#       contained anywhere in <text> (a substring, letter case ignored):
+#       the check of a search term (inspiration_sources.sh searchable).
 #   private_folder.sh add        [--dir <d>] source|topic|public <name>
 #       Put `source <name>`, `topic <name>` or `public <name>` on the root's
 #       list, once (a second add of the same entry changes nothing; a
@@ -541,6 +545,8 @@ case "$CMD" in
         printf '%s\n' "$folder"
         ;;
     is-private)
+        within=0
+        if [[ "${1:-}" == --within ]]; then within=1; shift; fi
         [[ $# -eq 1 && -n "$1" ]] || usage
         session_of "$DIR"
         folder="$(folder_of "$S_KIND" "$S_NAME")" || exit 2
@@ -548,7 +554,13 @@ case "$CMD" in
         entries="$(read_list "$folder/$LIST_NAME")" || exit 2
         answer=1
         while IFS=$'\t' read -r kind name; do
-            [[ -n "$name" && "${name,,}" == "$want" ]] || continue
+            [[ -n "$name" ]] || continue
+            # --within: a private entry anywhere in the text (as a substring,
+            # case ignored) makes it private; public still needs the whole.
+            if [[ $within -eq 1 && "$kind" != public && "$want" == *"${name,,}"* ]]; then
+                exit 0
+            fi
+            [[ "${name,,}" == "$want" ]] || continue
             [[ "$kind" == public ]] || exit 0
             answer=3
         done <<< "$entries"
