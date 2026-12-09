@@ -605,3 +605,13 @@ Checked: records_owner/registry_resolve_session_dir (path match, longest wins, b
 - (codex, earlier round) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks; pre-existing registry code — `.agent/scripts/_project_registry.sh:883-898`
 - (earlier round) an unreadable registry file reads as empty; pre-existing registry behaviour, not changed by this PR
 - (this round) the registry accepting a `worktrees=` folder inside its parent's path is pre-existing; only the wording of this PR's comment is in scope
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 05:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+Owner answered "Fix the 4, then merge": one fix pass on the four open findings of the newest Integrated Review, then a quick re-review; the owner's merge answer stands for after it unless that re-review finds a must-fix.
