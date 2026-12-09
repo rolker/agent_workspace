@@ -519,6 +519,20 @@ check "remove from distro A again: none found, exit 1 (rc=$rc)" test "$rc" -eq 1
 check "remove from distro A again: distro B's kept" test -d "$wtB"
 rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
 check "one repository's worktrees left: taken even where the lookup refuses (rc=$rc)" test "$(tail -n 1 <<<"$out")" = "$wtB"
+# A newer candidate git cannot read (a worktree whose admin folder is gone:
+# no repository identity, and git does not look above it) counts as a
+# repository of its own: the refusal stands, and neither is taken.
+wtX="$sb/projects/fam/worktrees/skill-fam-research-20261209-303030-1"
+mkdir -p "$wtX"
+printf 'gitdir: %s\n' "$sb/pruned-admin-dir" > "$wtX/.git"
+check "the unreadable candidate has no repository identity" bash -c "! git -C '$wtX' rev-parse --git-common-dir >/dev/null 2>&1"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_enter.sh" --skill research --type project --project fam --print-path 2>&1)" || rc=$?
+check "an unreadable candidate beside one repository's: refused, exit 1 (rc=$rc)" test "$rc" -eq 1
+check "an unreadable candidate: counted as a repository" grep -q "of 2 repositories" <<<"$out"
+check "an unreadable candidate: listed as repository unknown" grep -qF "$wtX (repository unknown)" <<<"$out"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --skill research --type project --project fam 2>&1)" || rc=$?
+check "remove with an unreadable candidate: exit 1 (rc=$rc)" test "$rc" -eq 1
+check "remove with an unreadable candidate: both kept" test -d "$wtX" -a -d "$wtB"
 
 # A git root with its own origin whose home_repo names another repository
 # under it (famhome, a nested repository with an origin of its own).

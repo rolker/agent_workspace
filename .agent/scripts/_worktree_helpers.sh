@@ -1179,7 +1179,8 @@ find_worktree_by_skill() {
 # records_home_root). When that lookup refuses (asked from the root of
 # several distros itself), the worktrees found are taken only when they
 # are all of one repository; worktrees of several repositories are
-# refused (exit 2, naming each and the lookup's error), never guessed.
+# refused (exit 2, naming each and the lookup's error), never guessed. A
+# worktree git cannot read counts as a repository of its own.
 # Every other skill and type is find_worktree_by_skill's answer as before.
 # Exit 1: none found.
 wt_find_skill_worktree() {
@@ -1217,6 +1218,10 @@ wt_find_skill_worktree() {
         [ -d "$path" ] || continue
         c="$(_wt_common_dir "$path")"
         listing="$listing"$'\n'"    $path (${c:-repository unknown})"
+        # A worktree git cannot read counts as a repository of its own
+        # (a sentinel no common dir can equal), so it is never taken for
+        # another candidate's repository and the refusal is not skipped.
+        [ -n "$c" ] || c="?unreadable:$path"
         case $'\n'"$commons"$'\n' in
             *$'\n'"$c"$'\n'*) ;;
             *) commons="$commons${commons:+$'\n'}$c"; n=$((n + 1)) ;;
