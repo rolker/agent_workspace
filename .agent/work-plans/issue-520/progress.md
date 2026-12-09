@@ -282,3 +282,29 @@ Suites run (each with bash, all exit 0):
 - test_package_issue_loop.sh: 238 passed, 0 failed
 - test_worktree_create.sh: PASS: 120, FAIL: 0
 - test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 14:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `c10614fd`
+**Base**: origin/main
+**Depth**: Deep (reason: records gate in `_resolve_work_plans_dir.sh`, a network fetch and gh lookup; 9 files, +1086 -6)
+**Must-fix**: 4 | **Suggestions**: 6
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Part 1 only (part 2 deliberately absent, not flagged). Merge c10614fd checked: the design.md change-log keeps both 2026-12-09 rows; the 520 row's 1752 matches `wc -l`, and the section's 143 lines match. shellcheck clean; test_records_ref_fallback.sh 54/0 and test_resolve_work_plans_dir.sh 113/0 rerun here. Cross-model: Gemini and Codex both ran and found substance. Dismissed: Gemini's set -e claim (a failing non-last command of an && list does not trip errexit) and its records_home_root concern (records_root is the toplevel of <from-dir>, the same `top`).
+
+### Findings
+- [ ] (must-fix) The fetch `+refs/heads/*:refs/remotes/origin/*` takes every branch: it ignores the clone's refspec (a single-branch or shallow clone gains origin/* refs a normal fetch never updates again), pays for all branches under the 60 s bound (a slow fetch is a false exit 4), runs before the no-HEAD check, and has no prune, so a base branch deleted on origin is still read from a stale ref with exit 0, against the "no stale origin/<ref>" claim. Fetch only `$def`, then only `$base`, by name, and check `$base` against ls-remote's heads (gone = exit 3); test with a single-branch clone and a deleted base (Claude adversarial, Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:764`
+- [ ] (must-fix) A gh answer that is JSON but not a list (`null`, `{"message":...}`) is treated as no PRs and gives exit 3, not 4; reject non-list with exit 2, and test it (all three reviewers; the adversarial reviewer reproduced it) — `.agent/scripts/_resolve_work_plans_dir.sh:825`
+- [ ] (must-fix) `gh pr list --search "<N>" --limit 100` is a free-text search: PRs linked only in the sidebar, or a closing PR pushed past 100 hits (small issue numbers), give a false exit 3 or an older PR's base. Ask the issue's closing PRs directly (e.g. `closedByPullRequestsReferences`), or treat a full page with no match as inconclusive (exit 4) (Codex, Gemini, Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:806`
+- [ ] (must-fix) In a package worktree issue_repo.sh names the manifest's repository, which origin may only be a fork of; the base is still read from origin, so a fork's stale or missing branch is copied as `origin/<base>` with exit 0, or gives a false exit 3. Check that origin's slug is `$repo` and refuse or say so otherwise, with a test (lead, Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:780`
+- [ ] (suggestion) The marker is trusted from any non-git ancestor and for any path under it, and from any caller's package worktree. Require `<dir>` under `<root>/.agent/work-plans/issue-<N>` — `.agent/scripts/_resolve_work_plans_dir.sh:666,335`
+- [ ] (suggestion) `--into` under a package worktree's root (a manifest, no git) is accepted, but every read of the copy is then refused. Refuse it up front, check "already holds a copy" before any network call, and use `cd --` — `.agent/scripts/_resolve_work_plans_dir.sh:715`
+- [ ] (suggestion) A failed `git show` leaves a half-written copy, so a retry with the same folder says "already holds a copy". Remove the file, and check that the path is a blob, not a tree — `.agent/scripts/_resolve_work_plans_dir.sh:871`
+- [ ] (suggestion) The origin URL is printed verbatim in errors and may carry HTTPS credentials. Print the remote name or strip the userinfo — `.agent/scripts/_resolve_work_plans_dir.sh:753`
+- [ ] (suggestion) It returns 1 with no message when `<from-dir>` is in no git checkout — `.agent/scripts/_resolve_work_plans_dir.sh:731`
+- [ ] (suggestion) Untested paths: issue_repo.sh exit 5, a base equal to the default branch, a base gone from origin, an origin with no HEAD. Plan step 6's runtime `next` row-4 check is only a grep, and `stat -c` is GNU-only — `.agent/scripts/tests/test_records_ref_fallback.sh:134,240`
