@@ -428,7 +428,7 @@ H="<host>"; A="<account>"
 LIST="$(mktemp)"; PAGE="$(mktemp)"
 fetch() {  # <url>: the body to $PAGE; 4 on a 404, 1 on any other failure
     local code
-    code=$(curl -sS -o "$PAGE" -w '%{http_code}' "$1") || return 1
+    code=$(curl -sS --max-time 60 -o "$PAGE" -w '%{http_code}' "$1") || return 1
     [ "$code" = 200 ] && return 0
     echo "HTTP $code from $1" >&2
     [ "$code" = 404 ] && return 4
@@ -437,15 +437,20 @@ fetch() {  # <url>: the body to $PAGE; 4 on a 404, 1 on any other failure
 case "$H" in
     github.com) API=github ;;
     gitlab.com) API=gitlab ;;
-    *)  if curl -fsS -o /dev/null "https://$H/api/v4/projects?per_page=1"; then API=gitlab
-        elif curl -fsS "https://$H/api/v1/version" | jq -e '.version' >/dev/null 2>&1; then API=gitea
+    *)  if curl -fsS --max-time 20 "https://$H/api/v4/projects?per_page=1" 2>/dev/null |
+                jq -e 'type == "array"' >/dev/null 2>&1; then API=gitlab
+        elif curl -fsS --max-time 20 "https://$H/api/v1/version" 2>/dev/null |
+                jq -e '.version' >/dev/null 2>&1; then API=gitea
         else API=none; fi ;;
 esac
 list_pages() {  # <path> <size-param> <jq row>: every page of one listing into $LIST
-    local n=1 count size=""
+    local n=1 count size="" rc
     : > "$LIST"
     while :; do
-        fetch "https://$H/$1?$2&page=$n" || return
+        # A 404 (4) means "no such user" only on the first page; later it fails.
+        [ "$n" -le 200 ] || { echo "over 200 pages: the host ignores page=" >&2; return 1; }
+        fetch "https://$H/$1?$2&page=$n" || { rc=$?; [ "$n" -eq 1 ] && return "$rc"; return 1; }
+        jq -e 'type == "array"' "$PAGE" >/dev/null 2>&1 || { echo "not a JSON list: page $n" >&2; return 1; }
         count=$(jq 'length' "$PAGE") || return 1
         jq -r ".[] | $3 | @tsv" "$PAGE" >> "$LIST" || return 1
         [ -n "$size" ] || size=$count
@@ -474,7 +479,8 @@ rm -f "$PAGE"
 On GitHub, `users/<account>/repos` lists an organisation's public
 repositories too, as Gitea and Forgejo's `users/<org>/repos` does, so neither
 needs a second path. On GitLab a user path that answers 404 is tried once as a
-group (`groups/<account>/projects`); subgroups are not descended, and each
+group (`groups/<account>/projects`), only when the first page answers 404;
+subgroups are not descended, and each
 repository is named by its `path_with_namespace`. A Gitea or Forgejo server may
 cap `limit` below 50, so a page shorter than the first page's size ends the
 listing. Shell state does not carry to the next tool call, so the later
